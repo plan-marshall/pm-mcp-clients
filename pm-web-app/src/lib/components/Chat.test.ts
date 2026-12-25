@@ -290,8 +290,7 @@ describe('Chat', () => {
   });
 
   it('offers the stream retry on the archive chat, whose replies arrive over that stream too', async () => {
-    let emitState:
-      ((state: 'connecting' | 'connected' | 'reconnecting' | 'offline') => void) | undefined;
+    let emitState: ((state: 'connecting' | 'connected' | 'reconnecting' | 'offline') => void) | undefined;
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(
       (_path, _onEvent, _signal, onState) => {
         emitState = onState;
@@ -308,8 +307,7 @@ describe('Chat', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('asks for confirmation before New chat when a proposal is open on a live chat', async () => {
-    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+  it('asks for confirmation before New chat when a proposal is open on a live chat', async () => {    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     const req = vi.spyOn(apiClient, 'request').mockImplementation(async (method) => {
       if (method === 'GET') {
         return makeChat({
@@ -685,9 +683,7 @@ describe('Chat', () => {
       },
     });
 
-    await vi.waitFor(() =>
-      expect(screen.getByText(/planner knows:/)).toHaveTextContent('version 8'),
-    );
+    await vi.waitFor(() => expect(screen.getByText(/planner knows:/)).toHaveTextContent('version 8'));
   });
 
   it.each([

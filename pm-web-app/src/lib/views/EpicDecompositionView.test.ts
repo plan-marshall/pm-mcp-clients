@@ -548,9 +548,7 @@ describe('EpicDecompositionView', () => {
     runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
     await vi.waitFor(() => expect(get).toHaveBeenCalledWith(expect.anything(), 'platform-setup'));
     runtimeStore.update((s) => ({ ...s, selectedEpicId: 'relay-hardening' }));
-    await vi.waitFor(() =>
-      expect(get).toHaveBeenLastCalledWith(expect.anything(), 'relay-hardening'),
-    );
+    await vi.waitFor(() => expect(get).toHaveBeenLastCalledWith(expect.anything(), 'relay-hardening'));
 
     // The first visit's answer lands late: the same epic id names another visit, so it installs no
     // read-back into the second one.

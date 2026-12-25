@@ -246,7 +246,9 @@ describe('ProjectExplorerView component', () => {
       runtimeStore.set(state());
       vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
         ...mockExplorer,
-        being_added: [{ ...mockExplorer.being_added[0], current_step: 'Teleported' }],
+        being_added: [
+          { ...mockExplorer.being_added[0], current_step: 'Teleported' },
+        ],
       });
       render(ProjectExplorerView);
       await waitFor(() => expect(screen.getByTestId('section-being-added')).toBeInTheDocument());
@@ -277,12 +279,8 @@ describe('ProjectExplorerView component', () => {
 
     expect(screen.getByTestId('project-row-plan-marshall')).toBeInTheDocument();
     // The state word comes from the shared display vocabulary, never a raw readiness value.
-    expect(
-      within(screen.getByTestId('project-row-plan-marshall')).getByText('setup open'),
-    ).toBeVisible();
-    expect(
-      within(screen.getByTestId('project-row-plan-marshall')).getByText('! setup'),
-    ).toBeVisible();
+    expect(within(screen.getByTestId('project-row-plan-marshall')).getByText('setup open')).toBeVisible();
+    expect(within(screen.getByTestId('project-row-plan-marshall')).getByText('! setup')).toBeVisible();
 
     expect(screen.getByTestId('project-row-API-Sheriff')).toBeInTheDocument();
     expect(screen.getByTestId('project-row-legacy-portal')).toBeInTheDocument();
@@ -369,9 +367,7 @@ describe('ProjectExplorerView component', () => {
     await fireEvent.keyDown(rows[0] as HTMLElement, { key: 'ArrowDown', altKey: true });
 
     expect(await screen.findByTestId('reorder-error')).toBeInTheDocument();
-    const after = screen
-      .getByTestId('favourite-rows')
-      .querySelectorAll('[data-testid^="project-row-"]');
+    const after = screen.getByTestId('favourite-rows').querySelectorAll('[data-testid^="project-row-"]');
     expect(after[0]).toHaveTextContent('pm-mcp-clients');
   });
 
@@ -407,7 +403,9 @@ describe('ProjectExplorerView component', () => {
     expect(within(row).queryByTestId('release-btn-pm-mcp-clients')).toBeNull();
     expect(within(row).queryByText('Release…')).toBeNull();
 
-    await fireEvent.click(within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }));
+    await fireEvent.click(
+      within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }),
+    );
 
     expect(await within(row).findByTestId('action-add_epic')).toBeInTheDocument();
     expect(within(row).getByTestId('action-release')).toBeInTheDocument();
@@ -432,7 +430,9 @@ describe('ProjectExplorerView component', () => {
     render(ProjectExplorerView);
 
     const row = await screen.findByTestId('project-row-pm-mcp-clients');
-    await fireEvent.click(within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }));
+    await fireEvent.click(
+      within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }),
+    );
     await fireEvent.click(await screen.findByTestId('action-release'));
 
     const modal = await screen.findByTestId('release-modal');
@@ -454,7 +454,9 @@ describe('ProjectExplorerView component', () => {
     render(ProjectExplorerView);
 
     const row = await screen.findByTestId('project-row-pm-mcp-clients');
-    await fireEvent.click(within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }));
+    await fireEvent.click(
+      within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }),
+    );
     await fireEvent.click(await screen.findByTestId('action-unenrol'));
 
     const modal = await screen.findByTestId('unenrol-modal');
@@ -471,7 +473,9 @@ describe('ProjectExplorerView component', () => {
     await fireEvent.click(within(modal).getByTestId('confirm-dialog-confirm'));
 
     await waitFor(() =>
-      expect(apiClient.abandonOnboarding).toHaveBeenCalledWith('/api/v1/entries/ent-cui/abandon'),
+      expect(apiClient.abandonOnboarding).toHaveBeenCalledWith(
+        '/api/v1/entries/ent-cui/abandon',
+      ),
     );
   });
 
@@ -498,7 +502,9 @@ describe('ProjectExplorerView component', () => {
     render(ProjectExplorerView);
     await screen.findByTestId('project-row-pm-mcp-clients');
 
-    vi.spyOn(apiClient, 'getProjectExplorer').mockRejectedValue(new ClientError('network_offline'));
+    vi.spyOn(apiClient, 'getProjectExplorer').mockRejectedValue(
+      new ClientError('network_offline'),
+    );
     await fireEvent.click(screen.getByTestId('star-btn-pm-mcp-clients'));
 
     // The error stands beside the rows the operator already has.
@@ -564,7 +570,9 @@ describe('ProjectExplorerView component', () => {
     render(ProjectExplorerView);
 
     const row = await screen.findByTestId('project-row-pm-mcp-clients');
-    await fireEvent.click(within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }));
+    await fireEvent.click(
+      within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }),
+    );
     await fireEvent.click(await screen.findByTestId('action-unenrol'));
     const modal = await screen.findByTestId('unenrol-modal');
     await fireEvent.click(within(modal).getByTestId('confirm-dialog-confirm'));
@@ -580,7 +588,9 @@ describe('ProjectExplorerView component', () => {
     render(ProjectExplorerView);
 
     const row = await screen.findByTestId('project-row-pm-mcp-clients');
-    await fireEvent.click(within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }));
+    await fireEvent.click(
+      within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }),
+    );
     await fireEvent.click(await screen.findByTestId('action-release'));
     await fireEvent.input(screen.getByTestId('release-reason-input'), {
       target: { value: 'done' },
@@ -831,7 +841,9 @@ describe('the one project page', () => {
       },
     ]);
 
-    expect(await screen.findByTestId('project-process-unit-phase-6-finalize')).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('project-process-unit-phase-6-finalize'),
+    ).toBeInTheDocument();
   });
 
   it('gives the aspect select the accessible name the row label carries, origin included', async () => {
@@ -961,7 +973,9 @@ describe('the one project page', () => {
 
     await fireEvent.click(within(conflict).getByTestId('project-conflict-keep'));
 
-    await waitFor(() => expect(screen.queryByTestId('project-conflict')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByTestId('project-conflict')).not.toBeInTheDocument(),
+    );
     // The read shows the other client's value, and the keep wrote nothing.
     await waitFor(() =>
       expect(screen.getByTestId('setting-input-landing')).toHaveValue('landing.pull-request'),
@@ -982,9 +996,7 @@ describe('the one project page', () => {
     render(ProjectExplorerView);
 
     const setup = await screen.findByTestId('project-page-setup');
-    await waitFor(() =>
-      expect(within(setup).getByRole('button', { name: 'Try again' })).toBeVisible(),
-    );
+    await waitFor(() => expect(within(setup).getByRole('button', { name: 'Try again' })).toBeVisible());
   });
 
   it('says so when the setup steps cannot be read', async () => {
@@ -1015,9 +1027,7 @@ describe('the one project page', () => {
     render(ProjectExplorerView);
 
     const work = await screen.findByTestId('project-page-work');
-    await waitFor(() =>
-      expect(within(work).getByRole('button', { name: 'Try again' })).toBeVisible(),
-    );
+    await waitFor(() => expect(within(work).getByRole('button', { name: 'Try again' })).toBeVisible());
   });
 
   it('says so when the ended work cannot be read', async () => {
@@ -1359,7 +1369,9 @@ describe('the one project page', () => {
   });
 
   it('bounds the list column at the maximum while a project page is open', async () => {
-    runtimeStore.set(state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients' }));
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients' }),
+    );
     window.history.replaceState(null, '', '/projects/pm-mcp-clients');
 
     render(ProjectExplorerView);
@@ -1451,17 +1463,11 @@ describe('the one project page', () => {
       render(ProjectExplorerView);
 
       const rows = await screen.findByTestId('project-page-work');
-      const marked = (await within(rows).findByText('Relay Hardening')).closest(
-        'li',
-      ) as HTMLElement;
+      const marked = (await within(rows).findByText('Relay Hardening')).closest('li') as HTMLElement;
       const stack = marked.querySelector('.epic-mark') as HTMLElement;
       expect(stack).toHaveAttribute('title', 'RH');
-      expect(stack.getAttribute('style')).toContain(
-        '--identity-back-fill: var(--color-id-indigo);',
-      );
-      expect(stack.getAttribute('style')).toContain(
-        '--identity-fill: var(--color-id-indigo-tone-1);',
-      );
+      expect(stack.getAttribute('style')).toContain('--identity-back-fill: var(--color-id-indigo);');
+      expect(stack.getAttribute('style')).toContain('--identity-fill: var(--color-id-indigo-tone-1);');
       const unmarked = within(rows).getByText('Terminal chat').closest('li') as HTMLElement;
       expect(unmarked.querySelector('.epic-mark')).toBeNull();
       expect(unmarked.querySelector('.kind-mark')).not.toBeNull();
@@ -1540,10 +1546,7 @@ describe('the one project page', () => {
       await waitFor(() =>
         expect(vi.mocked(apiClient.getProjectDetail).mock.results.at(-1)?.type).toBe('return'),
       );
-      await vi
-        .mocked(apiClient.getProjectDetail)
-        .mock.results.at(-1)
-        ?.value.catch(() => undefined);
+      await vi.mocked(apiClient.getProjectDetail).mock.results.at(-1)?.value.catch(() => undefined);
       await tick();
 
       expect(screen.getByTestId('project-mark-section')).toBeInTheDocument();

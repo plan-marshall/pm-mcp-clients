@@ -40,9 +40,7 @@ describe('BrowserSettingsView component', () => {
     expect((screen.getByRole('radio', { name: 'System' }) as HTMLInputElement).checked).toBe(true);
 
     expect((screen.getByRole('radio', { name: 'English' }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByRole('radio', { name: 'Deutsch' }) as HTMLInputElement).checked).toBe(
-      false,
-    );
+    expect((screen.getByRole('radio', { name: 'Deutsch' }) as HTMLInputElement).checked).toBe(false);
 
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
   });
@@ -173,13 +171,11 @@ describe('BrowserSettingsView component', () => {
     await fireEvent.click(screen.getByRole('radio', { name: 'Deutsch' }));
 
     await waitFor(() =>
-      expect((screen.getByRole('radio', { name: 'English' }) as HTMLInputElement).checked).toBe(
-        true,
-      ),
+      expect(
+        (screen.getByRole('radio', { name: 'English' }) as HTMLInputElement).checked,
+      ).toBe(true),
     );
-    expect((screen.getByRole('radio', { name: 'Deutsch' }) as HTMLInputElement).checked).toBe(
-      false,
-    );
+    expect((screen.getByRole('radio', { name: 'Deutsch' }) as HTMLInputElement).checked).toBe(false);
     expect(get(currentLocale)).toBe('en');
   });
 

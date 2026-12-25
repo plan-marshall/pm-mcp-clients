@@ -383,7 +383,9 @@
       Array.isArray(links) &&
       links.some(
         (link) =>
-          typeof link === 'object' && link !== null && (link as { id?: unknown }).id === 'back',
+          typeof link === 'object' &&
+          link !== null &&
+          (link as { id?: unknown }).id === 'back',
       )
     );
   }
@@ -1211,7 +1213,8 @@
               >
               <span
                 class="start-view__step"
-                data-testid={trailStep.current ? 'start-step' : undefined}>{$t(trailStep.key)}</span
+                data-testid={trailStep.current ? 'start-step' : undefined}
+                >{$t(trailStep.key)}</span
               >
             </span>
           {/each}

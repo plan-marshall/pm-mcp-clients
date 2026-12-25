@@ -19,14 +19,14 @@
   let { back, children, class: className = '' }: Props = $props();
 </script>
 
-<footer class={['wizard-footer', className]} data-testid="wizard-page-footer">
-  <div class="wizard-footer__back">{@render back?.()}</div>
-  <div class="wizard-footer__acts">{@render children?.()}</div>
+<footer class={['wizard-page__footer', className]} data-testid="wizard-page-footer">
+  <div class="wizard-page__back">{@render back?.()}</div>
+  <div class="wizard-page__acts">{@render children?.()}</div>
 </footer>
 
 <style>
   /* The card's own act row: its divider closes the content and its acts sit at the card's foot. */
-  .wizard-footer {
+  .wizard-page__footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -37,15 +37,15 @@
     border-block-start: 1px solid var(--color-border);
   }
 
-  .wizard-footer__back,
-  .wizard-footer__acts {
+  .wizard-page__back,
+  .wizard-page__acts {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }
 
-  .wizard-footer__acts {
+  .wizard-page__acts {
     justify-content: flex-end;
     margin-inline-start: auto;
   }

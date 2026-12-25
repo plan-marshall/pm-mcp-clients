@@ -31,7 +31,11 @@
     type IdentityMarkRecord,
   } from '../api/client';
   import SubjectMark from '../components/SubjectMark.svelte';
-  import { runtimeStore, refreshDecisionsCount, setChatOpen } from '../stores/runtime';
+  import {
+    runtimeStore,
+    refreshDecisionsCount,
+    setChatOpen,
+  } from '../stores/runtime';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
@@ -189,9 +193,7 @@
       const blocking = blockingRank(left) - blockingRank(right);
       if (blocking !== 0) return blocking;
       const leftAt = left.delivered_at ? Date.parse(left.delivered_at) : Number.POSITIVE_INFINITY;
-      const rightAt = right.delivered_at
-        ? Date.parse(right.delivered_at)
-        : Number.POSITIVE_INFINITY;
+      const rightAt = right.delivered_at ? Date.parse(right.delivered_at) : Number.POSITIVE_INFINITY;
       if (leftAt !== rightAt) return leftAt - rightAt;
       return left.id.localeCompare(right.id);
     }),
@@ -291,7 +293,9 @@
    * decision whose envelope names a plan or a project has a chat (`decisions.adoc#chat`, PLAN-140's Q1).
    */
   const chatTarget = $derived(
-    activeDecision === null || activeDecision.is_waiver ? null : chatTargetFor(activeDecision),
+    activeDecision === null || activeDecision.is_waiver
+      ? null
+      : chatTargetFor(activeDecision),
   );
 
   /** `chat=open` docks the chat beside the decision; in place, the decision's own address hosts it. */
@@ -626,7 +630,9 @@
     if (!inPlace || isLoading || loadError !== null) return;
     // The plan is compared only where the envelope names one: an absent plan is not another plan.
     if (
-      decisions.some((dec) => dec.id === inPlace.id && (!dec.plan || dec.plan === inPlace.planId))
+      decisions.some(
+        (dec) => dec.id === inPlace.id && (!dec.plan || dec.plan === inPlace.planId),
+      )
     ) {
       return;
     }
@@ -1477,9 +1483,7 @@
 
   /** Moves the focus into the docked chat's composer. */
   function focusChat(): void {
-    const field = document.querySelector<HTMLElement>(
-      '[data-testid="chat"] .chat__composer textarea',
-    );
+    const field = document.querySelector<HTMLElement>('[data-testid="chat"] .chat__composer textarea');
     field?.focus();
   }
 
@@ -1699,7 +1703,9 @@
       {
         route: 'decision',
         decisionId: id,
-        ...(chatOpen ? { chat: true, turn: $runtimeStore.chatTurn ?? undefined } : {}),
+        ...(chatOpen
+          ? { chat: true, turn: $runtimeStore.chatTurn ?? undefined }
+          : {}),
       },
       intent,
     );
@@ -1736,8 +1742,7 @@
   /** Whether the decision detail container owns the keyboard target for Enter-to-decide. */
   function canDecideWithEnter(target: EventTarget | null): boolean {
     const dec = activeDecision;
-    if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec))
-      return false;
+    if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) return false;
     if (!allPartsAnswered(dec)) return false;
     const detail = document.querySelector<HTMLElement>('[data-testid="decision-detail"]');
     if (!detail || !(target instanceof HTMLElement) || !detail.contains(target)) return false;
@@ -1837,10 +1842,7 @@
         <h1 class="decisions-heading" tabindex="-1">{$t('decisions.list.title')}</h1>
       {/if}
       {#if decisions.length > 0}
-        <CountBadge
-          count={decisions.length}
-          label={$t('decisions.list.open', { count: decisions.length })}
-        />
+        <CountBadge count={decisions.length} label={$t('decisions.list.open', { count: decisions.length })} />
       {/if}
     </header>
 
@@ -2064,7 +2066,8 @@
   <div class="waiver-details">
     <div class="detail-row">
       <span class="detail-label">{$t('decision.waiver.gate')}:</span>
-      <span class="detail-value mono">{dec.waiver_gate || $t('decision.waiver.gate_fallback')}</span
+      <span class="detail-value mono"
+        >{dec.waiver_gate || $t('decision.waiver.gate_fallback')}</span
       >
     </div>
     <div class="detail-row">
@@ -2079,7 +2082,9 @@
     </div>
     <div class="detail-row">
       <span class="detail-label">{$t('decision.waiver.its_reason')}:</span>
-      <span class="detail-value" data-model-text>{dec.waiver_reason || dec.description || ''}</span>
+      <span class="detail-value" data-model-text
+        >{dec.waiver_reason || dec.description || ''}</span
+      >
     </div>
   </div>
 

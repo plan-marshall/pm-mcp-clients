@@ -959,7 +959,9 @@ describe('start-chat: the chat in the wizard’s side column', () => {
   beforeEach(() => {
     resetChatStores();
     window.history.replaceState({}, '', '/start');
-    runtimeStore.set(makeRuntimeState({ currentRoute: 'start', chatOpen: false, chatTurn: null }));
+    runtimeStore.set(
+      makeRuntimeState({ currentRoute: 'start', chatOpen: false, chatTurn: null }),
+    );
   });
 
   it('opens the start chat in the wizard’s side column from chat=open and hides it by replacing the address', async () => {
@@ -1189,12 +1191,7 @@ describe('start-chat: the chat in the wizard’s side column', () => {
     vi.spyOn(apiClient, 'getEntry').mockResolvedValue(
       sources({
         sources: [
-          source({
-            source_id: 'src-issue-2',
-            kind: 'issue',
-            state: 'screening',
-            trust: 'untrusted',
-          }),
+          source({ source_id: 'src-issue-2', kind: 'issue', state: 'screening', trust: 'untrusted' }),
         ],
         chat_available: false,
         chat_disabled_reason: 'start.chat.waits',
@@ -1362,30 +1359,24 @@ describe('start-chat: the chat in the wizard’s side column', () => {
       refs: [],
       at: '2026-10-19T10:00:30Z',
     };
-    const request = arrangeChat(chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] }));
+    const request = arrangeChat(
+      chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] }),
+    );
     request.mockImplementation((_method, path) => {
       const target = String(path);
       if (target.endsWith('/proposal/accept')) {
         return Promise.resolve(
-          chat({
-            state: 'chat.turn',
-            proposal: { ...proposal, state: 'applied' },
-            turns: [proposalTurn],
-          }),
+          chat({ state: 'chat.turn', proposal: { ...proposal, state: 'applied' }, turns: [proposalTurn] }),
         ) as never;
       }
       if (target.endsWith('/chat')) {
-        return Promise.resolve(
-          chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] }),
-        ) as never;
+        return Promise.resolve(chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] })) as never;
       }
       return Promise.resolve({}) as never;
     });
     const reread = vi.spyOn(apiClient, 'getEntry').mockResolvedValue(
       sources({
-        sources: [
-          source({ title: 'Fix the relay’s reconnect: keep the cursor across a restart.' }),
-        ],
+        sources: [source({ title: 'Fix the relay’s reconnect: keep the cursor across a restart.' })],
         can_continue: true,
         chat_available: true,
         chat_disabled_reason: null,

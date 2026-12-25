@@ -3585,10 +3585,7 @@ export class ApiClient {
    * @returns the speech role
    */
   public async getMachineSpeech(): Promise<SpeechRole> {
-    const machine = await this.request<{ speech?: { methods?: unknown } }>(
-      'GET',
-      '/api/v1/machine',
-    );
+    const machine = await this.request<{ speech?: { methods?: unknown } }>('GET', '/api/v1/machine');
     const methods = machine?.speech?.methods;
     return { methods: Array.isArray(methods) ? (methods as SpeechMethodState[]) : [] };
   }
@@ -5746,8 +5743,7 @@ function splitSseFrames(buffer: string): { frames: string[]; rest: string } {
     const next = buffer[afterFirst];
     if (next === '\n' || next === '\r') {
       // A second ending follows at once: this is the blank line that ends a message.
-      const end =
-        next === '\r' && buffer[afterFirst + 1] === '\n' ? afterFirst + 2 : afterFirst + 1;
+      const end = next === '\r' && buffer[afterFirst + 1] === '\n' ? afterFirst + 2 : afterFirst + 1;
       frames.push(buffer.slice(start, index));
       start = end;
       index = end;

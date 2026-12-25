@@ -169,9 +169,7 @@
   let automatic = $derived(autoValue ?? authoritativeAuto !== false);
   let commonFiles = $derived(overlapValue ?? authoritativeOverlap ?? 0);
   let hasEpicResource = $derived(autoStart !== null || overlapMaxFiles !== null);
-  let offerEpicSettings = $derived(
-    subjectKind === 'epic' && !ended && (!hideBar || hasEpicResource),
-  );
+  let offerEpicSettings = $derived(subjectKind === 'epic' && !ended && (!hideBar || hasEpicResource));
 
   /**
    * The acts of the subject's kind the panel runs, derived from the action tables with the plan
@@ -250,7 +248,9 @@
       destructive: spec.destructive,
       disabled: spec.disabled || waitingForEpic,
       disabledReason: waitingForEpic
-        ? $t(resourceFailed ? 'control.epic.next_unreadable' : 'control.epic.next_waiting')
+        ? $t(
+            resourceFailed ? 'control.epic.next_unreadable' : 'control.epic.next_waiting',
+          )
         : spec.disabledReason,
       ...(spec.id === 'chat' && chatCount > 0
         ? {
@@ -1397,7 +1397,7 @@
       proposalAcceptLabel={$t('start.chat.start_follow_up')}
       proposalRejectLabel={$t('start.decomposition.discard')}
       onfollowupopened={onChanged}
-      {opener}
+      opener={opener}
       onhide={closeChat}
     />
   {:else}

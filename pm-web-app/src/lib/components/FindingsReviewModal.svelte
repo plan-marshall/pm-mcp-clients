@@ -216,226 +216,226 @@
 
   <div class="review-modal__host">
     <div class="review-modal__body">
-      <nav class="review-modal__items" aria-label={$t('control.review.items')}>
-        <h3 class="review-modal__subtitle">{$t('control.review.items')}</h3>
-        {#if review && review.items.length > 0}
-          <ul class="review-modal__list list-rows">
-            {#each review.items as item (item.item_id)}
-              <li class="review-modal__row">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-current={selectedId === item.item_id ? 'true' : undefined}
-                  data-testid={`review-item-${item.item_id}`}
-                  on:click={() => select(item)}
-                >
-                  <span class="review-modal__item-id mono">{item.item_id}</span>
-                  <span class="review-modal__item-text">{item.statement}</span>
-                  <StatusLabel fixed tone={toneOf(item.state)} label={stateLabel(item.state)} />
-                </Button>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="review-modal__empty" data-testid="review-empty">
-            {$t('control.review.no_items')}
+    <nav class="review-modal__items" aria-label={$t('control.review.items')}>
+      <h3 class="review-modal__subtitle">{$t('control.review.items')}</h3>
+      {#if review && review.items.length > 0}
+        <ul class="review-modal__list list-rows">
+          {#each review.items as item (item.item_id)}
+            <li class="review-modal__row">
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-current={selectedId === item.item_id ? 'true' : undefined}
+                data-testid={`review-item-${item.item_id}`}
+                on:click={() => select(item)}
+              >
+                <span class="review-modal__item-id mono">{item.item_id}</span>
+                <span class="review-modal__item-text">{item.statement}</span>
+                <StatusLabel fixed tone={toneOf(item.state)} label={stateLabel(item.state)} />
+              </Button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="review-modal__empty" data-testid="review-empty">
+          {$t('control.review.no_items')}
+        </p>
+      {/if}
+    </nav>
+
+    <section class="review-modal__detail">
+      {#if selected}
+        <h3 class="review-modal__statement" data-testid="review-statement">
+          {selected.statement}
+        </h3>
+        {#if selected.trust === 'untrusted'}
+          <p class="review-modal__untrusted" data-testid="review-untrusted">
+            {$t('control.review.untrusted')} · {$t('control.review.untrusted_text')}
           </p>
         {/if}
-      </nav>
 
-      <section class="review-modal__detail">
-        {#if selected}
-          <h3 class="review-modal__statement" data-testid="review-statement">
-            {selected.statement}
-          </h3>
-          {#if selected.trust === 'untrusted'}
-            <p class="review-modal__untrusted" data-testid="review-untrusted">
-              {$t('control.review.untrusted')} · {$t('control.review.untrusted_text')}
-            </p>
-          {/if}
-
-          <dl class="review-modal__facts">
-            <dt>{$t('control.review.rules')}</dt>
-            <dd data-testid="review-rules">
-              {#if selected.rules.length > 0}
-                <ul class="review-modal__rules list-rows">
-                  {#each selected.rules as rule}
-                    <li>{rule}</li>
-                  {/each}
-                </ul>
-              {:else}
-                {$t('control.review.rules_empty')}
-              {/if}
-            </dd>
-            <dt>{$t('control.review.origin')}</dt>
-            <dd data-testid="review-origin">{selected.origin}</dd>
-            {#if selected.proposal}
-              <dt>{$t('control.review.proposal')}</dt>
-              <dd data-testid="review-proposal">{selected.proposal}</dd>
+        <dl class="review-modal__facts">
+          <dt>{$t('control.review.rules')}</dt>
+          <dd data-testid="review-rules">
+            {#if selected.rules.length > 0}
+              <ul class="review-modal__rules list-rows">
+                {#each selected.rules as rule}
+                  <li>{rule}</li>
+                {/each}
+              </ul>
+            {:else}
+              {$t('control.review.rules_empty')}
             {/if}
-          </dl>
-
-          <div class="review-modal__actions">
-            <Button
-              variant="secondary"
-              data-testid="review-keep"
-              disabled={busy}
-              on:click={() => onKeep(selected!.item_id, keepAs())}
-            >
-              {$t('control.review.keep_finding', { register })}
-            </Button>
-            <Button
-              variant="secondary"
-              data-testid="review-move"
-              disabled={busy}
-              on:click={() => onKeep(selected!.item_id, moveTo())}
-            >
-              {$t('control.review.keep_watch', { register })}
-            </Button>
-            <Button
-              variant="secondary"
-              data-testid="review-promote"
-              disabled={busy}
-              on:click={promote}
-            >
-              {$t('control.review.promote')}
-            </Button>
-            <Button variant="secondary" data-testid="review-edit" disabled={busy} on:click={edit}>
-              {$t('control.review.edit')}
-            </Button>
-            <Button
-              variant="secondary"
-              data-testid="review-chat"
-              disabled={busy}
-              on:click={() => onChat(selected!.item_id)}
-            >
-              {$t('control.review.chat')}
-            </Button>
-          </div>
-
-          <div class="review-modal__drop">
-            <TextField
-              label={$t('control.review.drop_reason')}
-              testid="review-drop-reason"
-              bind:value={dropReason}
-              autocomplete="off"
-            />
-            <Button
-              variant="secondary"
-              data-testid="review-drop"
-              disabled={busy || !dropReason.trim()}
-              on:click={drop}
-            >
-              {$t('control.review.drop')}
-            </Button>
-          </div>
-
-          {#if editing}
-            {#key selected.item_id}
-              <div class="review-modal__edit" data-testid="review-edit-panel">
-                <Compose
-                  label={$t('control.review.instruct_plan')}
-                  sendLabel={$t('control.review.instruct_again')}
-                  inputTestid="review-instruction"
-                  submitTestid="review-instruct"
-                  disabled={busy}
-                  tools={microphone}
-                  onsend={instruct}
-                />
-              </div>
-            {/key}
+          </dd>
+          <dt>{$t('control.review.origin')}</dt>
+          <dd data-testid="review-origin">{selected.origin}</dd>
+          {#if selected.proposal}
+            <dt>{$t('control.review.proposal')}</dt>
+            <dd data-testid="review-proposal">{selected.proposal}</dd>
           {/if}
+        </dl>
 
-          {#if readBack}
-            <div class="review-modal__read-back" data-testid="review-read-back">
-              <h4 class="review-modal__subtitle">{$t('control.review.read_back')}</h4>
-              {#if readBack.before}
-                <p class="review-modal__before">{readBack.before}</p>
+        <div class="review-modal__actions">
+          <Button
+            variant="secondary"
+            data-testid="review-keep"
+            disabled={busy}
+            on:click={() => onKeep(selected!.item_id, keepAs())}
+          >
+            {$t('control.review.keep_finding', { register })}
+          </Button>
+          <Button
+            variant="secondary"
+            data-testid="review-move"
+            disabled={busy}
+            on:click={() => onKeep(selected!.item_id, moveTo())}
+          >
+            {$t('control.review.keep_watch', { register })}
+          </Button>
+          <Button
+            variant="secondary"
+            data-testid="review-promote"
+            disabled={busy}
+            on:click={promote}
+          >
+            {$t('control.review.promote')}
+          </Button>
+          <Button variant="secondary" data-testid="review-edit" disabled={busy} on:click={edit}>
+            {$t('control.review.edit')}
+          </Button>
+          <Button
+            variant="secondary"
+            data-testid="review-chat"
+            disabled={busy}
+            on:click={() => onChat(selected!.item_id)}
+          >
+            {$t('control.review.chat')}
+          </Button>
+        </div>
+
+        <div class="review-modal__drop">
+          <TextField
+            label={$t('control.review.drop_reason')}
+            testid="review-drop-reason"
+            bind:value={dropReason}
+            autocomplete="off"
+          />
+          <Button
+            variant="secondary"
+            data-testid="review-drop"
+            disabled={busy || !dropReason.trim()}
+            on:click={drop}
+          >
+            {$t('control.review.drop')}
+          </Button>
+        </div>
+
+        {#if editing}
+          {#key selected.item_id}
+            <div class="review-modal__edit" data-testid="review-edit-panel">
+              <Compose
+                label={$t('control.review.instruct_plan')}
+                sendLabel={$t('control.review.instruct_again')}
+                inputTestid="review-instruction"
+                submitTestid="review-instruct"
+                disabled={busy}
+                tools={microphone}
+                onsend={instruct}
+              />
+            </div>
+          {/key}
+        {/if}
+
+        {#if readBack}
+          <div class="review-modal__read-back" data-testid="review-read-back">
+            <h4 class="review-modal__subtitle">{$t('control.review.read_back')}</h4>
+            {#if readBack.before}
+              <p class="review-modal__before">{readBack.before}</p>
+            {/if}
+            {#if readBack.after}
+              <p class="review-modal__after">{readBack.after}</p>
+            {/if}
+            <div class="review-modal__actions">
+              <Button
+                variant="secondary"
+                data-testid="review-read-back-accept"
+                on:click={acceptReadBack}
+              >
+                {$t('control.review.accept_change')}
+              </Button>
+              <Button
+                variant="secondary"
+                data-testid="review-read-back-instruct"
+                on:click={() => {
+                  onInstructAgain();
+                  editing = true;
+                }}
+              >
+                {$t('control.review.instruct_again')}
+              </Button>
+              <Button
+                variant="secondary"
+                data-testid="review-read-back-discard"
+                on:click={discardReadBack}
+              >
+                {$t('control.review.discard')}
+              </Button>
+            </div>
+          </div>
+        {/if}
+
+        {#if promoting && drafted}
+          {#key selected.item_id}
+            <div class="review-modal__draft" data-testid="review-drafted-plan">
+              <h4 class="review-modal__subtitle">{$t('control.review.draft_plan')}</h4>
+              <p class="review-modal__draft-id mono">{drafted.plan_id}</p>
+              {#if drafted.objective}
+                <p>{drafted.objective}</p>
               {/if}
-              {#if readBack.after}
-                <p class="review-modal__after">{readBack.after}</p>
-              {/if}
+              <ul class="review-modal__rules list-rows">
+                {#each drafted.deliverables as deliverable}
+                  <li>{deliverable}</li>
+                {/each}
+              </ul>
+              <Compose
+                label={$t('control.review.instruct_plan')}
+                sendLabel={$t('control.review.instruct_again')}
+                inputTestid="review-plan-instruction"
+                submitTestid="review-plan-redraft"
+                disabled={busy}
+                tools={microphone}
+                onsend={redraft}
+              />
               <div class="review-modal__actions">
                 <Button
                   variant="secondary"
-                  data-testid="review-read-back-accept"
-                  on:click={acceptReadBack}
+                  data-testid="review-plan-stage"
+                  disabled={busy}
+                  on:click={stagePlan}
                 >
-                  {$t('control.review.accept_change')}
+                  {$t('control.review.stage_plan')}
                 </Button>
                 <Button
-                  variant="secondary"
-                  data-testid="review-read-back-instruct"
-                  on:click={() => {
-                    onInstructAgain();
-                    editing = true;
-                  }}
+                  variant="ghost"
+                  data-testid="review-plan-back"
+                  on:click={() => (promoting = false)}
                 >
-                  {$t('control.review.instruct_again')}
-                </Button>
-                <Button
-                  variant="secondary"
-                  data-testid="review-read-back-discard"
-                  on:click={discardReadBack}
-                >
-                  {$t('control.review.discard')}
+                  {$t('control.review.back')}
                 </Button>
               </div>
             </div>
-          {/if}
-
-          {#if promoting && drafted}
-            {#key selected.item_id}
-              <div class="review-modal__draft" data-testid="review-drafted-plan">
-                <h4 class="review-modal__subtitle">{$t('control.review.draft_plan')}</h4>
-                <p class="review-modal__draft-id mono">{drafted.plan_id}</p>
-                {#if drafted.objective}
-                  <p>{drafted.objective}</p>
-                {/if}
-                <ul class="review-modal__rules list-rows">
-                  {#each drafted.deliverables as deliverable}
-                    <li>{deliverable}</li>
-                  {/each}
-                </ul>
-                <Compose
-                  label={$t('control.review.instruct_plan')}
-                  sendLabel={$t('control.review.instruct_again')}
-                  inputTestid="review-plan-instruction"
-                  submitTestid="review-plan-redraft"
-                  disabled={busy}
-                  tools={microphone}
-                  onsend={redraft}
-                />
-                <div class="review-modal__actions">
-                  <Button
-                    variant="secondary"
-                    data-testid="review-plan-stage"
-                    disabled={busy}
-                    on:click={stagePlan}
-                  >
-                    {$t('control.review.stage_plan')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    data-testid="review-plan-back"
-                    on:click={() => (promoting = false)}
-                  >
-                    {$t('control.review.back')}
-                  </Button>
-                </div>
-              </div>
-            {/key}
-          {/if}
-        {:else}
-          <p class="review-modal__empty">{$t('control.review.select_item')}</p>
+          {/key}
         {/if}
+      {:else}
+        <p class="review-modal__empty">{$t('control.review.select_item')}</p>
+      {/if}
 
-        {#if confirmingRemaining}
-          <p class="review-modal__confirm" data-testid="review-remaining-confirm">
-            {$t('control.review.accept_remaining_confirm', { count: openItems.length })}
-          </p>
-        {/if}
-      </section>
+      {#if confirmingRemaining}
+        <p class="review-modal__confirm" data-testid="review-remaining-confirm">
+          {$t('control.review.accept_remaining_confirm', { count: openItems.length })}
+        </p>
+      {/if}
+    </section>
     </div>
   </div>
 

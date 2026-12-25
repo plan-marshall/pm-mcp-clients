@@ -155,7 +155,9 @@ describe('WorkControlPanel component', () => {
 
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-cancel'));
-    expect(await screen.findByRole('dialog', { name: 'Cancel fix-relay?' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('dialog', { name: 'Cancel fix-relay?' }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('confirm-dialog-confirm')).toHaveAttribute('aria-disabled', 'true');
     expect(
       document.getElementById(
@@ -828,12 +830,7 @@ describe('WorkControlPanel component', () => {
   it('keeps Save out of a conflict, so a second Save cannot overwrite the foreign value', async () => {
     const update = vi
       .spyOn(apiClient, 'updatePlanSettings')
-      .mockResolvedValue({
-        applied: false,
-        conflict: true,
-        revision: 8,
-        current_value: 'landing.main',
-      });
+      .mockResolvedValue({ applied: false, conflict: true, revision: 8, current_value: 'landing.main' });
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
     await openOverflow();
@@ -852,8 +849,7 @@ describe('WorkControlPanel component', () => {
     expect(update.mock.calls[1][3]).toBe(8);
   });
 
-  it('shows a conflict and applies the same change against the current revision', async () => {
-    vi.spyOn(apiClient, 'updatePlanSettings').mockResolvedValueOnce({
+  it('shows a conflict and applies the same change against the current revision', async () => {    vi.spyOn(apiClient, 'updatePlanSettings').mockResolvedValueOnce({
       applied: false,
       conflict: true,
       revision: 8,
@@ -1012,9 +1008,7 @@ describe('WorkControlPanel component', () => {
 
     await fireEvent.keyDown(window, { key: 'Escape' });
 
-    await waitFor(() =>
-      expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument());
     expect(document.activeElement).toBe(pause);
   });
 
@@ -1047,12 +1041,7 @@ describe('WorkControlPanel component', () => {
         inBar: false,
         openerId: 'action-bar-overflow',
       },
-      {
-        act: 'archive',
-        name: 'Archive relay-hardening?',
-        inBar: false,
-        openerId: 'action-bar-overflow',
-      },
+      { act: 'archive', name: 'Archive relay-hardening?', inBar: false, openerId: 'action-bar-overflow' },
     ];
     for (const entry of cases) {
       let opener: HTMLElement | null;
@@ -1400,7 +1389,9 @@ describe('WorkControlPanel component', () => {
     const request = vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
       const target = String(path);
       if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {
-        return Promise.resolve(endedPlanChat({ proposal: followUpProposal() })) as never;
+        return Promise.resolve(
+          endedPlanChat({ proposal: followUpProposal() }),
+        ) as never;
       }
       if (method === 'POST' && target === '/api/v1/plans/codeberg-issues/chat/proposal/accept') {
         return Promise.resolve(
@@ -1511,7 +1502,9 @@ describe('WorkControlPanel component', () => {
     vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
       const target = String(path);
       if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {
-        return Promise.resolve(endedPlanChat({ proposal: followUpProposal() })) as never;
+        return Promise.resolve(
+          endedPlanChat({ proposal: followUpProposal() }),
+        ) as never;
       }
       if (method === 'POST' && target === '/api/v1/plans/codeberg-issues/chat/proposal/accept') {
         return Promise.reject(new Error('conflict')) as never;
@@ -1710,54 +1703,25 @@ describe('WorkControlPanel component', () => {
 
   describe('epic settings act (PLAN-16 D3)', () => {
     it.each([
-      {
-        state: 'running',
-        actions: [
-          { action: 'next', available: true },
-          { action: 'auto', available: true },
-          { action: 'common_files', available: true },
-        ],
-      },
-      {
-        state: 'waiting',
-        actions: [
-          { action: 'next', available: true },
-          { action: 'auto', available: true },
-          { action: 'common_files', available: true },
-        ],
-      },
-      {
-        state: 'held',
-        actions: [
-          { action: 'auto', available: true },
-          { action: 'chat', available: true },
-        ],
-      },
+      { state: 'running', actions: [{ action: 'next', available: true }, { action: 'auto', available: true }, { action: 'common_files', available: true }] },
+      { state: 'waiting', actions: [{ action: 'next', available: true }, { action: 'auto', available: true }, { action: 'common_files', available: true }] },
+      { state: 'held', actions: [{ action: 'auto', available: true }, { action: 'chat', available: true }] },
       { state: 'landing', actions: [{ action: 'chat', available: true }] },
-    ])(
-      'offers Epic settings… on a $state epic even when the server omits settings',
-      async ({ state, actions }) => {
-        vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
-          subject_id: 'relay-hardening',
-          subject_kind: 'epic',
-          state,
-          actions,
-        });
+    ])('offers Epic settings… on a $state epic even when the server omits settings', async ({ state, actions }) => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state,
+        actions,
+      });
 
-        render(WorkControlPanel, {
-          props: {
-            subjectId: 'relay-hardening',
-            subjectKind: 'epic',
-            autoStart: true,
-            overlapMaxFiles: 0,
-            scope: 3,
-          },
-        });
+      render(WorkControlPanel, {
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: true, overlapMaxFiles: 0, scope: 3 },
+      });
 
-        const menu = await openOverflow();
-        expect(within(menu).getByTestId('action-settings')).toHaveTextContent('Epic settings…');
-      },
-    );
+      const menu = await openOverflow();
+      expect(within(menu).getByTestId('action-settings')).toHaveTextContent('Epic settings…');
+    });
 
     it('does not offer Epic settings… on an ended epic', async () => {
       render(WorkControlPanel, {
@@ -1783,13 +1747,7 @@ describe('WorkControlPanel component', () => {
       });
 
       render(WorkControlPanel, {
-        props: {
-          subjectId: 'relay-hardening',
-          subjectKind: 'epic',
-          autoStart: true,
-          overlapMaxFiles: 2,
-          scope: 3,
-        },
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: true, overlapMaxFiles: 2, scope: 3 },
       });
 
       const menu = await openOverflow();
@@ -1815,13 +1773,7 @@ describe('WorkControlPanel component', () => {
       });
 
       render(WorkControlPanel, {
-        props: {
-          subjectId: 'relay-hardening',
-          subjectKind: 'epic',
-          autoStart: false,
-          overlapMaxFiles: 1,
-          scope: 2,
-        },
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: false, overlapMaxFiles: 1, scope: 2 },
       });
 
       const menu = await openOverflow();
@@ -1991,20 +1943,11 @@ describe('WorkControlPanel component', () => {
         state: 'running',
         auto_enabled: true,
         overlap_max_files: 0,
-        actions: [
-          { action: 'next', available: true },
-          { action: 'auto', available: true },
-        ],
+        actions: [{ action: 'next', available: true }, { action: 'auto', available: true }],
       });
 
       render(WorkControlPanel, {
-        props: {
-          subjectId: 'relay-hardening',
-          subjectKind: 'epic',
-          autoStart: true,
-          overlapMaxFiles: 0,
-          scope: 3,
-        },
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: true, overlapMaxFiles: 0, scope: 3 },
       });
 
       const trigger = await screen.findByTestId('action-bar-overflow');
@@ -2027,10 +1970,7 @@ describe('WorkControlPanel component', () => {
         state: 'running',
         auto_enabled: true,
         overlap_max_files: 0,
-        actions: [
-          { action: 'next', available: true },
-          { action: 'auto', available: true },
-        ],
+        actions: [{ action: 'next', available: true }, { action: 'auto', available: true }],
       });
 
       render(WorkControlPanel, {
@@ -2161,12 +2101,7 @@ describe('WorkControlPanel component', () => {
 
     const sheet = stylesheetOf(path.resolve(__dirname, 'WorkControlPanel.svelte'));
     const body = styleRulesOf(sheet)
-      .filter((rule) =>
-        rule.selector
-          .split(',')
-          .map((part) => part.trim())
-          .includes('.control-body__check'),
-      )
+      .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes('.control-body__check'))
       .map((rule) => rule.body)
       .join('\n');
     expect(body).toContain('border-block-end: 1px solid var(--color-border)');

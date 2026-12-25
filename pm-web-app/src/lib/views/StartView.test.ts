@@ -160,9 +160,7 @@ describe('StartView', () => {
     expect(pattern.querySelector('.error-state')).toBeNull();
     const card = pattern.querySelector<HTMLElement>('.empty-state');
     expect(card).not.toBeNull();
-    await fireEvent.click(
-      within(card as HTMLElement).getByRole('button', { name: 'Choose a project' }),
-    );
+    await fireEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Choose a project' }));
 
     expect(get(runtimeStore).currentRoute).toBe('projects');
   });
@@ -1395,9 +1393,7 @@ describe('StartView Back follows the offered link', () => {
   });
 
   it('offers Back at the recipe choice and sends back rather than sources', async () => {
-    const repr = withBack(
-      representation({ entry: entry({ state: 'start.recipe' }), recipes: RECIPES }),
-    );
+    const repr = withBack(representation({ entry: entry({ state: 'start.recipe' }), recipes: RECIPES }));
     arrangeOpen(repr);
     const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(repr);
 

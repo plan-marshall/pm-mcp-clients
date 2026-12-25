@@ -721,7 +721,9 @@
         proposalVersion={appliedVersion}
         plan={revisionPlan}
         {endedNotice}
-        scrollKey={chatState.chat?.id ? `${subjectKeyFor(subject)}:${chatState.chat.id}` : ''}
+        scrollKey={
+          chatState.chat?.id ? `${subjectKeyFor(subject)}:${chatState.chat.id}` : ''
+        }
         onloadolder={() => activeStore.loadOlder()}
         onretry={(clientTurnId) => activeStore.retryTurn(clientTurnId)}
         onedit={(clientTurnId) => {
@@ -733,7 +735,7 @@
         onrejectproposal={(proposalTurnId) => void activeStore.rejectProposal(proposalTurnId)}
         acceptLabel={proposalAcceptLabel}
         rejectLabel={proposalRejectLabel}
-        {followUpProject}
+        followUpProject={followUpProject}
       />
     {/if}
   </div>

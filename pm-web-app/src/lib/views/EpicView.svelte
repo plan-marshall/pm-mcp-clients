@@ -76,7 +76,9 @@
   let resource = $state<EpicResource | null>(null);
   const shownResource = $derived(resource?.epic_id === epicId ? resource : null);
   const shownEpicProcess = $derived(epic?.epic_id === epicId ? epic : null);
-  const epicProjectId = $derived(shownResource?.project_id ?? shownEpicProcess?.project ?? '');
+  const epicProjectId = $derived(
+    shownResource?.project_id ?? shownEpicProcess?.project ?? '',
+  );
   /**
    * The project whose work list the column shows. It comes from the epic that loaded and is held
    * across a switch, so a switch inside one project keeps the column — with its scroll and focus —
@@ -454,8 +456,7 @@
   const shownMarks = $derived.by(() => {
     const ofProcess = { mark: epic?.mark, project: epic?.project_mark };
     const ofResource = { mark: shownResource?.mark, project: shownResource?.project_mark };
-    const [first, second] =
-      marksFrom === 'resource' ? [ofResource, ofProcess] : [ofProcess, ofResource];
+    const [first, second] = marksFrom === 'resource' ? [ofResource, ofProcess] : [ofProcess, ofResource];
     return {
       mark: first.mark ?? second.mark ?? null,
       project: first.project ?? second.project ?? null,
@@ -917,355 +918,343 @@
     <WorkListColumn projectId={listProjectId} currentEpicId={epicId} />
   {/if}
   <div class="epic-view" data-testid="epic-view">
-    {#if ($narrowLayout || !listProjectId) && upParent?.kind && upParent.address}
-      <div class="epic-view__up" data-testid="epic-view-up">
-        <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
-      </div>
-    {/if}
-    {#if isLoading && epic === null && errorCode === null}
-      <div class="epic-view__loading" data-testid="epic-loading">
-        <Skeleton shape="card" rows={3} label={$t('epic.view.loading')} />
-      </div>
-    {:else if errorCode !== null}
-      <div class="epic-view__error" data-testid="epic-error">
-        <ErrorState
-          code={errorCode}
-          actionLabel={$t('common.action.retry')}
-          busy={resourceLoading}
-          onAct={() => loadEpic(false)}
-          titleLevel={2}
-          announce={epic !== null}
-        />
-      </div>
-    {:else if epic}
-      <ObjectPage
-        compact={listColumn}
-        notice={resourceErrorCode !== null}
-        side={epicChatSide}
-        sideOpen={chatShown}
-        onHideSide={hideEpicChat}
-      >
-        <!-- The head names the epic: its mark replaces the kind icon, hidden beside the title
+  {#if ($narrowLayout || !listProjectId) && upParent?.kind && upParent.address}
+    <div class="epic-view__up" data-testid="epic-view-up">
+      <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
+    </div>
+  {/if}
+  {#if isLoading && epic === null && errorCode === null}
+    <div class="epic-view__loading" data-testid="epic-loading">
+      <Skeleton shape="card" rows={3} label={$t('epic.view.loading')} />
+    </div>
+  {:else if errorCode !== null}
+    <div class="epic-view__error" data-testid="epic-error">
+      <ErrorState
+        code={errorCode}
+        actionLabel={$t('common.action.retry')}
+        busy={resourceLoading}
+        onAct={() => loadEpic(false)}
+        titleLevel={2}
+        announce={epic !== null}
+      />
+    </div>
+  {:else if epic}
+    <ObjectPage
+      compact={listColumn}
+      notice={resourceErrorCode !== null}
+      side={epicChatSide}
+      sideOpen={chatShown}
+      onHideSide={hideEpicChat}
+    >
+      <!-- The head names the epic: its mark replaces the kind icon, hidden beside the title
            below it, and the kind's word stays as it stood. -->
-        <span slot="kind"
-          ><SubjectMark
-            kind="epic"
-            mark={shownMarks.mark}
-            projectMark={shownMarks.project}
-            size={24}
-            decorative
-            wordHidden={false}
-          /></span
-        >
-        <span slot="title" data-testid="epic-title">{epic.title}</span>
-        <span slot="id">{epic.epic_id}</span>
+      <span slot="kind"
+        ><SubjectMark
+          kind="epic"
+          mark={shownMarks.mark}
+          projectMark={shownMarks.project}
+          size={24}
+          decorative
+          wordHidden={false}
+        /></span
+      >
+      <span slot="title" data-testid="epic-title">{epic.title}</span>
+      <span slot="id">{epic.epic_id}</span>
 
-        <div slot="state" class="epic-state" data-testid="epic-state-line">
-          <span data-testid="epic-state">
-            <StatusLabel
-              tone={stateTone(resource?.state ?? epic.state)}
-              label={displayState('epic', resource?.state ?? epic.state, $t)}
-            />
-          </span>
-          {#if epic.review_ready}
-            <span class="epic-state__word" data-testid="review-ready-badge">
-              {$t('epic.review.ready')}
-            </span>
-          {/if}
-          {#if resource}
-            <span class="epic-state__word" data-testid="epic-mode">
-              {$t('epic.views.mode', {
-                mode: resource.auto_start ? $t('epic.views.mode_on') : $t('epic.views.mode_off'),
-              })}
-            </span>
-            <span class="epic-state__word" data-testid="epic-scope">
-              {$t('overview.epic.at_once', {
-                running: resource.running ?? '?',
-                scope: resource.scope,
-              })}
-            </span>
-            {#if resource.state === 'ended' && resource.terminal_reason}
-              <span class="epic-state__word" data-testid="epic-end">
-                {$t('overview.ended.epic_end', { end: resource.terminal_reason })}
-              </span>
-            {/if}
-            {#if resourceErrorCode === null && nextPlanId()}
-              <span class="epic-state__word" data-testid="epic-next-plan">
-                {$t('epic.views.next_plan', { plan: nextPlanId() })}
-              </span>
-            {/if}
-          {/if}
-        </div>
-
-        <div slot="primary" class="epic-acts">
-          <WorkControlPanel
-            subjectId={epic.epic_id}
-            subjectKind="epic"
-            projectId={resource?.project_id ?? epic.project}
-            {ended}
-            endedChatOpen={chatOpen && ended}
-            onChatClosed={hideEpicChat}
-            scope={resource?.scope ?? 0}
-            scopeKnown={resource !== null && resourceErrorCode === null}
-            resourceFailed={resourceErrorCode !== null}
-            running={resource?.running ?? null}
-            nextPlan={resourceErrorCode === null ? nextPlanId() : ''}
-            autoStart={resource?.auto_start ?? null}
-            epicTitle={epic.title}
-            epicMark={shownMarks.mark}
-            overlapMaxFiles={resource?.overlap_max_files ?? null}
-            onReview={(register) => void openReview(register)}
-            onDecompose={decompose}
-            onChat={ended || listColumn ? null : openEpicChat}
-            chatCount={listColumn ? 0 : chatHiddenReplies}
-            onChanged={() => void loadEpic(false)}
+      <div slot="state" class="epic-state" data-testid="epic-state-line">
+        <span data-testid="epic-state">
+          <StatusLabel
+            tone={stateTone(resource?.state ?? epic.state)}
+            label={displayState('epic', resource?.state ?? epic.state, $t)}
           />
-        </div>
-
-        <div slot="tabs" class="epic-tabstrip">
-          {#if resource}
-            <div class="epic-tokens mono" data-testid="epic-tokens">
-              <span class="tokens-label">{$t('overview.epic.tokens')}:</span>
-              <span class="tokens-value">{totalLine(resource.tokens.total)}</span>
-              {#if resource.tokens.total.not_measured_tasks > 0}
-                <span class="tokens-unmeasured" data-testid="epic-tokens-unmeasured">
-                  {unmeasuredLine(resource.tokens.total.not_measured_tasks)}
-                </span>
-              {/if}
-              {#if resource.tokens.plans.length > 0 || resource.tokens.own.measured}
-                <span class="tokens-sep" aria-hidden="true">·</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={tokensOpen}
-                  data-testid="epic-tokens-disclosure"
-                  data-advisory={$t('epic.views.tokens_detail.title')}
-                  onclick={() => (tokensOpen = !tokensOpen)}
-                >
-                  {$t('overview.epic.tokens_detail')}
-                </Button>
-              {/if}
-            </div>
-            {#if tokensOpen}
-              <dl class="token-facts" data-testid="epic-token-breakdown">
-                <dt>{$t('epic.views.tokens_own')}</dt>
-                <dd data-testid="epic-own-tokens">{figureLine(resource.tokens.own)}</dd>
-                {#each resource.tokens.plans as plan (plan.plan_id)}
-                  <dt class="mono">{plan.plan_id}</dt>
-                  <dd data-testid={`epic-plan-tokens-${plan.plan_id}`}>
-                    {figureLine(plan.figure)}
-                  </dd>
-                {/each}
-              </dl>
-            {/if}
-            <Tabs
-              tabs={tabItems}
-              active={activeTab}
-              label={$t('epic.views.tabs')}
-              onSelect={selectTab}
-            />
-          {/if}
-        </div>
-
+        </span>
+        {#if epic.review_ready}
+          <span class="epic-state__word" data-testid="review-ready-badge">
+            {$t('epic.review.ready')}
+          </span>
+        {/if}
         {#if resource}
-          {#if activeTab === 'plans'}
-            <div
-              id="epic-panel-plans"
-              role="tabpanel"
-              aria-labelledby={tabElementId('plans')}
-              data-testid="epic-panel-plans"
-            >
-              {@render plans(true)}
-            </div>
-          {:else if activeTab === 'intent'}
-            <div
-              id="epic-panel-intent"
-              role="tabpanel"
-              aria-labelledby={tabElementId('intent')}
-              data-testid="epic-panel-intent"
-            >
-              <section class="epic-facts" data-testid="epic-intent-sources">
-                <h2 class="section-title">{$t('overview.epic.sources')}</h2>
-                {#if resource.sources.length > 0}
-                  <ul class="fact-list list-rows">
-                    {#each resource.sources as source}
-                      <li class="list-row">{source}</li>
-                    {/each}
-                  </ul>
-                {:else}
-                  <p class="text-muted" data-testid="epic-sources-empty">
-                    {$t('epic.views.no_sources')}
-                  </p>
-                {/if}
-              </section>
-              {#key epicId}
-                <EpicIntentPanel {epicId} />
-              {/key}
-            </div>
-          {:else if activeTab === 'landings'}
-            <div
-              id="epic-panel-landings"
-              role="tabpanel"
-              aria-labelledby={tabElementId('landings')}
-              data-testid="epic-panel-landings"
-            >
-              <p data-testid="epic-landing-count">
-                {$t('epic.views.landing_count', { count: landings.length })}
-              </p>
-              {#if landings.length > 0}
-                <ul class="landing-list list-rows">
-                  {#each landings as landing (landing.plan_id)}
-                    <li
-                      class="landing-item list-row"
-                      data-testid={`epic-landing-${landing.plan_id}`}
-                    >
-                      <span class="landing-item__plan mono">{landing.plan_id}</span>
-                      {#if pullRequestUrl(landing.pull_request_url)}
-                        <span class="landing-item__pr">
-                          <ExternalLink
-                            href={pullRequestUrl(landing.pull_request_url)}
-                            label={$t('epic.views.pr', { number: landing.pull_request_number })}
-                          />
-                        </span>
-                      {:else}
-                        <span class="landing-item__pr mono">
-                          {$t('epic.views.pr', { number: landing.pull_request_number })}
-                        </span>
-                      {/if}
-                    </li>
-                  {/each}
-                </ul>
-              {:else}
-                <p class="text-muted" data-testid="epic-landings-empty">
-                  {$t('epic.views.no_landings')}
-                </p>
-              {/if}
-              {#if epic.alongside_landings && epic.alongside_landings.length > 0}
-                <section class="epic-facts" data-testid="epic-alongside">
-                  <h2 class="section-title">{$t('epic.views.alongside')}</h2>
-                  <div class="alongside-list">
-                    {#each epic.alongside_landings as landing}
-                      <div class="alongside-item mono" data-testid="alongside-item">{landing}</div>
-                    {/each}
-                  </div>
-                </section>
-              {/if}
-              <p class="text-muted" data-testid="epic-analysis-missing">
-                {$t('epic.views.analysis_missing')}
-              </p>
-            </div>
-          {:else if activeTab === 'reviews'}
-            <div
-              id="epic-panel-reviews"
-              role="tabpanel"
-              aria-labelledby={tabElementId('reviews')}
-              data-testid="epic-panel-reviews"
-            >
-              <section class="epic-registers" data-testid="epic-registers">
-                <div class="register" data-testid="epic-findings">
-                  <h2 class="section-title">{$t('overview.epic.findings')}</h2>
-                  <p class="register__counts">
-                    {$t('overview.epic.findings_counts', {
-                      new: resource.findings.new,
-                      open: resource.findings.open,
-                      kept: resource.findings.kept,
-                    })}
-                  </p>
-                  {#if resource.state !== 'ended'}
-                    <Button
-                      variant="secondary"
-                      data-testid="open-findings-review"
-                      data-advisory={$t('epic.views.review_open.title')}
-                      onclick={() => void openReview('findings')}
-                    >
-                      {$t('epic.views.review_open')}
-                    </Button>
-                  {/if}
-                </div>
-                <div class="register" data-testid="epic-watches">
-                  <h2 class="section-title">{$t('overview.epic.watches')}</h2>
-                  <p class="register__counts">
-                    {$t('overview.epic.watches_counts', {
-                      open: resource.watches.open,
-                      kept: resource.watches.kept,
-                    })}
-                  </p>
-                  {#if resource.state !== 'ended'}
-                    <Button
-                      variant="secondary"
-                      data-testid="open-watches-review"
-                      data-advisory={$t('epic.views.review_watches.title')}
-                      onclick={() => void openReview('watches')}
-                    >
-                      {$t('epic.views.review_open')}
-                    </Button>
-                  {/if}
-                </div>
-              </section>
-            </div>
-          {:else}
-            <div
-              id="epic-panel-events"
-              role="tabpanel"
-              aria-labelledby={tabElementId('events')}
-              data-testid="epic-panel-events"
-            >
-              <section class="epic-events" data-testid="epic-events">
-                <h2 class="section-title">{$t('overview.epic.events')}</h2>
-                {#if resource.events.length > 0}
-                  <ol class="event-list list-rows">
-                    {#each resource.events as event}
-                      <li class="event-item list-row">
-                        <span class="event-time mono">{formatEventTime(event.at)}</span>
-                        <span class="event-text">{event.text}</span>
-                      </li>
-                    {/each}
-                  </ol>
-                {:else}
-                  <p class="text-muted" data-testid="epic-events-empty">
-                    {$t('epic.views.no_events')}
-                  </p>
-                {/if}
-              </section>
-            </div>
+          <span class="epic-state__word" data-testid="epic-mode">
+            {$t('epic.views.mode', {
+              mode: resource.auto_start ? $t('epic.views.mode_on') : $t('epic.views.mode_off'),
+            })}
+          </span>
+          <span class="epic-state__word" data-testid="epic-scope">
+            {$t('overview.epic.at_once', {
+              running: resource.running ?? '?',
+              scope: resource.scope,
+            })}
+          </span>
+          {#if resource.state === 'ended' && resource.terminal_reason}
+            <span class="epic-state__word" data-testid="epic-end">
+              {$t('overview.ended.epic_end', { end: resource.terminal_reason })}
+            </span>
+          {/if}
+          {#if resourceErrorCode === null && nextPlanId()}
+            <span class="epic-state__word" data-testid="epic-next-plan">
+              {$t('epic.views.next_plan', { plan: nextPlanId() })}
+            </span>
           {/if}
         {/if}
+      </div>
 
-        <svelte:fragment slot="notice">
-          {#if resourceErrorCode !== null && resource !== null}
-            <p class="epic-view__stale" data-testid="epic-resource-stale" role="status">
-              <span>{$t('epic.views.read_failed')}</span>
+      <div slot="primary" class="epic-acts">
+        <WorkControlPanel
+          subjectId={epic.epic_id}
+          subjectKind="epic"
+          projectId={resource?.project_id ?? epic.project}
+          ended={ended}
+          endedChatOpen={chatOpen && ended}
+          onChatClosed={hideEpicChat}
+          scope={resource?.scope ?? 0}
+          scopeKnown={resource !== null && resourceErrorCode === null}
+          resourceFailed={resourceErrorCode !== null}
+          running={resource?.running ?? null}
+          nextPlan={resourceErrorCode === null ? nextPlanId() : ''}
+          autoStart={resource?.auto_start ?? null}
+          epicTitle={epic.title}
+          epicMark={shownMarks.mark}
+          overlapMaxFiles={resource?.overlap_max_files ?? null}
+          onReview={(register) => void openReview(register)}
+          onDecompose={decompose}
+          onChat={ended || listColumn ? null : openEpicChat}
+          chatCount={listColumn ? 0 : chatHiddenReplies}
+          onChanged={() => void loadEpic(false)}
+        />
+      </div>
+
+      <div slot="tabs" class="epic-tabstrip">
+        {#if resource}
+          <div class="epic-tokens mono" data-testid="epic-tokens">
+            <span class="tokens-label">{$t('overview.epic.tokens')}:</span>
+            <span class="tokens-value">{totalLine(resource.tokens.total)}</span>
+            {#if resource.tokens.total.not_measured_tasks > 0}
+              <span class="tokens-unmeasured" data-testid="epic-tokens-unmeasured">
+                {unmeasuredLine(resource.tokens.total.not_measured_tasks)}
+              </span>
+            {/if}
+            {#if resource.tokens.plans.length > 0 || resource.tokens.own.measured}
+              <span class="tokens-sep" aria-hidden="true">·</span>
               <Button
                 variant="ghost"
                 size="sm"
-                loading={resourceLoading}
-                data-testid="epic-resource-retry"
-                onclick={() => void loadEpic(false)}
+                aria-expanded={tokensOpen}
+                data-testid="epic-tokens-disclosure"
+                data-advisory={$t('epic.views.tokens_detail.title')}
+                onclick={() => (tokensOpen = !tokensOpen)}
               >
-                {$t('common.action.retry')}
+                {$t('overview.epic.tokens_detail')}
               </Button>
-            </p>
-          {:else if resourceErrorCode !== null}
-            <div class="epic-view__resource-error" data-testid="epic-resource-error">
-              <ErrorState
-                code={resourceErrorCode}
-                actionLabel={$t('common.action.retry')}
-                onAct={() => loadEpic(true)}
-                titleLevel={2}
-                announce={true}
-              />
-            </div>
+            {/if}
+          </div>
+          {#if tokensOpen}
+            <dl class="token-facts" data-testid="epic-token-breakdown">
+              <dt>{$t('epic.views.tokens_own')}</dt>
+              <dd data-testid="epic-own-tokens">{figureLine(resource.tokens.own)}</dd>
+              {#each resource.tokens.plans as plan (plan.plan_id)}
+                <dt class="mono">{plan.plan_id}</dt>
+                <dd data-testid={`epic-plan-tokens-${plan.plan_id}`}>{figureLine(plan.figure)}</dd>
+              {/each}
+            </dl>
           {/if}
-        </svelte:fragment>
-      </ObjectPage>
+          <Tabs tabs={tabItems} active={activeTab} label={$t('epic.views.tabs')} onSelect={selectTab} />
+        {/if}
+      </div>
 
-      {#if listColumn && resource}
-        <div class="epic-list-column" data-testid="epic-list-column">
-          {@render plans(false)}
-        </div>
+      {#if resource}
+        {#if activeTab === 'plans'}
+          <div
+            id="epic-panel-plans"
+            role="tabpanel"
+            aria-labelledby={tabElementId('plans')}
+            data-testid="epic-panel-plans"
+          >
+            {@render plans(true)}
+          </div>
+        {:else if activeTab === 'intent'}
+          <div
+            id="epic-panel-intent"
+            role="tabpanel"
+            aria-labelledby={tabElementId('intent')}
+            data-testid="epic-panel-intent"
+          >
+            <section class="epic-facts" data-testid="epic-intent-sources">
+              <h2 class="section-title">{$t('overview.epic.sources')}</h2>
+              {#if resource.sources.length > 0}
+                <ul class="fact-list list-rows">
+                  {#each resource.sources as source}
+                    <li class="list-row">{source}</li>
+                  {/each}
+                </ul>
+              {:else}
+                <p class="text-muted" data-testid="epic-sources-empty">
+                  {$t('epic.views.no_sources')}
+                </p>
+              {/if}
+            </section>
+            {#key epicId}
+              <EpicIntentPanel {epicId} />
+            {/key}
+          </div>
+        {:else if activeTab === 'landings'}
+          <div
+            id="epic-panel-landings"
+            role="tabpanel"
+            aria-labelledby={tabElementId('landings')}
+            data-testid="epic-panel-landings"
+          >
+            <p data-testid="epic-landing-count">
+              {$t('epic.views.landing_count', { count: landings.length })}
+            </p>
+            {#if landings.length > 0}
+              <ul class="landing-list list-rows">
+                {#each landings as landing (landing.plan_id)}
+                  <li class="landing-item list-row" data-testid={`epic-landing-${landing.plan_id}`}>
+                    <span class="landing-item__plan mono">{landing.plan_id}</span>
+                    {#if pullRequestUrl(landing.pull_request_url)}
+                      <span class="landing-item__pr">
+                        <ExternalLink
+                          href={pullRequestUrl(landing.pull_request_url)}
+                          label={$t('epic.views.pr', { number: landing.pull_request_number })}
+                        />
+                      </span>
+                    {:else}
+                      <span class="landing-item__pr mono">
+                        {$t('epic.views.pr', { number: landing.pull_request_number })}
+                      </span>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="text-muted" data-testid="epic-landings-empty">
+                {$t('epic.views.no_landings')}
+              </p>
+            {/if}
+            {#if epic.alongside_landings && epic.alongside_landings.length > 0}
+              <section class="epic-facts" data-testid="epic-alongside">
+                <h2 class="section-title">{$t('epic.views.alongside')}</h2>
+                <div class="alongside-list">
+                  {#each epic.alongside_landings as landing}
+                    <div class="alongside-item mono" data-testid="alongside-item">{landing}</div>
+                  {/each}
+                </div>
+              </section>
+            {/if}
+            <p class="text-muted" data-testid="epic-analysis-missing">
+              {$t('epic.views.analysis_missing')}
+            </p>
+          </div>
+        {:else if activeTab === 'reviews'}
+          <div
+            id="epic-panel-reviews"
+            role="tabpanel"
+            aria-labelledby={tabElementId('reviews')}
+            data-testid="epic-panel-reviews"
+          >
+            <section class="epic-registers" data-testid="epic-registers">
+              <div class="register" data-testid="epic-findings">
+                <h2 class="section-title">{$t('overview.epic.findings')}</h2>
+                <p class="register__counts">
+                  {$t('overview.epic.findings_counts', {
+                    new: resource.findings.new,
+                    open: resource.findings.open,
+                    kept: resource.findings.kept,
+                  })}
+                </p>
+                {#if resource.state !== 'ended'}
+                  <Button
+                    variant="secondary"
+                    data-testid="open-findings-review"
+                    data-advisory={$t('epic.views.review_open.title')}
+                    onclick={() => void openReview('findings')}
+                  >
+                    {$t('epic.views.review_open')}
+                  </Button>
+                {/if}
+              </div>
+              <div class="register" data-testid="epic-watches">
+                <h2 class="section-title">{$t('overview.epic.watches')}</h2>
+                <p class="register__counts">
+                  {$t('overview.epic.watches_counts', {
+                    open: resource.watches.open,
+                    kept: resource.watches.kept,
+                  })}
+                </p>
+                {#if resource.state !== 'ended'}
+                  <Button
+                    variant="secondary"
+                    data-testid="open-watches-review"
+                    data-advisory={$t('epic.views.review_watches.title')}
+                    onclick={() => void openReview('watches')}
+                  >
+                    {$t('epic.views.review_open')}
+                  </Button>
+                {/if}
+              </div>
+            </section>
+          </div>
+        {:else}
+          <div
+            id="epic-panel-events"
+            role="tabpanel"
+            aria-labelledby={tabElementId('events')}
+            data-testid="epic-panel-events"
+          >
+            <section class="epic-events" data-testid="epic-events">
+              <h2 class="section-title">{$t('overview.epic.events')}</h2>
+              {#if resource.events.length > 0}
+                <ol class="event-list list-rows">
+                  {#each resource.events as event}
+                    <li class="event-item list-row">
+                      <span class="event-time mono">{formatEventTime(event.at)}</span>
+                      <span class="event-text">{event.text}</span>
+                    </li>
+                  {/each}
+                </ol>
+              {:else}
+                <p class="text-muted" data-testid="epic-events-empty">{$t('epic.views.no_events')}</p>
+              {/if}
+            </section>
+          </div>
+        {/if}
       {/if}
+
+      <svelte:fragment slot="notice">
+        {#if resourceErrorCode !== null && resource !== null}
+          <p class="epic-view__stale" data-testid="epic-resource-stale" role="status">
+            <span>{$t('epic.views.read_failed')}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={resourceLoading}
+              data-testid="epic-resource-retry"
+              onclick={() => void loadEpic(false)}
+            >
+              {$t('common.action.retry')}
+            </Button>
+          </p>
+        {:else if resourceErrorCode !== null}
+          <div class="epic-view__resource-error" data-testid="epic-resource-error">
+            <ErrorState
+              code={resourceErrorCode}
+              actionLabel={$t('common.action.retry')}
+              onAct={() => loadEpic(true)}
+              titleLevel={2}
+              announce={true}
+            />
+          </div>
+        {/if}
+      </svelte:fragment>
+    </ObjectPage>
+
+    {#if listColumn && resource}
+      <div class="epic-list-column" data-testid="epic-list-column">
+        {@render plans(false)}
+      </div>
     {/if}
-  </div>
+  {/if}
+</div>
 </div>
 
 {#snippet plans(withTitle: boolean)}

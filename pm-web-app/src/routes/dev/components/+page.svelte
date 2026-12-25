@@ -536,7 +536,11 @@
           nodes={flowNodes}
           label={$t('designer.flow.name', { unit: $t('designer.pane.structure') })}
         />
-        <OutlineTree rows={outlineRows} label={$t('designer.view.outline')} selectedId="init" />
+        <OutlineTree
+          rows={outlineRows}
+          label={$t('designer.view.outline')}
+          selectedId="init"
+        />
       </div>
 
       <h3 class="dev__section-title">{$t('dev.section.key_values')}</h3>
@@ -1009,11 +1013,7 @@
         <Card title={$t('dev.field.rest')}>
           <div class="dev__stack">
             <TextField label={$t('dev.field.sample_label')} hint={$t('dev.field.sample_hint')} />
-            <TextArea
-              label={$t('dev.field.sample_label')}
-              hint={$t('dev.field.sample_hint')}
-              optional
-            />
+            <TextArea label={$t('dev.field.sample_label')} hint={$t('dev.field.sample_hint')} optional />
             <NumberField label={$t('dev.field.sample_label')} unit="days" allowNever value={30} />
             <SecretField label={$t('common.field.token')} />
             <CodeField label={$t('web.pair.page.code')} />
@@ -1033,10 +1033,7 @@
         <Card title={$t('dev.field.filled')}>
           <div class="dev__stack">
             <TextField label={$t('dev.field.sample_label')} value="sample/path/checkout" mono />
-            <TextArea
-              label={$t('dev.field.sample_label')}
-              value="Multiple lines of text entered here."
-            />
+            <TextArea label={$t('dev.field.sample_label')} value="Multiple lines of text entered here." />
             <NumberField label={$t('dev.field.sample_label')} unit="days" allowNever value={null} />
             <SecretField label={$t('common.field.token')} />
             <CodeField label={$t('web.pair.page.code')} value="KXQB-MRTN" />
@@ -1046,12 +1043,7 @@
               variant="card"
               options={[
                 { value: 'opt1', label: 'Standard', description: 'Default selection' },
-                {
-                  value: 'opt2',
-                  label: 'Enhanced',
-                  marker: 'recommended',
-                  description: 'Recommended choice',
-                },
+                { value: 'opt2', label: 'Enhanced', marker: 'recommended', description: 'Recommended choice' },
               ]}
               value="opt2"
             />
@@ -1123,12 +1115,7 @@
               legend={$t('dev.field.sample_label')}
               name={`radio-disabled-${theme}`}
               options={[
-                {
-                  value: 'd1',
-                  label: 'Choice 1',
-                  disabled: true,
-                  disabledReason: $t('dev.disabled_reason'),
-                },
+                { value: 'd1', label: 'Choice 1', disabled: true, disabledReason: $t('dev.disabled_reason') },
               ]}
               disabled
             />
@@ -1147,6 +1134,7 @@
         <Card title={$t('dev.field.escaping_key_form')}>
           <EscapingKeyForm />
         </Card>
+
       </div>
 
       <div class="dev__stack" data-testid="chat-fixture">
