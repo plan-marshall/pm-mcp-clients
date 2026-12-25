@@ -18,6 +18,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.cuioss.test.juli.LogAsserts;
 import de.cuioss.test.juli.TestLogLevel;
 import de.cuioss.test.juli.junit5.EnableTestLogger;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.DisplayName;
@@ -37,7 +38,7 @@ class ThreadFailuresTest {
     @Test
     @DisplayName("a thread that ended with an exception fails the test that started it")
     void failedThreadFailsTheTest() throws Exception {
-        var broken = new IllegalStateException("broken view");
+        var broken = new IllegalStateException(Generators.letterStrings(8, 16).next());
         run(() -> {
             throw broken;
         });
@@ -76,6 +77,29 @@ class ThreadFailuresTest {
         ThreadFailures.report();
 
         ThreadFailures.keep(Thread.currentThread(), broken, (_, thrown) -> passedOn.set(thrown));
+
+        assertSame(broken, passedOn.get());
+    }
+
+    @Test
+    @DisplayName("a failure that arrives after its test was reported is passed on")
+    void lateFailureIsPassedOn() throws Exception {
+        var broken = new IllegalStateException(Generators.letterStrings(8, 16).next());
+        var passedOn = new AtomicReference<Throwable>();
+        var reported = new CountDownLatch(1);
+        var thread = new Thread(() -> {
+            try {
+                reported.await();
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+            ThreadFailures.keep(Thread.currentThread(), broken, (_, thrown) -> passedOn.set(thrown));
+        });
+        thread.start();
+
+        ThreadFailures.report();
+        reported.countDown();
+        thread.join();
 
         assertSame(broken, passedOn.get());
     }

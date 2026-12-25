@@ -31,6 +31,9 @@ public final class ThreadFailures implements BeforeEachCallback, AfterEachCallba
 
     private static final InheritableThreadLocal<AtomicReference<Throwable>> FAILURE = new InheritableThreadLocal<>();
 
+    /** Closes a record: a failure that arrives later finds it taken. */
+    private static final Throwable REPORTED = new IllegalStateException("the test was reported");
+
     private static final CuiLogger LOGGER = new CuiLogger(ThreadFailures.class);
 
     static {
@@ -41,7 +44,8 @@ public final class ThreadFailures implements BeforeEachCallback, AfterEachCallba
     }
 
     /**
-     * Keeps the failure for the test that started the thread. A thread no test started passes it on.
+     * Keeps the first failure for the test that started the thread. Every other one is passed on: of a
+     * thread no test started, of a second thread, and one that arrives after its test was reported.
      *
      * @param thread   the thread that failed
      * @param thrown   its failure
@@ -49,9 +53,10 @@ public final class ThreadFailures implements BeforeEachCallback, AfterEachCallba
      */
     static void keep(Thread thread, Throwable thrown, Thread.@Nullable UncaughtExceptionHandler previous) {
         var failure = FAILURE.get();
-        if (failure != null) {
-            failure.compareAndSet(null, thrown);
-        } else if (previous != null) {
+        if (failure != null && failure.compareAndSet(null, thrown)) {
+            return;
+        }
+        if (previous != null) {
             previous.uncaughtException(thread, thrown);
         } else {
             LOGGER.error(thrown, OperatorTestLogMessages.ERROR.THREAD_FAILED, thread.getName());
@@ -72,7 +77,7 @@ public final class ThreadFailures implements BeforeEachCallback, AfterEachCallba
     static void report() {
         var failures = FAILURE.get();
         FAILURE.remove();
-        var failure = failures == null ? null : failures.get();
+        var failure = failures == null ? null : failures.getAndSet(REPORTED);
         if (failure != null) {
             throw new AssertionError("a thread of this test failed: " + failure, failure);
         }

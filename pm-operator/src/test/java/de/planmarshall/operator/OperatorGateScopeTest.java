@@ -315,6 +315,85 @@ class OperatorGateScopeTest {
         }
     }
 
+    /**
+     * The act verbs that take a project, with the project left for the client to find: {@code .} is the
+     * one of the working directory and {@code ?} asks. Both are resolved before the verb runs.
+     */
+    static Stream<Arguments> actVerbsWithOpenProject() {
+        var environment = Map.<String, String>of();
+        var root = PmOperator.rootCommandLine(new OperatorContext(environment, Path.of(""), false,
+                                                ClientEnvironment.capture(environment)), new PrintWriter(new StringWriter()),
+                            new PrintWriter(new StringWriter()));
+        return actVerbs().stream().map(row -> (String[]) row.get()[0])
+                            .filter(row -> root.parseArgs(row).asCommandLineList().getLast().getCommandSpec().optionsMap()
+                                                .containsKey("--project"))
+                            .flatMap(row -> Stream.of(".", "?").map(project -> withProject(row, project)))
+                            .map(row -> Arguments.of((Object) row));
+    }
+
+    private static String[] withProject(String[] row, String project) {
+        var args = new ArrayList<>(List.of(row));
+        var named = args.indexOf("--project");
+        if (named >= 0) {
+            args.remove(named + 1);
+            args.remove(named);
+        }
+        args.addAll(List.of("--project", project));
+        return args.toArray(String[]::new);
+    }
+
+    @ParameterizedTest
+    @MethodSource("actVerbsWithOpenProject")
+    @DisplayName("an act verb refuses before the client looks for its project")
+    void actVerbRefusesBeforeItsProjectIsResolved(String[] args) throws Exception {
+        var result = run(true, args);
+
+        assertAll(String.join(" ", args),
+                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
+                            () -> assertTrue(TestText.plain(result.err()).contains(AGENT + " is set"), result.err()),
+                            () -> assertEquals(List.of(), server.requests(), "read the projects before it refused"));
+        try (var untouched = RuntimeFixture.create()) {
+            runWith(untouched, Map.of(AGENT, "1"), true, "", args);
+
+            assertFalse(Files.exists(untouched.base()), String.join(" ", args) + " started a runtime");
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("actVerbsWithOpenProject")
+    @DisplayName("the same verb without a marker reads the projects first (matched control)")
+    void actVerbResolvesItsProjectWhereTheGatePermits(String[] args) {
+        runWith("UNMARKED", true, args);
+
+        assertTrue(server.requests().getFirst().target().startsWith("/api/v1/projects"), String.join(" ", args));
+    }
+
+    @Test
+    @DisplayName("an act verb refuses before the client asks for its plan; without a marker it reads the plans")
+    void actVerbRefusesBeforeItsPlanIsChosen() {
+        var refused = run(true, "config", "roles", "--plan", "?");
+        var untilRefused = List.copyOf(server.requests());
+
+        runWith("UNMARKED", true, "config", "roles", "--plan", "?");
+
+        assertAll(
+                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, refused.code(), refused.err()),
+                            () -> assertEquals(List.of(), untilRefused, "read before it refused"),
+                            () -> assertFalse(server.requests().isEmpty(), "the control read nothing"));
+    }
+
+    @Test
+    @DisplayName("a refusal before the project is resolved is one JSON document beside --json")
+    void refusalBeforeTheProjectIsJson() throws Exception {
+        var result = run(true, "plan", "pause", "fix-relay", "--project", ".", "--json");
+
+        assertAll(
+                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
+                            () -> assertTrue(JsonTree.parse(result.err()).toString().contains("operator_checks"),
+                                                result.err()),
+                            () -> assertEquals(List.of(), server.requests()));
+    }
+
     @Test
     @DisplayName("every verb of the command tree has a row in one of the two matrices")
     void everyVerbHasARow() {
@@ -368,8 +447,9 @@ class OperatorGateScopeTest {
     @MethodSource("acceptForms")
     @DisplayName("a confirmed accept-edit without a marker sends its acceptance with the digest it showed")
     void acceptEditSendsItsAcceptance(String[] args) throws Exception {
-        var stored = new StoreDigestComparison(Generators.letterStrings(5, 10).next() + ".json", 10,
-                            "a" + Generators.integers(1_000, 9_999).next(), 12,
+        var bytes = Generators.integers(1, 99_999);
+        var stored = new StoreDigestComparison(Generators.letterStrings(5, 10).next() + ".json", bytes.next(),
+                            "a" + Generators.integers(1_000, 9_999).next(), bytes.next(),
                             "b" + Generators.integers(1_000, 9_999).next(), null);
         server.close();
         server = fixture.start((request, response) -> response.json(200, "GET".equals(request.method())

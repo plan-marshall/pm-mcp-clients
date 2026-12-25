@@ -116,7 +116,6 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
         private final int[] colour;
         private final int[] background;
         private final boolean[] continuation;
-        private final Set<Integer> invertedRows = new TreeSet<>();
         private final StringBuilder csi = new StringBuilder();
         private final StringBuilder osc = new StringBuilder();
         private int row;
@@ -235,11 +234,13 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                 codePoint = decodeAlternate(codePoint);
             }
             int width = Math.max(1, WCWidth.wcwidth(codePoint));
-            if (column >= columns) {
+            if (column + width > columns) {
                 lineFeed();
                 column = 0;
             }
             int cell = row * columns + column;
+            splitGlyphAt(cell);
+            splitGlyphAt(cell + width);
             cells[cell] = new String(Character.toChars(codePoint));
             inverse[cell] = inverseStyle;
             bold[cell] = boldStyle;
@@ -247,9 +248,6 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             colour[cell] = colourIndex;
             background[cell] = backgroundIndex;
             continuation[cell] = false;
-            if (inverseStyle) {
-                invertedRows.add(row);
-            }
             if (width == 2 && column + 1 < columns) {
                 cells[cell + 1] = null;
                 inverse[cell + 1] = inverseStyle;
@@ -293,7 +291,6 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             int lines = Math.min(count, rows - row);
             shift(row * columns, (row + lines) * columns, (rows - row - lines) * columns);
             clear(row * columns, (row + lines) * columns);
-            recomputeInvertedRows();
             column = 0;
         }
 
@@ -301,29 +298,42 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             int lines = Math.min(count, rows - first);
             shift((first + lines) * columns, first * columns, (rows - first - lines) * columns);
             clear((rows - lines) * columns, rows * columns);
-            recomputeInvertedRows();
         }
 
         private void insertCells(int count) {
             int cell = row * columns + column;
             int width = Math.min(count, columns - column);
+            splitGlyphAt(cell);
+            splitGlyphAt((row + 1) * columns - width);
             shift(cell, cell + width, columns - column - width);
             clear(cell, cell + width);
-            recomputeInvertedRows();
         }
 
         private void deleteCells(int count) {
             int cell = row * columns + column;
             int width = Math.min(count, columns - column);
+            splitGlyphAt(cell);
+            splitGlyphAt(cell + width);
             shift(cell + width, cell, columns - column - width);
             clear((row + 1) * columns - width, (row + 1) * columns);
-            recomputeInvertedRows();
         }
 
         private void eraseCells(int count) {
             int cell = row * columns + column;
-            clear(cell, cell + Math.min(count, columns - column));
-            recomputeInvertedRows();
+            int width = Math.min(count, columns - column);
+            splitGlyphAt(cell);
+            splitGlyphAt(cell + width);
+            clear(cell, cell + width);
+        }
+
+        /**
+         * Blanks a wide glyph whose two cells lie on both sides of the given cell's left edge: what
+         * follows takes one of them, and a terminal never shows half a glyph.
+         */
+        private void splitGlyphAt(int cell) {
+            if (cell < cells.length && continuation[cell]) {
+                clear(cell - 1, cell + 1);
+            }
         }
 
         /** Copies the cells with their attributes; source and target may overlap. */
@@ -336,18 +346,6 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
         private void clear(int from, int to) {
             for (int cell = from; cell < to; cell++) {
                 clear(cell);
-            }
-        }
-
-        private void recomputeInvertedRows() {
-            invertedRows.clear();
-            for (int r = 0; r < rows; r++) {
-                for (int c = 0; c < columns; c++) {
-                    if (inverse[r * columns + c]) {
-                        invertedRows.add(r);
-                        break;
-                    }
-                }
             }
         }
 
@@ -537,9 +535,8 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             if (mode == 2 || mode == 3) {
                 clearAll();
             } else if (mode == 0) {
-                for (int cell = row * columns + column; cell < cells.length; cell++) {
-                    clear(cell);
-                }
+                splitGlyphAt(row * columns + column);
+                clear(row * columns + column, cells.length);
             }
         }
 
@@ -549,37 +546,39 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                 case 2 -> row * columns;
                 default -> row * columns + column;
             };
-            int end = mode == 1 ? row * columns + column + 1 : row * columns + columns;
-            for (int cell = start; cell < Math.min(end, cells.length); cell++) {
-                clear(cell);
-            }
+            int end = Math.min(mode == 1 ? row * columns + column + 1 : row * columns + columns, cells.length);
+            splitGlyphAt(start);
+            splitGlyphAt(end);
+            clear(start, end);
         }
 
         private void clearAll() {
-            for (int cell = 0; cell < cells.length; cell++) {
-                clear(cell);
-            }
-            invertedRows.clear();
+            clear(0, cells.length);
         }
 
+        /** Blanks a cell in the active background, as an {@code xterm} does (its {@code bce} capability). */
         private void clear(int cell) {
             cells[cell] = null;
             inverse[cell] = false;
             bold[cell] = false;
             dim[cell] = false;
             colour[cell] = -1;
-            background[cell] = -1;
+            background[cell] = backgroundIndex;
             continuation[cell] = false;
         }
 
         private AnsiScreen snapshot() {
             var lines = new ArrayList<String>(rows);
             var styles = new ArrayList<List<CellStyle>>(rows);
+            var invertedRows = new TreeSet<Integer>();
             for (int r = 0; r < rows; r++) {
                 var line = new StringBuilder();
                 var rowStyles = new ArrayList<CellStyle>(columns);
                 for (int c = 0; c < columns; c++) {
                     int cell = r * columns + c;
+                    if (inverse[cell]) {
+                        invertedRows.add(r);
+                    }
                     rowStyles.add(new CellStyle(bold[cell], dim[cell], inverse[cell], colour[cell],
                                         background[cell]));
                     if (continuation[cell]) {

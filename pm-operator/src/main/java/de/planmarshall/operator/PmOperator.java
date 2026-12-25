@@ -17,6 +17,7 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
@@ -193,6 +194,15 @@ public final class PmOperator implements Callable<Integer> {
         var humanHelp = helpOrVersionRequested(context, args);
         var stdout = AsciiOutput.of(out, environment, machineReadable && !humanHelp);
         var stderr = AsciiOutput.of(err, environment, machineReadable && !humanHelp);
+        if (ProjectSelector.readsRuntime(context, args) && OperatorActs.isAct(List.of(args))) {
+            // The verb checks the operator itself, but the selector in front of it already asks the
+            // runtime, and may start it: a refused caller must reach neither (PM-SEC-3).
+            try {
+                context.gate().verify();
+            } catch (OperatorSecurityException refusal) {
+                return renderOperatorChecks(refusal, actName(context, args), context, stderr, machineReadable);
+            }
+        }
         var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
         if (!selection.proceed()) {
             return selection.exitCode();
@@ -447,6 +457,48 @@ public final class PmOperator implements Callable<Integer> {
         return String.join(" ", parts);
     }
 
+    /**
+     * @param refusal         the refusal of the operator checks
+     * @param act             the name of the refused command
+     * @param context         the process context
+     * @param err             where the refusal goes
+     * @param machineReadable whether the run prints one document
+     * @return the exit code of the refusal
+     */
+    private static int renderOperatorChecks(OperatorSecurityException refusal, String act, OperatorContext context,
+                        PrintWriter err, boolean machineReadable) {
+        var message = TerminalSanitizer.sanitizeLine(refusal.getMessage());
+        var refusalKey = refusal.refusalKey();
+        if (machineReadable) {
+            RefusalRenderer.renderJsonOperatorChecks(err, message);
+        } else if (refusalKey != null) {
+            var params = new LinkedHashMap<String, Object>(refusal.refusalParams());
+            params.put("act", act);
+            RefusalRenderer.renderParts(err, context.locale(), OperatorStyle.of(context, null), refusalKey, params);
+        } else {
+            err.println(act + ": " + message);
+            err.flush();
+        }
+        return refusal.exitCode();
+    }
+
+    /**
+     * @param context the process context
+     * @param args    the arguments of an act, which begin with its verb
+     * @return the name of the command they address, as the command itself would name it in a refusal
+     */
+    private static String actName(OperatorContext context, String[] args) {
+        var command = new CommandLine(new PmOperator(context), new Factory(context));
+        for (var arg : args) {
+            var subcommand = command.getSubcommands().get(arg);
+            if (subcommand == null) {
+                break;
+            }
+            command = subcommand;
+        }
+        return command.getCommandName();
+    }
+
     private static int handleExecutionException(Exception exception, CommandLine command,
                         OperatorContext context, PrintWriter err, boolean machineReadable) {
         if (exception instanceof StartPrompt.InterruptException
@@ -454,20 +506,7 @@ public final class PmOperator implements Callable<Integer> {
             return StartPrompt.EXIT_INTERRUPTED;
         }
         if (exception instanceof OperatorSecurityException ose) {
-            var message = TerminalSanitizer.sanitizeLine(ose.getMessage());
-            var refusalKey = ose.refusalKey();
-            if (machineReadable) {
-                RefusalRenderer.renderJsonOperatorChecks(err, message);
-            } else if (refusalKey != null) {
-                var params = new LinkedHashMap<String, Object>(ose.refusalParams());
-                params.put("act", command.getCommandName());
-                RefusalRenderer.renderParts(err, context.locale(),
-                                    OperatorStyle.of(context, null), refusalKey, params);
-            } else {
-                err.println(command.getCommandName() + ": " + message);
-                err.flush();
-            }
-            return ose.exitCode();
+            return renderOperatorChecks(ose, command.getCommandName(), context, err, machineReadable);
         }
         if (exception instanceof OperatorRefusedException ore) {
             if (machineReadable) {

@@ -124,7 +124,7 @@ public final class ProjectSelector {
         var machineReadable = PmOperator.machineReadable(args);
         String[] current = args;
         if (asksForProject(current)) {
-            if (machineReadable || !context.isInteractiveTerminal() || List.of(current).contains("--no-input")) {
+            if (!mayAsk(context, current)) {
                 // A machine-readable run never opens the selector: a choice would be human text beside
                 // (or instead of) the one document, so it stops here like a run given --no-input.
                 err.println(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of()));
@@ -160,6 +160,21 @@ public final class ProjectSelector {
             return selectPlan(context, out, err, current, locale, machineReadable, reader);
         }
         return Outcome.proceeding(List.of(current));
+    }
+
+    /**
+     * @param context the operator context
+     * @param args    the arguments of the verb
+     * @return whether {@link #rewrite} asks the runtime for the projects or plans to choose from
+     */
+    static boolean readsRuntime(OperatorContext context, String[] args) {
+        return projectDotGiven(args) || (asksForProject(args) || asksForPlan(args)) && mayAsk(context, args);
+    }
+
+    /** A machine-readable run, one without a terminal and one given {@code --no-input} are never asked. */
+    private static boolean mayAsk(OperatorContext context, String[] args) {
+        return !PmOperator.machineReadable(args) && context.isInteractiveTerminal()
+                            && !List.of(args).contains("--no-input");
     }
 
     /**

@@ -113,7 +113,14 @@ final class OperatorActs {
      * @return {@code true} when the line dispatches an act
      */
     static boolean isAct(String line) {
-        var args = PmConsole.parseArgs(line);
+        return isAct(PmConsole.parseArgs(line));
+    }
+
+    /**
+     * @param args the verb and its arguments
+     * @return {@code true} when they dispatch an act
+     */
+    static boolean isAct(List<String> args) {
         if (args.isEmpty()) {
             return false;
         }

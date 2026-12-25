@@ -24,9 +24,9 @@ final class OperatorTestLogMessages {
     @UtilityClass
     static final class ERROR {
 
-        /** Logged when a thread that no running test started ends with an exception. */
+        /** Logged when a thread ends with an exception that no test reports. */
         static final LogRecord THREAD_FAILED = LogRecordModel.builder()
-                            .template("The thread %s ended with an exception and belongs to no running test")
+                            .template("The thread %s ended with an exception that no test reports")
                             .prefix("OPERATOR_TEST")
                             .identifier(200)
                             .build();
