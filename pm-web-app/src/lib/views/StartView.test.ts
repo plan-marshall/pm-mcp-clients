@@ -1422,6 +1422,157 @@ describe('StartView Back follows the offered link', () => {
   });
 });
 
+describe('the answer to a creation', () => {
+  const READY = {
+    title: 'Relay Hardening',
+    plan_id: 'relay-hardening',
+    id_editable: true,
+    id_from_title: true,
+    parameters: [],
+    landing: 'landing.pull-request',
+    landing_asked: false,
+  };
+
+  /**
+   * @param kind the kind of work the entry starts
+   * @param reason the closed reason of the refusal
+   * @param detail the cause as the runtime sends it
+   * @returns the ready step after a refused creation, which proposes the id that is free
+   */
+  function refusedAnswer(
+    kind: 'plan' | 'epic',
+    reason = 'plan_id_taken',
+    detail: { key: string; args?: Record<string, string> } = {
+      key: 'start.commit_refused.plan_id_taken',
+      args: { id: 'relay-auth', free: 'relay-auth-2' },
+    },
+  ): ReturnType<typeof representation> {
+    return representation({
+      entry: entry({ kind, state: 'start.ready', plan_id: 'relay-auth-2' }),
+      ready: { ...READY, plan_id: 'relay-auth-2' },
+      commit_refused: { reason, detail },
+    });
+  }
+
+  /**
+   * Opens ② Ready of an entry and answers its acts in order.
+   *
+   * @param kind the kind of work the entry starts
+   * @param answers what the runtime answers, the last one repeated
+   * @returns the spy of the acts
+   */
+  function arrange(
+    kind: 'plan' | 'epic',
+    ...answers: ReturnType<typeof representation>[]
+  ): ReturnType<typeof vi.spyOn> {
+    messagesStore.set(loadMessages('en'));
+    arrangeOpen(representation({ entry: entry({ kind, state: 'start.ready' }), ready: READY }));
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: PROJECT,
+      display_name: PROJECT,
+      mark: { letters: 'CL', colour: 'indigo' },
+      epics: [],
+    } as never);
+    vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+      letters: 'RH',
+      colour: 'tone:1',
+    });
+    const act = vi.spyOn(apiClient, 'actEntry');
+    answers.forEach((answer) => act.mockResolvedValueOnce(answer));
+    return act;
+  }
+
+  it('tells a plan whose edited id is taken as refused, on ② Ready with the free id, then starts it', async () => {
+    const act = arrange(
+      'plan',
+      refusedAnswer('plan'),
+      representation({
+        entry: entry({ state: 'start.committed', title: 'Relay Hardening', plan_id: 'relay-auth-2' }),
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.input(await screen.findByTestId('ready-id'), {
+      target: { value: 'relay-auth' },
+    });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('start-create-refused')).toHaveTextContent(
+      'Relay Hardening could not be created: the id relay-auth was taken meanwhile; relay-auth-2 is free. Nothing was created.',
+    );
+    expect(screen.queryByTestId('start-started')).toBeNull();
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
+    expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
+      title: 'Relay Hardening',
+      plan_slug: 'relay-auth',
+    });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('Relay Hardening');
+    expect(screen.queryByTestId('start-create-refused')).toBeNull();
+    expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
+      title: 'Relay Hardening',
+      plan_slug: 'relay-auth-2',
+    });
+  });
+
+  it('keeps an epic whose creation is refused from its decomposition and sets no mark', async () => {
+    const act = arrange('epic', refusedAnswer('epic'));
+    const setMark = vi.spyOn(apiClient, 'setEpicMark');
+    const decomposition = vi.spyOn(apiClient, 'getDecomposition');
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await screen.findByRole('radio', { name: 'Tone 1 (proposed)' });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('start-create-refused')).toHaveTextContent(
+      'the id relay-auth was taken meanwhile',
+    );
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', {
+      title: 'Relay Hardening',
+      epic_slug: 'relay-hardening',
+    });
+    expect(screen.queryByTestId('started-decompose')).toBeNull();
+    expect(setMark).not.toHaveBeenCalled();
+    expect(decomposition).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['config_dirty', 'zq.unknown', 'a file of the project\'s configuration (.marshall/config/) is changed'],
+    ['plan_id_taken', 'start.commit_refused.plan_id_taken', 'what the start needs has changed meanwhile'],
+    ['zq_unknown', 'zq.unknown', 'what the start needs has changed meanwhile'],
+  ])('replaces a detail it cannot render: %s with %s', async (reason, key, sentence) => {
+    arrange('plan', refusedAnswer('plan', reason, { key }));
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+
+    await fireEvent.click(await screen.findByTestId('ready-start'));
+
+    const told = await screen.findByTestId('start-create-refused');
+    expect(told).toHaveTextContent(sentence);
+    expect(told).not.toHaveTextContent('zq');
+    expect(told).not.toHaveTextContent('{');
+  });
+
+  it.each([
+    ['plan', 'start.ready'],
+    ['plan', 'start.sources'],
+    ['plan', 'start-epic.committed'],
+    ['epic', 'start.committed'],
+  ] as const)('tells a %s answered with %s as not understood, never as a start', async (kind, state) => {
+    arrange(kind, representation({ entry: entry({ kind, state, plan_id: 'x' }), ready: READY }));
+    render(StartView, { projectId: PROJECT, kind });
+    if (kind === 'epic') await screen.findByRole('radio', { name: 'Tone 1 (proposed)' });
+
+    await fireEvent.click(await screen.findByTestId('ready-start'));
+
+    expect(await screen.findByTestId('start-create-unknown')).toHaveTextContent(
+      "The runtime's answer to the start was not understood.",
+    );
+    expect(screen.queryByTestId('start-started')).toBeNull();
+  });
+});
+
 describe('the identity mark of an epic’s start', () => {
   const READY = {
     title: 'Relay Hardening',
@@ -1460,8 +1611,12 @@ describe('the identity mark of an epic’s start', () => {
         .mockResolvedValue({ letters: 'RH', colour: 'tone:1' }),
       act: vi.spyOn(apiClient, 'actEntry').mockResolvedValue(
         representation({
-          entry: entry({ kind, state: 'start.ready', created: true } as never),
-          ready: READY,
+          entry: entry({
+            kind,
+            state: kind === 'epic' ? 'start-epic.committed' : 'start.committed',
+            title: 'Relay Hardening',
+            plan_id: 'relay-hardening',
+          }),
         }),
       ),
       setMark: vi

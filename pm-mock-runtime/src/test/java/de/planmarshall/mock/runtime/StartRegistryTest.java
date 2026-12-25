@@ -36,6 +36,8 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.config.ConfigOrigin;
 import de.planmarshall.api.start.AdoptionFailureReason;
+import de.planmarshall.api.start.CommitRefusal;
+import de.planmarshall.api.start.CommitRefusalReason;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryOpenRequest;
 import de.planmarshall.api.start.ScreeningVerdict;
@@ -395,10 +397,11 @@ class StartRegistryTest {
             registry.act(entryId, "add_description", Map.of("text", lowerLetters()));
             var planId = lowerLetters();
 
-            var created = registry.act(entryId, "create", Map.of("plan_id", "  " + planId + " "));
+            var created = registry.act(entryId, "create", Map.of("plan_slug", "  " + planId + " "));
 
             assertNotNull(created);
-            assertEquals(StartState.READY, created.entry().state());
+            assertEquals("start.committed", created.operator().stateId());
+            assertEquals(List.of(), created.operator().links(), "a committed entry offers no act");
             assertEquals(planId, created.entry().planId());
             assertEquals("plan.started", events.getLast().name());
             assertEquals(planId, events.getLast().data().get("plan_id"));
@@ -413,7 +416,7 @@ class StartRegistryTest {
             registry.act(entryId, "add_description", Map.of("text", lowerLetters()));
 
             var created = registry.act(entryId, "create",
-                    Map.of("title", first + " " + second, "plan_id", " "));
+                    Map.of("title", first + " " + second, "plan_slug", " "));
 
             assertNotNull(created);
             assertEquals(first + " " + second, created.entry().title());
@@ -427,12 +430,52 @@ class StartRegistryTest {
             registry.act(entryId, "add_description", Map.of("text", lowerLetters()));
             var epicId = lowerLetters();
 
-            var created = registry.act(entryId, "create", Map.of("plan_id", epicId));
+            var created = registry.act(entryId, "create", Map.of("epic_slug", epicId));
 
             assertNotNull(created);
+            assertEquals("start-epic.committed", created.operator().stateId());
             assertEquals(epicId, created.entry().planId());
             assertEquals("epic.started", events.getLast().name());
             assertEquals(epicId, events.getLast().data().get("epic_id"));
+        }
+
+        @ParameterizedTest(name = "of a {0}")
+        @CsvSource({"plan,plan_slug,start.committed", "epic,epic_slug,start-epic.committed"})
+        @DisplayName("refuses a creation once when the state says so, and creates under the free id after it")
+        void refusesACreationTheStateSays(String kind, String argument, String committed) throws Exception {
+            var taken = lowerLetters();
+            var entryId = seedEntry(Map.of("kind", kind, "state", "start.ready", "title", lowerLetters(),
+                    "create_refusal", Map.of("reason", "plan_id_taken")));
+            var before = events.size();
+
+            var refused = registry.act(entryId, "create", Map.of(argument, taken));
+
+            assertNotNull(refused);
+            assertEquals(StartState.READY, refused.state());
+            assertEquals(CommitRefusal.idTaken(taken, taken + "-2"), refused.commitRefused());
+            assertEquals(taken + "-2", refused.ready().planId(), "the ready step proposes the free id");
+            assertEquals(before, events.size(), "a refused creation starts nothing");
+
+            var created = registry.act(entryId, "create", Map.of());
+
+            assertNotNull(created);
+            assertEquals(committed, created.operator().stateId());
+            assertEquals(taken + "-2", created.entry().planId());
+        }
+
+        @Test
+        @DisplayName("a refusal for another reason keeps the id, and any later act drops the cause")
+        void refusalForAnotherReasonKeepsTheId() throws Exception {
+            var id = lowerLetters();
+            var entryId = seedEntry(Map.of("kind", "plan", "state", "start.ready", "title", lowerLetters(),
+                    "create_refusal", Map.of("reason", "config_dirty")));
+
+            var refused = registry.act(entryId, "create", Map.of("plan_slug", id));
+
+            assertNotNull(refused);
+            assertEquals(CommitRefusal.of(CommitRefusalReason.CONFIG_DIRTY, Map.of()), refused.commitRefused());
+            assertEquals(id, refused.ready().planId());
+            assertNull(registry.act(entryId, "back", Map.of()).commitRefused());
         }
     }
 

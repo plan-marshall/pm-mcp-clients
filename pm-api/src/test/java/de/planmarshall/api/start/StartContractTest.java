@@ -121,11 +121,11 @@ class StartContractTest {
         }
 
         @Test
-        @DisplayName("the start states are the eleven of the specification, verbatim")
+        @DisplayName("the start states are the thirteen the clients meet, verbatim")
         void startStates() {
             assertEquals(Set.of("start.choose", "start.sources", "start.ready", "start.recipe",
-                            "start.recipe-create", "start.refused", "start-epic.adopt", "start-epic.adopt-failed",
-                            "recipe.choose", "recipe.parameters", "recipe.create"),
+                            "start.recipe-create", "start.refused", "start.committed", "start-epic.adopt",
+                            "start-epic.adopt-failed", "start-epic.committed", "recipe.choose", "recipe.parameters", "recipe.create"),
                     new TreeSet<>(StartState.wireValues()));
             assertEquals("start.choose", StartState.CHOOSE.stateId());
             assertThrows(IllegalArgumentException.class, () -> StartState.fromWire("start.bogus"));
@@ -581,9 +581,62 @@ class StartContractTest {
             var operator = new OperatorStateResource(scope, StartState.SOURCES.wireValue(), null, null, null, null,
                     null, null, null, null, null, null, null);
 
-            var state = new StartStateResource(operator, null, null, null, null, List.of());
+            var state = new StartStateResource(operator, null, null, null, null, List.of(), null);
 
             assertNull(state.entryId());
+        }
+
+        @ParameterizedTest(name = "{0} ends in {1}")
+        @CsvSource({"PLAN,start.committed", "EPIC,start-epic.committed"})
+        @DisplayName("a committed entry is terminal, names its work, offers no link and round-trips")
+        void committedStateIsTerminal(EntryKind kind, String stateId) throws Exception {
+            var committed = StartState.committedOf(kind);
+            var id = Generators.letterStrings(4, 12).next();
+            var entry = new EntryResource("ent-3", kind, "pm-mcp-clients", committed, null, id, List.of(), List.of(),
+                    true, false, StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
+
+            var state = StartStateResource.of(entry, null, null, null, List.of());
+
+            assertEquals(stateId, state.operator().stateId());
+            assertTrue(state.state().committed());
+            assertEquals("terminal", state.operator().kind());
+            assertEquals(List.of(), state.operator().links());
+            assertEquals(id, StartStateResource.fromJson(state.toJson()).entry().planId());
+        }
+
+        @Test
+        @DisplayName("a refused creation stands at the ready step with the fact commit_refused and round-trips")
+        void refusedCreationIsAFactOfReady() throws Exception {
+            var id = Generators.letterStrings(4, 12).next();
+            var refused = CommitRefusal.idTaken(id, id + "-2");
+            var entry = new EntryResource("ent-4", EntryKind.PLAN, "pm-mcp-clients", StartState.READY, null, id,
+                    List.of(), List.of(), true, false, StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
+
+            var state = StartStateResource.of(entry, StartReadyResource.ofPlan(null, id + "-2", null), null, null,
+                    List.of(), refused);
+
+            var fact = Map.of("reason", "plan_id_taken", "detail",
+                    Map.of("key", "start.commit_refused.plan_id_taken", "args", Map.of("id", id, "free", id + "-2")));
+            assertEquals(fact, state.operator().facts().get("commit_refused"));
+            assertEquals(refused, StartStateResource.fromJson(state.toJson()).commitRefused());
+        }
+
+        @Test
+        @DisplayName("only the ready state carries a refused creation, and an unknown reason is refused")
+        void refusedCreationFailsClosed() {
+            var scope = new OperatorScope(OperatorScopeKind.MACHINE, null, null, null);
+            var operator = new OperatorStateResource(scope, StartState.SOURCES.wireValue(), null, null, null, null,
+                    null, null, null, null, null, null, null);
+            var refused = CommitRefusal.of(CommitRefusalReason.CONFIG_DIRTY, Map.of());
+            Map<String, Object> unknown = Map.of("reason", "zq_" + Generators.letterStrings(4, 12).next(),
+                    "detail", Map.of("key", "start.commit_refused.other"));
+            Map<String, Object> bare = Map.of("reason", "config_dirty");
+            List<RecipeRef> none = List.of();
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> new StartStateResource(operator, null, null, null, null, none, refused));
+            assertThrows(JsonFormatException.class, () -> CommitRefusal.fromMap(unknown));
+            assertThrows(JsonFormatException.class, () -> CommitRefusal.fromMap(bare));
         }
 
         @Test
@@ -1047,7 +1100,7 @@ class StartContractTest {
         void absentRecipesReadAsNone() {
             var operator = StartStateResource.of(sourcesEntry(), null, null, null, List.of()).operator();
 
-            var state = new StartStateResource(operator, null, null, null, null, null);
+            var state = new StartStateResource(operator, null, null, null, null, null, null);
 
             assertTrue(state.recipes().isEmpty());
         }

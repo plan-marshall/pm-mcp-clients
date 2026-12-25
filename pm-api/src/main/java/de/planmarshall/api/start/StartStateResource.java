@@ -38,8 +38,9 @@ import de.planmarshall.api.source.git.ChangedFile;
  * <p>
  * The states are {@code start.choose}, {@code start.sources}, {@code start.ready},
  * {@code start.recipe}, {@code start.recipe-create}, {@code start.refused},
- * {@code start-epic.adopt}, {@code start-epic.adopt-failed}, {@code recipe.choose},
- * {@code recipe.parameters}, and {@code recipe.create}. The derivation is the contract:
+ * {@code start.committed}, {@code start-epic.adopt}, {@code start-epic.adopt-failed},
+ * {@code start-epic.committed}, {@code recipe.choose}, {@code recipe.parameters}, and
+ * {@code recipe.create}. The derivation is the contract:
  * <ul>
  *   <li>{@code start.choose} offers <em>a plan from sources</em>, <em>a recipe</em> (disabled with
  *       {@code start.choose.no_recipe} where the project offers none), and <em>abandon</em>;</li>
@@ -50,7 +51,10 @@ import de.planmarshall.api.source.git.ChangedFile;
  *   <li>{@code start.ready} shows the title and the derived id, the id of a recipe's plan and of a
  *       plan from a pull request as not editable, and asks no landing; an epic's ready step shows
  *       the project's {@code epic.auto_start} as the value in force with its origin, never asking
- *       it, and never asks the {@code parallelization_scope};</li>
+ *       it, and never asks the {@code parallelization_scope}; after a refused creation it carries
+ *       the fact {@code commit_refused} with the cause;</li>
+ *   <li>{@code start.committed} and {@code start-epic.committed} are terminal: they name the work
+ *       that was created and offer no link;</li>
  *   <li>{@code recipe.choose} and {@code recipe.parameters} offer the recipes and their resolved
  *       parameters, a parameter without an option carrying its reason;</li>
  *   <li>{@code start.refused} shows what is missing and the one action that goes on where it is
@@ -67,6 +71,7 @@ import de.planmarshall.api.source.git.ChangedFile;
  * @param refusal         the refusal of the setup gate, or {@code null}
  * @param adoptionFailure why an adoption failed, or {@code null}
  * @param recipes         the recipes offered at {@code start.recipe} and {@code recipe.choose}
+ * @param commitRefused   why the creation was refused, only on {@code start.ready}, or {@code null}
  */
 public record StartStateResource(
         OperatorStateResource operator,
@@ -74,7 +79,8 @@ public record StartStateResource(
         @Nullable StartReadyResource ready,
         @Nullable StartRefusal refusal,
         @Nullable AdoptionFailure adoptionFailure,
-        List<RecipeRef> recipes
+        List<RecipeRef> recipes,
+        @Nullable CommitRefusal commitRefused
 ) {
 
     public static final String FIELD_START = "start";
@@ -83,6 +89,7 @@ public record StartStateResource(
     public static final String FIELD_REFUSAL = "refusal";
     public static final String FIELD_ADOPTION_FAILURE = "adoption_failure";
     public static final String FIELD_RECIPES = "recipes";
+    public static final String FIELD_COMMIT_REFUSED = "commit_refused";
 
     /** The message key of the chat's role not qualifying. */
     public static final String CHAT_ROLE_UNQUALIFIED = "start.chat.role_unqualified";
@@ -101,6 +108,12 @@ public record StartStateResource(
 
     /** The link id that creates the work. */
     public static final String LINK_CREATE = "create";
+
+    /** The argument of {@link #LINK_CREATE} that names the plan's id. */
+    public static final String ARG_PLAN_SLUG = "plan_slug";
+
+    /** The argument of {@link #LINK_CREATE} that names the epic's id. */
+    public static final String ARG_EPIC_SLUG = "epic_slug";
 
     /** The link id that goes back to the sources. */
     public static final String LINK_BACK = "back";
@@ -130,6 +143,8 @@ public record StartStateResource(
     private static final String ITEM_DISPOSITION_REASON = "disposition_reason";
     private static final String ITEM_CHANGED_FILES = "changed_files";
     private static final String TYPE = "StartStateResource";
+    private static final String KIND_OPERATOR_WAIT = "operator_wait";
+    private static final String KIND_TERMINAL = "terminal";
 
     private static final Set<String> KNOWN_FIELDS = Set.of(
             OperatorStateResource.FIELD_SCOPE, OperatorStateResource.FIELD_STATE, OperatorStateResource.FIELD_PROGRESS,
@@ -138,7 +153,7 @@ public record StartStateResource(
             OperatorStateResource.FIELD_REVISION, OperatorStateResource.FIELD_LINKS, FIELD_START);
 
     private static final Set<String> KNOWN_START_FIELDS = Set.of(
-            FIELD_ENTRY, FIELD_READY, FIELD_REFUSAL, FIELD_ADOPTION_FAILURE, FIELD_RECIPES);
+            FIELD_ENTRY, FIELD_READY, FIELD_REFUSAL, FIELD_ADOPTION_FAILURE, FIELD_RECIPES, FIELD_COMMIT_REFUSED);
 
     public StartStateResource {
         Objects.requireNonNull(operator, "operator");
@@ -151,6 +166,9 @@ public record StartStateResource(
         }
         if (adoptionFailure != null && !operator.stateId().equals(StartState.EPIC_ADOPT_FAILED.wireValue())) {
             throw new IllegalArgumentException("Only the adoption-failed state carries its cause");
+        }
+        if (commitRefused != null && !operator.stateId().equals(StartState.READY.wireValue())) {
+            throw new IllegalArgumentException("Only the ready state carries a refused creation");
         }
     }
 
@@ -167,14 +185,35 @@ public record StartStateResource(
     public static StartStateResource of(EntryResource entry, @Nullable StartReadyResource ready,
                                         @Nullable StartRefusal refusal, @Nullable AdoptionFailure failure,
                                         List<RecipeRef> recipes) {
+        return of(entry, ready, refusal, failure, recipes, null);
+    }
+
+    /**
+     * Derives the representation of an entry's state after a refused creation.
+     *
+     * @param entry         the entry
+     * @param ready         the ready step, required for {@code start.ready}
+     * @param refusal       the refusal, required for {@code start.refused}
+     * @param failure       the adoption failure, required for {@code start-epic.adopt-failed}
+     * @param recipes       the recipes offered in the project
+     * @param commitRefused why the creation was refused, or {@code null}
+     * @return the state representation
+     */
+    public static StartStateResource of(EntryResource entry, @Nullable StartReadyResource ready,
+                                        @Nullable StartRefusal refusal, @Nullable AdoptionFailure failure,
+                                        List<RecipeRef> recipes, @Nullable CommitRefusal commitRefused) {
         Objects.requireNonNull(entry, FIELD_ENTRY);
         var facts = factsOf(entry, ready, refusal, failure, recipes);
+        if (commitRefused != null) {
+            facts.put(FIELD_COMMIT_REFUSED, commitRefused.toMap());
+        }
         var items = itemsOf(entry);
         var links = linksOf(entry, recipes);
         var scope = new OperatorScope(OperatorScopeKind.ENTRY, entry.entryId(), entry.projectId(), null);
-        var operator = new OperatorStateResource(scope, entry.state().wireValue(), null, "operator_wait", null,
+        var operator = new OperatorStateResource(scope, entry.state().wireValue(), null,
+                entry.state().committed() ? KIND_TERMINAL : KIND_OPERATOR_WAIT, null,
                 null, null, List.of(), facts, List.of(), items, null, links);
-        return new StartStateResource(operator, entry, ready, refusal, failure, recipes);
+        return new StartStateResource(operator, entry, ready, refusal, failure, recipes, commitRefused);
     }
 
     /**
@@ -220,6 +259,9 @@ public record StartStateResource(
         if (!recipes.isEmpty()) {
             start.put(FIELD_RECIPES, recipes.stream().map(RecipeRef::toMap).toList());
         }
+        if (commitRefused != null) {
+            start.put(FIELD_COMMIT_REFUSED, commitRefused.toMap());
+        }
         map.put(FIELD_START, start);
         return map;
     }
@@ -256,13 +298,15 @@ public record StartStateResource(
         var readyMap = JsonTree.optionalObject(startFields, FIELD_READY, TYPE);
         var refusalMap = JsonTree.optionalObject(startFields, FIELD_REFUSAL, TYPE);
         var failureMap = JsonTree.optionalObject(startFields, FIELD_ADOPTION_FAILURE, TYPE);
+        var commitMap = JsonTree.optionalObject(startFields, FIELD_COMMIT_REFUSED, TYPE);
         var recipes = StartJson.readEach(StartJson.readObjects(startFields, FIELD_RECIPES), RecipeRef::fromMap);
         try {
             return new StartStateResource(operator,
                     entryMap.isPresent() ? EntryResource.fromMap(entryMap.get()) : null,
                     readyMap.isPresent() ? StartReadyResource.fromMap(readyMap.get()) : null,
                     refusalMap.isPresent() ? StartRefusal.fromMap(refusalMap.get()) : null,
-                    failureMap.isPresent() ? AdoptionFailure.fromMap(failureMap.get()) : null, recipes);
+                    failureMap.isPresent() ? AdoptionFailure.fromMap(failureMap.get()) : null, recipes,
+                    commitMap.isPresent() ? CommitRefusal.fromMap(commitMap.get()) : null);
         } catch (IllegalArgumentException e) {
             throw new JsonFormatException("Invalid StartStateResource: " + e.getMessage(), e);
         }
@@ -391,6 +435,7 @@ public record StartStateResource(
             case REFUSED -> refusedLinks(entry);
             case EPIC_ADOPT -> epicAdoptLinks(entry);
             case EPIC_ADOPT_FAILED -> epicAdoptFailedLinks(entry);
+            case COMMITTED, EPIC_COMMITTED -> List.of();
         };
     }
 

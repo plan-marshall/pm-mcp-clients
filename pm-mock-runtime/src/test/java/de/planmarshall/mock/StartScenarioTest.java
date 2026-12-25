@@ -311,7 +311,7 @@ class StartScenarioTest {
                 .filter(stateId -> stateId.startsWith("start."))
                 .sorted()
                 .toList();
-        assertEquals(18, startStates.size(), "every start case is a state");
+        assertEquals(19, startStates.size(), "every start case is a state");
 
         for (var stateId : startStates) {
             var fixture = startFixture(scenario, stateId);

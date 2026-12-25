@@ -250,6 +250,82 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 |{name} could not be created: {cause}. Nothing was created.
 |{name} konnte nicht angelegt werden: {cause}. Es wurde nichts angelegt.
 
+|`start.create.unknown_answer`
+|The runtime's answer to the start was not understood. Look in the project whether the {kind, select, plan {plan} other {epic}} was created.
+|Die Antwort der Laufzeit auf den Start wurde nicht verstanden. Sieh im Projekt nach, ob {kind, select, plan {der Plan} other {das Epic}} angelegt wurde.
+
+|`start.commit_refused.plan_id_taken`
+|the id {id} was taken meanwhile; {free} is free
+|die Id {id} wurde inzwischen vergeben; {free} ist frei
+
+|`start.commit_refused.lifecycle_closed`
+|the project takes no new work: it was released, or it is not enrolled as a pilot
+|das Projekt nimmt keine neue Arbeit an: es wurde freigegeben oder ist nicht als Pilot aufgenommen
+
+|`start.commit_refused.config_dirty`
+|a file of the project's configuration (.marshall/config/) is changed and not committed; commit or restore it
+|eine Datei der Projektkonfiguration (.marshall/config/) ist geändert und nicht committet; committe sie oder stelle sie wieder her
+
+|`start.commit_refused.config_invalid`
+|a file of the project's configuration is invalid; correct it
+|eine Datei der Projektkonfiguration ist ungültig; korrigiere sie
+
+|`start.commit_refused.format_outdated`
+|a file of the project's configuration has an older format than this version reads
+|eine Datei der Projektkonfiguration hat ein älteres Format, als diese Version liest
+
+|`start.commit_refused.format_newer`
+|a file of the project's configuration has a newer format than this version reads
+|eine Datei der Projektkonfiguration hat ein neueres Format, als diese Version liest
+
+|`start.commit_refused.role_undefined`
+|the workflow names a role that does not exist or is invalid; check the roles in the setup
+|der Workflow nennt eine Rolle, die es nicht gibt oder die ungültig ist; prüfe die Rollen in der Einrichtung
+
+|`start.commit_refused.class_mismatch`
+|the workflow uses a role whose class does not fit; check the roles in the setup
+|der Workflow nutzt eine Rolle, deren Klasse nicht passt; prüfe die Rollen in der Einrichtung
+
+|`start.commit_refused.skill_unresolved`
+|the workflow names a skill the project does not have
+|der Workflow nennt einen Skill, den das Projekt nicht hat
+
+|`start.commit_refused.quorum_invalid`
+|a quorum of the workflow does not fit the roles; check the roles in the setup
+|ein Quorum des Workflows passt nicht zu den Rollen; prüfe die Rollen in der Einrichtung
+
+|`start.commit_refused.quorum_not_diverse`
+|a quorum of the workflow has too few different models; check the roles in the setup
+|ein Quorum des Workflows hat zu wenige verschiedene Modelle; prüfe die Rollen in der Einrichtung
+
+|`start.commit_refused.integration_variant_unset`
+|an integration has no variant yet; choose it in the project's settings
+|eine Integration hat noch keine Variante; wähle sie in den Einstellungen des Projekts
+
+|`start.commit_refused.lesson_unavailable`
+|the lesson was claimed or retired meanwhile
+|die Lesson wurde inzwischen beansprucht oder ausgemustert
+
+|`start.commit_refused.no_local_changes`
+|the checkout has no local changes any more
+|der Checkout hat keine lokalen Änderungen mehr
+
+|`start.commit_refused.pr_not_open`
+|the pull request is not open any more
+|der Pull Request ist nicht mehr offen
+
+|`start.commit_refused.head_not_writable`
+|the branch of the pull request cannot be pushed to any more
+|auf den Branch des Pull Requests kann nicht mehr gepusht werden
+
+|`start.commit_refused.epic_pointer_mismatch`
+|the id belongs to a plan an epic starts itself; choose another one
+|die Id gehört zu einem Plan, den ein Epic selbst startet; wähle eine andere
+
+|`start.commit_refused.other`
+|what the start needs has changed meanwhile
+|was der Start braucht, hat sich inzwischen geändert
+
 |`start.started.title`
 |“{name}” has started.
 |„{name}“ ist gestartet.

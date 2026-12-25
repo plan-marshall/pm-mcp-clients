@@ -42,11 +42,20 @@ public enum StartState {
     /** The setup gate refused the start ({@code start.refused}). */
     REFUSED("start.refused"),
 
+    /** The plan was created and the entry is done; the state names the plan ({@code start.committed}). */
+    COMMITTED("start.committed"),
+
     /** An epic's entry offers an adoptable ledger ({@code start-epic.adopt}). */
     EPIC_ADOPT("start-epic.adopt"),
 
     /** An epic's ledger cannot be adopted ({@code start-epic.adopt-failed}). */
     EPIC_ADOPT_FAILED("start-epic.adopt-failed"),
+
+    /**
+     * The epic was created or adopted and the entry is done; the state names the epic
+     * ({@code start-epic.committed}).
+     */
+    EPIC_COMMITTED("start-epic.committed"),
 
     /** A recipe is chosen from the offered ones ({@code recipe.choose}). */
     RECIPE_CHOOSE("recipe.choose"),
@@ -75,6 +84,21 @@ public enum StartState {
      */
     public String stateId() {
         return wireValue;
+    }
+
+    /**
+     * @param kind the kind of work an entry starts
+     * @return the terminal state in which a creation of that kind succeeded
+     */
+    public static StartState committedOf(EntryKind kind) {
+        return kind.epic() ? EPIC_COMMITTED : COMMITTED;
+    }
+
+    /**
+     * @return {@code true} if the entry's work was created, so the entry is done and offers no act
+     */
+    public boolean committed() {
+        return this == COMMITTED || this == EPIC_COMMITTED;
     }
 
     /**

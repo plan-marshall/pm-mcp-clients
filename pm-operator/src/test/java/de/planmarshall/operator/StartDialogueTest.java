@@ -386,6 +386,7 @@ class StartDialogueTest {
                             "--adopt", "storage-migration");
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains("adopted from the ledger"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("cannot be adopted"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("Abandoned"), outcome.rendered()));
     }

@@ -14,10 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import de.planmarshall.api.start.CommitRefusalReason;
 
 @DisplayName("Start message catalogue")
 class StartCatalogueTest {
@@ -178,5 +183,18 @@ class StartCatalogueTest {
 
         assertEquals("Ein Epic in pm-mcp-clients starten",
                 MessageCatalogue.format("de", "start.epic.title", Map.of("project", "pm-mcp-clients")));
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("every reason a creation is refused for has its own cause")
+    void everyCommitRefusalHasItsText(String locale) {
+        var args = Map.of("id", "a", "free", "b");
+
+        var missing = CommitRefusalReason.wireValues().stream()
+                .filter(wire -> MessageCatalogue.formatIfComplete(locale, "start.commit_refused." + wire, args).isEmpty())
+                .toList();
+
+        assertEquals(List.of(), missing, "reasons without a complete text in " + locale);
     }
 }
