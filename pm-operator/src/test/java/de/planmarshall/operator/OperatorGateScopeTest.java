@@ -312,7 +312,7 @@ class OperatorGateScopeTest {
     void everyVerbHasARow() {
         var environment = markerEnvironment(fixture, "UNMARKED");
         var root = PmOperator.rootCommandLine(new OperatorContext(environment, fixture.base().getParent(), false,
-                            ClientEnvironment.capture(environment)), new PrintWriter(new StringWriter()),
+                                                ClientEnvironment.capture(environment)), new PrintWriter(new StringWriter()),
                             new PrintWriter(new StringWriter()));
         var rows = Stream.concat(actVerbs().stream(), readOnlyVerbs().stream())
                             .map(row -> root.parseArgs((String[]) row.get()[0]).asCommandLineList().getLast())
