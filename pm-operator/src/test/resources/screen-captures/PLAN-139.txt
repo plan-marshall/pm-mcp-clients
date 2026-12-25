@@ -5,7 +5,7 @@
 # 1. The knows line and the starters of an empty chat: opens the unseeded plan relay-auth-v2,
 #    captures the screen the verb opens, and leaves with q / v.
 # 2. Older at the newest page: opens fix-relay, rejects the open proposal, types `older`, and
-#    captures `This is the beginning of the chat.` before leaving.
+#    captures `This is the beginning of the chat.` in `.after.txt` before leaving.
 #
 # The folded notice and `changes` are driven by `ChatKnowsIT` instead: a broadcast in the middle of
 # the capture harness's settle window is not a condition the harness waits on, and the capture hung.

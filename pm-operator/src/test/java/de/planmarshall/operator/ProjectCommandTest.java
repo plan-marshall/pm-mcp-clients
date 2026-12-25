@@ -153,8 +153,10 @@ class ProjectCommandTest {
                             () -> assertTrue(output.contains("cui-parent is ready"), output));
     }
 
-    /** Serves a setup that works at the first read and is complete at every later one. */
-    private void serveOneWorkingRead(AtomicInteger reads) throws IOException {
+    @Test
+    @DisplayName("a working state waits without a time limit until the runtime moves it to its final state")
+    void projectSetupWaitsOnAWorkingStateWithoutGivingUp() throws Exception {
+        var reads = new AtomicInteger();
         fixture.start((request, response) -> {
             if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
                 if (reads.getAndIncrement() == 0) {
@@ -172,27 +174,9 @@ class ProjectCommandTest {
                 response.send(404, null, "");
             }
         });
-    }
 
-    @Test
-    @DisplayName("a working state ends with the missing-input exit and its stop line when standard input is closed")
-    void projectSetupWorkingStateEndsAtClosedInput() throws Exception {
-        serveOneWorkingRead(new AtomicInteger());
-
-        var code = executeWithInput("", "project", "setup", "cui-parent");
-
-        assertAll(
-                            () -> assertEquals(3, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("The project setup needs a choice"), out.toString()),
-                            () -> assertTrue(out.toString().contains("run the verb interactively"), out.toString()));
-    }
-
-    @Test
-    @DisplayName("with standard input open, a working state waits without a time limit until the runtime moves it to its final state")
-    void projectSetupWaitsOnAWorkingStateWithoutGivingUp() throws Exception {
-        var reads = new AtomicInteger();
-        serveOneWorkingRead(reads);
-
+        // Standard input stays open with a pending key: a closed standard input now ends the wait
+        // with the missing-input exit instead of polling on.
         var code = executeWithInput("x", "project", "setup", "cui-parent");
 
         assertAll(

@@ -292,19 +292,6 @@ class HandlerInterruptExitCodeTest {
     }
 
     @Test
-    @DisplayName("the credential removal's confirmation interrupted leaves with 130 and deletes nothing")
-    void credentialsRemovalInterrupt() throws Exception {
-        try (var server = fixture.start((_, response) -> response.json(200, "{}"))) {
-            var code = interruptedAt("Remove the token sonar?",
-                                () -> PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(out, true),
-                                                    "credentials", "remove", "sonar"));
-
-            assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
-            assertNoAct(server);
-        }
-    }
-
-    @Test
     @DisplayName("the device revoke confirmation interrupted leaves with 130 and deletes nothing")
     void revokeConfirmationInterrupt() throws Exception {
         var server = fixture.start((request, response) -> response.json(200, "{}"));

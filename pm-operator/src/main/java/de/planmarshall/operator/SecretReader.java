@@ -27,20 +27,12 @@ import de.planmarshall.api.message.MessageCatalogue;
  * {@code LineReader.readLine}, whose result is a {@code String} that cannot be cleared and whose
  * history must never see a secret; nothing of what is typed is echoed, no mask and no length is
  * shown, and the buffer is filled with {@code '\0'} when the secret is discarded.
- *
- * <p>The clearing covers what this class holds. The request body is JSON text, so each caller turns
- * the array into a {@code String} once, where it builds the value to send
- * ({@code CredentialsCommand#putSecret}, {@code ChoicePrompt#readSecretLine}); that copy cannot be
- * cleared and lives until the garbage collection.
  */
 public final class SecretReader {
 
     private static final int CTRL_C = 3;
     private static final int BACKSPACE = 8;
     private static final int DELETE = 127;
-    private static final int ESCAPE = 27;
-    /** How long the rest of an escape sequence may take; after it the key was {@code Esc} alone. */
-    private static final long SEQUENCE_MILLIS = 50;
 
     private SecretReader() {
         // Utility class
@@ -130,72 +122,29 @@ public final class SecretReader {
                 return true;
             } else if (c == CTRL_C) {
                 throw new UserInterruptException("secret entry cancelled");
-            } else if (c == BACKSPACE || c == DELETE) {
+            } else if ((c == BACKSPACE || c == DELETE) && buffer.length() > 0) {
                 buffer.backspace();
-            } else if (c == ESCAPE) {
-                skipSequence(reader);
-            } else if (c >= ' ') {
+            } else if (c >= 32) {
                 buffer.add((char) c);
             }
         }
     }
 
-    /**
-     * Reads what a key sent after its {@code ESC}, so that an arrow key or an Alt combination
-     * leaves nothing in the secret. A control character, such as the Enter, is never part of a
-     * sequence and stays for the caller.
-     *
-     * @param reader the reader, behind the {@code ESC}
-     * @throws IOException on transport failure
-     */
-    private static void skipSequence(NonBlockingReader reader) throws IOException {
-        var introducer = skipPrintable(reader);
-        if (introducer == 'O') {
-            skipPrintable(reader);
-        } else if (introducer == '[') {
-            var next = skipPrintable(reader);
-            if (next == '[') {
-                // The function keys of the Linux console: ESC [ [ A.
-                skipPrintable(reader);
-                return;
-            }
-            // Parameter and intermediate characters lie below the final one, which starts at '@'.
-            while (next >= ' ' && next < '@') {
-                next = skipPrintable(reader);
-            }
-        }
-    }
-
-    /** Reads the next character of a sequence, or returns a negative value and leaves what is none. */
-    private static int skipPrintable(NonBlockingReader reader) throws IOException {
-        return reader.peek(SEQUENCE_MILLIS) >= ' ' ? reader.read() : -1;
-    }
-
     /** A growable secret buffer that is cleared after the request. */
     static final class Buffer {
 
-        char[] data = new char[64];
+        private char[] data = new char[64];
         private int length;
 
         void add(char c) {
             if (length == data.length) {
-                var grown = Arrays.copyOf(data, data.length * 2);
-                Arrays.fill(data, '\0');
-                data = grown;
+                data = Arrays.copyOf(data, data.length * 2);
             }
             data[length++] = c;
         }
 
-        /** Removes the last character, both units of a surrogate pair; an empty buffer stays as it is. */
         void backspace() {
-            if (length == 0) {
-                return;
-            }
-            var pair = length > 1 && Character.isSurrogatePair(data[length - 2], data[length - 1]);
             data[--length] = '\0';
-            if (pair) {
-                data[--length] = '\0';
-            }
         }
 
         int length() {

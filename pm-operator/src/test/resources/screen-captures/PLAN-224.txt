@@ -2,8 +2,8 @@
 # name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | expected-exit
 #
 # Three screens, each at both documented sizes and in both languages. The console captures leave the
-# command field empty (the console opens, its prompt is the `.before` screen), then type the verb
-# and capture its answer:
+# command field empty (the console opens, the screen is captured at its prompt), then type the verb
+# and capture its answer in the `.after` screen:
 # 1. the console's `help`, the verbs and console commands with the designer line;
 # 2. the console's `help plan`, the plan verb's own usage with its `--changes` option line;
 # 3. `pm-operator --help`, the program's own usage, which prints and exits.

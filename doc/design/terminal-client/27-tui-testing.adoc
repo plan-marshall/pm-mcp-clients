@@ -211,9 +211,9 @@ separated:
 |Extra `KEY=VALUE` pairs, comma separated (`-` for none)
 
 |keys before the capture (optional)
-|Keys typed once the screen has settled and before the capture is written, so that the capture shows
-the state they opened (`\n` for Enter, `\t` for Tab, `\e` for Esc, `\c` for Ctrl+C, `-` for none).
-The fifth field's keys are then typed after the capture, and they end the process.
+|Keys typed once the screen has settled, so that the capture shows the state they opened
+(`\n` for Enter, `\t` for Tab, `\e` for Esc, `\c` for Ctrl+C, `-` for none). The fifth field's keys
+are then typed after the capture, and they end the process.
 
 |broadcast body (optional)
 |A JSON body sent as `POST /mock/broadcast` over the runtime's socket once the screen has settled,
@@ -246,8 +246,7 @@ act verb refused by the gate), so the refusal's output is written instead of fai
 
 Every capture writes its files below `target/screens/{set}/` (or `-Dpm.screens.out`):
 
-* `{name}.txt` — the visible screen, one line per row: the state the keys before the capture opened,
-  or the screen the verb opens when the line names none.
+* `{name}.txt` — the visible screen, one line per row.
 * `{name}.attrs.txt` — per row, the runs of cells that share their attributes: `start-end`, then
   `b` (bold), `d` (dim), `r` (reverse) and `c{n}` (the foreground colour index), `-` for none. The
   rows are numbered from 1 as the screen shows them; the cell runs count from 0, left to right.
@@ -256,8 +255,8 @@ Every capture writes its files below `target/screens/{set}/` (or `-Dpm.screens.o
   view) is read. A capture that types keys writes the whole output, the part after the keys
   included, so what a verb prints when it leaves a view (`q`) is read here.
 
-* `{name}.before.txt` and `{name}.before.attrs.txt` — a capture whose line names the optional keys
-  before the capture also writes the screen as it was before those keys, in the same two shapes.
+* `{name}.after.txt` and `{name}.after.attrs.txt` — a capture whose line names the optional keys
+  before the capture also writes the screen those keys opened, in the same two shapes.
 
 The screen is captured only once something was drawn: a full-screen view enters the alternate
 screen after JLine's terminal probe is answered, so a quiet stretch before that is not a settled

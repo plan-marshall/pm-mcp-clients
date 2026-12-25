@@ -175,7 +175,7 @@ class RefusalStreamTest {
                             Arguments.of("roles show", List.of("roles", "show", id)),
                             Arguments.of("roles qualify", List.of("roles", "qualify", id, "--yes")),
                             Arguments.of("credentials status", List.of("credentials", "status", id)),
-                            Arguments.of("credentials remove", List.of("credentials", "remove", id, "--yes")),
+                            Arguments.of("credentials remove", List.of("credentials", "remove", id)),
                             Arguments.of("web devices", List.of("web", "devices")),
                             Arguments.of("accept-edit", List.of("accept-edit", "workspace", id, "--project", id)),
                             Arguments.of("epic decompose", List.of("epic", "decompose", id, "--project", id)));

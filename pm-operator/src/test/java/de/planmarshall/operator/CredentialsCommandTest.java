@@ -352,7 +352,7 @@ class CredentialsCommandTest {
     @DisplayName("remove retires the entry")
     void remove() throws Exception {
         present();
-        var code = run(context(""), "credentials", "remove", "github", "--yes");
+        var code = run(context(""), "credentials", "remove", "github");
         assertEquals(0, code);
         assertTrue(out.toString().contains("github"), out.toString());
     }
@@ -361,7 +361,7 @@ class CredentialsCommandTest {
     @DisplayName("remove reports a failing runtime")
     void removeFailed() throws Exception {
         fixture.start((request, response) -> response.send(500, null, ""));
-        var code = run(context(""), "credentials", "remove", "github", "--yes");
+        var code = run(context(""), "credentials", "remove", "github");
         assertEquals(PmOperator.EXIT_FAILURE, code);
         assertTrue(err.toString().contains("Failed to remove github: " + ErrorTexts.title("en", (ApiErrorCode) null)),
                             err.toString());

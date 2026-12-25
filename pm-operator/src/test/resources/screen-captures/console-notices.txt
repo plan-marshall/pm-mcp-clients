@@ -2,8 +2,8 @@
 # name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | timing | after-broadcast | before-broadcast
 #
 # Every subject is captured at 80 x 24, 120 x 40 and 200 x 50 in English and German, and at 80 x 24 without colour
-# (NO_COLOR), in ASCII (LANG=C) and on a dumb terminal (TERM=dumb). The first three subjects type nothing before
-# their capture; the web verbs and the LAN question show what their keys opened.
+# (NO_COLOR), in ASCII (LANG=C) and on a dumb terminal (TERM=dumb). The first three subjects read the main capture
+# (`{name}.txt`), the web verbs and the LAN question the capture after their keys (`{name}.after.txt`).
 # On the dumb terminal the dialogue is left with `l` (later) instead of Ctrl+C: there a Ctrl+C in a dialogue ended the
 # console with exit code 130 when this set was first run.
 

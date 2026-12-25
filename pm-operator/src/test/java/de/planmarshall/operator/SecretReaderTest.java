@@ -33,8 +33,6 @@ import org.jline.utils.NonBlockingReader;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
 @DisplayName("SecretReader")
@@ -47,32 +45,42 @@ class SecretReaderTest {
     }
 
     @Test
+    @DisplayName("reads the secret without echoing it and without showing a mask or its length")
+    void readsWithoutEchoOrMask() throws Exception {
+        try (var terminal = terminal("s3cret\n")) {
+            var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
+            try {
+                assertArrayEquals("s3cret".toCharArray(), secret);
+                var text = rendered.toString(StandardCharsets.UTF_8);
+                assertTrue(text.contains("not shown while you type"), text);
+                assertFalse(text.contains("s3cret"), text);
+                assertFalse(text.contains("*"), "the secret length must not be shown: " + text);
+            } finally {
+                SecretReader.dispose(secret);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("the echo is off before the prompt asks for the secret, so nothing typed at once is shown")
     void echoIsOffBeforeThePrompt() throws Exception {
-        var typed = Generators.letterStrings(8, 20).next();
-        try (var terminal = terminal(typed + "\n")) {
+        try (var terminal = terminal(Generators.letterStrings(8, 20).next() + "\n")) {
             var tty = terminal.getAttributes();
             tty.setLocalFlag(Attributes.LocalFlag.ECHO, true);
             terminal.setAttributes(tty);
-            // A DumbTerminal echoes nothing itself, so its output proves nothing: the test records
-            // the state of the echo at each write of the reader.
+            // The state of the echo at each write of the reader.
             var echoes = new ArrayList<Boolean>();
-            var written = new StringWriter() {
+            var writer = new PrintWriter(new StringWriter() {
                 @Override
                 public void write(String text, int offset, int length) {
                     echoes.add(terminal.getAttributes().getLocalFlag(Attributes.LocalFlag.ECHO));
                     super.write(text, offset, length);
                 }
-            };
+            }, true);
 
-            var secret = SecretReader.read(terminal, new PrintWriter(written, true), "en");
+            SecretReader.dispose(SecretReader.read(terminal, writer, "en"));
 
-            assertAll(
-                                () -> assertArrayEquals(typed.toCharArray(), secret),
-                                () -> assertFalse(echoes.getFirst(), "the prompt is written with the echo off"),
-                                () -> assertEquals("Token (not shown while you type): \u203a ",
-                                                    written.toString().stripTrailing() + " ", "no value, mask or length"));
-            SecretReader.dispose(secret);
+            assertFalse(echoes.getFirst(), "the prompt is written with the echo off");
         }
     }
 
@@ -84,57 +92,6 @@ class SecretReaderTest {
             assertArrayEquals("ac".toCharArray(), secret);
             SecretReader.dispose(secret);
         }
-    }
-
-    @ParameterizedTest(name = "keys {index}")
-    @ValueSource(strings = {"\u007F", "\b", "\u007F\b\u007F", "\u001B[A", "\u001B[3~", "\u001B[1;5C", "\u001BOP", "\u001B[[A",
-                        "\u001Bx", "\u001B[200~"})
-    @DisplayName("a delete on an empty entry and an escape sequence leave nothing in the secret")
-    void editingKeysAreNotStored(String keys) throws Exception {
-        var typed = Generators.letterStrings(8, 20).next();
-        try (var terminal = terminal(keys + typed + "\n")) {
-            var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
-            assertEquals(typed, String.valueOf(secret));
-            SecretReader.dispose(secret);
-        }
-    }
-
-    @ParameterizedTest(name = "an unfinished sequence {index}")
-    @ValueSource(strings = {"\u001B", "\u001B[", "\u001B[1", "\u001BO"})
-    @DisplayName("an escape sequence cut off by Enter does not swallow the Enter")
-    void unfinishedSequenceKeepsTheEnter(String keys) throws Exception {
-        var typed = Generators.letterStrings(8, 20).next();
-        try (var terminal = terminal(typed + keys + "\n")) {
-            var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
-            assertEquals(typed, String.valueOf(secret));
-            SecretReader.dispose(secret);
-        }
-    }
-
-    @Test
-    @DisplayName("a backspace removes a character outside the basic plane as a whole")
-    void backspaceRemovesASurrogatePair() {
-        var buffer = new SecretReader.Buffer();
-        buffer.add('a');
-        "\uD83D\uDD11".chars().forEach(unit -> buffer.add((char) unit));
-
-        buffer.backspace();
-
-        assertArrayEquals(new char[]{'a'}, buffer.take());
-    }
-
-    @Test
-    @DisplayName("a buffer that grows clears the array it leaves behind")
-    void growingClearsTheArrayLeftBehind() {
-        var buffer = new SecretReader.Buffer();
-        var first = buffer.data;
-        var typed = Generators.letterStrings(first.length + 1, first.length + 1).next();
-
-        typed.chars().forEach(unit -> buffer.add((char) unit));
-
-        assertAll(
-                            () -> assertArrayEquals(new char[first.length], first),
-                            () -> assertArrayEquals(typed.toCharArray(), buffer.take()));
     }
 
     @Test

@@ -151,7 +151,7 @@ class OperatorGateScopeTest {
                             new String[]{"accept-edit", "enrolment", "pm-mcp-clients"},
                             new String[]{"accept-edit", "workspace", "grants.jsonl", "--project", "pm-mcp-clients"},
                             new String[]{"credentials", "rotate", "github"},
-                            new String[]{"credentials", "remove", "github", "--yes"},
+                            new String[]{"credentials", "remove", "github"},
                             new String[]{"credentials", "set", "github", "--kind", "fine-grained"},
                             new String[]{"config", "set", "language.ui", "de"},
                             new String[]{"config", "unset", "language.ui"},

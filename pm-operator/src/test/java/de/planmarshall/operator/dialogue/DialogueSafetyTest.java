@@ -15,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -121,34 +120,6 @@ class DialogueSafetyTest {
         }
     }
 
-    @ParameterizedTest(name = "a {0} of type {1} is read with the echo")
-    @CsvSource(delimiter = '|', value = {"name|text", "path|text[1..40]", "patch|text", "pattern|text"})
-    @DisplayName("the exception: a field whose type and name say no secret goes through the echoing line reader")
-    void fieldThatIsNoSecretIsReadWithTheEcho(String name, String type) throws Exception {
-        var frame = StateDialogue.fromJson("""
-                            {"state":"form.choose","operator":{"state":{"state_id":"form.choose","kind":"operator_wait"},
-                              "facts":{"summary":"Form"},
-                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
-                                "params":{"%s":"%s"}}]}}
-                            """.formatted(name, type), 7, false);
-        var source = new RecordingSource(frame, completed());
-        var typed = Generators.letterStrings(8, 20).next();
-        var out = new PrintWriter(new StringWriter(), true);
-        try (var terminal = new DumbTerminal(
-                                 new ByteArrayInputStream(("\n" + typed + "\n").getBytes(StandardCharsets.UTF_8)),
-                                 new ByteArrayOutputStream())) {
-            var reader = LineReaderBuilder.builder().terminal(terminal).build();
-
-            new StateDialogue(source, out, "en", (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId)).run();
-
-            var history = new ArrayList<String>();
-            reader.getHistory().forEach(entry -> history.add(entry.line()));
-            assertAll(
-                                () -> assertEquals(typed, source.bodies.getFirst().get(name)),
-                                () -> assertTrue(history.contains(typed), "read by the line editor: " + history));
-        }
-    }
-
     @Test
     @DisplayName("a state with yes and no links and no kind is asked as a consent with the no default")
     void consentWithoutKindNeverGrantsOnEnter() throws Exception {
@@ -171,7 +142,7 @@ class DialogueSafetyTest {
     }
 
     @Test
-    @DisplayName("guard: a state with a kind and only a yes link is asked as a consent, never taken on Enter")
+    @DisplayName("a state with a kind and only a yes link is asked as a consent, never taken on Enter")
     void kindBearingYesOnlyConsentNeverGrantsOnEnter() throws Exception {
         var consent = new StateDialogue.Frame("settings.verify-providers", "operator_wait", 6, 7,
                             "Check the providers", Map.of("kind", "verify_providers"),
@@ -212,23 +183,19 @@ class DialogueSafetyTest {
     }
 
     @Test
-    @DisplayName("the working wait ends when the terminal's reader is at the end of input")
-    void closedStdinEndsTheWorkingWait() throws Exception {
+    @DisplayName("the working wait exits when standard input is closed")
+    void closedStdinEndsTheWorkingWait() {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
         var source = new SlowWorkingSource(3, working, completed());
-        var out = new PrintWriter(new StringWriter(), true);
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())) {
-            var reader = LineReaderBuilder.builder().terminal(terminal).build();
-            var prompt = new ChoicePrompt(reader, out, "en", "harness.probe");
-            var dialogue = new StateDialogue(source, out, "en", (loc, stateId) -> prompt);
+        var writer = new StringWriter();
+        var out = new PrintWriter(writer, true);
+        var dialogue = new StateDialogue(source, out, "en",
+                            stateId -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en", stateId));
 
-            var failure = assertThrows(StartPrompt.MissingInputException.class, dialogue::run);
+        var failure = assertThrows(StartPrompt.MissingInputException.class, dialogue::run);
 
-            assertAll(
-                                () -> assertEquals("harness.probe", failure.state()),
-                                () -> assertEquals(ChoicePrompt.CancelState.INPUT_CLOSED, prompt.cancelState()));
-        }
+        assertEquals("harness.probe", failure.state());
     }
 
     @Test

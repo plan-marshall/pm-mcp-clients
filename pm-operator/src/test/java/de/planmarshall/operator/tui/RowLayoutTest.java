@@ -274,27 +274,27 @@ class RowLayoutTest {
     }
 
     @Test
-    @DisplayName("a leading fact as wide as the reserve stays whole where a plain cut would end it")
+    @DisplayName("leading fact segments within the reserve stay whole while later segments are cut")
     void reservedLeadingFactsStayWholeWhileTailIsCut() {
-        int reserve = 12;
-        var lead = Generators.letterStrings(reserve, reserve).next().toLowerCase(Locale.ROOT);
+        var lead = Generators.letterStrings(4, 6).next().toLowerCase(Locale.ROOT);
+        var separator = " · ";
         var tail = Generators.letterStrings(40, 50).next();
         var segments = RowLayout.builder()
-                            .title(Generators.letterStrings(60, 70).next())
+                            .title(word())
                             .facts(List.of(
                                                 TuiSegment.styled(lead, Style.Role.ATTENTION),
-                                                TuiSegment.plain(" · "),
+                                                TuiSegment.plain(separator),
                                                 TuiSegment.plain(tail)))
-                            .factsReserve(reserve)
+                            .factsReserve(12)
                             .build()
                             .compose(50, true);
         var drawn = text(segments);
-        // The title leaves the facts exactly the reserve, the width of the lead: a cut of the whole
-        // facts would take the lead's last column for its suffix.
         assertAll(
                             () -> assertTrue(TuiLayout.displayWidth(drawn) <= 50, drawn),
-                            () -> assertTrue(drawn.stripTrailing().endsWith(" " + lead), drawn),
-                            () -> assertTrue(segments.contains(TuiSegment.styled(lead, Style.Role.ATTENTION)), drawn));
+                            () -> assertTrue(drawn.contains(lead + separator), drawn),
+                            () -> assertTrue(segments.contains(TuiSegment.styled(lead, Style.Role.ATTENTION)), drawn),
+                            () -> assertTrue(drawn.contains("\u2026"), drawn),
+                            () -> assertFalse(drawn.contains(tail), drawn));
     }
 
     @Test

@@ -1713,10 +1713,8 @@ public final class ConfigCommand implements Callable<Integer> {
                                     "kind", consent.kind().wireValue())));
                 out.println(MessageCatalogue.format(locale, "operator.consents.row_detail", Map.of(
                                     "when", grantedAt(consent, locale),
-                                    "where", consent.channel() != null
-                                                        ? TerminalSanitizer.sanitizeLine(consent.channel())
-                                                        : MessageCatalogue.format(locale, "operator.consents.channel_terminal",
-                                                                            Map.of()))));
+                                    "where", TerminalSanitizer.sanitizeLine(consent.channel() != null
+                                                        ? consent.channel() : "terminal"))));
             }
         }
 
@@ -1966,8 +1964,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                     DOCUMENTS_TEXT_PREFIX + candidate.wireValue(), Map.of());
                 var text = MessageCatalogue.format(locale,
                                     DOCUMENTS_TEXT_PREFIX + candidate.wireValue() + "_text", Map.of());
-                out.println(MessageCatalogue.format(locale, "onboard.settings.documents.row",
-                                    Map.of(INDEX, idx++, "name", name, "text", text))
+                out.println("  " + idx++ + ") " + name + "            " + text
                                     + (candidate == current ? " " + Glyphs.ARROW_LEFT : ""));
             }
             out.flush();
