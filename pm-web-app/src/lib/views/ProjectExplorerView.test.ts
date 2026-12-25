@@ -12,6 +12,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type ProjectExplorer, type WorkflowUnit } from '../api/client';
 import { ClientError } from '../api/errors';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+import { allowDictation } from '../test/voice';
 
 /**
  * The Projects lens (PLAN-59 D1, D4): the list of rows, the one project page beside it, and the acts
@@ -410,6 +411,19 @@ describe('ProjectExplorerView component', () => {
     expect(within(row).getByTestId('action-release')).toBeInTheDocument();
     expect(within(row).getByTestId('action-unenrol')).toBeInTheDocument();
     expect(within(row).queryByTestId('action-add_plan')).toBeNull();
+  });
+
+  it('takes a dictation into the reason of a release, for the released project', async () => {
+    const { sentFrom } = allowDictation();
+    render(ProjectExplorerView);
+    const row = await screen.findByTestId('project-row-pm-mcp-clients');
+    await fireEvent.click(within(row).getByRole('button', { name: 'Actions for pm-mcp-clients' }));
+    await fireEvent.click(await screen.findByTestId('action-release'));
+
+    const sent = await sentFrom(await screen.findByTestId('release-reason-input'));
+
+    expect(sent).toMatchObject({ project: 'pm-mcp-clients' });
+    expect(apiClient.releaseProject).not.toHaveBeenCalled();
   });
 
   it('releases a project through the confirmation, with its reason', async () => {

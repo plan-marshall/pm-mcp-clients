@@ -3,6 +3,7 @@
   import Icon from '../components/Icon.svelte';
   import Button from '../components/Button.svelte';
   import Compose from '../components/Compose.svelte';
+  import VoiceInput from '../components/VoiceInput.svelte';
   import KeyValueList, { type KeyValueItem } from '../components/KeyValueList.svelte';
   import type {
     DecompositionCheckFinding,
@@ -19,6 +20,8 @@
     after: StagedPlanRecord | null;
   } | null = null;
   export let busy = false;
+  /** The project of the start, which a dictation names. */
+  export let project: string | undefined = undefined;
   export let onInstruct: (planId: string | null, instruction: string) => void = () => {};
   export let onAccept: () => void = () => {};
   export let onInstructAgain: () => void = () => {};
@@ -107,6 +110,10 @@
     ];
   }
 </script>
+
+{#snippet microphone(field: HTMLTextAreaElement | undefined)}
+  <VoiceInput target={field} {project} subject={editing ?? ''} />
+{/snippet}
 
 <section class="decomposition-review" data-testid="decomposition-review">
   <h2 class="decomposition-review__title" data-testid="decomposition-title">
@@ -262,6 +269,7 @@
           inputTestid="instruct-input"
           submitTestid="instruct-submit"
           disabled={busy || !instruction.trim()}
+          tools={microphone}
           onsend={submitInstruct}
         />
         <div class="decomposition-review__actions">
@@ -289,6 +297,7 @@
           sendLabel={$t('start.decomposition.send_draft')}
           disabledReason={$t('start.decomposition.instruct_held')}
           disabled={busy || !instruction.trim()}
+          tools={microphone}
           onsend={submitDraft}
         />
         <div class="decomposition-review__actions">

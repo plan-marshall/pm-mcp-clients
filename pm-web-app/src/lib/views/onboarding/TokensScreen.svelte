@@ -1,7 +1,7 @@
 <script lang="ts">
-  import Button from '../../components/Button.svelte';
   import { harnessUsageText, type HarnessTokenInfo } from '../../display/harnessUsage';
   import { t } from '../../i18n';
+  import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -32,15 +32,5 @@
       </li>
     {/each}
   </ul>
-  <div class="state-card__actions">
-    {#each view.links as { id, isPrimary }}
-      <Button
-        variant={isPrimary ? 'primary' : 'secondary'}
-        loading={view.busy}
-        on:click={() => view.onLink(id)}
-      >
-        {view.linkLabel(id)}
-      </Button>
-    {/each}
-  </div>
+  <ScreenActs {view} />
 </div>

@@ -14,6 +14,7 @@ import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { rulesOf, styleOf } from '../../test/templateStyle';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
+import { allowDictation, microphoneOf } from '../test/voice';
 
 const finalizeText = [
   'workflow phase-6-finalize version 5 format 1',
@@ -3697,6 +3698,26 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
         },
       ],
     });
+  });
+
+  it.each([
+    'designer-paste',
+    'workflow-text',
+    'frontmatter-entry-description-start',
+    'frontmatter-exit-description-merged',
+  ])('offers no microphone at %s, which holds no prose of the operator', async (testid) => {
+    allowDictation();
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(describedText));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Paste text' }));
+    await fireEvent.click(screen.getByTestId('validate-button'));
+    await screen.findByTestId('validation-summary');
+    if (testid.startsWith('frontmatter')) {
+      await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    }
+
+    expect(microphoneOf(await screen.findByTestId(testid))).toBeNull();
+    expect(screen.queryAllByTestId('voice-start')).toEqual([]);
   });
 
   it('puts the frontmatter in the About tab, marks a field with a finding and lists entries and exits with their descriptions', async () => {

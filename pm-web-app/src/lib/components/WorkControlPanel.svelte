@@ -1393,6 +1393,7 @@
       scope="archive"
       archive={true}
       followUpProject={projectId}
+      project={projectId}
       proposalAcceptLabel={$t('start.chat.start_follow_up')}
       proposalRejectLabel={$t('start.decomposition.discard')}
       onfollowupopened={onChanged}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '../../components/Button.svelte';
   import { hasMessage, t } from '../../i18n';
+  import WizardFooter from '../../templates/WizardFooter.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -153,7 +154,7 @@
       </li>
     {/each}
   </ul>
-  <div class="state-card__actions">
+  <WizardFooter class="state-card__actions">
     {#each footerLinks as { id, isPrimary }}
       {@const aspect = id.startsWith('change:') ? id.slice('change:'.length) : null}
       <Button
@@ -168,7 +169,7 @@
           : view.linkLabel(id)}
       </Button>
     {/each}
-  </div>
+  </WizardFooter>
 </div>
 
 <style>

@@ -1075,6 +1075,11 @@
     return `${dec.id}:${part.part_id || index}`;
   }
 
+  /** The question a part asks, which a revision replaces: a dictation for the one before is dropped. */
+  function questionOf(dec: DecisionEnvelope, part: DecisionPart, index: number): string {
+    return `${keyOf(dec, part, index)}@${dec.revision ?? 1}`;
+  }
+
   /**
    * @param dec a decision
    * @param part one of its parts
@@ -2099,6 +2104,7 @@
       hint={$t('decision.waiver.reason_required')}
       rows={2}
       testid="waiver-reason"
+      dictation={{ project: dec.project, subject: dec.id }}
       oninput={(event) => (waiverReasons[dec.id] = event.currentTarget.value)}
     />
   </div>
@@ -2270,6 +2276,7 @@
                     placeholder={$t('decision.answer.own_words_placeholder')}
                     rows={3}
                     testid="own-words-{dec.id}-{pIdx}"
+                    dictation={{ project: dec.project, subject: questionOf(dec, part, pIdx) }}
                     oninput={(event) =>
                       (ownWordsTexts[keyOf(dec, part, pIdx)] = event.currentTarget.value)}
                   />
@@ -2355,6 +2362,7 @@
               optional={true}
               rows={2}
               testid="note-{dec.id}-{pIdx}"
+              dictation={{ project: dec.project, subject: questionOf(dec, part, pIdx) }}
               oninput={(event) => (partNotes[keyOf(dec, part, pIdx)] = event.currentTarget.value)}
             />
           </div>
@@ -2443,6 +2451,7 @@
     {#if chatStore && chatSubject}
       <Chat
         subject={chatSubject}
+        project={activeDecision?.project}
         scope="decision"
         archive={false}
         store={chatStore}

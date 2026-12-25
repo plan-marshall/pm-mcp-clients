@@ -11,6 +11,7 @@ import {
   type WorkActions,
 } from '../api/client';
 import { PLAN_ACTS, EPIC_ACTS, handledActIds, tableActIds } from '../actions/byState';
+import { allowDictation } from '../test/voice';
 
 /**
  * `WorkControlPanel` (UC-CTL-1..5, UX-P-04): it draws the acts the state offers through
@@ -1412,6 +1413,9 @@ describe('WorkControlPanel component', () => {
 
     await fireEvent.click(await screen.findByTestId('action-chat'));
     const accept = await screen.findByRole('button', { name: 'Start a plan with it' });
+    const { sentFrom } = allowDictation();
+    const field = screen.getByRole('textbox', { name: 'Your message' });
+    expect((await sentFrom(field)).project).toBe('pm-mcp-clients');
     // The ended work's own words for the two acts of the follow-up card.
     expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument();
     await fireEvent.click(accept);

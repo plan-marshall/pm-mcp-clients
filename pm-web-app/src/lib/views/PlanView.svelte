@@ -2664,6 +2664,7 @@
   {#if chatStore}
     <Chat
       subject={{ kind: 'plan' as const, id: planId, title: plan?.title ?? planId }}
+      project={plan?.project?.project_id}
       scope="plan"
       store={chatStore}
       turnId={$runtimeStore.chatTurn}

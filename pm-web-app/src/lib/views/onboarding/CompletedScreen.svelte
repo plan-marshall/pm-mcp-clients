@@ -3,6 +3,7 @@
   import Icon from '../../components/Icon.svelte';
   import { t } from '../../i18n';
   import { navigateTo } from '../../stores/runtime';
+  import WizardFooter from '../../templates/WizardFooter.svelte';
   import type { ScreenProps } from './screens';
 
   /** The completed card (`onboard.completed`): every done step with its recorded summary. */
@@ -36,12 +37,12 @@
 
   <p class="state-card__next">{$t('onboard.completed.next')}</p>
 
-  <div class="state-card__actions state-card__actions--center">
+  <WizardFooter class="state-card__actions">
     <Button variant="secondary" on:click={() => navigateTo('settings')}>
       {$t('onboard.completed.machine_settings')}
     </Button>
     <Button variant="primary" on:click={() => navigateTo('projects')}>
       {$t('onboard.completed.to_projects')}
     </Button>
-  </div>
+  </WizardFooter>
 </div>

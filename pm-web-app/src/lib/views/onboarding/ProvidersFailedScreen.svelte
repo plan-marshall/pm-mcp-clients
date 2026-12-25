@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import CredentialEntry from '../../components/CredentialEntry.svelte';
   import { t } from '../../i18n';
+  import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -82,17 +83,7 @@
     {/if}
   </div>
 
-  <div class="state-card__actions">
-    {#each view.links as { id, isPrimary }}
-      <Button
-        variant={isPrimary ? 'primary' : 'secondary'}
-        loading={view.busy}
-        on:click={() => view.onLink(id)}
-      >
-        {view.linkLabel(id)}
-      </Button>
-    {/each}
-  </div>
+  <ScreenActs {view} />
 </div>
 
 <style>

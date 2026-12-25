@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, afterUpdate, type Snippet } from 'svelte';
   import SideColumn from './SideColumn.svelte';
+  import WizardFooter from './WizardFooter.svelte';
   import { registerShortcut } from '../components/shortcuts';
   import { MEASURE_FALLBACK, pageInset, windowFor } from './columnWindow';
 
@@ -127,15 +128,11 @@
         <slot />
 
         {#if $$slots.back || $$slots.secondary || $$slots.primary}
-          <footer class="wizard-page__footer" data-testid="wizard-page-footer">
-            <div class="wizard-page__back">
-              <slot name="back" />
-            </div>
-            <div class="wizard-page__acts">
-              <slot name="secondary" />
-              <slot name="primary" />
-            </div>
-          </footer>
+          <WizardFooter>
+            {#snippet back()}<slot name="back" />{/snippet}
+            <slot name="secondary" />
+            <slot name="primary" />
+          </WizardFooter>
         {/if}
       </div>
     </div>
@@ -203,25 +200,6 @@
     border-radius: var(--radius-lg);
     background-color: var(--color-bg-surface);
     box-shadow: var(--shadow-1);
-  }
-
-  /* The card's own act row: its divider closes the content and its acts sit at the card's foot. */
-  .wizard-page__footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-block-start: var(--space-5);
-    padding-block-start: var(--space-4);
-    border-block-start: 1px solid var(--color-border);
-  }
-
-  .wizard-page__acts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
   }
 
   /* The phone takes the app's narrow inset, as every view did before the template owned it. */

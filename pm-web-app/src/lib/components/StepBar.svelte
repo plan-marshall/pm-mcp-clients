@@ -102,19 +102,18 @@
 </nav>
 
 <style>
+  /* The bar wraps: the wizard's 720 px hold it in one line where the names are short. */
   .step-bar {
-    padding: var(--space-3) var(--space-4);
-    background-color: var(--color-bg-surface);
-    border-bottom: 1px solid var(--color-border);
-    overflow-x: auto;
+    inline-size: 100%;
+    min-inline-size: 0;
   }
 
   .step-bar__list {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     list-style: none;
     gap: var(--space-2);
-    min-width: max-content;
   }
 
   .step-bar__item {
@@ -220,10 +219,6 @@
   }
 
   @media (max-width: 767px) {
-    .step-bar {
-      padding: var(--space-2) var(--space-3);
-    }
-
     .step-bar__list {
       gap: var(--space-1);
     }

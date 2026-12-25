@@ -6,6 +6,7 @@ import { apiClient } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import type { ChatResource, ChatTarget, LocalChatTurn } from '../chat/types';
+import { allowDictation, microphoneOf } from '../test/voice';
 
 function makeChat(overrides: Partial<ChatResource> = {}): ChatResource {
   return {
@@ -99,6 +100,17 @@ describe('Chat', () => {
     expect(onhide).toHaveBeenCalledTimes(1);
     expect(opener).toHaveFocus();
     opener.remove();
+  });
+
+  it('takes a dictation into the draft, for the project of the subject, and sends no message', async () => {
+    const { sentFrom } = allowDictation();
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const request = vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat());
+    render(Chat, { props: { subject, scope: 'plan', project: 'pm-relay' } });
+    const field = await screen.findByRole('textbox', { name: 'Your message' });
+
+    expect(await sentFrom(field)).toMatchObject({ project: 'pm-relay' });
+    expect(request.mock.calls.filter(([method]) => method !== 'GET')).toEqual([]);
   });
 
   it('renders empty chat line and starter chips that fill the draft without sending', async () => {
@@ -278,7 +290,8 @@ describe('Chat', () => {
   });
 
   it('offers the stream retry on the archive chat, whose replies arrive over that stream too', async () => {
-    let emitState: ((state: 'connecting' | 'connected' | 'reconnecting' | 'offline') => void) | undefined;
+    let emitState:
+      ((state: 'connecting' | 'connected' | 'reconnecting' | 'offline') => void) | undefined;
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(
       (_path, _onEvent, _signal, onState) => {
         emitState = onState;
@@ -295,7 +308,8 @@ describe('Chat', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('asks for confirmation before New chat when a proposal is open on a live chat', async () => {    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+  it('asks for confirmation before New chat when a proposal is open on a live chat', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     const req = vi.spyOn(apiClient, 'request').mockImplementation(async (method) => {
       if (method === 'GET') {
         return makeChat({
@@ -387,6 +401,82 @@ describe('Chat', () => {
       expect(req).toHaveBeenCalledWith('POST', '/api/v1/plans/fix-relay/chat'),
     );
     expect(onnew).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a text dictated for the chat before out of a new chat', async () => {
+    const { stopIn } = allowDictation();
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    let opened = 100;
+    vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+      if (method === 'POST' && String(path).endsWith('/chat')) opened += 1;
+      return makeChat({ id: `chat-${opened}` }) as never;
+    });
+    const onnew = vi.fn();
+    render(Chat, { props: { subject, scope: 'plan', onnew } });
+    const field = await screen.findByRole('textbox', { name: 'Your message' });
+    await screen.findByText('Fix Relay Transport');
+    const { answer } = await stopIn(field);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    await vi.waitFor(() => expect(onnew).toHaveBeenCalledOnce());
+    answer();
+
+    await vi.waitFor(() => expect(microphoneOf(field)).not.toBeNull());
+    expect(field).toHaveValue('');
+  });
+
+  it('keeps a dictated text out of the chat another client replaced this one with', async () => {
+    const { stopIn } = allowDictation();
+    let reset = (): void => {};
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+      reset = () => onEvent('reset', {});
+      return () => {};
+    });
+    const read = vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat());
+    render(Chat, { props: { subject, scope: 'plan' } });
+    await screen.findByText('Fix Relay Transport');
+    const field = screen.getByRole('textbox', { name: 'Your message' });
+    const { answer } = await stopIn(field);
+
+    read.mockResolvedValue(
+      makeChat({ id: 'chat-102', role: { name: 'successor', model: 'opus' } }),
+    );
+    reset();
+    await screen.findAllByText(/successor/);
+    answer();
+
+    await vi.waitFor(() => expect(microphoneOf(field)).not.toBeNull());
+    expect(field).toHaveValue('');
+  });
+
+  it('leaves the dictation of another subject alone when a new chat opens late', async () => {
+    const { stopIn } = allowDictation();
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    let openLate = (): void => {};
+    vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
+      const plan = String(path).includes('fix-relay') ? 'fix-relay' : 'fix-daemon';
+      const chat = makeChat({ id: `chat-${plan}`, subject: { kind: 'plan', id: plan } });
+      if (method === 'POST' && String(path).endsWith('/chat'))
+        return new Promise((resolve) => (openLate = () => resolve(chat as never)));
+      return Promise.resolve(chat as never);
+    });
+    const onnew = vi.fn();
+    const { rerender } = render(Chat, { props: { subject, scope: 'plan', onnew } });
+    await screen.findByText('Fix Relay Transport');
+    await fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    await vi.waitFor(() =>
+      expect(apiClient.request).toHaveBeenCalledWith('POST', '/api/v1/plans/fix-relay/chat'),
+    );
+
+    await rerender({ subject: { kind: 'plan', id: 'fix-daemon', title: 'Fix Daemon' } });
+    await screen.findByText('Fix Daemon');
+    const field = screen.getByRole('textbox', { name: 'Your message' });
+    const { answer } = await stopIn(field);
+    openLate();
+    await vi.waitFor(() => expect(onnew).toHaveBeenCalledOnce());
+    answer();
+
+    await vi.waitFor(() => expect(field).toHaveValue('Add a retry.'));
   });
 
   it('renders a completed notice line without announcing it again', async () => {
@@ -671,7 +761,9 @@ describe('Chat', () => {
       },
     });
 
-    await vi.waitFor(() => expect(screen.getByText(/planner knows:/)).toHaveTextContent('version 8'));
+    await vi.waitFor(() =>
+      expect(screen.getByText(/planner knows:/)).toHaveTextContent('version 8'),
+    );
   });
 
   it.each([

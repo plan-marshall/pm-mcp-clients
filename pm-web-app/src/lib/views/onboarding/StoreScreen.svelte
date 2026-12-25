@@ -1,7 +1,7 @@
 <script lang="ts">
   import AspectChoice, { type StoreRow } from '../../components/AspectChoice.svelte';
-  import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
+  import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -11,7 +11,7 @@
   let stores = $derived(view.arrayField<StoreRow>('stores'));
 
   /** The later run's step out, when the state offers one. */
-  const backLink = $derived(view.linkBy('back'));
+  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
 
   /**
    * Records the link of the kind the operator chose: `os` for an available OS store, `file` for the
@@ -47,27 +47,13 @@
   </div>
   {#if stores.length > 0}
     <AspectChoice kind="store" {stores} busy={view.busy} onRecord={record} />
-    {#if backLink}
-      <div class="state-card__actions">
-        <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(backLink.id)}>
-          {view.linkLabel(backLink.id)}
-        </Button>
-      </div>
-    {/if}
+    <ScreenActs {view} links={backLinks} />
   {:else if view.links.length === 0}
     <p class="state-card__next">{$t('onboard.state.no_links')}</p>
   {:else}
-    <div class="state-card__actions">
-      {#each view.links as { id, isPrimary } (id)}
-        <Button
-          variant={isPrimary ? 'primary' : 'secondary'}
-          loading={view.busy}
-          data-testid={isPrimary ? 'store-record' : `store-action-${id}`}
-          on:click={() => view.onLink(id)}
-        >
-          {view.linkLabel(id)}
-        </Button>
-      {/each}
-    </div>
+    <ScreenActs
+      {view}
+      testid={(link) => (link.isPrimary ? 'store-record' : `store-action-${link.id}`)}
+    />
   {/if}
 </div>

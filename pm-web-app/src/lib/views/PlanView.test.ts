@@ -29,6 +29,7 @@ import { makeRuntimeState } from '../test/runtimeState';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
+import { allowDictation } from '../test/voice';
 
 /**
  * @param hour the hour of 15 October 2026, in the zone the test runs in
@@ -5733,6 +5734,17 @@ describe('PlanView chat side column', () => {
       }
       return Promise.resolve({}) as never;
     });
+  });
+
+  it("takes a dictation into the plan's chat, for the plan's project", async () => {
+    const { sentFrom } = allowDictation();
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+    render(PlanView);
+
+    const field = await screen.findByRole('textbox', { name: 'Your message' });
+    await screen.findByTestId('plan-title');
+
+    expect((await sentFrom(field)).project).toBe('pm-mcp-clients');
   });
 
   it('opens the plan chat in the side column from chat=open and hides it by replacing the address', async () => {

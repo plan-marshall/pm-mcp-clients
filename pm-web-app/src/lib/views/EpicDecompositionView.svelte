@@ -4,6 +4,7 @@
   import Button from '../components/Button.svelte';
   import Dialog from '../components/Dialog.svelte';
   import Compose from '../components/Compose.svelte';
+  import VoiceInput from '../components/VoiceInput.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
   import Icon from '../components/Icon.svelte';
   import ErrorState from '../components/ErrorState.svelte';
@@ -412,6 +413,10 @@
   }
 </script>
 
+{#snippet microphone(field: HTMLTextAreaElement | undefined)}
+  <VoiceInput target={field} project={projectId || undefined} subject={instructPlanId ?? ''} />
+{/snippet}
+
 <div class="decomposition" data-testid="epic-decomposition">
   {#if isLoading}
     <div class="decomposition__loading">
@@ -620,6 +625,7 @@
     inputTestid="instruct-input"
     submitTestid="instruct-submit"
     disabled={busy || instruction.trim().length === 0}
+    tools={microphone}
     onsend={submitInstruct}
   />
   <svelte:fragment slot="footer">

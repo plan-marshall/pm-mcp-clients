@@ -172,6 +172,9 @@ recording. Or a sample of the previous recording that arrives late clears the me
 Guard:: Component tests with a fake source and a fake clock: no sample at all, and samples that stop, show the message after
 2 s and end the recording 10 s later, what was recorded transcribed once; samples that come again clear the message and
 the recording goes on; a late sample of an ended recording changes nothing. Matched control: two minutes of samples of
-zero level show no message and end only at the recording's limit.
+zero level show no message and end only at the recording's limit. The tests:
+link:../../pm-web-app/src/lib/voice/recorder.test.ts[`recorder.test.ts`] (_a microphone that delivers nothing_, with the late
+sample and the matched control), link:../../pm-web-app/src/lib/components/VoiceInput.test.ts[`VoiceInput.test.ts`] (the field's
+message) and link:../../pm-web-e2e/tests/voice.spec.js[`voice.spec.js`] (a muted device in the browser).
 Fixture:: `walidboulanouar/freefall` issue #1156: no callback, or three packets and then none, left the state _Listening_.
 Source:: Article analysis `openai-skydive-freefall-repository` of plan-marshall-documentation.

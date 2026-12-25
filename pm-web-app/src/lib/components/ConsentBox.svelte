@@ -1,9 +1,11 @@
 <script lang="ts">
   import { t } from '../i18n';
   import Button from './Button.svelte';
+  import WizardFooter from '../templates/WizardFooter.svelte';
 
   /**
-   * The one consent pattern of the onboarding (shared with the terminal client).
+   * The one consent pattern of the onboarding (shared with the terminal client). It fills the wizard's
+   * card and draws the wizard's footer; the surface is the template's.
    *
    * It adds nothing the server did not state: each field is shown only when the consent kind
    * states it, the remember choice is a choice inside the screen (so the primary button stays one
@@ -105,10 +107,12 @@
     {/if}
   </fieldset>
 
-  <div class="consent-box__actions">
-    <Button variant="ghost" on:click={onDecline} disabled={busy}>
-      {declineLabel ?? $t('common.consent.no')}
-    </Button>
+  <WizardFooter class="consent-box__actions">
+    {#snippet back()}
+      <Button variant="ghost" on:click={onDecline} disabled={busy}>
+        {declineLabel ?? $t('common.consent.no')}
+      </Button>
+    {/snippet}
     {#if onDeclineWithoutAdvice}
       <Button
         variant="secondary"
@@ -122,18 +126,10 @@
     <Button variant="primary" on:click={() => onAccept(remember)} loading={busy}>
       {primaryLabel ?? $t('common.consent.yes')}
     </Button>
-  </div>
+  </WizardFooter>
 </section>
 
 <style>
-  .consent-box {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background-color: var(--color-bg-surface);
-    padding: var(--space-6);
-    box-shadow: var(--shadow-1);
-  }
-
   .consent-box__title {
     font-size: var(--text-lg);
     font-weight: 600;
@@ -197,28 +193,10 @@
     color: var(--color-text-muted);
   }
 
-  .consent-box__actions {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid var(--color-border);
-    padding-top: var(--space-4);
-    gap: var(--space-3);
-  }
-
   @media (max-width: 767px) {
-    .consent-box {
-      padding: var(--space-4);
-    }
-
     .consent-box__row {
       grid-template-columns: 1fr;
       gap: var(--space-1);
-    }
-
-    .consent-box__actions {
-      flex-direction: column-reverse;
-      align-items: stretch;
     }
   }
 </style>

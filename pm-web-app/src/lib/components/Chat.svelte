@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { readPlanSnapshot } from '../chat/client';
   import { subjectKeyFor } from '../chat/routes';
   import { translateChatMessage } from '../chat/messages';
@@ -15,6 +15,7 @@
   import Button from './Button.svelte';
   import ChatTranscript from './ChatTranscript.svelte';
   import Compose from './Compose.svelte';
+  import VoiceInput from './VoiceInput.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import KindMark, { type Kind } from './KindMark.svelte';
 
@@ -37,7 +38,8 @@
     onfollowupopened?: () => void;
     onhide?: () => void;
     onnew?: () => void;
-    microphone?: Snippet;
+    /** The project of the subject, which a dictation into the composer names. */
+    project?: string | null;
     /** Optional externally managed store (used by stories and tests). */
     store?: ChatStore;
     /** Whether the chat draws its own _Hide the chat_ act; the side column's template owns it. */
@@ -58,7 +60,7 @@
     onfollowupopened,
     onhide,
     onnew,
-    microphone,
+    project = null,
     store: injectedStore,
     hideAct = true,
   }: ChatProps = $props();
@@ -95,6 +97,8 @@
     })),
   );
 
+  /** How often this subject's chat became another one: a dictation belongs to the one it was for. */
+  let replacedChats = $state(0);
   /** The store the subscription effect follows, so a swap re-subscribes. */
   let subscribedStore: ChatStore | null = null;
   /** The owned store that is connected, so a subject change connects the new one. */
@@ -122,7 +126,11 @@
     // A store swap is another subject: the follow-up guard belongs to the chat, not the component.
     followUpSeeded = false;
     toldFollowUp = '';
+    let chatId: string | null = null;
     return store.subscribe((value) => {
+      const nextId = value.chat?.id ?? null;
+      if (chatId !== null && nextId !== null && nextId !== chatId) replacedChats += 1;
+      chatId = nextId ?? chatId;
       chatState = value;
     });
   });
@@ -779,6 +787,14 @@
           </span>
         {/if}
       </div>
+    {/snippet}
+
+    {#snippet microphone(field: HTMLTextAreaElement | undefined)}
+      <VoiceInput
+        target={field}
+        project={project ?? undefined}
+        subject={`${storeKey}#${replacedChats}`}
+      />
     {/snippet}
 
     <Compose

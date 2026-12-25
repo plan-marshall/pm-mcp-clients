@@ -4,6 +4,7 @@
   import Dialog from './Dialog.svelte';
   import Button from './Button.svelte';
   import Compose from './Compose.svelte';
+  import VoiceInput from './VoiceInput.svelte';
   import TextField from './TextField.svelte';
   import StatusLabel from './StatusLabel.svelte';
 
@@ -19,6 +20,8 @@
    */
   interface Props {
     epicId: string;
+    /** The project of the epic, which a dictation names. */
+    project?: string;
     register?: 'findings' | 'watches';
     review?: ReviewResource | null;
     open?: boolean;
@@ -40,6 +43,7 @@
 
   let {
     epicId,
+    project,
     register = 'findings',
     review = null,
     open = false,
@@ -187,6 +191,10 @@
   }
 </script>
 
+{#snippet microphone(field: HTMLTextAreaElement | undefined)}
+  <VoiceInput target={field} {project} subject={selected?.item_id} />
+{/snippet}
+
 <Dialog
   {open}
   title={$t('control.review.title', { epic: epicId, register })}
@@ -331,6 +339,7 @@
                 inputTestid="review-instruction"
                 submitTestid="review-instruct"
                 disabled={busy}
+                tools={microphone}
                 onsend={instruct}
               />
             </div>
@@ -394,6 +403,7 @@
                 inputTestid="review-plan-instruction"
                 submitTestid="review-plan-redraft"
                 disabled={busy}
+                tools={microphone}
                 onsend={redraft}
               />
               <div class="review-modal__actions">

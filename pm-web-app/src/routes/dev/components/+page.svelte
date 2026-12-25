@@ -57,6 +57,7 @@
   import { refreshesIntentView } from '../../../lib/components/intentEvents';
   import ColumnEngineFixture from '../../../lib/dev/ColumnEngineFixture.svelte';
   import ChatFixture from '../../../lib/dev/ChatFixture.svelte';
+  import VoiceFixture from '../../../lib/dev/VoiceFixture.svelte';
   import DemoFormFixture from '../../../lib/dev/DemoFormFixture.svelte';
   import EscapingKeyForm from '../../../lib/dev/EscapingKeyForm.svelte';
   import TextField from '../../../lib/components/TextField.svelte';
@@ -1139,6 +1140,7 @@
       <div class="dev__stack" data-testid="chat-fixture">
         <Card title={$t('control.chat.title', { subject: 'fix-relay', role: 'planner' })}>
           <ChatFixture />
+          <VoiceFixture />
         </Card>
       </div>
 

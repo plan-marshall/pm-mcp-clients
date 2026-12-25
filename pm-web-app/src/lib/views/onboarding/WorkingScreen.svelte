@@ -1,7 +1,7 @@
 <script lang="ts">
-  import Button from '../../components/Button.svelte';
   import Spinner from '../../components/Spinner.svelte';
   import { t } from '../../i18n';
+  import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -34,17 +34,5 @@
     </div>
   </div>
   <p class="model-working__note">{$t('common.model.leave_note')}</p>
-  {#if view.links.length > 0}
-    <div class="state-card__actions">
-      {#each view.links as { id, isPrimary }}
-        <Button
-          variant={isPrimary ? 'primary' : 'secondary'}
-          loading={view.busy}
-          on:click={() => view.onLink(id)}
-        >
-          {view.linkLabel(id)}
-        </Button>
-      {/each}
-    </div>
-  {/if}
+  <ScreenActs {view} />
 </div>

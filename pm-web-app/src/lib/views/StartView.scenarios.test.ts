@@ -15,6 +15,7 @@ import {
   source,
   sources,
 } from './startFixtures';
+import { allowDictation } from '../test/voice';
 
 /**
  * Starting work in the web app, one test per scenario of `start-contract` (UC-STA-1 to
@@ -1001,6 +1002,25 @@ describe('start-chat: the chat in the wizard’s side column', () => {
     await screen.findByTestId('side-column');
     expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
     expect(get(runtimeStore).chatOpen).toBe(true);
+  });
+
+  it('takes a dictation into the start chat, for the project of the start', async () => {
+    const { sentFrom } = allowDictation();
+    arrangeOpen(
+      sources({
+        sources: [source({ title: 'Add a Codeberg provider for issues' })],
+        can_continue: true,
+        chat_available: true,
+        chat_disabled_reason: null,
+      }),
+    );
+    arrangeChat();
+    runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+
+    const field = await screen.findByRole('textbox', { name: 'Your message' });
+
+    expect(await sentFrom(field)).toMatchObject({ project: PROJECT });
   });
 
   it('opens the entry’s own chat from the sources act, as refine for a plan', async () => {

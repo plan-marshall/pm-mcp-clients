@@ -510,6 +510,9 @@ function readAfterTheStreamCameBack(): void {
   void refreshDecisionsCount();
   void handleNeedsOperatorChanged();
   void primeDecisionAnnouncer();
+  // A method of the speech role may have been withdrawn while the stream was away, or its first read
+  // may have failed with the connection.
+  if (speechRoleIsAsked()) void loadMachineSpeech();
 }
 
 /**
@@ -569,7 +572,28 @@ function dropCodeFragment(): void {
   runtimeStore.update((s) => ({ ...s, pairingFailed: false }));
 }
 
+/** The redemption under way, with the fragment that carries its code. */
+let redemption: { hash: string; done: Promise<boolean> } | null = null;
+
+/**
+ * Redeems the pairing code in the address bar. A code is taken once, and both the start and the
+ * event of a changed address look for it: whichever comes second waits for the first's answer.
+ *
+ * @returns whether a code was redeemed
+ */
 export async function checkUrlHashForCode(): Promise<boolean> {
+  const { hash } = window.location;
+  if (redemption?.hash === hash) return redemption.done;
+  const mine = { hash, done: redeemCodeOfAddress() };
+  redemption = mine;
+  try {
+    return await mine.done;
+  } finally {
+    if (redemption === mine) redemption = null;
+  }
+}
+
+async function redeemCodeOfAddress(): Promise<boolean> {
   const match = /code=([^&]+)/.exec(window.location.hash);
   if (!match?.[1]) {
     return false;
@@ -893,6 +917,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
     }));
     // The revoked page keeps no list of what a lost pairing waits for.
     resetAttention();
+    forgetMachineSpeech();
   });
 
   apiClient.setOnOffline(() => {
@@ -1833,9 +1858,9 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     // The roles step records the methods of the speech role, also where no consent changed: a
     // settings view that holds the role reads it again.
     // A first read still under way counts too: its answer may be from before the step.
-    if (get(runtimeStore).machineSpeech || speechReads > 0) void loadMachineSpeech();
+    if (speechRoleIsAsked()) void loadMachineSpeech();
   } else if (event === 'machine.settings_changed') {
-    void loadMachineSettings();
+    void readChangedMachineSettings();
   } else if (event === 'needs_operator.changed') {
     // The list of what waits is the shell's count and the start page's rows: it follows every
     // change the runtime announces, whoever resolved the item.
@@ -2431,8 +2456,35 @@ export async function loadMachineSettings(): Promise<MachineSettingsRecord | nul
   }
 }
 
+/**
+ * Reads the settings another device changed. The change may have withdrawn a method of the speech
+ * role, so the role is read again also where the read of the settings fails.
+ */
+async function readChangedMachineSettings(): Promise<void> {
+  if ((await loadMachineSettings()) === null && speechRoleIsAsked()) {
+    await loadMachineSpeech();
+  }
+}
+
 /** The count of the speech role's reads, so that an answer a later read overtook is dropped. */
 let speechReads = 0;
+
+/** The number of the latest read of the speech role while it has no answer, else 0. */
+let speechReadUnderWay = 0;
+
+/** @returns whether a page of this session uses the speech role, held or still to be read */
+function speechRoleIsAsked(): boolean {
+  return get(runtimeStore).machineSpeech !== undefined || speechReads > 0;
+}
+
+/**
+ * Forgets the speech role with the pairing it was read over: the next one may allow other methods.
+ * The answer of a read still under way is dropped.
+ */
+function forgetMachineSpeech(): void {
+  speechReads += 1;
+  runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
+}
 
 /**
  * Reads the speech role of the machine's answer into the store. A read that fails leaves the role
@@ -2441,13 +2493,27 @@ let speechReads = 0;
  */
 async function loadMachineSpeech(): Promise<void> {
   const read = ++speechReads;
+  speechReadUnderWay = read;
   try {
     const speech = await apiClient.getMachineSpeech();
     if (read !== speechReads) return;
     runtimeStore.update((s) => ({ ...s, machineSpeech: speech }));
   } catch {
     // The role stays as it was read last.
+  } finally {
+    if (speechReadUnderWay === read) speechReadUnderWay = 0;
   }
+}
+
+/**
+ * Reads the speech role for a page with a field that can be dictated into, unless the store holds
+ * it or a read is under way. The events keep it up to date from then on.
+ */
+export async function ensureMachineSpeech(): Promise<void> {
+  // A read whose answer will be dropped does not count as one under way.
+  const isRead = speechReadUnderWay > 0 && speechReadUnderWay === speechReads;
+  if (get(runtimeStore).machineSpeech || isRead || !apiClient.isPaired()) return;
+  await loadMachineSpeech();
 }
 
 /** The method each consent of the speech role lets send what is dictated. */

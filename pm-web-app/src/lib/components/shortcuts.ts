@@ -36,6 +36,11 @@ export interface ShortcutBinding {
   labelArgs?: Record<string, string | number>;
   /** Action invoked when the shortcut matches and is enabled. */
   handler: (event: KeyboardEvent) => void;
+  /**
+   * Whether a `dialog` binding stands for an open dialog, which keeps the page's other shortcuts from
+   * firing; the default. `false` takes its own key before a dialog does and leaves the others alone.
+   */
+  modal?: boolean;
   /** Optional guard predicate; when false the binding is skipped for this event. */
   when?: () => boolean;
   /** Optional event-aware guard predicate; when false the binding is skipped without preventing default. */
@@ -652,7 +657,10 @@ function matchesSingleStep(entry: InternalEntry, event: KeyboardEvent): boolean 
 }
 
 function hasActiveDialogEntry(): boolean {
-  return entries.some((entry) => entry.binding.scope === 'dialog' && isEntryActive(entry));
+  return entries.some(
+    (entry) =>
+      entry.binding.scope === 'dialog' && entry.binding.modal !== false && isEntryActive(entry),
+  );
 }
 
 /**
