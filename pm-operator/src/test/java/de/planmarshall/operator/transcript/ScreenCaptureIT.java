@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.transcript;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -71,6 +72,8 @@ class ScreenCaptureIT {
     private static final String OUTPUT_DIR = "screens";
     /** Names the screen as it was before the keys a line types before its capture. */
     private static final String BEFORE = ".before";
+    /** What an entry of the broadcast field starts with when it names a control route, not a body. */
+    private static final String CONTROL_ROUTE = "/mock/";
     private static final Duration SETTLE = Duration.ofMillis(600);
     private static final Duration EXIT_PAUSE = Duration.ofMillis(500);
     private static final Duration MIN_WAIT = Duration.ofSeconds(2);
@@ -94,8 +97,9 @@ class ScreenCaptureIT {
      * @param keys       the keys typed after the capture, usually {@code q} to leave the view
      * @param beforeKeys the keys typed before the capture is written, so that it shows the state they
      *                   opened; empty when the capture is the screen the verb opens
-     * @param broadcast  the body {@code POST /mock/broadcast} is sent once the screen settled, so
-     *                   that the capture shows what the pushed event drew; empty for none
+     * @param broadcast  what the mock is sent once the screen settled, so that the capture shows what
+     *                   it drew: the body of a {@code POST /mock/broadcast}, or a control route of the
+     *                   mock such as {@code /mock/stream/drop}; empty for none
      * @param expectedExit the exit code the capture expects, {@code 0} when the line names none
      * @param declaresExit whether the line names an expected exit at all
      * @param beforeBroadcast the keys typed once the screen settled and before the broadcast is sent,
@@ -128,9 +132,8 @@ class ScreenCaptureIT {
                             : Path.of("target", OUTPUT_DIR, setName);
         Files.createDirectories(output);
 
-        for (var capture : captures) {
-            capture(capture, output);
-        }
+        // A line that fails does not keep the others from being written.
+        assertAll(setName, captures.stream().map(capture -> () -> capture(capture, output)));
     }
 
     void capture(Capture capture, Path output) throws Exception {
@@ -243,8 +246,11 @@ class ScreenCaptureIT {
 
     private static void broadcast(MockRuntime runtime, String body) throws IOException {
         for (var one : body.split(";;")) {
-            var response = runtime.client().send(HttpRequest.json("POST", "/mock/broadcast", one.strip()));
-            assertEquals(200, response.status(), "POST /mock/broadcast refused: " + one);
+            var entry = one.strip();
+            var control = entry.startsWith(CONTROL_ROUTE);
+            var path = control ? entry : CONTROL_ROUTE + "broadcast";
+            var response = runtime.client().send(HttpRequest.json("POST", path, control ? "{}" : entry));
+            assertEquals(200, response.status(), "POST " + path + " refused: " + entry);
         }
     }
 
@@ -374,13 +380,21 @@ class ScreenCaptureIT {
      * The first verb a console runs can take longer than the settle window before it prints, and
      * until then the screen ends with the echo of the line: the prompt's mark and what was typed.
      * A line sent with Enter is always answered by something below that echo, so such a screen is
-     * not the state the keys opened.
+     * not the state the keys opened. Keys that leave a full-screen view for a line dialogue are
+     * answered by the dialogue's prompt, not by the first line above it.
      *
      * @param session the running session
      * @param typed   the keys that were typed
-     * @return {@code false} while the last line of the screen is the echo of the last typed line
+     * @return {@code false} while the last line of the screen is the echo of the last typed line, or while
+     *         a view was left and no prompt stands at the end of the screen
      */
     private static boolean answered(PtySession session, String typed) {
+        var screen = session.screen();
+        var bottom = screen.lines().stream().map(String::stripTrailing)
+                            .filter(line -> !line.isEmpty()).reduce((_, line) -> line).orElse("");
+        if (session.exitCode() == null && screen.alternation().exits() > 0 && !screen.alternateScreenActive()) {
+            return bottom.endsWith("\u203a") || bottom.endsWith(">");
+        }
         if (!typed.endsWith("\n")) {
             return true;
         }
@@ -389,8 +403,6 @@ class ScreenCaptureIT {
         if (last.isEmpty()) {
             return true;
         }
-        var bottom = session.screen().lines().stream().map(String::stripTrailing)
-                            .filter(line -> !line.isEmpty()).reduce((_, line) -> line).orElse("");
         return !bottom.endsWith("\u203a " + last) && !bottom.endsWith("> " + last);
     }
 

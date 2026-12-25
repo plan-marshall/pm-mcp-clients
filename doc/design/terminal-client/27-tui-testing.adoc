@@ -217,7 +217,9 @@ The fifth field's keys are then typed after the capture, and they end the proces
 |broadcast body (optional)
 |A JSON body sent as `POST /mock/broadcast` over the runtime's socket once the screen has settled,
 so that the capture shows what the pushed event drew — a notice the console prints above the
-prompt, a count that changed. The keys before the capture are typed after it (`-` for none).
+prompt, a count that changed. An entry that starts with `/mock/` is sent as a `POST` to that control
+route of the mock instead: `/mock/stream/drop` loses the connection, `/mock/goto/{state}` changes what
+the runtime serves while the client is open. The keys before the capture are typed after it (`-` for none).
 
 |expected exit code (optional)
 |The exit code the capture expects, `0` when the field is absent. A capture that names it waits for
