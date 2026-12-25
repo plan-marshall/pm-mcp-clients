@@ -178,8 +178,7 @@ public record DecisionEnvelope(
             subject = plan != null ? "plan " + plan : id;
         }
 
-        var scopeStr = JsonTree.string(map, SCOPE_KEY);
-        var scope = scopeStr != null ? knownScope(scopeStr) : DecisionScope.PLAN;
+        var scope = scopeOf(map);
         var revStr = JsonTree.string(map, REVERSIBILITY_KEY);
         var reversibility = revStr != null ? Reversibility.fromValue(revStr) : Reversibility.REVERSIBLE;
         var isWaiver = Boolean.TRUE.equals(JsonTree.bool(map, "is_waiver")) || id.startsWith("WR-")
@@ -199,8 +198,18 @@ public record DecisionEnvelope(
         );
     }
 
-    /** The scope as the wire names it; an unknown one is refused, never read as a plan's. */
-    private static DecisionScope knownScope(String wire) throws JsonFormatException {
+    /**
+     * The scope as the wire names it; an unknown one is refused, never read as a plan's. A decision that
+     * names no scope is a plan's only where it names that plan.
+     */
+    private static DecisionScope scopeOf(Map<String, Object> map) throws JsonFormatException {
+        var wire = JsonTree.string(map, SCOPE_KEY);
+        if (wire == null) {
+            if (JsonTree.string(map, "plan") != null) {
+                return DecisionScope.PLAN;
+            }
+            throw new JsonFormatException("Missing scope in DecisionEnvelope");
+        }
         try {
             return DecisionScope.fromValue(wire);
         } catch (IllegalArgumentException _) {

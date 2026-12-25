@@ -370,6 +370,7 @@ class OverviewActionsMenuTest {
                                 + "\",\"subject_kind\":\"plan\",\"state\":\"waiting\",\"actions\":["
                                 + "{\"action\":\"chat\",\"available\":true}]}");
             bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-17\"}]");
+            bodyOf.put("/api/v1/decisions", "[{\"id\":\"Q-17\",\"scope\":\"plan\",\"address\":\"fix-relay/Q-17\"}]");
             open(OverviewFullScreenApp.InitialSelection.plan(plan));
 
             var menu = openMenu();

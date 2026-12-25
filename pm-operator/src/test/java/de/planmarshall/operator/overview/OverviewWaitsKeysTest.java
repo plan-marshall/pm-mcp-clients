@@ -171,6 +171,8 @@ class OverviewWaitsKeysTest {
         })
         @DisplayName("an item names its subject, and ! runs the command the row prints")
         void opensTheSubjectsAct(String name, String kind, String fields, String expected) throws Exception {
+            bodyOf.put("/api/v1/decisions", "[{\"id\":\"Q-71\",\"scope\":\"plan\",\"address\":\"fix-relay/Q-71\"},"
+                                + "{\"id\":\"W-72\",\"scope\":\"plan\",\"address\":\"fix-relay/W-72\"}]");
             needs(item(kind, fields.replace("PLAN", plan).replace("PROJECT", project)));
             open();
             app.stack().select(rowNaming("Waiting"));
@@ -300,6 +302,7 @@ class OverviewWaitsKeysTest {
             detail(false);
             bodyOf.put("/api/v1/plans/" + plan + "/holds", "[]");
             bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-31\"}]");
+            bodyOf.put("/api/v1/decisions", "[{\"id\":\"Q-31\",\"scope\":\"plan\",\"address\":\"fix-relay/Q-31\"}]");
             openProject(false);
             app.stack().select(plan);
 

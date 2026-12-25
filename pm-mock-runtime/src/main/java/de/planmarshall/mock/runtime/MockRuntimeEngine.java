@@ -342,12 +342,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String OUTCOME_WITHDRAWN = "withdrawn";
     /** The decision a withdrawn question is asked anew as. */
     private static final String DECISION_ASKED_ANEW = "Q-009";
-    /** The API prefix of a decision resource. */
     /** One decision below the scope that asked it, and the act on it; the id is unique within its scope only. */
     private static final Pattern DECISION_PATH = Pattern.compile("(/api/v1/(?:plans/[^/]+|epics/[^/]+|entries/[^/]+"
             + "|projects/[^/]+/workspace|machine)/decisions/([^/]+))(?:/([^/]+))?");
     private static final Set<String> DECISION_ACTS = Set.of("answer", "interpret", "withdraw");
-    /** The API prefix of a question resource. */
+    private static final String KEY_REVISION = "revision";
     private static final String KEY_LOOPBACK = "loopback";
     private static final String KEY_DEVICE_ID = "device_id";
     private static final String KEY_LABEL = "label";
@@ -11014,7 +11013,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private Map<String, Object> buildMachineSettings() {
         synchronized (onboardingLock) {
             var body = new LinkedHashMap<String, Object>();
-            body.put("revision", machineSettingsRevision);
+            body.put(KEY_REVISION, machineSettingsRevision);
             body.put(KEY_ASPECTS, resolveAspects());
             body.put(KEY_LANGUAGE_INTERFACE, machineLanguageInterface);
             body.put(KEY_LANGUAGE_MODEL, machineLanguageModel);
@@ -13655,7 +13654,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (answered == decision.revision()) {
             return false;
         }
-        response.json(ApiErrorCode.CONFLICT.status(), Map.of(KEY_ERROR, ERR_CONFLICT, "revision", decision.revision(),
+        response.json(ApiErrorCode.CONFLICT.status(), Map.of(KEY_ERROR, ERR_CONFLICT, KEY_REVISION, decision.revision(),
                 KEY_MESSAGE, "Decision " + decision.id() + " has revision " + decision.revision() + " by now."));
         return true;
     }
@@ -13888,7 +13887,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             throws IOException {
         var decisionId = decision.id();
         var body = parseBody(request.body());
-        var revision = body == null ? null : JsonTree.integer(body, "revision");
+        var revision = body == null ? null : JsonTree.integer(body, KEY_REVISION);
         if (revision == null) {
             response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
                     KEY_MESSAGE, "The withdrawal of " + decisionId + " names no revision."));

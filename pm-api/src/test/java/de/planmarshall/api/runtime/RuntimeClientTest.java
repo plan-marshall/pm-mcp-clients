@@ -11,6 +11,7 @@ package de.planmarshall.api.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.condition.OS;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -140,6 +142,29 @@ class RuntimeClientTest {
         @DisplayName("reports the runtime unavailable when it may not start one")
         void noStart() {
             assertThrows(RuntimeUnavailableException.class, () -> client(null).send(HttpRequest.get("/a")));
+        }
+
+        @Test
+        @DisplayName("reports the runtime unavailable, and so nothing as sent, when its start fails")
+        void failedStart() {
+            var cause = new IOException(Generators.letterStrings(8, 16).next());
+            var client = client(() -> {
+                throw cause;
+            });
+
+            var failure = assertThrows(RuntimeUnavailableException.class, () -> client.send(HttpRequest.get("/a")));
+
+            assertSame(cause, failure.getCause());
+        }
+
+        @Test
+        @DisplayName("reports the runtime unavailable, and so nothing as sent, when the token cannot be read")
+        void unreadableToken() throws Exception {
+            // A file where the base directory is expected: the token below it is neither absent nor insecure.
+            var paths = new MachinePaths(fixture.paths().runtimeToken(), fixture.paths().os());
+            var client = RuntimeClient.local(fixture.paths(), new RuntimeTokenFile(paths, uid), null, Map.of());
+
+            assertThrows(RuntimeUnavailableException.class, () -> client.send(HttpRequest.get("/a")));
         }
 
         @Test

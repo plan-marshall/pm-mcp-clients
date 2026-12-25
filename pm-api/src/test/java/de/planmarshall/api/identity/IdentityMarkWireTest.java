@@ -97,7 +97,7 @@ class IdentityMarkWireTest {
                         map -> ReportFrom.fromMap(map).toMap()),
                 recordCase("ReportFrom epic", Map.of("project_id", "p", "epic_id", "e"), "epic_mark",
                         map -> ReportFrom.fromMap(map).toMap()),
-                recordCase("DecisionEnvelope", Map.of("id", "Q-007", "project", "p"), "project_mark",
+                recordCase("DecisionEnvelope", Map.of("id", "Q-007", "scope", "plan", "project", "p"), "project_mark",
                         map -> DecisionEnvelope.fromMap(map).toMap()),
                 recordCase("CleanupProjectItem", Map.of("project_id", "p"), "mark",
                         map -> CleanupProjectItem.fromMap(map).toMap()),

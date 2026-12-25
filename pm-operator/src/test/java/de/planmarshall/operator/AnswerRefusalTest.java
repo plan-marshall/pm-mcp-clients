@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
@@ -356,10 +357,14 @@ class AnswerRefusalTest {
     @Test
     @DisplayName("a direct answer refused as a conflict prints the decision as it stands and exits 1")
     void directAnswerConflictPrintsTheDecision() throws Exception {
+        var refused = new AtomicBoolean();
+        var before = Generators.letterStrings(12, 16).next();
+        var now = Generators.letterStrings(17, 20).next();
         fixture.start(OpenDecisions.listing((request, response) -> {
             if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, planEnvelope());
+                response.json(200, titled(planEnvelope(), refused.get() ? now : before));
             } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(request.target())) {
+                refused.set(true);
                 response.json(409, "{\"error\":\"conflict\"}");
             } else {
                 response.send(404, null, "");
@@ -370,7 +375,14 @@ class AnswerRefusalTest {
 
         assertAll(
                             () -> assertEquals(1, exit, err.toString()),
-                            () -> assertTrue(err.toString().contains("Something changed in the meantime"), err.toString()));
+                            () -> assertTrue(err.toString().contains("Something changed in the meantime"), err.toString()),
+                            () -> assertTrue(out.toString().contains(now), out.toString()),
+                            () -> assertFalse(out.toString().contains(before), out.toString()));
+    }
+
+    /** The envelope with another title. */
+    private static String titled(String envelope, String title) {
+        return envelope.replaceFirst("\"title\": *\"[^\"]*\"", "\"title\": \"" + title + "\"");
     }
 
     @Test

@@ -413,7 +413,7 @@ class MockRuntimeEngineTest {
             var newDecision = "Q-" + Generators.integers(500, 999).next();
             var opened = "{\"event\":\"decision.opened\",\"data\":{\"decision\":{\"id\":\"" + newDecision + "\","
                     + "\"title\":\"" + Generators.letterStrings(4, 10).next()
-                    + "\",\"subject\":\"plan fix-relay\"}}}";
+                    + "\",\"scope\":\"plan\",\"subject\":\"plan fix-relay\"}}}";
             send(showroom, "POST", "/mock/broadcast", Map.of(), opened.getBytes(StandardCharsets.UTF_8), false);
 
             var after = send(showroom, "GET", "/api/v1/status", Map.of("Authorization", "Bearer " + runtimeToken),
@@ -428,7 +428,7 @@ class MockRuntimeEngineTest {
         try (var showroom = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.FULLY_ONBOARDED),
                      runtimeToken, deviceSecret)) {
             var waiver = "{\"event\":\"decision.opened\",\"data\":{\"decision\":{\"id\":\"WR-2\","
-                    + "\"title\":\"Waiver\",\"subject\":\"plan fix-relay\",\"is_waiver\":true,"
+                    + "\"title\":\"Waiver\",\"scope\":\"plan\",\"subject\":\"plan fix-relay\",\"is_waiver\":true,"
                     + "\"waiver_gate\":\"sonar\"}}}";
             send(showroom, "POST", "/mock/broadcast", Map.of(), waiver.getBytes(StandardCharsets.UTF_8), false);
 
@@ -449,7 +449,7 @@ class MockRuntimeEngineTest {
         try (var showroom = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.FULLY_ONBOARDED),
                      runtimeToken, deviceSecret)) {
             var waiver = "{\"event\":\"decision.opened\",\"data\":{\"decision\":{\"id\":\"WR-"
-                    + Generators.integers(100, 999).next() + "\",\"title\":\"Waiver\",\"subject\":\"plan fix-relay\","
+                    + Generators.integers(100, 999).next() + "\",\"title\":\"Waiver\",\"scope\":\"plan\",\"subject\":\"plan fix-relay\","
                     + "\"is_waiver\":true,\"waiver_gate\":\"sonar\"}}}";
             send(showroom, "POST", "/mock/broadcast", Map.of(), waiver.getBytes(StandardCharsets.UTF_8), false);
             var status = send(showroom, "GET", "/api/v1/status", auth, new byte[0], false);

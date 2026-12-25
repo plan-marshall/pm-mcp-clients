@@ -33,7 +33,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
@@ -51,6 +53,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The answer dialogue loses nothing the operator typed and hides nothing the runtime said
@@ -96,6 +99,8 @@ class AnswerLosesNothingTest {
     @DisplayName("(a) the prompt while the chat holds the decision")
     @EnableGeneratorController
     class Held {
+
+        private Thread dialogue = Thread.currentThread();
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', value = {
@@ -150,9 +155,7 @@ class AnswerLosesNothingTest {
         @DisplayName("once the reply has ended the decision is asked again without a key")
         void replyEndsWhileThePromptWaits() throws Exception {
             var ended = new CountDownLatch(1);
-            serveStream(ended, "chat.turn.completed", """
-                                {"chat_id":"C-1","turn_id":"T-8","kind":"message","status":"complete",
-                                 "untrusted":false,"text":"answered","refs":[]}""");
+            serveHeld(ended, () -> decision(1, null));
 
             try (var terminal = VirtualScreenTerminal.create(160, 40)) {
                 var code = answering(terminal);
@@ -169,6 +172,127 @@ class AnswerLosesNothingTest {
                                     () -> assertEquals(0, code.get(), err.toString()),
                                     () -> assertEquals(1, posted.size(), posted.toString()),
                                     () -> assertTrue(posted.getFirst().contains("\"1\""), posted.toString()));
+            }
+        }
+
+        @ParameterizedTest(name = "found by the key {0}")
+        @ValueSource(strings = {"", "?\n"})
+        @DisplayName("an Enter typed before the decision stands there again accepts no recommendation")
+        void typedBeforeTheDecisionIsShown(String key) throws Exception {
+            var ended = new CountDownLatch(1);
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var pressed = new AtomicBoolean();
+                serveHeld(ended, () -> {
+                    if (!writing.get() && pressed.compareAndSet(false, true)) {
+                        terminal.type("\n");
+                    }
+                    return decision(1, "unanimous");
+                });
+                var code = answering(terminal);
+                await(terminal, "Answer once the reply has finished.");
+                writing.set(false);
+                if (key.isEmpty()) {
+                    ended.countDown();
+                } else {
+                    terminal.type(key);
+                }
+
+                await(terminal, "m) add a note", 2);
+                terminal.type("l\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+                ended.countDown();
+
+                assertAll(
+                                    () -> assertEquals(List.of(), posted),
+                                    () -> assertTrue(out.toString().contains("Q-007 stays open"), out.toString()));
+            }
+        }
+
+        @ParameterizedTest(name = "revision {0}, then {1}")
+        @CsvSource({"1, ''", "2, 1"})
+        @DisplayName("what stands at the prompt when the hold ends stays there, unless the decision changed")
+        void halfTypedLine(int revision, String rest) throws Exception {
+            var ended = new CountDownLatch(1);
+            serveHeld(ended, () -> decision(writing.get() ? 1 : revision, null));
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = answering(terminal);
+                await(terminal, "Answer once the reply has finished.");
+                terminal.type("1");
+                assertTrue(waitFor(() -> terminal.lines().stream().anyMatch(line -> line.stripTrailing().endsWith("› 1"))),
+                                    terminal.lines().toString());
+                writing.set(false);
+                ended.countDown();
+
+                await(terminal, "m) add a note", 2);
+                terminal.type(rest + "\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertAll(
+                                    () -> assertEquals(1, posted.size(), posted.toString()),
+                                    () -> assertTrue(posted.getFirst().contains("\"1\""), posted.toString()));
+            }
+        }
+
+        @ParameterizedTest(name = "answered {0}")
+        @ValueSource(ints = {200, 404})
+        @DisplayName("the end of the reply is noticed also where its events break off")
+        void eventsBreakOff(int status) throws Exception {
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    response.events(status).close();
+                } else {
+                    answer(request, response, decision(1, null));
+                }
+            }, decisionPath(QUESTION)));
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = answering(terminal);
+                await(terminal, "Answer once the reply has finished.");
+                writing.set(false);
+
+                await(terminal, "m) add a note", 2);
+                terminal.type("1\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertEquals(1, posted.size(), posted.toString());
+            }
+        }
+
+        @Test
+        @DisplayName("Ctrl+C leaves the dialogue and sends nothing")
+        void interruptLeaves() throws Exception {
+            var ended = new CountDownLatch(1);
+            serveHeld(ended, () -> decision(1, null));
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = answering(terminal);
+                await(terminal, "Answer once the reply has finished.");
+                await(terminal, "l) later", 2);
+                terminal.terminal().raise(Terminal.Signal.INT);
+                terminal.type("\u0003");
+
+                assertTrue(awaitExit(code), terminal.rawOutput());
+                ended.countDown();
+
+                assertAll(
+                                    () -> assertEquals(130, code.get(), out.toString()),
+                                    () -> assertEquals(List.of(), posted));
+            }
+        }
+
+        @Test
+        @DisplayName("an interrupt of the program ends the dialogue and sends nothing")
+        void programInterrupted() throws Exception {
+            var ended = new CountDownLatch(1);
+            serveHeld(ended, () -> decision(1, null));
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = answering(terminal);
+                await(terminal, "Answer once the reply has finished.");
+                await(terminal, "l) later", 2);
+                dialogue.interrupt();
+
+                assertTrue(awaitExit(code), terminal.rawOutput());
+                ended.countDown();
+
+                assertEquals(List.of(), posted);
             }
         }
 
@@ -207,7 +331,19 @@ class AnswerLosesNothingTest {
             }, decisionPath(QUESTION)));
         }
 
+        /** Serves a decision whose chat writes until its reply ends. */
+        private void serveHeld(CountDownLatch ended, Supplier<String> envelope) throws IOException {
+            serveStream(ended, "chat.turn.completed", """
+                                {"chat_id":"C-1","turn_id":"T-8","kind":"message","status":"complete",
+                                 "untrusted":false,"text":"answered","refs":[]}""", envelope);
+        }
+
         private void serveStream(CountDownLatch ended, String event, String data) throws IOException {
+            serveStream(ended, event, data, () -> decision(1, null));
+        }
+
+        private void serveStream(CountDownLatch ended, String event, String data, Supplier<String> envelope)
+                            throws IOException {
             fixture.start(OpenDecisions.listing((request, response) -> {
                 if (request.target().equals("/api/v1/plans/" + planId + "/events")) {
                     try (var stream = response.events(200)) {
@@ -217,6 +353,8 @@ class AnswerLosesNothingTest {
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
+                } else if (request.target().equals(decisionPath(QUESTION)) && !closed.get()) {
+                    response.json(200, envelope.get());
                 } else {
                     answer(request, response, decision(1, null));
                 }
@@ -227,8 +365,8 @@ class AnswerLosesNothingTest {
         private AtomicInteger answering(VirtualScreenTerminal terminal) {
             var code = new AtomicInteger(-1);
             var context = context("en", terminal::terminal);
-            Thread.ofPlatform().daemon(true).start(() -> code.set(PmOperator.execute(context, new PrintWriter(out, true),
-                                new PrintWriter(err, true), new String[]{"answer", QUESTION, "-i"})));
+            dialogue = Thread.ofPlatform().daemon(true).start(() -> code.set(PmOperator.execute(context,
+                                new PrintWriter(out, true), new PrintWriter(err, true), new String[]{"answer", QUESTION, "-i"})));
             await(terminal, "h) chat");
             terminal.type("h\n");
             // The chat prints the operator's earlier message and then its own prompt.
@@ -318,11 +456,11 @@ class AnswerLosesNothingTest {
 
         @ParameterizedTest(name = "{0}: {1}")
         @CsvSource(delimiter = '|', value = {
-                            "en | 409 | Your words could not be read (",
-                            "en | 500 | Your words could not be read (",
-                            "en | 0   | Your words could not be read (",
-                            "de | 409 | Deine Worte ließen sich nicht lesen (",
-                            "de | 0   | Deine Worte ließen sich nicht lesen ("})
+                            "en | 409 | Your words could not be read (Something changed in the meantime). Choose an option, or press w: they are offered again.",
+                            "en | 500 | Your words could not be read (The runtime refused: internal_error). Choose an option, or press w: they are offered again.",
+                            "en | 0   | Your words could not be read (no answer arrived). Choose an option, or press w: they are offered again.",
+                            "de | 409 | Deine Worte ließen sich nicht lesen (Etwas hat sich inzwischen geändert). Wähle eine Option oder drücke w: Sie stehen dann wieder da.",
+                            "de | 0   | Deine Worte ließen sich nicht lesen (es kam keine Antwort an). Wähle eine Option oder drücke w: Sie stehen dann wieder da."})
         @DisplayName("returns to the options with the reason and offers the words again")
         void offersTheWordsAgain(String locale, int status, String line) throws Exception {
             var words = lower();
@@ -354,6 +492,57 @@ class AnswerLosesNothingTest {
                                 () -> assertEquals(1, posted.size(), posted.toString()),
                                 () -> assertEquals(words, member(posted.getFirst(), "words"), posted.toString()));
         }
+    }
+
+    @ParameterizedTest(name = "{0} {1}, the same question: {2}")
+    @CsvSource({"409, conflict, true", "422, invalid_answer, true", "409, conflict, false"})
+    @DisplayName("own words whose answer was refused are offered again where the same question stands")
+    void refusedOwnWords(int status, String error, boolean sameQuestion) throws Exception {
+        var words = lower();
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if (request.target().endsWith("/interpret")) {
+                interpreted.add(member(request.bodyText(), "words"));
+                response.json(200, "{\"interpretation_type\":\"own_option\",\"read_back_text\":\"" + words + "\"}");
+            } else if (request.target().endsWith("/answer") && posted.isEmpty()) {
+                posted.add(request.bodyText());
+                response.json(status, "{\"error\":\"" + error + "\"}");
+            } else {
+                var revised = decision(posted.isEmpty() || !"conflict".equals(error) ? 1 : 2, null);
+                answer(request, response, posted.isEmpty() || sameQuestion ? revised
+                                    : revised.replace("How should the conflict be resolved?", "Which branch is kept?"));
+            }
+        }, decisionPath(QUESTION)));
+
+        // Where the words are not offered, the Enter behind w leaves the words' prompt, and l the decision.
+        var code = run("en", "w\n" + words + "\n\nw\n\n" + (sameQuestion ? "\n" : "l\n"), QUESTION);
+
+        assertAll(
+                            () -> assertEquals(0, code, out + err.toString()),
+                            () -> assertEquals(sameQuestion ? List.of(words, words) : List.of(words), interpreted),
+                            () -> assertEquals(sameQuestion ? 2 : 1, posted.size(), posted.toString()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | l | Q-007 could not be read; nothing was sent. Try again. | stays open",
+                        "de | s | Q-007 ließ sich nicht lesen; nichts wurde gesendet. Versuche es noch einmal. | bleibt offen"})
+    @DisplayName("later never says that a decision stays open that could not be read again")
+    void laterOnAnUnreadableOne(String locale, String later, String line, String open) throws Exception {
+        var reads = new AtomicInteger();
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if (request.target().equals(decisionPath(QUESTION)) && reads.incrementAndGet() > 1) {
+                response.json(500, "{\"error\":\"internal_error\"}");
+            } else {
+                answer(request, response, decision(1, null));
+            }
+        }, decisionPath(QUESTION)));
+
+        var code = run(locale, later + "\n", QUESTION);
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(err.toString().contains(line), err.toString()),
+                            () -> assertFalse(out.toString().contains(open), out.toString()));
     }
 
     @ParameterizedTest(name = "{0}")

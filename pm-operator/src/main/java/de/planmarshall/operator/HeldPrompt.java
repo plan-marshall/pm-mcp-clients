@@ -13,9 +13,13 @@ import java.io.IOError;
 import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
@@ -29,15 +33,19 @@ import de.planmarshall.operator.actions.WorkActionsClient;
  * The prompt of a decision whose answers its chat holds
  * ({@code doc/design/terminal-client/14-transcripts-decisions.adoc#t-decision-chat}). It reads one line and
  * follows the events of the chat meanwhile: once they end the hold, the prompt ends without a key, so that
- * the decision is asked again as it stands. Without a stream it reads the line alone.
+ * the decision is asked again as it stands. A stream that does not open or breaks off is opened again, and
+ * the hold is read each time.
  */
 final class HeldPrompt {
+
+    /** How long a stream that did not open or broke off is left alone before it is opened again. */
+    private static final long REOPEN_MILLIS = 1_000L;
 
     /** The events that write a reply on; none of them ends it. */
     private static final Set<String> WRITING = Set.of("chat.turn.delta", "chat.turn.progress");
 
     private enum Signal {
-        /** The chat or a decision changed, or the stream ended: the hold is read again. */
+        /** The chat or a decision changed, or the stream was opened again: the hold is read again. */
         CHANGED,
         /** The line was entered, or its reading ended. */
         INPUT
@@ -59,6 +67,7 @@ final class HeldPrompt {
     record Outcome(@Nullable String line, String halfTyped) {
     }
 
+    private final Supplier<@Nullable HttpExchange> source;
     private final LineReader reader;
     private final String prompt;
     private final BooleanSupplier released;
@@ -66,13 +75,19 @@ final class HeldPrompt {
     /** Whether a change waits to be read, so that a run of events is read once. */
     private final AtomicBoolean changePending = new AtomicBoolean();
     private final AtomicBoolean finished = new AtomicBoolean();
+    /** Released when the prompt ends: no stream is opened any more. */
+    private final CountDownLatch over = new CountDownLatch(1);
+    /** The stream followed now, which the end of the prompt closes. */
+    private final AtomicReference<@Nullable HttpExchange> followed = new AtomicReference<>();
     /** Whether a {@code Ctrl+C} of the operator arrived before the hold ended. */
     private final AtomicBoolean givenUp = new AtomicBoolean();
-    private volatile End end = End.LEFT;
+    private volatile End end = End.RELEASED;
     private volatile @Nullable String line;
     private volatile String halfTyped;
 
-    private HeldPrompt(LineReader reader, String prompt, String prefill, BooleanSupplier released) {
+    private HeldPrompt(Supplier<@Nullable HttpExchange> source, LineReader reader, String prompt, String prefill,
+                        BooleanSupplier released) {
+        this.source = source;
         this.reader = reader;
         this.prompt = prompt;
         this.halfTyped = prefill;
@@ -93,18 +108,14 @@ final class HeldPrompt {
      */
     static Outcome ask(WorkActionsClient client, String kind, String subjectId, LineReader reader, String prompt,
                         String prefill, BooleanSupplier released) {
-        var events = open(client, kind, subjectId);
-        try {
-            // The hold can end before its events are followed.
-            if (events != null && released.getAsBoolean()) {
-                return new Outcome(null, prefill);
-            }
-            return new HeldPrompt(reader, prompt, prefill, released).ask(events);
-        } finally {
-            if (events != null) {
-                ChatStreamFollower.closeQuietly(events);
-            }
+        Supplier<@Nullable HttpExchange> source = () -> open(client, kind, subjectId);
+        var events = source.get();
+        // The hold can end before its events are followed.
+        if (events != null && released.getAsBoolean()) {
+            ChatStreamFollower.closeQuietly(events);
+            return new Outcome(null, prefill);
         }
+        return new HeldPrompt(source, reader, prompt, prefill, released).ask(events);
     }
 
     private static @Nullable HttpExchange open(WorkActionsClient client, String kind, String subjectId) {
@@ -115,7 +126,7 @@ final class HeldPrompt {
             }
             ChatStreamFollower.closeQuietly(opened);
         } catch (IOException _) {
-            // Without its events the prompt waits for a key, which reads the hold again.
+            // It is opened again; a key at the prompt reads the hold as well.
         }
         return null;
     }
@@ -124,13 +135,13 @@ final class HeldPrompt {
         var terminal = reader.getTerminal();
         var previousInt = terminal.handle(Terminal.Signal.INT, Terminal.SignalHandler.SIG_IGN);
         var input = Thread.ofPlatform().daemon(true).name("held-prompt-input").start(this::readInput);
-        if (events != null) {
-            Thread.ofPlatform().daemon(true).name("held-prompt-events").start(() -> follow(events));
-        }
+        Thread.ofPlatform().daemon(true).name("held-prompt-events").start(() -> watch(events));
         try {
             awaitEnd();
         } finally {
             finished.set(true);
+            over.countDown();
+            closeFollowed();
             ChatStreamFollower.joinInputThread(terminal, input, previousInt);
         }
         var entered = line;
@@ -140,7 +151,7 @@ final class HeldPrompt {
         if (end == End.INTERRUPTED) {
             throw new StartPrompt.InterruptException();
         }
-        if (end == End.LEFT) {
+        if (end == End.LEFT || Thread.currentThread().isInterrupted()) {
             throw new StartPrompt.StartLeftException();
         }
         return new Outcome(null, halfTyped);
@@ -159,7 +170,40 @@ final class HeldPrompt {
         }
     }
 
+    /** Follows the events until the prompt ends, and opens their stream again whenever it is gone. */
+    private void watch(@Nullable HttpExchange first) {
+        try {
+            var events = first;
+            do {
+                if (events != null) {
+                    follow(events);
+                }
+                if (over.await(REOPEN_MILLIS, TimeUnit.MILLISECONDS)) {
+                    return;
+                }
+                events = source.get();
+                // What happened while no stream was followed is told by none.
+                changed();
+            } while (true);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private void closeFollowed() {
+        var events = followed.getAndSet(null);
+        if (events != null) {
+            ChatStreamFollower.closeQuietly(events);
+        }
+    }
+
     private void follow(HttpExchange events) {
+        followed.set(events);
+        if (finished.get()) {
+            // The prompt ended while the stream was opened, so its end closed none.
+            closeFollowed();
+            return;
+        }
         try {
             var stream = events.events();
             for (var event = stream.next(); event != null; event = stream.next()) {
@@ -170,9 +214,10 @@ final class HeldPrompt {
                 }
             }
         } catch (IOException _) {
-            // The stream broke, or the prompt ended and closed it: the hold is read once more below.
+            // The stream broke, or the prompt ended and closed it.
+        } finally {
+            closeFollowed();
         }
-        changed();
     }
 
     private void changed() {

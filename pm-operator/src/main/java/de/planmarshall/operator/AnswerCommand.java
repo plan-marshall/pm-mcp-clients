@@ -128,6 +128,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private static final String PATH_WITHDRAW = "/withdraw";
     private static final String PATH_INTERPRET = "/interpret";
     private static final String LABEL_KEY = "label";
+    private static final String NOTE_KEY = "note";
     private static final String REVISION_KEY = "revision";
 
     /**
@@ -606,7 +607,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         var refusal = new OperatorRefusedException("later " + questionId, response);
         if (isDecisionRefusal(refusal.code())) {
-            return handleDecisionRefusal(out, spec.commandLine().getErr(), envelope, refusal, locale);
+            return handleDecisionRefusal(runtime, out, spec.commandLine().getErr(), envelope, refusal, locale);
         }
         throw refusal;
     }
@@ -621,7 +622,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         var refusal = new OperatorRefusedException("withdraw " + questionId, response);
         if (isDecisionRefusal(refusal.code())) {
-            return handleDecisionRefusal(out, spec.commandLine().getErr(), envelope, refusal, locale);
+            return handleDecisionRefusal(runtime, out, spec.commandLine().getErr(), envelope, refusal, locale);
         }
         throw refusal;
     }
@@ -691,7 +692,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         var refusal = new OperatorRefusedException("answer " + questionId, response);
         if (isDecisionRefusal(refusal.code())) {
-            return handleDecisionRefusal(out, spec.commandLine().getErr(), envelope, refusal, locale);
+            return handleDecisionRefusal(runtime, out, spec.commandLine().getErr(), envelope, refusal, locale);
         }
         throw refusal;
     }
@@ -710,7 +711,7 @@ public final class AnswerCommand implements Callable<Integer> {
             }
         }
         if (note != null) {
-            payload.put("note", note);
+            payload.put(NOTE_KEY, note);
         }
         return payload;
     }
@@ -1121,7 +1122,8 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     /**
-     * Leaves the decision open, unless it was closed meanwhile, which is told in place of it.
+     * Leaves the decision open, unless it was closed meanwhile or cannot be read, which is told in place
+     * of it.
      *
      * @param closedKey the text for a closed decision
      */
@@ -1132,7 +1134,10 @@ public final class AnswerCommand implements Callable<Integer> {
                 return;
             }
         } catch (IOException _) {
-            // What cannot be read is not known to be closed; nothing was sent, so it stays as it was.
+            // Whether it is still open is not known, so neither is said.
+            session.out().flush();
+            notRead(session.locale());
+            return;
         }
         printLaterDone(session.out(), envelope, session.locale());
     }
@@ -1305,9 +1310,16 @@ public final class AnswerCommand implements Callable<Integer> {
     private int runInteractiveDecision(DialogueSession session, DecisionEnvelope first) throws IOException {
         var envelope = first;
         var walk = new Walk();
+        var shownBefore = false;
         while (true) {
             printQuestionDetail(session.out(), envelope, session.locale());
             session.out().println();
+            if (shownBefore) {
+                // What was typed while the decision was read again answered nothing that is shown.
+                session.out().flush();
+                TypedAhead.discard(session.reader().getTerminal());
+            }
+            shownBefore = true;
             var showing = askAndConfirm(session, envelope, walk);
             if (showing.exitCode().isPresent()) {
                 return showing.exitCode().getAsInt();
@@ -1316,6 +1328,9 @@ public final class AnswerCommand implements Callable<Integer> {
                 var current = readAgain(session.runtime(), envelope);
                 if (current == null) {
                     return closedMeanwhile(session, envelope, showing.refused());
+                }
+                if (hasChanged(envelope, current)) {
+                    keepWhatStillApplies(envelope, current);
                 }
                 if (sayWhatChanged(session, envelope, current, showing.refused())) {
                     walk.restart();
@@ -1338,10 +1353,22 @@ public final class AnswerCommand implements Callable<Integer> {
         return refused ? 1 : 0;
     }
 
+    private static boolean hasChanged(DecisionEnvelope shown, DecisionEnvelope current) {
+        return current.revision() != shown.revision() || !current.parts().equals(shown.parts());
+    }
+
+    /** Drops what was typed for the decision as it was: only the words of a part that stands unchanged stay. */
+    private void keepWhatStillApplies(DecisionEnvelope shown, DecisionEnvelope current) {
+        halfTyped = "";
+        var unchanged = effectiveParts(current).stream().filter(effectiveParts(shown)::contains)
+                            .map(DecisionPart::partId).toList();
+        unsentWords.keySet().retainAll(unchanged);
+    }
+
     /** @return whether the decision is asked from its start: it changed, or the answer to it was refused */
     private static boolean sayWhatChanged(DialogueSession session, DecisionEnvelope shown, DecisionEnvelope current,
                         boolean refused) {
-        if (current.revision() != shown.revision() || !current.parts().equals(shown.parts())) {
+        if (hasChanged(shown, current)) {
             session.out().println(MessageCatalogue.format(session.locale(), "decision.outcome.revised",
                                 Map.of("change", DecisionText.changes(session.locale(), shown, current))));
             return true;
@@ -1383,6 +1410,7 @@ public final class AnswerCommand implements Callable<Integer> {
                     return Showing.left(exit.getAsInt());
                 }
             } catch (OperatorRefusedException refused) {
+                offerAgain(effectiveParts(envelope), walk.answers);
                 var refusal = handleInteractiveRefusal(session, envelope, walk.answers, refused);
                 if (refusal != null) {
                     return refusal;
@@ -1392,6 +1420,15 @@ public final class AnswerCommand implements Callable<Integer> {
                 walk.restart();
             }
         }
+    }
+
+    /** Keeps the own words of answers that were refused, so that they stand at the prompt of their part. */
+    private void offerAgain(List<DecisionPart> parts, Map<Integer, PartAnswer> answers) {
+        answers.forEach((index, answer) -> {
+            if (answer.ownWords()) {
+                unsentWords.put(parts.get(index).partId(), answer.value());
+            }
+        });
     }
 
     /**
@@ -1431,8 +1468,8 @@ public final class AnswerCommand implements Callable<Integer> {
             return null;
         }
         if (refused.code() == ApiErrorCode.ALREADY_ANSWERED) {
-            return Showing.left(handleDecisionRefusal(session.out(), session.out(), envelope, refused,
-                                session.locale()));
+            return Showing.left(handleDecisionRefusal(session.runtime(), session.out(), session.out(), envelope,
+                                refused, session.locale()));
         }
         throw refused;
     }
@@ -2510,7 +2547,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var payload = payloadFor(envelope);
         payload.put("part_answers", partAnswers);
         if (note != null) {
-            payload.put("note", note);
+            payload.put(NOTE_KEY, note);
         }
         var response = sendAct(session.runtime(), PATH_ANSWER, JsonTree.write(payload));
         if (isAccepted(response.status())) {
@@ -2532,7 +2569,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var payload = payloadFor(envelope);
         payload.put(WORDS_KEY, answer.value());
         if (note != null) {
-            payload.put("note", note);
+            payload.put(NOTE_KEY, note);
         }
         var response = sendAct(session.runtime(), PATH_ANSWER, JsonTree.write(payload));
         if (isAccepted(response.status())) {
@@ -2605,7 +2642,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private static String withdrawal(DecisionEnvelope envelope, @Nullable String note) {
         return JsonTree.write(note == null || note.isBlank()
                             ? Map.of(REVISION_KEY, envelope.revision())
-                            : Map.of(REVISION_KEY, envelope.revision(), "note", note));
+                            : Map.of(REVISION_KEY, envelope.revision(), NOTE_KEY, note));
     }
 
     private static void printNoneFitsDone(PrintWriter out, DecisionEnvelope envelope, String locale) {
@@ -2818,7 +2855,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var payload = payloadFor(envelope);
         payload.put(OPTION_KEY, key);
         if (noteText != null) {
-            payload.put("note", noteText);
+            payload.put(NOTE_KEY, noteText);
         }
 
         var ansRes = sendAct(session.runtime(), PATH_ANSWER, JsonTree.write(payload));
@@ -2834,7 +2871,7 @@ public final class AnswerCommand implements Callable<Integer> {
         styled(session.out(), Style.Role.DONE, MessageCatalogue.format(locale, "operator.decision.answered_goes_on", Map.of(
                             ID_KEY, envelope.id(),
                             LABEL_KEY, option != null ? option.label() : key,
-                            "note", notBlank(noteText) ? " " + getMessage(locale, "operator.decision.with_note") : "",
+                            NOTE_KEY, notBlank(noteText) ? " " + getMessage(locale, "operator.decision.with_note") : "",
                             "goes_on", goesOn)).stripTrailing());
         endChatIfPresent(envelope);
         return 0;
@@ -2968,9 +3005,17 @@ public final class AnswerCommand implements Callable<Integer> {
                             || code == ApiErrorCode.DEPENDENCY_UNANSWERED;
     }
 
-    private int handleDecisionRefusal(PrintWriter out, PrintWriter refusalWriter, DecisionEnvelope envelope,
-                        OperatorRefusedException refusal, String locale) {
-        printDecisionDetail(out, envelope, locale);
+    /** Prints a refused act with the decision as it stands; one that is closed or unreadable is left out. */
+    private int handleDecisionRefusal(RuntimeClient runtime, PrintWriter out, PrintWriter refusalWriter,
+                        DecisionEnvelope envelope, OperatorRefusedException refusal, String locale) {
+        try {
+            var current = readAgain(runtime, envelope);
+            if (current != null) {
+                printDecisionDetail(out, current, locale);
+            }
+        } catch (IOException _) {
+            // The decision read before the act is outdated by now, so it is not shown in its place.
+        }
         refusalWriter.println(refusalText(refusal, null, null, locale));
         refusalWriter.flush();
         return 1;

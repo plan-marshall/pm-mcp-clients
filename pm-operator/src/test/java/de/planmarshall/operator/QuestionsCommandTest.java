@@ -111,7 +111,7 @@ class QuestionsCommandTest {
     private void serveWaiver(String id) throws IOException {
         fixture.start(OpenDecisions.listing((request, response) -> {
             if (isGet(request, "/api/v1/plans/fix-relay/decisions/" + id)) {
-                response.json(200, "{\"id\":\"" + id + "\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"" + id + "\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -386,7 +386,7 @@ class QuestionsCommandTest {
             if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
-                response.json(200, "{\"id\":\"Q-007\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -406,7 +406,7 @@ class QuestionsCommandTest {
             if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
-                response.json(200, "{\"id\":\"Q-007\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -424,7 +424,7 @@ class QuestionsCommandTest {
     void answerShowDetails() throws Exception {
         fixture.start(OpenDecisions.listing((request, response) -> {
             if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, "{\"id\":\"Q-007\",\"title\":\"Choose strategy\",\"options\":[\"rebase\",\"merge\"]}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\",\"title\":\"Choose strategy\",\"options\":[\"rebase\",\"merge\"]}");
             } else {
                 response.send(404, null, "");
             }
@@ -451,7 +451,7 @@ class QuestionsCommandTest {
     void answerNoInputWithoutOption() throws Exception {
         fixture.start(OpenDecisions.listing((request, response) -> {
             if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(request.target())) {
-                response.json(200, "{\"id\":\"Q-007\",\"title\":\"Question\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\",\"title\":\"Question\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -509,7 +509,7 @@ class QuestionsCommandTest {
             if ("/api/v1/plans/fix-relay/decisions/WR-2/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/WR-2")) {
-                response.json(200, "{\"id\":\"WR-2\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"WR-2\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -553,7 +553,7 @@ class QuestionsCommandTest {
             if ("/api/v1/plans/fix-relay/decisions/Q-007/withdraw".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
-                response.json(200, "{\"id\":\"Q-007\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -1317,7 +1317,7 @@ class QuestionsCommandTest {
             } else if ("/api/v1/plans/fix-relay/decisions/Q-001/withdraw".equals(target) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/WR-1") || isGet(request, "/api/v1/plans/fix-relay/decisions/Q-001")) {
-                response.json(200, "{\"id\":\"" + target.substring(target.lastIndexOf('/') + 1) + "\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"" + target.substring(target.lastIndexOf('/') + 1) + "\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -1482,7 +1482,7 @@ class QuestionsCommandTest {
             if ("/api/v1/plans/plan-99/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/plan-99/decisions/Q-007")) {
-                response.json(200, "{\"id\":\"Q-007\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\"}");
             } else {
                 response.send(404, null, "");
             }

@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +48,7 @@ class DecisionRecordsTest {
         void shouldKeepUnreadableDeliveryTimeUnknown() throws Exception {
             var id = "Q-" + Generators.integers(1, 999).next();
 
-            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "delivered_at", "yesterday"));
+            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan", "delivered_at", "yesterday"));
 
             assertAll(
                     () -> assertNull(envelope.deliveredAt()),
@@ -85,8 +86,8 @@ class DecisionRecordsTest {
             var id = "Q-" + Generators.integers(1, 999).next();
             var blank = " ".repeat(Generators.integers(1, 3).next());
 
-            var absent = DecisionEnvelope.fromMap(Map.of("id", id));
-            var blanked = DecisionEnvelope.fromMap(Map.of("id", id, "blocks", blank));
+            var absent = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan"));
+            var blanked = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan", "blocks", blank));
 
             assertAll(
                     () -> assertEquals(NeedsOperatorItem.BLOCKS_OTHER, absent.blocks()),
@@ -120,7 +121,7 @@ class DecisionRecordsTest {
             var result = Generators.nonBlankStrings().next();
             var reason = Generators.nonBlankStrings().next();
 
-            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "phase", phase, "role", role, "kind", "waiver",
+            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan", "phase", phase, "role", role, "kind", "waiver",
                     "gate", gate, "result", result, "reason", reason, "parts", List.of(id)));
 
             assertAll(
@@ -140,7 +141,7 @@ class DecisionRecordsTest {
         void shouldTakeWaiverFromIdPrefix(String prefix) throws Exception {
             var id = prefix + Generators.integers(1, 999).next();
 
-            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "parts", "none"));
+            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan", "parts", "none"));
 
             assertEquals("WR-".equals(prefix), envelope.isWaiver());
         }
@@ -186,6 +187,16 @@ class DecisionRecordsTest {
         var decision = JsonTree.write(Map.of("id", "Q-007", "scope", "x-" + Generators.letterStrings(3, 9).next()));
 
         assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromJson(decision));
+    }
+
+    @Test
+    @DisplayName("a decision that names neither a scope nor a plan is refused, never read as a plan's")
+    void absentScopeIsRefused() throws IOException {
+        var plan = Generators.letterStrings(3, 9).next();
+
+        assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromJson("{\"id\":\"Q-007\"}"));
+        assertEquals(DecisionScope.PLAN,
+                DecisionEnvelope.fromJson(JsonTree.write(Map.of("id", "Q-007", "plan", plan))).scope());
     }
 
     @Test
