@@ -6,7 +6,7 @@ import { apiClient } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import type { ChatResource, ChatTarget, LocalChatTurn } from '../chat/types';
-import { allowDictation } from '../test/voice';
+import { allowDictation, microphoneOf } from '../test/voice';
 
 function makeChat(overrides: Partial<ChatResource> = {}): ChatResource {
   return {
@@ -399,6 +399,24 @@ describe('Chat', () => {
       expect(req).toHaveBeenCalledWith('POST', '/api/v1/plans/fix-relay/chat'),
     );
     expect(onnew).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a text dictated for the chat before out of a new chat', async () => {
+    const { stopIn } = allowDictation();
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat({ proposal: null }));
+    const onnew = vi.fn();
+    render(Chat, { props: { subject, scope: 'plan', onnew } });
+    const field = await screen.findByRole('textbox', { name: 'Your message' });
+    await screen.findByText('Fix Relay Transport');
+    const { answer } = await stopIn(field);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    await vi.waitFor(() => expect(onnew).toHaveBeenCalledOnce());
+    answer();
+
+    await vi.waitFor(() => expect(microphoneOf(field)).not.toBeNull());
+    expect(field).toHaveValue('');
   });
 
   it('renders a completed notice line without announcing it again', async () => {

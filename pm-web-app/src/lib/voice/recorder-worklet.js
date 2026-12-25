@@ -27,9 +27,13 @@ class RecorderProcessor extends AudioWorkletProcessor {
   process([input]) {
     // Without a connected source there is no channel at all: nothing arrived, so nothing is sent.
     const frames = input?.[0]?.length ?? 0;
-    if (frames === 0) {
-      return true;
+    if (frames > 0) {
+      this.collect(input, frames);
     }
+    return true;
+  }
+
+  collect(input, frames) {
     if (input.length !== this.channels.length || this.filled + frames > BLOCK_FRAMES) {
       this.flush();
     }
@@ -43,7 +47,6 @@ class RecorderProcessor extends AudioWorkletProcessor {
     if (this.filled >= BLOCK_FRAMES) {
       this.flush();
     }
-    return true;
   }
 }
 

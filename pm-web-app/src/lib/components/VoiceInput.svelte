@@ -136,7 +136,10 @@
   const about = $derived(subject);
   $effect(() => {
     void about;
-    return () => dictation.cancel();
+    return () => {
+      dictation.cancel();
+      waiting = '';
+    };
   });
 
   $effect(() => {
@@ -162,6 +165,7 @@
     return registerShortcut({
       id: uniqueId('voice.escape'),
       scope: 'dialog',
+      modal: false,
       keys: 'Escape',
       labelKey: 'common.action.cancel',
       handler: (event) => {

@@ -302,9 +302,11 @@ describe('FindingsReviewModal component', () => {
     async (_what, field, shown) => {
       const { sentFrom } = allowDictation();
       const onEdit = vi.fn();
+      const onPromote = vi.fn();
       render(FindingsReviewModal, {
         props: {
           epicId: 'relay-hardening',
+          onPromote,
           project: 'pm-relay',
           review: shown,
           open: true,
@@ -314,11 +316,13 @@ describe('FindingsReviewModal component', () => {
       await fireEvent.click(screen.getByTestId('review-item-F-0004'));
       const act = field === 'review-instruction' ? 'review-edit' : 'review-promote';
       await fireEvent.click(screen.getByTestId(act));
+      onPromote.mockClear();
 
       expect(await sentFrom(await screen.findByTestId(field))).toMatchObject({
         project: 'pm-relay',
       });
       expect(onEdit).not.toHaveBeenCalled();
+      expect(onPromote).not.toHaveBeenCalled();
     },
   );
 

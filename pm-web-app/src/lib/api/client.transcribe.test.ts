@@ -67,6 +67,32 @@ describe('transcribing a recording (PM-WF-24)', () => {
     });
   });
 
+  it('tells a refusal whose reason never arrives as a wait that ended', async () => {
+    const limit = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    const refusal = new Response(null, { status: 502 });
+    vi.spyOn(refusal, 'json').mockImplementation(async () => {
+      limit.abort();
+      throw new DOMException('cut off', 'AbortError');
+    });
+    request.mockResolvedValue(refusal);
+
+    await expect(client.transcribe('provider', RECORDING, {})).rejects.toThrow('timeout');
+  });
+
+  it('hands on that the field no longer waits, also while a refusal arrives', async () => {
+    const field = new AbortController();
+    const gone = new DOMException('gone', 'AbortError');
+    const refusal = new Response(null, { status: 502 });
+    vi.spyOn(refusal, 'json').mockImplementation(async () => {
+      field.abort();
+      throw gone;
+    });
+    request.mockResolvedValue(refusal);
+
+    await expect(client.transcribe('provider', RECORDING, {}, field.signal)).rejects.toBe(gone);
+  });
+
   it('refuses an answer without a text', async () => {
     request.mockResolvedValue(Response.json({}));
 

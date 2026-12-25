@@ -6,8 +6,12 @@ import { currentLocale } from '../i18n';
 import { runtimeStore } from '../stores/runtime';
 import { FakeMicrophone } from '../test/voice';
 import type { OpenSource } from '../voice/recorder';
+import { get } from 'svelte/store';
+import VoiceFixture from '../dev/VoiceFixture.svelte';
+import { registerShortcut } from './shortcuts';
+import VoiceInput from './VoiceInput.svelte';
 import VoiceFields from '../../test/fixtures/VoiceFieldsFixture.svelte';
-import { chooseVoiceLanguage, chooseVoiceMethod } from '../voice/preferences';
+import { chooseVoiceLanguage, chooseVoiceMethod, voiceMethodStore } from '../voice/preferences';
 
 const device = vi.hoisted(() => ({ current: null as unknown as FakeMicrophone }));
 
@@ -301,6 +305,45 @@ describe('VoiceInput (PM-WF-24)', () => {
       await rerender({ disabled: false });
 
       await waitFor(() => expect(proseField()).toHaveValue('Late.'));
+    });
+
+    it('drops a text it kept once the field is about another thing', async () => {
+      const { waiting } = answers();
+      const { rerender } = renderFields();
+      await dictateAndStop();
+      await rerender({ disabled: true });
+      waiting[0].resolve('For the first.');
+      await prose().findByTestId('voice-start');
+
+      await rerender({ subject: 'two' });
+      await rerender({ disabled: false });
+
+      await tick();
+      expect(proseField()).toHaveValue('');
+    });
+
+    it('leaves the other shortcuts of a page without a dialog alone', async () => {
+      const palette = vi.fn();
+      const forget = registerShortcut({
+        id: 'test.palette',
+        scope: 'global',
+        keys: 'Mod+K',
+        labelKey: 'common.action.cancel',
+        handler: palette,
+      });
+      const target = document.createElement('textarea');
+      document.body.append(target);
+      render(VoiceInput, { target });
+      await fireEvent.click(screen.getByTestId('voice-start'));
+      await screen.findByTestId('voice-time');
+
+      await fireEvent.keyDown(target, { key: 'k', code: 'KeyK', ctrlKey: true });
+      expect(palette).toHaveBeenCalledOnce();
+      await fireEvent.keyDown(target, { key: 'Escape' });
+
+      expect(screen.queryByTestId('voice-time')).toBeNull();
+      forget();
+      target.remove();
     });
 
     it('keeps the recording of a failure for a second try with the same bytes', async () => {
@@ -620,5 +663,20 @@ describe('VoiceInput (PM-WF-24)', () => {
       FakeRecognition.last.onend?.();
       await waitFor(() => expect(message()).toBe(expected));
     });
+  });
+
+  it('puts back what the machine and the browser had once the last fixture of the page leaves', () => {
+    const role = { methods: [PROVIDER] };
+    allow(PROVIDER);
+    chooseVoiceMethod('off');
+    const light = render(VoiceFixture);
+    const dark = render(VoiceFixture);
+
+    light.unmount();
+    expect(get(voiceMethodStore)).toBe('local');
+    dark.unmount();
+
+    expect(get(voiceMethodStore)).toBe('off');
+    expect(get(runtimeStore).machineSpeech).toEqual(role);
   });
 });

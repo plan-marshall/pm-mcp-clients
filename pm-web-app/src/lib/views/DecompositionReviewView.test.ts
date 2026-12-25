@@ -139,8 +139,9 @@ describe('the decomposition review', () => {
   ])('takes a dictation into the instruction of %s, for its project', async (_what, act, panel) => {
     const { sentFrom } = allowDictation();
     const onInstruct = vi.fn();
+    const onDraftAgain = vi.fn();
     render(DecompositionReviewView, {
-      props: { decomposition: cut(), project: 'pm-relay', onInstruct },
+      props: { decomposition: cut(), project: 'pm-relay', onInstruct, onDraftAgain },
     });
     await fireEvent.click(screen.getByTestId(act));
 
@@ -148,6 +149,7 @@ describe('the decomposition review', () => {
 
     expect(await sentFrom(field)).toMatchObject({ project: 'pm-relay' });
     expect(onInstruct).not.toHaveBeenCalled();
+    expect(onDraftAgain).not.toHaveBeenCalled();
   });
 
   it('passes an instruction on through Compose and reads the change back with signs − and + and hierarchy', async () => {

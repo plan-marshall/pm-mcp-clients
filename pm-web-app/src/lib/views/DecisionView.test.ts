@@ -10,7 +10,7 @@ import { apiClient, type DecisionEnvelope } from '../api/client';
 import { ClientError } from '../api/errors';
 import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
-import { allowDictation } from '../test/voice';
+import { allowDictation, microphoneOf } from '../test/voice';
 
 /**
  * `DecisionView` as the decisions lens (`decisions.adoc`): the open decisions in the list column and
@@ -1005,6 +1005,26 @@ describe('DecisionView component', () => {
       expect(await sentFrom(screen.getByTestId('waiver-reason'))).toMatchObject({
         project: 'pm-relay',
       });
+    });
+
+    it('keeps a text dictated for the question before out of the revised one', async () => {
+      const { stopIn } = allowDictation();
+      const withNote = {
+        ...mockDecision,
+        parts: mockDecision.parts.map((part) => ({ ...part, allow_note: true })),
+      };
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([withNote]);
+      const emit = captureEvents();
+      await renderOpen();
+      const { answer } = await stopIn(screen.getByTestId('note-dec-101-0'));
+
+      await emit('decision.changed', { decision: { ...withNote, revision: 2 } });
+      await screen.findByTestId('decision-revised-dec-101');
+      answer();
+
+      const note = screen.getByTestId('note-dec-101-0');
+      await waitFor(() => expect(microphoneOf(note)).not.toBeNull());
+      expect(note).toHaveValue('');
     });
 
     it('decides on Enter fired on the chosen radio option', async () => {

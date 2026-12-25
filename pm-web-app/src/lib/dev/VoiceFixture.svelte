@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  /** How many fixtures the page shows, one per theme: the first sets the role, the last puts it back. */
+  let shown = 0;
+  let putBack = (): void => {};
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
@@ -12,16 +18,23 @@
    * a press like the real one; what the machine and this browser had is put back on leaving.
    */
   onMount(() => {
-    const role = get(runtimeStore).machineSpeech;
-    const chosen = get(voiceMethodStore);
-    runtimeStore.update((state) => ({
-      ...state,
-      machineSpeech: { methods: [{ method: 'local', allowed: true, available: true }] },
-    }));
-    chooseVoiceMethod('local');
+    shown += 1;
+    if (shown === 1) {
+      const role = get(runtimeStore).machineSpeech;
+      const chosen = get(voiceMethodStore);
+      putBack = () => {
+        runtimeStore.update((state) => ({ ...state, machineSpeech: role }));
+        chooseVoiceMethod(chosen);
+      };
+      runtimeStore.update((state) => ({
+        ...state,
+        machineSpeech: { methods: [{ method: 'local', allowed: true, available: true }] },
+      }));
+      chooseVoiceMethod('local');
+    }
     return () => {
-      runtimeStore.update((state) => ({ ...state, machineSpeech: role }));
-      chooseVoiceMethod(chosen);
+      shown -= 1;
+      if (shown === 0) putBack();
     };
   });
 </script>

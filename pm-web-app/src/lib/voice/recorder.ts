@@ -1,5 +1,4 @@
-import { createResampler, SPEECH_RATE, type Resampler } from './resample';
-import { encodeWav } from './wav';
+import { createResampler, encodeWav, SPEECH_RATE, type Resampler } from './samples';
 
 /**
  * The recorder of the app's microphone (PM-WF-24), without any user interface: it opens a source of

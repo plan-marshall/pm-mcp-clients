@@ -4667,6 +4667,28 @@ export class ApiClient {
   }
 
   /**
+   * Reads the body of a refusal. One without a readable body is still that refusal; one whose wait
+   * ended while the body arrived is not known to be one.
+   *
+   * @param res the refusal
+   * @param signal the caller's own signal
+   * @param deadline the client's deadline
+   * @returns the members of the body, none where it holds no JSON
+   */
+  private async readRefusal(
+    res: Response,
+    signal: AbortSignal | undefined,
+    deadline: AbortSignal,
+  ): Promise<{ error?: string; message?: unknown }> {
+    try {
+      return await res.json();
+    } catch (error) {
+      if (signal?.aborted || deadline.aborted) this.failFetch(error, signal, deadline);
+      return {};
+    }
+  }
+
+  /**
    * Reads a response body as the answer it promises.
    *
    * A body that never completes is not an answer: the client cannot tell whether the runtime acted,
@@ -4766,7 +4788,7 @@ export class ApiClient {
     }
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
+      const err = await this.readRefusal(res, signal, deadline);
       const failure = httpError(err.error || `HTTP ${res.status}`, res.status) as Error & {
         detail?: unknown;
         body?: unknown;

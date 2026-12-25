@@ -537,9 +537,12 @@
     void confirmNewChat();
   }
 
+  /** The new chats opened here: a dictation belongs to the chat it was spoken for. */
+  let newChats = $state(0);
+
   async function confirmNewChat(): Promise<void> {
     confirmNewOpen = false;
-    await activeStore.openNew();
+    if (await activeStore.openNew()) newChats += 1;
     onnew?.();
     focusComposer();
   }
@@ -784,7 +787,7 @@
     {/snippet}
 
     {#snippet microphone(field: HTMLTextAreaElement | undefined)}
-      <VoiceInput target={field} project={project ?? undefined} subject={storeKey} />
+      <VoiceInput target={field} project={project ?? undefined} subject={`${storeKey}#${newChats}`} />
     {/snippet}
 
     <Compose
