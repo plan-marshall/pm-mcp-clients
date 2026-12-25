@@ -5,8 +5,8 @@ workstream: WS-09
 
 > Staged plan spec for `/land-spec`, on the operator's word of 2026-12-25, after using the app. The operator asked for four things and to "wrap this in one design review plan to be executed separately. As input / delta the analysis snapshots can be used":
 > (1) why the process designer is a button in the Settings, "why duplicate?"; (2) language and theme leave the rail on every page, are asked at the first call and changed later in the settings; (3) timing: how long a plan runs in its current state, how long it is blocked, and in the
-> report the whole duration with the time that waited for the operator, for builds, and for external systems; "after remodelling consider where to place that info in the UI / TUI"; (4) "the workflow / diagram examples are way too simplistic … model a typical plan-marshall run in the test data and revisit the UI".
-> **It delivers design documents, boards and test data, no client code.** The operator chooses on the boards before the pull request merges. This spec is SELF-SUFFICIENT. Six deliverables, the cap.
+> report the whole duration with the time that waited for the operator, for builds, and for external systems; "after remodelling consider where to place that info in the UI / TUI"; (4) "the workflow / diagram examples are way too simplistic … model a typical plan-marshall run in the test data and revisit the UI"; (5), added the same day: the marshal bear on errors and questions, with descriptions "that I can pass to the AI model".
+> **It delivers design documents, boards and test data, no client code.** The operator chooses on the boards before the pull request merges. This spec is SELF-SUFFICIENT. Seven deliverables: six, and the bear, which the operator added to this plan on the same day.
 
 ## Objective
 
@@ -58,8 +58,16 @@ Both clients were designed and tested with plans of about eight nodes and with t
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc
    - Done when: a table lists every entry to every rail destination with keep or remove and its reason; every case of (c) has its screen drawn and its defaults stated; no page but the first call and the settings carries theme or language (evidence order: `none`).
-6. **The operator chooses, the documents say it, the plans are proposed**
-   - What: boards for Deliverables 3, 4 and 5 in one local page with a viewer (choose a board, zoom, text size, any two side by side; before and after for each), at `/Users/oliver/git/pm-mcp-clients/.plan/temp/03_design_review/index.html`; real screens and real data, not sketches, both clients. Then **stop and ask the operator**: per open choice a question with a recommendation, at most ten in all. After the answers write them into `doc/design/` (status `AGREED`), take out what they replace, and
+6. **The marshal bear: which poses, where, and the texts to draw them from**
+   - What: the operator draws the pictures with an AI image tool; this deliverable gives the texts. (a) **The poses.** Two are the operator's: **`confused`**, "for situations the system does not know how to continue, like an error that is not 404", and **`questioning`**, "for situations like 404 or when there is a question". The six of `brand-mark-mascot.adoc` have briefs and no picture yet (`welcome`, `done`, `all-clear`, `start-here`, `searching`, `access-ended`): keep, merge or drop each. Propose further ones from the states of the
+     app and of Deliverable 1, each tied to a real screen; no pose without a screen. (b) **Their places.** For every use of `ErrorState` and every not-found, missing and empty state: which pose, or none with its reason. The proposal to test: a bear only where the state is the whole page or the whole main column, never in a list row, a compact notice, a form error, a toast or beside data; the error's code decides between the two, in one place. "When there is a question" needs its own answer, since a decision
+     with its evidence is data. (c) **The rules that change.** The design in force closes the set at six, keeps errors on a UI icon and forbids a lost look; the operator's word changes this. Keep what still holds: one bear per screen, the text says everything, never at the operator's expense. (d) **The texts.** One per pose, complete in itself, so that the operator pastes it into the tool **together with the reference picture** and needs nothing else. The bear is that of `planmarshall.png`: orange fur, cream muzzle, dark brown cowboy hat with
+     the gold star `MARSHALL`, brown vest over a beige shirt, belt with holster, blue trousers, bare paws. Each text has the fixed part (character, line, palette, light; one bear, whole figure with room around it, transparent background, no glow, no ground shadow, no text but the star's and the clipboard's, portrait, at least 1402 px tall) and the pose's part (body, paws, face, view direction, object, what it must not look like), and names its file, its screens and its size, because a bust is cut from the same picture. (e) The terminal has no pictures; name its counterpart or say there is none.
+   - Persona: plan-marshall:persona-documenter
+   - Skills: pm-documents:ref-asciidoc
+   - Done when: a table covers every `ErrorState` use and every not-found, missing and empty state; every pose has its screens and its text; the texts stand on the boards with a button that copies each, and in one text file beside them; no text needs another one to be understood (evidence order: `none`).
+7. **The operator chooses, the documents say it, the plans are proposed**
+   - What: boards for Deliverables 3 to 6 in one local page with a viewer (choose a board, zoom, text size, any two side by side; before and after for each), at `/Users/oliver/git/pm-mcp-clients/.plan/temp/03_design_review/index.html`; real screens and real data, not sketches, both clients. Then **stop and ask the operator**: per open choice a question with a recommendation, at most ten in all. After the answers write them into `doc/design/` (status `AGREED`), take out what they replace, and
      propose in the landing report the implementation plans, at most six deliverables each, every one saying whether it needs an answer to `T-1` from the engine or the daemon first. The parts that need none (the designer's button, the rail, the first call, the large process) form plans of their own, so that they do not wait.
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc, pm-documents:ref-documentation
@@ -68,11 +76,12 @@ Both clients were designed and tested with plans of about eight nodes and with t
 ## Standing Constraints
 
 - **Runner (the operator, 2026-12-22): `/land-spec` on Fable.** `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, merge and landing; this spec adds only what is particular to it.
-- **One stop.** The run asks the operator at Deliverable 6 and does not merge before the answers. Deliverables 1 to 5 need no question; open the pull request as a draft when the boards are ready. Without an answer the run ends there and says so.
+- **One stop.** The run asks the operator at Deliverable 7 and does not merge before the answers. Deliverables 1 to 6 need no question; open the pull request as a draft when the boards are ready. Without an answer the run ends there and says so.
 - **No client code.** `pm-web-app`, `pm-operator` and `pm-api` are not changed. The new scenario is read by the clients as they are. If a client cannot start with it, serve the part it cannot read only in the states that need it, and report it.
 - **The time object** is entry `T-1` of `doc/input_from_clients.adoc` in `plan-marshall-documentation` (merged as #289, `8c65949`): `started_at`, `ended_at`, `as_of`, `total_seconds`, `now`, `split[]`, `reasons[]`, `phases[]`. It is the clients' proposal and not yet answered. Read the entry and the inbox reply of core at the start; where an answer exists, it counts. The clients never derive the split from the timeline.
+- **The bear:** the reference is `/Users/oliver/git/plan-marshall/doc/resources/planmarshall.png`, read only. The run writes texts, makes no picture and waits for none; pictures are imported by a later plan, and until then each screen keeps what it has. A picture with a yellow neckerchief and a pencil behind the ear is not this bear: the operator took it back.
 - **What is decided is not asked again:** language and theme leave the rail; they are asked at the first call with the defaults above; they are changed in the settings. Tokens, never money. No forecast of an end time: nobody measures one. Nothing counts by the second (`plan-overview.adoc`).
-- **PLAN-41 runs or has landed.** Its folder is read only, and never cleaned. If its `findings.md` is on `main`, read it before Deliverable 2 and use its ids; if not, look again before Deliverable 6.
+- **PLAN-41 runs or has landed.** Its folder is read only, and never cleaned. If its `findings.md` is on `main`, read it before Deliverable 2 and use its ids; if not, look again before Deliverable 7.
 - **Nothing leaves the machine**: boards, pictures and the archived run stay local; no artifact, no upload. If `.plan/temp/03_design_review` exists with content this run did not write, stop and ask.
 - **Skills to load:** `frontend-design:frontend-design`, `dataviz` (the bar of the parts, before its first line), `a11y-enforcer:contrast`, `a11y-enforcer:a11y-check`, `svelte-core-bestpractices` and `modern-web-guidance` (what the rail can do), `pm-documents:ref-asciidoc`. No design skill for terminals exists; measure against `doc/design/terminal-client/` and `less`, `git`, `htop`, `k9s`.
 - **The operator gate** of `pm-operator` stays closed: drive it only through the project's capture harness.
@@ -88,6 +97,7 @@ Both clients were designed and tested with plans of about eight nodes and with t
 - OBSERVED: only message keys of the timeline exist in `pm-api`; no route of the mock and no source of a client names it — `git grep` at `0403999c8`
 - OBSERVED: `open-designer-btn` came with #457, `machine-design-unit` with #888; `process-designer.adoc` `#entry` lists the machine's units and _Design a unit_, not the head button — `git log -S`
 - OBSERVED: theme and language stand in `NavRail.svelte`'s foot, and on a phone on the pairing, revoked, onboarding and closed-listener pages; the settings' tab _This browser_ has both; `README.adoc`, `entry.adoc`, `onboarding.adoc`, `onboarding-step-1.adoc`, `theme-readability.adoc`, `components-fields.adoc` and `machine-settings.adoc` describe them
+- OBSERVED: `brand-mark-mascot.adoc` has six pose briefs and "none accepted yet"; every surface draws the source figure; `ErrorState` is used 42 times, also in columns and as a notice — `origin/main` of 2026-12-25
 - HYPOTHESIS: a scenario of this size needs no change of the mock's Java code beyond its registration — confirm in Deliverable 1 (verify-at-outline)
 - HYPOTHESIS: the clients ignore the unknown member `time` — confirm in Deliverable 2 (verify-at-outline)
 
@@ -99,6 +109,8 @@ Both clients were designed and tested with plans of about eight nodes and with t
 - OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/TypicalRunScenarioTest.java` (new)
 - OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/StandardScenariosTest.java`
 - OBSERVED: `pm-mock-runtime/README.adoc`
+- OBSERVED: `doc/design/web-app/brand-mark-mascot.adoc`
+- OBSERVED: `doc/design/web-app/components.adoc`
 - OBSERVED: `doc/design/shared/plan-view.adoc`
 - OBSERVED: `doc/design/shared/plan-overview.adoc`
 - OBSERVED: `doc/design/shared/completion-report.adoc`
