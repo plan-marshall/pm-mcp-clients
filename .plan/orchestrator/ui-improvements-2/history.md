@@ -1993,3 +1993,8 @@ Moved out of `epic.md` at the `cleanup` of 2026-12-24, verbatim. What is still o
   [fact 2026-12-24: the rule was read. All 68 errors in 17 files are the same four missing header lines (`:toclevels: 3`, `:toc-title: Table of Contents`, `:sectnums:`, `:source-highlighter: highlight.js`), so the fix is mechanical and one trivial documentation pull request with `skip-bot-review`; `:sectnums:` numbers the headings. PLAN-36 (#953) changes some of these files, so it follows that landing]
   [done 2026-12-25, not merged: pull request #962 (label `skip-bot-review`) gives the 17 pages the four lines, the validator reports 0 errors; its merge waits for the operator]
   [keep: open_item — decided 2026-12-15, the fix is not made yet]
+
+- PLAN-37 (corrected 2026-12-25 against #953) — WS-07, ports 20370/20371; unblocked. Six deliverables: the sixth moves the machine onboarding onto the wizard template (`UX-P-03`). What it could not know before: the client has no call for a recording, the role is not loaded on ordinary pages, seven more texts are missing.
+- Core's PLAN-CL-76 (`pm-mcp-core-closure`), whose Deliverable 5 owns the `follow_up` outcome of `start.open`, is the last open plan of the chat engine: CL-75, 77, 78 and 79 have landed (part 2 of CL-79 is #1215, 2026-12-24). Trigger: its landing. The older text is in history.md § "Open Defects and Watches closed or carried by a plan (relocated 2026-12-24)".
+  [keep: owed_outside — read at core `e04964031` on 2026-12-24: CL-76 is staged]
+  [closed 2026-12-25: PLAN-37 shipped (#965); PLAN-CL-76 landed (core #1224)]

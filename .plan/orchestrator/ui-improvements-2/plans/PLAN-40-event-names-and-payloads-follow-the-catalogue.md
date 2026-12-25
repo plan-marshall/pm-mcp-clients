@@ -6,6 +6,8 @@ workstream: WS-06
 > Staged plan spec, one shippable unit. Staged 2026-12-25 on the operator's word ("yes"), from the inbox message `clients-doc-status-2026-12-25-003` and the open defect G27. Every fact below was read again at clients `48672fd5f`, core `eff863f8b` and documentation `a6c9d33`.
 >
 > What is NOT here, and why: a record for every event of the catalogue that has none today (nobody would use it); the routes; the engine's or the daemon's side; the answers that G27 expected as questions, because the documents already give them (Standing Constraints, _The two rules that settle most differences_).
+>
+> Extended 2026-12-25 to seven deliverables at the `analyze` of PLAN-37: core answered two contract points of REQ-7 (Deliverables 5 and 6), and Deliverable 7 takes what PLAN-37 left. The number of deliverables of a staged plan may grow to eight by the leftover rule. Deliverables 5 to 7 share no file with 1 to 4 except the mock's engine and its scenarios.
 
 ## Objective
 
@@ -33,6 +35,21 @@ The event catalogue of the specification is the closed list of what the runtime 
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-documents:ref-asciidoc
    - Persona: plan-marshall:persona-implementer
    - Done when: a test sends each hold kind in the catalogue's form, for a plan and for an epic, and asserts the whole notice line; the notice of a failed landing comes from `hold.opened`; the drain banner names who asked and how many items are left from the catalogue's event and the resource, and fails at 48672fd5f; the transcripts of the console are unchanged, or the landing report explains each line that differs (evidence order: `test-first`).
+5. **A result stands at its own call**
+   - What: Added 2026-12-25 on core's answer (`pm-mcp-core-closure`; core PLAN-CL-102, #1231). An activity entry of the kinds `tool_call` and `tool_result` carries the harness's own id as `call_id`, 1 to 128 characters, and leaves it out where the harness reports none, where it is longer, or where masking would change it (`activity-entry.schema.json`; core's ADR `core-queue/015`). `ActivityEntry` has no such member, and both clients pair by order (`ActivityLines`, `display/activity.ts` `resultsByCall`), which is wrong as soon as two calls run at once. The record gets the member. Both clients pair by `call_id` within the attempt where both entries have it, and by order among the entries without one; a result whose id no call has is assigned to nothing. The shipped profiles `claude.json` and `opencode.json` map the id with the pointer `call_id` in both kinds, read from a real line of that harness's output; a harness whose output has no id keeps the profile without the pointer, and the landing report says which. `codex.json` and `antigravity.json` map neither kind and stay. The mock's scenarios have two overlapping calls with ids and one pair without. `shared/plan-view.adoc` and `16-plan-view.adoc` say how a result finds its call.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript, pm-dev-frontend:jest-testing, pm-documents:ref-asciidoc
+   - Persona: plan-marshall:persona-implementer
+   - Done when: in each client a test with two calls whose results arrive in the other order finds each result at its call, and fails at c6e7e5933; entries without an id are paired by order as before, also when they stand between entries with one; a result with an unknown id is drawn at no call; a test reads the pointer of each profile that has one against a recorded line of its harness (evidence order: `test-first`).
+6. **The request of a pairing code names its verb**
+   - What: Added 2026-12-25; the clients' proposal P-1 is accepted (the message of `pm-mcp-core-closure` the operator handed over). `POST /api/v1/web/pairings` carries `verb` with `pair` or `open`. `web pair` and the opening of the network listener send `pair`; `web open` sends `open`; the entry sends `open` on the desktop, where it opens the browser itself, and `pair` in an SSH session. The mock refuses a request without the verb or with another one, and gives the device the redemption creates that `paired_by`, so a second start on the desktop finds its browser and issues no code. `PairedDeviceResource.pairedBy` knows `pair` and `open`; `entry` goes. `01-cli-and-installer.adoc` names the member where it describes each of the four places.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-documents:ref-asciidoc
+   - Persona: plan-marshall:persona-implementer
+   - Done when: a test per place reads the sent verb, the entry in both surroundings, and fails at c6e7e5933; against the mock a desktop start, the redemption of its code and a second start issue one code and open no pairing page again; a request without a verb is refused (evidence order: `test-first`).
+7. **What the microphone left behind**
+   - What: From `landings/PLAN-37.md`, all read again at `c6e7e5933`. (a) `Escape` closes the dialog on top: a recording's own binding (`VoiceInput.svelte`, `modal: false`) wins today over every dialog that was registered before it, so `Escape` in the command palette drops the recording and leaves the palette open. (b) `error.transcription_failed.cause` says that nothing of the recording was kept, beside _Try again_ for the recording the field holds; it says what is true for the runtime and does not contradict the field, in `en` and `de`. (c) Two tests that cannot fail for what they claim: the end-to-end test asserts the requests of the chat again after the dictation into a decision's own words (`voice.spec.js:199,213`), and `VoiceInput.test.ts:301` waits for the text the app shows. (d) Sentences that are not true: the level meter and _No sound arrives_ belong to the methods that record and not to the browser's recognition (`chat.adoc:222,223`, `components-chat.adoc:93`); `components-chat.adoc:100` names the tests there are; `UX-P-03` names the findings review as a dialog without a template. (e) `voice-local-limit.adoc` gets the retry after a failed provider into its second task, and `chat.adoc` says that the limit is not kept yet. (f) `PM-WATCH-CLI-34` is handled as the lifecycle of the watch says for a guarded item, with its backlink.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing, pm-documents:ref-asciidoc
+   - Persona: plan-marshall:persona-implementer
+   - Done when: a test opens the palette over a running recording, presses `Escape` and finds the palette closed and the recording running, a second `Escape` cancels it, and it fails at c6e7e5933; `Escape` in a dialog around the field still cancels the recording first; the test of the failed method reads the new sentence; the end-to-end test fails when a dictated text is sent from the decision (shown once by a planted send, not kept); each sentence of (d) names what the code does (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -45,7 +62,9 @@ The event catalogue of the specification is the closed list of what the runtime 
 - **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines. A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins (`svelte/store` stays).
 - **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`. Never let a guide add a dependency. Name the guides applied in the landing report.
 - **A reviewer's request is checked against this spec and the catalogue before it is followed.**
-- Order: 1, then 2, then 3 and 4. The guard of Deliverable 1 is written first.
+- Order: 1, then 2, then 3 and 4. The guard of Deliverable 1 is written first. 5, 6 and 7 are independent of them and of each other. If the change is split (_Setup_ 1), 1 to 4 are one part and 5 to 7 the other.
+- **P-1 is accepted, and the owners' documents do not say so yet** (read 2026-12-25): `doc/input_from_clients.adoc` of the documentation still lists the question, and core's `web-devices.schema.json` says that the entry issues codes as `pair` does. Read both again at the start. Where they now say something else than Deliverable 6, stop that deliverable and ask the operator; where they are silent, build it and repeat the difference in the landing report.
+- **`call_id` is untrusted and optional.** It is compared and never shown, stored or used as a key of anything else.
 - Build goals, run as the land-spec skill says (_Builds_, never `./mvnw`): the module builds, `verify -Pe2e -pl pm-web-e2e -am -Dpm.mock.webPort=20400 -Dpm.web.port=20401`, `verify -Ppre-commit` and then `verify` at the head. Ports: mock web `20400`, app `20401` (`AGENTS.md`: `20000 + 10 × NN`). A server on the default ports is no reason to pause; a taken assigned port is.
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No timer wait in a test. Pre-1.0: no shim, no second spelling kept beside the specified one.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
@@ -66,6 +85,11 @@ The event catalogue of the specification is the closed list of what the runtime 
   - verdict: corroborated | checked_at: 48672fd5f5d23e7f978ddd5c977a665dfeaf6742 | by: ui-improvements-2/analyze | rescoped: n/a | evidence: read by the orchestrator at the staging of 2026-12-25
 - HYPOTHESIS: the resources of the system and of the cleanup name the items a drain waits for, and who decided a cleanup and when — confirm in Deliverable 3 at the route table of `01-processes-and-transport.adoc` and at `pm-api`'s `system` package
 - HYPOTHESIS: the tables of `06-event-catalogue.adoc` are regular enough to be read by a test; where a payload is prose, the test holds the members in a literal list beside the row's name — confirm in Deliverable 1
+- OBSERVED: core's `activity-entry.schema.json` has the optional `call_id` (1 to 128 characters) and `harness-profile-v1.schema.json` the pointer in both kinds; no source of this repository names it; `claude.json` and `opencode.json` map both kinds, `codex.json` and `antigravity.json` neither — read at core `caa43b80f` and clients `c6e7e5933`
+  - verdict: corroborated | checked_at: c6e7e59333419540c20d769050110dc85d88f899 | by: ui-improvements-2/analyze | rescoped: n/a | evidence: read by the orchestrator at the analyze of PLAN-37
+- OBSERVED: no request for a pairing code names a verb; the four places are `WebCommand` (`web pair`, `web open`), `EntryFlow`, `LanListenerOpening` and `ConsoleWebVerbs` — read at `c6e7e5933`
+  - verdict: corroborated | checked_at: c6e7e59333419540c20d769050110dc85d88f899 | by: ui-improvements-2/analyze | rescoped: n/a | evidence: read by the orchestrator at the analyze of PLAN-37
+- HYPOTHESIS: the output of Claude Code and of OpenCode carries the id in the line of the call and in the line of the result, at a place one pointer reaches — confirm in Deliverable 5 at a recorded line
 
 ## Expected Surface
 
@@ -141,6 +165,35 @@ The event catalogue of the specification is the closed list of what the runtime 
 - OBSERVED: `pm-web-app/src/lib/views/epicEvents.test.ts`
 - OBSERVED: `doc/design/web-app/machine-settings.adoc`
 - OBSERVED: `doc/Traceability.adoc`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/process/ActivityEntry.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/process/ActivityEntryTest.java`
+- OBSERVED: `pm-api/src/main/resources/profiles/claude.json`
+- OBSERVED: `pm-api/src/main/resources/profiles/opencode.json`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/entry/PairedDeviceResource.java`
+- OBSERVED: `pm-api/src/main/resources/messages/error.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/error.de.properties`
+- OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/fully-onboarded.json`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/planview/ActivityLines.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/PlanViewCommandTest.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WebCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/EntryFlow.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/LanListenerOpening.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleWebVerbs.java`
+- OBSERVED: `pm-web-app/src/lib/display/activity.ts`
+- OBSERVED: `pm-web-app/src/lib/display/activity.test.ts`
+- OBSERVED: `pm-web-app/src/lib/components/VoiceInput.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/VoiceInput.test.ts`
+- OBSERVED: `pm-web-app/src/lib/components/shortcuts.ts`
+- OBSERVED: `pm-web-e2e/tests/voice.spec.js`
+- OBSERVED: `doc/design/shared/plan-view.adoc`
+- OBSERVED: `doc/design/terminal-client/16-plan-view.adoc`
+- OBSERVED: `doc/design/web-app/chat.adoc`
+- OBSERVED: `doc/design/web-app/components-chat.adoc`
+- OBSERVED: `doc/claude_review/ux/proposals.adoc`
+- OBSERVED: `doc/plans/voice-local-limit.adoc`
+- OBSERVED: `doc/specification/cli-and-security/01-cli-and-installer.adoc`
+- OBSERVED: `doc/specification/cli-and-security/03-web-app.adoc`
+- OBSERVED: `doc/implementation-watch/cli-and-security.adoc`
 
 ## Dependencies and Sequencing
 

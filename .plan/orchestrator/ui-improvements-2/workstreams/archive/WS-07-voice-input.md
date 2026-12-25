@@ -21,7 +21,7 @@ Opened 2026-12-24 on the operator's word ("take the voice input"). It builds the
 | Plan | Status | Notes |
 |------|--------|-------|
 | PLAN-36-speech-role-contract-and-roles-step | shipped (#953) | Tasks 1 and 2 of the package: four deliverables |
-| PLAN-37-web-microphone | running | Tasks 3 to 5 of the package, and the machine onboarding on the wizard template: six deliverables |
+| PLAN-37-web-microphone | shipped (#965) | Tasks 3 to 5 of the package, and the machine onboarding on the wizard template: six deliverables |
 
 ## Sequencing and Surface Notes
 
