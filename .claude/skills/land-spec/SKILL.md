@@ -54,7 +54,8 @@ although every step succeeded, and the command after it is then not run: read th
   no SNAPSHOT of this branch.
 - Sonar: `plan-marshall:workflow-integration-sonar:sonar read_open_issues` for the open findings and
   `plan-marshall:workflow-integration-sonar:sonar_rest gate-status --project <key> --pr <N>` for the conditions of the
-  quality gate.
+  quality gate. `read_open_issues` leaves out the message of a finding; `sonar_rest search --project <key> --pr <N>`
+  gives it.
 - Edit, commit and push only in the worktree. Never `git stash`. Never edit the spec or anything under
   `.plan/orchestrator/`. Never read a token or credential file.
 
@@ -121,7 +122,8 @@ although every step succeeded, and the command after it is then not run: read th
   dev server on the assigned port. Before you stop such a server, check by its working directory and its start time that
   this run started it.
 - Read `status`, `errors` and `log_file` of every result. The answer of `build_server wait` holds no test count: it is
-  at the end of the log `log_file` names.
+  at the end of the log `log_file` names. For the Playwright build it reads "unknown test(s) executed" there: the
+  `log_file` line in that log names the Maven log, whose end has the counts (`passed`, `skipped`, `failed`).
 
 ## Rules
 
@@ -176,7 +178,10 @@ although every step succeeded, and the command after it is then not run: read th
    (`ci checks wait --timeout 540`; an answer of `deadline_exceeded` with `last_status: pending` is no failure, the
    checks take longer than one wait: call it again). A check that failed for a reason outside the change, as a download
    from Maven Central did on an HTTP 429, is run again once (`ci checks rerun --run-id <id>`) and named in the landing;
-   a second failure has a cause to find. A required reviewer may start on its own when the pull request opens: post its
+   a second failure has a cause to find. When that cause is an outside service that is down (the JDK download of
+   Adoptium was) and the check is required, do not run it again and do not change the build to get around it: finish what does
+   not need the check, then pause and tell the user which check, which service and what the service says about it. A
+   required reviewer may start on its own when the pull request opens: post its
    trigger comment (`ci pr reply`) only when neither `ci pr reviews` nor its status comment shows a review by the time
    the checks are done and the fixes of the first Sonar read (below) are pushed. A trigger on top of a review that had
    already started was answered with the rate limit. Make the first Sonar read of gate 5 as soon as the checks are done
@@ -192,6 +197,11 @@ although every step succeeded, and the command after it is then not run: read th
    comment is the record. The `unresolved` of `ci pr comments` is no count of threads: it counts the review bodies and
    the comments on the pull request too, and has read 6 with every thread resolved. The open threads are
    `unresolved_review_threads` of `review-gate`.
+   - Post the replies one after the other, never in parallel: parallel ones ended in a pending review, which nobody else
+     sees. The error names its id; `ci pr submit-review --review-id <id>` publishes it.
+   - Resolve a thread only after the reviewer has answered your reply, and read that answer: three fixes in threads
+     resolved right after the reply were incomplete, which cost another round of the gates. When no answer has come by
+     the end of one `ci pr wait-for-comments`, resolve the thread, and read a later answer all the same.
    - After a push, trigger a required reviewer again if its last review predates the head, unless `resolve` marks it
      `review_complete_after_handling` and its review is on record. When you merge on such a review, name in the
      landing the commits no reviewer saw.
