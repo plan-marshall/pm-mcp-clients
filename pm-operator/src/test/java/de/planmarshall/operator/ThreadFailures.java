@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -29,6 +30,8 @@ public final class ThreadFailures implements BeforeEachCallback, AfterEachCallba
     private static final InheritableThreadLocal<AtomicReference<Throwable>> FAILURE = new InheritableThreadLocal<>();
 
     static {
+        // While Awaitility waits it would take the failure of any thread for its own.
+        Awaitility.doNotCatchUncaughtExceptionsByDefault();
         var previous = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, thrown) -> {
             var failure = FAILURE.get();

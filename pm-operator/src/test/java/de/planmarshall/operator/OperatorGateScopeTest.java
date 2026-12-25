@@ -49,7 +49,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine;
 
@@ -59,8 +58,8 @@ import picocli.CommandLine;
  *
  * <p>Every row of the two matrices is one verb of the client. A read-only row runs in a
  * non-interactive context, so no verb can open a dialogue; an act row runs in an interactive one,
- * so the agent marker alone decides; the rows take the markers of all hosts in turn, and the
- * runtime receives no request of them. A read-only row carries {@code CLAUDECODE=1}. "Runs" means the gate did not
+ * so the agent marker alone decides, and it runs under the marker of every host; the runtime
+ * receives no request of them. A read-only row carries {@code CLAUDECODE=1}. "Runs" means the gate did not
  * refuse the read: the runtime behind it is a fake that answers {@code {}}, so a verb that needs a
  * field it does not get may still fail for that reason.
  */
@@ -256,31 +255,17 @@ class OperatorGateScopeTest {
                             String.join(" ", args) + " was refused: " + result.err());
     }
 
-    /**
-     * The act verbs, each under the next marker in turn: a verb that knows one marker only fails, and
-     * the rows use every marker several times. That the gate knows each of them is
-     * {@link OperatorGateTest}'s claim.
-     *
-     * @return one argument set per act verb: the marker and the argument vector
-     */
-    static List<Arguments> actVerbsUnderMarkers() {
-        var rows = new ArrayList<Arguments>();
-        for (var verb : actVerbs()) {
-            rows.add(Arguments.of(HOST_MARKERS.get(rows.size() % HOST_MARKERS.size()), verb.get()[0]));
-        }
-        return rows;
-    }
+    @ParameterizedTest
+    @MethodSource("actVerbs")
+    @DisplayName("an act verb refuses under the marker of every host, names it, and sends nothing")
+    void actVerbRefuses(String[] args) {
+        assertAll(String.join(" ", args), HOST_MARKERS.stream().map(marker -> () -> {
+            var result = runWith(marker, true, args);
 
-    @ParameterizedTest(name = "{0}: {1}")
-    @MethodSource("actVerbsUnderMarkers")
-    @DisplayName("an act verb refuses under a host's marker, names it, and sends nothing")
-    void actVerbRefuses(String marker, String[] args) {
-        var result = runWith(marker, true, args);
-
-        assertAll(String.join(" ", args),
-                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
-                            () -> assertTrue(TestText.plain(result.err()).contains(marker + " is set"), result.err()),
-                            () -> assertEquals(List.of(), server.requests(), "sent before it refused"));
+            assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), marker + ": " + result.err());
+            assertTrue(TestText.plain(result.err()).contains(marker + " is set"), result.err());
+            assertEquals(List.of(), server.requests(), marker + ": sent before it refused");
+        }));
     }
 
     @ParameterizedTest
@@ -334,21 +319,14 @@ class OperatorGateScopeTest {
         return command.getCommandSpec().qualifiedName(" ").replaceFirst("^pm-operator ", "");
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"web disable", "reports read --all", "project favourite my-service",
-                        "config unset custom.flag", "runtime restart"})
+    @ParameterizedTest
+    @MethodSource("actVerbs")
     @DisplayName("the same verb with a terminal and without a marker sends its request (matched control)")
-    void actVerbSendsWhereTheGatePermits(String verb) {
-        var result = runWith("UNMARKED", true, verb.split(" "));
+    void actVerbSendsWhereTheGatePermits(String[] args) {
+        var result = runWith("UNMARKED", true, args);
 
         assertNotEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err());
-        assertFalse(server.requests().isEmpty(), verb + " sent nothing: " + result.err());
-    }
-
-    @Test
-    @DisplayName("the act rows use the marker of every host")
-    void actRowsUseEveryMarker() {
-        assertTrue(actVerbs().size() >= HOST_MARKERS.size(), "a marker is left without a verb");
+        assertFalse(server.requests().isEmpty(), String.join(" ", args) + " sent nothing: " + result.err());
     }
 
     @Test
@@ -599,7 +577,9 @@ class OperatorGateScopeTest {
                             ClientEnvironment.capture(environment),
                             // A verb that asks finds the end of input, never the standard input of the test run.
                             new OperatorContext.Seams(() -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),
-                                                new ByteArrayOutputStream()), null, null));
+                                                new ByteArrayOutputStream()), _ -> {
+                                                    // No browser opens on the machine that runs the test.
+                                                }, null));
         var out = new StringWriter();
         var err = new StringWriter();
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);

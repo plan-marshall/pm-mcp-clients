@@ -20,6 +20,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
@@ -28,6 +29,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.chat.ChatRoutes;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.resource.ApiErrorCode;
@@ -101,7 +103,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.sent(description), outcome.requests().toString()),
+                            () -> assertTrue(outcome.sent("add_description", "text", description), outcome.requests().toString()),
                             () -> assertTrue(outcome.rendered().contains("has started"), outcome.rendered()));
     }
 
@@ -453,7 +455,7 @@ class StartDialogueTest {
         assertAll(
                             () -> assertEquals(0, outcome.code(), rendered),
                             () -> assertTrue(rendered.contains("moved"), rendered),
-                            () -> assertTrue(outcome.sent(description), outcome.requests().toString()),
+                            () -> assertTrue(outcome.sent("add_description", "text", description), outcome.requests().toString()),
                             () -> assertTrue(rendered.contains("has started"), rendered));
     }
 
@@ -488,7 +490,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.sent(title), outcome.requests().toString()),
+                            () -> assertTrue(outcome.sent("create", "title", title), outcome.requests().toString()),
                             () -> assertTrue(outcome.rendered().contains("my-id has started"), outcome.rendered()));
     }
 
@@ -967,9 +969,20 @@ class StartDialogueTest {
                                 .orElseThrow(() -> new AssertionError("nothing was posted to " + path));
         }
 
-        /** @return whether a request carried the text, which the terminal's echo of it does not show */
-        boolean sent(String text) {
-            return requests.stream().anyMatch(request -> request.bodyText().contains(text));
+        /**
+         * @param act   the act of the start the request belongs to, the last segment of its path
+         * @param field the field of the request's body
+         * @param value the value the operator typed
+         * @return whether the act was sent with the value in this field
+         */
+        boolean sent(String act, String field, String value) {
+            return requests.stream().filter(request -> request.path().endsWith("/" + act)).anyMatch(request -> {
+                try {
+                    return value.equals(JsonTree.string(JsonTree.asObject(JsonTree.parse(request.bodyText())), field));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
         }
 
         /** @return whether anything was posted to the path */
