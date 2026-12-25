@@ -20,7 +20,7 @@ Opened 2026-12-25 on the operator's word, after using the app: the process desig
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-43-design-review-time-complex-runs-first-call | staged | Design review, six deliverables: test data, boards, design documents; stops once for the operator's choices |
+| PLAN-43-design-review-time-complex-runs-first-call | staged | Design review, seven deliverables: test data, boards, design documents, the texts for the bear's poses; stops once for the operator's choices |
 
 ## Sequencing and Surface Notes
 
