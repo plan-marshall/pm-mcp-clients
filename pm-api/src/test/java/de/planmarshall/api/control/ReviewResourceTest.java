@@ -41,6 +41,30 @@ class ReviewResourceTest {
         return Generators.nonBlankStrings().next();
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"keep", "drop", "promote", "move_to_watches", "merge"})
+    @DisplayName("Should carry an item's proposal with its kind and rationale, also one of an unknown kind")
+    void shouldCarryTheProposal(String kind) throws Exception {
+        var proposal = Map.<String, Object>of("kind", kind, "rationale", text());
+
+        var item = ReviewItemResource.fromMap(Map.of("item_id", text(), "proposal", proposal));
+
+        assertEquals(proposal, item.toMap().get("proposal"));
+    }
+
+    @Test
+    @DisplayName("Should read an item whose proposal is not made yet, and one without a rationale, as without one")
+    void shouldReadAMissingProposal() throws Exception {
+        var none = new HashMap<String, Object>();
+        none.put("item_id", text());
+        none.put("proposal", null);
+
+        assertAll(
+                () -> assertFalse(ReviewItemResource.fromMap(none).toMap().containsKey("proposal")),
+                () -> assertFalse(ReviewItemResource.fromMap(Map.of("item_id", text(), "proposal", Map.of("kind", "drop")))
+                        .toMap().containsKey("proposal")));
+    }
+
     private static ReviewItemResource item(String id, String state) {
         return new ReviewItemResource(id, null, text(), List.of(), text(), null, state, null);
     }

@@ -207,7 +207,7 @@ describe('EpicView component', () => {
         origin: 'landing of relay-reconnect (#211)',
         trust: 'trusted',
         state: 'open',
-        proposal: 'Promote to a plan',
+        proposal: { kind: 'promote', rationale: 'it needs a change across two modules' },
       },
       {
         item_id: 'F-0005',
@@ -630,7 +630,9 @@ describe('EpicView component', () => {
     expect(screen.getByTestId('epic-tokens')).toHaveTextContent('3.52 M in');
     expect(screen.getByTestId('epic-tokens')).toHaveTextContent('0.34 M out');
     expect(screen.getByTestId('epic-tokens-unmeasured')).toHaveTextContent('1 task not measured');
-    expect(screen.queryByTestId('epic-plan-tokens-relay-reconnect-backoff')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('epic-plan-tokens-relay-reconnect-backoff'),
+    ).not.toBeInTheDocument();
 
     await fireEvent.click(screen.getByTestId('epic-tokens-disclosure'));
 
@@ -698,6 +700,114 @@ describe('EpicView component', () => {
 
     const reviews = screen.getByRole('tab', { name: /Reviews/ });
     expect(reviews.querySelector('[data-testid="count-badge"]')).not.toBeInTheDocument();
+  });
+
+  /** Renders the view of the mock epic and waits for its title. */
+  async function renderEpicView(): Promise<void> {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+    render(EpicView);
+    await screen.findByTestId('epic-title');
+  }
+
+  describe('accept the remaining', () => {
+    /** A review of a register with one open item per kind; `null` is an item without a proposal. */
+    function reviewOf(
+      kinds: Array<string | null>,
+      register: 'findings' | 'watches' = 'findings',
+    ): ReviewResource {
+      return {
+        ...mockReview,
+        register,
+        items: kinds.map((kind, index) => ({
+          ...mockReview.items[1],
+          item_id: `F-${index}`,
+          register,
+          state: 'open',
+          proposal: kind === null ? null : { kind, rationale: `rationale ${index}` },
+        })),
+      };
+    }
+
+    /** Opens the register's review and takes every remaining proposal. */
+    async function takeTheRemaining(register: 'findings' | 'watches', review: ReviewResource) {
+      vi.spyOn(apiClient, 'getEpicReview').mockResolvedValue(review);
+      await renderEpicView();
+      await fireEvent.click(await screen.findByRole('tab', { name: /Reviews/ }));
+      await fireEvent.click(await screen.findByTestId(`open-${register}-review`));
+      await fireEvent.click(await screen.findByTestId('review-accept-remaining'));
+      await fireEvent.click(screen.getByTestId('review-remaining-yes'));
+    }
+
+    it('does what was proposed for each item, leaves the one for a plan open and counts it', async () => {
+      const review = reviewOf(['keep', 'drop', 'move_to_watches', 'promote', 'merge', null]);
+      const keep = vi.spyOn(apiClient, 'keepReviewItem').mockResolvedValue(review);
+      const drop = vi.spyOn(apiClient, 'dropReviewItem').mockResolvedValue(review);
+      const promote = vi.spyOn(apiClient, 'promoteReviewItem').mockResolvedValue(review);
+
+      await takeTheRemaining('findings', review);
+
+      const told = await screen.findByTestId('review-remaining-told');
+      expect(told).toHaveTextContent(
+        '1 item is proposed for a plan and stays open: read its draft first.',
+      );
+      expect(told).toHaveTextContent('2 items have no proposal to take and stay open.');
+      expect(keep.mock.calls).toEqual([
+        ['relay-hardening', 'findings', 'F-0', 'finding'],
+        ['relay-hardening', 'findings', 'F-2', 'watch'],
+      ]);
+      expect(drop.mock.calls).toEqual([['relay-hardening', 'findings', 'F-1', 'rationale 1']]);
+      expect(promote).not.toHaveBeenCalled();
+    });
+
+    it('keeps a watch as a watch', async () => {
+      const review = reviewOf(['keep', 'move_to_watches'], 'watches');
+      const keep = vi.spyOn(apiClient, 'keepReviewItem').mockResolvedValue(review);
+
+      await takeTheRemaining('watches', review);
+
+      await waitFor(() =>
+        expect(keep.mock.calls).toEqual([['relay-hardening', 'watches', 'F-0', 'watch']]),
+      );
+    });
+
+    it('names a refused act, goes on with the next item and keeps the review open', async () => {
+      const review = reviewOf(['drop', 'keep']);
+      const drop = vi
+        .spyOn(apiClient, 'dropReviewItem')
+        .mockRejectedValue(
+          Object.assign(new Error('conflict'), { status: 409, body: { error: 'conflict' } }),
+        );
+      const keep = vi.spyOn(apiClient, 'keepReviewItem').mockResolvedValue(review);
+
+      await takeTheRemaining('findings', review);
+
+      expect(await screen.findByTestId('review-notice')).toHaveTextContent(
+        /The review act did not go through: /,
+      );
+      expect(drop).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(keep).toHaveBeenCalledTimes(1));
+      expect(screen.getByTestId('review-modal')).toBeInTheDocument();
+    });
+  });
+
+  it('keeps the review open with the typed reason when a drop is refused', async () => {
+    vi.spyOn(apiClient, 'getEpicReview').mockResolvedValue(mockReview);
+    vi.spyOn(apiClient, 'dropReviewItem').mockRejectedValue(
+      Object.assign(new Error('conflict'), { status: 409, body: { error: 'conflict' } }),
+    );
+    await renderEpicView();
+    await fireEvent.click(await screen.findByRole('tab', { name: /Reviews/ }));
+    await fireEvent.click(await screen.findByTestId('open-findings-review'));
+    await fireEvent.input(screen.getByTestId('review-drop-reason'), {
+      target: { value: 'fixed with the last landing' },
+    });
+
+    await fireEvent.click(screen.getByTestId('review-drop'));
+
+    expect(await screen.findByTestId('review-notice')).toHaveTextContent(
+      /The review act did not go through: /,
+    );
+    expect(screen.getByTestId('review-drop-reason')).toHaveValue('fixed with the last landing');
   });
 
   it('opens the findings review on its first open item, with the counts the card shows', async () => {
@@ -1063,7 +1173,9 @@ describe('EpicView component', () => {
     deliver!('epic.row_changed');
 
     const stale = await screen.findByTestId('epic-resource-stale');
-    expect(stale).toHaveTextContent('The epic could not be read; what stands below is the last read.');
+    expect(stale).toHaveTextContent(
+      'The epic could not be read; what stands below is the last read.',
+    );
     // The last read stays on screen rather than being replaced by a blank page.
     expect(screen.getByTestId('epic-workstreams')).toBeInTheDocument();
     expect(screen.getByTestId('epic-resource-retry')).toBeInTheDocument();
@@ -1723,9 +1835,7 @@ describe('EpicView component', () => {
     await fireEvent.input(screen.getByRole('textbox', { name: 'Your message' }), {
       target: { value: 'half a thought' },
     });
-    await fireEvent.click(
-      screen.getByTestId('side-column').querySelector('button') as HTMLElement,
-    );
+    await fireEvent.click(screen.getByTestId('side-column').querySelector('button') as HTMLElement);
 
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
     expect(get(runtimeStore).chatOpen).toBe(false);
@@ -1977,9 +2087,7 @@ describe('EpicView component', () => {
       id === 'relay-v2' ? endedResource : mockResource,
     );
     const released = vi.fn();
-    const pathEvents = vi
-      .spyOn(apiClient, 'subscribePathEvents')
-      .mockReturnValue(released);
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(released);
     vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
       const target = String(path);
       if (target === '/api/v1/epics/relay-v2/chat') {
@@ -2026,9 +2134,7 @@ describe('EpicView component', () => {
     expect(screen.queryByTestId('side-column')).toBeNull();
     // The ended chat's own store follows B's stream, exactly once: the view opened no live one.
     expect(
-      pathEvents.mock.calls.filter(([path]) =>
-        String(path).includes('/epics/relay-v2/events'),
-      ),
+      pathEvents.mock.calls.filter(([path]) => String(path).includes('/epics/relay-v2/events')),
     ).toHaveLength(1);
   });
 
