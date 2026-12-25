@@ -47,6 +47,7 @@ import {
   setChatTurn,
   startOnboardingAuto,
   stopRuntimeRecovery,
+  ensureMachineSpeech,
   loadMachineSettings,
   storeCredential,
   loadOnboardingState,
@@ -111,6 +112,29 @@ describe('the runtime store', () => {
     expect(redeemed).toBe(false);
     expect(pair).not.toHaveBeenCalled();
     expect(window.location.hash).toBe('');
+  });
+
+  it('redeems a code once that the start and the change of the address both see', async () => {
+    // Arrange: a runtime that takes a code once, as the real one does
+    window.history.replaceState(null, '', '/#code=KXQB-MRTN');
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    const pair = vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));
+    pair.mockImplementationOnce(async () => {
+      await Promise.resolve();
+      localStorage.setItem('pm_device_secret', 'pmw_fresh');
+      return { device_secret: 'pmw_fresh', device_id: 'dev-2', label: 'Firefox' };
+    });
+
+    // Act: the event of the address change arrives while the start redeems the code
+    const started = initRuntime();
+    const changed = checkUrlHashForCode();
+    await Promise.all([started, changed]);
+
+    // Assert
+    expect(pair).toHaveBeenCalledOnce();
+    expect(get(runtimeStore).isPaired).toBe(true);
+    expect(get(runtimeStore).pairingFailed).toBeFalsy();
   });
 
   it('redeems the code when the stored secret is no longer accepted', async () => {
@@ -1741,9 +1765,11 @@ describe('the machine settings the store writes', () => {
   });
 
   it('answers the machine settings without waiting for the speech role', async () => {
-    // Arrange: a read of the role that never answers
+    // Arrange: a read of the role that does not answer before the settings do
+    let answerRole: (role: { methods: [] }) => void = () => {};
     vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 6 } as never);
-    vi.spyOn(apiClient, 'getMachineSpeech').mockReturnValue(new Promise(() => {}));
+    const role = new Promise<{ methods: [] }>((resolve) => (answerRole = resolve));
+    vi.spyOn(apiClient, 'getMachineSpeech').mockReturnValue(role);
 
     // Act
     const settings = await loadMachineSettings();
@@ -1751,6 +1777,103 @@ describe('the machine settings the store writes', () => {
     // Assert
     expect(settings?.revision).toBe(6);
     expect(get(runtimeStore).machineSettings?.revision).toBe(6);
+    answerRole({ methods: [] });
+    await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual({ methods: [] }));
+  });
+
+  describe('the speech role for a page with a field to dictate into', () => {
+    const role = { methods: [{ method: 'local', allowed: true, available: true }] };
+
+    beforeEach(() => {
+      vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+      runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
+    });
+
+    it('is read once, however many fields ask', async () => {
+      const speech = vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue(role);
+      await Promise.all([ensureMachineSpeech(), ensureMachineSpeech()]);
+      await ensureMachineSpeech();
+      expect(speech).toHaveBeenCalledOnce();
+      expect(get(runtimeStore).machineSpeech).toEqual(role);
+    });
+
+    it('is read again by the next page after a read that failed', async () => {
+      const speech = vi
+        .spyOn(apiClient, 'getMachineSpeech')
+        .mockRejectedValueOnce(new Error('network_offline'))
+        .mockResolvedValue(role);
+      await ensureMachineSpeech();
+      await ensureMachineSpeech();
+      expect(speech).toHaveBeenCalledTimes(2);
+      expect(get(runtimeStore).machineSpeech).toEqual(role);
+    });
+
+    it.each(['machine.settings_changed', 'reset'])(
+      'is read again on %s, also where the settings cannot be read',
+      async (event) => {
+        const none = { methods: [] };
+        runtimeStore.update((s) => ({ ...s, machineSpeech: role }));
+        vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new Error('network_offline'));
+        vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue(none);
+        handleRuntimeEvent(event, {});
+        await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(none));
+      },
+    );
+  });
+
+  describe('the speech role over a lost pairing and a lost connection', () => {
+    const role = { methods: [{ method: 'local', allowed: true, available: true }] };
+    const none = { methods: [] };
+
+    beforeEach(() => {
+      vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+      runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
+    });
+
+    it('is forgotten with the pairing, also by a read still under way', async () => {
+      const hook = vi.spyOn(apiClient, 'setOnRevoked');
+      vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+      await initRuntime();
+      const onRevoked = hook.mock.calls[0][0] as unknown as (info: string) => void;
+      let answer: (value: typeof role) => void = () => {};
+      vi.spyOn(apiClient, 'getMachineSpeech')
+        .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+        .mockResolvedValue(none);
+      runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
+      const early = ensureMachineSpeech();
+
+      onRevoked('unauthorized');
+      const later = ensureMachineSpeech();
+      answer(role);
+      await Promise.all([early, later]);
+      expect(get(runtimeStore).machineSpeech).toEqual(none);
+
+      onRevoked('unauthorized');
+      expect(get(runtimeStore).machineSpeech).toBeUndefined();
+    });
+
+    it('is read when the stream comes back, where the first read failed', async () => {
+      vi.spyOn(apiClient, 'getMachineSpeech')
+        .mockRejectedValueOnce(new Error('network_offline'))
+        .mockResolvedValue(role);
+      await ensureMachineSpeech();
+      handleRuntimeEvent('reset', {});
+      await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(role));
+    });
+
+    it('takes no first answer from before a change of settings that cannot be read', async () => {
+      let answer: (value: typeof role) => void = () => {};
+      vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new Error('network_offline'));
+      vi.spyOn(apiClient, 'getMachineSpeech')
+        .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+        .mockResolvedValue(none);
+      const first = ensureMachineSpeech();
+      handleRuntimeEvent('machine.settings_changed', {});
+      await vi.waitFor(() => expect(get(runtimeStore).machineSpeech).toEqual(none));
+      answer(role);
+      await first;
+      expect(get(runtimeStore).machineSpeech).toEqual(none);
+    });
   });
 
   it('drops the answer of a read of the speech role that a later read overtook', async () => {

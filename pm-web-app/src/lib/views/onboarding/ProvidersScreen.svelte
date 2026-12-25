@@ -1,6 +1,6 @@
 <script lang="ts">
   import AspectChoice from '../../components/AspectChoice.svelte';
-  import Button from '../../components/Button.svelte';
+  import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -8,7 +8,7 @@
   let { view }: ScreenProps = $props();
 
   /** The later run's step out, when the state offers one. */
-  const backLink = $derived(view.linkBy('back'));
+  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
 </script>
 
 <div class="state-card">
@@ -24,11 +24,5 @@
       if (target) view.onLink(target.id);
     }}
   />
-  {#if backLink}
-    <div class="state-card__actions">
-      <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(backLink.id)}>
-        {view.linkLabel(backLink.id)}
-      </Button>
-    </div>
-  {/if}
+  <ScreenActs {view} links={backLinks} />
 </div>

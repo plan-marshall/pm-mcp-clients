@@ -80,8 +80,11 @@
     onsend: (text: string) => void;
     /** Turns the send act into the stop act while it is set. */
     stop?: ComposeStop | null;
-    /** Acts before the send act, such as a microphone. */
-    tools?: Snippet;
+    /**
+     * Acts before the send act, such as a microphone; receives the field they act on. What they
+     * draw across the whole width goes into a row under the field.
+     */
+    tools?: Snippet<[HTMLTextAreaElement | undefined]>;
     /** A line under the field, such as a counter or a hint. */
     footer?: Snippet;
     /** Test ID for the textarea. */
@@ -220,7 +223,7 @@
       oncompositionend={() => (composing = false)}
     ></textarea>
     {#if tools}
-      <div class="compose__tools">{@render tools()}</div>
+      {@render tools(field)}
     {/if}
     <Button
       variant="secondary"
@@ -257,13 +260,14 @@
 
   .compose__row {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--space-2);
   }
 
   /* One line is as high as a md Button (34 px); the text adds lines of the base line height. */
   .compose__field {
-    flex: 1 1 auto;
+    flex: 1 1 8rem;
     min-inline-size: 0;
     box-sizing: content-box;
     block-size: calc(var(--compose-lines, 1) * var(--line-height-base));
@@ -285,12 +289,6 @@
 
   .compose__field::placeholder {
     color: var(--color-text-muted);
-  }
-
-  .compose__tools {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
   }
 
   .compose__footer {

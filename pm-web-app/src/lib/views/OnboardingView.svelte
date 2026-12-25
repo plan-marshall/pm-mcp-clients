@@ -4,6 +4,8 @@
   import Button from '../components/Button.svelte';
   import BrandMark from '../components/BrandMark.svelte';
   import StepBar from '../components/StepBar.svelte';
+  import WizardFooter from '../templates/WizardFooter.svelte';
+  import WizardPage from '../templates/WizardPage.svelte';
   import ThemeChoice from '../shell/ThemeChoice.svelte';
   import LocaleSwitch from '../shell/LocaleSwitch.svelte';
   import ProjectOnboardingView from './ProjectOnboardingView.svelte';
@@ -190,7 +192,7 @@
     if (loadFailed) return;
     await tick();
     const heading = document.querySelector<HTMLElement>(
-      '.onboarding__container h1, .onboarding__container h2',
+      '[data-testid="wizard-page-card"] h1, [data-testid="wizard-page-card"] h2',
     );
     if (!heading) return;
     if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
@@ -368,6 +370,16 @@
   } satisfies OnboardingScreenContext;
 </script>
 
+{#snippet stepBar()}
+  <StepBar
+    {activeStep}
+    completedSteps={doneSteps}
+    {selectedStep}
+    summaries={stepSummaries}
+    onSelectStep={selectStep}
+  />
+{/snippet}
+
 {#if isProjectOnboarding}
   <!-- The project onboarding branch carries the same phone header: the rail is hidden there too. -->
   <header class="onboarding__brand" data-testid="onboarding-brand">
@@ -399,40 +411,32 @@
       </div>
     </header>
 
-    <StepBar
-      {activeStep}
-      completedSteps={doneSteps}
-      {selectedStep}
-      summaries={stepSummaries}
-      onSelectStep={selectStep}
-    />
-
     <main class="onboarding__main">
-      <div class="onboarding__container">
-        {#if loadFailed}
-          <div class="state-card" role="alert">
-            <h1 class="state-card__title">{$t('onboard.error.no_state')}</h1>
-            <div class="state-card__actions">
-              <Button variant="secondary" on:click={readAgain}>
-                {$t('onboard.error.retry')}
-              </Button>
+      {#if isSettingsState && !loadFailed}
+        <!-- The settings frame draws this state; the app is on its way there (`machine-settings.adoc:65`). -->
+        {@render stepBar()}
+      {:else}
+        <WizardPage>
+          <svelte:fragment slot="steps">{@render stepBar()}</svelte:fragment>
+          {#if loadFailed}
+            <div class="state-card" role="alert">
+              <h1 class="state-card__title">{$t('onboard.error.no_state')}</h1>
+              <WizardFooter class="state-card__actions">
+                <Button variant="secondary" on:click={readAgain}>
+                  {$t('onboard.error.retry')}
+                </Button>
+              </WizardFooter>
             </div>
-          </div>
-        {:else if isSettingsState}
-          <!-- The settings frame draws this state; the app is on its way there (`machine-settings.adoc:65`). -->
-        {:else}
-          {#if $runtimeStore.onboardingRefusal}
-            <p
-              class="onboarding__refusal"
-              role="alert"
-              data-testid="onboarding-refusal"
-            >
-              {$runtimeStore.onboardingRefusal}
-            </p>
+          {:else}
+            {#if $runtimeStore.onboardingRefusal}
+              <p class="onboarding__refusal" role="alert" data-testid="onboarding-refusal">
+                {$runtimeStore.onboardingRefusal}
+              </p>
+            {/if}
+            <ScreenHost {screen} {view} />
           {/if}
-          <ScreenHost {screen} {view} />
-        {/if}
-      </div>
+        </WizardPage>
+      {/if}
     </main>
   </div>
 {/if}
@@ -470,12 +474,6 @@
 
   .onboarding__main {
     flex: 1;
-    padding: var(--space-8) var(--space-4);
-  }
-
-  .onboarding__container {
-    max-width: 50rem;
-    margin: 0 auto;
   }
 
   .onboarding__refusal {
@@ -491,10 +489,6 @@
   @media (max-width: 767px) {
     .onboarding__brand {
       display: flex;
-    }
-
-    .onboarding__main {
-      padding: var(--space-4) var(--space-3);
     }
   }
 </style>

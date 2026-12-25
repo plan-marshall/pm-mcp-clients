@@ -5,6 +5,7 @@
   import TextField from '../../components/TextField.svelte';
   import { t } from '../../i18n';
   import { uniqueId } from '../../utils/uniqueId';
+  import WizardFooter from '../../templates/WizardFooter.svelte';
   import type { ScreenProps } from './screens';
   import { SPEECH_METHODS, speechMethodsOf, type SpeechMethodName } from './speech';
   import StateHeading from './StateHeading.svelte';
@@ -162,21 +163,23 @@
     {/each}
   </fieldset>
 
-  <div class="state-card__actions">
-    {#if backLink}
-      <Button
-        variant="secondary"
-        loading={view.busy}
-        onclick={() => view.onLink(backLink.id)}
-        data-testid="speech-back"
-      >
-        {view.linkLabel(backLink.id)}
-      </Button>
-    {/if}
+  <WizardFooter class="state-card__actions">
+    {#snippet back()}
+      {#if backLink}
+        <Button
+          variant="secondary"
+          loading={view.busy}
+          onclick={() => view.onLink(backLink.id)}
+          data-testid="speech-back"
+        >
+          {view.linkLabel(backLink.id)}
+        </Button>
+      {/if}
+    {/snippet}
     <Button variant="primary" type="submit" loading={view.busy} data-testid="speech-allow">
       {$t('onboard.roles.speech.action', { count: chosenMethods.length })}
     </Button>
-  </div>
+  </WizardFooter>
 </form>
 
 <style>

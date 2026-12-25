@@ -1164,6 +1164,7 @@
           id: entry?.entry_id ?? '',
           title: entry?.title || entry?.entry_id || '',
         }}
+        project={currentProject || null}
         scope="entry"
         archive={false}
         store={chatStore}
@@ -1439,6 +1440,7 @@
       {:else if decomposition}
         <DecompositionReviewView
           {decomposition}
+          project={currentProject || undefined}
           readBack={decompositionReadBack}
           {busy}
           onInstruct={instructDecomposition}
@@ -1521,6 +1523,7 @@
               disabled={busy}
               rows={4}
               testid="description-input"
+              dictation={{ project: currentProject || undefined }}
               onkeydown={(event) => handleTextAreaKeyDown(event, () => void addDescription())}
             />
             <div class="start-view__actions">

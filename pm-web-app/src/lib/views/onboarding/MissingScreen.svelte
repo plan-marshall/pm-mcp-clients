@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import Icon from '../../components/Icon.svelte';
   import { t } from '../../i18n';
+  import WizardFooter from '../../templates/WizardFooter.svelte';
   import type { ScreenProps } from './screens';
 
   /**
@@ -25,11 +26,13 @@
   <p class="missing-screen__command">
     <code>{$t('onboard.missing_screen.command')}</code>
   </p>
-  <div class="state-card__actions">
-    <Button variant="secondary" on:click={view.onBack}>
-      {$t('onboard.missing_screen.back')}
-    </Button>
-  </div>
+  <WizardFooter class="state-card__actions">
+    {#snippet back()}
+      <Button variant="secondary" on:click={view.onBack}>
+        {$t('onboard.missing_screen.back')}
+      </Button>
+    {/snippet}
+  </WizardFooter>
 </div>
 
 <style>

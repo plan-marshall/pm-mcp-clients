@@ -1,7 +1,7 @@
 <script lang="ts">
-  import Button from '../../components/Button.svelte';
   import LanguageChoice from '../../components/LanguageChoice.svelte';
   import { t } from '../../i18n';
+  import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -9,7 +9,7 @@
   let { view }: ScreenProps = $props();
 
   /** The later run's step out, when the state offers one. */
-  const backLink = $derived(view.linkBy('back'));
+  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
 
   /** Records both languages: the model language follows the interface one when it is "same". */
   function record(choice: { interface: string; model: string }): void {
@@ -35,11 +35,5 @@
     busy={view.busy}
     onRecord={record}
   />
-  {#if backLink}
-    <div class="state-card__actions">
-      <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(backLink.id)}>
-        {view.linkLabel(backLink.id)}
-      </Button>
-    </div>
-  {/if}
+  <ScreenActs {view} links={backLinks} />
 </div>

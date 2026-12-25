@@ -1857,6 +1857,7 @@
       placeholder={$t('project.release.reason_placeholder')}
       value={releaseReason}
       testid="release-reason-input"
+      dictation={{ project: releaseTarget.project_id }}
       oninput={(event) => (releaseReason = (event.currentTarget as HTMLTextAreaElement).value)}
     />
     {#if releaseError}

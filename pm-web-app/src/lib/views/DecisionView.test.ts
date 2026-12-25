@@ -10,6 +10,7 @@ import { apiClient, type DecisionEnvelope } from '../api/client';
 import { ClientError } from '../api/errors';
 import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+import { allowDictation, microphoneOf } from '../test/voice';
 
 /**
  * `DecisionView` as the decisions lens (`decisions.adoc`): the open decisions in the list column and
@@ -982,6 +983,50 @@ describe('DecisionView component', () => {
       expect(apiClient.answerDecision).not.toHaveBeenCalled();
     });
 
+    it('takes a dictation into the own words, the note and the reason of a waiver, for its project', async () => {
+      const { sentFrom } = allowDictation();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...mockDecision,
+          project: 'pm-relay',
+          parts: mockDecision.parts.map((part) => ({ ...part, allow_note: true })),
+        },
+        { ...mockWaiver, project: 'pm-relay' },
+      ]);
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByText('In my own words'));
+      expect(await sentFrom(screen.getByTestId('own-words-dec-101-0'))).toMatchObject({
+        project: 'pm-relay',
+      });
+      expect(await sentFrom(screen.getByTestId('note-dec-101-0'))).toMatchObject({
+        project: 'pm-relay',
+      });
+      await openDecision('WR-001');
+      expect(await sentFrom(screen.getByTestId('waiver-reason'))).toMatchObject({
+        project: 'pm-relay',
+      });
+    });
+
+    it('keeps a text dictated for the question before out of the revised one', async () => {
+      const { stopIn } = allowDictation();
+      const withNote = {
+        ...mockDecision,
+        parts: mockDecision.parts.map((part) => ({ ...part, allow_note: true })),
+      };
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([withNote]);
+      const emit = captureEvents();
+      await renderOpen();
+      const { answer } = await stopIn(screen.getByTestId('note-dec-101-0'));
+
+      await emit('decision.changed', { decision: { ...withNote, revision: 2 } });
+      await screen.findByTestId('decision-revised-dec-101');
+      answer();
+
+      const note = screen.getByTestId('note-dec-101-0');
+      await waitFor(() => expect(microphoneOf(note)).not.toBeNull());
+      expect(note).toHaveValue('');
+    });
+
     it('decides on Enter fired on the chosen radio option', async () => {
       const detail = await renderOpen();
       const radio = within(detail).getByRole('radio', { name: /Rebase onto main/ });
@@ -1848,6 +1893,16 @@ describe('DecisionView component', () => {
       await screen.findByTestId('chat');
       return emit;
     }
+
+    it("takes a dictation into the decision's chat, for the decision's project", async () => {
+      const { sentFrom } = allowDictation();
+      arrangeChat();
+      await openTheChat();
+      const field = screen.getByRole('textbox', { name: 'Your message' });
+
+      expect((await sentFrom(field)).project).toBe(mockDecision.project);
+      expect(mockDecision.project).toBeTruthy();
+    });
 
     it('opens the decision’s chat at its own scoped address and hides it by replacing the address', async () => {
       const request = arrangeChat();

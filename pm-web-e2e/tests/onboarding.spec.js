@@ -126,6 +126,19 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
+  test('fits its page and its card into 390 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('wizard-page-card')).toBeVisible();
+
+    // The page and its card clip what is too wide, so each is measured beside the document.
+    for (const box of ['html', '.wizard-page', '[data-testid="wizard-page-card"]']) {
+      const overflow = await page
+        .locator(box)
+        .evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(overflow, box).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('renders in the dark theme from the custom properties', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.reload();

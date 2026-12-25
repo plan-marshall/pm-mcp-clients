@@ -903,6 +903,7 @@
   {#if chatStore}
     <Chat
       subject={{ kind: 'epic' as const, id: epicId, title: epic?.title ?? epicId }}
+      project={epicProjectId || null}
       scope="epic"
       store={chatStore}
       turnId={$runtimeStore.chatTurn}
@@ -1361,6 +1362,7 @@
 
 <FindingsReviewModal
   {epicId}
+  project={epicProjectId || undefined}
   register={reviewRegister}
   {review}
   open={reviewOpen}

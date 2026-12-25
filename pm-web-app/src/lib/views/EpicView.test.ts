@@ -13,6 +13,7 @@ import { loadMessages } from '../../test/catalogue-fixture';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+import { allowDictation } from '../test/voice';
 
 /** The container query that draws the compact workstream row, as the style source writes it. */
 const COMPACT_ROW = '@container epic-plans (max-width: 480px)';
@@ -1714,6 +1715,9 @@ describe('EpicView component', () => {
     await screen.findByTestId('chat');
 
     expect(screen.getByTestId('side-column')).toBeInTheDocument();
+    const { sentFrom } = allowDictation();
+    const field = screen.getByRole('textbox', { name: 'Your message' });
+    expect((await sentFrom(field)).project).toBe(mockResource.project_id);
 
     // A draft typed here stays with the chat across a hide.
     await fireEvent.input(screen.getByRole('textbox', { name: 'Your message' }), {

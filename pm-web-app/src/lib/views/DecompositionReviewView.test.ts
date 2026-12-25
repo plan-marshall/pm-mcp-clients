@@ -4,6 +4,7 @@ import DecompositionReviewView from './DecompositionReviewView.svelte';
 import type { EpicDecomposition } from '../api/client';
 import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import { allowDictation } from '../test/voice';
 
 function cut(overrides: Partial<EpicDecomposition> = {}): EpicDecomposition {
   return {
@@ -130,6 +131,25 @@ describe('the decomposition review', () => {
     expect(screen.queryByRole('button', { name: 'Behalte ihn' })).toBeNull();
     expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Lass ihn fallen' })).toBeNull();
+  });
+
+  it.each([
+    ['one plan', 'plan-edit-relay-auth-v2', 'decomposition-instruction'],
+    ['a new draft', 'decomposition-draft-again', 'draft-again-panel'],
+  ])('takes a dictation into the instruction of %s, for its project', async (_what, act, panel) => {
+    const { sentFrom } = allowDictation();
+    const onInstruct = vi.fn();
+    const onDraftAgain = vi.fn();
+    render(DecompositionReviewView, {
+      props: { decomposition: cut(), project: 'pm-relay', onInstruct, onDraftAgain },
+    });
+    await fireEvent.click(screen.getByTestId(act));
+
+    const field = within(screen.getByTestId(panel)).getByRole('textbox');
+
+    expect(await sentFrom(field)).toMatchObject({ project: 'pm-relay' });
+    expect(onInstruct).not.toHaveBeenCalled();
+    expect(onDraftAgain).not.toHaveBeenCalled();
   });
 
   it('passes an instruction on through Compose and reads the change back with signs − and + and hierarchy', async () => {

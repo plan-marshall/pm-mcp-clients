@@ -1,18 +1,11 @@
 /*
- * The card every onboarding screen draws (onboarding.adoc, The Frame of a State).
+ * What an onboarding screen puts into the wizard's card (onboarding.adoc, The Frame of a State). The
+ * card and its footer are the template's (`WizardPage`, `WizardFooter`).
  *
  * The styles live here rather than in the view because each state's screen is a component of its
  * own: a style scoped to `OnboardingView.svelte` would not reach markup a child component renders.
  * The view imports this file once, through `screens.ts`.
  */
-
-.state-card {
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  box-shadow: var(--shadow-1);
-}
 
 .state-card__header {
   margin-bottom: var(--space-6);
@@ -46,20 +39,6 @@
   color: var(--color-text-primary);
   margin-bottom: var(--space-2);
   overflow-wrap: anywhere;
-}
-
-.state-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-6);
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-4);
-}
-
-.state-card__actions--center {
-  justify-content: center;
 }
 
 .steps-overview {
@@ -217,10 +196,6 @@ ul.result-list {
 }
 
 @media (max-width: 767px) {
-  .state-card {
-    padding: var(--space-4);
-  }
-
   .state-card__title {
     font-size: var(--text-xl);
   }
@@ -275,10 +250,5 @@ ul.result-list {
 
   .result-list__value {
     text-align: right;
-  }
-
-  .state-card__actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
   }
 }

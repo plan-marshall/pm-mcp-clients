@@ -1,5 +1,6 @@
 <script lang="ts">
   import Field from './Field.svelte';
+  import VoiceInput, { type VoiceField } from './VoiceInput.svelte';
   import { uniqueId } from '../utils/uniqueId';
 
   /**
@@ -9,6 +10,9 @@
    *
    * `inline` drops the `Field` chrome for a control a view names itself (an editor); `look="bare"`
    * draws no class of its own, so the view's class is the whole look. Both are opt-in.
+   *
+   * `dictation` names the field as prose an operator can speak: it then carries the microphone where
+   * this browser may use one. A field for code, a paste or a pattern leaves it out.
    */
   type PassThrough = {
     /** The class the view draws the control with in the bare look. */
@@ -56,6 +60,8 @@
     inline?: boolean;
     /** The look: the design field, or the bare control the view draws. */
     look?: 'boxed' | 'bare';
+    /** Names the field as prose that can be dictated, with the project it belongs to. */
+    dictation?: VoiceField;
     /** The textarea element itself, for a caller that reads or scrolls it (bindable). */
     element?: HTMLTextAreaElement | null;
     /** Event handlers. */
@@ -96,6 +102,7 @@
     testid,
     inline = false,
     look = 'boxed',
+    dictation,
     element = $bindable(),
     oninput,
     onchange,
@@ -159,6 +166,11 @@
     {onclick}
     {onscroll}
   ></textarea>
+  {#if dictation}
+    <div class="text-area__voice">
+      <VoiceInput target={element ?? undefined} disabled={disabled || readonly} {...dictation} />
+    </div>
+  {/if}
 {/snippet}
 
 {#if inline}
@@ -197,6 +209,12 @@
     transition:
       border-color var(--duration-fast) var(--ease-standard),
       box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .text-area__voice {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .text-area__input:focus {

@@ -21,6 +21,7 @@ import {
   source,
   sources,
 } from './startFixtures';
+import { allowDictation } from '../test/voice';
 
 /**
  * The start view's two patterns: the error block of a failed read with its act, the skeletons of a
@@ -235,6 +236,19 @@ describe('StartView', () => {
       await screen.findByTestId('documents-mode');
       return act;
     }
+
+    it('takes a dictation into the description, for the project of the start', async () => {
+      const { sentFrom } = allowDictation();
+      arrangeOpen();
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+
+      const sent = await sentFrom(screen.getByTestId('description-input'));
+
+      expect(sent).toMatchObject({ project: PROJECT });
+      expect(act).not.toHaveBeenCalled();
+    });
 
     it('adds the description by Ctrl+Enter, and not by Enter', async () => {
       arrangeOpen();
