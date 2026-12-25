@@ -292,12 +292,12 @@ While the runtime drains, every client shows one line at the top of every view, 
   runtime stops as you chose and starts on 0.10.0; running work goes on from its last
   committed state.
   If any step fails, 0.9.1 stays or is restored, and you are told why.
-  Afterwards: pm-operator harness update for 2 harnesses.
+  Afterwards: pm-operator client update for 2 harnesses.
                                             [Upgrade when done]  [Not now]
 ----
 
 * It is the state `runtime.confirm-upgrade` of the use case: the same choice of when as the stop, the same preselection; the buttons `Upgrade when done` and `Upgrade now`.
-* *Afterwards* names what the operator does after it: the harnesses' bundles that are installed for the old release (link:../../specification/cli-and-security/01-cli-and-installer.adoc#command-tree[Command Tree], `harness update`); the line is left out where there are none.
+* *Afterwards* names what the operator does after it: the harnesses' bundles that are installed for the old release (link:../../specification/cli-and-security/01-cli-and-installer.adoc#command-tree[Command Tree], `client update`); the line is left out where there are none.
 * Pre-1.0 there is no migration of the stores beyond what the specification defines; the confirmation says nothing about one.
 
 [#upgrade-progress]
@@ -344,7 +344,7 @@ _Try again_ is offered where the cause can pass (a download, a check of the sour
 
 * *The web app* is served by the runtime, so after an upgrade it is of the old release until it loads again. When it connects to a runtime of another release, it says `The runtime now runs 0.10.0; the web app loads again.` and loads again by itself, unless a field holds text not sent yet; then the line offers _Load again_ and waits for the operator.
 * *The console* of the terminal client is a process of the old release: it compares its version with the runtime's on its first request after the reconnect, prints `The runtime runs 0.10.0, this console 0.9.1. Leave it and open pm-operator again.`, and goes on working where the runtime accepts its requests; a verb run as one shell command starts the new binary through the switched link and is of the new release.
-* *A relay* of another release forwards normally (link:../../../../pm-mcp-core/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#_drain_stop_upgrade[Drain, Stop & Upgrade]); the system view counts the harness sessions on it (<<identity>>), and the harnesses' bundles are updated with `pm-operator harness update`.
+* *A relay* of another release forwards normally (link:../../../../pm-mcp-core/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#_drain_stop_upgrade[Drain, Stop & Upgrade]); the system view counts the harness sessions on it (<<identity>>), and the harnesses' bundles are updated with `pm-operator client update`.
 
 [#several]
 === Several Clients, One Runtime

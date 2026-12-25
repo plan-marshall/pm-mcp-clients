@@ -10,13 +10,12 @@ link:README.adoc[Terminal Client] » The TUI's Tests
 
 _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4]_
 
-The full-screen views are proved on three layers, each answering a different question. The lower
-layer is fast and deterministic; the upper layer is the only one that proves an operator's real
-terminal. A defect is fixed at the lowest layer that can show it, and the process-level case stays
+The terminal client is proved on five layers, each answering a different question. The lower layers
+are fast and deterministic; the uppermost is the only one that proves an operator's real terminal. A defect is fixed at the lowest layer that can show it, and the process-level case stays
 as the regression record.
 
 [#layers]
-== The Three Layers
+== The Five Layers
 
 [cols="2,3,3",options="header"]
 |===
@@ -25,6 +24,18 @@ as the regression record.
 |Model and layout (`TuiLayoutTest`, the level tests)
 |The rows, the selection, the filter, and the drawing strings, with no terminal at all
 |Every width threshold, wrapping, truncation, and the state-to-text mapping
+
+|Verb (`PmOperator.execute` in the test's JVM, `CredentialsVerbsTest`, `OperatorGateScopeTest`)
+|One verb with its arguments and typed answers over a `DumbTerminal`, against `FakeRuntimeServer` on
+ a real socket
+|What the verb prints, its exit code, and the requests it sent, a refusal that sends none included.
+ Most tests are on this layer
+
+|Transcript (`TranscriptDialogues`, the golden files below `src/test/resources/transcript/`)
+|A whole dialogue in the test's JVM, against the mock runtime and on a fixed clock, compared line by
+ line with the recorded file
+|The dialogue as the design shows it: its order, its wording, its times. `NativeTranscriptIT` and the
+ run with a moved clock compare the same files without the times
 
 |In-memory terminal (`VirtualScreenTerminal`)
 |A JLine `ExternalTerminal` over scripted input and captured output, parsed by `AnsiScreen`
@@ -36,6 +47,9 @@ as the regression record.
 |The process sees an interactive terminal, the console hand-off opens the view, a key typed mid-run
  reaches the view, the visible screen is right, and `exit` returns `0`
 |===
+
+A transcript is recorded with `-Dpm.transcript.update=true`. The run that records fails, because it
+compared nothing; the file is reviewed, and the next run without the property compares it.
 
 The in-memory layer replaces nothing above it: it cannot prove that the console and the view share
 one terminal, because it never starts a process and never sees JLine choose a system terminal. That
@@ -280,6 +294,17 @@ it is test code only.
 * Every wait is a condition (`awaitText`) with a generous timeout (40 seconds in the capture
   harness, where each capture starts a mock runtime and a process; 15 to 20 seconds in the
   capability suite), never a fixed sleep for the main assertion.
+
+* What a wait looks at is what the test is about: a line on the screen, a request the fake runtime
+  received (`FakeRuntimeServer.requests()`), a latch the code under test releases, the end of a
+  process. A test that must show that nothing happens waits for the next thing that does happen, and
+  then asserts the absence.
+
+* An event stream of the fake runtime stays open until the test ends (`Response.openEvents`), so an
+  event is sent when the test has seen the state it is to change.
+
+* `FakeRuntimeServer` keeps an assertion that failed in its handler and throws it when it is closed,
+  so a handler's assertion fails the test and does not only end a connection.
 
 * A failed assertion carries the raw output (`session.rawOutput()`, `session.screenText()`), so a
   failure shows the screen the process actually drew.

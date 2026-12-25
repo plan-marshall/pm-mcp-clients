@@ -43,6 +43,11 @@ import org.junit.jupiter.api.io.TempDir;
  * rule {@code ─}), and a selection drawn as plain reverse video. Screens that a later plan still
  * rebuilds carry a line in {@code screen-captures/colour-rule-allowlist.txt}; every other screen
  * must comply. The operator's own capture files are never read.
+ *
+ * <p>Only the set {@code colour-rule} is checked. It holds one capture of each kind of screen; the
+ * sets of the plans repeat those kinds in other states and languages, which use the same styles, and
+ * running them all here would add minutes to every build of the integration tests. A new kind of
+ * screen gets its line in {@code colour-rule.txt}.
  */
 @DisplayName("pm-operator colour rule on generated screen captures")
 @EnabledOnOs({OS.MAC, OS.LINUX})

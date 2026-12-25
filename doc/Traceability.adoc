@@ -65,7 +65,7 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-ARCH-7[PM-ARCH-7
 
 Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the `runtime` verbs and `drain`), link:../pm-operator/src/main/java/de/planmarshall/operator/RuntimeCommand.java[`RuntimeCommand`], link:../pm-api/src/main/java/de/planmarshall/api/control/HoldKind.java[`HoldKind`] and link:../pm-api/src/main/java/de/planmarshall/api/overview/NeedsOperatorKind.java[`NeedsOperatorKind`] (the hold `overdue` with what it awaits, beside `stalled`, on the wire, in the needs and in the console's notice)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/RuntimeUpgradeCheckTest.java[`RuntimeUpgradeCheckTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorD4FindingsTest.java[`OperatorD4FindingsTest`], link:../pm-api/src/test/java/de/planmarshall/api/control/ControlRecordsTest.java[`ControlRecordsTest`], link:../pm-api/src/test/java/de/planmarshall/api/overview/NeedsAndFindContractTest.java[`NeedsAndFindContractTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/ControlScenarioTest.java[`ControlScenarioTest`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/RuntimeUpgradeCheckTest.java[`RuntimeUpgradeCheckTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorD4FindingsTest.java[`OperatorD4FindingsTest`], link:../pm-api/src/test/java/de/planmarshall/api/control/ControlRecordsTest.java[`ControlRecordsTest`], link:../pm-api/src/test/java/de/planmarshall/api/overview/NeedsAndFindContractTest.java[`NeedsAndFindContractTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/ControlScenarioTest.java[`ControlScenarioTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/PmOperatorProcessIT.java[`PmOperatorProcessIT`] (`detachedStart`, `runtimeFreeVerbLeavesTheTree`)
 
 [#PM-ARCH-8]
 === PM-ARCH-8: Server-Driven Continuation & Connection Independence
@@ -255,9 +255,7 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/SecretRe
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CRED-3[PM-CRED-3]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the machine-root deny rules the bundle installs over `<PM_MCP_BASE>`, which holds the file credential store)
-
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Implementation: Not implemented in this repository: the file store, its permissions and the check of its paths are the runtime's; the `credentials` verbs only send it their requests.
 
 [#PM-CRED-4]
 === PM-CRED-4: Operator-Only Secret Entry & Zero Model Exposure
@@ -273,9 +271,9 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tes
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CRED-5[PM-CRED-5]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (no secret reaches a log, an argument or a representation)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/CredentialsCommand.java[`CredentialsCommand`] and link:../pm-operator/src/main/java/de/planmarshall/operator/SecretReader.java[`SecretReader`] (a typed secret is read without echo and reaches nothing but the body of the store request)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/CredentialsVerbsTest.java[`CredentialsVerbsTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/SecretReaderTest.java[`SecretReaderTest`]
 
 == link:../../plan-marshall-documentation/doc/requirements/08-security.adoc[Security]
 
@@ -293,9 +291,7 @@ Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-2[PM-SEC-2]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the containment of the target a client names, the harness install targets, and the cross-project grant check)
-
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Implementation: Not implemented in this repository: resolving, canonicalising and confining a path is the runtime's. link:../pm-operator/src/main/java/de/planmarshall/operator/ProjectCommand.java[`ProjectCommand`] only sends the checkout path the operator names.
 
 [#PM-SEC-3]
 === PM-SEC-3: Operator Channel Isolation (Operator CLI & Paired Web Devices)
@@ -304,7 +300,7 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-3[PM-SEC-3]
 
 Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks), link:../pm-operator/src/main/java/de/planmarshall/operator/WebCommand.java[`WebCommand`] (the paired devices list and its direct acts)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/WebDevicesCommandTest.java[`WebDevicesCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/WebDevicesD5Test.java[`WebDevicesD5Test`], link:../pm-operator/src/test/java/de/planmarshall/operator/DevicesD8Test.java[`DevicesD8Test`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/WebDevicesCommandTest.java[`WebDevicesCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/WebDevicesD5Test.java[`WebDevicesD5Test`], link:../pm-operator/src/test/java/de/planmarshall/operator/DevicesD8Test.java[`DevicesD8Test`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorGateScopeTest.java[`OperatorGateScopeTest`]
 
 [#PM-SEC-4]
 === PM-SEC-4: Local Transport Isolation, Operator-Gated Network Exposure & Stream Hygiene
@@ -329,9 +325,9 @@ Verified by: link:../pm-exec/src/test/java/de/planmarshall/exec/[the tests of `p
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-6[PM-SEC-6]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (every act it sends is audited with its channel)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (an answer names its channel, `cli`; the audit record is the runtime's)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/AnswerDirectFormTest.java[`AnswerDirectFormTest`]
 
 [#PM-SEC-7]
 === PM-SEC-7: Optional Web Access, Device Pairing & Browser Channel Hardening
@@ -396,18 +392,18 @@ Verified by: link:../pm-exec/src/test/java/de/planmarshall/exec/[the tests of `p
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-1[PM-DIST-1]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (`harness status` evaluates the installed bundle against its own version)
+Implementation: link:../pm-api/src/main/java/de/planmarshall/api/PmVersion.java[`PmVersion`] (`pm-mcp`, `pm-operator` and `pm-exec` are built from one version; the runtime `pm-mcpd` and the embedded harness bundles are not in this repository)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-api/src/test/java/de/planmarshall/api/PmVersionTest.java[`PmVersionTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/PmOperatorProcessIT.java[`PmOperatorProcessIT`]
 
 [#PM-DIST-2]
 === PM-DIST-2: Embedded Bundle Extraction & Interactive Harness Installer
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-2[PM-DIST-2]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the `harness` verbs and the path-traversal guards)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java[`ClientCommand`] (`client install`, `update` and `remove` send the act to the runtime after the operator checks, `client status` lists what the install records name; the manifest, the change plan and its application are not in this repository, and the terminal client shows no change plan)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ClientCommandTest.java[`ClientCommandTest`]
 
 [#PM-DIST-3]
 === PM-DIST-3: Worker MCP Connection per Launch
@@ -423,18 +419,18 @@ Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-4[PM-DIST-4]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the drift checks of `harness status` and `harness update`)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java[`ClientCommand`] (`client update` asks the runtime for the update; `client status` lists the records without comparing them with the release or the disk, so the terminal client detects no drift; the digests and the merge of the shared configuration are not in this repository)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ClientCommandTest.java[`ClientCommandTest`]
 
 [#PM-DIST-5]
 === PM-DIST-5: Multi-Harness Concurrent Coexistence on One Machine
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-5[PM-DIST-5]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the surgical merge of the shared configuration)
+Implementation: link:../pm-api/src/main/java/de/planmarshall/api/MachinePaths.java[`MachinePaths`] (`PM_MCP_BASE` isolates the socket, the locks and the state of an instance), link:../pm-relay/src/main/java/de/planmarshall/relay/[`pm-relay`] (one relay for each worker); the bundle directories and the coordination of the plans are not in this repository
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-api/src/test/java/de/planmarshall/api/MachinePathsTest.java[`MachinePathsTest`], link:../pm-relay/src/test/java/de/planmarshall/relay/[the tests of `pm-relay`]
 
 == link:../../plan-marshall-documentation/doc/requirements/11-migration.adoc[Migration]
 
@@ -503,7 +499,7 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CLIENT-3[PM-CLIE
 
 Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the detection objects of the shipped profiles and their reader, and the effective machine profile set under `<PM_MCP_BASE>/profiles`), link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks)
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ClientEnvironmentTest.java[`ClientEnvironmentTest`], link:../pm-api/src/test/java/de/planmarshall/api/host/HarnessIntegrationTableTest.java[`HarnessIntegrationTableTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: link:../pm-api/src/test/java/de/planmarshall/api/host/HarnessIntegrationTableTest.java[`HarnessIntegrationTableTest`], link:../pm-api/src/test/java/de/planmarshall/api/host/HostDetectionTest.java[`HostDetectionTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorGateTest.java[`OperatorGateTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorGateScopeTest.java[`OperatorGateScopeTest`]
 
 == link:../../plan-marshall-documentation/doc/requirements/14-implementation.adoc[Implementation]
 

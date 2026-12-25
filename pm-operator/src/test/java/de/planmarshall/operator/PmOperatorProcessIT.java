@@ -154,9 +154,13 @@ class PmOperatorProcessIT {
         }
     }
 
+    /**
+     * A status query that brought up the runtime or wrote a file would turn a read into a change of
+     * state and break the single writer (PM-ARCH-7).
+     */
     @ParameterizedTest
     @ValueSource(strings = {"status", "system", "drain", "client status", "runtime stop", "runtime stop --withdraw"})
-    @DisplayName("without a runtime a runtime-free verb leaves the machine's tree as it was (PM-WATCH-RUN-5)")
+    @DisplayName("without a runtime a runtime-free verb leaves the machine's tree as it was")
     void runtimeFreeVerbLeavesTheTree(String verb) throws Exception {
         var record = fixture.paths().runtimeRecord();
         Files.createDirectories(record.getParent());
@@ -263,6 +267,7 @@ class PmOperatorProcessIT {
         }
     }
 
+    /** A start that reported {@code running} before the round trip would name a runtime nobody can reach (PM-ARCH-7). */
     @Test
     @DisplayName("runtime start starts pm-mcpd detached and reports it only after the round trip (gate 8)")
     void detachedStart() throws Exception {

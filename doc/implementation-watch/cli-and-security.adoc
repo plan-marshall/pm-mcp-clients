@@ -37,14 +37,14 @@ Hazard:: After the symlink switch the new `pm-operator` installed its bundles ag
 directory was removed while the old runtime still started jobs through its own `pm-exec`, or a worker of the old runtime
 connected through the new release's relay.
 Guard:: Fixture with an old runtime running and the symlinks switched to a new release (the runtime's own upgrade
-before its restart, or an upgrade by hand of a layout the runtime does not upgrade): `pm-operator harness update` is
+before its restart, or an upgrade by hand of a layout the runtime does not upgrade): `pm-operator client update` is
 refused with the version mismatch and writes nothing; a job the old runtime starts after the switch runs through the old
 installation's `pm-exec` until the old runtime has exited; a worker the old runtime starts after the switch gets a composed
 MCP configuration whose relay command is the old installation's `pm-mcp` by its absolute path (never a bare `pm-mcp`
 resolved through `PATH`, whose symlink names the new release); after its exit the successor (or the next on-demand start) is the new `pm-mcpd`.
 Source:: design review.
 
-== Harness Bundle Installer (`pm-operator harness`)
+== Harness Bundle Installer (`pm-operator client`)
 
 [#PM-WATCH-CLI-12]
 === PM-WATCH-CLI-12: The installer touches only the elements it owns
@@ -52,11 +52,11 @@ Source:: design review.
 Anchor:: link:../specification/cli-and-security/01-cli-and-installer.adoc#harness-installer[CLI & Security § Harness Bundle Installer],
 link:../specification/harness-integration/02-bundle-manifest.adoc#_ownership_digest_verification_on_installupdateremove[Harness Integration § Ownership & Digest Verification],
 link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-2[PM-DIST-2]
-Hazard:: Ownership recorded per file or per key let `harness remove` delete a permission rule the user had authored
-with the same value, and let `harness update` overwrite a recorded rule the user had edited.
-Guard:: Fixture with a user-authored rule identical to a bundle rule before `harness install`: it is not recorded as
-owned and survives `harness remove`; a recorded element edited on disk is listed as modified and left untouched by
-`harness update` and `harness remove` without `--force`; `--force` together with `--yes` is rejected before any write.
+Hazard:: Ownership recorded per file or per key let `client remove` delete a permission rule the user had authored
+with the same value, and let `client update` overwrite a recorded rule the user had edited.
+Guard:: Fixture with a user-authored rule identical to a bundle rule before `client install`: it is not recorded as
+owned and survives `client remove`; a recorded element edited on disk is listed as modified and left untouched by
+`client update` and `client remove`, which have no option that forces it.
 Source:: design review.
 
 [#PM-WATCH-CLI-13]
@@ -101,19 +101,6 @@ Guard:: Every `pm-operator …` example in documentation and skills, the `pm-ope
 a release-shape test of `pm-e2e` against the staged `pm-mcpd` (the `web` verbs with its web listener on a test port).
 Source:: plan-marshall review-apparatus PLAN-PR-051 D3/D1a.
 
-
-[#PM-WATCH-CLI-14]
-=== PM-WATCH-CLI-14: The operator checks refuse before anything is sent
-
-Anchor:: link:../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[CLI & Security § Operator Channel Isolation & Operator Acts],
-link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-3[PM-SEC-3]
-Hazard:: An operator verb that sent its request first and checked the terminal afterwards, or that checked only some
-agent markers, lets a model-driven shell reach an operator endpoint through `pm-operator`.
-Guard:: Every verb of `pm-operator` that carries the operator checks (the `[op]` verbs of `pm-operator web` included)
-run without a terminal, and run with each coding-agent environment marker set, is refused with a diagnostic while a socket spy on the runtime's socket
-records zero requests, the on-demand start included; matched control: the same verb with a terminal and no marker
-sends its request.
-Source:: design review.
 
 [#PM-WATCH-CLI-22]
 === PM-WATCH-CLI-22: `pm-operator waive` accepts only what the waivable gate list declares
