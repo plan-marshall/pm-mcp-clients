@@ -22,6 +22,7 @@ import de.cuioss.test.juli.TestLogLevel;
 import de.cuioss.test.juli.junit5.EnableTestLogger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * The record these tests read is the one the module's registered extension opened for them: without
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Test;
 @DisplayName("ThreadFailures")
 @EnableGeneratorController
 @EnableTestLogger
+@ResourceLock("jul-root-logger")
 class ThreadFailuresTest {
 
     @Test
