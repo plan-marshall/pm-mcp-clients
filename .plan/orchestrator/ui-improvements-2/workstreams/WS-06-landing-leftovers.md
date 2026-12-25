@@ -24,7 +24,7 @@ Opened 2026-12-21 on the operator's word ("cleanup, distribute, land as it fits 
 | PLAN-34-worker-activity-wire-form-and-web-key-tests | shipped (#942) | The second shared leftover plan, staged 2026-12-23: the activity entry in core's form in `pm-api`, the mock and both clients (G21), the web's keys pressed on the real components (G19): four deliverables |
 | PLAN-35-live-activity-and-mark-leftovers | shipped (#951) | The third shared leftover plan, staged 2026-12-23: the web's live activity after a loss and the visible word of an entry's kind, the terminal's live activity, the started epic in the mock's overview (G22) |
 | PLAN-38-terminal-input-secret-and-sanity-check | shipped (#957) | The fourth shared leftover plan, staged 2026-12-24: typed text is kept, the type `secret`, the highlight of the activity level, the unstable tests, the seventh phase (G25, G24, `CC-V-02`): five deliverables |
-| PLAN-39-clients-follow-the-specified-contracts | staged | The fifth shared leftover plan, staged 2026-12-25: the start, the decisions, the speech role and the findings review as the specification has them, the held prompt, and two names the documents already state (G26): seven deliverables |
+| PLAN-39-clients-follow-the-specified-contracts | staged | The fifth shared leftover plan, staged 2026-12-25: the start, the decisions, the speech role and the findings review as the specification has them, the held prompt, two names the documents already state (G26), and the command of a hold's notice with `config show --machine`: eight deliverables, the cap |
 
 ## Sequencing and Surface Notes
 
