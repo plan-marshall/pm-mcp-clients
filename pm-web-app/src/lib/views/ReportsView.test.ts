@@ -15,8 +15,18 @@ import {
   type PlanCompletionReport,
   type ReportItem,
   type ReportsPage,
+  normaliseReportItem,
 } from '../api/client';
+import { scenario } from '../api/scenarioMockFetch';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+
+/** @returns the reports the mock runtime answers in its scenario `fully-onboarded` */
+function mockedReports(): ReportItem[] {
+  const facts = scenario('fully-onboarded').states['showroom.active']!.representation['facts'] as {
+    runtime: { reports: ReportItem[] };
+  };
+  return facts.runtime.reports;
+}
 
 describe('ReportsView component', () => {
   let eventHandler: ((event: string, data: unknown) => void) | null = null;
@@ -535,6 +545,46 @@ describe('ReportsView component', () => {
     expect(planLink).toHaveAttribute('href', '/plans/fix-relay');
 
     expect(apiClient.markReportRead).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['rep-0142', '/api/v1/plans/fix-relay/completion', 'report', 'selectedReportDetailPlanId', 'fix-relay'],
+    ['rep-0144', '/api/v1/epics/relay-hardening', 'epic', 'selectedEpicId', 'relay-hardening'],
+  ] as const)(
+    "opens the view the mock's report %s names as its detail %s",
+    async (id, detail, route, selected, subject) => {
+      const reports = mockedReports();
+      const report = reports.find((candidate) => candidate.id === id)!;
+      expect(report.detail).toBe(detail);
+      expect(JSON.stringify(reports)).not.toContain('detail_link');
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        items: [normaliseReportItem(report)],
+        unread_count: 1,
+        has_older: false,
+        older_count: 0,
+      });
+
+      render(ReportsView);
+      await fireEvent.click(await screen.findByRole('button', { name: /Show the details/i }));
+
+      expect(get(runtimeStore).currentRoute).toBe(route);
+      expect(get(runtimeStore)[selected]).toBe(subject);
+    },
+  );
+
+  it('offers no details for a report whose detail is null', async () => {
+    const report = mockedReports().find((candidate) => candidate.id === 'rep-0142')!;
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+      items: [normaliseReportItem({ ...report, detail: null })],
+      unread_count: 1,
+      has_older: false,
+      older_count: 0,
+    });
+
+    render(ReportsView);
+
+    await waitFor(() => expect(document.querySelectorAll('.report-card')).toHaveLength(1));
+    expect(screen.queryByRole('button', { name: /Show the details/i })).not.toBeInTheDocument();
   });
 
   it('opens an epic report detail and reads it in the same act', async () => {

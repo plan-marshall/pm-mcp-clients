@@ -32,6 +32,8 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
+import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
@@ -697,6 +699,33 @@ class ReportsCommandTest {
             assertAll(
                                 () -> assertEquals(0, code, text + err.toString()),
                                 () -> assertTrue(text.contains("fix-relay"), text),
+                                () -> assertTrue(text.contains("merged"), text));
+        }
+    }
+
+    @Test
+    @DisplayName("reports open follows the detail the mock's own answer names as a local-API path")
+    void reportsOpenFollowsTheDetailOfTheMocksAnswer() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.FULLY_ONBOARDED)) {
+            var environment = new HashMap<String, String>();
+            environment.put(MachinePaths.ENV_BASE, runtime.base().toString());
+            var self = ProcessHandle.current();
+            var start = self.info().startInstant().orElseThrow();
+            Files.writeString(runtime.paths().runtimeRecord(),
+                                "{\"pid\":" + self.pid() + ",\"start_instant\":\"" + start + "\"}",
+                                StandardCharsets.UTF_8);
+            var context = new OperatorContext(environment, tempDir, true);
+            var answer = context.runtime(true).send(HttpRequest.get("/api/v1/reports/rep-0142")).bodyText();
+            var report = JsonTree.asObject(JsonTree.parse(answer));
+
+            int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                                "reports", "open", "rep-0142");
+            var text = TestText.plain(out.toString());
+
+            assertAll(
+                                () -> assertEquals("/api/v1/plans/fix-relay/completion", report.get("detail"), answer),
+                                () -> assertFalse(answer.contains("detail_link"), answer),
+                                () -> assertEquals(0, code, text + err),
                                 () -> assertTrue(text.contains("merged"), text));
         }
     }
