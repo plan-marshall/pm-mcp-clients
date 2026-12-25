@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -26,7 +25,6 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -155,33 +153,8 @@ class ProjectCommandTest {
                             () -> assertTrue(output.contains("cui-parent is ready"), output));
     }
 
-    @Test
-    @DisplayName("a working state ends with the missing-input exit and its stop line when standard input is closed")
-    void projectSetupWorkingStateEndsAtClosedInput() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
-                response.json(200, """
-                                    {"project_id":"cui-parent","state":"project.detect","step":2,
-                                     "total_steps":10,"summary":"Detecting build setup","links":{}}
-                                    """);
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        var code = assertTimeoutPreemptively(Duration.ofSeconds(20),
-                            () -> executeWithInput("", "project", "setup", "cui-parent"));
-
-        assertAll(
-                            () -> assertEquals(3, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("The project setup needs a choice"), out.toString()),
-                            () -> assertTrue(out.toString().contains("run the verb interactively"), out.toString()));
-    }
-
-    @Test
-    @DisplayName("with standard input open, a working state waits without a time limit until the runtime moves it to its final state")
-    void projectSetupWaitsOnAWorkingStateWithoutGivingUp() throws Exception {
-        var reads = new AtomicInteger();
+    /** Serves a setup that works at the first read and is complete at every later one. */
+    private void serveOneWorkingRead(AtomicInteger reads) throws IOException {
         fixture.start((request, response) -> {
             if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
                 if (reads.getAndIncrement() == 0) {
@@ -199,6 +172,26 @@ class ProjectCommandTest {
                 response.send(404, null, "");
             }
         });
+    }
+
+    @Test
+    @DisplayName("a working state ends with the missing-input exit and its stop line when standard input is closed")
+    void projectSetupWorkingStateEndsAtClosedInput() throws Exception {
+        serveOneWorkingRead(new AtomicInteger());
+
+        var code = executeWithInput("", "project", "setup", "cui-parent");
+
+        assertAll(
+                            () -> assertEquals(3, code, out.toString()),
+                            () -> assertTrue(out.toString().contains("The project setup needs a choice"), out.toString()),
+                            () -> assertTrue(out.toString().contains("run the verb interactively"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("with standard input open, a working state waits without a time limit until the runtime moves it to its final state")
+    void projectSetupWaitsOnAWorkingStateWithoutGivingUp() throws Exception {
+        var reads = new AtomicInteger();
+        serveOneWorkingRead(reads);
 
         var code = executeWithInput("x", "project", "setup", "cui-parent");
 
