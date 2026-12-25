@@ -134,9 +134,11 @@ although every step succeeded, and the command after it is then not run: read th
   running. Do not edit the worktree while one runs: its result would belong to no commit, and the gate's rewrites would
   mix with your edits. Reading, and a reviewing agent that edits nothing, can go on beside it.
 - Run one heavy build at a time on the machine: parallel ones have exhausted its memory, and the kernel then kills a
-  build (`dmesg` names the process). Before a full build, look for Maven and native-image builds of other sessions and
-  at the free memory (`free -m`). When another session is building, agree the order with it by message (`ListAgents`,
-  `SendMessage`), wait for its answer, and write to it when you are done. Never stop a build you did not start.
+  build (on Linux, `dmesg` names the process). Before a full build, look for Maven and native-image builds of other
+  sessions and at the free memory (`free -m`, on macOS `vm_stat`). Say by message that you start one, so that a session
+  that looks at the same moment does not start a second. When another session is building, agree the order with it by
+  message (`ListAgents`, `SendMessage`), wait for its answer, and write to it when you are done. Never stop a build you
+  did not start.
 - `timeout_source: floor` in a result says that the measured duration was short and the least bound applied, 300 s for
   Maven: a `verify -Ppre-commit` measured at 80 s ended there at a load of 58. An in-process retry with a bound above
   540 runs as a background command of Bash, because the Bash timeout of 600000 ends it in the foreground; a routed build
@@ -237,12 +239,14 @@ although every step succeeded, and the command after it is then not run: read th
      -Dit.test=<pattern>" --timeout 1800`. The `-Dtest` that matches nothing leaves out the unit tests, which this gate
      has run. Read the count at the end of the log. An `*IT` that still typed an old key and expected an old text
      failed only in the checks, which cost another round of them.
-   - A rewrite of whitespace alone needs no further build: when `git diff -w` shows nothing, commit it and go on, since
-     the compiled code is the same. Most rewrites are of that kind, the indentation of a wrapped line.
+   - A rewrite of whitespace alone needs no further build: when `git diff -w` shows nothing and no changed line lies in
+     a string literal, a text block or a resource file, commit it and go on, since the compiled code is the same. Most
+     rewrites are of that kind, the indentation of a wrapped line.
    - Look at rewritten comparisons of floating-point numbers: `!(x > 0.0)` became `x <= 0.0`, which lets NaN through, in
-     two classes. Write `!Double.isFinite(x) || x <= 0.0`, with a test for NaN.
-   - Fetch and read `git log --oneline HEAD..origin/main` in a call of its own, and submit the build in the next one: a
-     call that fetched, counted and built in one chain started a build of 11 minutes on a head already behind.
+     two classes. Write `Double.isNaN(x) || x <= 0.0`, which keeps the meaning of the original, with a test for NaN.
+   - Fetch and read `git log --oneline HEAD..origin/main` in a call of its own, merge it when it moved, and submit the
+     build in a later call: a call that fetched, counted and built in one chain started a build of 11 minutes on a head
+     already behind.
 2. Have one fresh agent, with `plan-marshall:persona-code-reviewer` loaded, check the diff against every "Done when" and
    against the Sonar rules gate 5 lists as shown by no local build. When the change adds state that is kept from one
    call to the next, ask it also for every place that state is dropped or rebuilt, and for what each leaves behind when
@@ -295,8 +299,9 @@ although every step succeeded, and the command after it is then not run: read th
      the end of one `ci pr wait-for-comments`, resolve the thread, and read a later answer all the same.
    - After a push, trigger a required reviewer again if its last review predates the head, unless `resolve` marks it
      `review_complete_after_handling` and its review is on record. When you merge on such a review, name in the landing
-     the commits no reviewer saw. A spec that asks for the reviews of the final head is stricter and wins: then trigger
-     the review again after the last push and wait for it, whatever `resolve` says.
+     the commits no reviewer saw. A spec that asks for the reviews of the final head is stricter and wins: then, unless
+     its review of that head is on record, trigger the review again after the last push and wait for it, whatever
+     `resolve` says.
    - `ci pr wait-for-comments` (never `sleep`) returns as soon as a reviewer changes anything, its status comment
      included: whether a review arrived is read from the times of the reviewer's own entries in `ci pr reviews`. Your
      replies in a thread are listed there too, as reviews of the account that posted them.
@@ -422,7 +427,9 @@ although every step succeeded, and the command after it is then not run: read th
      names. This lists them:
      `git ls-files | grep -E 'doc/adr/[0-9]{3,4}-[^/]*$' | sed -E 's#^doc/adr/([0-9]{3,4})-.*#\1#' | sort | uniq -d`.
      Give your own ADR the next free number and correct its heading and every citation of it, the text of the links
-     included; the citations of the other ADR of that number stay.
+     included; the citations of the other ADR of that number stay. Look once more after your own merge: two pull
+     requests in the queue at the same time can still take one number, and the later one is then renumbered in a pull
+     request of its own.
    - When the queue drops it for a reason outside the change, as a run cancelled at the time limit of its job while
      Maven still downloaded, before any test ran, nothing is fixed: enqueue again, and pass the gates first only if
      `main` moved.
@@ -440,12 +447,13 @@ although every step succeeded, and the command after it is then not run: read th
    of this plan, another session works there: leave the checkout as it is, skip `switch-and-pull` and name that in the
    landing.
 2. Read the workflow runs of the merge commit on `main` until they are done (`gh run list --branch main`): the merge
-   queue being green does not make them green, and a failed `Maven Build` skips the snapshot deploy. Read the log of a
-   failed run. A failure your change caused is yours to fix, in a pull request of its own that passes the gates. One
-   from outside the change (an unstable test, a service that is down) is run again once, and once more when the second
-   failure has another cause outside the change; do not wait for a service that stays down. An unstable test is named
-   under Residue with its cause as far as you read it. File the landing in either case: a build still red and a
-   snapshot not deployed stand first under Residue, and in what you tell the user.
+   queue being green does not make them green, and a failed `Maven Build` skips the snapshot deploy. A run that is
+   missing right after the merge may not exist yet: list them again after a minute, and once more after five, before you
+   take the list as complete. Read the log of a failed run. A failure your change caused is yours to fix, in a pull
+   request of its own that passes the gates. One from outside the change (an unstable test, a service that is down) is
+   run again once, and once more when the second failure has another cause outside the change; do not wait for a service
+   that stays down. An unstable test is named under Residue with its cause as far as you read it. File the landing in
+   either case: a build still red and a snapshot not deployed stand first under Residue, and in what you tell the user.
 3. Run `resolve` again for the current stamp. Write the landing file and send it with the inbox write command. It
    starts with this block, then short sections: Deliverables (with every pull request of the plan), Hypotheses,
    Findings, Decisions taken without asking (the commits no reviewer saw among them), Questions asked, Residue (what
