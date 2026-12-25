@@ -23,6 +23,7 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -63,6 +64,24 @@ class ReviewResourceTest {
                 () -> assertFalse(ReviewItemResource.fromMap(none).toMap().containsKey("proposal")),
                 () -> assertFalse(ReviewItemResource.fromMap(Map.of("item_id", text(), "proposal", Map.of("kind", "drop")))
                         .toMap().containsKey("proposal")));
+    }
+
+    @ParameterizedTest(name = "{0} of the {1}")
+    @CsvSource({
+            "keep, findings, KEPT", "keep, watches, WATCH", "drop, findings, DROPPED", "drop, watches, DROPPED",
+            "move_to_watches, findings, WATCH", "move_to_watches, watches,", "promote, findings,", "merge, findings,"})
+    @DisplayName("Should name the disposition a proposal stands for, and none where the item stays open")
+    void shouldNameTheAcceptedDisposition(String kind, String register, ReviewDisposition accepted) {
+        var item = new ReviewItemResource(text(), register, text(), List.of(), text(), null, null,
+                new ReviewProposal(kind, text()));
+
+        assertEquals(accepted, item.acceptedDisposition());
+    }
+
+    @Test
+    @DisplayName("Should name no disposition for an item without a proposal")
+    void shouldNameNoDispositionWithoutAProposal() {
+        assertNull(item(text(), "open").acceptedDisposition());
     }
 
     private static ReviewItemResource item(String id, String state) {

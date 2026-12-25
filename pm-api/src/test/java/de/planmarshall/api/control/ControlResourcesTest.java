@@ -167,7 +167,7 @@ class ControlResourcesTest {
         var decided = Generators.integers(0, total).next();
         var item = new ReviewItemResource(itemId, "findings", itemTitle,
                 List.of(rule), origin,
-                "untrusted", "open", promotion);
+                "untrusted", "open", new ReviewProposal("promote", promotion));
         var review = new ReviewResource(reviewId, epicId, "findings", List.of(item), decided, total,
                 "read-back",
                 new DraftedPlan(draftedPlanId, draftedObjective,

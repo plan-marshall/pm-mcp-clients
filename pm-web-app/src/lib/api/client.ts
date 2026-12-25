@@ -1033,7 +1033,8 @@ export interface ReviewItem {
   origin: string;
   trust: string;
   state: string;
-  proposal?: string | null;
+  /** What the planning role proposes; the kind is the wire's word, a later one included. */
+  proposal?: { kind: string; rationale: string } | null;
 }
 
 /** A plan the planning role drafts for a promoted item. */

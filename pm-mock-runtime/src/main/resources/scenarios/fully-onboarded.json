@@ -2302,7 +2302,10 @@
                           "origin": "landing of relay-reconnect (#211) \u00b7 2 days ago",
                           "trust": "trusted",
                           "state": "open",
-                          "proposal": "Promote to a plan: it needs a change across two modules"
+                          "proposal": {
+                            "kind": "promote",
+                            "rationale": "it needs a change across two modules"
+                          }
                         },
                         {
                           "item_id": "F-0005",

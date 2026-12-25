@@ -297,6 +297,11 @@ class ReviewPromoteEditTest {
         return ReviewDialogue.run(context, new PrintWriter(out), EPIC, register, false);
     }
 
+    /** What was printed, without the styles. */
+    private String plain() {
+        return out.toString().replaceAll("\u001b\\[[0-9;]*m", "");
+    }
+
     /** The acts sent, each as the end of its path and its body. */
     private static List<String> acts(FakeRuntimeServer server) {
         return server.requests().stream().filter(request -> "POST".equals(request.method()))
@@ -320,7 +325,7 @@ class ReviewPromoteEditTest {
 
             assertEquals(0, run("en_US.UTF-8", "q\n"));
 
-            assertTrue(out.toString().contains("k) keep   d) drop   p) promote   e) edit   h) chat   "
+            assertTrue(out.toString().contains("k) keep   d) drop   p) promote ←   e) edit   h) chat   "
                                 + "r) accept the remaining 1   f) finish   q) leave   ?   › "), out.toString());
         }
 
@@ -331,7 +336,7 @@ class ReviewPromoteEditTest {
 
             assertEquals(0, run("de_DE.UTF-8", "v\n"));
 
-            assertTrue(out.toString().contains("h) behalte   l) verwirf   p) mach einen Plan daraus   i) bearbeite   "
+            assertTrue(out.toString().contains("h) behalte   l) verwirf   p) mach einen Plan daraus ←   i) bearbeite   "
                                                     + "t) chatte   r) nimm den übrigen an   f) schließe ab   v) verlassen   ?   › "),
                                 out.toString());
         }
@@ -466,7 +471,8 @@ class ReviewPromoteEditTest {
                                 () -> assertTrue(text.contains("1 item is proposed for a plan and stays open: "
                                                     + "read its draft first."), text),
                                 () -> assertTrue(text.contains("2 items have no proposal to take and stay open."), text),
-                                () -> assertTrue(text.lines().toList().contains("F-4   open"), text));
+                                () -> assertTrue(text.lines().toList().contains("F-4   open"), text),
+                                () -> assertFalse(plain().contains("›   ›"), "one prompt mark ends a prompt: " + plain()));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -490,7 +496,7 @@ class ReviewPromoteEditTest {
                                                     lines.toString()),
                                 () -> assertEquals(2, lines.stream().filter((none + " · " + stays)::equals).count(),
                                                     lines.toString()),
-                                () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith(question)), lines.toString()),
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.contains(question)), lines.toString()),
                                 () -> assertEquals(List.of(), acts(server)));
         }
 
@@ -570,7 +576,8 @@ class ReviewPromoteEditTest {
 
             assertAll(
                                 () -> assertEquals(2, acts(server).size(), out.toString()),
-                                () -> assertTrue(out.toString().contains("F-1 kept as a finding"), out.toString()));
+                                () -> assertTrue(out.toString().contains("F-1 kept as a finding"), out.toString()),
+                                () -> assertFalse(plain().contains("›   ›"), "one prompt mark ends a prompt: " + plain()));
         }
     }
 

@@ -32,7 +32,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param origin    where it came from, or {@code null}
  * @param trust     {@code trusted} or {@code untrusted}
  * @param state     the item's disposition
- * @param proposal  the planning role's proposal, or {@code null}
+ * @param proposal  what the planning role proposes to do with it, or {@code null} where it made no proposal
  */
 public record ReviewItemResource(
         String itemId,
@@ -42,7 +42,7 @@ public record ReviewItemResource(
         @Nullable String origin,
         String trust,
         String state,
-        @Nullable String proposal
+        @Nullable ReviewProposal proposal
 ) {
 
     private static final String DEFAULT_REGISTER = "findings";
@@ -65,6 +65,27 @@ public record ReviewItemResource(
     }
 
     /**
+     * The disposition <em>Accept the remaining</em> records for the item. An item proposed for a plan
+     * has none, since its draft is read before it is staged; neither has one without a proposal, with
+     * one this client does not know, or a watch proposed for the watches.
+     *
+     * @return the disposition, or {@code null} where the item stays open
+     */
+    public @Nullable ReviewDisposition acceptedDisposition() {
+        var kind = proposal != null ? proposal.knownKind() : null;
+        if (kind == null) {
+            return null;
+        }
+        var findings = DEFAULT_REGISTER.equals(register);
+        return switch (kind) {
+            case KEEP -> findings ? ReviewDisposition.KEPT : ReviewDisposition.WATCH;
+            case DROP -> ReviewDisposition.DROPPED;
+            case MOVE_TO_WATCHES -> findings ? ReviewDisposition.WATCH : null;
+            case PROMOTE -> null;
+        };
+    }
+
+    /**
      * @return {@code true} if the item came from outside the machine
      */
     public boolean isUntrusted() {
@@ -84,7 +105,7 @@ public record ReviewItemResource(
         map.put("trust", trust);
         map.put("state", state);
         if (proposal != null) {
-            map.put("proposal", proposal);
+            map.put("proposal", proposal.toMap());
         }
         return map;
     }
@@ -121,7 +142,7 @@ public record ReviewItemResource(
                 JsonTree.string(map, "origin"),
                 trust != null && !trust.isBlank() ? trust : DEFAULT_TRUST,
                 state != null && !state.isBlank() ? state : ReviewDisposition.OPEN.value(),
-                JsonTree.string(map, "proposal"));
+                ReviewProposal.fromValue(map.get("proposal")));
     }
 
     /**

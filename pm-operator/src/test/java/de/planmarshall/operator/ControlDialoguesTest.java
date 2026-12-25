@@ -1124,7 +1124,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("r\ny\ny\n");
+        virtual.type("r\ny\nq\n");
         assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
         assertTrue(out.toString().contains("kept as a finding"), out.toString());
     }
