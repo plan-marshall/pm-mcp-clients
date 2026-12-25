@@ -58,7 +58,8 @@
     language: () => get(voiceLanguageStore),
     appLanguage: () => get(currentLocale),
     insert: (text) => {
-      if (target) insertText(target, text);
+      if (disabled) waiting = text;
+      else if (target) insertText(target, text);
     },
   });
   const progress = fromStore(dictation.state);
@@ -67,7 +68,9 @@
   const open = $derived(now.phase === 'opening' || now.phase === 'recording');
   /** The method that failed, while it can still be used. */
   const again = $derived(
-    now.phase === 'failed' ? usable.find((one) => one.method === now.method) : undefined,
+    now.phase === 'failed'
+      ? usable.find((one) => one.method === now.method && knowsLanguage(one, $voiceLanguageStore))
+      : undefined,
   );
   /** The local model, where it may take over from a provider that failed. */
   const local = $derived(
@@ -77,6 +80,9 @@
   );
 
   let stopButton: HTMLButtonElement | null = $state(null);
+  let row: HTMLElement | undefined = $state();
+  /** A text that came while the field takes none; it goes in once the field takes text again. */
+  let waiting = $state('');
 
   const message = $derived.by(() => {
     if (now.phase === 'failed') return $t('web.voice.failed', { reason: reasonOf(now.error) });
@@ -104,8 +110,17 @@
   async function start(chosen: SpeechMethodState): Promise<void> {
     const started = dictation.start(chosen);
     await tick();
-    stopButton?.focus();
+    if (stopButton) stopButton.focus();
+    else keepAtField();
     await started;
+  }
+
+  /**
+   * Gives the field a focus that a button took with it: the page or the dialog around the field holds
+   * it then. An operator who is at another control stays there.
+   */
+  function keepAtField(): void {
+    if (target && document.activeElement?.contains(target)) target.focus();
   }
 
   /** Runs an act whose button leaves with it and keeps the operator at the field. */
@@ -117,9 +132,24 @@
   onMount(() => void ensureMachineSpeech());
 
   // A dictation belongs to what the field is about and ends with it, also when the field leaves.
+  // It is compared by its value: the page passes it anew whenever it draws again.
+  const about = $derived(subject);
   $effect(() => {
-    void subject;
+    void about;
     return () => dictation.cancel();
+  });
+
+  $effect(() => {
+    if (disabled || waiting === '' || !target) return;
+    insertText(target, waiting);
+    waiting = '';
+  });
+
+  // A dictation can end by itself, and its buttons then leave with the focus: it goes to the field,
+  // unless the operator is elsewhere.
+  $effect.pre(() => {
+    void [now.phase, again, local];
+    if (row?.contains(document.activeElement)) void tick().then(keepAtField);
   });
 
   // A method another device withdrew ends the dictation it runs.
@@ -155,7 +185,12 @@
 {/if}
 
 {#if method || now.phase !== 'idle' || message}
-  <div class="voice" class:voice--quiet={now.phase === 'idle' && !message} data-testid="voice">
+  <div
+    bind:this={row}
+    class="voice"
+    class:voice--quiet={now.phase === 'idle' && !message}
+    data-testid="voice"
+  >
     {#if now.phase === 'recording' && !now.silent && now.level !== null}
       <span class="voice__meter" aria-hidden="true" data-testid="voice-level">
         <span class="voice__level" style:--voice-level={now.level}></span>

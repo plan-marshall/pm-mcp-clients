@@ -66,7 +66,7 @@ describe('the microphone of this browser (PM-WF-24)', () => {
     const onsamples = vi.fn();
     const block = [new Float32Array([0.5])];
 
-    const source = await openMicrophone(onsamples);
+    const source = await openMicrophone(onsamples, new AbortController().signal);
     FakeNode.last.port.onmessage?.({ data: block });
 
     expect(getUserMedia).toHaveBeenCalledExactlyOnceWith({ audio: true });
@@ -89,7 +89,7 @@ describe('the microphone of this browser (PM-WF-24)', () => {
     'counts no sample of a device that is %s, whose graph runs on with zeros',
     async (_, change) => {
       const onsamples = vi.fn();
-      await openMicrophone(onsamples);
+      await openMicrophone(onsamples, new AbortController().signal);
 
       change();
       FakeNode.last.port.onmessage?.({ data: [new Float32Array(8)] });
@@ -107,17 +107,58 @@ describe('the microphone of this browser (PM-WF-24)', () => {
       },
     );
 
-    await expect(openMicrophone(vi.fn())).rejects.toBe(refused);
+    await expect(openMicrophone(vi.fn(), new AbortController().signal)).rejects.toBe(refused);
 
     expect(track.stop).toHaveBeenCalledOnce();
     expect(FakeContext.last.close).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['asks for the permission', { getUserMedia: true }],
+    ['loads the worklet', { addModule: true }],
+    ['starts the graph', { resume: true }],
+  ])('closes everything at once when it is cancelled while the browser %s', async (_, held) => {
+    const never = () => new Promise<never>(() => {});
+    let allow = (): void => {};
+    if ('getUserMedia' in held) {
+      const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+      getUserMedia.mockReturnValue(new Promise((resolve) => (allow = () => resolve(stream))));
+    }
+    vi.stubGlobal(
+      'AudioContext',
+      class extends FakeContext {
+        audioWorklet = { addModule: vi.fn('addModule' in held ? never : async () => {}) };
+        resume = vi.fn('resume' in held ? never : async () => {});
+      },
+    );
+    const cancelled = new AbortController();
+    const opening = openMicrophone(vi.fn(), cancelled.signal).catch((error: unknown) => error);
+    const reached = 'resume' in held ? 'resume' : 'addModule';
+    await vi.waitFor(() =>
+      expect(
+        'getUserMedia' in held
+          ? getUserMedia
+          : reached === 'resume'
+            ? FakeContext.last.resume
+            : FakeContext.last.audioWorklet.addModule,
+      ).toHaveBeenCalled(),
+    );
+
+    cancelled.abort();
+
+    expect(FakeContext.last.close).toHaveBeenCalledOnce();
+    if ('getUserMedia' in held) {
+      allow();
+      await expect(opening).resolves.toMatchObject({ name: 'AbortError' });
+    }
+    expect(track.stop).toHaveBeenCalled();
   });
 
   it('answers the refusal of the permission and leaves nothing open', async () => {
     const refusal = new DOMException('no', 'NotAllowedError');
     getUserMedia.mockRejectedValue(refusal);
 
-    await expect(openMicrophone(vi.fn())).rejects.toBe(refusal);
+    await expect(openMicrophone(vi.fn(), new AbortController().signal)).rejects.toBe(refusal);
 
     expect(FakeContext.last.close).toHaveBeenCalledOnce();
   });

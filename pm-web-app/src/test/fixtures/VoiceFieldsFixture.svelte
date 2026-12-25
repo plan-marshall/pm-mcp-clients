@@ -15,6 +15,10 @@
     text?: string;
     /** What the prose area is about. */
     subject?: string;
+    /** The project of the prose area. */
+    project?: string;
+    /** Whether the prose area takes no text now. */
+    disabled?: boolean;
     onclose?: () => void;
     onsend?: (text: string) => void;
     oninput?: (text: string) => void;
@@ -24,6 +28,8 @@
     names,
     text = '',
     subject = 'one',
+    project = 'beta',
+    disabled = false,
     onclose = () => {},
     onsend = () => {},
     oninput = () => {},
@@ -41,7 +47,8 @@
       label={names.prose}
       value={text}
       testid="prose"
-      dictation={{ project: 'beta', subject }}
+      {disabled}
+      dictation={{ project, subject }}
       oninput={(event) => oninput(event.currentTarget.value)}
     />
   </div>

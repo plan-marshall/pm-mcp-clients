@@ -36,7 +36,9 @@ class RecorderProcessor extends AudioWorkletProcessor {
     if (input.length !== this.channels.length) {
       this.channels = input.map(() => new Float32Array(BLOCK_FRAMES));
     }
-    input.forEach((channel, index) => this.channels[index].set(channel, this.filled));
+    for (const [index, channel] of input.entries()) {
+      this.channels[index].set(channel, this.filled);
+    }
     this.filled += frames;
     if (this.filled >= BLOCK_FRAMES) {
       this.flush();

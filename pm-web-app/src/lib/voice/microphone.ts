@@ -20,24 +20,33 @@ export function canRecord(): boolean {
  * Opens the microphone.
  *
  * @param onsamples receives each block of samples, one array per channel
+ * @param signal closes the device at once, also while it is still set up
  * @returns the open microphone; rejects with the browser's error where it cannot be opened
  */
 export async function openMicrophone(
   onsamples: (channels: readonly Float32Array[]) => void,
+  signal: AbortSignal,
 ): Promise<SampleSource> {
   const context = new AudioContext();
   let stream: MediaStream | null = null;
+  let contextCloses = false;
 
   function close(): void {
-    stream?.getTracks().forEach((track) => track.stop());
-    if (context.state !== 'closed') {
+    for (const track of stream?.getTracks() ?? []) {
+      track.stop();
+    }
+    if (!contextCloses) {
+      contextCloses = true;
       void context.close();
     }
   }
 
+  signal.addEventListener('abort', close, { once: true });
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    signal.throwIfAborted();
     await context.audioWorklet.addModule(workletUrl);
+    signal.throwIfAborted();
     const [track] = stream.getAudioTracks();
     const node = new AudioWorkletNode(context, 'pm-recorder');
     node.port.onmessage = (event: MessageEvent<Float32Array[]>) => {
@@ -51,6 +60,7 @@ export async function openMicrophone(
     context.createMediaStreamSource(stream).connect(node).connect(context.destination);
     if (context.state === 'suspended') {
       await context.resume();
+      signal.throwIfAborted();
     }
     return {
       sampleRate: context.sampleRate,

@@ -179,6 +179,25 @@ describe('the recorder (PM-WF-24)', () => {
       expect(progress).toEqual([]);
     });
 
+    it('cancel while the opened device is still set up', async () => {
+      let signal: AbortSignal | undefined;
+      const recorder = createRecorder(
+        (_, given) => {
+          signal = given;
+          return new Promise((_resolve, reject) =>
+            given.addEventListener('abort', () => reject(given.reason as Error)),
+          );
+        },
+        { onprogress: vi.fn(), onended: vi.fn() },
+      );
+      const started = recorder.start();
+
+      recorder.cancel();
+
+      expect(signal?.aborted).toBe(true);
+      await expect(started).resolves.toBe(false);
+    });
+
     it('its own end at 120 seconds, with 120 seconds of samples at most', async () => {
       const microphone = new FakeMicrophone(16_000);
       const { recorder, onended } = recorderOn(microphone);

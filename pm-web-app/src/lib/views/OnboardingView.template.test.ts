@@ -17,6 +17,17 @@ const STATES = Object.keys(scenario('onboarding').states).filter(
   (id) => screenNameFor(id) !== 'missing',
 );
 
+/** The states whose acts wait for facts or a read this test does not give; their screens' own tests do. */
+const ACTS_FOLLOW_A_READ = [
+  'language.choose',
+  'harness.choose',
+  'harness.not-logged-in',
+  'harness.all-failed',
+  'catalogue.select',
+  'store.choose',
+  'providers.select',
+];
+
 /**
  * @param stateId a state of the scenario
  * @returns the state as the view receives it
@@ -77,7 +88,13 @@ describe('the machine onboarding on the wizard template', () => {
     // The heading is the screen's: it stands in the card, and nothing of a screen stands beside it.
     const headings = screen.getAllByRole('heading');
     expect(headings.filter((heading) => !card.contains(heading))).toEqual([]);
-    expect(within(card).queryAllByTestId('wizard-page-footer').length).toBeLessThanOrEqual(1);
+    const footers = within(card).queryAllByTestId('wizard-page-footer');
+    const acts = footers.flatMap((footer) => within(footer).queryAllByRole('button'));
+    expect(footers.length).toBeLessThanOrEqual(1);
+    const { links } = scenario('onboarding').states[stateId];
+    expect(acts.length > 0).toBe(
+      Object.keys(links ?? {}).length > 0 && !ACTS_FOLLOW_A_READ.includes(stateId),
+    );
     // No screen draws a second surface or an act row of its own.
     const rows = document.querySelectorAll('.state-card__actions, .consent-box__actions');
     for (const row of rows) expect(row).toHaveAttribute('data-testid', 'wizard-page-footer');

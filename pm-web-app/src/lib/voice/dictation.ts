@@ -10,7 +10,7 @@ import { get, writable, type Readable } from 'svelte/store';
 import { apiClient, type SpeechMethodState } from '../api/client';
 import { knowsLanguage } from './methods';
 import { openMicrophone } from './microphone';
-import { recognise, type Recognition } from './recognition';
+import { recognise, type Recognition, type RecognitionHandlers } from './recognition';
 import {
   createRecorder,
   LONGEST_RECORDING_MS,
@@ -70,7 +70,10 @@ const REFUSED = new Set(['not-allowed', 'service-not-allowed']);
 /** The dictation that records now, of whichever field. */
 let recording: Dictation | null = null;
 
-/** @param error why the microphone did not open @returns what the field says about it */
+/**
+ * @param error why the microphone did not open
+ * @returns what the field says about it; whatever is no refusal reads as a microphone without sound
+ */
 function noticeOf(error: unknown): DictationNotice {
   const name = (error as { name?: unknown } | null)?.name;
   return name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'no_audio';
@@ -169,7 +172,7 @@ export function createDictation(field: DictationField): Dictation {
 
   function listen(): void {
     let openedAt = 0;
-    recognition = recognise(field.language() || field.appLanguage(), {
+    const handlers: RecognitionHandlers = {
       onlistening(): void {
         openedAt = performance.now();
         const tell = (): void => {
@@ -187,7 +190,12 @@ export function createDictation(field: DictationField): Dictation {
         recognition = null;
         finish(text, noticeOfRecognition(error));
       },
-    });
+    };
+    try {
+      recognition = recognise(field.language() || field.appLanguage(), handlers);
+    } catch {
+      rest('browser_failed');
+    }
   }
 
   const dictation: Dictation = {

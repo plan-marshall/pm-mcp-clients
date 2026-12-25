@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import type { ComponentProps } from 'svelte';
+import { tick, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, type SpeechMethodState } from '../api/client';
 import { currentLocale } from '../i18n';
 import { runtimeStore } from '../stores/runtime';
 import { FakeMicrophone } from '../test/voice';
+import type { OpenSource } from '../voice/recorder';
 import VoiceFields from '../../test/fixtures/VoiceFieldsFixture.svelte';
 import { chooseVoiceLanguage, chooseVoiceMethod } from '../voice/preferences';
 
@@ -12,8 +13,8 @@ const device = vi.hoisted(() => ({ current: null as unknown as FakeMicrophone })
 
 vi.mock('../voice/microphone', () => ({
   canRecord: () => true,
-  openMicrophone: (onsamples: (channels: readonly Float32Array[]) => void) =>
-    device.current.open(onsamples),
+  openMicrophone: ((onsamples, signal) =>
+    device.current.open(onsamples, signal)) satisfies OpenSource,
 }));
 
 const LOCAL: SpeechMethodState = { method: 'local', allowed: true, available: true };
@@ -274,6 +275,32 @@ describe('VoiceInput (PM-WF-24)', () => {
       renderFields();
       await press('voice-start');
       await waitFor(() => expect(message()).toBe('No sound from the microphone'));
+      expect(proseField()).toHaveFocus();
+    });
+
+    it('goes on while the page around the field draws again', async () => {
+      const { transcribe } = answers();
+      const { rerender } = renderFields({ project: 'beta' });
+      await dictate();
+      await rerender({ project: 'gamma' });
+      expect(prose().getByTestId('voice-time')).toBeVisible();
+      await press('voice-stop');
+      expect(transcribe).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a text for a field that takes none until it takes text again', async () => {
+      const { waiting } = answers();
+      const { rerender } = renderFields();
+      await dictateAndStop();
+      await rerender({ disabled: true });
+      waiting[0].resolve('Late.');
+      await waitFor(() => expect(prose().queryByText('Turning into text')).toBeNull());
+      await tick();
+      expect(proseField()).toHaveValue('');
+
+      await rerender({ disabled: false });
+
+      await waitFor(() => expect(proseField()).toHaveValue('Late.'));
     });
 
     it('keeps the recording of a failure for a second try with the same bytes', async () => {
@@ -356,6 +383,19 @@ describe('VoiceInput (PM-WF-24)', () => {
       expect(message()).toBe('No sound from the microphone');
       expect(prose().getByTestId('voice-start')).toBeVisible();
       expect(transcribe).not.toHaveBeenCalled();
+      expect(proseField()).toHaveFocus();
+    });
+
+    it('leaves the focus where the operator went when it ends by itself', async () => {
+      vi.useFakeTimers();
+      renderFields();
+      await press('voice-start');
+      await vi.advanceTimersByTimeAsync(0);
+      const elsewhere = screen.getByRole('button', { name: 'Send' });
+      elsewhere.focus();
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(prose().getByTestId('voice-start')).toBeVisible();
+      expect(elsewhere).toHaveFocus();
     });
   });
 
@@ -404,6 +444,18 @@ describe('VoiceInput (PM-WF-24)', () => {
       chooseVoiceLanguage('en');
       await failProvider(PROVIDER, LOCAL_ENGLISH);
       expect(prose().getByTestId('voice-retry-local')).toBeVisible();
+    });
+
+    it('takes back the second try of a local model that came to know English only', async () => {
+      const { waiting } = answers();
+      renderFields();
+      await dictateAndStop();
+      waiting[0].reject(failure());
+      await prose().findByTestId('voice-retry');
+
+      allow(LOCAL_ENGLISH);
+
+      await waitFor(() => expect(prose().queryByTestId('voice-retry')).toBeNull());
     });
 
     it('never offers the provider after a failed local model', async () => {
@@ -523,6 +575,21 @@ describe('VoiceInput (PM-WF-24)', () => {
       await press('voice-cancel');
       expect(FakeRecognition.last.abort).toHaveBeenCalledOnce();
       expect(proseField()).toHaveValue('');
+    });
+
+    it('says so where it does not even start, and can be started again', async () => {
+      renderFields();
+      vi.stubGlobal(
+        'webkitSpeechRecognition',
+        class extends FakeRecognition {
+          start = vi.fn(() => {
+            throw new DOMException('no', 'InvalidStateError');
+          });
+        },
+      );
+      await press('voice-start');
+      await waitFor(() => expect(message()).toMatch(/^This browser's recognition failed/));
+      expect(prose().getByTestId('voice-start')).toBeVisible();
     });
 
     it('ends at 120 seconds', async () => {

@@ -26,7 +26,7 @@ export const LANGUAGE_DETECTED = '';
 /** @param key a storage key @returns what this browser keeps under it, or `null` */
 function stored(key: string): string | null {
   try {
-    return typeof window === 'undefined' ? null : window.localStorage.getItem(key);
+    return globalThis.localStorage?.getItem(key) ?? null;
   } catch {
     return null;
   }
@@ -35,7 +35,7 @@ function stored(key: string): string | null {
 /** Keeps a value; a storage that refuses it leaves the choice for this visit only. */
 function keep(key: string, value: string): void {
   try {
-    window.localStorage.setItem(key, value);
+    globalThis.localStorage.setItem(key, value);
   } catch {
     // The choice still applies for this visit.
   }

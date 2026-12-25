@@ -37,10 +37,12 @@ export interface SampleSource {
  * Opens a source of samples.
  *
  * @param onsamples receives each block, one array per channel; called only after the source opened
+ * @param signal closes the source at once, also while it is still opening
  * @returns the open source; rejects where the device cannot be opened
  */
 export type OpenSource = (
   onsamples: (channels: readonly Float32Array[]) => void,
+  signal: AbortSignal,
 ) => Promise<SampleSource>;
 
 /** What a running recording reports. */
@@ -116,6 +118,7 @@ function joined(blocks: readonly Float32Array[], limit: number): Float32Array {
  * @returns the recorder of one recording
  */
 export function createRecorder(open: OpenSource, handlers: RecorderHandlers): Recorder {
+  const life = new AbortController();
   let source: SampleSource | null = null;
   let resampler: Resampler | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -129,6 +132,7 @@ export function createRecorder(open: OpenSource, handlers: RecorderHandlers): Re
   function close(): void {
     ended = true;
     clearInterval(timer);
+    life.abort();
     source?.close();
     source = null;
   }
@@ -181,9 +185,15 @@ export function createRecorder(open: OpenSource, handlers: RecorderHandlers): Re
 
   return {
     async start(): Promise<boolean> {
-      const opened = await open(onsamples);
+      let opened: SampleSource;
+      try {
+        opened = await open(onsamples, life.signal);
+      } catch (error) {
+        // An opening that was cancelled is no failure.
+        if (ended) return false;
+        throw error;
+      }
       if (ended) {
-        // Cancelled while the browser asked for the permission: the device closes at once.
         opened.close();
         return false;
       }

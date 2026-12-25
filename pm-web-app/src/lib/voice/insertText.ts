@@ -35,15 +35,20 @@ export function insertText(field: HTMLTextAreaElement, text: string): void {
   const page = field.ownerDocument;
   const focused = page.activeElement;
   field.focus();
-  const typeIn = (page as unknown as { execCommand?: TypeCommand }).execCommand;
+  // The command types into whatever holds the focus, so it is used only once the field has it.
+  const typeIn =
+    page.activeElement === field
+      ? (page as unknown as { execCommand?: TypeCommand }).execCommand
+      : undefined;
   if (typeIn?.call(page, 'insertText', false, typed) !== true) {
     field.setRangeText(typed, field.selectionStart, field.selectionEnd, 'end');
     field.dispatchEvent(
       new InputEvent('input', { bubbles: true, inputType: 'insertText', data: typed }),
     );
   }
-  // An operator who went on in another field while the text was made stays there.
+  // An operator who went on elsewhere while the text was made stays there: the next key belongs to
+  // the control they are at, never to the field the text came into.
   if (focused instanceof HTMLElement && focused !== page.body && focused !== field) {
-    if (focused.matches('input, textarea, select, [contenteditable]')) focused.focus();
+    focused.focus();
   }
 }

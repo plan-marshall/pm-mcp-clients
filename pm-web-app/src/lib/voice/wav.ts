@@ -10,7 +10,7 @@ const PCM = 1;
 /** Writes the four letters of a chunk's name. */
 function writeName(view: DataView, offset: number, name: string): void {
   for (let index = 0; index < name.length; index++) {
-    view.setUint8(offset + index, name.charCodeAt(index));
+    view.setUint8(offset + index, name.codePointAt(index) ?? 0);
   }
 }
 

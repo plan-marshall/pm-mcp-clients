@@ -58,13 +58,27 @@ describe('inserting a dictated text (PM-WF-24)', () => {
     expect(oninput).toHaveBeenCalledOnce();
   });
 
-  it('leaves an operator who went on in another field there', () => {
-    const other = document.createElement('input');
+  it.each(['input', 'button'])('leaves an operator who went on at another %s there', (tag) => {
+    const other = document.createElement(tag);
     document.body.append(other);
     other.focus();
 
     put('', '', 'One.');
 
+    expect(other).toHaveFocus();
+  });
+
+  it('never types into the field that holds the focus in place of a disabled one', () => {
+    const typed = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: typed, configurable: true });
+    const other = document.createElement('textarea');
+    document.body.append(other);
+    other.focus();
+    field.disabled = true;
+
+    expect(put('', '', 'One.')).toBe('One.');
+
+    expect(typed).not.toHaveBeenCalled();
     expect(other).toHaveFocus();
   });
 });
