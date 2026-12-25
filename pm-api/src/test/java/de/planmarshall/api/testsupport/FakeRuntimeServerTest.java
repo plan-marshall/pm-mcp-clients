@@ -28,12 +28,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 
 /**
  * What a handler of {@link FakeRuntimeServer} throws reaches the test that started the server: the
@@ -45,7 +44,7 @@ class FakeRuntimeServerTest {
 
     @Test
     @DisplayName("a failed assertion of a handler fails the close of the server, once")
-    void failedAssertionReachesTheTest() throws IOException {
+    void failedAssertionReachesTheTest() throws Exception {
         var planted = new AssertionError(Generators.letterStrings(8, 20).next());
         var fixture = RuntimeFixture.create();
         var server = fixture.start((_, _) -> {
@@ -55,13 +54,13 @@ class FakeRuntimeServerTest {
         exchange(fixture);
 
         assertAll(
-                            () -> assertSame(planted, assertThrows(AssertionError.class, server::close)),
-                            () -> assertDoesNotThrow(fixture::close, "a failure is reported once"));
+                () -> assertSame(planted, assertThrows(AssertionError.class, server::close)),
+                () -> assertDoesNotThrow(fixture::close, "a failure is reported once"));
     }
 
     @Test
     @DisplayName("a runtime exception of a handler fails the test, and the fixture still removes its files")
-    void runtimeExceptionReachesTheTest() throws IOException {
+    void runtimeExceptionReachesTheTest() throws Exception {
         var planted = new IllegalStateException(Generators.letterStrings(8, 20).next());
         var fixture = RuntimeFixture.create();
         fixture.start((_, _) -> {
@@ -72,13 +71,13 @@ class FakeRuntimeServerTest {
 
         var failure = assertThrows(AssertionError.class, fixture::close);
         assertAll(
-                            () -> assertSame(planted, failure.getCause()),
-                            () -> assertFalse(Files.exists(fixture.base().getParent())));
+                () -> assertSame(planted, failure.getCause()),
+                () -> assertFalse(Files.exists(fixture.base().getParent())));
     }
 
     @Test
     @DisplayName("a write to a client that is gone is no failure of the test")
-    void ioExceptionIsNoFailure() throws IOException {
+    void ioExceptionIsNoFailure() throws Exception {
         var fixture = RuntimeFixture.create();
         var server = fixture.start((_, _) -> {
             throw new IOException("the client is gone");
@@ -92,7 +91,7 @@ class FakeRuntimeServerTest {
 
     @Test
     @DisplayName("an open event stream takes events after its handler returned and ends with the server")
-    void openEventStreamOutlivesItsHandler() throws IOException, InterruptedException {
+    void openEventStreamOutlivesItsHandler() throws Exception {
         var opened = new ArrayBlockingQueue<FakeRuntimeServer.EventStream>(1);
         var data = Generators.letterStrings(8, 20).next();
         var fixture = RuntimeFixture.create();
@@ -119,7 +118,7 @@ class FakeRuntimeServerTest {
         var channel = SocketChannel.open(StandardProtocolFamily.UNIX);
         channel.connect(UnixDomainSocketAddress.of(fixture.paths().socket()));
         channel.write(ByteBuffer.wrap(("GET /api/v1/status HTTP/1.1\r\nAuthorization: Bearer " + fixture.token()
-                            + "\r\n\r\n").getBytes(StandardCharsets.UTF_8)));
+                + "\r\n\r\n").getBytes(StandardCharsets.UTF_8)));
         return channel;
     }
 

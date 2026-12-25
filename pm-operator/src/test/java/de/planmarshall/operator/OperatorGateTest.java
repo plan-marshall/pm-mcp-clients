@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
@@ -24,8 +26,6 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
 
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.message.MessageCatalogue;
 
 import org.junit.jupiter.api.DisplayName;
@@ -172,7 +172,7 @@ class OperatorGateTest {
             assertAll(
                                 () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, ex.exitCode()),
                                 () -> assertTrue(env.keySet().stream()
-                                                    .anyMatch(marker -> agentRefusal("en", marker).equals(ex.getMessage())),
+                                                                        .anyMatch(marker -> agentRefusal("en", marker).equals(ex.getMessage())),
                                                     ex.getMessage())
             );
         }
