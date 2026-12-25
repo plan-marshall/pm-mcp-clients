@@ -86,14 +86,15 @@ Source and surface: `pm-web-app/src/lib/components/ChatMarkdown.svelte` (new), t
 [#voice-input]
 == VoiceInput
 
-_New._ The app's microphone for one text field (link:chat.adoc#microphone[Chat and Voice, The App's Microphone]).
+The app's microphone for one text field (link:chat.adoc#microphone[Chat and Voice, The App's Microphone]).
 
 * *Shown* only when a method of the speech role is allowed, available in this browser and chosen for it; otherwise it draws nothing and keeps no space.
 * *Idle*: an `IconButton` with the microphone icon and its name, _Dictate_.
-* *Recording*: from the press until _Stop and insert_ or _Cancel_: a level meter, the time so far; `Escape` cancels. The meter is decorative; the time is the polite status.
+* *Recording*: from the press until _Stop and insert_ or _Cancel_: a level meter, the time so far; `Escape` cancels and leaves the panel around the field open. The meter is decorative, and the time is plain text: neither is a live region, so nothing is read out at every change. The focus is on _Stop and insert_ and returns to the field.
 * *Transcribing*: the `Spinner` with its label; then the text is inserted at the field's cursor as an input event, so the field's own rules (the draft, the counter) apply. It never submits.
 * *Failed*: the reason, _Try again_ and _Discard the recording_; the recording stays in memory only.
-* *Denied*: the permission refused, the button explains how to allow the microphone in this browser.
-* *Methods*: the browser's recognition through the browser's speech API; the local model and the provider by recording 16 kHz mono WAV and sending it to `POST /api/v1/transcriptions`, within the transcription bounds (at most 120 s; the time so far shows the limit). The recording is never written to storage.
+* *The status*: one polite live region that stays in the page while it is empty: no sound, nothing heard, the refused permission, English only, a failure.
+* *Denied*: the permission refused, the status explains how to allow the microphone in this browser.
+* *Methods*: the browser's recognition through the browser's speech API; the local model and the provider by recording 16 kHz mono WAV and sending it to `POST /api/v1/transcriptions`, within the transcription bounds (at most 120 s). The recording is never written to storage.
 
-Source and surface: `pm-web-app/src/lib/components/VoiceInput.svelte` (new), tests in `VoiceInput.test.ts` with a stubbed `MediaRecorder` and speech API; the props are `target` (the field) and `project`.
+Source and surface: `pm-web-app/src/lib/components/VoiceInput.svelte` and `pm-web-app/src/lib/voice/` (the recorder with its audio worklet, the methods, the choice of this browser, the insertion), tests in `VoiceInput.test.ts` with a fake microphone and speech API and beside each file of `voice/`, in the browser `pm-web-e2e/tests/voice.spec.js`; the props are `target` (the field), `project`, `subject` (what the field is about: a text that arrives after it changed is dropped) and `disabled`. `Compose` holds it as a tool, `TextArea` where its `dictation` is set.

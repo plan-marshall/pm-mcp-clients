@@ -218,12 +218,12 @@ The keyboard microphone of a phone, macOS dictation (`Fn` twice) and Windows voi
 [#microphone]
 === The App's Microphone
 
-* *Where*: a microphone `IconButton` (`web.voice.start`) in the composer and in every prose text area (a reason, a description, own words). It is shown only when a method of the speech role is allowed for the machine and the project, available in this browser, and chosen for it (<<methods>>).
-* *Press to talk*: from the press until _Stop and insert_ (`web.voice.stop`) or _Cancel_ (`common.action.cancel`), the field shows a level meter and the time so far (`web.voice.recording`); `Escape` cancels. With the local model a recording ends by itself at the longest recording in time its check derived, where that is shorter than two minutes, and the time shows it from the start (`0:12 of 0:48`, `web.voice.recording_limit`), so a recording the model cannot finish in time is never made. Then `Turning it into text…` (`web.voice.transcribing`).
+* *Where*: a microphone `IconButton` (`web.voice.start`) in the composer and in every prose text area (a reason, a description, a note, own words, an instruction to a review). The exclusions: a text that is pasted or edited as code (the designer's paste field and its editor), a description inside a table's cell (the decomposition's and the epic's), and every one-line field have no microphone. It is shown only when a method of the speech role is allowed for the machine and the project, available in this browser, and chosen for it (<<methods>>).
+* *Press to talk*: from the press until _Stop and insert_ (`web.voice.stop`) or _Cancel_ (`common.action.cancel`), the field shows a level meter and the time so far (`web.voice.recording`); `Escape` cancels. The level and the time stand beside each other for the eye and are not read out as they change; the focus moves to _Stop and insert_, and back to the field at the end. A second field that starts ends the first as its _Stop_ would. A recording ends by itself after two minutes. With the local model it ends earlier, at the longest recording in time its check derived, where that is shorter than two minutes, and the time shows it from the start (`0:12 of 0:48`, `web.voice.recording_limit`), so a recording the model cannot finish in time is never made. Then `Turning it into text…` (`web.voice.transcribing`).
 * *No sound arrives*: while the microphone delivers nothing, the meter's place says `No sound from the microphone` (`web.voice.no_audio`); the recording ends by itself when it stays so (link:../../specification/cli-and-security/03-web-app.adoc#web-voice-no-audio[Voice Input, a microphone that delivers nothing]).
-* *The text* is inserted at the cursor as ordinary text the operator can change; it is never sent by itself and is not marked untrusted.
+* *The text* is inserted at the cursor, or in place of the selection, as ordinary text the operator can change and undo, with one space where it would touch a word; it is never sent by itself and is not marked untrusted.
 * *Nothing heard*: a recording without speech inserts nothing; the field says `Nothing heard` (`web.voice.nothing_heard`) until the next key or press.
-* *A failure* keeps the recording in memory with `Not turned into text: <reason>` (`web.voice.failed`), _Try again_ and _Discard the recording_ (`web.voice.discard`); it is never stored. After a failed provider, _Try again on this machine_ (`web.voice.retry_local`) stands beside them where the local model may take the recording (link:../../specification/cli-and-security/03-web-app.adoc#web-voice-local-retry[Voice Input, after a failed provider]).
+* *A failure* keeps the recording in memory with `Not turned into text: <reason>` (`web.voice.failed`), _Try again_ and _Discard the recording_ (`web.voice.discard`); it is never stored. After a failed provider, _Try again on this machine_ (`web.voice.retry_local`) stands beside them where the local model may take the recording (link:../../specification/cli-and-security/03-web-app.adoc#web-voice-local-retry[Voice Input, after a failed provider]). The browser's own recognition leaves no recording to try again with, so its failure is a line of its own (`web.voice.browser_failed`).
 * *The microphone permission* is asked by the browser on first use; refused, the button says how to allow it in this browser's site settings (`web.voice.denied`).
 
 [#methods]
@@ -321,15 +321,6 @@ The chat's shared keys, both clients', are `control.chat.*` (link:../shared/work
 |Dictate with your system: {platform, select, mac {Fn Fn} windows {Win+H} other {the microphone of your keyboard}}
 |Diktiere mit deinem System: {platform, select, mac {Fn Fn} windows {Win+H} other {das Mikrofon deiner Tastatur}}
 
-|===
-
-The keys below belong to the package link:../../plans/web-voice-input.adoc[`web-voice-input`]. They are design text until the plan that builds dictation adds them to a catalogue file and a pack; no test reads them.
-
-.Texts to add
-[cols="3,3,3",options="header"]
-|===
-|Key |English |German
-
 |`web.voice.browser_choice`
 |Dictation in this browser
 |Diktieren in diesem Browser
@@ -361,6 +352,23 @@ The keys below belong to the package link:../../plans/web-voice-input.adoc[`web-
 |`web.voice.retry_local`
 |Try again on this machine
 |Versuch es erneut auf diesem Rechner
+
+|`web.voice.browser_failed`
+|This browser's recognition failed. Try again, or choose another method in the settings of this browser.
+|Die Erkennung dieses Browsers ist fehlgeschlagen. Versuch es erneut oder wähle eine andere Methode in den Einstellungen dieses Browsers.
+
+|===
+
+The key below belongs to the package link:../../plans/voice-local-limit.adoc[`voice-local-limit`]. It is design text until the plan that builds the limit adds it to a catalogue file and a pack; no test reads it. Every other key of the voice input is in the catalogue.
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`web.voice.recording_limit`
+|Recording · {elapsed} of {limit}
+|Aufnahme · {elapsed} von {limit}
 |===
 
 [#decisions]
