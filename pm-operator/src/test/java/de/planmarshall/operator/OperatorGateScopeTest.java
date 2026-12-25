@@ -384,7 +384,7 @@ class OperatorGateScopeTest {
 
     @Test
     @DisplayName("a refusal before the project is resolved is one JSON document beside --json")
-    void refusalBeforeTheProjectIsJson() throws Exception {
+    void refusalBeforeTheProjectIsJson() {
         var result = run(true, "plan", "pause", "fix-relay", "--project", ".", "--json");
 
         assertAll(
