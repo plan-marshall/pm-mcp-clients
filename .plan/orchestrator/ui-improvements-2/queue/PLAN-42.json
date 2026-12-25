@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-42",
+  "slug": "second-cli-review",
+  "workstream": "WS-08",
+  "status": "staged",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "",
+  "pr": "",
+  "landing": "",
+  "seq": 42
+}
