@@ -12,7 +12,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc#state-catalogue-settings[State Catalogue, The Machine's Settings], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../../../pm-mcp-core/doc/specification/credentials-and-enrolment/01-provider-credentials.adoc#provider-verification[CLI, Coordination & Security, Provider Verification], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/01-cli-and-installer.adoc#concurrent-changes[Concurrent Changes of a Setting]_
 
-Status: `AGREED`. The settings of the machine, behind ⚙ in the header of every page and _Machine settings_ at the end of the onboarding: the page is the state `settings.choose`, reached from `onboard.completed` (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]). They show what the onboarding recorded and change it by running one aspect again, or through the settings' own states (a consent withdrawn, the documents mode, the cleanup's durations, a token rotated or replaced); every change is audited. `AGREED` because the speech role's part, the line under ④ and the withdrawal of a speech consent, is built in the clients only: the clients and the mock runtime carry it (PLAN-36), and it is not proven against the engine and the daemon, which do not yet carry the role `transcribe` and `POST /api/v1/transcriptions`. The principles are those of the link:README.adoc#principles[Web App]. Names, times and figures in the sketches are examples.
+Status: `AGREED`. The settings of the machine, behind ⚙ in the header of every page and _Machine settings_ at the end of the onboarding: the page is the state `settings.choose`, reached from `onboard.completed` (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]). They show what the onboarding recorded and change it by running one aspect again, or through the settings' own states (a consent withdrawn, the documents mode, the cleanup's durations, a token rotated or replaced); every change is audited. `AGREED` because the speech role's part, the line under ④ and the withdrawal of a speech consent, is built in the clients and the mock runtime and is not proven against the daemon, which does not serve `POST /api/v1/transcriptions`. The principles are those of the link:README.adoc#principles[Web App]. Names, times and figures in the sketches are examples.
 
 [#layout]
 == Layout
@@ -200,7 +200,7 @@ How long ended work is kept before the cleanup offers it, the machine's `cleanup
 ----
 
 * The machine's values, recorded and audited by `settings.record`; with a value changed the button reads _Keep these durations_. A changed duration deletes nothing; it applies at the next check.
-* *The wire form*: one record, `cleanup_durations`, the one `GET /api/v1/machine/settings` returns, with the keys `plans_after_days`, `epics_after_days`, `logs_after_days`, `reports_after_days`, `unenrolled_after_days` and `remind_after_days`. A retention category is a number of days, at least `7`, or `-1` for *never*; the reminder is at least `1` day and never *never* (`CleanupDurations` in `pm-api`). The record is what this page sends, so a value the page shows is a value the runtime keeps. A bare number of days is what an older client sends; it is read as that value for the five retention categories and leaves the reminder as it was. `pm-mock-runtime` accepts both forms. *Open item*: the daemon (`plan-marshall/plan-marshall-mcp`) has not been checked for the record's form — owner `plan-marshall/plan-marshall-mcp`; it is named in this change's pull request and not built here.
+* *The wire form*: one record, `cleanup_durations`, the one `GET /api/v1/machine/settings` returns, with the keys `plans_after_days`, `epics_after_days`, `logs_after_days`, `reports_after_days`, `unenrolled_after_days` and `remind_after_days`. A retention category is a number of days, at least `7`, or `-1` for *never*; the reminder is at least `1` day and never *never* (`CleanupDurations` in `pm-api`). The record is what this page sends, so a value the page shows is a value the runtime keeps. A bare number of days is what an older client sends; it is read as that value for the five retention categories and leaves the reminder as it was. `pm-mock-runtime` accepts both forms. *Open*: whether the daemon takes the record's form is not checked (owner: `plan-marshall/plan-marshall-mcp`).
 * *A project's own value* is listed by its project and changed in that project's setup, under ④ Own settings (link:../shared/project-onboarding.adoc#steps[Project Onboarding, Steps]); never here.
 * The cleanup view's _Durations_ opens the same.
 
@@ -364,13 +364,9 @@ Keys of the area `web`; the cleanup's durations use the shared `system.cleanup.d
 |{count, plural, one {# device} other {# devices}} · network listener {lan, select, on {on} other {off}}
 |{count, plural, one {# Gerät} other {# Geräte}} · Netzwerkzugang {lan, select, on {an} other {aus}}
 
-|`web.settings.devices.manage`
-|Manage
-|Verwalte sie
-
 |`web.settings.cleanup.title`
-|How long should ended work be kept?
-|Wie lange soll beendete Arbeit aufbewahrt werden?
+|Retention of ended work
+|Aufbewahrung beendeter Arbeit
 
 |`web.settings.cleanup.keep`
 |Keep finished work for

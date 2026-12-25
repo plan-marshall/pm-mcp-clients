@@ -12,7 +12,7 @@
 
 [![Theme Readability Audit](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/theme-readability.yml/badge.svg?branch=main)](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/theme-readability.yml)
 
-The Theme Readability Audit guards WCAG 2.1 contrast, axe-core accessibility, declared view coverage and interface-text parity across all 23 views; it runs on every merge to `main` (never blocking a merge) and locally from `pm-web-e2e` with `npm run test:theme`.
+The Theme Readability Audit guards WCAG 2.1 contrast, axe-core accessibility, declared view coverage and interface-text parity across all views; it runs on every merge to `main` (never blocking a merge) and locally from `pm-web-e2e` with `npm run test:theme`.
 
 ## What is it?
 
@@ -53,10 +53,10 @@ For local development and manual verification of the operator interfaces, the re
 
 ### 1. Starting the Mock Runtime
 
-Launch the mock runtime using its lifecycle script (with smart incremental build and dynamic scenario selection):
+Launch the mock runtime using its lifecycle script (with an incremental build and a menu of the canonical scenarios):
 
 ```bash
-# Interactively choose scenario from dynamic menu:
+# Choose a scenario from the menu:
 ./pm-mock-runtime/start.sh
 
 # Or specify scenario and web port directly:
@@ -133,11 +133,10 @@ java -jar pm-operator/target/pm-operator-0.1.0-SNAPSHOT.jar
 ```
 
 #### Operator Security Preconditions (`PM-SEC-3`)
-- `pm-operator` requires an **interactive terminal** (`System.console() != null`).
-- It refuses execution (exit code `4`) if harness signals (`ANTIGRAVITY_AGENT`, `CLAUDE_CODE`, `OPENCODE_CLIENT`, `CODEX_*`) are present in the environment.
-- If testing inside an IDE or assistant terminal session where these variables are set, clear them:
+- An operator act requires an **interactive terminal** (`System.console() != null`) and is refused (exit code `4`) if harness signals (`ANTIGRAVITY_AGENT`, `CLAUDE_CODE`, `OPENCODE_CLIENT`, `CODEX_*`) are present in the environment. The reads (`status`, `config show`, `plans`, …) and the console itself run without these checks.
+- To run an act inside an IDE or assistant terminal session where these variables are set, clear them:
   ```bash
-  env -u ANTIGRAVITY_AGENT -u GEMINI_CLI -u CLAUDE_CODE -u OPENCODE_CLIENT java -jar pm-operator/target/pm-operator-0.1.0-SNAPSHOT.jar status
+  env -u CLAUDECODE -u CLAUDE_CODE -u OPENCODE -u OPENCODE_CLIENT -u ANTIGRAVITY_AGENT -u GEMINI_CLI java -jar pm-operator/target/pm-operator-0.1.0-SNAPSHOT.jar runtime stop
   ```
 
 ---
@@ -173,7 +172,7 @@ npm run dev
 Open `http://localhost:5173` (or the configured `PM_WEB_PORT`) in your browser. Vite automatically proxies `/api` and `/mock` endpoints to `http://127.0.0.1:7420` (or `PM_MOCK_WEB_PORT`).
 
 #### Testing User Flows
-- **Pairing Flow**: Navigate to `http://localhost:5173/pair#code=TEST-CODE` to verify browser pairing.
+- **Pairing Flow**: Navigate to `http://localhost:5173/pair#code=<code>` with the pairing code the mock printed to verify browser pairing.
 - **Onboarding Setup**: Test the multi-step configuration wizard.
 - **Mock State Transitions**: Switch scenarios or inspect state via `/mock/` endpoints while the web app is running.
 

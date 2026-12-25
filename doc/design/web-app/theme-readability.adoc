@@ -15,13 +15,13 @@ _Relies on: link:README.adoc[Web App Overview], link:workflow-visual-language.ad
 Status: `AGREED`. This document is the design authority for theme readability, semantic design tokens, WCAG 2.1 AA contrast compliance, and automated verification across light and dark themes in `pm-web-app`.
 
 [#overview]
-== Overview and Problem Statement
+== Overview
 
-The web app supports both light and dark themes, chosen at the rail foot on a desktop, on the entry pages a phone shows and in the settings' tab _This browser_, as light, dark, or system, and remembered per browser. `system` follows the browser's `prefers-color-scheme`; an explicit choice overrides it, and the choice is applied before the first paint. During operation against running mock scenarios, three systemic readability defects were observed:
+The web app supports both light and dark themes, chosen at the rail foot on a desktop, on the entry pages a phone shows and in the settings' tab _This browser_, as light, dark, or system, and remembered per browser. `system` follows the browser's `prefers-color-scheme`; an explicit choice overrides it, and the choice is applied before the first paint. Three rules keep every view readable in both themes, each with its check (<<verification-matrix>>):
 
-. **Findings review action readability in dark mode (F1):** The epic findings review button (`.review-open`, labelled "Review" or "Prüfen") rendered with `rgb(0, 0, 0)` on a dark card background (`rgb(19, 27, 46)`), resulting in an unacceptable 1.22:1 contrast ratio. The root cause was an incomplete button reset in `base.css` (`button { background: none; }` without `color: inherit;`), causing standard `<button>` elements without explicit color to fall back to the browser's default black text.
-. **Undefined CSS token references (F2):** Five color tokens (`--color-accent`, `--color-accent-hover`, `--color-bg-base`, `--color-bg-subtle-hover`, `--color-warning-text`) were referenced in views and components but never declared in `tokens.css`.
-. **Hard-coded color literals and light-only palettes (F3):** Over 130 hard-coded hex and rgba color literals were embedded in Svelte components and scoped styles, alongside fragile fallback patterns (`var(--token, #hex)`) that prevented dark mode from adapting effectively.
+. **A control inherits its text colour (F1):** the reset in `base.css` gives every button and field `color: inherit`, so no control falls back to the browser's default black text on a dark ground.
+. **Every token reference resolves (F2):** a colour token a view or a component names is declared in `tokens.css`.
+. **No colour literal outside the tokens (F3):** no hex or rgba literal and no fallback literal (`var(--token, #hex)`) stands in a component or a scoped style; the exceptions are named in <<audit-allowlist>>.
 
 [#token-contract]
 == The Design Token Contract
@@ -146,12 +146,12 @@ The identity tokens are the ten `--color-id-<hue>` fills and the sixty `--color-
 
 Every value above is the proposal of VD-P-02 except the tuned brand and strong-border values and the tokens the proposal does not name:
 
-* `--color-brand`, dark: `#7C6CF6` → `#8B7EF9`. At the proposed value the brand reached 4.39:1 as link text on `--color-bg-surface` and 3.94:1 on `--color-bg-subtle`, below the 4.5:1 normal-text threshold.
-* `--color-brand-hover`, dark: `#8F82F8` → `#A093FB`, which keeps the hover a visible step above the tuned brand.
-* `--color-border-strong`: `#CFCFC8` → `#888880` in light and `#3A4356` → `#65718B` in dark. At the proposed values interactive control borders (`--control-border`, aliasing `--color-border-strong`) reached 1.57:1 in light and 1.74:1 in dark against `--control-bg`, below the WCAG 1.4.11 3:1 non-text contrast threshold; the tuned values clear 3:1 against `--control-bg` and every app/surface/subtle ground in both themes (`FilterInput`, `BlockPalette`, `CredentialEntry`, `WorkControlPanel`, `ProcessDesigner`, `ProjectExplorerView`, `ProjectOnboardingView`, and `SettingsView` inputs and selects use `--control-border` accordingly). Light-theme surfaces, hairline borders, and shadows (`--color-bg-app`, `--color-bg-surface`, `--color-bg-subtle`, `--shadow-1`, `--shadow-2`, `--shadow-overlay`) maintain clear separation in live browser review and remain at their VD-P-02 values.
+* `--color-brand`, dark, is `#8B7EF9`: the proposed `#7C6CF6` reaches only 4.39:1 as link text on `--color-bg-surface` and 3.94:1 on `--color-bg-subtle`, below the 4.5:1 normal-text threshold.
+* `--color-brand-hover`, dark, is `#A093FB` (proposed: `#8F82F8`), which keeps the hover a visible step above the tuned brand.
+* `--color-border-strong` is `#888880` in light and `#65718B` in dark: at the proposed values (`#CFCFC8` and `#3A4356`) interactive control borders (`--control-border`, aliasing `--color-border-strong`) reach only 1.57:1 in light and 1.74:1 in dark against `--control-bg`, below the WCAG 1.4.11 3:1 non-text contrast threshold; the tuned values clear 3:1 against `--control-bg` and every app/surface/subtle ground in both themes (`FilterInput`, `BlockPalette`, `CredentialEntry`, `WorkControlPanel`, `ProcessDesigner`, `ProjectExplorerView`, `ProjectOnboardingView`, and `SettingsView` inputs and selects use `--control-border` accordingly). Light-theme surfaces, hairline borders, and shadows (`--color-bg-app`, `--color-bg-surface`, `--color-bg-subtle`, `--shadow-1`, `--shadow-2`, `--shadow-overlay`) keep a clear separation and have their VD-P-02 values.
 * `--color-on-brand`, which the proposal does not name, is the ink on a brand-coloured fill: white in light, the app background in dark.
 * `--color-overlay`, which the proposal does not name, is the scrim behind a dialog: a faint dark veil in light, a deeper one in dark.
-* `--color-success-subtle`, which the proposal does not name, has a value of its own in both themes instead of the `--color-bg-subtle` alias (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]). It keeps `--color-text-primary`, `--color-text-secondary`, and `--color-success` at or above 4.5:1 on it in both themes, and `tokens.test.ts` measures all three pairs.
+* `--color-success-subtle`, which the proposal does not name, has a value of its own in both themes and is no alias of `--color-bg-subtle` (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]). It keeps `--color-text-primary`, `--color-text-secondary`, and `--color-success` at or above 4.5:1 on it in both themes, and `tokens.test.ts` measures all three pairs.
 * `--color-diff-removed` and `--color-diff-added`, which the proposal does not name, are the grounds of a diff's lines in a chat proposal (link:chat.adoc#proposal[Chat and Voice, The Change Proposal]), the one exception to one meaning per colour (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]). The text on them meets 4.5:1 in both themes: `--color-text-primary` 12.3:1 and 12.1:1 in dark, 14.5:1 and 15.1:1 in light; `--color-text-secondary` 7.3:1 and 7.1:1 in dark, 8.0:1 and 8.3:1 in light; `--color-text-muted` 4.9:1 and 4.8:1 in dark, 4.7:1 and 4.9:1 in light (removed, then added). Against the card's `--color-bg-surface` they differ by 1.1:1 to 1.3:1 only, which is enough because the signs `−` and `+` carry the meaning.
 
 === Mascot Palette Tokens
@@ -191,10 +191,10 @@ Each size carries its line height as `--line-height-xs` to `--line-height-3xl`; 
 
 === Spacing, Radius, Elevation, Motion and Breakpoints
 
-* *Spacing*: `--space-1` to `--space-16` on the 4 px scale of VD-P-04, including the new 48 px (`--space-12`) and 64 px (`--space-16`).
+* *Spacing*: `--space-1` to `--space-16` on the 4 px scale of VD-P-04, including 48 px (`--space-12`) and 64 px (`--space-16`).
 * *Radius*: `--radius-sm` 6 px, `--radius-md` 8 px, `--radius-lg` 12 px, `--radius-full`.
 * *Elevation*: `--shadow-1` (cards in light), `--shadow-2` (popovers), `--shadow-overlay` (dialogs). In dark, elevation is the surface step and the shadows stay faint; each of the three is declared per theme.
-* *Motion*: `--duration-fast` 120 ms, `--duration-base` 200 ms and `--ease-standard` `cubic-bezier(0.2, 0, 0, 1)`; `prefers-reduced-motion: reduce` sets both durations to `0ms`, so everything that takes its duration from a token stops, and `base.css` turns off smooth scrolling. A component that still hard-codes a duration is migrated to the motion tokens in VD-S-06.
+* *Motion*: `--duration-fast` 120 ms, `--duration-base` 200 ms and `--ease-standard` `cubic-bezier(0.2, 0, 0, 1)`; `prefers-reduced-motion: reduce` sets both durations to `0ms`, so everything that takes its duration from a token stops, and `base.css` turns off smooth scrolling. Stylelint refuses a literal duration in a transition (<<verification-matrix>>).
 * *Breakpoints*: `--breakpoint-tablet` 768 px and `--breakpoint-desktop` 1280 px name the three widths of the proposal: phone below 768 px, tablet 768–1279 px, desktop from 1280 px.
 
 === Base Reset Invariant
@@ -258,9 +258,9 @@ Contrast ratio between two luminances \(L_1\) (lighter) and \(L_2\) (darker) is 
 Four reasoned, functional exceptions carry colour literals; the first sits inside the scanned surface, the second and fourth outside it, the third in `tokens.css` itself:
 
 * **`PairingQr.svelte`:** SVG QR code modules use `#ffffff` (quiet zone and light modules) and `#000000` (dark modules). QR code optical scanners require strict binary black-on-white module contrast regardless of operating system or browser theme.
-* **The two browser-tab copies** (`pm-web-app/static/brand-mark.svg`, `pm-web-app/static/brand-mark-attention.svg`): a standalone SVG has no page context for `currentColor`, so they bake their colours and the attention dot. Today they carry the light-theme brand colour of the earlier mark; the D3 brand assets package redraws them on the chosen brand icon in the mascot palette, and link:brand-mark.adoc#favicon[Brand Mark and Mascot, The Browser Tab] names those values.
-* **The mascot palette** (`--color-mascot-*`, <<token-contract>>): the brand icon's literal colours, the same in both themes (link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]). They join `tokens.css` with the D3 brand assets package; `tokens.test.ts` allows their literals there only, and the kind-tint check reads the fur and the gold from them (link:brand-mark.adoc#implementation[Brand Mark and Mascot, Implementation]).
-* **The identity favicon drawing** (`pm-web-app/static/identity-mark-favicon.svg`): a standalone SVG has no page context for tokens, so it bakes the light-theme indigo fill `#3F53A3` and white letters `#FFFFFF` of the identity table for its single 16 px drawing; the wiring into the per-route tab icon belongs to PLAN-28 (link:components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
+* **The two browser-tab copies** (`pm-web-app/static/brand-mark.svg`, `pm-web-app/static/brand-mark-attention.svg`): a standalone SVG has no page context for `currentColor`, so they bake the brand icon in the mascot palette and the attention dot; link:brand-mark.adoc#favicon[Brand Mark and Mascot, The Browser Tab] names the values.
+* **The mascot palette** (`--color-mascot-*`, <<token-contract>>): the brand icon's literal colours, the same in both themes (link:brand-mark.adoc#palette[Brand Mark and Mascot, The Mascot Palette]). `tokens.test.ts` allows their literals there only, and the kind-tint check reads the fur and the gold from them (link:brand-mark.adoc#implementation[Brand Mark and Mascot, Implementation]).
+* **The identity favicon drawing** (`pm-web-app/static/identity-mark-favicon.svg`): a standalone SVG has no page context for tokens, so it bakes the light-theme indigo fill `#3F53A3` and white letters `#FFFFFF` of the identity table for its single 16 px drawing; `pm-web-app/src/lib/favicon.ts` draws the tab icon of a project's or an epic's route after it, in the colours of the theme in use (link:components-identity.adoc#sizes[Identity Marks, Sizes and Forced Colours]).
 
 All other components and views must reference defined tokens in `tokens.css`. Static scans in `tokens.test.ts` enforce zero unexpected color literals across `pm-web-app/src/lib/`; the `static/` copies are outside that scan and are documented in link:brand-mark.adoc[Brand Mark].
 

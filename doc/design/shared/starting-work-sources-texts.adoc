@@ -176,7 +176,7 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 
 |`start.documents.tracked`
 |With Move, {count, plural, one {# file tracked by git is} other {# files tracked by git are}} removed from git by a short landing.
-|Beim Verschieben {count, plural, one {wird # Datei unter Git} other {werden # Dateien unter Git}} durch eine kurze Landung aus Git entfernt.
+|Beim Verschieben {count, plural, one {wird # Datei unter Git} other {werden # Dateien unter Git}} durch einen kurzen Abschluss aus Git entfernt.
 
 |`start.documents.loopback_only`
 |only on this machine: a move deletes your files, and your home directory is not shown to other devices

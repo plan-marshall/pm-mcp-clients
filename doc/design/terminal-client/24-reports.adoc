@@ -58,17 +58,19 @@ pm ›
 [#arrival]
 == On Start
 
-When the console opens and there are unread reports, it prints one line after the entry's lines and before the prompt:
+When the console opens and there are unread reports, it prints one line after the entry's lines and before the status block (xref:04-console.adoc#prompt[The Prompt]):
 
 [source,text]
 ----
-✓ Web app ready: http://127.0.0.1:47613
+✓ Web app: http://127.0.0.1:7420   (paired: Firefox on mbp-oliver)
 ▪ 5 unread reports since yesterday 18:40 · reports shows them
+pm-mcpd 0.9.1 running · web paired · 5 unread reports
+! 0 need you   ▶ 1 run   ‖ 0 paused
 pm ›
 ----
 
 * The line is the console's form of link:../shared/reports.adoc#arrival[Reports, On Entering a Client]: the count and the oldest time from the runtime (`report.arrival.line`), and the command that shows them (`operator.reports.arrival_hint`). A read that names no oldest time prints the count alone (`report.arrival.line_now`).
-* No unread report, no line. The prompt carries no badge for reports: its badges are what waits for the operator (xref:04-console.adoc#prompt[The Prompt]).
+* No unread report, no line. The status block counts the unread reports; the prompt does not: its number is what waits for the operator.
 * After a reconnect the line `✓ Reconnected …` names the unread reports too where there are any (`operator.reports.reconnected`).
 
 [#notice]
@@ -92,7 +94,7 @@ pm › config roles --pro
 `R` in the overview (xref:15-overview.adoc#full-screen-keys[The Overview, Keys]) opens the unread reports as a level of the same view; the footer of the overview's level of projects carries the count while there are unread reports (`R 5 reports`, `operator.reports.key_count`).
 
 ----
- Reports · 5 unread                                               ● connected
+ plan-marshall  Reports · 5 unread                                !18 ▶3 ‖2
  ─────────────────────────────────────────────────────────────────────────────
   pm-mcp-clients
     ◇ relay-hardening
@@ -253,7 +255,7 @@ The texts of the reports are those of link:../shared/reports.adoc#texts[Reports,
 
 |`operator.reports.not_ended`
 |{plan} is {state}; its completion report follows when it ends.
-|{plan} ist {state}; sein Abschlussbericht folgt, wenn er endet.
+|{plan}: {state}; sein Abschlussbericht folgt, wenn er endet.
 
 |`operator.reports.tokens_hint`
 |plan report {plan} --tokens

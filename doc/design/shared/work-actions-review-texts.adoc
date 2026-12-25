@@ -20,7 +20,7 @@ Keys of the area `control`, shared by both clients (link:texts-and-languages.ado
 
 |`control.review.title`
 |{epic} · {register, select, findings {findings review} other {watches review}}
-|{epic} · {register, select, findings {Prüfung der Findings} other {Prüfung der Beobachtungen}}
+|{epic} · {register, select, findings {Prüfung der Befunde} other {Prüfung der Beobachtungen}}
 
 |`control.review.progress`
 |{done} of {total} decided
@@ -52,7 +52,7 @@ Keys of the area `control`, shared by both clients (link:texts-and-languages.ado
 
 |`control.review.keep_finding`
 |{register, select, findings {Keep as a finding} other {To the findings}}
-|{register, select, findings {Behalte es als Finding} other {Verschiebe es zu den Findings}}
+|{register, select, findings {Behalte es als Befund} other {Verschiebe es zu den Befunden}}
 
 |`control.review.keep_watch`
 |{register, select, findings {To the watches} other {Keep as a watch}}
@@ -120,7 +120,7 @@ Keys of the area `control`, shared by both clients (link:texts-and-languages.ado
 
 |`control.hold.title`
 |{kind, select, stalled {{name} is stalled} overdue {{awaited, select, wait {{name} holds: its CI wait is overdue} job {{name} holds: its job is overdue} task {{name} holds: its task is overdue} lease {{name} holds: its lease is overdue} other {{name} holds: a wait is overdue}}} condition {{name} holds: a condition} integrity_hold {{name} holds: an integrity hold} held {{name} holds: a held item} other {{name} holds: a failed landing}}
-|{kind, select, stalled {{name} steht} overdue {{awaited, select, wait {{name} wird aufgehalten: das Warten auf die CI ist überfällig} job {{name} wird aufgehalten: der Job ist überfällig} task {{name} wird aufgehalten: die Aufgabe ist überfällig} lease {{name} wird aufgehalten: die Lease ist überfällig} other {{name} wird aufgehalten: ein Warten ist überfällig}}} condition {{name} wird durch eine Bedingung aufgehalten} integrity_hold {{name} wird durch eine Integritätssperre aufgehalten} held {{name} wird durch einen aufgehaltenen Eintrag aufgehalten} other {{name} wird durch eine fehlgeschlagene Landung aufgehalten}}
+|{kind, select, stalled {{name} steht} overdue {{awaited, select, wait {{name} wird aufgehalten: das Warten auf die CI ist überfällig} job {{name} wird aufgehalten: der Job ist überfällig} task {{name} wird aufgehalten: die Aufgabe ist überfällig} lease {{name} wird aufgehalten: die Lease ist überfällig} other {{name} wird aufgehalten: ein Warten ist überfällig}}} condition {{name} wird durch eine Bedingung aufgehalten} integrity_hold {{name} wird durch eine Integritätssperre aufgehalten} held {{name} wird durch einen aufgehaltenen Eintrag aufgehalten} other {{name} wird durch einen fehlgeschlagenen Abschluss aufgehalten}}
 
 |`control.hold.kind.stalled`
 |stalled
@@ -144,7 +144,7 @@ Keys of the area `control`, shared by both clients (link:texts-and-languages.ado
 
 |`control.hold.kind.landing_failed`
 |a failed landing
-|eine fehlgeschlagene Landung
+|ein fehlgeschlagener Abschluss
 
 |`control.hold.cause`
 |Cause
@@ -172,7 +172,7 @@ Keys of the area `control`, shared by both clients (link:texts-and-languages.ado
 
 |`control.hold.act.retry`
 |Retry now
-|Versuche es jetzt erneut
+|Jetzt erneut versuchen
 
 |`control.hold.act.recycle`
 |Recycle the worker

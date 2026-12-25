@@ -22,7 +22,7 @@ The conventions of the transcripts are those of xref:05-transcripts-entry.adoc#t
 
 [source,text]
 ----
-pm [1 question] › answer Q-007
+pm !1 › answer Q-007
 Question Q-007 · plan fix-relay · execute · blocks the plan · can be undone
   The change conflicts with main in RelayServer.java.
   ? shows the evidence: the conflict, both versions of the method
@@ -50,7 +50,7 @@ pm ›
 
 [source,text]
 ----
-pm [1 question] › answer Q-009
+pm !1 › answer Q-009
 Question Q-009 · plan drop-legacy-api · finalize · blocks the plan · cannot be undone
   Delete the published v1 endpoints from the release branch?
 
@@ -79,7 +79,7 @@ Decide? [Enter]   b) back   ?   › ⏎
 
 [source,text]
 ----
-pm [1 question] › answer Q-012
+pm !1 › answer Q-012
 Question Q-012 · plan storage-v2 · outline · blocks the plan · can be undone
   How should the new store be introduced?                  3 parts
   ? shows the evidence: the outline, the measurements of the current store
@@ -152,7 +152,7 @@ Correct? [Enter]   e) edit my words   o) choose an option instead   ?   › ⏎
 
 [source,text]
 ----
-pm [1 question] › answer Q-003
+pm !1 › answer Q-003
 Question Q-003 · plan cli-onboarding · refine · blocks the plan · can be undone
   Should the console keep a history of answers to questions?
 
@@ -173,20 +173,19 @@ Commands only? [Enter]   other: 1-2   w) in my own words   m) ✎ note   h) chat
 ----
 …   x) none fits   l) later   ?   › l
 Q-007 stays open; the plan waits for it. questions lists it.
-pm [1 question] › answer Q-007
+pm !1 › answer Q-007
 …   x) none fits   l) later   ?   › x
 None fits: the plan thinks again and asks anew. Send? [Enter]   b) back   › ⏎
 ✓ Q-007: you asked the plan to think again.
 pm ›
-◆ Question Q-009 · plan fix-relay · blocks the plan · asked anew after Q-007
-  …
-  answer Q-009   ·   questions
-pm [1 question] ›
-◆ Q-009 changed: a third option was added. Please answer again.
-pm [1 question] ›
+! Decide Q-009  How should the relay reconnect? · blocks the plan · asked anew after Q-007  →  answer Q-009
+pm !1 › answer Q-009
+…   x) none fits   l) later   ?   › 2
+The decision changed: a third option was added. Please answer again.
+…
 ----
 
-* _Later_ (`l`) leaves the decision open and announced; the console leaves it, and the badge keeps counting it.
+* _Later_ (`l`) leaves the decision open and announced; the console leaves it, and the prompt keeps counting it.
 * _None fits_ (`x`) is offered only where the decision names a role that asked it, which can ask anew, or where a quorum is declared that can vote again; a decision a server rule raised, a quorum escalated, or the setup's workflow asked, with no quorum declared, shows no `x)` and stays open until it is answered (link:../shared/decisions.adoc[Decisions]). Where offered, it closes the decision as withdrawn, with the note where `m)` added one before; the role that asked thinks again and asks anew as a new decision, announced like any other with the one it replaces (`decision.outcome.asked_anew`).
 * No decision expires: the plan waits until the operator answers it, and `questions` shows since when.
 * *Refused answers*, each printed with the decision as it stands and never as an error of the console: `conflict` (an answer to an older revision: the changed decision is printed with what changed, as above, and asks again); `already_answered` (the other client was first: the line of xref:04-console.adoc#answered-elsewhere[Answered Elsewhere] says where and how); `invalid_answer` (the answer the runtime refuses, with its reason at the part) and `dependency_unanswered` (a part whose dependency is still open, named at the part) keep the decision open at its prompt (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#api-error-codes[Local API Error Codes]).
@@ -198,7 +197,7 @@ pm [1 question] ›
 
 [source,text]
 ----
-pm [1 question] › answer Q-007
+pm !1 › answer Q-007
 Question Q-007 · plan fix-relay · execute · blocks the plan · can be undone
   …
 Rebase onto main? [Enter]   other: 1-3   w) in my own words   m) add a note   h) chat   x) none fits   l) later   ?   › h
@@ -228,7 +227,7 @@ A revision that removes the need for the decision, and a chat left without an an
 
 [source,text]
 ----
-pm [2 questions] › answer Q-016
+pm !2 › answer Q-016
 Question Q-016 · plan storage-v2 · execute · blocks the plan · can be undone
   How is the old store migrated?
 …   h) chat   x) none fits   l) later   ?   › h
@@ -241,7 +240,7 @@ Chat · storage-v2 · with replan · decision Q-016        an empty line leaves 
 Accept? [Enter]   r) reject   ?   › ⏎
     ✓  accepted: applied
 – Q-016 is closed: the revision removed the need for it (nothing is migrated); the chat has ended with it.
-pm [1 question] › answer Q-014
+pm !1 › answer Q-014
 …   h) chat   x) none fits   l) later   ?   › h
 Chat · fix-relay · with replan · decision Q-014         an empty line leaves it
   you        › Why is this asked now and not after the review?
@@ -265,8 +264,8 @@ Question Q-014 · plan fix-relay · plan · blocks the plan · can be undone
 
 [source,text]
 ----
-◆ Question Q-031 · setup of pm-mcp-clients · descriptions · blocks the setup · can be undone
-pm [1 question] › answer Q-031
+! Decide Q-031  Should the generated sources of pm-api be described as a module of their own? · Descriptions · blocks the project's setup · can be undone  →  answer Q-031
+pm !1 › answer Q-031
   Should the generated sources of pm-api be described as a module of their own?
   1) yes   2) no, with pm-api ← recommended by enrich
 no, with pm-api? [Enter]   other: 1-2   w) in my own words   h) chat   l) later   ?   › l
@@ -282,10 +281,10 @@ Q-031 stays open; the setup of pm-mcp-clients waits for it. questions lists it.
 
 [source,text]
 ----
-pm [1 waiver request] › questions
+pm !1 › questions
   WR-2  plan fix-relay  waiver request: ci_check:integration-tests
         "The test needs a second machine the CI does not have."   waiting since 13:10
-pm [1 waiver request] › answer WR-2
+pm !1 › answer WR-2
 Waiver request WR-2 · plan fix-relay · gate ci_check:integration-tests
   The test needs a second machine the CI does not have.
   ? shows the evidence: the failing run, the test
@@ -301,7 +300,7 @@ Declined, and left for later:
 
 [source,text]
 ----
-pm [1 waiver request] › answer WR-3
+pm !1 › answer WR-3
 Waiver request WR-3 · plan session-log · gate coverage:pm-api
   …
 Waive the gate or decline the request?   y) waive, with a reason   d) decline, with a reason   l) later   ?   › d
@@ -311,7 +310,7 @@ pm › answer WR-4
 …
 Waive the gate or decline the request?   y) waive, with a reason   d) decline, with a reason   l) later   ?   › l
 WR-4 stays open; the plan waits for it. questions lists it.
-pm [1 waiver request] ›
+pm !1 ›
 ----
 
 * A waiver request is answered by a waiver or a decline, each an operator override with a required reason: no preselection, no `Enter` default, no own words, no interpretation. _Later_ leaves it open; the plan waits, as for a decision.

@@ -75,7 +75,7 @@ Guidance 1.0] in `plan-marshall-documentation`. In short:
   through the intake of the kit, Milestone 14.
 * The effect figures (88 % of automated checks passed guided against 56 % unguided; one adopter 60.8 % to 94.0 %) are the
   vendor's and an adopter's own, not reproduced.
-* The web app has no native `<dialog>`: 8 files carry a hand-built `role="dialog"` (a search of `src`). The
+* The web app has no native `<dialog>`: its dialog component and the command palette build `role="dialog"` by hand. The
   browser-support target of the web app is _Baseline widely available_
   (link:../../../doc/design/web-app/README.adoc#browser-support[Web App, Baseline Widely Available]); it admits the
   native `<dialog>`, which the design asks for every modal

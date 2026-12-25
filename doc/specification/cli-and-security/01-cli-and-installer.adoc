@@ -72,10 +72,13 @@ pm-operator (terminal)
   pm-operator config show ...                          effective configuration values with their origin
   pm-operator config check [<root>]                    the team configuration of a checkout, before it lands (Checking a Checkout)
   pm-operator config set|unset ...               [op]  one plain key at one level
+  pm-operator config consents|documents|cleanup ...
+                                                 [op]  the remembered consents, the documents mode, and how long ended work is kept
   pm-operator catalogue <catalogue> show ...           a catalogue's effective records, the level of every member (Domain Extensions, Catalogues as Data)
   pm-operator catalogue <catalogue> set|unset|enable|disable ...
                                                  [op]  change a record at the machine's or a project's operator level (Operator Channel Isolation)
   pm-operator status [--ended] [--watch]               running work, ended work, and the runtime
+  pm-operator plans [--ended]                          the full-screen overview of running work across the projects
   pm-operator system [--watch]                         the runtime's figures and lifecycle state (Runtime Lifecycle, The Runtime's Metrics)
   pm-operator drain                                    signal the recorded runtime process to drain and wait the bounded drain time
   pm-operator runtime start                            on-demand start
@@ -93,17 +96,21 @@ pm-operator (terminal)
   pm-operator web devices rename|revoke|listener-off ...
                                                  [op]  rename or revoke paired devices (revoke --others|--all), or turn the LAN listener off
   pm-operator projects                                 the machine's projects (Runtime & Interaction Model, The Projects of the Machine)
+  pm-operator project <project_id>                     one project and its work
   pm-operator project add|setup ...              [op]  a project's onboarding (Onboarding a Project as One Process)
   pm-operator project favourite <project_id> ... [op]  mark or unmark a favourite (Runtime & Interaction Model, The Projects of the Machine)
   pm-operator project release|unenrol <project_id>
                                                  [op]  a project's release and unenrolment (Releasing Ends Work as the Operator Ends It)
-  pm-operator plan add|pause|start|cancel|abandon|chat|report ...
+  pm-operator plan <plan_id> ...                       a plan's process, a task's activity, its tokens, and its changes
+  pm-operator plan report <plan_id>                    a plan's completion report (Runtime & Interaction Model, Reports to the Operator)
+  pm-operator plan add|pause|start|cancel|abandon|chat ...
                                                  [op]  start a plan and act on it (Operator Channel Isolation, Operator Acts on Plans and Epics)
   pm-operator plan resolve <plan_id> ...         [op]  resolve what holds a plan (State Catalogue, Holds and Their Acts)
   pm-operator plan settings <plan_id>                  a plan's own values (Workflow DSL, Plan Overrides)
   pm-operator plan settings <plan_id> ...        [op]  change a plan's own values
   pm-operator plan findings|watches <plan_id>          the plan's review findings, and the watches on it (Store Schemas, Findings and Review Records; Model Work, An Epic's Findings and Watches)
   pm-operator plan timeline <plan_id>                  what happened in the plan, in order (Runtime & Interaction Model, The Plan's Timeline)
+  pm-operator epic <epic_id> ...                       an epic with its plans and its tokens
   pm-operator epic add|next|auto|decompose|archive|chat|cancel ...
                                                  [op]  start an epic and act on it
   pm-operator epic findings|watches <epic_id>          the epic's findings and watches (Model Work, An Epic's Findings and Watches)

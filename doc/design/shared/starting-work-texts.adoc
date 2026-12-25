@@ -91,8 +91,8 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 |Zerlegung
 
 |`start.choose.title`
-|What should the plan be?
-|Was soll der Plan sein?
+|The plan to start
+|Der Plan, der gestartet wird
 
 |`start.choose.sources`
 |A plan from sources
@@ -131,8 +131,8 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 |{epic} kann nicht übernommen werden: {reason, select, ledger_unreadable {{file} ist nicht lesbar} ledger_invalid {sein Ledger ist ungültig} ledger_terminal {es ist beendet} other {{detail}}}
 
 |`start.sources.title`
-|What does the {kind, select, plan {plan} other {epic}} start from?
-|Wovon geht {kind, select, plan {der Plan} other {das Epic}} aus?
+|What the {kind, select, plan {plan} other {epic}} starts from
+|Wovon {kind, select, plan {der Plan} other {das Epic}} ausgeht
 
 |`start.source.description`
 |Description
@@ -176,7 +176,7 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 
 |`start.source.retry`
 |Try again
-|Versuche es erneut
+|Erneut versuchen
 
 |`start.sources.waits`
 |waits for {count, plural, one {# source} other {# sources}}
@@ -263,8 +263,8 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 |Zurück zum Projekt
 
 |`start.recipe.choose.title`
-|Which recipe?
-|Welches Rezept?
+|The recipe
+|Das Rezept
 
 |`start.recipe.parameters.title`
 |{recipe}: its parameters

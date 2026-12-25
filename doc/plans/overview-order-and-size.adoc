@@ -1,25 +1,22 @@
-= Running work in a stable order, and a plan's size of change
+= Running work in a stable order
 :nofooter:
 
 link:README.adoc[Work packages of `pm-mcp-clients`] » `overview-order-and-size`
 
 [horizontal]
-Serves:: link:../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4], link:../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1]; link:../../../plan-marshall-documentation/doc/roadmap.adoc[Roadmap] Milestones 10 and 11
-Where:: `pm-api` (the contract and the mock runtime), `pm-operator`, `pm-web-app`
+Serves:: link:../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4]; link:../../../plan-marshall-documentation/doc/roadmap.adoc[Roadmap] Milestones 10 and 11
+Where:: the tests of `pm-operator` and of `pm-web-app` with `pm-web-e2e`
 Part of:: link:epic-clients.adoc[the client work]
 Status and dependencies:: in the link:README.adoc#packages[index], the only place that states them
 
 == Tasks
 
-. The order served: the terminal client keeps it and sorts nothing itself; the mock runtime serves the stable order.
+. The proof that both clients keep the order the runtime serves.
   Anchor: link:../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#overview-resource[The Overview Resource and Its Events].
   Proof: both clients keep the served order through an activity event against the mock runtime in their tests.
-. The size of a plan's change in the plan view and the completion report, and in the contract.
-  Anchor: link:../design/shared/plan-view.adoc#change-size[Plan View, Change So Far]; link:../../../pm-mcp-core/doc/specification/store-schemas/13-leases-integrity-testing.adoc#change-size[The Size of a Plan's Change].
-  Proof: both clients show the size, and no line before a capture, against the mock runtime in their tests.
 
 == Trace
 
 * Requirement: link:../../../plan-marshall-documentation/doc/requirements/01-architecture.adoc#PM-ARCH-11[PM-ARCH-11]
-* Specification: link:../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#overview-resource[The Overview Resource and Its Events]; link:../../../pm-mcp-core/doc/specification/store-schemas/13-leases-integrity-testing.adoc#change-size[The Size of a Plan's Change]
+* Specification: link:../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#overview-resource[The Overview Resource and Its Events]
 * Reason: link:../../../plan-marshall-documentation/doc/articles/thinkrail.adoc[ThinkRail]

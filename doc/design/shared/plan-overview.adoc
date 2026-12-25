@@ -41,7 +41,7 @@ Status: `AGREED`. Shared by both clients: link:../terminal-client/15-overview.ad
 |a marker with the count (`! 2`), first in the row; absent when nothing needs the operator
 
 |Name
-|the project's display name; its id where it has none
+|the project's display name, its id where it has none, after its identity mark: in the web app the tile (link:../web-app/components-identity.adoc#place[Identity Marks, Where the Marks Stand]), in the terminal the letters in brackets (`[CL]`)
 
 |Active work
 |plans and epics, counted apart (`3 plans · 1 epic`)
@@ -63,7 +63,7 @@ Order: as the runtime serves it, projects that need the operator first, then by 
 
 |Kind
 |its kind mark: in the web app a `KindMark`, the icon in the plan's tint beside the word `plan` (`common.kind.plan`) (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]); in the terminal the glyph `▸` and the word `plan`, with no kind tint
-|its kind mark: in the web app the icon in the epic's tint beside the word `epic` (`common.kind.epic`); in the terminal the glyph `◇` and the word `epic`, with no kind tint
+|its identity mark (link:../web-app/components-identity.adoc#marks[Identity Marks, The Two Marks]) with the word `epic` (`common.kind.epic`): in the web app the stacked tile in place of the kind icon, in the terminal the letters in brackets (`[RH]`), the glyph `◇` and the word `epic`, with no kind tint
 
 |Needs the operator
 |the marker: `!`, the count where there is more than one, and the reason of the first, from one closed list: `decision`, `waiver`, `waits for you` (any other operator wait), the holds `stalled`, `overdue`, `needs a fix` (a condition), `integrity hold`, `held`, `landing failed`, and `setup` (`! 2 · decision`, `! stalled`, `! overdue`); in the web app a `ReasonBadge`, the first of the row's right-hand group (link:../web-app/components-tags.adoc#reason-badge[Web App, ReasonBadge]); the machine's own items, `credential` and `cleanup due`, belong to no plan and show in the list of everything that waits and in the terminal's badges
@@ -108,7 +108,7 @@ Order: as the runtime serves it, projects that need the operator first, then by 
 [#distinction]
 == Telling Them Apart
 
-A plan and an epic differ by an icon and a word, so that neither carries the meaning alone. The web app draws them as a `KindMark`, the icon in the kind's tint beside its word (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]); the terminal uses a glyph and a word, with ASCII where UTF-8 is missing, and no kind tint (its five roles only):
+A plan and an epic differ by an icon and a word, so that neither carries the meaning alone. The web app draws them as a `KindMark`, the icon in the kind's tint beside its word (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]), and an epic's identity mark stands in place of its icon (link:../web-app/components-identity.adoc#place[Identity Marks, Where the Marks Stand]); the terminal uses a glyph and a word, with ASCII where UTF-8 is missing, and no kind tint (its five roles only):
 
 [cols="1,1,1,2",options="header"]
 |===
@@ -169,7 +169,7 @@ The overview remembers the project, the view (by plan, by epic), and the selecte
 
 A remembered plan that has ended falls back to its project; a project that no longer has running work falls back to the list of projects.
 
-In the web app the address wins over the remembered place: an address that names a project, a mode or an object opens what it names, and an explicit click on a lens opens that lens (What waits at `/?lens=waits`). The remembered place fills an address at two entry points only: the app opened from outside it (no mark of the app in `history.state`) at `/` or at the bare `/overview`, by a replace, and a click on Running work (the rail's, or the bottom bar's on a phone). Up and the breadcrumb's lens segment open the lens's own list with nothing selected, and a reload of that list stays so (link:../web-app/navigation.adoc#url[Web App, Navigation, Addresses and History]; the operator, 2026-11-10, D6). The project, the mode (running or ended, by plan or by epic) and the follow mode are part of the address.
+In the web app the address wins over the remembered place: an address that names a project, a mode or an object opens what it names, and an explicit click on a lens opens that lens (What waits at `/?lens=waits`). The remembered place fills an address at two entry points only: the app opened from outside it (no mark of the app in `history.state`) at `/` or at the bare `/overview`, by a replace, and a click on Running work (the rail's, or the bottom bar's on a phone). Up and the breadcrumb's lens segment open the lens's own list with nothing selected, and a reload of that list stays so (link:../web-app/navigation.adoc#url[Web App, Navigation, Addresses and History]). The project, the mode (running or ended, by plan or by epic) and the follow mode are part of the address.
 
 [#texts]
 == Texts
@@ -180,17 +180,4 @@ The texts are in the packs
 link:../../../pm-api/src/main/resources/messages/overview.en.properties[`overview.en.properties`] and
 link:../../../pm-api/src/main/resources/messages/overview.de.properties[`overview.de.properties`]; the packs are the
 source of these texts, and this design does not repeat them.
-
-.Texts to add
-[cols="3,3,3",options="header"]
-|===
-|Key |English |German
-
-|`overview.needs.integrity_hold`
-|integrity hold
-|Integritätssperre
-|===
-
-No test reads this table: the key is design text until the plan that implements it adds the key to a catalogue file and
-deletes the row here.
 
