@@ -13,6 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.concurrent.atomic.AtomicReference;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.cuioss.test.juli.LogAsserts;
+import de.cuioss.test.juli.TestLogLevel;
+import de.cuioss.test.juli.junit5.EnableTestLogger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +28,8 @@ import org.junit.jupiter.api.Test;
  * the registration there is none, and the first test fails.
  */
 @DisplayName("ThreadFailures")
+@EnableGeneratorController
+@EnableTestLogger
 class ThreadFailuresTest {
 
     @Test
@@ -43,6 +52,30 @@ class ThreadFailuresTest {
         });
 
         assertDoesNotThrow(ThreadFailures::report);
+    }
+
+    @Test
+    @DisplayName("a failure that belongs to no running test is logged when no other handler takes it")
+    void failureOfNoTestIsLogged() {
+        var name = Generators.letterStrings(8, 16).next();
+        ThreadFailures.report();
+
+        ThreadFailures.keep(new Thread(name), new IllegalStateException(name), null);
+
+        LogAsserts.assertLogMessagePresentContaining(TestLogLevel.ERROR,
+                            OperatorTestLogMessages.ERROR.THREAD_FAILED.format(name));
+    }
+
+    @Test
+    @DisplayName("a failure that belongs to no running test goes to the handler that was set before")
+    void failureOfNoTestIsPassedOn() {
+        var broken = new IllegalStateException(Generators.letterStrings(8, 16).next());
+        var passedOn = new AtomicReference<Throwable>();
+        ThreadFailures.report();
+
+        ThreadFailures.keep(Thread.currentThread(), broken, (_, thrown) -> passedOn.set(thrown));
+
+        assertSame(broken, passedOn.get());
     }
 
     private static void run(Runnable task) throws InterruptedException {

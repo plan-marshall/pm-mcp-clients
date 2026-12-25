@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -322,6 +323,26 @@ class PmOperatorProcessIT {
             } finally {
                 staged.kill();
             }
+        }
+    }
+
+    /** The runtime dies between its start and its first answer, beside the traces of an earlier one (PM-ARCH-7). */
+    @Test
+    @DisplayName("runtime start reports no running runtime when pm-mcpd is killed during its start")
+    void killedDuringStart() throws Exception {
+        var staged = StagedDaemon.stage(fixture.base().getParent());
+        var environment = environment();
+        environment.putAll(staged.environment());
+        try (var process = operator(environment, "runtime", "start")) {
+            assertNotNull(staged.awaitStart(WAIT), "pm-mcpd was not started; stderr: " + process.stderr());
+
+            staged.kill();
+
+            var code = process.awaitExit(WAIT);
+            assertAll(
+                                () -> assertEquals(PmOperator.EXIT_FAILURE, code, process.stderr()),
+                                () -> assertEquals("", new String(process.stdout(), StandardCharsets.UTF_8)),
+                                () -> assertFalse(process.stderr().isBlank(), "the failed start says nothing"));
         }
     }
 

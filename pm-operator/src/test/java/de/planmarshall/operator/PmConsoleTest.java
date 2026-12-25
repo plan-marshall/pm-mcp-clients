@@ -862,7 +862,8 @@ class PmConsoleTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"runtime install --help", "runtime uninstall --help", "lesson release --help",
-                        "sweep --apply --help", "web pair --help", "web enable --help", "config set --help", "plan add --project ? --help", "plan add --project . --help"})
+                        "sweep --apply --help", "web pair --help", "web enable --help", "config set --help",
+                        "plan add --project ? --help", "plan add --project . --help"})
     @DisplayName("the help of an act is no act: a coding agent's console prints it and sends nothing")
     void helpOfAnActIsNoAct(String line) throws Exception {
         var server = fixture.start((_, response) -> response.json(200, "{\"status\":\"ready\",\"onboarded\":true}"));
@@ -881,7 +882,9 @@ class PmConsoleTest {
                             () -> assertFalse(output.contains("Operator acts are refused here"), output),
                             () -> assertTrue(output.contains("Usage: pm-operator " + line.replaceFirst(" --.*", "")), output),
                             () -> assertEquals(List.of(), server.requests().stream()
-                                                .filter(request -> !"GET".equals(request.method())).toList()));
+                                                .filter(request -> !"GET".equals(request.method())
+                                                                    || request.target().startsWith("/api/v1/projects"))
+                                                .toList()));
     }
 
     private OperatorContext consoleContext(String typed, ByteArrayOutputStream outStream) {

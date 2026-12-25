@@ -30,14 +30,21 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.host.HostDetection;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.resource.AcceptEditRequest;
+import de.planmarshall.api.resource.StoreDigestComparison;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.actions.WorkActionsClient;
@@ -70,14 +77,6 @@ import picocli.CommandLine;
 class OperatorGateScopeTest {
 
     private static final String AGENT = "CLAUDECODE";
-
-    /** The marker of every host the gate refuses, and the one that names no host. */
-    private static final List<String> HOST_MARKERS = List.of(
-                        "CLAUDE_CODE_SESSION_ID", AGENT, "CLAUDE_CODE", "CLAUDE_PROJECT_ROOT",
-                        "ANTIGRAVITY_AGENT", "GEMINI_CLI",
-                        "OPENCODE", "OPENCODE_PID", "OPENCODE_CLIENT",
-                        "CODEX_SANDBOX", "CODEX_CI", "CODEX_THREAD_ID", "CODEX_ENV",
-                        "AI_AGENT");
 
     /**
      * The verbs of the command tree that neither matrix holds: {@code runtime start} runs without the
@@ -140,7 +139,7 @@ class OperatorGateScopeTest {
                             new String[]{"project", "pm-mcp-clients"},
                             new String[]{"runtime", "upgrade", "--check"},
                             new String[]{"runtime", "upgrade", "--notes"},
-                            new String[]{"lesson", "check", "les-0007", "--project", "pm-mcp-clients"});
+                            new String[]{"lesson", "check", lessonId(), "--project", "pm-mcp-clients"});
     }
 
     /** The act verbs of the client: each of them sends or changes something. */
@@ -148,6 +147,8 @@ class OperatorGateScopeTest {
         var description = "description-" + Generators.integers(100, 999).next();
         var reason = "reason-" + Generators.integers(100, 999).next();
         var pullRequest = String.valueOf(Generators.integers(1, 9_999).next());
+        var lesson = lessonId();
+        var key = "custom." + Generators.letterStrings(4, 8).next();
         return asArguments(
                             new String[]{"answer", "Q-007"},
                             new String[]{"plan", "add", "--project", "pm-mcp-clients", "--description", description},
@@ -174,9 +175,9 @@ class OperatorGateScopeTest {
                             new String[]{"accept-edit", "plan", "fix-relay", "plan.json", "--project", "pm-mcp-clients"},
                             new String[]{"accept-edit", "epic", "relay-hardening", "epic.json", "--project",
                                                 "pm-mcp-clients"},
-                            new String[]{"accept-edit", "lesson", "les-0007", "--project", "pm-mcp-clients"},
+                            new String[]{"accept-edit", "lesson", lesson, "--project", "pm-mcp-clients"},
                             new String[]{"epic", "auto", "relay-hardening", "on"},
-                            new String[]{"lesson", "release", "--lesson", "les-0007"},
+                            new String[]{"lesson", "release", "--lesson", lesson},
                             new String[]{"credentials", "verify", "github"},
                             new String[]{"credentials", "migrate", "file"},
                             new String[]{"config", "harnesses"},
@@ -192,8 +193,8 @@ class OperatorGateScopeTest {
                             new String[]{"credentials", "rotate", "github"},
                             new String[]{"credentials", "remove", "github"},
                             new String[]{"credentials", "set", "github", "--kind", "fine-grained"},
-                            new String[]{"config", "set", "custom.flag", "on"},
-                            new String[]{"config", "unset", "custom.flag"},
+                            new String[]{"config", "set", key, "on"},
+                            new String[]{"config", "unset", key},
                             new String[]{"config", "language", "--interface", "de"},
                             new String[]{"config", "consents"},
                             new String[]{"config", "documents", "--mode", "copy"},
@@ -233,6 +234,26 @@ class OperatorGateScopeTest {
                             new String[]{"plan", "add", "--project", "pm-mcp-clients", "--local-changes"});
     }
 
+    private static String lessonId() {
+        return "les-%04d".formatted(Generators.integers(1, 9_999).next());
+    }
+
+    /**
+     * @return every variable the gate refuses with the value it asks for, read from the definitions the
+     *         gate itself reads, and one more name with the prefix of Codex; that the known names are among
+     *         them is the subject of {@link OperatorGateTest}
+     */
+    private Map<String, String> hostMarkers() {
+        var harnesses = OperatorGate.harnessesFor(fixture.environment());
+        var markers = new TreeMap<String, String>();
+        Stream.concat(harnesses.stream().flatMap(harness -> OperatorGate.signalsOf(harness.client(), harnesses).stream()),
+                            HostDetection.UNMAPPED_AGENT_SIGNALS.stream())
+                            .forEach(signal -> markers.put(signal.variable(),
+                                                Objects.requireNonNullElse(signal.requiredValue(), "1")));
+        markers.put(OperatorGate.CODEX_PREFIX + Generators.letterStrings(8, 12).next().toUpperCase(Locale.ROOT), "1");
+        return markers;
+    }
+
     /**
      * @param verbs the verb rows
      * @return one argument set per row, the whole argument vector as its single argument
@@ -261,11 +282,11 @@ class OperatorGateScopeTest {
     @MethodSource("actVerbs")
     @DisplayName("an act verb refuses under the marker of every host, names it, and sends nothing")
     void actVerbRefuses(String[] args) {
-        assertAll(String.join(" ", args), HOST_MARKERS.stream().map(marker -> () -> {
-            var result = runWith(marker, true, args);
+        assertAll(String.join(" ", args), hostMarkers().entrySet().stream().map(marker -> () -> {
+            var result = runWith(fixture, Map.of(marker.getKey(), marker.getValue()), true, "", args);
 
             assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), marker + ": " + result.err());
-            assertTrue(TestText.plain(result.err()).contains(marker + " is set"), result.err());
+            assertTrue(TestText.plain(result.err()).contains(marker.getKey() + " is set"), result.err());
             assertEquals(List.of(), server.requests(), marker + ": sent before it refused");
         }));
     }
@@ -286,7 +307,7 @@ class OperatorGateScopeTest {
     @DisplayName("without a runtime a refused act verb starts none and writes nothing")
     void refusedActVerbStartsNoRuntime(String[] args) throws Exception {
         try (var untouched = RuntimeFixture.create()) {
-            var result = runWith(untouched, AGENT, true, args);
+            var result = runWith(untouched, Map.of(AGENT, "1"), true, "", args);
 
             assertAll(String.join(" ", args),
                                 () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
@@ -297,7 +318,7 @@ class OperatorGateScopeTest {
     @Test
     @DisplayName("every verb of the command tree has a row in one of the two matrices")
     void everyVerbHasARow() {
-        var environment = markerEnvironment(fixture, "UNMARKED");
+        var environment = markerEnvironment("UNMARKED");
         var root = PmOperator.rootCommandLine(new OperatorContext(environment, fixture.base().getParent(), false,
                                                 ClientEnvironment.capture(environment)), new PrintWriter(new StringWriter()),
                             new PrintWriter(new StringWriter()));
@@ -334,7 +355,38 @@ class OperatorGateScopeTest {
         var result = runWith("UNMARKED", true, args);
 
         assertNotEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err());
+        // Many acts read before they ask or send, so any request is the counterpart of the refusal, which
+        // sends none, not even a read. That an accepted edit arrives is acceptEditSendsItsAcceptance's subject.
         assertFalse(server.requests().isEmpty(), String.join(" ", args) + " sent nothing: " + result.err());
+    }
+
+    static Stream<Arguments> acceptForms() {
+        return actVerbs().stream().filter(row -> "accept-edit".equals(((String[]) row.get()[0])[0]));
+    }
+
+    @ParameterizedTest
+    @MethodSource("acceptForms")
+    @DisplayName("a confirmed accept-edit without a marker sends its acceptance with the digest it showed")
+    void acceptEditSendsItsAcceptance(String[] args) throws IOException {
+        var stored = new StoreDigestComparison(Generators.letterStrings(5, 10).next() + ".json", 10,
+                            "a" + Generators.integers(1_000, 9_999).next(), 12,
+                            "b" + Generators.integers(1_000, 9_999).next(), null);
+        server.close();
+        server = fixture.start((request, response) -> response.json(200, "GET".equals(request.method())
+                            ? JsonTree.write(stored.toMap())
+                            : "{\"status\":\"accepted\",\"new_sha256\":\"" + stored.currentSha256() + "\"}"));
+
+        var result = runWith(fixture, Map.of(), true, "y\n", args);
+
+        var acceptance = server.requests().getLast();
+        assertAll(String.join(" ", args),
+                            () -> assertEquals(0, result.code(), result.err()),
+                            () -> assertEquals("POST", acceptance.method()),
+                            () -> assertEquals("/api/v1/projects/pm-mcp-clients/"
+                                                + ("enrolment".equals(args[1]) ? "enrolment" : "stores") + "/accept-edit",
+                                                acceptance.target()),
+                            () -> assertEquals(new AcceptEditRequest(stored.storePath(), stored.currentSha256()).toJson(),
+                                                acceptance.bodyText()));
     }
 
     @Test
@@ -561,12 +613,12 @@ class OperatorGateScopeTest {
     }
 
     private Map<String, String> markerEnvironment(String marker) {
-        return markerEnvironment(fixture, marker);
+        return markerEnvironment(fixture, Map.of(marker, "1"));
     }
 
-    private static Map<String, String> markerEnvironment(RuntimeFixture machine, String marker) {
+    private static Map<String, String> markerEnvironment(RuntimeFixture machine, Map<String, String> markers) {
         var environment = new HashMap<>(machine.environment());
-        environment.put(marker, "1");
+        environment.putAll(markers);
         environment.put("LANG", "en_US.UTF-8");
         environment.put("PATH", harnessDirectory(machine).toString());
         return environment;
@@ -581,15 +633,24 @@ class OperatorGateScopeTest {
     }
 
     private Result runWith(String marker, boolean interactive, String... args) {
-        return runWith(fixture, marker, interactive, args);
+        return runWith(fixture, Map.of(marker, "1"), interactive, "", args);
     }
 
-    private static Result runWith(RuntimeFixture machine, String marker, boolean interactive, String... args) {
-        var environment = markerEnvironment(machine, marker);
+    /**
+     * @param machine     the machine the client runs on
+     * @param markers     the marker variables of its environment
+     * @param interactive whether it runs in a terminal
+     * @param typed       what the operator types before the input ends
+     * @param args        the command line
+     */
+    private static Result runWith(RuntimeFixture machine, Map<String, String> markers, boolean interactive,
+                        String typed, String... args) {
+        var environment = markerEnvironment(machine, markers);
         var context = new OperatorContext(environment, machine.base().getParent(), interactive,
                             ClientEnvironment.capture(environment),
                             // A verb that asks finds the end of input, never the standard input of the test run.
-                            new OperatorContext.Seams(() -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),
+                            new OperatorContext.Seams(() -> new DumbTerminal(
+                                                new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8)),
                                                 new ByteArrayOutputStream()), _ -> {
                                                     // No browser opens on the machine that runs the test.
                                                 }, null));
