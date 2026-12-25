@@ -142,7 +142,7 @@ class ProjectsFullScreenTest {
         } else if ("/api/v1/reports".equals(path)) {
             response.json(200, "{\"unread_count\":0,\"items\":[]}");
         } else if ("/api/v1/events".equals(path)) {
-            activeStream.set(response.events(200));
+            activeStream.set(response.openEvents(200));
         } else {
             response.send(404, null, "{\"error\":\"not_found\"}");
         }
@@ -516,7 +516,8 @@ class ProjectsFullScreenTest {
                                 new PrintWriter(new StringWriter()), "projects");
             assertEquals(0, code);
             assertEquals(1, virtual.screen().alternation().entries());
-            assertTrue(virtual.alternateScreenActive() || virtual.screen().alternation().exits() == 1);
+            assertEquals(1, virtual.screen().alternation().exits());
+            assertFalse(virtual.alternateScreenActive());
         }
     }
 

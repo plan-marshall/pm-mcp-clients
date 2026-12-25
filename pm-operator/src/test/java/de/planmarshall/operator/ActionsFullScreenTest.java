@@ -72,7 +72,6 @@ class ActionsFullScreenTest {
             virtual.type("a");
             ControlFixture.await(() -> !ControlFixture.shows(virtual, "Pause\u2026"));
 
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -96,7 +95,7 @@ class ActionsFullScreenTest {
                                 control.requests().toString());
             assertTrue(control.bodies().stream().anyMatch(body -> body.contains("\"point\":\"task\"")),
                                 control.bodies().toString());
-            ControlFixture.delay(200L);
+            ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -117,7 +116,7 @@ class ActionsFullScreenTest {
             assertTrue(control.requests().stream().anyMatch(
                                                     request -> request.endsWith("/api/v1/plans/relay-metrics/actions/start")),
                                 control.requests().toString());
-            ControlFixture.delay(200L);
+            ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -143,7 +142,7 @@ class ActionsFullScreenTest {
                                 control.requests().toString());
             assertTrue(control.bodies().stream().anyMatch(body -> body.contains("\"act\":\"retry\"")),
                                 control.bodies().toString());
-            ControlFixture.delay(200L);
+            ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -164,7 +163,6 @@ class ActionsFullScreenTest {
             virtual.type("\u001b");
             ControlFixture.await(() -> !ControlFixture.shows(virtual, "Pause\u2026"));
             assertFalse(ControlFixture.shows(virtual, "Pause\u2026"));
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -187,7 +185,6 @@ class ActionsFullScreenTest {
             var screen = virtual.screen().lines();
             assertTrue(screen.stream().anyMatch(line -> line.contains("Chat")), screen.toString());
             assertFalse(screen.stream().anyMatch(line -> line.contains("Pause\u2026")), screen.toString());
-            ControlFixture.delay(200L);
             virtual.type("\u001b");
             ControlFixture.await(() -> !ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
             virtual.type("q");
@@ -210,7 +207,6 @@ class ActionsFullScreenTest {
             var screen = virtual.screen().lines();
             assertTrue(screen.stream().anyMatch(line -> line.startsWith("      n  Next plan:")),
                                 screen.toString());
-            ControlFixture.delay(200L);
             virtual.type("\u001b");
             ControlFixture.await(() -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
             virtual.type("q");
@@ -229,12 +225,15 @@ class ActionsFullScreenTest {
             virtual.type("a");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "Start"));
             // The paused plan offers no pause; the menu has no entry for it, so the key is inert.
+            // The arrow typed after it is seen to act, so the view has read the letter before.
+            var marked = virtual.invertedRows();
             virtual.type("p");
-            ControlFixture.delay(250L);
+            virtual.type(KeyMap.key(virtual.terminal(), InfoCmp.Capability.key_down));
+            ControlFixture.await(() -> !marked.equals(virtual.invertedRows()));
             assertTrue(ControlFixture.shows(virtual, "Start"));
+            assertEquals("", out.toString(), "no dialogue was opened");
             assertFalse(control.requests().stream().anyMatch(
                                 request -> request.endsWith("/api/v1/plans/relay-metrics/actions/pause")));
-            ControlFixture.delay(150L);
             virtual.type("\u001b");
             ControlFixture.await(() -> !ControlFixture.shows(virtual, "Start"));
             virtual.type("q");
@@ -253,10 +252,7 @@ class ActionsFullScreenTest {
             select(virtual, "Relay Metrics");
             virtual.type("a");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "Start"));
-            var down = KeyMap.key(virtual.terminal(),
-                                InfoCmp.Capability.key_down);
-            virtual.type(down != null && !down.isEmpty() ? down : "\u001b[B");
-            ControlFixture.delay(150L);
+            virtual.type(KeyMap.key(virtual.terminal(), InfoCmp.Capability.key_down));
             virtual.type("\r");
             ControlFixture.await(() -> out.toString().contains("Abandon relay-metrics?"));
             assertFalse(control.requests().stream().anyMatch(
@@ -265,7 +261,7 @@ class ActionsFullScreenTest {
             // The dialogue asked its reason; an empty one is refused and nothing is sent.
             virtual.type("\r");
             ControlFixture.await(() -> out.toString().contains("The reason is required."));
-            ControlFixture.delay(150L);
+            ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -286,7 +282,6 @@ class ActionsFullScreenTest {
                                 request -> request.contains("/landings/remediation.ci-failure/actions/retry")));
             assertTrue(control.requests().stream().anyMatch(
                                 request -> request.contains("/landings/remediation.ci-failure/actions/retry")));
-            ControlFixture.delay(150L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -307,7 +302,7 @@ class ActionsFullScreenTest {
             virtual.type("\r");
             ControlFixture.await(() -> out.toString().contains("Left the chat; it stays with fix-relay."));
             assertTrue(out.toString().contains("Left the chat; it stays with fix-relay."), out.toString());
-            ControlFixture.delay(150L);
+            ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
         }

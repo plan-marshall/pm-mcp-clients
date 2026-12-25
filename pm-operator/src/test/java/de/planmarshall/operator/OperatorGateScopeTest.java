@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The operator gate on act paths (PM-SEC-3, CLI-CC-S-02): with a coding-agent marker set, the
@@ -52,7 +53,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  *
  * <p>Every row of the two matrices is one verb of the client. A read-only row runs in a
  * non-interactive context, so no verb can open a dialogue; an act row runs in an interactive one,
- * so the agent marker alone decides. Both carry {@code CLAUDECODE=1}. "Runs" means the gate did not
+ * so the agent marker alone decides; the rows take the markers of all hosts in turn, and the
+ * runtime receives no request of them. A read-only row carries {@code CLAUDECODE=1}. "Runs" means the gate did not
  * refuse the read: the runtime behind it is a fake that answers {@code {}}, so a verb that needs a
  * field it does not get may still fail for that reason.
  */
@@ -61,6 +63,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 class OperatorGateScopeTest {
 
     private static final String AGENT = "CLAUDECODE";
+
+    /** The marker of every host the gate refuses, and the one that names no host. */
+    private static final List<String> HOST_MARKERS = List.of(
+                        "CLAUDE_CODE_SESSION_ID", AGENT, "CLAUDE_CODE", "CLAUDE_PROJECT_ROOT",
+                        "ANTIGRAVITY_AGENT", "GEMINI_CLI",
+                        "OPENCODE", "OPENCODE_PID", "OPENCODE_CLIENT",
+                        "CODEX_SANDBOX", "CODEX_CI", "CODEX_THREAD_ID", "CODEX_ENV",
+                        "AI_AGENT");
 
     private RuntimeFixture fixture;
     private FakeRuntimeServer server;
@@ -207,14 +217,59 @@ class OperatorGateScopeTest {
                             String.join(" ", args) + " was refused: " + result.err());
     }
 
+    /**
+     * The act verbs, each under the next marker in turn: a verb that knows one marker only fails, and
+     * the rows use every marker several times. That the gate knows each of them is
+     * {@link OperatorGateTest}'s claim.
+     *
+     * @return one argument set per act verb: the marker and the argument vector
+     */
+    static List<Arguments> actVerbsUnderMarkers() {
+        var rows = new ArrayList<Arguments>();
+        for (var verb : actVerbs()) {
+            rows.add(Arguments.of(HOST_MARKERS.get(rows.size() % HOST_MARKERS.size()), verb.get()[0]));
+        }
+        return rows;
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @MethodSource("actVerbsUnderMarkers")
+    @DisplayName("an act verb refuses under a host's marker, names it, and sends nothing")
+    void actVerbRefuses(String marker, String[] args) {
+        var result = runWith(marker, true, args);
+
+        assertAll(String.join(" ", args),
+                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
+                            () -> assertTrue(TestText.plain(result.err()).contains(marker + " is set"), result.err()),
+                            () -> assertEquals(List.of(), server.requests(), "sent before it refused"));
+    }
+
     @ParameterizedTest
     @MethodSource("actVerbs")
-    @DisplayName("an act verb refuses with exit code 4 and the refusal text")
-    void actVerbRefuses(String[] args) {
-        var result = run(true, args);
+    @DisplayName("an act verb refuses without a terminal and sends nothing")
+    void actVerbRefusesWithoutTerminal(String[] args) {
+        var result = runWith("UNMARKED", false, args);
 
-        assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), String.join(" ", args));
-        assertFalse(result.err().isBlank(), String.join(" ", args) + " wrote no refusal");
+        assertAll(String.join(" ", args),
+                            () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
+                            () -> assertEquals(List.of(), server.requests(), "sent before it refused"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"web disable", "reports read --all", "project favourite my-service",
+                        "config unset language.ui", "runtime restart"})
+    @DisplayName("the same verb with a terminal and without a marker sends its request (matched control)")
+    void actVerbSendsWhereTheGatePermits(String verb) {
+        var result = runWith("UNMARKED", true, verb.split(" "));
+
+        assertNotEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err());
+        assertFalse(server.requests().isEmpty(), verb + " sent nothing: " + result.err());
+    }
+
+    @Test
+    @DisplayName("the act rows use the marker of every host")
+    void actRowsUseEveryMarker() {
+        assertTrue(actVerbs().size() >= HOST_MARKERS.size(), "a marker is left without a verb");
     }
 
     @Test
@@ -282,6 +337,8 @@ class OperatorGateScopeTest {
             assertEquals(0, result.code(), String.join(" ", args) + ": " + result.err());
             assertFalse(result.out().isBlank(), String.join(" ", args) + " printed nothing");
         }
+        // The count the act rows compare is one that counts: these verbs did send their reads.
+        assertFalse(server.requests().isEmpty(), "the fake runtime recorded no read");
     }
 
     @Test
@@ -435,14 +492,22 @@ class OperatorGateScopeTest {
     }
 
     private Map<String, String> markerEnvironment() {
+        return markerEnvironment(AGENT);
+    }
+
+    private Map<String, String> markerEnvironment(String marker) {
         var environment = new HashMap<>(fixture.environment());
-        environment.put(AGENT, "1");
+        environment.put(marker, "1");
         environment.put("LANG", "en_US.UTF-8");
         return environment;
     }
 
     private Result run(boolean interactive, String... args) {
-        var environment = markerEnvironment();
+        return runWith(AGENT, interactive, args);
+    }
+
+    private Result runWith(String marker, boolean interactive, String... args) {
+        var environment = markerEnvironment(marker);
         var context = new OperatorContext(environment, fixture.base().getParent(), interactive,
                             ClientEnvironment.capture(environment));
         var out = new StringWriter();

@@ -24,6 +24,8 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.message.MessageCatalogue;
 
 import org.junit.jupiter.api.DisplayName;
@@ -31,9 +33,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("OperatorGate")
+@EnableGeneratorController
 class OperatorGateTest {
 
     private final Path home = Path.of("/tmp/test-home");
@@ -139,19 +143,37 @@ class OperatorGateTest {
                                 + " Terminal aus.", ex.getMessage());
         }
 
+        @ParameterizedTest(name = "{1} marks {0}")
+        @CsvSource({"antigravity,ANTIGRAVITY_AGENT", "opencode,OPENCODE", "claude,CLAUDE_CODE", "codex,CODEX_CI"})
+        @DisplayName("attributes the marker of a single host to its harness")
+        void detectsTheHarnessOfASingleHost(String harness, String varName) {
+            assertEquals(harness, OperatorGate.detectHarness(Map.of(varName, "1")).orElseThrow());
+        }
+
         @Test
-        @DisplayName("applies fixed normative precedence: antigravity -> opencode -> claude -> codex")
-        void appliesPrecedence() {
+        @DisplayName("an environment without a marker names no harness")
+        void detectsNoHarness() {
+            assertFalse(OperatorGate.detectHarness(Map.of(
+                                Generators.letterStrings(6, 12).next(), "1")).isPresent());
+        }
+
+        /**
+         * Which of two nested hosts is named is no contract: the nearest one is the right answer,
+         * and the environment alone cannot tell it (PM-WATCH-CLIENT-4).
+         */
+        @Test
+        @DisplayName("refuses nested hosts and names one of the markers that are set")
+        void refusesNestedHosts() {
+            var env = Map.of("ANTIGRAVITY_AGENT", "1", "OPENCODE", "1", "CLAUDE_CODE", "1", "CODEX_CI", "1");
+            var gate = new OperatorGate(new OperatorContext(env, home, true));
+
+            var ex = assertThrows(OperatorSecurityException.class, gate::verify);
+
             assertAll(
-                                () -> assertEquals("antigravity", OperatorGate.detectHarness(Map.of(
-                                                    "ANTIGRAVITY_AGENT", "1", "OPENCODE", "1", "CLAUDE_CODE", "1")).orElseThrow()),
-                                () -> assertEquals("opencode", OperatorGate.detectHarness(Map.of(
-                                                    "OPENCODE", "1", "CLAUDE_CODE", "1")).orElseThrow()),
-                                () -> assertEquals("claude", OperatorGate.detectHarness(Map.of(
-                                                    "CLAUDE_CODE", "1", "CODEX_CI", "1")).orElseThrow()),
-                                () -> assertEquals("codex", OperatorGate.detectHarness(Map.of(
-                                                    "CODEX_CI", "1")).orElseThrow()),
-                                () -> assertFalse(OperatorGate.detectHarness(Map.of("SAFE_VAR", "1")).isPresent())
+                                () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, ex.exitCode()),
+                                () -> assertTrue(env.keySet().stream()
+                                                    .anyMatch(marker -> agentRefusal("en", marker).equals(ex.getMessage())),
+                                                    ex.getMessage())
             );
         }
     }

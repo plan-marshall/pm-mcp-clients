@@ -265,7 +265,7 @@ final class ControlFixture implements AutoCloseable {
         } else if ("/api/v1/reports".equals(path)) {
             response.json(200, "{\"unread_count\":0,\"items\":[]}");
         } else if ("/api/v1/events".equals(path)) {
-            activeStream.set(response.events(200));
+            activeStream.set(response.openEvents(200));
         } else {
             response.send(404, null, "{\"error\":\"not_found\"}");
         }

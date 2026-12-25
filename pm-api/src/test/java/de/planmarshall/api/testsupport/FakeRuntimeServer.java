@@ -29,14 +29,20 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * An in-test fake of the runtime's socket listener: a JDK {@link ServerSocketChannel} on a
  * {@link UnixDomainSocketAddress} that speaks enough HTTP/1.1 (one request per connection,
  * {@code Content-Length} bodies) and Server-Sent Events (chunked, flushed per event) for the client
  * tests. Every request is recorded with its arrival time.
+ *
+ * <p>A handler runs on a thread of its own, where a failed assertion ends nothing but that thread.
+ * The server keeps the first failure of a handler, and {@link #close()} throws it, so that it fails
+ * the test. An {@link IOException} is no failure: a client may leave while it is answered.
  */
 public final class FakeRuntimeServer implements AutoCloseable {
 
@@ -47,6 +53,7 @@ public final class FakeRuntimeServer implements AutoCloseable {
          * @param request  the request
          * @param response the response to write
          * @throws IOException on a write failure
+         * @throws AssertionError if the request is not the one the test expects; {@link #close()} reports it
          */
         void handle(Request request, Response response) throws IOException;
     }
@@ -81,6 +88,7 @@ public final class FakeRuntimeServer implements AutoCloseable {
     public static final class Response {
         private final OutputStream out;
         private boolean committed;
+        private boolean heldOpen;
 
         Response(OutputStream out) {
             this.out = out;
@@ -153,6 +161,20 @@ public final class FakeRuntimeServer implements AutoCloseable {
         }
 
         /**
+         * Starts a {@code text/event-stream} response that stays open after its handler returned, as
+         * the runtime's does, until the server closes: the test sends the events. The stream of
+         * {@link #events(int)} ends with its handler.
+         *
+         * @param status the status
+         * @return the stream
+         * @throws IOException on a write failure
+         */
+        public EventStream openEvents(int status) throws IOException {
+            heldOpen = true;
+            return events(status);
+        }
+
+        /**
          * Writes raw bytes, for malformed responses.
          *
          * @param raw the bytes
@@ -218,6 +240,8 @@ public final class FakeRuntimeServer implements AutoCloseable {
     private final Handler handler;
     private final List<Request> requests = new CopyOnWriteArrayList<>();
     private final BlockingQueue<Request> arrivals = new LinkedBlockingQueue<>();
+    private final CountDownLatch closed = new CountDownLatch(1);
+    private final AtomicReference<AssertionError> handlerFailure = new AtomicReference<>();
     private final Thread acceptor;
 
     private FakeRuntimeServer(Path socket, Handler handler) throws IOException {
@@ -281,8 +305,19 @@ public final class FakeRuntimeServer implements AutoCloseable {
             if (!response.committed) {
                 response.send(500, null, "");
             }
+            if (response.heldOpen) {
+                closed.await();
+            }
         } catch (IOException _) {
             // the client closed the connection
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        } catch (AssertionError failed) {
+            handlerFailure.compareAndSet(null, failed);
+        }
+        // cui-rewrite:disable InvalidExceptionUsageRecipe
+        catch (RuntimeException failed) {
+            handlerFailure.compareAndSet(null, new AssertionError("a request handler failed: " + failed, failed));
         }
     }
 
@@ -316,10 +351,21 @@ public final class FakeRuntimeServer implements AutoCloseable {
         return text.endsWith("\r") ? text.substring(0, text.length() - 1) : text;
     }
 
+    /**
+     * Stops the server and reports the first failure of a handler, once.
+     *
+     * @throws IOException    on a close failure
+     * @throws AssertionError if a handler failed since the server started
+     */
     @Override
     public void close() throws IOException {
         server.close();
+        closed.countDown();
         acceptor.interrupt();
         Files.deleteIfExists(socket);
+        var failed = handlerFailure.getAndSet(null);
+        if (failed != null) {
+            throw failed;
+        }
     }
 }

@@ -73,7 +73,6 @@ class EpicViewFullScreenTest {
 
             virtual.type("\u001b");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "by epic"));
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -94,7 +93,6 @@ class EpicViewFullScreenTest {
             virtual.type("\u001b");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "phase execute"));
             assertTrue(ControlFixture.shows(virtual, "p project"));
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -124,7 +122,6 @@ class EpicViewFullScreenTest {
             virtual.type("\u001b");
             ControlFixture.await(() -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
 
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -146,7 +143,7 @@ class EpicViewFullScreenTest {
                                 control.requests().toString());
             assertTrue(control.bodies().stream().anyMatch(body -> body.contains("\"enabled\":false")),
                                 control.bodies().toString());
-            ControlFixture.delay(200L);
+            ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -165,7 +162,6 @@ class EpicViewFullScreenTest {
             virtual.type("\u001b");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "WS-1  Reconnect"));
             assertTrue(ControlFixture.shows(virtual, "WS-1  Reconnect"));
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -188,7 +184,6 @@ class EpicViewFullScreenTest {
                                 && ControlFixture.shows(virtual, "Surface       pm-relay/src/metrics"));
             assertTrue(ControlFixture.shows(virtual, "Objective     measure the reconnect"));
             assertTrue(ControlFixture.shows(virtual, "Surface       pm-relay/src/metrics"));
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -203,7 +198,6 @@ class EpicViewFullScreenTest {
             assertFalse(ControlFixture.shows(virtual, "relay-reconnect-backoff  #211"));
             virtual.type("*");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "relay-reconnect-backoff  #211"));
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -232,9 +226,8 @@ class EpicViewFullScreenTest {
             var screen = String.join("\n", virtual.screen().lines());
             assertTrue(screen.contains("Chat"), screen);
             assertFalse(screen.contains("Next plan:"), screen);
-            ControlFixture.delay(200L);
             virtual.type("\u001b");
-            ControlFixture.delay(150L);
+            ControlFixture.await(() -> !ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -250,7 +243,6 @@ class EpicViewFullScreenTest {
             var thread = openEpic(context, virtual, out);
             for (int step = 0; step < 3; step++) {
                 virtual.type("j");
-                ControlFixture.delay(40L);
             }
             ControlFixture.await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("relay-cursor-order")));
@@ -258,7 +250,7 @@ class EpicViewFullScreenTest {
             ControlFixture.await(() -> out.toString().contains("holds: an integrity hold"));
             assertTrue(out.toString().contains("references.json"), out.toString());
             virtual.type("\r");
-            ControlFixture.delay(300L);
+            ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -288,7 +280,6 @@ class EpicViewFullScreenTest {
             virtual.type("\u001b");
             ControlFixture.await(() -> ControlFixture.shows(virtual, "by epic"));
             assertEquals(1, virtual.alternation().entries());
-            ControlFixture.delay(150L);
             virtual.type("q");
             ControlFixture.join(thread);
         }

@@ -26,9 +26,12 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
@@ -58,6 +61,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.core.JsonFactory;
 
@@ -147,6 +152,50 @@ class PmOperatorProcessIT {
             assertEquals("runtime   not running\n", new String(process.stdout(), StandardCharsets.UTF_8));
             assertTrue(Files.notExists(fixture.base()), "status created nothing below PM_MCP_BASE");
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"status", "system", "drain", "client status", "runtime stop", "runtime stop --withdraw"})
+    @DisplayName("without a runtime a runtime-free verb leaves the machine's tree as it was (PM-WATCH-RUN-5)")
+    void runtimeFreeVerbLeavesTheTree(String verb) throws Exception {
+        var record = fixture.paths().runtimeRecord();
+        Files.createDirectories(record.getParent());
+        Files.writeString(record, "{\"pid\":" + (Integer.MAX_VALUE - 1) + "}");
+        var before = tree();
+
+        try (var process = operator(environment(), verb.split(" "))) {
+            process.awaitExit(WAIT);
+
+            assertEquals(before, tree(), "stderr: " + process.stderr());
+        }
+    }
+
+    @Test
+    @DisplayName("the tree the runtime-free verbs are compared by shows a new file, new contents and a new mode")
+    void treeShowsEveryChange() throws Exception {
+        var file = fixture.base().resolve(Generators.letterStrings(4, 8).next());
+        Files.createDirectories(fixture.base());
+        var empty = tree();
+        Files.writeString(file, "a");
+        var created = tree();
+        Files.writeString(file, "b");
+        var changed = tree();
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--------"));
+
+        assertEquals(4, Set.of(empty, created, changed, tree()).size());
+    }
+
+    /** @return every path below the machine base with its mode and, for a file, its contents */
+    private Map<String, String> tree() throws IOException {
+        var entries = new TreeMap<String, String>();
+        try (var paths = Files.walk(fixture.base())) {
+            for (var path : paths.toList()) {
+                var contents = Files.isRegularFile(path) ? HexFormat.of().formatHex(Files.readAllBytes(path)) : "";
+                entries.put(fixture.base().relativize(path).toString(),
+                                    PosixFilePermissions.toString(Files.getPosixFilePermissions(path)) + " " + contents);
+            }
+        }
+        return entries;
     }
 
     @Test

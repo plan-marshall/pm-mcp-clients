@@ -37,6 +37,10 @@ public final class TranscriptNormalizer {
     private static final Pattern ISO_INSTANT = Pattern.compile(
                         "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})?");
     private static final Pattern CLOCK_TIME = Pattern.compile("(?<!\\d)\\d{2}:\\d{2}(?!\\d)");
+    /** The day a moment that is not of today is shown with: {@code Mon 09:00}, {@code 12 Oct, 09:00}. */
+    private static final Pattern DAY_OF_TIME = Pattern.compile(
+                        "(?<![\\p{L}\\d])(?:today|yesterday|heute|gestern|Mon|Tue|Wed|Thu|Fri|Sat|Sun|Mo|Di|Mi|Do|Fr|Sa|So"
+                                            + "|\\d{1,2}\\.? \\p{Lu}\\p{L}{2,3}\\.?,) <time>");
     private static final Pattern PROCESS_ID = Pattern.compile("\\bpid\\s+\\d+");
     private static final Pattern DURATION = Pattern.compile(
                         "\\b\\d+ (?:s|min|h|d|T|day|days|week|weeks)(?: \\d+ (?:h|min))?\\b");
@@ -49,6 +53,18 @@ public final class TranscriptNormalizer {
     private static final Pattern TRAILING_SPACE = Pattern.compile("(?m)[ \t]+$");
 
     private final Map<String, String> literals = new LinkedHashMap<>();
+    private boolean timesKept;
+
+    /**
+     * Leaves every instant, clock time, duration and age as rendered. A dialogue that runs with a
+     * fixed clock renders the same ones in every run, so its transcript pins them.
+     *
+     * @return this normalizer
+     */
+    public TranscriptNormalizer keepingTimes() {
+        timesKept = true;
+        return this;
+    }
 
     /**
      * @param literal     a literal that changes between runs, such as a machine root
@@ -83,15 +99,21 @@ public final class TranscriptNormalizer {
         for (var entry : literals.entrySet()) {
             text = text.replace(entry.getKey(), entry.getValue());
         }
-        text = normalizePrintedNeedsRows(text);
-        text = ISO_INSTANT.matcher(text).replaceAll("<timestamp>");
         text = PROCESS_ID.matcher(text).replaceAll("pid <pid>");
+        if (!timesKept) {
+            text = withoutTimes(text);
+        }
+        return TRAILING_SPACE.matcher(text).replaceAll("");
+    }
+
+    private static String withoutTimes(String buffer) {
+        var text = normalizePrintedNeedsRows(buffer);
+        text = ISO_INSTANT.matcher(text).replaceAll("<timestamp>");
         text = AGO.matcher(text).replaceAll("<ago>");
         text = DURATION.matcher(text).replaceAll("<duration>");
         text = CLOCK_TIME.matcher(text).replaceAll("<time>");
-        text = ABSOLUTE_LAST_USED.matcher(text).replaceAll("<ago>");
-        text = TRAILING_SPACE.matcher(text).replaceAll("");
-        return text;
+        text = DAY_OF_TIME.matcher(text).replaceAll("<time>");
+        return ABSOLUTE_LAST_USED.matcher(text).replaceAll("<ago>");
     }
 
     /**

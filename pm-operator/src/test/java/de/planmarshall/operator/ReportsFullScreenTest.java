@@ -251,7 +251,7 @@ class ReportsFullScreenTest {
         } else if (path.startsWith("/api/v1/epics/")) {
             response.send(404, null, "{\"error\":\"not_found\"}");
         } else if ("/api/v1/events".equals(path)) {
-            var stream = response.events(200);
+            var stream = response.openEvents(200);
             activeStream.set(stream);
             streamEvents(stream);
         } else {

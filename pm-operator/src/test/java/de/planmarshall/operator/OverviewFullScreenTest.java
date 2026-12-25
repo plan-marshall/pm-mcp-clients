@@ -31,6 +31,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
@@ -48,6 +50,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("OverviewFullScreenTest (VirtualScreenTerminal)")
 @EnabledOnOs({OS.MAC, OS.LINUX})
+@EnableGeneratorController
 class OverviewFullScreenTest {
 
     private static final String STATUS_JSON = """
@@ -259,8 +262,11 @@ class OverviewFullScreenTest {
                         """;
 
     private RuntimeFixture fixture;
+    private FakeRuntimeServer server;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private final AtomicReference<FakeRuntimeServer.EventStream> activeStream = new AtomicReference<>();
+    /** What the runtime serves for the project; a test changes it before it sends an event. */
+    private final AtomicReference<String> clientsDetail = new AtomicReference<>(DETAIL_CLIENTS_JSON);
 
     @BeforeEach
     void setUp() throws IOException {
@@ -284,14 +290,14 @@ class OverviewFullScreenTest {
     }
 
     private void setupServer() throws IOException {
-        fixture.start((request, response) -> {
+        server = fixture.start((request, response) -> {
             var path = request.target();
             if ("/api/v1/status".equals(path) || path.startsWith("/api/v1/status?")) {
                 response.json(200, STATUS_JSON);
             } else if ("/api/v1/projects".equals(path)) {
                 response.json(200, PROJECTS_JSON);
             } else if ("/api/v1/projects/pm-mcp-clients".equals(path)) {
-                response.json(200, DETAIL_CLIENTS_JSON);
+                response.json(200, clientsDetail.get());
             } else if ("/api/v1/projects/pm-mcp-core".equals(path)) {
                 response.json(200, DETAIL_CORE_JSON);
             } else if ("/api/v1/projects/plan-marshall".equals(path)) {
@@ -307,7 +313,7 @@ class OverviewFullScreenTest {
             } else if ("/api/v1/reports".equals(path)) {
                 response.json(200, "{\"unread_count\":3,\"items\":[]}");
             } else if ("/api/v1/events".equals(path)) {
-                var stream = response.events(200);
+                var stream = response.openEvents(200);
                 activeStream.set(stream);
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
@@ -328,8 +334,16 @@ class OverviewFullScreenTest {
         );
     }
 
-    private static void delay(long millis) {
-        LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(millis));
+    /** @return how often the runtime was asked for a target that begins with the prefix */
+    private long reads(String prefix) {
+        return server.requests().stream().filter(request -> request.target().startsWith(prefix)).count();
+    }
+
+    /** Types {@code r} and waits until the runtime was asked for the target again. */
+    private void reload(VirtualScreenTerminal virtual, String prefix) throws InterruptedException {
+        var before = reads(prefix);
+        virtual.type("r");
+        await(() -> reads(prefix) > before);
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {
@@ -340,7 +354,7 @@ class OverviewFullScreenTest {
             if (System.nanoTime() > deadline) {
                 fail("the view did not reach the expected state in time");
             }
-            delay(20L);
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20L));
             if (Thread.interrupted()) {
                 throw new InterruptedException();
             }
@@ -605,15 +619,15 @@ class OverviewFullScreenTest {
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("\u203a") && l.contains("Overview resource")));
 
             // Before ?: PR URL not in screen lines
-            assertFalse(virtual.screen().lines().stream().anyMatch(l -> l.contains("https://")));
+            assertFalse(virtual.screen().lines().stream().anyMatch(l -> l.contains("Esc close")));
 
             // Type ? to show help/details
             virtual.type("?");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("https://")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Esc close")));
 
             // Type ? to hide help
             virtual.type("?");
-            await(() -> virtual.screen().lines().stream().noneMatch(l -> l.contains("https://")));
+            await(() -> virtual.screen().lines().stream().noneMatch(l -> l.contains("Esc close")));
 
             // Type q to exit
             virtual.type("q");
@@ -675,20 +689,20 @@ class OverviewFullScreenTest {
             virtual.type("j");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("\u203a") && l.contains("Overview resource")));
 
-            // Trigger SSE event
+            // The plan the runtime serves only now, above the selected one, proves that the events were
+            // applied, and moves the selected row, so a selection kept by its place would leave it.
+            var added = "Plan " + Generators.letterStrings(8, 16).next();
+            clientsDetail.set(DETAIL_CLIENTS_JSON.replaceFirst("\"plans\": \\[", "\"plans\": [{\"plan_id\":\"pln-added\","
+                                + "\"title\":\"" + added + "\",\"current_phase\":\"refine\","
+                                + "\"phase_state\":\"waiting_for_you\",\"needs_operator_kind\":\"decision\","
+                                + "\"needs_operator_count\":1},"));
             await(() -> activeStream.get() != null);
             var stream = activeStream.get();
-            if (stream != null) {
-                try {
-                    stream.send("decision", "{\"project_id\":\"pm-mcp-clients\",\"type\":\"decision\",\"message\":\"waiver needed\"}");
-                    stream.send("report", "{\"project_id\":\"pm-mcp-clients\",\"type\":\"report\",\"count\":3}");
-                    stream.send("hold.requested", "{\"project_id\":\"pm-mcp-clients\",\"type\":\"hold.requested\"}");
-                    stream.send("phase.changed", "{\"project_id\":\"pm-mcp-clients\",\"plan_id\":\"pln-console-history\",\"phase\":\"execute\"}");
-                } catch (IOException _) {
-                    // ignore if closed
-                }
-            }
-            delay(100L);
+            stream.send("decision", "{\"project_id\":\"pm-mcp-clients\",\"type\":\"decision\",\"message\":\"waiver needed\"}");
+            stream.send("report", "{\"project_id\":\"pm-mcp-clients\",\"type\":\"report\",\"count\":3}");
+            stream.send("hold.requested", "{\"project_id\":\"pm-mcp-clients\",\"type\":\"hold.requested\"}");
+            stream.send("phase.changed", "{\"project_id\":\"pm-mcp-clients\",\"plan_id\":\"pln-console-history\",\"phase\":\"execute\"}");
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains(added)));
 
             // Selection remains on Overview resource
             assertTrue(virtual.screen().lines().stream().anyMatch(l -> l.contains("\u203a") && l.contains("Overview resource")));
@@ -815,7 +829,7 @@ class OverviewFullScreenTest {
     }
 
     @Test
-    @DisplayName("help toggle, plan drill down, and Ctrl-L refresh work across views")
+    @DisplayName("help toggle, plan drill down, and r, which reads the level again, work across views")
     void shouldToggleHelpDrillDownAndRefresh() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var context = createContext(virtual);
@@ -838,11 +852,11 @@ class OverviewFullScreenTest {
 
             // Toggle help with '?'
             virtual.type("?");
-            delay(50L);
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Esc close")));
 
             // Hide help with '?'
             virtual.type("?");
-            delay(50L);
+            await(() -> virtual.screen().lines().stream().noneMatch(l -> l.contains("Esc close")));
 
             // Drill down into first plan with Enter: the plan view of the served process, with the
             // node that waits for the operator
@@ -858,25 +872,25 @@ class OverviewFullScreenTest {
             virtual.type("E");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Ended work") || l.contains("ended")));
 
-            // Trigger refresh in ended view with Ctrl-L
-            virtual.type("\u000c");
-            delay(50L);
+            // Read the ended view again with 'r'
+            reload(virtual, "/api/v1/projects/pm-mcp-clients/ended");
 
             // Return to project view
             virtual.type("\u001b");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("by plan")));
 
-            // Trigger refresh in project view with Ctrl-L
-            virtual.type("\u000c");
-            delay(50L);
+            // Read the project view again with 'r': it shows what the runtime serves now
+            var renamed = "Plan " + Generators.letterStrings(8, 16).next();
+            clientsDetail.set(DETAIL_CLIENTS_JSON.replace("Message catalogue", renamed));
+            virtual.type("r");
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains(renamed)));
 
             // Return to the overview root
             virtual.type("\u001b");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
 
-            // Trigger refresh in the overview with Ctrl-L
-            virtual.type("\u000c");
-            delay(50L);
+            // Read the overview again with 'r'
+            reload(virtual, "/api/v1/projects");
 
             virtual.type("q");
             join(thread);
@@ -912,7 +926,6 @@ class OverviewFullScreenTest {
             virtual.type("\u001b");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you"))
                                 && virtual.screen().lines().stream().noneMatch(l -> l.contains("Relay drops events on reconnect")));
-            delay(100L);
 
             virtual.type("q");
             join(thread);
@@ -978,7 +991,6 @@ class OverviewFullScreenTest {
 
             virtual.type("\u001b");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("What needs you")));
-            delay(100L);
 
             virtual.type("q");
             join(thread);

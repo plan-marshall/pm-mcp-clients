@@ -95,12 +95,13 @@ class StartDialogueTest {
     @Test
     @DisplayName("plan add asks for the source, continues, and starts")
     void planAddInteractively() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES,
-                            "d\nAdd a Codeberg provider\n\n\n\n",
+        var description = Generators.letterStrings(12, 24).next();
+        var outcome = runWithCode(StandardScenarios.START_SOURCES,
+                            "d\n" + description + "\n\n\n\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains("Add a Codeberg provider"), rendered),
-                            () -> assertTrue(rendered.contains("has started"), rendered));
+                            () -> assertTrue(outcome.sent(description), outcome.requests().toString()),
+                            () -> assertTrue(outcome.rendered().contains("has started"), outcome.rendered()));
     }
 
     @Test
@@ -443,12 +444,14 @@ class StartDialogueTest {
     @Test
     @DisplayName("the list asks copy or move, removes one source, and starts")
     void documentsModeAndRemove() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES,
-                            "f\ndoc.md\n\n2\nx\n1\nd\nA change\n\n\n\n",
+        var description = Generators.letterStrings(12, 24).next();
+        var outcome = runWithCode(StandardScenarios.START_SOURCES,
+                            "f\ndoc.md\n\n2\nx\n1\nd\n" + description + "\n\n\n\n",
                             "plan", "add", "--project", PROJECT);
+        var rendered = outcome.rendered();
         assertAll(
                             () -> assertTrue(rendered.contains("moved"), rendered),
-                            () -> assertTrue(rendered.contains("A change"), rendered),
+                            () -> assertTrue(outcome.sent(description), outcome.requests().toString()),
                             () -> assertTrue(rendered.contains("has started"), rendered));
     }
 
@@ -958,6 +961,11 @@ class StartDialogueTest {
                                 .map(MockHttpRequest::bodyText)
                                 .findFirst()
                                 .orElseThrow(() -> new AssertionError("nothing was posted to " + path));
+        }
+
+        /** @return whether a request carried the text, which the terminal's echo of it does not show */
+        boolean sent(String text) {
+            return requests.stream().anyMatch(request -> request.bodyText().contains(text));
         }
 
         /** @return whether anything was posted to the path */
