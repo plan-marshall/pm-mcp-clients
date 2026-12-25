@@ -56,6 +56,9 @@ final class OperatorActs {
 
     private static final Set<String> WEB_READ_ACTIONS = Set.of(LIST);
 
+    /** The runtime subcommands that are acts whatever their options; {@code start} needs no operator. */
+    private static final Set<String> RUNTIME_ACTS = Set.of("stop", "restart", "install", "uninstall");
+
     private static final Set<String> CONFIG_READ_SUBCOMMANDS = Set.of("show", "check");
 
     /**
@@ -124,6 +127,8 @@ final class OperatorActs {
             case "credentials" -> !rest.isEmpty() && !"status".equals(rest.get(0));
             case "roles" -> !rest.isEmpty() && "qualify".equals(rest.get(0));
             case "runtime" -> runtimeAct(rest);
+            case "sweep" -> rest.contains("--apply");
+            case "lesson" -> !rest.isEmpty() && "release".equals(rest.get(0));
             case "reports" -> !rest.isEmpty() && !rest.get(0).startsWith("-");
             case "project" -> subcommandAct(ProjectCommand.class, PROJECT_READ_SUBCOMMANDS, rest);
             case "client" -> subcommandAct(ClientCommand.class, CLIENT_READ_SUBCOMMANDS, rest);
@@ -179,7 +184,7 @@ final class OperatorActs {
         if ("upgrade".equals(subcommand)) {
             return !hasAny(rest, "--check", "--notes");
         }
-        return "stop".equals(subcommand) || "restart".equals(subcommand);
+        return RUNTIME_ACTS.contains(subcommand);
     }
 
     private static boolean hasAny(List<String> args, String... flags) {

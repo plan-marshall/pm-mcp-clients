@@ -24,11 +24,15 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -46,6 +50,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import picocli.CommandLine;
 
 /**
  * The operator gate on act paths (PM-SEC-3, CLI-CC-S-02): with a coding-agent marker set, the
@@ -72,6 +77,13 @@ class OperatorGateScopeTest {
                         "CODEX_SANDBOX", "CODEX_CI", "CODEX_THREAD_ID", "CODEX_ENV",
                         "AI_AGENT");
 
+    /**
+     * The verbs of the command tree that neither matrix holds: {@code runtime start} runs without the
+     * operator checks by design, {@code web qr} says in the shell what to do instead, and
+     * {@code completion} prints the script of the command tree.
+     */
+    private static final Set<String> WITHOUT_A_ROW = Set.of("runtime start", "web qr", "completion");
+
     private RuntimeFixture fixture;
     private FakeRuntimeServer server;
 
@@ -92,6 +104,10 @@ class OperatorGateScopeTest {
     static List<Arguments> readOnlyVerbs() {
         return asArguments(
                             new String[]{"questions"},
+                            new String[]{"status"},
+                            new String[]{"needs"},
+                            new String[]{"find", "fix-relay", "--print"},
+                            new String[]{"sweep"},
                             new String[]{"plans"},
                             new String[]{"system"},
                             new String[]{"drain"},
@@ -150,6 +166,24 @@ class OperatorGateScopeTest {
                             new String[]{"enrol-harness", "claude", "--yes"},
                             new String[]{"accept-edit", "enrolment", "pm-mcp-clients"},
                             new String[]{"accept-edit", "workspace", "grants.jsonl", "--project", "pm-mcp-clients"},
+                            new String[]{"accept-edit", "plan", "fix-relay", "plan.json", "--project", "pm-mcp-clients"},
+                            new String[]{"accept-edit", "epic", "relay-hardening", "epic.json", "--project",
+                                                "pm-mcp-clients"},
+                            new String[]{"accept-edit", "lesson", "les-0007", "--project", "pm-mcp-clients"},
+                            new String[]{"epic", "auto", "relay-hardening", "on"},
+                            new String[]{"lesson", "release", "--lesson", "les-0007"},
+                            new String[]{"credentials", "verify", "github"},
+                            new String[]{"credentials", "migrate", "file"},
+                            new String[]{"config", "harnesses"},
+                            new String[]{"config", "models"},
+                            new String[]{"config", "roles"},
+                            new String[]{"config", "credentials"},
+                            new String[]{"config", "providers"},
+                            new String[]{"config", "plan-defaults"},
+                            new String[]{"config", "cleanup", "--plans", "30", "--yes"},
+                            new String[]{"runtime", "install"},
+                            new String[]{"runtime", "uninstall"},
+                            new String[]{"client", "update", "claude"},
                             new String[]{"credentials", "rotate", "github"},
                             new String[]{"credentials", "remove", "github"},
                             new String[]{"credentials", "set", "github", "--kind", "fine-grained"},
@@ -166,6 +200,7 @@ class OperatorGateScopeTest {
                             new String[]{"cleanup", "--delete", "--yes"},
                             new String[]{"cleanup", "--kept"},
                             new String[]{"cleanup", "--release", "1"},
+                            new String[]{"sweep", "--apply"},
                             new String[]{"runtime", "stop"},
                             new String[]{"runtime", "restart"},
                             new String[]{"runtime", "upgrade"},
@@ -253,6 +288,40 @@ class OperatorGateScopeTest {
         assertAll(String.join(" ", args),
                             () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
                             () -> assertEquals(List.of(), server.requests(), "sent before it refused"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("actVerbs")
+    @DisplayName("without a runtime a refused act verb starts none and writes nothing")
+    void refusedActVerbStartsNoRuntime(String[] args) throws IOException {
+        try (var untouched = RuntimeFixture.create()) {
+            var result = runWith(untouched, AGENT, true, args);
+
+            assertAll(String.join(" ", args),
+                                () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
+                                () -> assertFalse(Files.exists(untouched.base()), "created the machine root"));
+        }
+    }
+
+    @Test
+    @DisplayName("every verb of the command tree has a row in one of the two matrices")
+    void everyVerbHasARow() {
+        var rows = Stream.concat(actVerbs().stream(), readOnlyVerbs().stream())
+                            .map(row -> String.join(" ", (String[]) row.get()[0]) + " ").toList();
+
+        var missing = leaves("", PmOperator.class).filter(verb -> !WITHOUT_A_ROW.contains(verb))
+                            .filter(verb -> rows.stream().noneMatch(row -> row.startsWith(verb + " "))).toList();
+
+        assertEquals(List.of(), missing);
+    }
+
+    /** @return the verbs below the command that have no subcommand of their own, as they are typed */
+    private static Stream<String> leaves(String prefix, Class<?> command) {
+        return Arrays.stream(command.getAnnotation(CommandLine.Command.class).subcommands()).flatMap(type -> {
+            var declared = type.getAnnotation(CommandLine.Command.class);
+            return declared.subcommands().length == 0 ? Stream.of(prefix + declared.name())
+                                : leaves(prefix + declared.name() + " ", type);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
@@ -496,7 +565,11 @@ class OperatorGateScopeTest {
     }
 
     private Map<String, String> markerEnvironment(String marker) {
-        var environment = new HashMap<>(fixture.environment());
+        return markerEnvironment(fixture, marker);
+    }
+
+    private static Map<String, String> markerEnvironment(RuntimeFixture machine, String marker) {
+        var environment = new HashMap<>(machine.environment());
         environment.put(marker, "1");
         environment.put("LANG", "en_US.UTF-8");
         return environment;
@@ -507,8 +580,12 @@ class OperatorGateScopeTest {
     }
 
     private Result runWith(String marker, boolean interactive, String... args) {
-        var environment = markerEnvironment(marker);
-        var context = new OperatorContext(environment, fixture.base().getParent(), interactive,
+        return runWith(fixture, marker, interactive, args);
+    }
+
+    private static Result runWith(RuntimeFixture machine, String marker, boolean interactive, String... args) {
+        var environment = markerEnvironment(machine, marker);
+        var context = new OperatorContext(environment, machine.base().getParent(), interactive,
                             ClientEnvironment.capture(environment),
                             // A verb that asks finds the end of input, never the standard input of the test run.
                             new OperatorContext.Seams(() -> new DumbTerminal(new ByteArrayInputStream(new byte[0]),

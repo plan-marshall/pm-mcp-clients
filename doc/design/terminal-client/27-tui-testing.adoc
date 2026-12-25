@@ -303,8 +303,9 @@ it is test code only.
 * An event stream of the fake runtime stays open until the test ends (`Response.openEvents`), so an
   event is sent when the test has seen the state it is to change.
 
-* `FakeRuntimeServer` keeps an assertion that failed in its handler and throws it when it is closed,
-  so a handler's assertion fails the test and does not only end a connection.
+* `FakeRuntimeServer` keeps the first assertion that failed in a handler. Its close waits up to one
+  second for the handlers that still run and then throws that assertion, so it fails the test and does
+  not only end a connection.
 
 * A failed assertion carries the raw output (`session.rawOutput()`, `session.screenText()`), so a
   failure shows the screen the process actually drew.

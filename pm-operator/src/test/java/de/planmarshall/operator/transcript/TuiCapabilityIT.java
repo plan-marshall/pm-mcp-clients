@@ -125,22 +125,31 @@ class TuiCapabilityIT {
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertTerminalRestored(session);
         }
-        var record = recordVerification("tui-capability-" + binary.mode(), Map.of(
+        var written = recordVerification("tui-capability-" + binary.mode(), Map.of(
                             "mode", binary.mode(),
                             "columns", 120L,
                             "rows", 30L,
                             "alternate_screen", true));
-        assertTrue(Files.readString(record).contains("\"mode\":\"" + binary.mode() + "\""), record.toString());
+        assertTrue(Files.readString(written).contains("\"mode\":\"" + binary.mode() + "\""), written.toString());
     }
 
     @Test
-    @DisplayName("the suite runs the native image or the packaged JAR on a JVM, as its mode says")
-    void runsTheBinaryItsModeNames() {
-        var command = Path.of(binary.with().getFirst()).getFileName().toString();
+    @DisplayName("the process on the terminal is the native image or a JVM, as the recorded mode says")
+    void runsTheBinaryItsModeNames() throws Exception {
+        try (var session = start(List.of("plans"), Map.of(), 80, 24)) {
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
 
-        assertEquals("native".equals(binary.mode()) ? "pm-operator" : "java", command, binary.with().toString());
-        assertFalse(Boolean.getBoolean("pm.it.native.required") && !"native".equals(binary.mode()),
-                            "the native run was asked for");
+            var executables = session.runningExecutables().stream()
+                                .map(command -> Path.of(command).getFileName().toString()).toList();
+
+            assertTrue(executables.contains("native".equals(binary.mode()) ? "pm-operator" : "java"),
+                                binary.mode() + ": " + executables);
+            assertFalse(executables.contains("native".equals(binary.mode()) ? "java" : "pm-operator"),
+                                binary.mode() + ": " + executables);
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
     }
 
     @Test

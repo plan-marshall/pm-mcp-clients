@@ -27,7 +27,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -41,7 +43,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * tests. Every request is recorded with its arrival time.
  *
  * <p>A handler runs on a thread of its own, where a failed assertion ends nothing but that thread.
- * The server keeps the first failure of a handler, and {@link #close()} throws it, so that it fails
+ * The server keeps the first failure of a handler, and {@link #close()} waits for it and throws it, so that it fails
  * the test. An {@link IOException} is no failure: a client may leave while it is answered.
  */
 public final class FakeRuntimeServer implements AutoCloseable {
@@ -235,6 +237,9 @@ public final class FakeRuntimeServer implements AutoCloseable {
         }
     }
 
+    /** How long the close waits for the handlers that still run: a handler may never return. */
+    private static final Duration HANDLER_END = Duration.ofSeconds(1);
+
     private final Path socket;
     private final ServerSocketChannel server;
     private final Handler handler;
@@ -242,6 +247,7 @@ public final class FakeRuntimeServer implements AutoCloseable {
     private final BlockingQueue<Request> arrivals = new LinkedBlockingQueue<>();
     private final CountDownLatch closed = new CountDownLatch(1);
     private final AtomicReference<AssertionError> handlerFailure = new AtomicReference<>();
+    private final Set<Thread> handlers = ConcurrentHashMap.newKeySet();
     private final Thread acceptor;
 
     private FakeRuntimeServer(Path socket, Handler handler) throws IOException {
@@ -283,7 +289,9 @@ public final class FakeRuntimeServer implements AutoCloseable {
         while (server.isOpen()) {
             try {
                 var channel = server.accept();
-                Thread.ofVirtual().start(() -> serve(channel));
+                var thread = Thread.ofVirtual().unstarted(() -> serve(channel));
+                handlers.add(thread);
+                thread.start();
             } catch (IOException _) {
                 return;
             }
@@ -292,6 +300,19 @@ public final class FakeRuntimeServer implements AutoCloseable {
 
     private void serve(SocketChannel channel) {
         try (channel) {
+            exchange(channel);
+        } catch (IOException _) {
+            // the client closed the connection
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        } finally {
+            handlers.remove(Thread.currentThread());
+        }
+    }
+
+    /** Keeps what the handler throws before the channel closes, so the client's end of stream comes after it. */
+    private void exchange(SocketChannel channel) throws IOException, InterruptedException {
+        try {
             var in = new BufferedInputStream(Channels.newInputStream(channel));
             var out = Channels.newOutputStream(channel);
             var request = readRequest(in);
@@ -308,10 +329,6 @@ public final class FakeRuntimeServer implements AutoCloseable {
             if (response.heldOpen) {
                 closed.await();
             }
-        } catch (IOException _) {
-            // the client closed the connection
-        } catch (InterruptedException _) {
-            Thread.currentThread().interrupt();
         } catch (AssertionError failed) {
             handlerFailure.compareAndSet(null, failed);
         }
@@ -351,8 +368,25 @@ public final class FakeRuntimeServer implements AutoCloseable {
         return text.endsWith("\r") ? text.substring(0, text.length() - 1) : text;
     }
 
+    /** Waits for the handlers that still run, all of them together up to {@link #HANDLER_END}. */
+    private void awaitHandlers() {
+        var deadline = System.nanoTime() + HANDLER_END.toNanos();
+        try {
+            acceptor.join(HANDLER_END);
+            for (var running : handlers) {
+                var left = deadline - System.nanoTime();
+                if (left > 0 && !running.equals(Thread.currentThread())) {
+                    running.join(Duration.ofNanos(left));
+                }
+            }
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     /**
-     * Stops the server and reports the first failure of a handler, once.
+     * Stops the server, waits up to {@link #HANDLER_END} for the handlers that still run, and reports
+     * the first failure of a handler, once. What a handler throws after that wait is lost.
      *
      * @throws IOException    on a close failure
      * @throws AssertionError if a handler failed since the server started
@@ -363,6 +397,7 @@ public final class FakeRuntimeServer implements AutoCloseable {
         closed.countDown();
         acceptor.interrupt();
         Files.deleteIfExists(socket);
+        awaitHandlers();
         var failed = handlerFailure.getAndSet(null);
         if (failed != null) {
             throw failed;

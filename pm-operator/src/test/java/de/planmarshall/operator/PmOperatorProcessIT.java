@@ -162,14 +162,13 @@ class PmOperatorProcessIT {
     @ValueSource(strings = {"status", "system", "drain", "client status", "runtime stop", "runtime stop --withdraw"})
     @DisplayName("without a runtime a runtime-free verb leaves the machine's tree as it was")
     void runtimeFreeVerbLeavesTheTree(String verb) throws Exception {
-        var record = fixture.paths().runtimeRecord();
-        Files.createDirectories(record.getParent());
-        Files.writeString(record, "{\"pid\":" + (Integer.MAX_VALUE - 1) + "}");
+        var runtimeRecord = fixture.paths().runtimeRecord();
+        Files.createDirectories(runtimeRecord.getParent());
+        Files.writeString(runtimeRecord, "{\"pid\":" + (Integer.MAX_VALUE - 1) + "}");
         var before = tree();
 
         try (var process = operator(environment(), verb.split(" "))) {
-            process.awaitExit(WAIT);
-
+            assertEquals(0, process.awaitExit(WAIT), "stderr: " + process.stderr());
             assertEquals(before, tree(), "stderr: " + process.stderr());
         }
     }

@@ -480,12 +480,13 @@ class StartDialogueTest {
     @Test
     @DisplayName("the ready step edits the title and the id before starting")
     void readyEdit() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES,
-                            "d\nA change\n\n\ne\nMy Title\nmy-id\n\n",
+        var title = Generators.letterStrings(12, 24).next();
+        var outcome = runWithCode(StandardScenarios.START_SOURCES,
+                            "d\nA change\n\n\ne\n" + title + "\nmy-id\n\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains("My Title"), rendered),
-                            () -> assertTrue(rendered.contains("my-id has started"), rendered));
+                            () -> assertTrue(outcome.sent(title), outcome.requests().toString()),
+                            () -> assertTrue(outcome.rendered().contains("my-id has started"), outcome.rendered()));
     }
 
     @Test

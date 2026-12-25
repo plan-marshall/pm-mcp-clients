@@ -65,11 +65,11 @@ Source:: design review.
 Anchor:: link:../specification/cli-and-security/01-cli-and-installer.adoc#harness-operator-gate[CLI & Security § Operator Gate for Security-Weakening Changes],
 link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-3[PM-SEC-3]
 Hazard:: A change plan that weakened an enforcement rule through a path the gate did not classify (a list move, a
-narrowed pattern, an overriding allow rule) was applied under `--yes` from a model-driven shell.
+narrowed pattern, an overriding allow rule) was applied unconfirmed from a model-driven shell.
 Guard:: Table test over bundle versions that move an `enforcement` rule from `deny` to `allow`, narrow it, and add an
-`allow` rule overriding it: each trips the TTY gate, is rejected with `--yes` without a terminal, and applies nothing;
-matched control: a change that keeps or strengthens every `enforcement` rule, and a changed `convenience` rule, apply
-under `--yes`.
+`allow` rule overriding it: each trips the TTY gate, is rejected without a terminal and without the operator's
+confirmation of the listed rule changes, and applies nothing; matched control: a change that keeps or strengthens every
+`enforcement` rule, and a changed `convenience` rule, are not gated.
 Source:: design review.
 
 == Operator Credential Acts & Runtime Secret Redaction

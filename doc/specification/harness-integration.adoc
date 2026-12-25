@@ -33,7 +33,7 @@ Implemented in (link:../../../plan-marshall-documentation/doc/specification/modu
 
 * link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-api[`pm-api`]: part 01: the shipped harness profiles with their detection and identity objects (detection signals and precedence, version probes), found through their index file, and the profile reader that reads them
 * link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-mcp-server[`pm-mcp-server`]: part 02: the harness bundles embedded in the runtime binary `pm-mcpd`, and their packaging in the release profile; the content each bundle carries (the permission rules and the shim skill) is specified in link:../../../plan-marshall-documentation/doc/specification/harness-integration/02-bundle-manifest.adoc#bundle-content[Bundle Content per Harness] of `plan-marshall-documentation`
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-operator[`pm-operator`]: parts 01 and 02: the operator checks against the detection signals of the effective machine profile set, and the `harness` verbs with the drift checks of `pm-operator client status`
+* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-operator[`pm-operator`]: parts 01 and 02: the operator checks against the detection signals of the effective machine profile set, and the `client` verbs with the drift checks of `pm-operator client status`
 
 == Parts
 

@@ -26,8 +26,10 @@ import java.nio.channels.Channels;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +58,26 @@ class FakeRuntimeServerTest {
         assertAll(
                 () -> assertSame(planted, assertThrows(AssertionError.class, server::close)),
                 () -> assertDoesNotThrow(fixture::close, "a failure is reported once"));
+    }
+
+    @Test
+    @DisplayName("an assertion that fails after the client left, while the server closes, still fails the test")
+    void lateFailureReachesTheTest() throws Exception {
+        var planted = new AssertionError(Generators.letterStrings(8, 20).next());
+        var fixture = RuntimeFixture.create();
+        var server = fixture.start((_, _) -> {
+            // The close has begun once the socket is gone.
+            while (Files.exists(fixture.paths().socket())) {
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
+            }
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(50));
+            throw planted;
+        });
+        connect(fixture).close();
+        assertNotNull(server.awaitRequest(Duration.ofSeconds(10)), "the handler has the request");
+
+        assertSame(planted, assertThrows(AssertionError.class, server::close));
+        fixture.close();
     }
 
     @Test

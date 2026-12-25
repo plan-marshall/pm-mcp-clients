@@ -619,15 +619,18 @@ class OverviewFullScreenTest {
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("\u203a") && l.contains("Overview resource")));
 
             // Before ?: PR URL not in screen lines
+            assertFalse(virtual.screen().lines().stream().anyMatch(l -> l.contains("https://")));
             assertFalse(virtual.screen().lines().stream().anyMatch(l -> l.contains("Esc close")));
 
             // Type ? to show help/details
             virtual.type("?");
-            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Esc close")));
+            await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains("Esc close"))
+                                && virtual.screen().lines().stream().anyMatch(l -> l.contains("https://")));
 
             // Type ? to hide help
             virtual.type("?");
-            await(() -> virtual.screen().lines().stream().noneMatch(l -> l.contains("Esc close")));
+            await(() -> virtual.screen().lines().stream()
+                                .noneMatch(l -> l.contains("Esc close") || l.contains("https://")));
 
             // Type q to exit
             virtual.type("q");
