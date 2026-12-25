@@ -153,10 +153,11 @@ final class OperatorActs {
     }
 
     private static boolean webAct(List<String> rest) {
-        if (!rest.isEmpty() && COPY.equals(rest.get(0))) {
+        // The verb alone prints the ways into the web app.
+        if (rest.isEmpty() || COPY.equals(rest.get(0))) {
             return false;
         }
-        if (rest.isEmpty() || !DEVICES.equals(rest.get(0))) {
+        if (!DEVICES.equals(rest.get(0))) {
             return true;
         }
         return rest.size() > 1 && WEB_READ_ACTIONS.stream().noneMatch(rest.get(1)::equalsIgnoreCase);

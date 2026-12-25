@@ -100,6 +100,7 @@ class StartDialogueTest {
                             "d\n" + description + "\n\n\n\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.sent(description), outcome.requests().toString()),
                             () -> assertTrue(outcome.rendered().contains("has started"), outcome.rendered()));
     }
@@ -450,6 +451,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT);
         var rendered = outcome.rendered();
         assertAll(
+                            () -> assertEquals(0, outcome.code(), rendered),
                             () -> assertTrue(rendered.contains("moved"), rendered),
                             () -> assertTrue(outcome.sent(description), outcome.requests().toString()),
                             () -> assertTrue(rendered.contains("has started"), rendered));
@@ -485,6 +487,7 @@ class StartDialogueTest {
                             "d\nA change\n\n\ne\n" + title + "\nmy-id\n\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.sent(title), outcome.requests().toString()),
                             () -> assertTrue(outcome.rendered().contains("my-id has started"), outcome.rendered()));
     }

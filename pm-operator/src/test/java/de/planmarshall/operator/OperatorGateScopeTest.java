@@ -26,12 +26,12 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
@@ -80,10 +80,12 @@ class OperatorGateScopeTest {
 
     /**
      * The verbs of the command tree that neither matrix holds: {@code runtime start} runs without the
-     * operator checks by design, {@code web qr} says in the shell what to do instead, and
-     * {@code completion} prints the script of the command tree.
+     * operator checks by design, {@code web qr} says in the shell what to do instead,
+     * {@code completion} prints the script of the command tree, and the others print their usage when
+     * no subcommand follows them.
      */
-    private static final Set<String> WITHOUT_A_ROW = Set.of("runtime start", "web qr", "completion");
+    private static final Set<String> WITHOUT_A_ROW = Set.of("runtime start", "web qr", "completion",
+                        "accept-edit", "client", "credentials", "lesson", "recipe", "runtime");
 
     private RuntimeFixture fixture;
     private FakeRuntimeServer server;
@@ -132,6 +134,7 @@ class OperatorGateScopeTest {
                             new String[]{"config", "check"},
                             new String[]{"catalogue", "domains", "show"},
                             new String[]{"credentials", "status", "github"},
+                            new String[]{"web"},
                             new String[]{"web", "devices"},
                             new String[]{"project", "pm-mcp-clients"},
                             new String[]{"runtime", "upgrade", "--check"},
@@ -307,22 +310,28 @@ class OperatorGateScopeTest {
     @Test
     @DisplayName("every verb of the command tree has a row in one of the two matrices")
     void everyVerbHasARow() {
+        var environment = markerEnvironment(fixture, "UNMARKED");
+        var root = PmOperator.rootCommandLine(new OperatorContext(environment, fixture.base().getParent(), false,
+                            ClientEnvironment.capture(environment)), new PrintWriter(new StringWriter()),
+                            new PrintWriter(new StringWriter()));
         var rows = Stream.concat(actVerbs().stream(), readOnlyVerbs().stream())
-                            .map(row -> String.join(" ", (String[]) row.get()[0]) + " ").toList();
+                            .map(row -> root.parseArgs((String[]) row.get()[0]).asCommandLineList().getLast())
+                            .map(OperatorGateScopeTest::verb).collect(Collectors.toSet());
 
-        var missing = leaves("", PmOperator.class).filter(verb -> !WITHOUT_A_ROW.contains(verb))
-                            .filter(verb -> rows.stream().noneMatch(row -> row.startsWith(verb + " "))).toList();
+        var missing = below(root).map(OperatorGateScopeTest::verb).filter(verb -> !WITHOUT_A_ROW.contains(verb))
+                            .filter(verb -> !rows.contains(verb)).sorted().toList();
 
         assertEquals(List.of(), missing);
     }
 
-    /** @return the verbs below the command that have no subcommand of their own, as they are typed */
-    private static Stream<String> leaves(String prefix, Class<?> command) {
-        return Arrays.stream(command.getAnnotation(CommandLine.Command.class).subcommands()).flatMap(type -> {
-            var declared = type.getAnnotation(CommandLine.Command.class);
-            return declared.subcommands().length == 0 ? Stream.of(prefix + declared.name())
-                                : leaves(prefix + declared.name() + " ", type);
-        });
+    /** @return every command below the given one: a command with subcommands can be called itself too */
+    private static Stream<CommandLine> below(CommandLine command) {
+        return command.getSubcommands().values().stream().flatMap(sub -> Stream.concat(Stream.of(sub), below(sub)));
+    }
+
+    /** @return the command as it is typed after the name of the program */
+    private static String verb(CommandLine command) {
+        return command.getCommandSpec().qualifiedName(" ").replaceFirst("^pm-operator ", "");
     }
 
     @ParameterizedTest(name = "{0}")

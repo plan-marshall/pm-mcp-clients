@@ -25,8 +25,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -214,7 +212,6 @@ class ReportsFullScreenTest {
     private final List<String> readIds = Collections.synchronizedList(new ArrayList<>());
     private final List<String> bulkReads = Collections.synchronizedList(new ArrayList<>());
     private final AtomicBoolean failReads = new AtomicBoolean(false);
-    private final BlockingQueue<String[]> pendingEvents = new LinkedBlockingQueue<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -222,7 +219,6 @@ class ReportsFullScreenTest {
         activeStream.set(null);
         readIds.clear();
         bulkReads.clear();
-        pendingEvents.clear();
         failReads.set(false);
         fixture = RuntimeFixture.create();
         writeLiveRecord();
@@ -251,31 +247,9 @@ class ReportsFullScreenTest {
         } else if (path.startsWith("/api/v1/epics/")) {
             response.send(404, null, "{\"error\":\"not_found\"}");
         } else if ("/api/v1/events".equals(path)) {
-            var stream = response.openEvents(200);
-            activeStream.set(stream);
-            streamEvents(stream);
+            activeStream.set(response.openEvents(200));
         } else {
             response.send(404, null, "{\"error\":\"not_found\"}");
-        }
-    }
-
-    /**
-     * Keeps the event stream open and forwards the events the test queued, one at a time.
-     *
-     * @param stream the open stream
-     */
-    private void streamEvents(FakeRuntimeServer.EventStream stream) {
-        try {
-            while (true) {
-                var event = pendingEvents.poll(200L, TimeUnit.MILLISECONDS);
-                if (event != null) {
-                    stream.send(event[0], event[1]);
-                }
-            }
-        } catch (IOException _) {
-            // The client closed the stream.
-        } catch (InterruptedException _) {
-            Thread.currentThread().interrupt();
         }
     }
 
@@ -337,8 +311,10 @@ class ReportsFullScreenTest {
         return virtual.screen().lines().stream().filter(line -> line.startsWith("\u203a")).findFirst().orElse("");
     }
 
-    private void sendEvent(String name, String data) {
-        pendingEvents.add(new String[]{name, data});
+    /** Sends one event on the stream the view holds open, once it has opened it. */
+    private void sendEvent(String name, String data) throws IOException, InterruptedException {
+        await(() -> activeStream.get() != null);
+        activeStream.get().send(name, data);
     }
 
     private Thread startView(VirtualScreenTerminal virtual, OverviewFullScreenApp app)
@@ -481,7 +457,6 @@ class ReportsFullScreenTest {
             var thread = startAndOpenReports(virtual, createApp(context, virtual));
 
             await(() -> selectedRow(virtual).contains("fix-relay"));
-            await(() -> activeStream.get() != null);
             reportsJson.set(REPORTS_WITH_ARRIVAL_JSON);
             sendEvent("report.sent", "{\"report_id\":\"rep-0150\",\"kind\":\"plan.ended\"}");
 

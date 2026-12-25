@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.Writer;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -60,6 +61,7 @@ import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TerminalCapability;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiScreenDriver;
+import picocli.CommandLine;
 
 /**
  * The operator's interactive console REPL (04-console.adoc#console).
@@ -644,6 +646,10 @@ public final class PmConsole {
         } else if ("!".equals(verb)) {
             command = NEEDS + line.substring(verb.length());
         }
+        if (asksForHelp(command)) {
+            runOperatorVerb(command, out, reader, terminal);
+            return;
+        }
         if (OperatorActs.isAct(line) && !checkAct(out, verb, terminal)) {
             return;
         }
@@ -658,6 +664,21 @@ public final class PmConsole {
             default -> runOperatorVerb(command, out, reader, terminal);
         }
         out.flush();
+    }
+
+    /**
+     * @param command the line of an operator verb
+     * @return whether the verb would print its help instead of running: the parser answers, so a
+     *         {@code --help} that is the value of another option asks for none
+     */
+    private boolean asksForHelp(String command) {
+        try {
+            var sink = new PrintWriter(Writer.nullWriter());
+            return PmOperator.rootCommandLine(context, sink, sink).parseArgs(parseArgs(command).toArray(String[]::new))
+                                .asCommandLineList().stream().anyMatch(CommandLine::isUsageHelpRequested);
+        } catch (CommandLine.ParameterException _) {
+            return false;
+        }
     }
 
     /**

@@ -122,6 +122,7 @@ class FakeRuntimeServerTest {
         try (var channel = connect(fixture)) {
             var stream = opened.poll(5, TimeUnit.SECONDS);
             assertNotNull(stream);
+            assertTrue(stream.awaitHandlerEnd(Duration.ofSeconds(5)), "the handler did not return");
             stream.send("late", data);
             fixture.close();
 

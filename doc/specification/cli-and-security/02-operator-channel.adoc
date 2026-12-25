@@ -131,7 +131,7 @@ Operator acts are unreachable from every MCP tool and every model-facing link. E
 |`pm-operator profile verify\|install\|remove <harness_id> [--project]`
 |Testing a harness on this machine and emitting its profile, installing the verified candidate, or removing an installed profile (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/harness-profiles/01-profile-schema.adoc#profile-verification[Harness Profiles Specification, Profile Verification]); `profile show` is a read
 
-|`pm-operator client install\|update\|remove <harness_id>`
+|`pm-operator client install\|remove <harness_id>`, `pm-operator client update [<harness_id>]`
 |A harness bundle: the runtime computes the change plan, the client shows it, and the runtime applies it on the operator's confirmation; removing or weakening an `enforcement` rule is gated (xref:01-cli-and-installer.adoc#harness-installer[Harness Bundle Installer], xref:01-cli-and-installer.adoc#harness-operator-gate[Operator Gate])
 
 |`pm-operator epic-worktree teardown\|adopt`

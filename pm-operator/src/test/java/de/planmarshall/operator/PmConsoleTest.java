@@ -860,6 +860,31 @@ class PmConsoleTest {
         );
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"runtime install --help", "runtime uninstall --help", "lesson release --help",
+                        "sweep --apply --help", "web pair --help", "web enable --help", "config set --help"})
+    @DisplayName("the help of an act is no act: a coding agent's console prints it and sends nothing")
+    void helpOfAnActIsNoAct(String line) throws Exception {
+        var server = fixture.start((_, response) -> response.json(200, "{\"status\":\"ready\",\"onboarded\":true}"));
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("CLAUDECODE", "1");
+        environment.put("LANG", "en_US.UTF-8");
+        var input = new ByteArrayInputStream((line + "\nexit\n").getBytes(StandardCharsets.UTF_8));
+        var outStream = new ByteArrayOutputStream();
+        var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
+                            () -> new DumbTerminal("dumb", "dumb", input, outStream, StandardCharsets.UTF_8), null);
+
+        new PmConsole(context).run();
+
+        var output = TestText.plain(outStream.toString(StandardCharsets.UTF_8));
+        assertAll(
+                            () -> assertFalse(output.contains("Operator acts are refused here"), output),
+                            () -> assertTrue(output.contains("Usage: pm-operator " + line.replace(" --apply", "")
+                                                .replace(" --help", "")), output),
+                            () -> assertEquals(List.of(), server.requests().stream()
+                                                .filter(request -> !"GET".equals(request.method())).toList()));
+    }
+
     private OperatorContext consoleContext(String typed, ByteArrayOutputStream outStream) {
         var inStream = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
         return new OperatorContext(

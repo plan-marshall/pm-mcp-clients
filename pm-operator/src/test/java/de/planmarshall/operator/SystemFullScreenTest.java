@@ -26,8 +26,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -154,7 +152,7 @@ class SystemFullScreenTest {
     private RuntimeFixture fixture;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private final List<String> systemTargets = Collections.synchronizedList(new ArrayList<>());
-    private final BlockingQueue<String[]> pendingEvents = new LinkedBlockingQueue<>();
+    private final AtomicReference<FakeRuntimeServer.EventStream> activeStream = new AtomicReference<>();
     private final AtomicReference<String> statusBody = new AtomicReference<>(STATUS_JSON);
     private final AtomicInteger statusCode = new AtomicInteger(200);
     private final AtomicInteger systemCode = new AtomicInteger(200);
@@ -163,7 +161,7 @@ class SystemFullScreenTest {
     @BeforeEach
     void setUp() throws IOException {
         systemTargets.clear();
-        pendingEvents.clear();
+        activeStream.set(null);
         statusBody.set(STATUS_JSON);
         statusCode.set(200);
         systemCode.set(200);
@@ -184,35 +182,17 @@ class SystemFullScreenTest {
             } else if ("/api/v1/reports".equals(path)) {
                 response.json(200, "{\"items\":[],\"unread_count\":0,\"has_older\":false,\"older_count\":0}");
             } else if ("/api/v1/events".equals(path)) {
-                streamEvents(response.events(200));
+                activeStream.set(response.openEvents(200));
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
             }
         });
     }
 
-    /**
-     * Keeps the event stream open and forwards the events the test queued, one at a time.
-     *
-     * @param stream the open stream
-     */
-    private void streamEvents(FakeRuntimeServer.EventStream stream) {
-        try {
-            while (true) {
-                var event = pendingEvents.poll(200L, TimeUnit.MILLISECONDS);
-                if (event != null) {
-                    stream.send(event[0], event[1]);
-                }
-            }
-        } catch (IOException _) {
-            // The client closed the stream.
-        } catch (InterruptedException _) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    private void sendEvent(String name, String data) {
-        pendingEvents.add(new String[]{name, data});
+    /** Sends one event on the stream the view holds open, once it has opened it. */
+    private void sendEvent(String name, String data) throws IOException, InterruptedException {
+        await(() -> activeStream.get() != null);
+        activeStream.get().send(name, data);
     }
 
     @AfterEach

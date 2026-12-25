@@ -91,6 +91,7 @@ public final class FakeRuntimeServer implements AutoCloseable {
         private final OutputStream out;
         private boolean committed;
         private boolean heldOpen;
+        private final CountDownLatch handled = new CountDownLatch(1);
 
         Response(OutputStream out) {
             this.out = out;
@@ -230,6 +231,17 @@ public final class FakeRuntimeServer implements AutoCloseable {
             response.out.flush();
         }
 
+        /**
+         * Waits until the handler that opened this stream has returned.
+         *
+         * @param timeout how long to wait
+         * @return whether it returned in time
+         * @throws InterruptedException when interrupted while waiting
+         */
+        public boolean awaitHandlerEnd(Duration timeout) throws InterruptedException {
+            return response.handled.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        }
+
         @Override
         public void close() throws IOException {
             response.write("0\r\n\r\n");
@@ -323,6 +335,7 @@ public final class FakeRuntimeServer implements AutoCloseable {
             arrivals.add(request);
             var response = new Response(out);
             handler.handle(request, response);
+            response.handled.countDown();
             if (!response.committed) {
                 response.send(500, null, "");
             }
