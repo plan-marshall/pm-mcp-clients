@@ -14,6 +14,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
@@ -194,18 +195,18 @@ public final class PmOperator implements Callable<Integer> {
         var humanHelp = helpOrVersionRequested(context, args);
         var stdout = AsciiOutput.of(out, environment, machineReadable && !humanHelp);
         var stderr = AsciiOutput.of(err, environment, machineReadable && !humanHelp);
-        if (ProjectSelector.readsRuntime(context, args) && OperatorActs.isAct(List.of(args))) {
-            // The verb checks the operator itself, but the selector in front of it already asks the
-            // runtime, and may start it: a refused caller must reach neither (PM-SEC-3).
-            try {
-                context.gate().verify();
-            } catch (OperatorSecurityException refusal) {
-                return renderOperatorChecks(refusal, actName(context, args), context, stderr, machineReadable);
+        var selected = List.of(args);
+        // Help is the parser's answer: it needs neither the operator nor the project the line leaves open.
+        if (!humanHelp) {
+            var refused = refuseBeforeSelection(context, stderr, args);
+            if (refused != null) {
+                return refused;
             }
-        }
-        var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
-        if (!selection.proceed()) {
-            return selection.exitCode();
+            var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
+            if (!selection.proceed()) {
+                return selection.exitCode();
+            }
+            selected = selection.args();
         }
         var commandLine = rootCommandLine(context, stdout, stderr);
         commandLine.setParameterExceptionHandler((ex, parseArgs) ->
@@ -214,10 +215,33 @@ public final class PmOperator implements Callable<Integer> {
                             handleExecutionException(exception, command, context, stderr, machineReadable));
         commandLine.setExecutionStrategy(parseResult ->
                             executeSelected(parseResult, context, stderr, machineReadable));
-        var code = commandLine.execute(selection.args().toArray(String[]::new));
+        var code = commandLine.execute(selected.toArray(String[]::new));
         stdout.flush();
         stderr.flush();
         return code;
+    }
+
+    /**
+     * The verb of an act checks the operator itself, but the selector in front of it already asks the
+     * runtime, and may start it: a refused caller must reach neither (PM-SEC-3).
+     *
+     * @return the exit code of the refusal, which is printed, or {@code null} when the selector may run
+     */
+    private static @Nullable Integer refuseBeforeSelection(OperatorContext context, PrintWriter err, String[] args) {
+        if (!ProjectSelector.readsRuntime(context, args)) {
+            return null;
+        }
+        var parsed = readLine(context, List.of(args));
+        if (!OperatorActs.isAct(parsed)) {
+            return null;
+        }
+        try {
+            context.gate().verify();
+            return null;
+        } catch (OperatorSecurityException refusal) {
+            return renderOperatorChecks(refusal, parsed.asCommandLineList().getLast().getCommandName(), context, err,
+                                machineReadable(args));
+        }
     }
 
     /**
@@ -312,6 +336,26 @@ public final class PmOperator implements Callable<Integer> {
         applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
         applyTerminalCapability(commandLine, context);
         return commandLine;
+    }
+
+    /**
+     * Reads a command line past what the parser refuses in it, so that the verb it names is known
+     * before its options are complete: a {@code --project} without a value is answered by the selector.
+     *
+     * @param context the operator context
+     * @param args    the verb and its arguments
+     * @return what the parser matched
+     */
+    static CommandLine.ParseResult readLine(OperatorContext context, List<String> args) {
+        var silent = new PrintWriter(Writer.nullWriter());
+        var commandLine = rootCommandLine(context, silent, silent);
+        collectErrors(commandLine);
+        return commandLine.parseArgs(args.toArray(String[]::new));
+    }
+
+    private static void collectErrors(CommandLine commandLine) {
+        commandLine.getCommandSpec().parser().collectErrors(true);
+        commandLine.getSubcommands().values().forEach(PmOperator::collectErrors);
     }
 
     private static void addSubcommandHelpOptions(CommandLine commandLine) {
@@ -480,23 +524,6 @@ public final class PmOperator implements Callable<Integer> {
             err.flush();
         }
         return refusal.exitCode();
-    }
-
-    /**
-     * @param context the process context
-     * @param args    the arguments of an act, which begin with its verb
-     * @return the name of the command they address, as the command itself would name it in a refusal
-     */
-    private static String actName(OperatorContext context, String[] args) {
-        var command = new CommandLine(new PmOperator(context), new Factory(context));
-        for (var arg : args) {
-            var subcommand = command.getSubcommands().get(arg);
-            if (subcommand == null) {
-                break;
-            }
-            command = subcommand;
-        }
-        return command.getCommandName();
     }
 
     private static int handleExecutionException(Exception exception, CommandLine command,

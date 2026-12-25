@@ -58,6 +58,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine;
 
@@ -382,10 +383,66 @@ class OperatorGateScopeTest {
                             () -> assertFalse(server.requests().isEmpty(), "the control read nothing"));
     }
 
+    /** Lines whose act stands behind an option of its parent, or beside an option the verb does not know. */
+    static List<Arguments> actVerbsBehindAnOption() {
+        var description = "description-" + Generators.integers(100, 999).next();
+        return asArguments(
+                            new String[]{"plan", "--print", "add", "--project", ".", "--description", description},
+                            new String[]{"plan", "--print", "add", "--project", "?", "--description", description},
+                            new String[]{"plan", "--print", "add", "--description", description, "--project"},
+                            new String[]{"plan", "--print=true", "add", "--project=.", "--description", description},
+                            new String[]{"plan", "--unknown", "add", "--project", ".", "--description", description});
+    }
+
+    @ParameterizedTest
+    @MethodSource("actVerbsBehindAnOption")
+    @DisplayName("an option before the subcommand does not hide the act from the check")
+    void actVerbBehindAnOptionRefusesBeforeItsProjectIsResolved(String[] args) throws Exception {
+        actVerbRefusesBeforeItsProjectIsResolved(args);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {".", "?"})
+    @DisplayName("the help of an act is printed before the check and before the project is looked for")
+    void helpOfAnActIsPrintedWithoutTheCheck(String project) throws Exception {
+        try (var untouched = RuntimeFixture.create()) {
+            for (var marker : List.of(AGENT, "UNMARKED")) {
+                var result = runWith(marker, true, "plan", "add", "--project", project, "--help");
+                var withoutRuntime = runWith(untouched, Map.of(marker, "1"), true, "", "plan", "add", "--project", project,
+                                    "--help");
+
+                assertAll(marker,
+                                    () -> assertEquals(0, result.code(), result.err()),
+                                    () -> assertTrue(TestText.plain(result.out()).contains("pm-operator plan add"), result.out()),
+                                    () -> assertEquals(List.of(), server.requests(), "read the projects for the help"),
+                                    () -> assertEquals(0, withoutRuntime.code(), withoutRuntime.err()),
+                                    () -> assertFalse(Files.exists(untouched.base()), "started a runtime for the help"));
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"plan --print add", "reports --older read --all", "sweep --apply=true", "web devices --all",
+                        "web devices --others", "runtime upgrade --check=false", "plan fix-relay add"})
+    @DisplayName("the console dispatcher takes an act for one in every spelling the parser accepts")
+    void actInAnotherSpellingIsAnAct(String line) {
+        assertTrue(isAct(line.split(" ")), line);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"plan -- add", "sweep --apply=false", "sweep -- --apply", "runtime upgrade --check=true",
+                        "web copy", "web unknown", "unknown add"})
+    @DisplayName("the console dispatcher does not take a read or an undeclared verb for an act by one of its words")
+    void wordOfAnActIsNoAct(String line) {
+        assertFalse(isAct(line.split(" ")), line);
+    }
+
     @Test
     @DisplayName("a refusal before the project is resolved is one JSON document beside --json")
     void refusalBeforeTheProjectIsJson() {
-        var result = run(true, "plan", "pause", "fix-relay", "--project", ".", "--json");
+        var planId = Generators.letterStrings(5, 12).next().toLowerCase(Locale.ROOT);
+
+        var result = run(true, "plan", "pause", planId, "--project", ".", "--json");
 
         assertAll(
                             () -> assertEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err()),
@@ -506,18 +563,24 @@ class OperatorGateScopeTest {
         );
     }
 
+    private boolean isAct(String... args) {
+        var environment = markerEnvironment();
+        return OperatorActs.isAct(PmOperator.readLine(new OperatorContext(environment, fixture.base().getParent(), true,
+                            ClientEnvironment.capture(environment)), List.of(args)));
+    }
+
     @ParameterizedTest
     @MethodSource("readOnlyVerbs")
     @DisplayName("the console dispatcher does not take a read-only verb for an act")
     void readOnlyVerbIsNotAnAct(String[] args) {
-        assertFalse(OperatorActs.isAct(String.join(" ", args)), String.join(" ", args));
+        assertFalse(isAct(args), String.join(" ", args));
     }
 
     @ParameterizedTest
     @MethodSource("actVerbs")
     @DisplayName("the console dispatcher takes an act verb for an act")
     void actVerbIsAnAct(String[] args) {
-        assertTrue(OperatorActs.isAct(String.join(" ", args)), String.join(" ", args));
+        assertTrue(isAct(args), String.join(" ", args));
     }
 
     @Test

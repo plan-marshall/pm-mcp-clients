@@ -653,7 +653,7 @@ public final class PmConsole {
             out.flush();
             return;
         }
-        if (OperatorActs.isAct(line) && !checkAct(out, verb, terminal)) {
+        if (OperatorActs.isAct(PmOperator.readLine(context, parseArgs(line))) && !checkAct(out, verb, terminal)) {
             return;
         }
         var resolved = resolveNumberedArgument(command, out, terminal);
