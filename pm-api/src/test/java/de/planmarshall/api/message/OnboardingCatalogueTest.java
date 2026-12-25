@@ -213,7 +213,7 @@ class OnboardingCatalogueTest {
                         "Credential-Schl\u00fcssel"),
                 Arguments.of("onboard.roles.speech.credential_hint",
                         "The token is not asked here: it is stored with the credentials.",
-                        "Das Token wird nicht hier gefragt: Es liegt bei den Zugangsdaten."),
+                        "Nach dem Token wird hier nicht gefragt: Es liegt bei den Zugangsdaten."),
                 Arguments.of("onboard.roles.speech.provider_invalid",
                         "{field, select, provider_id {Up to 32 lower-case letters, digits and hyphens, beginning with a letter.} base_url {An address with https:// and without a path, such as https://api.example.com.} model_id {At most 128 characters.} other {3 to 64 lower-case letters, digits and hyphens, with no hyphen at the beginning or the end.}}",
                         "{field, select, provider_id {Bis zu 32 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang ein Buchstabe.} base_url {Eine Adresse mit https:// und ohne Pfad, etwa https://api.example.com.} model_id {H\u00f6chstens 128 Zeichen.} other {3 bis 64 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang und Ende kein Bindestrich.}}"),

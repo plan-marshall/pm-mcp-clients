@@ -39,7 +39,7 @@
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
-  import { commitRefusalCause, committedWork } from './startAnswer';
+  import { commitRefusalCause, committedWork, isReady, refusesId } from './startAnswer';
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Spinner from '../components/Spinner.svelte';
@@ -298,7 +298,7 @@
     if (id === 'start.choose') return 'choose';
     if (id === 'start.recipe' || id === 'recipe.choose') return 'recipe';
     if (id === 'recipe.parameters') return 'parameters';
-    if (id === 'start.ready' || id === 'start.recipe-create') return 'ready';
+    if (isReady(id) || id === 'start.recipe-create') return 'ready';
     return 'sources';
   }
 
@@ -501,6 +501,8 @@
     }
     unsubscribeChat?.();
     unsubscribeChat = null;
+    // What the last creation answered belongs to the entry it was sent for.
+    createUnknown = false;
     // A confirmation opened for the entry that was shown does not carry to the one now addressed.
     abandonOpen = false;
     void load(++entryGeneration);
@@ -643,6 +645,7 @@
     operatorLinks = resource.links ?? null;
     const work = committedWork(resource.start);
     if (work !== null) {
+      createUnknown = false;
       createdId = work.id;
       createdTitle = work.title;
     }
@@ -650,14 +653,14 @@
     if (id !== lastState) {
       lastState = id;
       readyTouched = false;
-      if (id === 'start.ready') {
+      if (isReady(id)) {
         applyReady(resource.start.ready ?? null);
       }
       if (id === 'recipe.parameters') {
         applyParameters(resource.start.entry?.recipe?.parameters ?? []);
       }
     }
-    if (resource.start.entry?.state === 'start.ready' && !readyTouched) {
+    if (isReady(id) && !readyTouched) {
       applyReady(resource.start.ready ?? null);
     }
   }
@@ -992,10 +995,9 @@
     const result = await act('create', body);
     if (!result) return;
     if (result.commit_refused) {
-      // Nothing was created: the step stands with the cause and the values the runtime proposes now,
-      // the free id among them, and what was typed before is not kept over them.
-      readyTouched = false;
-      applyReady(result.ready ?? null);
+      // Nothing was created: the step stands with the cause. What was typed stays, but an id that was
+      // itself refused gives way to the free one the runtime proposes.
+      if (refusesId(result.commit_refused)) readyId = result.ready?.plan_id ?? readyId;
       return;
     }
     const work = committedWork(result);

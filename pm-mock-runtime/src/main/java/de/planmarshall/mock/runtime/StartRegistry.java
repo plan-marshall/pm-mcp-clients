@@ -1352,8 +1352,10 @@ final class StartRegistry {
         var planId = planIdOf(entry);
         var ready = readyOf(entry, planId);
         var effective = effectiveState(entry);
+        // The registry walks both kinds through one set of states; the wire names each kind's own.
+        var state = StartState.fromWire(effective).in(entry.kind);
         var resource = new EntryResource(entry.entryId, entry.kind, entry.projectId,
-                StartState.fromWire(effective), entry.title,
+                state, entry.title,
                 planId, List.copyOf(entry.sources), List.copyOf(entry.offers), entry.canContinue,
                 entry.chatAvailable, entry.chatDisabledReason, entry.recipe,
                 entry.kind.epic() ? entry.adoptable : List.of(), entry.adoptionFailure);

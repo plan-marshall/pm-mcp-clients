@@ -1215,6 +1215,7 @@ final class WorkChatDialogue {
         if (decision == ProposalDecision.ACCEPT) {
             client.chatProposal(kind, subjectId, proposal.turnId(), true);
             proposedAnswer = proposal.after();
+            tellHeldLinesNotSent(loop);
             prompt.line("control.chat.carried",
                                 Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
             return null;
@@ -1249,6 +1250,7 @@ final class WorkChatDialogue {
             } else {
                 prompt.line("operator.actions.chat.follow_up_opened_no_project", Map.of());
             }
+            tellHeldLinesNotSent(loop);
             prompt.line(KEY_CHAT_LEFT,
                                 Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
             return null;
@@ -1485,42 +1487,61 @@ final class WorkChatDialogue {
      */
     private ProposalDecision askProposal(ChatLoopState loop, boolean answerProposal) {
         var held = !loop.heldLines.isEmpty();
-        var questionKey = "operator.actions.chat.accept";
-        if (answerProposal) {
-            questionKey = "operator.decision.chat_use_words";
-        } else if (loop.endedChat) {
-            questionKey = "operator.actions.chat.follow_up";
-        }
-        var question = MessageCatalogue.format(prompt.locale(), questionKey, Map.of());
+        var question = MessageCatalogue.format(prompt.locale(), questionKey(loop, answerProposal), Map.of());
         var rejectKey = MessageCatalogue.format(prompt.locale(), "operator.actions.key.reject", Map.of());
         var yesKey = MessageCatalogue.format(prompt.locale(), "operator.key.yes", Map.of());
         var keys = MessageCatalogue.format(prompt.locale(), held ? "operator.actions.accept_reject_held"
                             : "operator.actions.accept_reject", Map.of("key", rejectKey, "yes", yesKey));
         while (true) {
             var answer = prompt.askRaw(question + " " + keys, STATE_ID, question, subjectId);
-            if (answer.equalsIgnoreCase(yesKey) || answer.isEmpty() && !held) {
-                return ProposalDecision.ACCEPT;
+            if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
+                tellHeldLinesNotSent(loop);
+                throw new StartPrompt.StartLeftException();
+            }
+            var decision = decisionOf(answer, yesKey, rejectKey, held);
+            if (decision != null) {
+                return decision;
             }
             if (answer.isEmpty()) {
                 prompt.line(Style.Role.ATTENTION, "operator.actions.chat.held_not_accepted",
                                     Map.of("key", rejectKey, "yes", yesKey, "leave", leaveKey()));
-                continue;
+            } else {
+                // Any other input is answered with one line and the proposal is asked again; only the leave
+                // key leaves the chat (design Dialogues, links as keys).
+                prompt.line(Style.Role.ATTENTION,
+                                    "?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
+                                    Map.of(KEY_INPUT, TerminalSanitizer.sanitizeLine(answer), KEY_OFFERED,
+                                                        yesKey + ", " + rejectKey + ", " + leaveKey() + ", ?"));
             }
-            if (answer.equalsIgnoreCase(rejectKey)) {
-                return ProposalDecision.REJECT;
-            }
-            if (isNewCommand(answer.trim())) {
-                return ProposalDecision.NEW;
-            }
-            if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            // Any other input is answered with one line and the proposal is asked again; only the leave
-            // key leaves the chat (design Dialogues, links as keys).
-            prompt.line(Style.Role.ATTENTION, "?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
-                                Map.of(KEY_INPUT, TerminalSanitizer.sanitizeLine(answer), KEY_OFFERED,
-                                                    yesKey + ", " + rejectKey + ", " + leaveKey() + ", ?"));
         }
+    }
+
+    private static String questionKey(ChatLoopState loop, boolean answerProposal) {
+        if (answerProposal) {
+            return "operator.decision.chat_use_words";
+        }
+        return loop.endedChat ? "operator.actions.chat.follow_up" : "operator.actions.chat.accept";
+    }
+
+    /**
+     * @param held whether a line typed before the read-back is held, so that {@code Enter} accepts nothing
+     * @return what the answer decides, or {@code null} when it decides nothing
+     */
+    private @Nullable ProposalDecision decisionOf(String answer, String yesKey, String rejectKey, boolean held) {
+        if (answer.isEmpty() ? !held : answer.equalsIgnoreCase(yesKey)) {
+            return ProposalDecision.ACCEPT;
+        }
+        if (answer.equalsIgnoreCase(rejectKey)) {
+            return ProposalDecision.REJECT;
+        }
+        return isNewCommand(answer.trim()) ? ProposalDecision.NEW : null;
+    }
+
+    /** Prints the held lines where the chat ends with the answer given: no message follows to carry them. */
+    private void tellHeldLinesNotSent(ChatLoopState loop) {
+        loop.heldLines.forEach(line -> prompt.line(Style.Role.ATTENTION, "operator.actions.chat.held_not_sent",
+                            Map.of("text", OutputSafety.stripControlSequences(line))));
+        loop.heldLines.clear();
     }
 
     private ProposalDecision askRejectOnly(boolean endedChat) {

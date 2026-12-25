@@ -66,10 +66,11 @@ export function failedCheckOf(value: unknown): FailedSpeechCheck | undefined {
 
 /**
  * @param value an address as it was typed
- * @returns whether it is `https` with a host and nothing after it: the engine adds the path itself
+ * @returns whether it is `https` with a host the engine reads (ASCII letters, digits, dots and
+ *   hyphens, or an IPv6 address) and nothing after it: the engine adds the path itself
  */
 function isProviderAddress(value: string): boolean {
-  if (/[\s?#@\\]/.test(value) || !/^https:\/\/[^/]+\/?$/i.test(value)) return false;
+  if (!/^https:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d{1,5})?\/?$/i.test(value)) return false;
   return URL.canParse(value);
 }
 

@@ -120,6 +120,8 @@ final class StartDialogue {
     private @Nullable String adoptedEpic;
     private @Nullable String titleOverride;
     private @Nullable String idOverride;
+    /** Whether the last creation was refused and its ready step is still to be shown. */
+    private boolean creationRefused;
     private @Nullable StartStateResource state;
 
     private StartDialogue(OperatorContext context, PrintWriter out, PrintWriter err, EntryKind kind,
@@ -229,8 +231,8 @@ final class StartDialogue {
         while (true) {
             var current = Objects.requireNonNull(state, KEY_STATE);
             switch (current.state()) {
-                case CHOOSE, SOURCES -> sources();
-                case READY -> {
+                case CHOOSE, SOURCES, EPIC_SOURCES -> sources();
+                case READY, EPIC_READY -> {
                     var exit = ready();
                     if (exit.isPresent()) {
                         return exit.getAsInt();
@@ -253,7 +255,7 @@ final class StartDialogue {
                 }
                 case EPIC_ADOPT -> adoption();
                 case EPIC_ADOPT_FAILED -> adoptionFailed();
-                case REFUSED -> {
+                case REFUSED, EPIC_REFUSED -> {
                     renderer.refused(Objects.requireNonNull(current.refusal(), "refusal"));
                     return EXIT_FAILURE;
                 }
@@ -777,7 +779,12 @@ final class StartDialogue {
             return OptionalInt.empty();
         }
         var entry = entry();
-        renderer.ready(state, 2, totalSteps());
+        if (creationRefused) {
+            // What was typed while the refused creation ran answers no step the operator has not seen.
+            TypedAhead.discard(prompt.reader().getTerminal());
+            creationRefused = false;
+        }
+        renderer.ready(state, 2, totalSteps(), typedTitle(), typedId());
         if (!prompt.asks()) {
             return create();
         }
@@ -810,15 +817,33 @@ final class StartDialogue {
         }
         var ready = state.ready();
         if (ready != null && ready.idEditable()) {
-            var id = prompt.askRaw(text("start.ready.id_row", Map.of("id", ready.planId(),
-                                KEY_ORIGIN, text("start.ready.id_origin_free", Map.of()))), KEY_STATE_READY,
-                                text("start.ready.id_row", Map.of("id", ready.planId(),
-                                                    KEY_ORIGIN, text("start.ready.id_origin_free", Map.of()))),
-                                entry.entryId());
+            var typed = typedId();
+            var row = typed != null ? text("start.ready.id_typed", Map.of("id", typed))
+                                : text("start.ready.id_row", Map.of("id", ready.planId(),
+                                                    KEY_ORIGIN, text("start.ready.id_origin_free", Map.of())));
+            var id = prompt.askRaw(row, KEY_STATE_READY, row, entry.entryId());
             if (!id.isEmpty()) {
                 idOverride = id;
             }
         }
+    }
+
+    /**
+     * @return the title typed at the ready step or given with the verb, or {@code null} for the proposed one
+     */
+    private @Nullable String typedTitle() {
+        return typed(titleOverride != null ? titleOverride : answers.title);
+    }
+
+    /**
+     * @return the id typed at the ready step or given with the verb, or {@code null} for the proposed one
+     */
+    private @Nullable String typedId() {
+        return typed(idOverride != null ? idOverride : answers.id);
+    }
+
+    private static @Nullable String typed(@Nullable String value) {
+        return value != null && !value.isBlank() ? value : null;
     }
 
     /**
@@ -829,12 +854,12 @@ final class StartDialogue {
      */
     private OptionalInt create() throws IOException {
         var body = new LinkedHashMap<String, Object>();
-        var title = titleOverride != null ? titleOverride : answers.title;
-        var id = idOverride != null ? idOverride : answers.id;
-        if (title != null && !title.isBlank()) {
+        var title = typedTitle();
+        var id = typedId();
+        if (title != null) {
             body.put(KEY_TITLE, title);
         }
-        if (id != null && !id.isBlank()) {
+        if (id != null) {
             body.put(kind.epic() ? StartStateResource.ARG_EPIC_SLUG : StartStateResource.ARG_PLAN_SLUG, id);
         }
         StartStateResource answer;
@@ -853,6 +878,7 @@ final class StartDialogue {
             return OptionalInt.of(EXIT_FAILURE);
         }
         renderer.commitRefused(refusal);
+        creationRefused = true;
         if (refusal.reason().refusesId()) {
             idOverride = null;
             answers.id = null;

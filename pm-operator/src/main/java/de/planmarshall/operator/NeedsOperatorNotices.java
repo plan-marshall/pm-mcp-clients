@@ -181,7 +181,7 @@ public final class NeedsOperatorNotices {
                 continue;
             }
             var where = placeOfItem(item);
-            var text = ConsoleNotice.formatNeedsLine(locale, item.kind(), where, style);
+            var text = ConsoleNotice.formatNeedsLine(locale, item, where, style);
             var scope = where.isBlank() ? MessageCatalogue.format(locale, "common.kind.machine", Map.of()) : where;
             notices.add(new Notice(item.kind().value(), text, scope));
         }

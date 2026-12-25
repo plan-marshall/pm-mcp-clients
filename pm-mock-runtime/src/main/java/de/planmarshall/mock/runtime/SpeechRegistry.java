@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -96,7 +95,6 @@ final class SpeechRegistry {
     private static final String INVALID_METHOD = "method is one of local, provider";
     private static final String KEY_TRANSCRIPTION = "transcription";
     private static final String KEY_METHODS = "methods";
-    private static final String KEY_METHOD = "method";
     private static final String KEY_MODEL_PATH = "model_path";
     private static final String KEY_SPEECH_LOCAL = "speech_local";
     private static final String KEY_NAME = "name";
@@ -174,6 +172,10 @@ final class SpeechRegistry {
         }
     }
 
+    /** One address a provider's consent was given for: consenting to another one leaves it as it is. */
+    private record ConsentedAddress(String providerId, String baseUrl) {
+    }
+
     /** The answer of one transcription. */
     private record Script(Outcome outcome, String text, String reason) {
     }
@@ -205,8 +207,8 @@ final class SpeechRegistry {
     private @Nullable SpeechProvider provider;
     /** Why the recorded local model cannot be used now, as the control route set it, or {@code null}. */
     private @Nullable SpeechUnavailableReason localUnavailable;
-    /** The address each remembered consent of a provider was given for, by the provider's id. */
-    private final Map<String, String> consentedAddresses = new HashMap<>();
+    /** The providers and addresses consented to; one counts only while its consent is remembered. */
+    private final Set<ConsentedAddress> consentedAddresses = new HashSet<>();
 
     private @Nullable String origin;
     private final Deque<SpeechMethod> pending = new ArrayDeque<>();
@@ -312,7 +314,7 @@ final class SpeechRegistry {
         var named = SpeechProvider.fromMap(fixture);
         if (named != null) {
             provider = named;
-            consentedAddresses.put(named.providerId(), named.baseUrl());
+            consentedAddresses.add(new ConsentedAddress(named.providerId(), named.baseUrl()));
         }
         var path = JsonTree.string(fixture, KEY_MODEL_PATH);
         if (path != null) {
@@ -420,10 +422,18 @@ final class SpeechRegistry {
                 recorded != null ? recorded.providerId() : null);
     }
 
+    /** Adds an address to a provider's consent; what a withdrawn consent covered does not come back. */
+    private void rememberAddress(SpeechProvider named) {
+        if (!ledger.remembered(ConsentKind.TRANSCRIBE_PROVIDER, named.providerId())) {
+            consentedAddresses.removeIf(consent -> consent.providerId().equals(named.providerId()));
+        }
+        consentedAddresses.add(new ConsentedAddress(named.providerId(), named.baseUrl()));
+    }
+
     /** A consent holds for the provider and the address it was given for: another address asks again. */
     private boolean consented(SpeechProvider named) {
         return ledger.remembered(ConsentKind.TRANSCRIBE_PROVIDER, named.providerId())
-                && named.baseUrl().equals(consentedAddresses.get(named.providerId()));
+                && consentedAddresses.contains(new ConsentedAddress(named.providerId(), named.baseUrl()));
     }
 
     // ---- the walk of the roles step ------------------------------------------------------------
@@ -686,10 +696,10 @@ final class SpeechRegistry {
         }
         if (answer == ConsentAnswer.YES_REMEMBER) {
             var named = method == SpeechMethod.PROVIDER ? walkProvider : null;
-            ledger.remember(kind, named != null ? named.providerId() : null, channel);
             if (named != null) {
-                consentedAddresses.put(named.providerId(), named.baseUrl());
+                rememberAddress(named);
             }
+            ledger.remember(kind, named != null ? named.providerId() : null, channel);
         } else if (answer == ConsentAnswer.YES) {
             grantedOnce.add(method);
         }

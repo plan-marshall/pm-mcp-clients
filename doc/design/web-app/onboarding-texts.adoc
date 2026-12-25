@@ -171,7 +171,7 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 
 |`onboard.roles.speech.credential_hint`
 |The token is not asked here: it is stored with the credentials.
-|Das Token wird nicht hier gefragt: Es liegt bei den Zugangsdaten.
+|Nach dem Token wird hier nicht gefragt: Es liegt bei den Zugangsdaten.
 
 |`onboard.roles.speech.provider_invalid`
 |{field, select, provider_id {Up to 32 lower-case letters, digits and hyphens, beginning with a letter.} base_url {An address with https:// and without a path, such as https://api.example.com.} model_id {At most 128 characters.} other {3 to 64 lower-case letters, digits and hyphens, with no hyphen at the beginning or the end.}}

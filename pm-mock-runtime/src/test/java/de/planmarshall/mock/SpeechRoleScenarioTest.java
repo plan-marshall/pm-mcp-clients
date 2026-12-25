@@ -586,6 +586,28 @@ class SpeechRoleScenarioTest {
         }
 
         @Test
+        @DisplayName("keeps the provider in use when a walk with another address of it ends at a failed check")
+        void shouldKeepTheProviderInUseAfterAFailedCheck() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.allow(SpeechMethod.PROVIDER, "", PROVIDER_WITH_TOKEN, YES_REMEMBER);
+                var recorded = session.role();
+                session.link("speech");
+                var moved = providerOf(PROVIDER_WITH_TOKEN)
+                        .replace(addressOf(PROVIDER_WITH_TOKEN), addressOf(PROVIDER_WITHOUT_TOKEN));
+                session.step("{\"link\":\"allow\",\"methods\":[\"local\",\"provider\"],\"model_path\":\"" + MODEL_BROKEN
+                        + "\"," + moved + "}");
+                session.answer(YES_REMEMBER);
+                assertEquals(CHECK, session.answer(YES_REMEMBER).get("state"));
+
+                assertEquals(CHOOSE, session.state().get("state"));
+
+                assertAll(
+                        () -> assertTrue(recorded.method(SpeechMethod.PROVIDER).available()),
+                        () -> assertEquals(recorded, session.role(), "what was allowed before stays"));
+            }
+        }
+
+        @Test
         @DisplayName("announces the recorded methods, so a client reads the overview again")
         void shouldAnnounceTheRecordedMethods() throws Exception {
             try (var session = Session.onboarding();

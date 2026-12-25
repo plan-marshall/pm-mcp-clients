@@ -423,6 +423,8 @@ The module ships with six canonical scenarios, the ones link:src/main/resources/
 
 A state is a jump target where the engine applies the operator facts it carries: `POST /mock/goto/<state>` enters it and re-seeds its control state (plans, epics, holds, settings, chats, reviews), its decisions, reports, projects, start entry, system lifecycle, cleanup job, and its designer registry (units, catalogue blocks, and enrolled projects merged over `designer.ready`, clearing prior in-memory designer edits; reset restores the scenario's start state) — so the views those facts concern show the state, not the scenario's start.
 
+A start entry a state carries can refuse its creation: with the member `create_refusal` (`{"reason": <a reason of the contract>}`) the first `create` answers with the ready step and that cause, and the next one creates the work. The state `start.create-refused` plays it.
+
 A case is a state of one of these files. `<scenario>#<state>` starts in it, and `ScenarioRegistry` resolves the case names (`status-only`, `onboarding-happy`, `web-pairing`, the onboarding harness cases, and the per-flow cases) to their states.
 
 `StandardScenarios.ALL` provides an unmodifiable list of all delivered standard scenario names.

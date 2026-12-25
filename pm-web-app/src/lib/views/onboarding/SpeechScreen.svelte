@@ -52,7 +52,9 @@
 
   /** @param method a method @returns whether it is chosen now */
   function isChosen(method: SpeechMethodName): boolean {
-    return chosen[method] ?? methods.some((state) => state.method === method && state.allowed);
+    // A check that did not pass was asked for the local model: its file stands ready for the next try.
+    const tried = method === 'local' && failedCheck !== undefined;
+    return chosen[method] ?? (tried || methods.some((m) => m.method === method && m.allowed));
   }
 
   const modelPath = $derived(

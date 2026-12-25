@@ -19,8 +19,8 @@ import org.jspecify.annotations.Nullable;
  * the commit. A refused creation creates nothing and returns the entry to its ready state with the
  * reason ({@link CommitRefusal}).
  * <p>
- * The wire value is the one of the message key {@code start.commit_refused.<wire>}. The list fails
- * closed: a reason read from the wire that is not a member is refused.
+ * The wire value is the one of the message key {@code start.commit_refused.<wire>}. A reason
+ * read from the wire that is not of the list is {@link #OTHER}: the creation was refused all the same.
  */
 public enum CommitRefusalReason {
 
@@ -73,7 +73,10 @@ public enum CommitRefusalReason {
     HEAD_NOT_WRITABLE("head_not_writable"),
 
     /** The id is the one of a plan an epic starts itself. */
-    EPIC_POINTER_MISMATCH("epic_pointer_mismatch");
+    EPIC_POINTER_MISMATCH("epic_pointer_mismatch"),
+
+    /** A reason this client does not know: nothing was created, and the cause is told without it. */
+    OTHER("other");
 
     private final String wireValue;
 

@@ -24,7 +24,7 @@ import de.planmarshall.api.json.JsonTree;
  * {@code start-epic.ready}): the creation was refused, nothing was created, and the entry stands at
  * its ready step again with the cause.
  *
- * @param reason the closed reason
+ * @param reason the closed reason, or {@link CommitRefusalReason#OTHER} for one this client does not know
  * @param detail the cause as a message key with its arguments, such as the id that was taken and one
  *               that is free
  */
@@ -81,16 +81,17 @@ public record CommitRefusal(CommitRefusalReason reason, MessageText detail) {
     /**
      * @param map the input map
      * @return the parsed refusal
-     * @throws IOException if a member is missing or unknown, or the reason is not of the closed list
+     * @throws IOException if a member is missing or unknown
      */
     public static CommitRefusal fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
         StartJson.requireOnlyKnown(map, KNOWN_FIELDS, TYPE);
         var wire = JsonTree.string(map, FIELD_REASON);
-        var reason = CommitRefusalReason.fromWireOrNull(wire);
-        if (reason == null) {
-            throw new JsonFormatException("Unknown " + FIELD_REASON + " in " + TYPE + ": " + wire);
+        if (wire == null || wire.isBlank()) {
+            throw new JsonFormatException("Missing required field for " + TYPE + ": " + FIELD_REASON);
         }
+        var known = CommitRefusalReason.fromWireOrNull(wire);
+        var reason = known != null ? known : CommitRefusalReason.OTHER;
         var detail = JsonTree.optionalObject(map, FIELD_DETAIL, TYPE);
         if (detail.isEmpty()) {
             throw new JsonFormatException("Missing required field for " + TYPE + ": " + FIELD_DETAIL);

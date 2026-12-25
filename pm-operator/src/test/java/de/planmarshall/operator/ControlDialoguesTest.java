@@ -29,8 +29,10 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.ChatResource;
@@ -111,7 +113,7 @@ class ControlDialoguesTest {
                          "decided":0,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"open","proposal":{"kind":"promote","rationale":"two modules"}}]}
+                            "trust":"trusted","state":"open","proposal":"promote to a plan"}]}
                         """;
 
     private static final String REVIEW_KEPT = """
@@ -119,7 +121,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
+                            "trust":"trusted","state":"kept","proposal":"promote to a plan"}]}
                         """;
 
     private static final String REVIEW_COMMITTED = """
@@ -127,7 +129,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
+                            "trust":"trusted","state":"kept","proposal":"promote to a plan"}]}
                         """;
 
     private static final String CHAT = """
@@ -1111,7 +1113,7 @@ class ControlDialoguesTest {
         var two = REVIEW.replace("\"total\":1", "\"total\":2").replace("]}", "," +
                             "{\"item_id\":\"F-2\",\"register\":\"findings\",\"statement\":\"Second\"," +
                             "\"rules\":[],\"origin\":\"landing\",\"trust\":\"trusted\",\"state\":\"open\"," +
-                            "\"proposal\":{\"kind\":\"keep\",\"rationale\":\"still true\"}}]}");
+                            "\"proposal\":\"keep\"}]}");
         serve((request, response) -> {
             var path = request.target();
             if (path.contains("/review?")) {
@@ -2018,12 +2020,31 @@ class ControlDialoguesTest {
     @EnableGeneratorController
     class DecompositionBehaviour {
 
+        /** Types each line once its prompt is shown: the dialogue drops what is typed before a cut is shown. */
+        private void answerEach(String keys) {
+            var lines = keys.lines().toList();
+            Thread.ofPlatform().daemon(true).name("answering-operator").start(() -> {
+                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                for (var answered = 0; answered < lines.size(); answered++) {
+                    while (prompts() <= answered && System.nanoTime() < deadline) {
+                        LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+                    }
+                    virtual.type(lines.get(answered) + "\n");
+                }
+                virtual.endOfInput();
+            });
+        }
+
+        private int prompts() {
+            return out.toString().split(StartPrompt.SUFFIX, -1).length - 1;
+        }
+
         @Test
         @DisplayName("an input the cut does not offer is answered with one line, and q leaves keeping the draft")
         void notOffered() throws Exception {
             var server = serveDecomposition(CUT);
             var input = Generators.letterStrings(8, 12).next();
-            script(input + "\nq\n");
+            answerEach(input + "\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2037,7 +2058,7 @@ class ControlDialoguesTest {
         @DisplayName("? says that nothing more is explained")
         void questionMark() throws Exception {
             serveDecomposition(CUT);
-            script("?\nq\n");
+            answerEach("?\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2049,7 +2070,7 @@ class ControlDialoguesTest {
         @DisplayName("German v leaves and keeps the draft")
         void germanLeave() throws Exception {
             var server = serveDecomposition(CUT);
-            script("v\n");
+            answerEach("v\n");
 
             assertEquals(0, decompose(german()));
 
@@ -2062,7 +2083,7 @@ class ControlDialoguesTest {
         void openAndEdit() throws Exception {
             var server = serveDecomposition(CUT);
             var words = Generators.letterStrings(8, 30).next();
-            script("2\ne\n" + words + "\n\nq\n");
+            answerEach("2\ne\n" + words + "\n\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2079,7 +2100,7 @@ class ControlDialoguesTest {
         @DisplayName("Enter agrees: a cut whose checks pass is committed")
         void agreeCommits() throws Exception {
             var server = serveDecomposition(CUT_PASSING);
-            script("\n");
+            answerEach("\n");
 
             assertEquals(0, decompose(context));
 
@@ -2090,7 +2111,7 @@ class ControlDialoguesTest {
         @DisplayName("Enter over a cut whose checks fail commits nothing and shows the cut again")
         void agreeRefusedByChecks() throws Exception {
             var server = serveDecomposition(CUT);
-            script("\nq\n");
+            answerEach("\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2102,7 +2123,7 @@ class ControlDialoguesTest {
         @DisplayName("an open plan offers no drop: d is answered and the same prompt asked again")
         void dropNotOffered() throws Exception {
             var server = serveDecomposition(CUT);
-            script("1\nd\nb\nq\n");
+            answerEach("1\nd\nb\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2117,7 +2138,7 @@ class ControlDialoguesTest {
         @DisplayName("? at an open plan says that nothing more is explained and asks again")
         void planQuestionMark() throws Exception {
             serveDecomposition(CUT);
-            script("1\n?\nb\nq\n");
+            answerEach("1\n?\nb\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2131,7 +2152,7 @@ class ControlDialoguesTest {
         @DisplayName("keep, back, Enter and q at an open plan return to the cut and send nothing")
         void planBackToCut(String answer) throws Exception {
             var server = serveDecomposition(CUT);
-            script("1\n" + answer + "\nq\n");
+            answerEach("1\n" + answer + "\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2147,7 +2168,7 @@ class ControlDialoguesTest {
         void germanPlanPrompt() throws Exception {
             var server = serveDecomposition(CUT);
             var input = Generators.letterStrings(8, 12).next();
-            script("1\n" + input + "\nv\nv\n");
+            answerEach("1\n" + input + "\nv\nv\n");
 
             assertEquals(0, decompose(german()));
 
@@ -2165,7 +2186,7 @@ class ControlDialoguesTest {
             var server = serveDecomposition(CUT);
             var words = Generators.letterStrings(8, 30).next();
             var input = Generators.letterStrings(8, 12).next();
-            script("2\ne\n" + words + "\n?\n" + input + "\n\nq\n");
+            answerEach("2\ne\n" + words + "\n?\n" + input + "\n\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2181,7 +2202,7 @@ class ControlDialoguesTest {
         @DisplayName("empty words send no instruction, read nothing back and keep the cut")
         void emptyWordsSendNothing(String keys) throws Exception {
             var server = serveDecomposition(CUT);
-            script(keys.replace(' ', '\n') + "\n\nq\n");
+            answerEach(keys.replace(' ', '\n') + "\n\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2195,7 +2216,7 @@ class ControlDialoguesTest {
         void numberBeyondPlans() throws Exception {
             serveDecomposition(CUT);
             var number = Generators.integers(3, 999).next();
-            script(number + "\nq\n");
+            answerEach(number + "\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2209,7 +2230,7 @@ class ControlDialoguesTest {
         void onePlanCut() throws Exception {
             serveDecomposition(CUT_PASSING, CUT_PASSING);
             var input = Generators.letterStrings(8, 12).next();
-            script(input + "\n1\nb\nq\n");
+            answerEach(input + "\n1\nb\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2223,7 +2244,7 @@ class ControlDialoguesTest {
         @DisplayName("an epic without a drafted decomposition says so and asks nothing")
         void noDecomposition() throws Exception {
             var server = serveDecomposition(null, CUT);
-            script("");
+            answerEach("");
 
             assertEquals(0, decompose(context));
 

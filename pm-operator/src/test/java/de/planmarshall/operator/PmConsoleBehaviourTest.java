@@ -497,6 +497,27 @@ class PmConsoleBehaviourTest {
     }
 
     @Test
+    @DisplayName("a hold's notification names the plan or the epic its notice opens, whatever else the event names")
+    void needsNotificationNamesWhatTheNoticeOpens() {
+        var plan = Generators.letterStrings(4, 12).next();
+        var epic = Generators.letterStrings(4, 12).next();
+        assertAll(
+                            () -> assertEquals("plan " + plan + " needs you: held",
+                                                notificationText("hold.opened", Map.of("kind", "held", "subject_id",
+                                                                    plan, "subject_kind", "plan", "epic_id", epic))),
+                            () -> assertEquals("plan " + plan + " needs you: held",
+                                                notificationText("hold.opened", Map.of("kind", "held",
+                                                                    "plan_id", plan))),
+                            () -> assertEquals("epic " + epic + " needs you: landing failed",
+                                                notificationText("hold.opened", Map.of("kind", "landing_failed",
+                                                                    "plan_id", plan, "epic_id", epic))),
+                            () -> assertEquals("epic " + epic + " needs you: stalled",
+                                                notificationText("hold.opened", Map.of("kind", "stalled",
+                                                                    "epic_id", epic)))
+        );
+    }
+
+    @Test
     @DisplayName("needs notifications resolve a declared project or workspace scope")
     void needsNotificationDeclaredScopes() {
         var subject = Generators.letterStrings(4, 12).next();

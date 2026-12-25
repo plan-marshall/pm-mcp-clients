@@ -235,6 +235,77 @@ class StartDialogueContractTest {
                             () -> assertEquals(1, creations.size()));
     }
 
+    @Test
+    @DisplayName("a refusal for a reason that is not of the closed list is told as a refusal, without the reason")
+    void unknownReasonIsToldAsRefused() throws Exception {
+        var id = lowerLetters();
+        var reason = "zq_" + lowerLetters();
+        var refused = refused(EntryKind.PLAN, id, CommitRefusal.of(CommitRefusalReason.CONFIG_DIRTY, Map.of()))
+                            .toJson().replace("config_dirty", reason);
+        var ready = refused(EntryKind.PLAN, id, null);
+
+        var outcome = run((request, response) -> response.json(200,
+                                                CREATE_TARGET.equals(request.target()) ? refused : ready.toJson()),
+                            null, "plan", "add", "--project", project(), "--entry", ENTRY, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("what the start needs has changed meanwhile"),
+                                                outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains(reason), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains(NOT_UNDERSTOOD), outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("a refusal that carries no ready step still names its cause")
+    void refusalWithoutAReadyStepNamesItsCause() throws Exception {
+        var id = lowerLetters();
+        var bare = StartStateResource.of(entry(EntryKind.PLAN, StartState.READY, id), null, null, null, List.of(),
+                            CommitRefusal.idTaken(id, id + "-2"));
+        var ready = refused(EntryKind.PLAN, id, null);
+
+        var outcome = run((request, response) -> response.json(200,
+                                                (CREATE_TARGET.equals(request.target()) ? bare : ready).toJson()),
+                            null, "plan", "add", "--project", project(), "--entry", ENTRY, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains(
+                                                                    id + " could not be created: the id " + id + " was taken meanwhile"),
+                                                outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("a refusal that is not about the id keeps what was typed: the ready step shows it and sends it again")
+    void otherRefusalKeepsTheTypedValues() throws Exception {
+        var proposed = lowerLetters();
+        var title = lowerLetters();
+        var id = lowerLetters();
+        var creations = new ArrayList<Map<String, Object>>();
+        var ready = refused(EntryKind.PLAN, proposed, null);
+        var refused = refused(EntryKind.PLAN, proposed,
+                            CommitRefusal.of(CommitRefusalReason.CONFIG_DIRTY, Map.of()));
+        var committed = state(entry(EntryKind.PLAN, StartState.COMMITTED, id), null, List.of());
+
+        var outcome = run((request, response) -> {
+            if (!CREATE_TARGET.equals(request.target())) {
+                response.json(200, ready.toJson());
+                return;
+            }
+            creations.add(JsonTree.asObject(JsonTree.parse(request.bodyText())));
+            response.json(200, (creations.size() == 1 ? refused : committed).toJson());
+        }, "e\n" + title + "\n" + id + "\n\n\n", "plan", "add", "--project", project(), "--entry", ENTRY);
+
+        var rendered = outcome.rendered();
+        var step = rendered.substring(rendered.lastIndexOf("[2/2]"));
+        var typed = Map.<String, Object>of("title", title, "plan_slug", id);
+        assertAll(
+                            () -> assertEquals(List.of(typed, typed), creations),
+                            () -> assertTrue(step.contains("[" + title + "]"), step),
+                            () -> assertTrue(step.contains("[" + id + "]"), step),
+                            () -> assertFalse(step.contains("[" + proposed + "]"), step));
+    }
+
     @ParameterizedTest(name = "{0} with the detail {1}")
     @CsvSource(delimiter = '|', textBlock = """
                         plan_id_taken | start.commit_refused.plan_id_taken | what the start needs has changed meanwhile
@@ -465,7 +536,8 @@ class StartDialogueContractTest {
 
     private static StartStateResource refused(EntryKind entryKind, String id, @Nullable CommitRefusal refusal) {
         var ready = new StartReadyResource(null, id, true, false, null, List.of(), null, false, null, null, null, null);
-        return StartStateResource.of(entry(entryKind, StartState.READY, id), ready, null, null, List.of(), refusal);
+        var state = StartState.fromWire(entryKind.epic() ? "start-epic.ready" : "start.ready");
+        return StartStateResource.of(entry(entryKind, state, id), ready, null, null, List.of(), refusal);
     }
 
     private static EntryResource entry(EntryKind entryKind, StartState state, String id) {

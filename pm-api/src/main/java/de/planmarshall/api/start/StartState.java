@@ -30,7 +30,7 @@ public enum StartState {
     /** A plan's entry gathers its sources ({@code start.sources}). */
     SOURCES("start.sources"),
 
-    /** A plan's or an epic's entry is ready to create its work ({@code start.ready}). */
+    /** A plan's entry is ready to create the plan ({@code start.ready}). */
     READY("start.ready"),
 
     /** A plan's entry chooses a recipe ({@code start.recipe}). */
@@ -39,11 +39,20 @@ public enum StartState {
     /** A recipe's plan is being created ({@code start.recipe-create}). */
     RECIPE_CREATE("start.recipe-create"),
 
-    /** The setup gate refused the start ({@code start.refused}). */
+    /** The setup gate refused the start of a plan ({@code start.refused}). */
     REFUSED("start.refused"),
 
     /** The plan was created and the entry is done; the state names the plan ({@code start.committed}). */
     COMMITTED("start.committed"),
+
+    /** An epic's entry gathers its sources ({@code start-epic.sources}). */
+    EPIC_SOURCES("start-epic.sources"),
+
+    /** An epic's entry is ready to create the epic ({@code start-epic.ready}). */
+    EPIC_READY("start-epic.ready"),
+
+    /** The setup gate refused the start of an epic ({@code start-epic.refused}). */
+    EPIC_REFUSED("start-epic.refused"),
 
     /** An epic's entry offers an adoptable ledger ({@code start-epic.adopt}). */
     EPIC_ADOPT("start-epic.adopt"),
@@ -92,6 +101,40 @@ public enum StartState {
      */
     public static StartState committedOf(EntryKind kind) {
         return kind.epic() ? EPIC_COMMITTED : COMMITTED;
+    }
+
+    /**
+     * The state as the catalogue names it for the kind of work: the sources, the ready step and the
+     * refusal of the gate have a name of their own in an epic's start.
+     *
+     * @param kind the kind of work an entry starts
+     * @return this state, or its counterpart in an epic's start
+     */
+    public StartState in(EntryKind kind) {
+        if (!kind.epic()) {
+            return this;
+        }
+        return switch (this) {
+            case SOURCES -> EPIC_SOURCES;
+            case READY -> EPIC_READY;
+            case REFUSED -> EPIC_REFUSED;
+            case COMMITTED -> EPIC_COMMITTED;
+            default -> this;
+        };
+    }
+
+    /**
+     * @return {@code true} at the ready step of a plan or an epic, the one step that creates the work
+     */
+    public boolean ready() {
+        return this == READY || this == EPIC_READY;
+    }
+
+    /**
+     * @return {@code true} if the setup gate refused the start of a plan or an epic
+     */
+    public boolean refused() {
+        return this == REFUSED || this == EPIC_REFUSED;
     }
 
     /**
