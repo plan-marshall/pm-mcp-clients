@@ -245,7 +245,7 @@ An epic starts its launchable plans by itself, up to how many may run at once, w
 [#epic-settings]
 === An Epic's Settings
 
-_Epic settings…_ (`Epic-Einstellungen…`, a noun with `…` because it opens a dialogue; link:texts-and-languages.adoc#acts-and-links[Texts and Languages, Acts and Links], link:../web-app/components.adoc#labels[Components, Labels]) shows an epic's values in a dialogue shaped like _Plan settings…_ (<<settings>>) and changes them with the acts the action bar already sends.
+_Epic settings…_ (`Epic-Einstellungen…`, a noun with `…` because it opens a dialogue; link:texts-and-languages.adoc#acts-and-links[Texts and Languages, Acts and Links], link:../web-app/components.adoc#labels[Components, Labels]) shows an epic's values in a dialogue shaped like _Plan settings…_ (<<settings>>) and changes them with the acts of the action bar; the epic's identity mark stands in a group of its own.
 
 ----
   Settings · relay-hardening                                           running
@@ -254,16 +254,19 @@ _Epic settings…_ (`Epic-Einstellungen…`, a noun with `…` because it opens 
                   Common files allowed    0
                   Scope                   3 at once
                                           (raised by Next plan or in the project's settings)
+  Identity mark   Letters  [RH]   Colour  ◉ Tone 1  ○ Tone 2  …      Preview  ▣
+                                                               [Save the mark]
   ─────────────────────────────────────────────────────────────────────────────
-                                                                       [Close]
+                                                               [Close]  [Save]
 ----
 
-* *Client-only act*: neither the runtime nor the mock lists an epic `settings` act; the client offers _Epic settings…_ locally in every state of an epic except `ended`, and the dialogue sends only the acts the action bar already sends (`auto` and `common_files`), with no new request to the runtime.
-* *Origins where served*: the dialogue holds _Automatic_ (`auto_start`), _Common files allowed_ (`overlap_max_files`), and the scope (`scope`), each with its origin (`from the epic`, `from the project`, `from the machine`) only where the epic resource serves one. No origin is served for an epic today, so each value is shown without an origin.
-* *`epic-settings.open`* opens the dialogue with the epic's current values, each with its origin where served (none today); _Close_ leaves the dialogue.
-* *`epic-settings.value`* offers _Automatic_ as a switch and _Common files allowed_ as a number field. A field is editable only when the epic's act table for the current state lists its act (`auto` and `common_files` in `running` and `waiting for you`; `auto` only in `held`; neither in `landing`). Where the state does not offer the act, the field is shown read-only with its value and the reason, and the dialogue never sends an act the table does not list. The scope has no request of its own today and is shown read-only, naming the two ways it changes: raised by one through _Next plan_ (`raise_scope`), or in the project's settings (<<epic-actions>>).
-* *`epic-settings.apply`* sends each changed editable value through the same one-act request the action bar sends today: _Automatic_ through `auto` with the value it sets (`{enabled}`, never a flip; <<epic-auto>>), and _Common files allowed_ through `common_files`. The action bar keeps its own controls. Refusals and "changed meanwhile" follow the acts the values use (<<conflict>>).
-* *In the terminal*, the same values are set through the epic's existing commands (`epic auto`, `epic auto --common-files`).
+* *Client-only act*: neither the runtime nor the mock lists an epic `settings` act; the client offers _Epic settings…_ locally in every state of an epic except `ended`, and _Save_ sends only acts of the action bar (`auto` and `common_files`).
+* *Origins where served*: the dialogue holds _Automatic_ (`auto_start`), _Common files allowed_ (`overlap_max_files`), and the scope (`scope`), each with its origin (`from the epic`, `from the project`, `from the machine`) only where the epic resource serves one. It serves none, so each value is shown without an origin.
+* *`epic-settings.open`* opens the dialogue with the epic's current values; _Close_ leaves the dialogue.
+* *`epic-settings.value`* offers _Automatic_ as a switch and _Common files allowed_ as a number field. A field is editable only when the epic's act table for the current state lists its act (`auto` and `common_files` in `running` and `waiting for you`; `auto` only in `held`; neither in `landing`). Where the state does not offer the act, the field is shown read-only with its value and the reason, and the dialogue never sends an act the table does not list. The scope has no request of its own and is shown read-only, naming the two ways it changes: raised by one through _Next plan_ (`raise_scope`), or in the project's settings (<<epic-actions>>).
+* *`epic-settings.apply`* sends each changed editable value through the same one-act request the action bar sends: _Automatic_ through `auto` with the value it sets (`{enabled}`, never a flip; <<epic-auto>>), and _Common files allowed_ through `common_files`. The action bar keeps its own controls. Refusals and "changed meanwhile" follow the acts the values use (<<conflict>>).
+* *Identity mark* shows the mark the epic holds and sets it by its own act, _Save the mark_, never with _Save_ (link:starting-work.adoc#identity-mark[Starting Work, The Identity Mark]).
+* *In the terminal*, _Automatic_ and _Common files allowed_ are set through the epic's existing commands (`epic auto`, `epic auto --common-files`).
 
 [#archive-check]
 === Archiving: Is It Through?
@@ -432,7 +435,7 @@ What the role of a chat is given, and how it stays current (link:../../../../pm-
 [#chat-acts]
 === Acts Stay in Their Views
 
-The chat carries out one act, its own proposal, read back and accepted as above. Every other act — pause, start, settings, ending, the next plan, the automatic start, decomposing again, archiving, a hold's acts, a decision's answers — stays in its view, done there by the operator with its own checks, confirmation and audit (the operator, 2026-11-09, D5: "the chat should not establish its own workflow interactions"):
+The chat carries out one act, its own proposal, read back and accepted as above. Every other act — pause, start, settings, ending, the next plan, the automatic start, decomposing again, archiving, a hold's acts, a decision's answers — stays in its view, done there by the operator with its own checks, confirmation and audit:
 
 * *The role may name an act* (`pause fix-relay after the current task`); it never proposes or performs one.
 * *What has acts of its own is shown with its state* — a decision, a hold, the plan's queued revision, an act the role named — kept current by the events its view follows, with one way to it, _Open it_ (`control.chat.card.open`), which opens it beside the chat (web) or leaves the chat, kept, for it (terminal). The chat never draws the act itself.
@@ -496,7 +499,7 @@ An ended plan or epic offers one action, _Chat_: a read-only chat about how it w
 ----
 
 * *Scope and role*: the archived record, read from the archive: the outcome, the reason, the history, the decisions, the re-planning records, the events. An ended plan's chat goes to `replan`, an ended epic's to `decompose`; it runs at the project's scope and never changes the archive.
-* *The one proposal is a follow-up plan*: a description drafted in the chat that names the ended plan or epic, read back. _Start a plan with it_ accepts the proposal on the runtime, which opens the start of a new plan in the same project with that description stored (link:starting-work.adoc#sources[The List of Sources]), and the chat says `A new plan is being started in pm-mcp-clients with this description; go on with its sources.` (`control.chat.follow_up.opened`) without a way to the entry; the operator goes on from ① Sources as with any start, and nothing starts before _Start the plan_. The chat about the ended work goes on and stays with it: the operator may ask on, or draft another follow-up; the start has a chat of its own.
+* *The one proposal is a follow-up plan*: a description drafted in the chat that names the ended plan or epic, read back. _Start a plan with it_ accepts the proposal on the runtime, which opens the start of a new plan in the same project with that description stored (link:starting-work.adoc#sources[The List of Sources]), and the chat says `A new plan is being started in pm-mcp-clients with this description, as entry <entry_id>; go on with its sources.` (`control.chat.follow_up.opened_entry`; `control.chat.follow_up.opened` where the proposal names no entry). In the web app the line leads to that entry; the terminal's `plan add --entry <entry_id>` goes on with it. The operator goes on from ① Sources as with any start, and nothing starts before _Start the plan_. The chat about the ended work goes on and stays with it: the operator may ask on, or draft another follow-up; the start has a chat of its own.
 * *The transcript* is kept beside the archive entry, outside the archived record, which stays as it ended.
 * *Disabled* with its reason while no configuration of the routed role qualifies, as every chat.
 

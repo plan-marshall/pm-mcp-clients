@@ -12,14 +12,14 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.
 
 Status: `FINAL`.
 
-The list views of the web app (`/reports`, `/decisions`, the running and ended work of the overview, the workstreams of an epic, and the projects) hold their items client-side already. This design gives each of them one way to use a wide window — the page template it sits on, and for a list the column window of link:navigation.adoc[Navigation] (<<templates>>) — and one shared way to find an item in the list: a filter-as-you-type control.
+The list views of the web app (`/reports`, `/decisions`, the running and ended work of the overview, the workstreams of an epic, and the projects) hold their items client-side. This design gives each of them one way to use a wide window — the page template it sits on, and for a list the column window of link:navigation.adoc[Navigation] (<<templates>>) — and one shared way to find an item in the list: a filter-as-you-type control.
 
-It changes nothing about the data: no endpoint, no record, no server-side search, and no pagination semantics.
+It concerns the client only: it needs no endpoint, no record, no server-side search, and no pagination semantics of its own.
 
 [#templates]
 == Page Templates
 
-link:../../claude_review/ux/proposals.adoc#UX-P-03[UX-P-03] replaced the three layout modes of the list views with four page templates (link:components.adoc#templates[Components, Page Templates]):
+Every view sits on one of four page templates (link:components.adoc#templates[Components, Page Templates]; the proposal is link:../../claude_review/ux/proposals.adoc#UX-P-03[UX-P-03]):
 
 [cols="1,2",options="header"]
 |===
@@ -38,7 +38,7 @@ link:../../claude_review/ux/proposals.adoc#UX-P-03[UX-P-03] replaced the three l
 | At most 1440 px, centred.
 |===
 
-*The template's split is the only layout*: for a list view it is the column window, and no view keeps a layout mode, a layout toggle or a `pm_view_layout_<view>` choice. A view sets no page width of its own. The filter of <<filter>> stays with the view — the template owns the columns, the view owns its items, its matches and its result count.
+*The template's split is the only layout*: for a list view it is the column window, and no view keeps a layout mode or a layout toggle. A view sets no page width of its own. The filter of <<filter>> stays with the view — the template owns the columns, the view owns its items, its matches and its result count.
 
 The table above *names widths only*; the link:README.adoc[web app README] *maps kinds* — a lens is the triage template, a single page the 1440 px dashboard. By that map Settings and Cleanup are single pages and sit on `DashboardPage` at 1440 px, and the Projects explorer is a lens and sits on the column engine (`TriagePage`). The one reading measure a settings form keeps is the 480 px reading column of link:README.adoc#visual-language[the visual language], applied to its fields and never to a table: the paired-devices table keeps the dashboard's width.
 
@@ -65,8 +65,8 @@ One utility (`filterText.ts`) and one component (`FilterInput.svelte`) power eve
 * `Esc` clears the query and keeps the focus; `/` focuses the field unless the focus is already in an input, textarea, select, or contenteditable element. On a view with a filter, `/` is the filter's and does not open find; `Ctrl+K` opens find on every view (link:needs-and-find.adoc#search[What Waits and Find, The Search Button]).
 * A clear button appears while the query is non-empty.
 * The result count sits in an `aria-live="polite"` region, e.g. "3 matches" or "No matches". The region is always in the document, empty while no filter is active, never inserted with the first query: a region added together with its text may not be announced.
-* *One key pattern*: the field's label is `common.filter.label` with the list's name as its argument (_Filter decisions_), its count `common.filter.results`, its clear control `common.filter.clear` and its empty state `common.filter.empty`; a view keeps a key of its own only for a text that says more than the shared one (`<view>.filter.no_matches`, `report.filter.loaded_only`). The labels the two lists used on their own are gone: both read the shared one, and a placeholder is an example value, never a list of the fields (link:components-fields.adoc#field-texts[Fields and Forms, Labels, Hints, Placeholders]).
-* *The Projects list* takes `FilterInput` like every other list; its own filter field, without a count, `Esc` or `/`, goes.
+* *One key pattern*: the field's label is `common.filter.label` with the list's name as its argument (_Filter decisions_), its count `common.filter.results`, its clear control `common.filter.clear` and its empty state `common.filter.empty`; a view keeps a key of its own only for a text that says more than the shared one (`<view>.filter.no_matches`, `report.filter.loaded_only`). A placeholder is an example value, never a list of the fields (link:components-fields.adoc#field-texts[Fields and Forms, Labels, Hints, Placeholders]).
+* *The Projects list* takes `FilterInput` like every other list.
 * A view with no match shows its own empty state (`common.filter.empty` or `<view>.filter.no_matches`); pagination chrome stays visible.
 
 Header counts keep their own meaning: the reports heading still shows the unread count of all loaded reports, and the decisions heading still shows the open-decision count. The filter's count is a separate "matches" figure.
@@ -146,4 +146,4 @@ A view that adopts the components must not implement its own matching rules. A n
 [#rollback]
 == Rollback
 
-Removing the filter inputs returns the views to their unfiltered lists. No data, endpoint, or stored record changes with it. The layout modes are gone and are not restored; a `pm_view_layout_<view>` key a browser still holds is no longer read and is harmless.
+Removing the filter inputs returns the views to their unfiltered lists. No data, endpoint, or stored record changes with it.

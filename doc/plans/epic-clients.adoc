@@ -5,61 +5,37 @@
 
 link:README.adoc[Work packages of `pm-mcp-clients`] » The Client Work
 
-The plan of the client work of this repository: what it is for, how its work is cut, the gate between design and implementation, and the rules every package of it follows. The design packages are run directly in Claude Code sessions; the other packages are implemented through plan-marshall in an epic, which is bootstrapped from its own brief, link:orchestrator-brief.adoc[Orchestrator Brief]. The packages it covers are rows of the link:README.adoc#packages[index], which stays the only place that states their status and dependencies; this file never repeats either.
+The plan of the client work of this repository: what it is for, how its work is cut, the gate between design and implementation, and the rules every package of it follows. Design is made directly in Claude Code sessions; the packages are implemented through plan-marshall, an epic for them from the link:orchestrator-brief.adoc[Orchestrator Brief]. The packages it covers are rows of the link:README.adoc#packages[index], which stays the only place that states their status and dependencies; this file never repeats either.
 
 [#goal]
 == Goal
 
-The operator works with `PM-MCP` through two clients, the terminal (`pm-operator`) and the web app (`pm-web-app`), built in parallel from the same use cases: every state is designed for both, both render the same states with the same texts, and both are developed and tested against a mock runtime long before the real runtime serves the flow. The first flows are the onboarding of a machine and the start of the web app (link:../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc[UC-ONB], link:../../../plan-marshall-documentation/doc/use-cases/02-entry.adoc#UC-ENT-1[UC-ENT-1]).
+The operator works with `PM-MCP` through two clients, the terminal (`pm-operator`) and the web app (`pm-web-app`), built in parallel from the same use cases: every state is designed for both, both render the same states with the same texts, and both are developed and tested against a mock runtime, independent of what the real runtime serves.
 
-The epic is done when every package below is `done` in the index.
+The client work is done when every package that serves it is `done` in the index.
 
 [#parallel]
 == Parallel to `pm-mcp-core`
 
-The clients depend on the contract `pm-api` only (link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#dependency-rules[Dependency Rules]), and the mock runtime serves that contract from scenario files (link:../specification/runtime-model/05-mock-runtime.adoc[Runtime Model § Mock Runtime]). The client implementations and the contract packages therefore need nothing of the engine work in `pm-mcp-core`: the specification they implement is written, and the epic runs beside its epic `pm-mcp-core-m2-m4`. The server side (among it `machine-onboarding-unit` and `decision-engine` of `pm-mcp-core`) is not part of this epic, and the scenarios of this epic are replayed against it there.
-
-Two packages of this repository are on the critical path of the core epic: `profile-documents` (core waits on it for `profile-loader` and, through it, most of its roles and tasks) and `exec-read-denied-paths` (core waits on it for `job-confinement-and-environment`). They are not part of this epic but take precedence over it when slots are short.
+The clients depend on the contract `pm-api` only (link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#dependency-rules[Dependency Rules]), and the mock runtime serves that contract from scenario files (link:../specification/runtime-model/05-mock-runtime.adoc[Runtime Model § Mock Runtime]). The client packages therefore run beside the engine work in `pm-mcp-core`; a package that needs something of it names that in the index. The server side is not part of the client work.
 
 [#phases]
 == Phases and the Design Gate
 
-. *Foundation*, without a gate: `mock-runtime`, `message-catalogue`, then `cli-test-infra`. They need no design decision and unblock both clients.
-. *Design*, in parallel, each thorough and complete before any client code, each run directly in a Claude Code session without plan-marshall: `cli-design` (the logical design of the terminal client) and `web-design` (the visual design of the web app, made with Claude Design). Each ends with the operator's review; a design package is `done` only when the operator accepted it. An accepted design is the specification of its client's implementation and lives in this repository, `doc/design/` (link:../design/terminal-client/README.adoc[Terminal Client], and the web app's from `web-design`). The design can start now: it waits for nothing.
-. *Contracts*, each implementing the specification sections its file names: `operator-interaction-contract` first, then `overview-contract`, `process-contract`, `project-contract`, `decision-contract`, `onboarding-contract`, `entry-contract`, `start-contract`, `control-contract`, `report-contract`, `system-contract`, `designer-contract`. What each depends on is stated in the link:README.adoc#packages[index] only.
-. *Implementation*, after the gate: `cli-onboarding` after `cli-design` and `onboarding-contract`; `web-app-foundation` and then `web-onboarding` after `web-design` and `onboarding-contract`; then, each after its contract, the decisions, the overview, the plan view, projects, starting work, the actions, the reports, and the system in both clients (`cli-decisions`, `web-decisions`, `cli-overview`, `web-overview`, `cli-plan-view`, `web-plan-view`, `cli-projects`, `web-projects`, `cli-start`, `web-start`, `cli-actions`, `web-actions`, `cli-reports`, `web-reports`, `cli-system`, `web-system`), and the process designer in the web app only (`web-designer`). All run against the mock runtime and its scenarios.
+A client flow is built in this order; what each package depends on is stated in the link:README.adoc#packages[index] only.
 
-[#workstreams]
-== Suggested Workstreams
-
-[cols="1,3",options="header"]
-|===
-|Workstream |Packages
-
-|Mock runtime and test infrastructure
-|`mock-runtime`, `cli-test-infra`, `message-catalogue`, `operator-interaction-contract`, `overview-contract`, `process-contract`, `project-contract`, `decision-contract`, `onboarding-contract`, `entry-contract`, `start-contract`, `control-contract`, `report-contract`, `system-contract`, `designer-contract`
-
-|Terminal client
-|`cli-design`, `cli-onboarding`, `cli-decisions`, `cli-overview`, `cli-plan-view`, `cli-projects`, `cli-start`, `cli-actions`, `cli-reports`, `cli-system`
-
-|Web app
-|`web-design`, `web-app-foundation`, `web-onboarding`, `web-decisions`, `web-overview`, `web-plan-view`, `web-projects`, `web-start`, `web-actions`, `web-reports`, `web-system`, `web-designer`
-|===
+. *Design*: thorough and complete before any client code. It ends with the operator's review and is accepted only by the operator. An accepted design is the specification of its client's implementation and lives in this repository, link:../design/README.adoc[`doc/design/`].
+. *Contract*: the resources, events and texts of the flow in `pm-api`, and its scenarios in the mock runtime.
+. *Implementation*, after the gate, which is the accepted design: the flow in both clients, against the mock runtime and its scenarios. The process designer is in the web app only.
 
 [#rules]
 == Standing Rules
 
-Beside the rules of `CLAUDE.md` and of link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_planning_the_work[Project Setup § Planning the Work], for every plan of the epic:
+Beside the rules of `CLAUDE.md` and of link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_planning_the_work[Project Setup § Planning the Work], for every plan of the client work:
 
 * *Use cases and specification first.* A package implements what the use cases, the specification sections its file names, and the design state; a gap found in a use case is fixed there first (`plan-marshall-documentation`, `doc/use-cases/`), a gap in a client's specification here (`doc/Specification.adoc`, `doc/specification/`), a gap in a client's design here (`doc/design/`).
 * *Both clients, one state.* A state is never designed or built for one client only; the texts come from the message catalogue, never from a client's code.
 * *The design principles of the onboarding hold everywhere*: nothing happens without the operator's consent; preselect as much as possible and hide nothing; every check reports a checkmark or an error with its fix (link:../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc[UC-ONB]).
 * *Mock first.* Every client-facing flow ships its scenarios; a client test runs against the mock runtime, never against a hand-made fake.
-* *No dependency without the operator.* The web toolchain, a browser test runner, and a terminal test library are asked for first; `web-design` proposes them with their reasons.
+* *No dependency without the operator.* A new dependency or plugin is asked for first, with its reason.
 * *Java 25 is the baseline*; the client binaries stay plain GraalVM native images without Quarkus.
-
-[#start]
-== Starting the Work
-
-* *Design*: now, in two Claude Code sessions, as each design package's file says under _How It Is Run_.
-* *Implementation*: once plan-marshall is set up for this repository (by the operator), through the epic bootstrapped from link:orchestrator-brief.adoc[Orchestrator Brief]. Its foundation packages need no design and can start before the design gate.

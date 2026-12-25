@@ -132,16 +132,16 @@ A word not in the glossary is translated. A new domain word is added here before
 ** `designer`: the process designer, loaded by the web app only (link:../web-app/process-designer-texts.adoc#texts[Process Designer, Texts]);
 ** `operator`: the verbs of `pm-operator`.
 * *Files*: `messages/<area>.<locale>.properties`, UTF-8, ICU message syntax (arguments, `plural` with `one`, `other`, exact `=n` cases and `#`, `select` with `other`), which `pm-api` evaluates itself; no formatting library is used. English (`en`) is complete and the base; German (`de`) ships from the start.
-* *One word per value*: where an area pack still carries its own word for a value the shared `state.*` family names, the shared key is the authority. The area key stays only until the view that reads it moves to the shared key, and is removed then — except a variant that gives the state a point the chip cannot carry (`overview.state.pausing` names the task or the phase it stops after); that one stays an area key beside the shared word. A value has one word in each language: _held_ is "aufgehalten" in German wherever it stands, a state or a reason.
-* *One key per concept*, in both clients (link:../web-app/components-tags.adoc#tag-words[Web App, Tags and Kinds, One Word per Value]); a second key for one of these is merged into the one named here and removed, in English and in German alike:
+* *One word per value*: for a value the shared `state.*` family names, the shared key is the authority, and an area pack carries no word of its own for it — except a variant that gives the state a point the chip cannot carry (`overview.state.pausing` names the task or the phase it stops after), an area key beside the shared word. A value has one word in each language: _held_ is "aufgehalten" in German wherever it stands, a state or a reason.
+* *One key per concept*, in both clients (link:../web-app/components-tags.adoc#tag-words[Web App, Tags and Kinds, One Word per Value]), in English and in German alike, and no second key for one of these:
 ** *a state* through `state.*` only;
-** *a reason* (what needs the operator) through one `overview.needs.<reason>` key per reason. Where the contract accepts two spellings of one reason, `pm-api` normalises them to the spelling of the runtime's closed list, as `NeedsOperatorKind.fromValue` already does (`waiver_request` to `waiver`, `operator_wait` to `waits_for_you`), and every reader of both clients takes the normalised value, so one key remains: `overview.needs.waiver` and `overview.needs.waits_for_you`. The kind name of the waiver is `waiver` everywhere a client names it — a badge, a notice, a notification, a row — and the parse alias `waiver_request` stays only where the contract is read. `overview.needs.waiver_request` is removed: no reader asks for it, the console's notification reading `overview.needs.waiver` like every other reason. The second spelling of the operator wait is removed for the same reason: no reader asks for it, so the normalised spelling is the one key;
+** *a reason* (what needs the operator) through one `overview.needs.<reason>` key per reason. Where the contract accepts two spellings of one reason, `pm-api` normalises them to the spelling of the runtime's closed list, as `NeedsOperatorKind.fromValue` does (`waiver_request` to `waiver`, `operator_wait` to `waits_for_you`), and every reader of both clients takes the normalised value, so one key remains: `overview.needs.waiver` and `overview.needs.waits_for_you`. The kind name of the waiver is `waiver` everywhere a client names it — a badge, a notice, a notification, a row — and the parse alias `waiver_request` stands only where the contract is read;
 ** *a kind* through `common.kind.<kind>` (`project`, `epic`, `plan`, `side_job`, `decision`, `report`, `machine`), the only kind word of both clients: the kind of a match and the path of a machine's item read it;
 ** *what a decision or an item of the list of what waits blocks* through `decision.blocks.<value>` only (`nothing` through `decision.blocks.none`), in a decision and in the list of what waits alike, the chat's notice `control.chat.line.decision_opened` carrying the same words;
-** *a shared act* through one key each, in `common`: `common.action.back`, `common.action.close`, `common.action.cancel`, `common.action.save`, `common.action.retry`, `common.action.later` (the copies outside `common` and the former two-part stand-alone keys merge into them); the link to a plan's completion report through `report.completion.link`; a filter's label through `common.filter.label` with the list's name as its argument;
+** *a shared act* through one key each, in `common`: `common.action.back`, `common.action.close`, `common.action.cancel`, `common.action.save`, `common.action.retry`, `common.action.later`; the link to a plan's completion report through `report.completion.link`; a filter's label through `common.filter.label` with the list's name as its argument;
 ** *one act of one view* through one family: the acts of the decomposition through `decomposition.*`, whichever view shows it.
 * *Build checks*: a pack that lacks a key of the English pack fails the build, as does a key that exists in a pack but not in English, an argument that differs from the English one, and a glossary term translated in a German text (checked against the glossary above).
-* *Delivery*: the command-line binaries carry the packs as resources of `pm-api`; the runtime serves `GET /api/v1/messages/{locale}/{area}` with an entity tag, so a browser keeps a loaded pack until the release changes it, and `GET /api/v1/messages` with the locales that have a pack and their areas; both without a device secret, so the pairing page has its texts. The pack shown is that of the machine's interface language; the locale the client sends counts only while none is set. *Retention*: once the runtime version is known, a browser keeps one catalogue per locale, keyed by that version (`pm_i18n_messages_<locale>@<version>`), and a pack of another version is dropped rather than rendered. Before the version is known — the offline first paint — the newest cached pack of the locale is rendered, and the first write after the version is known replaces it. A pack that is missing is fetched from the runtime; no older catalogue is kept as a rollback copy — that is the operator's decision of 2026-11-05, because a read costs a request and no staleness. *While the app holds its reload* because a field still holds unsent input, the page is the old release's code: a locale or area pack it does not hold is not fetched then, because the newer runtime may have retired the keys that code asks for; the choice is kept and applied when the reload proceeds (the operator's decision D-9).
+* *Delivery*: the command-line binaries carry the packs as resources of `pm-api`; the runtime serves `GET /api/v1/messages/{locale}/{area}` with an entity tag, so a browser keeps a loaded pack until the release changes it, and `GET /api/v1/messages` with the locales that have a pack and their areas; both without a device secret, so the pairing page has its texts. The pack shown is that of the machine's interface language; the locale the client sends counts only while none is set. *Retention*: once the runtime version is known, a browser keeps one catalogue per locale, keyed by that version (`pm_i18n_messages_<locale>@<version>`), and a pack of another version is dropped rather than rendered. Before the version is known — the offline first paint — the newest cached pack of the locale is rendered, and the first write after the version is known replaces it. A pack that is missing is fetched from the runtime; no older catalogue is kept as a rollback copy, because a read costs a request and no staleness. *While the app holds its reload* because a field still holds unsent input, the page is the old release's code: a locale or area pack it does not hold is not fetched then, because the newer runtime may have retired the keys that code asks for; the choice is kept and applied when the reload proceeds.
 
 [#phases]
 == Phases and Roles
@@ -184,7 +184,7 @@ Every object the operator sees has one kind, from a closed set, and one word for
 |`common.kind.machine` |machine |Maschine
 |===
 
-They replace the overview pack's own kind words; both the find list and the `pm-operator` readers use the shared ones.
+Every reader of both clients uses these words, the find list among them.
 
 [#titles]
 == Titles and Ids
@@ -201,7 +201,7 @@ A value is named by its title; the id is what the operator types, not what the o
 [#time]
 == Time and Duration
 
-Every instant and every duration is shown in one format, defined here and nowhere else, as <<numbers>> defines counts of tokens. The runtime sends the exact value — the instant, the span in seconds (`duration_seconds`) — and a client only formats it: the terminal client through `Display.time` and `Display.duration`, which `pm-api` gains with the display layer; the web app through its own display layer, which produces the same strings. One rule, one implementation per client, and no second way of writing a time in either once the display layer replaces the inline formatters.
+Every instant and every duration is shown in one format, defined here and nowhere else, as <<numbers>> defines counts of tokens. The runtime sends the exact value — the instant, the span in seconds (`duration_seconds`) — and a client only formats it: the terminal client through `Display.time` and `Display.duration` of `pm-api`; the web app through its own display layer, which produces the same strings. One rule, one implementation per client, and no second way of writing a time in either.
 
 [cols="2,2,2",options="header"]
 |===
@@ -257,7 +257,7 @@ Every instant and every duration is shown in one format, defined here and nowher
 * *No ISO string, ever.* No ISO-8601 instant (`2026-10-27T16:18:35Z`), date, or duration (`PT2H10M`) reaches a text, a title, a chip, a hover, or an error message. An ISO string is a transport value: it is read from the server, formatted once, and never shown. The few fields the cleanup contract already ships display-ready — `last_sweep_at`, `next_check_at`, `kept_at`, `ended_at` — are shown as they arrive until they move to an instant, and no new field adds another.
 * *One clock.* The age of a plan comes from its start and the age in its phase from the phase start; both views show the same two values, and neither derives one from the other.
 * *Words are texts, figures are data.* The words that frame a figure — _today_, _since_, _yesterday_, _ago_, _just now_ — are catalogue texts, so both clients say the same word; the unit marks (`s`, `min`, `h`, and `d`, `T` for the day in German) are fixed in the packs as `k`, `M`, `Tsd.`, and `Mio.` are (<<numbers>>). The weekday, the month, the age in months and years, and the figure itself come from the language's own date and number data, never from a table written by hand.
-* *A duration under a minute.* A span shorter than a minute is shown in seconds (`30 s`), as the terminal shows it today; the three duration rows above cover every longer span.
+* *A duration under a minute.* A span shorter than a minute is shown in seconds (`30 s`); the three duration rows above cover every longer span.
 * *Three styles, one rule.* The web app renders a moment in three styles — `relative`, `short`, and `clock`. They are renderings of this rule, not a second format: each takes its words and its figures from it, and no view writes a moment in two of them at once.
 
 [cols="1,2,2",options="header"]
@@ -279,7 +279,7 @@ Every instant and every duration is shown in one format, defined here and nowher
 
 A row of the activity stream is timed by the instant its entry carries (`at`), and a row whose `at` is no instant shows the value as it came, without control sequences. The web app also groups the rows by day: the day of a row's instant opens the group, and a row without an instant opens none, so a day carries one header however its rows arrive. The terminal prints the clock alone and no day.
 
-A duration has one rendering in both clients — `Display.duration` in `pm-api` and `formatDuration` in the web app, as the display layer introduces them — and the three duration rows above are the only forms it uses above a minute.
+A duration has one rendering in both clients — `Display.duration` in `pm-api` and `formatDuration` in the web app — and the three duration rows above are the only forms it uses above a minute.
 
 [#numbers]
 == Numbers: Tokens
@@ -339,7 +339,7 @@ Every count of tokens is shown in one format, defined here and nowhere else: the
 
 |`common.tokens.coverage`
 |{unmeasured} of {total, plural, one {# task} other {# tasks}} not measured{reason, select, none {} other {: {reason}}}
-|{unmeasured} von {total, plural, one {# Task} other {# Tasks}} nicht gemessen{reason, select, none {} other {: {reason}}}
+|{unmeasured} von {total, plural, one {# Aufgabe} other {# Aufgaben}} nicht gemessen{reason, select, none {} other {: {reason}}}
 
 |`common.tokens.not_measured`
 |not measured

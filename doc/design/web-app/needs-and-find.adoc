@@ -12,12 +12,12 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.
 
 _Relies on: link:../shared/needs-and-find.adoc[What Waits, and Going to Work by Name], link:../shared/plan-overview.adoc[Plan Overview], link:../web-app/view-density-and-filtering.adoc[View Density and Filtering], link:../web-app/interaction-affordances.adoc[Interaction Affordances]_
 
-Status: `AGREED`. The web part of the work package link:../../plans/needs-and-find.adoc[`needs-and-find`]: where the two views of link:../shared/needs-and-find.adoc[What Waits, and Going to Work by Name] live in the app, and how they are reached. What each view shows is the shared design's; this document adds only the route, the rail, the search button, and the start page.
+Status: `AGREED`. Where the two views of link:../shared/needs-and-find.adoc[What Waits, and Going to Work by Name] live in the app, and how they are reached. What each view shows is the shared design's; this document adds only the route, the rail, the search button, and the start page.
 
 [#start-page]
 == The Start Page Is What Waits
 
-*The decision of 2026-10-31*: the list of what waits is the web app's start page, at `/`, and the app opens there after pairing and whenever the operator opens it without a remembered place. The attention inbox is the start page; the design's assumption that the two are one view stands confirmed here.
+The list of what waits is the web app's start page, at `/`: the app opens there after pairing and whenever the operator opens it without a remembered place. The attention inbox and the start page are one view.
 
 The reason is the question the operator opens the app with: "what needs me now?". An app that opens on what runs answers a question the operator asked second. Nothing is lost on the way: the running work is one step away, because the list's empty state names it and the rail carries it beside the list.
 
@@ -45,9 +45,9 @@ A remembered place still wins at a bare start of the app (link:../shared/plan-ov
 [#search]
 == The Search Button of the Top Bar
 
-The button of the top bar is the way into going to work by name (link:../shared/needs-and-find.adoc#find[Going to Work by Name]). The command palette carries it, and the pending key that disabled it is retired:
+The button of the top bar is the way into going to work by name (link:../shared/needs-and-find.adoc#find[Going to Work by Name]). The command palette carries it:
 
-* *The label* is `web.frame.search` with the advisory `web.frame.search.title`; the pending key is retired by the palette that enables the button.
+* *The label* is `web.frame.search` with the advisory `web.frame.search.title`.
 * *It opens a panel over the view the operator is on*, never a route: the operator is looking for a place, so the view behind the panel stays where it was and returns to it when the panel closes. `Ctrl+K` opens the same panel everywhere, and `/` while nothing in a field has the focus and the view has no list filter of its own — where it has one, `/` focuses that filter (link:view-density-and-filtering.adoc#filter-control[View Density and Filtering, The Control]); `Esc` and a click outside the panel close it; the field has the focus when the panel opens.
 * *A visible close control at every width*: the panel's header carries the design system's `Close` control, reachable by pointer and by `Tab` at the desktop and the phone width alike, so closing never depends on `Esc` or on a hardware keyboard.
 * *The panel* holds the one field and the matches (link:../shared/needs-and-find.adoc#find[Going to Work by Name]): grouped by kind in the order served, running work first, ended work marked, each match one step. It reads `GET /api/v1/find?q=` when the text pauses, never on every keystroke, and the last answer wins.
@@ -76,7 +76,7 @@ The keys of the two views are the shared design's, area `overview` (link:../shar
 
 |`web.frame.search`
 |Search
-|Suchen
+|Suche
 
 |`web.frame.search.title`
 |Find a project, an epic, a plan, a decision, or a report by name
@@ -87,7 +87,7 @@ The keys of the two views are the shared design's, area `overview` (link:../shar
 |{count, plural, one {1 Eintrag wartet} other {# Einträge warten}}
 |===
 
-`web.frame.search.pending` (the disabled button's advisory) is retired with the button's enabling. No view of this design carries a text of its own apart from these keys and the shared ones.
+No view of this design carries a text of its own apart from these keys and the shared ones.
 
 [#rely]
 == What Each View Relies On

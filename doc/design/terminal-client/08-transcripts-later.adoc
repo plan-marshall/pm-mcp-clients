@@ -188,7 +188,7 @@ The terminal side of link:../shared/consents.adoc#remembered[Consents, The Remem
 [source,text]
 ----
 pm › config consents
-Consents · The consents you said not to ask again
+The consents you said not to ask again
     1) look for harnesses                    scan_harnesses
          12 May, 10:14 · terminal
     2) fetch the icons of the harnesses      fetch_icons
@@ -314,29 +314,25 @@ Store and check it? [Enter]   b) back   ?   › ⏎
 ----
 pm › web devices
 Paired devices · The browsers that can act on this machine
-    1) Firefox on mbp-oliver     paired 12 May from loopback   last used 5 min ago
-    2) Safari on iPad            paired 20 May from network    last used 3 d ago
-    3) Chrome on build-box       paired 2 Jun from loopback    last used last month
-
-  The console needs no pairing and is not listed. Network listener: on.
-
-Act on a device: 1-3   o) revoke all others   n) turn the network listener off   q) leave   ?   › 2
-  2) Safari on iPad
-Rename or revoke? r) rename   x) revoke   b) back   ?   › r
-Label [Safari on iPad] › iPad Oliver
+    1) Firefox on mbp-oliver   dev-1   paired 12 May from loopback   last used 5 min ago
+    2) Safari on iPad   dev-2   paired 20 May from network   last used 3 d ago
+    3) Chrome on build-box   dev-3   paired 2 Jun from loopback   last used last month
+The console needs no pairing and is not listed. Network listener: on.
+act on one: web devices revoke <n>
+pm › web devices rename dev-2 "iPad Oliver"
 ✓ Renamed: iPad Oliver
 pm › web devices revoke 3
-Revoke Chrome on build-box? It is signed out at once; its open pages close with the reason.
+Revoke Chrome on build-box? (dev-3) It is signed out at once; its open pages close with the reason.
 Revoke? [Enter]   b) back   ?   › ⏎
-✓ Revoked: Chrome on build-box
+✓ Revoked: Chrome on build-box (dev-3)
 pm › web devices listener-off
 ✓ The network listener is off; the devices on the network stay paired and work
   again once it is on.
 pm › web devices revoke 1
-Revoke Firefox on mbp-oliver? It is the browser you are using on this machine:
+Revoke Firefox on mbp-oliver? (dev-1) It is the browser you are using on this machine:
   its pages close and show the pairing page; a new code pairs it again.
 Revoke? [Enter]   b) back   ?   › ⏎
-✓ Revoked: Firefox on mbp-oliver. web pair issues a new code.
+✓ Revoked: Firefox on mbp-oliver (dev-1). web pair issues a new code.
 pm › web devices revoke --others
 Revoke all 1 paired device? The terminal client needs no pairing; every
   browser is signed out.
@@ -345,11 +341,11 @@ Revoke? [Enter]   b) back   ?   › ⏎
 pm ›
 ----
 
-* `web devices` is the terminal side of link:../shared/paired-devices.adoc[Paired Devices]: the list (`devices.list`) with label, when paired and from where (`paired_from`: loopback or the network), and when last used; the acts (`devices.act`) rename (`devices.rename`), revoke one (`devices.revoke`), revoke all others (`devices.revoke-others`), and turn the network listener off (`devices.listener-off`); a revocation voids the device's secret at once and closes its open pages with the reason.
+* `web devices` is the terminal side of link:../shared/paired-devices.adoc[Paired Devices]: the list (`devices.list`) with label, device id, when paired and from where (`paired_from`: loopback or the network), and when last used; the acts (`devices.act`) rename (`devices.rename`), revoke one (`devices.revoke`), revoke all others (`devices.revoke-others`), and turn the network listener off (`devices.listener-off`); a revocation voids the device's secret at once and closes its open pages with the reason.
 * The console acts from no device, so it marks none _this one_, and _revoke all others_ revokes every paired device; its confirmation says so. The browser the console's entry paired or last opened on this machine is named when it is revoked: its pages land on the pairing page. Every revocation asks, since it cannot be undone; `--yes` answers that confirmation in a script.
-* _Turn the network listener off_ (`n`, or `listener-off`) is offered only while it is on and asks nothing: it closes the HTTPS listener of the network, leaves the loopback listener open, unlike `web disable`, and keeps the devices on the network paired. `web enable --lan` turns it on again (xref:05-transcripts-entry.adoc#t-entry-other[Another Device]).
+* _Turn the network listener off_ (`listener-off`) asks nothing: it closes the HTTPS listener of the network, leaves the loopback listener open, unlike `web disable`, and keeps the devices on the network paired. `web enable --lan` turns it on again (xref:05-transcripts-entry.adoc#t-entry-other[Another Device]).
 * The list is recorded in English (`console-settings.transcript`) and in German (`console-settings-de.transcript`), the second with the catalogue's `zuletzt benutzt` in the device row. The normaliser that keeps the recordings readable reads that label from the catalogue (`operator.devices.row`) instead of spelling it, so an absolute date keeps normalising when the wording changes; the recordings themselves are re-recorded when a text changes.
-* The direct forms `web devices list`, `web devices rename <device_id> <label>`, `web devices revoke <device_id>`, `web devices revoke --others` (and `revoke --all`, the same from the terminal, which acts from no device: every paired device is revoked), and `web devices listener-off` act at once after the confirmation where there is one; the ids are the numbers of the list or the device ids the list shows with `?`. A list number is resolved against the fresh list: in the interactive pick it is accepted and the confirmation names the device and its id; under `--yes` it is refused, because the list may have changed since it was shown — pass the device id, or the number with the device id you saw (`revoke <n> <device_id>`), which is refused when the position no longer holds that device, naming what changed.
+* The direct forms `web devices list`, `web devices rename <device_id> <label>`, `web devices revoke <device_id>`, `web devices revoke --others` (and `revoke --all`, the same from the terminal, which acts from no device: every paired device is revoked), and `web devices listener-off` act at once after the confirmation where there is one; the list is plain and asks nothing, and its last line names the verb that acts on one. `revoke` takes the number of the list or the device id the list shows, `rename` the device id. A list number is resolved against the fresh list, and the confirmation names the device and its id; under `--yes` it is refused, because the list may have changed since it was shown — pass the device id, or the number with the device id you saw (`revoke <n> <device_id>`), which is refused when the position no longer holds that device, naming what changed.
 
 [#state-coverage]
 == Every State and Its Transcript

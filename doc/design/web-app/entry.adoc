@@ -54,7 +54,7 @@ The URL the terminal client opens or shows carries the code in its fragment (`ht
 * *The hero figure.* Beside the card stands the mascot, full figure, `280`–`360` px tall, in the pose `welcome` (the source figure until that pose is accepted). The page is the first screen a buyer sees, and the figure is its one large drawing; it is loaded eagerly, enters with one fade and rise of at most `300 ms` (none with reduced motion), and is decorative: the heading and the sentence say everything. It is hidden on a phone and where the page's free height is below the figure's (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]). While the page shows the reason of a revoked or expired device above the form (<<revoked>>), the figure takes the pose `access-ended` instead (the source figure until that pose is accepted), quieter: `160`–`200` px beside the text.
 * *Waits on this page* use the neutral `Spinner` (`Pairing this browser …`), never the waiting mark, because the page shows a figure (link:brand-mark.adoc#waiting-uses[Brand Mark and Mascot, The Waiting Mark]).
 * *The QR code.* Once eight code characters are in the field, the page also shows the same pairing URL as a QR code, drawn locally. Its caption names what the code carries and, on the local address, points at the machine's network address, because a phone cannot reach a loopback page.
-* *A code that does not work* (mistyped, used, expired, replaced by a newer one, or the runtime restarted) gets one answer, since the runtime does not say which: the line under the input `This code does not work. Get a new one in a terminal of the machine.` with the two commands. After too many failed tries the open code stops working even when typed right; the same answer covers it.
+* *A code that does not work* (mistyped, used, expired, replaced by a newer one, or the runtime restarted) gets one answer, since the runtime does not say which: the line under the input `A code works once. Get a fresh one in a terminal of the machine.` with the two commands. After too many failed tries the open code stops working even when typed right; the same answer covers it.
 * *On the network listener* (HTTPS) the page also shows the certificate's fingerprint, to compare with the one the terminal printed (`Fingerprint SHA-256  4F:1A:9C:…:E2:07`, _Show in full_).
 
 [#revoked]
@@ -171,8 +171,8 @@ Keys of the area `web`; the copy button is `web.common.copy`, the fingerprint's 
 |Dieser Browser wird gekoppelt …
 
 |`web.pair.page.invalid`
-|This code does not work. Get a new one in a terminal of the machine.
-|Dieser Code funktioniert nicht. Hol dir einen neuen in einem Terminal der Maschine.
+|A code works once. Get a fresh one in a terminal of the machine.
+|Ein Code funktioniert einmal. Hol dir einen frischen in einem Terminal der Maschine.
 
 |`web.pair.page.fingerprint`
 |Fingerprint SHA-256
@@ -199,8 +199,8 @@ Keys of the area `web`; the copy button is `web.common.copy`, the fingerprint's 
 |Er wurde um {time} von {device} aus entfernt.
 
 |`web.revoked.reason.terminal`
-|It was revoked in the terminal at {time}.
-|Er wurde um {time} im Terminal entfernt.
+|It was revoked in the terminal {time}.
+|Er wurde {time} im Terminal entfernt.
 
 |`web.revoked.reason.others`
 |All other devices were revoked from {device} at {time}.
@@ -211,16 +211,12 @@ Keys of the area `web`; the copy button is `web.common.copy`, the fingerprint's 
 |Du hast diesen Browser um {time} entfernt.
 
 |`web.revoked.reason.idle`
-|It was not used for {days, plural, one {# day} other {# days}}, so its pairing expired.
-|Er wurde {days, plural, one {einen Tag} other {# Tage}} nicht benutzt, daher ist seine Kopplung abgelaufen.
+|It was not used for 30 days, so its pairing expired.
+|Er wurde 30 Tage nicht genutzt und ist abgelaufen.
 
 |`web.revoked.reason.unknown`
 |Its pairing is no longer accepted.
-|Seine Kopplung wird nicht mehr angenommen.
-
-|`web.revoked.page.again`
-|To pair this one again, get a code in a terminal of the machine.
-|Um diesen erneut zu koppeln, hol dir einen Code in einem Terminal der Maschine.
+|Seine Kopplung wird nicht mehr akzeptiert.
 
 |`web.entry.lan_off.title`
 |This machine is not reachable over the network now

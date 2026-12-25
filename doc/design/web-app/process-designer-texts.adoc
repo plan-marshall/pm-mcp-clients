@@ -271,7 +271,7 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 
 |`designer.validate.findings`
 |{count, plural, one {# finding} other {# findings}}: it cannot be placed.
-|{count, plural, one {# Finding} other {# Findings}}: Sie kann nicht platziert werden.
+|{count, plural, one {# Befund} other {# Befunde}}: Sie kann nicht platziert werden.
 
 |`designer.validate.finding`
 |{rule} · line {line}, column {column}: {message}
@@ -367,7 +367,7 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 
 |`designer.place.project_findings`
 |{project}: {count, plural, one {# finding} other {# findings}}
-|{project}: {count, plural, one {# Finding} other {# Findings}}
+|{project}: {count, plural, one {# Befund} other {# Befunde}}
 
 |`designer.confirm.adopt`
 |New plans have it once it has landed; running plans adopt it at their next sync with the base only where their rule allows.
@@ -399,7 +399,7 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 
 |`designer.place.retry`
 |Try again
-|Versuch es erneut
+|Erneut versuchen
 
 |`designer.place.conflict`
 |{unit} changed since the comparison: here is the new difference.

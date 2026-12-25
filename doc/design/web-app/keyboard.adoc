@@ -23,7 +23,7 @@ A change of a shared key is made in both clients' design documents; the terminal
 * *Digits (`1`–`9`)*: act on a group (`1`–`4` below 120 columns) or a numbered row (`1`–`9` from 120 columns) in the terminal overview; name a lens by its position in the navigation rail after `g` in the web app (and pick an option in the decision detail, `UX-P-06`, where the decision detail has focus).
 
 [#decisions]
-== Operator Decisions (2026-12-14)
+== Operator Decisions
 
 All four decisions below are taken and binding:
 
@@ -44,7 +44,7 @@ All four decisions below are taken and binding:
 |One `Escape` press, always. Two presses are never accepted. No tooltip component is added; the end-to-end suite guards that one `Escape` press closes the help dialog opened by keyboard.
 |===
 
-Save is `Ctrl+Enter` (`⌘Enter` on macOS), and nothing binds `Cmd/Ctrl+S` (operator decision, 2026-12-15). This extends the convention the app already uses for text areas (`handleTextAreaKeyDown` in `pm-web-app/src/lib/forms/index.ts`, which submits on `Enter` with `ctrlKey` or `metaKey`).
+Save is `Ctrl+Enter` (`⌘Enter` on macOS), and nothing binds `Cmd/Ctrl+S`. This is the convention of the app's text areas (`handleTextAreaKeyDown` in `pm-web-app/src/lib/forms/index.ts`, which submits on `Enter` with `ctrlKey` or `metaKey`).
 
 [#rules]
 == Rules of the Registry
@@ -76,7 +76,7 @@ The registry blocks combinations that browsers or desktop environments reserve (
 |Address bar, reload, browser find-in-page.
 
 |`Cmd/Ctrl+S`
-|Browser Save Page (operator decision 2026-12-15: save is `Ctrl/Cmd+Enter`, never `Cmd/Ctrl+S`).
+|Browser Save Page (save is `Ctrl/Cmd+Enter`).
 
 |`Cmd/Ctrl+Q`, `Cmd/Ctrl+H`, `Cmd/Ctrl+M`, `Cmd/Ctrl+P`
 |Quit, hide/history, minimize, print (macOS and browsers).
@@ -86,6 +86,9 @@ The registry blocks combinations that browsers or desktop environments reserve (
 
 |`Cmd+[`, `Cmd+]`
 |Browser Back and Forward on macOS (bare `[` and `]` are used for columns instead).
+
+|`Alt+←`, `Alt+→`
+|Browser Back and Forward on Windows and Linux.
 
 |`Cmd/Ctrl+G`, `Cmd/Ctrl+J`, `Cmd/Ctrl+Shift+T`, `Cmd/Ctrl+Shift+I`, `Cmd/Ctrl+Shift+N`
 |Find next, downloads, reopen tab, DevTools, incognito window.
@@ -97,13 +100,7 @@ The registry blocks combinations that browsers or desktop environments reserve (
 [#table]
 == Shortcut Assessment Table
 
-The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and Focus] and then assesses every lens, shell navigation feature and core act. Each row states its scope, its web shortcut (or `none`), its status (`bound`, `amended`, `existing`, or `none`), the terminal client's agreed key for the same act, and the reason.
-
-*Choices for the three rows in `navigation.adoc:236-258` not previously built across all templates:*
-
-* `Ctrl+←` / `Ctrl+→`: *bound* (already in `TriagePage.svelte`, registered in the registry).
-* `[` / `]`: *bound* (already in `TriagePage.svelte`, registered in the registry; macOS reserves `Ctrl+←/→` for Spaces).
-* `j` / `k`: *amended* (removed from the web design; list columns use native roving focus / arrow keys inside widgets and links, and adding `j`/`k` duplicates navigation while colliding with text mental models).
+The table takes the keys of link:navigation.adoc#keys[Navigation, Keys and Focus] and assesses every lens, shell navigation feature and core act. Each row states its scope, its web shortcut (or `none`), its status (`bound`, `existing` for a key that belongs to the widget itself, or `none`), the terminal client's agreed key for the same act, and the reason.
 
 [cols="2,2,2,1,2,4",options="header"]
 |===
@@ -114,21 +111,21 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |`Ctrl+←` / `Ctrl+→`
 |bound
 |`←` / `→` (back / open)
-|Already in `TriagePage` and `navigation.adoc`; moves focus across the column window and reveals hidden columns.
+|Moves focus across the column window and reveals hidden columns.
 
 |Focus previous / next column (single-key alternative)
 |Triage lens (`TriagePage`)
 |`[` / `]`
 |bound
 |—
-|Already in `TriagePage` and `navigation.adoc`; macOS captures `Ctrl+←/→` for Spaces, so bare brackets stay bound (switchable off under SC 2.1.4).
+|macOS captures `Ctrl+←/→` for Spaces, so bare brackets stay bound (switchable off under SC 2.1.4).
 
 |Next / previous row in focused list column
 |Triage lens (`TriagePage`)
 |none
-|amended
+|`none`
 |`↑` `↓` `k` `j`
-|`j`/`k` from `navigation.adoc` is amended away: lists are standard links/buttons navigated with `Tab` or widget arrows; avoiding `j`/`k` keeps single-key shortcuts minimal and avoids confusion with `g` sequences.
+|`j` and `k` are not bound: lists are standard links/buttons navigated with `Tab` or widget arrows; avoiding `j`/`k` keeps single-key shortcuts minimal and avoids confusion with `g` sequences.
 
 |Focus filter or open find
 |Global / views with filter
@@ -177,14 +174,14 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |`?` (also in palette)
 |bound
 |`?`
-|Operator decision (2026-12-14); matches the terminal client's help key. Switchable off under SC 2.1.4.
+|Matches the terminal client's help key. Switchable off under SC 2.1.4.
 
 |Close dialog / overlay / menu / peek
 |Dialog, `ActMenu`, `GapStrip`, `CommandPalette`
 |`Escape` (one press)
 |bound
 |`Esc` (one level back)
-|Operator decision (2026-12-14); matches the terminal client. `ChatPanel.svelte`'s `Escape` stays separate per spec.
+|Matches the terminal client. The side chat hides on `Escape` in the same way (link:navigation.adoc#keys[Navigation, Keys and Focus]).
 
 |Leave view
 |Global
@@ -198,7 +195,7 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |`g` then `1`–`9`
 |bound
 |`E`, `R`, `S` (different: `g` is top of list)
-|Operator decision (2026-12-14); follows the rail's configured order (`1` What waits, `2` Running work, `3` Projects, `4` Decisions, `5` Reports, `6` System, `7` Process Designer, `8` Settings). Switchable off under SC 2.1.4; same in `en` and `de`.
+|Follows the rail's configured order (`1` What waits, `2` Running work, `3` Projects, `4` Decisions, `5` Reports, `6` System, `7` Process Designer, `8` Settings). Switchable off under SC 2.1.4; same in `en` and `de`.
 
 |Add a project (opens the project setup)
 |Projects list (`ProjectExplorerView`)
@@ -212,7 +209,7 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |`Ctrl/Cmd+Enter`
 |bound
 |`Enter` (in dialogue)
-|Operator decision (2026-12-15); extends `handleTextAreaKeyDown`. Saves when the sheet is dirty; when Save is disabled, moves focus to the disabled Save button. Never bound to status transitions (submit for review, release) or `Cmd/Ctrl+S`.
+|The convention of `handleTextAreaKeyDown`. Saves when the sheet is dirty; when Save is disabled, moves focus to the disabled Save button. Never bound to status transitions (submit for review, release) or `Cmd/Ctrl+S`.
 
 |Pick decision option (`UX-P-06`)
 |Decision detail (`DecisionView`)
@@ -233,7 +230,7 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |none
 |`none`
 |`o`
-|Every row in the web app is already a link activated by `Enter`; a separate `o` shortcut would duplicate it.
+|Every row in the web app is a link activated by `Enter`; a separate `o` shortcut would duplicate it.
 
 |Toggle Flow / Outline
 |Process Designer (`ProcessDesigner`), and the Process tab of a plan (`PlanView`)
@@ -261,5 +258,5 @@ The table starts from the rows of link:navigation.adoc#keys[Navigation, Keys and
 |none
 |`none`
 |`a` (actions menu)
-|Explicitly excluded from save shortcut (operator decision, 2026-12-15) and rare enough not to warrant dedicated keys.
+|Explicitly excluded from save shortcut and rare enough not to warrant dedicated keys.
 |===

@@ -18,7 +18,7 @@ What the overview of running work shows and in which order is link:../shared/pla
 * *`plans`* opens the full-screen view: two levels to move through with the keyboard, live, until the operator leaves it (<<full-screen>>).
 * *`status`* prints the same content once as a tree into the scrollback: to read, to copy, for a screen reader, and on every terminal the full-screen view cannot use (<<status-tree>>). It is what `plans` prints instead where the full-screen view is not available.
 * *`status --json`* gives a script the runtime's status body, and *`plans --json`* gives it the running work: the projects, plans, epics, and what needs the operator as one JSON document with stable field names on stdout, with exit code `0`; a refused request exits `1` and prints the error document on stderr (xref:01-commands.adoc#exit-codes[Exit Codes]). The two documents are different: `status --json` passes the runtime's status through, and only `plans --json` carries the four collections (xref:01-commands.adoc#machine-readable[Machine-Readable Output]).
-* The prompt's badges keep counting what waits while neither is open (xref:04-console.adoc#prompt[The Prompt]).
+* The prompt keeps counting what waits while neither is open (xref:04-console.adoc#prompt[The Prompt]).
 
 [#full-screen]
 == The Full-Screen View
@@ -27,19 +27,29 @@ What the overview of running work shows and in which order is link:../shared/pla
 === Layout
 
 ----
- plan-marshall  Running work · projects                           ● connected
+ plan-marshall  What needs you · what runs                         !18 ▶3 ‖2
  ─────────────────────────────────────────────────────────────────────────────
- ! 2  [CL] pm-mcp-clients      3 plans · 1 epic                    2 min ago
-›     [CR] pm-mcp-core         2 plans                                     9 min ago
-      [MC] plan-marshall-mcp   1 epic                              1 h ago
- ! 1  [PM] plan-marshall       setup needs you
+  ! Needs you  18
+›   1 Decide        9 Q-009 Drop the legacy endpoints                   53 d
+    2 Review        2 Relay Hardening                                    2 h
+    3 Unblock       4 Fix Session log and generations                    1 d
+    4 This machine  3 Clean up                                           3 d
+  ▶ Runs now  3
+    Fix Relay Transport                            execute 2/3    2 h 10 min
+    …
+  ‖ Waits  2
+    Relay metrics                                  paused at execute · paused
+    …
+  ✓ Ended today  2
+    Relay drops events on reconnect                shipped 14:05 #211
+    …
  ─────────────────────────────────────────────────────────────────────────────
  ↑↓ move   Enter open   ? help   q leave   E ended work   R 5 reports   / filter
 ----
 
-* *Header*: the full-screen header starts with the product name in bold (`plan-marshall`), then the place (`What needs you · what runs` at the overview root, or the project and its view), and the connection to the runtime (<<full-screen-brand>>).
+* *Header*: the full-screen header starts with the product name in bold (`plan-marshall`), then the place (`What needs you · what runs` at the overview root, or the project and its view). At its right end stand the counts on every level, `!18 ▶3 ‖2`: what needs the operator, what runs, what is paused. A count of 0 is left out, and the counts are shown only where the place and three spaces fit beside them. While the runtime cannot be reached, `✗ reconnecting` takes their place (<<full-screen-connection>>).
 
-* *The overview root*: the root is titled `operator.overview.title` and has four bands in this order: `!` *Needs you*, `▶` *Runs now*, `‖` *Waits* and `✓` *Ended today*. Each band has a heading with its glyph, its name in bold and its count. Needs are grouped by the thirteen kinds of `NeedsOperatorKind` into Decide (`decision`, `waiver`), Review (`findings`, `landing_failed`), Unblock (`held`, `condition`, `stalled`, `integrity_hold`, `waits_for_you`, `other`) and This machine (`setup`, `credential`, `cleanup_due`). Below 120 columns a non-empty group is one numbered row showing its oldest item and its age; an unfolded group shows its need rows in place. From 120 columns every need is a row under a plain sub-heading per group, the first nine numbered. A need row carries its number, its act verb (`operator.overview.act.<kind>`), the decision or waiver id where it has one, its subject, its scope, its age and its command (`OverviewFormatting.needsItemCommand`); the command is never cut, and at 80 columns the title keeps at least 12 columns (`RowLayout.COMPACT_TITLE_MIN_COLUMNS`) while the title and the kind are cut before the command.
+* *The overview root*: the root is titled `operator.overview.title` and has four bands in this order: `!` *Needs you*, `▶` *Runs now*, `‖` *Waits* and `✓` *Ended today*. Each band has a heading with its glyph, its name in bold and its count. Needs are grouped by the kinds of `NeedsOperatorKind` into Decide (`decision`, `waiver`), Review (`findings`, `landing_failed`), Unblock (`held`, `condition`, `stalled`, `overdue`, `integrity_hold`, `waits_for_you`, `other`) and This machine (`setup`, `credential`, `cleanup_due`). Below 120 columns a non-empty group is one numbered row showing its oldest item and its age; an unfolded group shows its need rows in place. From 120 columns every need is a row under a plain sub-heading per group, the first nine numbered. A need row carries its number, its act verb (`operator.overview.act.<kind>`), the decision or waiver id where it has one, its subject, its scope, its age and its command (`OverviewFormatting.needsItemCommand`); the command is never cut, and at 80 columns the title keeps at least 12 columns (`RowLayout.COMPACT_TITLE_MIN_COLUMNS`) while the title and the kind are cut before the command.
 * *Bands longer than the screen*: each band has a row budget, its share of the body height and at least three item rows. A band with more items than its budget shows a single `N more` row at the end of its share; `Enter` on that row opens the band as a full-screen list level and `Esc` returns to the overview. The band's heading and count stay visible. When four bands plus the folded needs rows do not fit the body height, the needs band folds to its heading and the other bands keep three rows each.
 * *Folding and the acts of a need*: `Space` is the only fold toggle: it unfolds a folded group and folds an unfolded one. `Enter` and `→` on a group row only unfold it and never fold an unfolded group. `Esc` never folds a group: on the overview root it does nothing (the filter and the help overlay still consume their own first `Esc`), and `q` leaves the view. `Enter` on a need runs the command `OverviewFormatting.needsItemCommand` derives and returns to the overview when the act ends; `o` opens the row's object (its plan, its epic or its project); `1`–`9` from 120 columns run the act of that numbered need row, and `1`–`4` below 120 columns select that group; `Tab` moves to the first row of the next band.
 * *Paused glyph*: `‖` (`Glyphs.PAUSED`, U+2016) is the single-cell glyph of the paused, pausing and held states in every layout; `⏸` is not drawn.
@@ -58,10 +68,10 @@ What the overview of running work shows and in which order is link:../shared/pla
 === The Brand Line
 
 * *Header*: the full-screen header starts with the product name in bold, then the place:
-  `plan-marshall  Running work · pm-mcp-clients · by plan                ● connected`.
+  `plan-marshall  Running work · pm-mcp-clients · by plan                !18 ▶3 ‖2`.
 
-* *Greeting*: the console greeting stays `✓ Runtime running (pm-mcpd <version>)`; the brand line is the full-screen header's, not the greeting's.
-* *Prompt*: the prompt stays `pm ›`, which is short and typed often.
+* *Greeting*: the console greets with the ways into the web app and its status block (xref:04-console.adoc#prompt[The Prompt]); the brand line is the full-screen header's, not the greeting's.
+* *Prompt*: the prompt is `pm ›`, which is short and typed often.
 * *Mark*: no logo in the terminal. The brand is the name, the colour roles, and the calm layout.
 
 [#full-screen-grid]
@@ -129,7 +139,7 @@ Every row of the overview, the plan view, the reports, the system view, the epic
 By plan:
 
 ----
-plan-marshall  Running work · pm-mcp-clients · by plan                                                      ● connected
+plan-marshall  Running work · pm-mcp-clients · by plan                                                       !18 ▶3 ‖2
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 › ! decision   ! waiting    ▸ plan  Drop the legacy endpoints        finalize · waiting for you
     53 d 8 h · 53 d 5 h in this phase · 4 of 4 tasks
@@ -147,7 +157,7 @@ plan-marshall  Running work · pm-mcp-clients · by plan                        
 By epic:
 
 ----
-plan-marshall  Running work · pm-mcp-clients · by epic                                                      ● connected
+plan-marshall  Running work · pm-mcp-clients · by epic                                                       !18 ▶3 ‖2
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ›                      [RH] ◇ epic  Relay Hardening                  1 running · 3 staged
     56 d 23 h · 4 of 9 plans
@@ -423,9 +433,8 @@ level.
   `? more` replaces `? help` on every level as soon as a key is dropped, and it is the tail of a level
   that declares no help cell too; the two never share a line: both carry the `?` key, and the line
   shows that key once.
-  The proof of the five levels this page's footer rule was not checked on before (`TuiKeyRegistryTest`
-  covers the reports, the system, the epic, the explorer and ended work) keeps `q leave` at 80 and at
-  120 columns and pins the cells a level leaves out at 80 columns: the reports keep their cells up to
+  `TuiKeyRegistryTest` covers the reports, the system, the epic, the explorer and ended work: `q leave`
+  is kept at 80 and at 120 columns, and a level leaves out these cells at 80 columns: the reports keep their cells up to
   `p project` (`m read` and `M read all shown` left out), the system up to `b` (`p per project` left
   out), the epic up to `p project` (`! what waits` left out), the explorer up to `s sort` (`/ filter`
   and the cells after it left out); ended work's footer fits at 80 columns and keeps the help key. The German labels are
@@ -610,11 +619,11 @@ checked in this order, and the first applicable one is named (`FullScreenAvailab
 [#full-screen-connection]
 === The Header's Connection State
 
-The header's right side is the connection to the runtime:
+The header's right side says when the connection to the runtime is lost:
 
-* `● connected` (`operator.overview.connected`) while the event stream is open.
-* `○ reconnecting` (`operator.console.badge.reconnecting`) while it is not; the last snapshot stays
-  on screen and no row is removed for being unreachable.
+* While the event stream is open nothing says so; the counts stand there.
+* `✗ reconnecting` (`operator.frame.reconnecting`) stands in their place while it is not; the last
+  snapshot stays on screen and no row is removed for being unreachable.
 
 * On reconnect the client reads the whole snapshot again (the open levels' pages, the needs
   counters, and the reports count) and redraws once; it never replays the missed events as notices,
@@ -654,7 +663,7 @@ before it starts a `LineReader` dialogue, and re-enters it when the dialogue ret
 pm › plans
   (the full-screen view, until q)
 While the overview was open: 1 decision arrived (Q-014, plan fix-relay), 2 new reports (reports).
-pm [1 question] ›
+pm !1 ›
 ----
 
 Leaving a view where nothing arrived reads the same sentence with the other event:
@@ -688,23 +697,30 @@ The view stores the project, the view of the project, and the id of the selected
 pm › status
 Runtime pm-mcpd 0.9.1, running since 08:14 · 2 workers · 1 of 2 build slots in use
 
+Needs you · 3
+ 1 Set up          project  plan-marshall         2 h  project setup plan-marshall
+ 2 Decide  Q-007   plan     Console history…   40 min  answer Q-007
+ 3 Fix             plan     Message catalog…   15 min  plan message-catalogue
+
 ! 2  [CL] pm-mcp-clients · 3 plans · 1 epic
-     ! decision  plan  Console history of answers   refine · waiting for you · 40 min
-                 plan  Overview resource of the runtime   execute · running · 2 h 10 min
-                       in epic client work · 7 of 12 tasks
-                 plan  Message catalogue   outline · pausing after the task · 1 h 5 min
-                       in epic client work
+     ! decision    plan  Console history of answers      refine   · waiting for you · 40 min
+                   plan  Overview resource of the ru…    execute  · running · 2 h 10 min
+                             in epic client work · 7 of 12 tasks
+     ! needs a fix plan  Message catalogue               outline  · pausing after the task
+                             in epic client work
      [CR] pm-mcp-core · 2 plans
-                 plan  Session log and generations   execute · running · 4 h
-                       pull request #198 https://github.com/plan-marshall/pm-mcp-core/pull/198
-                 plan  Profile loader   finalize · paused · 6 h
+                   plan  Session log and generations     execute  · running · 4 h
+                             pull request #198
+             https://github.com/plan-marshall/pm-mcp-core/pull/198
+                   plan  Profile loader                  finalize · paused · 6 h
 ! 1  [PM] plan-marshall · setup needs you
-pm [1 question] ›
+pm !3 ›
 ----
 
+* The list of what needs the operator stands first, every item as a numbered row of `needs` with its command (xref:04-console.adoc#pushed[What the Runtime Pushes]); the running work follows as a tree.
 * The same rows, in the same order, as words: the kind is a word (`plan`, `epic`), the state is a word of the closed list (`running`, `pausing`, `paused`, `waiting for you`, `held`), the marker `!` is followed by its kind, and no meaning is in a colour or a glyph alone.
 * A project's and an epic's mark stands first in its row as its letters in brackets (`[CL]`, `[RH]`); colour is optional and never needed to tell two apart.
-* A plan's own pull request is printed by its number and its URL, so that it can be opened from the scrollback.
+* A plan's own pull request is printed by its number and its URL, the URL on a line of its own, so that it can be opened from the scrollback.
 * By default the tree is the view by plan: plans flat, each naming its epic. `status --by epic` prints the view by epic: the epics with their running and staged plans, and their plans below them; `status --project <id>` prints one project; `status --ended` prints the ended work (<<ended>>).
 * The tree is printed once; it is the view of a screen reader, of a terminal without cursor control, and of a narrow one.
 
@@ -717,7 +733,7 @@ What ended work lists is link:../shared/plan-overview.adoc#ended[Plan Overview, 
 * *`status --ended [--project <project_id>]`* prints it into the scrollback; without `--project`, the project of the working directory, else every project with ended work, newest first.
 
 ----
- plan-marshall  Ended work · pm-mcp-clients                       ● connected
+ plan-marshall  Ended work · pm-mcp-clients                        !18 ▶3 ‖2
  ─────────────────────────────────────────────────────────────────────────────
 › merged      ▸ plan  Relay drops events on reconnect   #211 · Mon 18:40
   cancelled   ▸ plan  Fix the relay's event loss        yesterday 18:40
