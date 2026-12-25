@@ -227,17 +227,18 @@ class AnswerMultipartTest {
     }
 
     @Test
-    @DisplayName("unclear own words with no question return to the options and are never posted")
+    @DisplayName("unclear own words with no question return to the options, are never posted and are offered again")
     void unclearWithoutQuestionAsksAgain() throws Exception {
         var unclearWords = words();
-        var clearWords = words();
+        var added = words();
+        var clearWords = unclearWords + added;
         var reading = words();
         var interpreted = new ArrayList<String>();
         serveOwnWords(interpreted, words -> words.equals(unclearWords)
                             ? "{\"interpretation_type\":\"unclear\"}"
                             : readBackJson(reading));
 
-        var code = run("w\n" + unclearWords + "\nw\n" + clearWords + "\n\n", "answer", "Q-001", "-i");
+        var code = run("w\n" + unclearWords + "\nw\n" + added + "\n\n", "answer", "Q-001", "-i");
 
         assertEquals(0, code);
         assertEquals(List.of(unclearWords, clearWords), interpreted);

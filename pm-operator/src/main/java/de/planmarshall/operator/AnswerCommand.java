@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -48,7 +49,10 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.runtime.InsecureRuntimeFileException;
 import de.planmarshall.api.runtime.RuntimeClient;
+import de.planmarshall.api.runtime.RuntimeUnavailableException;
+import de.planmarshall.api.runtime.UnauthorizedException;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.PromptWrap;
 import de.planmarshall.operator.tui.Glyphs;
@@ -90,6 +94,8 @@ public final class AnswerCommand implements Callable<Integer> {
     private static final String CHAT_OPTION_KEY = "operator.decision.prompt.chat";
     private static final String CHAT_KEY_KEY = "operator.actions.key.chat";
     private static final String REASON_PROPOSAL = "proposal";
+    private static final String CLOSED_MEANWHILE_KEY = "operator.decision.closed_meanwhile";
+    private static final String CHAT_CLOSED_KEY = "operator.decision.chat_closed";
     private static final String BLOCKS_KEY = "blocks";
     private static final String REVERSIBILITY_KEY = "reversibility";
     private static final String ACTION_WAIVE = "waive";
@@ -151,6 +157,12 @@ public final class AnswerCommand implements Callable<Integer> {
      */
     private boolean chatAnswersHeld;
 
+    /** What stood at the held prompt when it ended without a key: it stands at the next prompt. */
+    private String halfTyped = "";
+
+    /** The words that were typed and led to no answer, per part: they are offered again. */
+    private final Map<String, String> unsentWords = new HashMap<>();
+
     @Spec
     CommandSpec spec = CommandSpec.create();
 
@@ -200,7 +212,45 @@ public final class AnswerCommand implements Callable<Integer> {
         if (!resolveAddress(runtime, locale)) {
             return 1;
         }
-        return isDirectAnswer() ? submitAnswer(runtime, out, locale) : showDecision(runtime, out, locale);
+        try {
+            return isDirectAnswer() ? submitAnswer(runtime, out, locale) : showDecision(runtime, out, locale);
+        } catch (ActUnknownException _) {
+            out.flush();
+            var err = spec.commandLine().getErr();
+            err.println(MessageCatalogue.format(locale, "operator.decision.act_unknown",
+                                Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId))));
+            err.flush();
+            return 1;
+        }
+    }
+
+    /** An act was sent and its answer did not arrive: the runtime may have taken it or not. */
+    private static final class ActUnknownException extends IOException {
+
+        private static final long serialVersionUID = 1L;
+
+        ActUnknownException(IOException cause) {
+            super(cause);
+        }
+    }
+
+    /**
+     * Sends an act on the decision.
+     *
+     * @param path what follows the decision's path
+     * @param body the body
+     * @return the answer of the runtime
+     * @throws ActUnknownException where the connection broke after the act was sent
+     * @throws IOException         where nothing was sent
+     */
+    private HttpResponse sendAct(RuntimeClient runtime, String path, String body) throws IOException {
+        try {
+            return runtime.send(HttpRequest.json("POST", decisionPath + path, body));
+        } catch (RuntimeUnavailableException | UnauthorizedException | InsecureRuntimeFileException notTaken) {
+            throw notTaken;
+        } catch (IOException broken) {
+            throw new ActUnknownException(broken);
+        }
     }
 
     /**
@@ -549,8 +599,7 @@ public final class AnswerCommand implements Callable<Integer> {
                         String locale) throws IOException {
         var laterPayload = payloadFor(envelope);
         laterPayload.put(ACTION_KEY, ACTION_LATER);
-        var response = runtime.send(HttpRequest.json("POST", decisionPath + PATH_ANSWER,
-                            JsonTree.write(laterPayload)));
+        var response = sendAct(runtime, PATH_ANSWER, JsonTree.write(laterPayload));
         if (isAccepted(response.status())) {
             printLaterDone(out, envelope, locale);
             return 0;
@@ -564,8 +613,7 @@ public final class AnswerCommand implements Callable<Integer> {
 
     private int submitWithdraw(RuntimeClient runtime, PrintWriter out, DecisionEnvelope envelope,
                         String locale) throws IOException {
-        var response = runtime.send(HttpRequest.json("POST", decisionPath + PATH_WITHDRAW,
-                            withdrawal(envelope, note)));
+        var response = sendAct(runtime, PATH_WITHDRAW, withdrawal(envelope, note));
         if (isAccepted(response.status())) {
             answeredHere(envelope);
             printNoneFitsDone(out, envelope, locale);
@@ -635,8 +683,7 @@ public final class AnswerCommand implements Callable<Integer> {
             out.flush();
             return 3;
         }
-        var response = runtime.send(HttpRequest.json("POST", decisionPath + PATH_ANSWER,
-                            JsonTree.write(directPayload(envelope, effectiveAction))));
+        var response = sendAct(runtime, PATH_ANSWER, JsonTree.write(directPayload(envelope, effectiveAction)));
         if (isAccepted(response.status())) {
             answeredHere(envelope);
             printAnswerSuccess(out, envelope, effectiveAction, locale);
@@ -778,23 +825,40 @@ public final class AnswerCommand implements Callable<Integer> {
      * does: {@code handleInteractive} prints the {@code Left} line and exits 0.
      */
     private String readLineSafe(LineReader reader, Map<String, String> environment, String prompt) {
+        return readLineSafe(reader, environment, prompt, "");
+    }
+
+    /**
+     * Reads one answer line behind which something stands already.
+     *
+     * @param prefill what the operator typed before and can edit or enter again, or empty
+     */
+    private String readLineSafe(LineReader reader, Map<String, String> environment, String prompt, String prefill) {
         try {
-            var row = AsciiOutput.text(environment, TerminalSanitizer.sanitizeLine(prompt));
-            var wrapped = PromptWrap.betweenKeys(row, reader.getTerminal().getColumns());
-            // The primary act carries the weight: what Enter takes, up to and with its key.
-            var enter = wrapped.indexOf(ENTER_MARK);
-            if (enter >= 0) {
-                var end = enter + ENTER_MARK.length();
-                wrapped = OperatorStyle.of(context, reader.getTerminal())
-                                    .paint(Style.Role.PLACE, wrapped.substring(0, end)) + wrapped.substring(end);
-            }
-            return Objects.requireNonNullElse(reader.readLine(wrapped), "");
+            var row = promptRow(reader, environment, prompt);
+            return Objects.requireNonNullElse(prefill.isEmpty()
+                                ? reader.readLine(row)
+                                : reader.readLine(row, null, (Character) null, prefill), "");
         } catch (UserInterruptException _) {
             // The interrupt is the exit-code table's 130, never an unanswered question.
             throw new StartPrompt.InterruptException();
         } catch (EndOfFileException _) {
             throw new StartPrompt.StartLeftException();
         }
+    }
+
+    /** The prompt as it is drawn: wrapped between its keys, its primary act painted. */
+    private String promptRow(LineReader reader, Map<String, String> environment, String prompt) {
+        var row = AsciiOutput.text(environment, TerminalSanitizer.sanitizeLine(prompt));
+        var wrapped = PromptWrap.betweenKeys(row, reader.getTerminal().getColumns());
+        // The primary act carries the weight: what Enter takes, up to and with its key.
+        var enter = wrapped.indexOf(ENTER_MARK);
+        if (enter < 0) {
+            return wrapped;
+        }
+        var end = enter + ENTER_MARK.length();
+        return OperatorStyle.of(context, reader.getTerminal())
+                            .paint(Style.Role.PLACE, wrapped.substring(0, end)) + wrapped.substring(end);
     }
 
     private record DialogueSession(RuntimeClient runtime, PrintWriter out, LineReader reader, String locale,
@@ -928,9 +992,10 @@ public final class AnswerCommand implements Callable<Integer> {
             // The input ended at a prompt: nothing more was sent, the decision stays open.
             printLeftDialogue(out, envelope.id(), locale);
             return 0;
-        } catch (OperatorRefusedException refused) {
-            // An answer the runtime refused is the design's refusal, never an input error.
-            throw refused;
+        } catch (OperatorRefusedException | ActUnknownException | RuntimeUnavailableException
+                            | UnauthorizedException | InsecureRuntimeFileException noInputError) {
+            // An act that was refused, not taken, or whose answer did not arrive is no input error.
+            throw noInputError;
         } catch (IOException e) {
             // A one-shot refusal names its cause on stderr, as not_found and parts_unreadable do.
             out.flush();
@@ -942,10 +1007,27 @@ public final class AnswerCommand implements Callable<Integer> {
         }
     }
 
-    private int runInteractiveWaiver(DialogueSession session, DecisionEnvelope envelope) throws IOException {
+    /** A waiver request as it was read last, with the reasons typed for acts that were not taken. */
+    private static final class OpenWaiver {
+
+        private DecisionEnvelope envelope;
+        /** By act: the reason for a waive is none for a decline. */
+        private final Map<String, String> reasons = new HashMap<>();
+
+        OpenWaiver(DecisionEnvelope envelope) {
+            this.envelope = envelope;
+        }
+    }
+
+    private void showWaiver(DialogueSession session, DecisionEnvelope envelope) {
         printWaiverDetail(session.out(), envelope, session.locale());
         session.out().println();
         session.out().flush();
+    }
+
+    private int runInteractiveWaiver(DialogueSession session, DecisionEnvelope first) throws IOException {
+        var waiver = new OpenWaiver(first);
+        showWaiver(session, first);
 
         var prompt = getMessage(session.locale(), "operator.decision.waiver_prompt_full");
         while (true) {
@@ -957,14 +1039,14 @@ public final class AnswerCommand implements Callable<Integer> {
             choice = choice.trim();
 
             if (isQuitChoice(choice, session.locale())) {
-                printLeftDialogue(session.out(), envelope.id(), session.locale());
+                printLeftDialogue(session.out(), first.id(), session.locale());
                 return 0;
             }
             if (isLaterChoice(choice, session.locale())) {
-                printLaterDone(session.out(), envelope, session.locale());
+                later(session, waiver.envelope, CLOSED_MEANWHILE_KEY);
                 return 0;
             }
-            var exit = waiverChoice(session, envelope, choice);
+            var exit = waiverChoice(session, waiver, choice);
             if (exit.isPresent()) {
                 return exit.getAsInt();
             }
@@ -977,18 +1059,18 @@ public final class AnswerCommand implements Callable<Integer> {
      *
      * @return the exit code once an act ended the dialogue, or empty while the prompt is asked again
      */
-    private OptionalInt waiverChoice(DialogueSession session, DecisionEnvelope envelope, String choice)
+    private OptionalInt waiverChoice(DialogueSession session, OpenWaiver waiver, String choice)
                         throws IOException {
         var keys = Keys.of(session.locale());
         if (KEY_HELP.equals(choice)) {
-            printEvidenceDetails(session.out(), envelope.evidence(), session.locale());
+            printEvidenceDetails(session.out(), waiver.envelope.evidence(), session.locale());
             return OptionalInt.empty();
         }
         if (keys.waive().equalsIgnoreCase(choice)) {
-            return executeWaiverAct(session, envelope, ACTION_WAIVE);
+            return executeWaiverAct(session, waiver, ACTION_WAIVE);
         }
         if (keys.decline().equalsIgnoreCase(choice)) {
-            return executeWaiverAct(session, envelope, ACTION_DECLINE);
+            return executeWaiverAct(session, waiver, ACTION_DECLINE);
         }
         printWaiverNeedsAnswer(session.out(), session.locale());
         return OptionalInt.empty();
@@ -1038,6 +1120,28 @@ public final class AnswerCommand implements Callable<Integer> {
         out.flush();
     }
 
+    /**
+     * Leaves the decision open, unless it was closed meanwhile, which is told in place of it.
+     *
+     * @param closedKey the text for a closed decision
+     */
+    private void later(DialogueSession session, DecisionEnvelope envelope, String closedKey) {
+        try {
+            if (readAgain(session.runtime(), envelope) == null) {
+                printClosed(session, envelope, closedKey);
+                return;
+            }
+        } catch (IOException _) {
+            // What cannot be read is not known to be closed; nothing was sent, so it stays as it was.
+        }
+        printLaterDone(session.out(), envelope, session.locale());
+    }
+
+    private static void printClosed(DialogueSession session, DecisionEnvelope envelope, String key) {
+        session.out().println(MessageCatalogue.format(session.locale(), key, Map.of(ID_KEY, envelope.id())));
+        session.out().flush();
+    }
+
     private static void printWaiverNeedsAnswer(PrintWriter out, String locale) {
         var keys = Keys.of(locale);
         out.println(MessageCatalogue.format(locale, "operator.decision.waiver_needs_answer", Map.of(
@@ -1050,13 +1154,14 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     /**
-     * Asks the reason of a waive or a decline and sends the act with it.
+     * Asks the reason of a waive or a decline and sends the act with it. The reason of an act that was
+     * refused is offered when the act is chosen again.
      *
-     * @return the exit code, or empty when the operator went back to the waiver's prompt
+     * @return the exit code, or empty when the waiver's prompt is asked again
      */
-    private OptionalInt executeWaiverAct(DialogueSession session, DecisionEnvelope envelope, String act)
+    private OptionalInt executeWaiverAct(DialogueSession session, OpenWaiver waiver, String act)
                         throws IOException {
-        var reqReason = promptWaiverReason(session, envelope);
+        var reqReason = promptWaiverReason(session, waiver, act);
         if (reqReason.back()) {
             return OptionalInt.empty();
         }
@@ -1065,11 +1170,37 @@ public final class AnswerCommand implements Callable<Integer> {
             return OptionalInt.of(0);
         }
         try {
-            return OptionalInt.of(sendWaiverAnswer(session.runtime(), session.out(), envelope, act, typed,
+            return OptionalInt.of(sendWaiverAnswer(session.runtime(), session.out(), waiver.envelope, act, typed,
                                 session.locale()));
         } catch (OperatorRefusedException refused) {
+            waiver.reasons.put(act, typed);
             // Only an answer that came too late ends the request; any other refusal asks again.
-            return printedRefusal(session, refused) ? OptionalInt.of(1) : OptionalInt.empty();
+            if (printedRefusal(session, refused)) {
+                return OptionalInt.of(1);
+            }
+            return refused.code() == ApiErrorCode.CONFLICT ? showAsItStands(session, waiver) : OptionalInt.empty();
+        }
+    }
+
+    /**
+     * Reads a waiver request that changed again and prints it, so that the next act is made on what is shown.
+     *
+     * @return empty when it is asked again, or the exit code when it is closed or cannot be read
+     */
+    private OptionalInt showAsItStands(DialogueSession session, OpenWaiver waiver) {
+        try {
+            var current = readAgain(session.runtime(), waiver.envelope);
+            if (current == null) {
+                return OptionalInt.of(closedMeanwhile(session, waiver.envelope, true));
+            }
+            waiver.envelope = current;
+            showWaiver(session, current);
+            return OptionalInt.empty();
+        } catch (IOException _) {
+            // The runtime said that the request shown is outdated: it is not asked again.
+            session.out().flush();
+            notRead(session.locale());
+            return OptionalInt.of(1);
         }
     }
 
@@ -1108,7 +1239,7 @@ public final class AnswerCommand implements Callable<Integer> {
      * here: back returns to the waiver's prompt, leave leaves the dialogue, a blank line is asked
      * again, and none of them is ever sent as the reason.
      */
-    private WaiverReason promptWaiverReason(DialogueSession session, DecisionEnvelope envelope) {
+    private WaiverReason promptWaiverReason(DialogueSession session, OpenWaiver waiver, String act) {
         var locale = session.locale();
         var keys = Keys.of(locale);
         var prompt = getMessage(locale, "operator.decision.reason_prompt") + PromptWrap.SEPARATOR
@@ -1116,12 +1247,13 @@ public final class AnswerCommand implements Callable<Integer> {
                             + keys.leave() + ") " + getMessage(locale, "operator.dialogue.leave")
                             + PromptWrap.SEPARATOR + Glyphs.CHEVRON + " ";
         while (true) {
-            var line = readLineSafe(session.reader(), session.environment(), prompt).trim();
+            var line = readLineSafe(session.reader(), session.environment(), prompt,
+                                waiver.reasons.getOrDefault(act, "")).trim();
             if (isBackChoice(line, locale)) {
                 return new WaiverReason(null, true);
             }
             if (isQuitChoice(line, locale)) {
-                printLeftDialogue(session.out(), envelope.id(), locale);
+                printLeftDialogue(session.out(), waiver.envelope.id(), locale);
                 return new WaiverReason(null, false);
             }
             if (!line.isEmpty()) {
@@ -1138,8 +1270,7 @@ public final class AnswerCommand implements Callable<Integer> {
         payload.put(ACTION_KEY, act);
         payload.put(REASON_KEY, reqReason);
 
-        var ansPath = decisionPath + PATH_ANSWER;
-        var ansRes = runtime.send(HttpRequest.json("POST", ansPath, JsonTree.write(payload)));
+        var ansRes = sendAct(runtime, PATH_ANSWER, JsonTree.write(payload));
         if (isAccepted(ansRes.status())) {
             answeredHere(envelope);
             printWaiverDone(out, envelope, act, locale);
@@ -1203,10 +1334,7 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     private static int closedMeanwhile(DialogueSession session, DecisionEnvelope envelope, boolean refused) {
-        session.out().println(MessageCatalogue.format(session.locale(), refused
-                                                ? "operator.decision.closed_meanwhile" : "operator.decision.chat_closed",
-                            Map.of(ID_KEY, envelope.id())));
-        session.out().flush();
+        printClosed(session, envelope, refused ? CLOSED_MEANWHILE_KEY : CHAT_CLOSED_KEY);
         return refused ? 1 : 0;
     }
 
@@ -1491,11 +1619,13 @@ public final class AnswerCommand implements Callable<Integer> {
             if (held != null) {
                 return askHeld(session, envelope, context, target, held);
             }
+            // The hold ended: the decision is read again and printed with every answer, or told as closed.
             chatAnswersHeld = false;
+            return new PartOutcome(PartSignal.REFRESH, null, context.currentNote(), 0);
         }
         var chatOption = MessageCatalogue.format(session.locale(), CHAT_OPTION_KEY, Map.of());
         var prompt = buildPartPrompt(context, session.locale(), chatOption);
-        var choice = readLineSafe(session.reader(), session.environment(), prompt).trim();
+        var choice = readLineSafe(session.reader(), session.environment(), prompt, takeHalfTyped()).trim();
         if (isChatChoice(choice, session.locale())) {
             return runDecisionChat(session, envelope, target, context);
         }
@@ -1530,8 +1660,9 @@ public final class AnswerCommand implements Callable<Integer> {
     /**
      * The prompt while the decision's chat still writes or holds a proposal: the answers are held, so
      * it offers the chat, later and the help alone ({@code 14-transcripts-decisions.adoc#t-decision-chat}).
+     * Once the reply finished, the proposal was decided or the decision was closed, it ends without a key.
      *
-     * @return the outcome, or {@code null} to ask again (the chat was opened, or the help was shown)
+     * @return the outcome, or {@code null} to ask again (the help was shown, or the input is not offered)
      */
     private @Nullable PartOutcome askHeld(DialogueSession session, DecisionEnvelope envelope, PartContext context,
                         DecisionChatTarget target, String reason) throws IOException {
@@ -1541,18 +1672,62 @@ public final class AnswerCommand implements Callable<Integer> {
         var prompt = MessageCatalogue.format(locale, CHAT_OPTION_KEY, Map.of()) + "   "
                             + getMessage(locale, "operator.decision.prompt.later") + "   "
                             + getMessage(locale, "operator.decision.prompt.help") + "   " + Glyphs.CHEVRON + " ";
-        var choice = readLineSafe(session.reader(), session.environment(), prompt).trim();
+        var line = readHeld(session, target, reason, prompt);
+        if (line == null) {
+            chatAnswersHeld = heldChatReason(target) != null;
+            // What was typed at the held prompt is no answer to the prompt that follows it.
+            TypedAhead.discard(session.reader().getTerminal());
+            return new PartOutcome(PartSignal.REFRESH, null, context.currentNote(), 0);
+        }
+        var choice = line.trim();
         if (isChatChoice(choice, locale)) {
             return runDecisionChat(session, envelope, target, context);
         }
         if (isLaterChoice(choice, locale)) {
-            printLaterDone(session.out(), envelope, locale);
+            later(session, envelope, CHAT_CLOSED_KEY);
+            return done(context.currentNote());
+        }
+        if (isQuitChoice(choice, locale)) {
+            printLeftDialogue(session.out(), envelope.id(), locale);
             return done(context.currentNote());
         }
         if (KEY_HELP.equals(choice)) {
             printEvidenceDetails(session.out(), envelope.evidence(), locale);
+        } else if (choice.isEmpty()) {
+            session.out().println(getMessage(locale, "operator.dialogue.enter_no_default"));
+            session.out().flush();
+        } else {
+            var keys = Keys.of(locale);
+            printNotOffered(session.out(), locale, choice, List.of(
+                                MessageCatalogue.format(locale, CHAT_KEY_KEY, Map.of()), keys.later(), KEY_HELP,
+                                keys.leave()));
         }
         return null;
+    }
+
+    /**
+     * Reads the held prompt. A dumb terminal is read alone: its input is a script, which cannot wait for
+     * the end of a reply.
+     *
+     * @return the line, or {@code null} when the hold ended first
+     */
+    private @Nullable String readHeld(DialogueSession session, DecisionChatTarget target, String reason,
+                        String prompt) {
+        var reader = session.reader();
+        if (reader.getTerminal().getType().startsWith(Terminal.TYPE_DUMB)) {
+            return readLineSafe(reader, session.environment(), prompt);
+        }
+        var outcome = HeldPrompt.ask(new WorkActionsClient(context), target.kind(), target.subjectId(), reader,
+                            promptRow(reader, session.environment(), prompt), takeHalfTyped(),
+                            () -> !reason.equals(heldChatReason(target)));
+        halfTyped = outcome.halfTyped();
+        return outcome.line();
+    }
+
+    private String takeHalfTyped() {
+        var typed = halfTyped;
+        halfTyped = "";
+        return typed;
     }
 
     /**
@@ -1584,7 +1759,7 @@ public final class AnswerCommand implements Callable<Integer> {
             }
             chatAnswersHeld = heldChatReason(target) != null;
             var proposed = outcome.proposedAnswer();
-            var answer = proposed == null ? null : readOwnWords(session, envelope, locale, proposed);
+            var answer = proposed == null ? null : readOwnWords(session, envelope, part.part(), proposed);
             return answer == null
                                 ? new PartOutcome(PartSignal.REFRESH, null, part.currentNote(), 0)
                                 : new PartOutcome(PartSignal.ANSWER, answer.proposedInChat(), part.currentNote(), 0);
@@ -1701,7 +1876,7 @@ public final class AnswerCommand implements Callable<Integer> {
                                 promptNote(session.reader(), this.context.environment(), locale, context.currentNote()), 0);
         }
         if (KEY_OWN_WORDS.equalsIgnoreCase(choice) && context.part().allowOwnWords()) {
-            var answer = readOwnWords(session, envelope, locale, null);
+            var answer = readOwnWords(session, envelope, context.part(), null);
             return new PartOutcome(answer == null ? PartSignal.REPEAT : PartSignal.ANSWER, answer,
                                 context.currentNote(), 0);
         }
@@ -1712,7 +1887,7 @@ public final class AnswerCommand implements Callable<Integer> {
         return leave != null ? leave : pickOutcome(session, context, typed);
     }
 
-    private static @Nullable PartOutcome leaveOutcome(DialogueSession session, DecisionEnvelope envelope,
+    private @Nullable PartOutcome leaveOutcome(DialogueSession session, DecisionEnvelope envelope,
                         String choice, @Nullable String note) {
         var locale = session.locale();
         if (isQuitChoice(choice, locale)) {
@@ -1720,7 +1895,7 @@ public final class AnswerCommand implements Callable<Integer> {
             return done(note);
         }
         if (isLaterChoice(choice, locale)) {
-            printLaterDone(session.out(), envelope, locale);
+            later(session, envelope, CLOSED_MEANWHILE_KEY);
             return done(note);
         }
         return null;
@@ -1852,15 +2027,15 @@ public final class AnswerCommand implements Callable<Integer> {
                         @Nullable DecisionOption recommended, String locale) {
         if (stake != DecisionStake.COSTLY) {
             if (stake == DecisionStake.SPLIT) {
-                out.println("  " + getMessage(locale, "operator.decision.votes_split"));
+                out.println("  " + votesLine(part, locale));
             }
             printRationaleIfPresent(out, part, recommended, locale);
             printDissentIfPresent(out, part, recommended, locale);
             return;
         }
         if (recommended != null) {
-            var split = votesSplit(part) ? getMessage(locale, "operator.decision.votes_split") + " " : "";
-            out.println("  " + split + getMessage(locale, "operator.decision.recommendation_hidden"));
+            var votes = votesLine(part, locale);
+            out.println("  " + (votes.isEmpty() ? "" : votes + " ") + getMessage(locale, "operator.decision.recommendation_hidden"));
         }
     }
 
@@ -2121,16 +2296,30 @@ public final class AnswerCommand implements Callable<Integer> {
                             ? TerminalSanitizer.sanitizeLine(recommended.label()) : null;
     }
 
-    /** @return whether the votes on the part are split or reached no consensus */
-    private static boolean votesSplit(DecisionPart part) {
+    /** @return the line that names the band of votes without a majority, or empty where they have one */
+    private static String votesLine(DecisionPart part, String locale) {
+        var band = dividedBand(part);
+        if (band == null) {
+            return "";
+        }
+        return getMessage(locale, band == QuorumBand.NO_CONSENSUS
+                            ? "operator.decision.votes_no_consensus" : "operator.decision.votes_split");
+    }
+
+    /**
+     * @return the band of votes that are split or reached no consensus, as the runtime names it, or
+     *         {@code null} for any other
+     */
+    private static @Nullable QuorumBand dividedBand(DecisionPart part) {
         // The band is the runtime's word for the whole part. Where an option has more than half of the
         // votes, its own band says it, whatever the others carry.
         var majority = part.options().stream().filter(AnswerCommand::hasMajority).toList();
         return (majority.isEmpty() ? part.options() : majority).stream()
                             .map(DecisionOption::quorumSupport)
                             .filter(Objects::nonNull)
-                            .anyMatch(support -> support.band() == QuorumBand.SPLIT
-                                                || support.band() == QuorumBand.NO_CONSENSUS);
+                            .map(QuorumSupport::band)
+                            .filter(band -> band == QuorumBand.SPLIT || band == QuorumBand.NO_CONSENSUS)
+                            .findFirst().orElse(null);
     }
 
     private static String optionRange(DecisionPart part) {
@@ -2171,7 +2360,7 @@ public final class AnswerCommand implements Callable<Integer> {
         if (envelope.reversibility() != Reversibility.REVERSIBLE) {
             return DecisionStake.COSTLY;
         }
-        return votesSplit(part) ? DecisionStake.SPLIT : DecisionStake.CONSENSUS;
+        return dividedBand(part) != null ? DecisionStake.SPLIT : DecisionStake.CONSENSUS;
     }
 
     private static @Nullable DecisionOption recommendedOption(DecisionPart part) {
@@ -2323,8 +2512,7 @@ public final class AnswerCommand implements Callable<Integer> {
         if (note != null) {
             payload.put("note", note);
         }
-        var answerPath = decisionPath + PATH_ANSWER;
-        var response = session.runtime().send(HttpRequest.json("POST", answerPath, JsonTree.write(payload)));
+        var response = sendAct(session.runtime(), PATH_ANSWER, JsonTree.write(payload));
         if (isAccepted(response.status())) {
             answeredHere(envelope);
             styled(session.out(), Style.Role.DONE, MessageCatalogue.format(session.locale(),
@@ -2346,8 +2534,7 @@ public final class AnswerCommand implements Callable<Integer> {
         if (note != null) {
             payload.put("note", note);
         }
-        var answerPath = decisionPath + PATH_ANSWER;
-        var response = session.runtime().send(HttpRequest.json("POST", answerPath, JsonTree.write(payload)));
+        var response = sendAct(session.runtime(), PATH_ANSWER, JsonTree.write(payload));
         if (isAccepted(response.status())) {
             answeredHere(envelope);
             var read = answer.reading();
@@ -2400,9 +2587,7 @@ public final class AnswerCommand implements Callable<Integer> {
                 printNotOffered(out, locale, choice, List.of(KEY_ENTER, Keys.of(locale).back()));
                 continue;
             }
-            var path = decisionPath + PATH_WITHDRAW;
-            var response = session.runtime().send(HttpRequest.json("POST", path,
-                                withdrawal(envelope, note)));
+            var response = sendAct(session.runtime(), PATH_WITHDRAW, withdrawal(envelope, note));
             if (isAccepted(response.status())) {
                 answeredHere(envelope);
                 printNoneFitsDone(out, envelope, locale);
@@ -2472,22 +2657,32 @@ public final class AnswerCommand implements Callable<Integer> {
 
     /**
      * Reads the operator's own words, or starts from words already spoken in a chat's proposal, and
-     * returns the answer the read-back confirmed.
+     * returns the answer the read-back confirmed. Words that led to no answer are offered again.
      *
+     * @param part       the part the words answer
      * @param firstWords the words the chat proposed and the operator accepted, or {@code null} to ask
      */
-    private @Nullable PartAnswer readOwnWords(DialogueSession session, DecisionEnvelope envelope, String locale,
-                        @Nullable String firstWords) throws IOException {
+    private @Nullable PartAnswer readOwnWords(DialogueSession session, DecisionEnvelope envelope, DecisionPart part,
+                        @Nullable String firstWords) {
+        var locale = session.locale();
         var wordsPrompt = getMessage(locale, "operator.decision.own_words_prompt") + " " + Glyphs.CHEVRON + " ";
         var wordsInput = firstWords;
         while (true) {
             if (wordsInput == null) {
-                wordsInput = readLineSafe(session.reader(), session.environment(), wordsPrompt).trim();
+                wordsInput = readLineSafe(session.reader(), session.environment(), wordsPrompt,
+                                    unsentWords.getOrDefault(part.partId(), "")).trim();
                 if (wordsInput.isEmpty()) {
+                    unsentWords.remove(part.partId());
                     return null;
                 }
             }
-            var readBack = interpretAndConfirm(session, envelope, wordsInput, locale);
+            var spoken = new StringBuilder(wordsInput);
+            var readBack = interpretAndConfirm(session, envelope, spoken, locale);
+            if (readBack == null || readBack.repeat()) {
+                unsentWords.put(part.partId(), spoken.toString());
+            } else {
+                unsentWords.remove(part.partId());
+            }
             if (readBack == null) {
                 return null;
             }
@@ -2502,13 +2697,13 @@ public final class AnswerCommand implements Callable<Integer> {
      * Interprets the operator's words, clarifies them where the reading is unclear, and reads the
      * read-back.
      *
-     * @return the read-back, or {@code null} when the words stayed unclear
+     * @param spoken the words, to which every reply is added
+     * @return the read-back, or {@code null} when the words stayed unclear or could not be interpreted
      */
     private @Nullable ReadBack interpretAndConfirm(DialogueSession session, DecisionEnvelope envelope,
-                        String words, String locale) throws IOException {
-        var interp = interpret(session, envelope, words);
-        var spoken = new StringBuilder(words);
-        for (int asked = 0; interp.interpretationType() == InterpretationType.UNCLEAR; asked++) {
+                        StringBuilder spoken, String locale) {
+        var interp = interpreted(session, envelope, spoken.toString());
+        for (int asked = 0; interp != null && interp.interpretationType() == InterpretationType.UNCLEAR; asked++) {
             var question = interp.clarificationQuestion();
             if (question == null || asked == CLARIFY_MAX) {
                 // Words that stay unclear are never posted as understood: the options return.
@@ -2516,9 +2711,31 @@ public final class AnswerCommand implements Callable<Integer> {
                 return null;
             }
             spoken.append(". ").append(clarified(session, question, locale));
-            interp = interpret(session, envelope, spoken.toString());
+            interp = interpreted(session, envelope, spoken.toString());
         }
-        return readBack(session, interp, spoken.toString(), locale);
+        return interp == null ? null : readBack(session, interp, spoken.toString(), locale);
+    }
+
+    /**
+     * Interprets words. A refusal or a failure is printed with its reason: nothing was recorded, and the
+     * decision is still open.
+     *
+     * @return the reading, or {@code null} when there is none
+     */
+    private @Nullable DecisionInterpretation interpreted(DialogueSession session, DecisionEnvelope envelope,
+                        String words) {
+        String reason;
+        try {
+            return interpret(session, envelope, words);
+        } catch (OperatorRefusedException refused) {
+            reason = withoutFinalStop(OutputSafety.stripControlSequences(refused.message(session.locale())));
+        } catch (IOException _) {
+            reason = getMessage(session.locale(), "operator.decision.interpret_no_answer");
+        }
+        session.out().println(MessageCatalogue.format(session.locale(), "operator.decision.interpret_failed",
+                            Map.of(REASON_KEY, reason)));
+        session.out().flush();
+        return null;
     }
 
     private ReadBack readBack(DialogueSession session, DecisionInterpretation interp, String wordsInput,
@@ -2604,8 +2821,7 @@ public final class AnswerCommand implements Callable<Integer> {
             payload.put("note", noteText);
         }
 
-        var ansPath = decisionPath + PATH_ANSWER;
-        var ansRes = session.runtime().send(HttpRequest.json("POST", ansPath, JsonTree.write(payload)));
+        var ansRes = sendAct(session.runtime(), PATH_ANSWER, JsonTree.write(payload));
         if (!isAccepted(ansRes.status())) {
             throw new OperatorRefusedException("answer " + envelope.id(), ansRes);
         }

@@ -57,7 +57,8 @@ pm-operator lesson check <lesson_id> [--project <project_id>]
                                                                 without --project, the project of the working directory
 pm-operator lesson release --lesson <lesson_id> [--project <project_id>]
                                                           [op]  print a lesson about a shipped component as the issue the operator files; nothing is
-                                                                sent (PM-ARCH-2); without --project, the project of the working directory
+                                                                sent (PM-ARCH-2); without --project, the project of the working directory; no daemon
+                                                                serves the act yet, the mock runtime does
 pm-operator plan pause <plan_id> [--now|--after-task|--after-phase]
 pm-operator plan start <plan_id>
 pm-operator plan cancel|abandon <plan_id> [--reason <text>] [--close-pr|--keep-pr]

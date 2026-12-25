@@ -452,10 +452,10 @@ class AnswerRefusalTest {
 
     @ParameterizedTest(name = "in {0}: {1}")
     @CsvSource(delimiter = '|', value = {
-                        "en | Error reading interactive input: ",
-                        "de | Fehler beim Lesen der Eingabe: "})
-    @DisplayName("an input error of the dialogue is a refusal: its line on stderr, never on stdout, exit 1")
-    void interactiveInputErrorOnStderr(String language, String text) throws Exception {
+                        "en | The connection broke: it is not known whether the answer to Q-001 was taken.",
+                        "de | Die Verbindung ist abgebrochen: Es ist nicht bekannt, ob die Antwort auf Q-001 angenommen wurde."})
+    @DisplayName("an answer without a readable reply is not known to be taken: its line on stderr, never on stdout, exit 1")
+    void unknownActOnStderr(String language, String text) throws Exception {
         fixture.start(OpenDecisions.listing((request, response) -> {
             if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, planEnvelope());

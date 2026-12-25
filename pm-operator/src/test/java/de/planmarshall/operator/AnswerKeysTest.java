@@ -344,7 +344,7 @@ class AnswerKeysTest {
 
         @ParameterizedTest(name = "{0}: {1}")
         @CsvSource({"en, e", "de, b"})
-        @DisplayName("the edit key of the language asks for the words again")
+        @DisplayName("the edit key of the language offers the words again to be edited")
         void editKeyOfTheLanguage(String locale, String key) {
             var first = Generators.letterStrings(6, 20).next();
             var second = Generators.letterStrings(6, 20).next();
@@ -353,7 +353,7 @@ class AnswerKeysTest {
 
             assertEquals(0, code, err.toString());
             assertEquals(1, acts.size(), acts.toString());
-            assertEquals(second, body(0).get("words"), acts.toString());
+            assertEquals(first + second, body(0).get("words"), acts.toString());
         }
     }
 

@@ -418,7 +418,14 @@ final class ChatStreamFollower implements AutoCloseable {
         return true;
     }
 
-    private static void joinInputThread(Terminal terminal, Thread inputThread,
+    /**
+     * Closes a prompt another thread reads, and gives the interrupt back to its former handler.
+     *
+     * @param terminal    the terminal the prompt is read from
+     * @param inputThread the thread that reads it
+     * @param previousInt the handler of the interrupt before the prompt
+     */
+    static void joinInputThread(Terminal terminal, Thread inputThread,
                         Terminal.SignalHandler previousInt) {
         var intDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(150);
         var deadline = System.nanoTime() + INTERRUPT_JOIN_TIMEOUT_NANOS;
@@ -433,12 +440,24 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     private void readWritingInput(FollowSession session) {
-        var widgets = session.reader.getWidgets();
+        markingInterrupts(session.reader, session::giveUpUnlessFinished, () -> readWritingLines(session));
+    }
+
+    /**
+     * Reads with every interrupt of the operator marked when it arrives.
+     *
+     * @param reader    the line editor
+     * @param interrupt marks an interrupt, before the line editor acts on it
+     * @param read      reads the lines
+     */
+    static void markingInterrupts(LineReader reader, Runnable interrupt, Runnable read) {
+        var widgets = reader.getWidgets();
         // Ctrl+C reaches the line editor as a signal, or as a key where the terminal sends none.
-        var restoreInit = runFirst(widgets, LineReader.CALLBACK_INIT, () -> markInterruptSignals(session));
-        var restoreInterrupt = runFirst(widgets, LineReader.INTERRUPT, session::giveUpUnlessFinished);
+        var restoreInit = runFirst(widgets, LineReader.CALLBACK_INIT,
+                            () -> markInterruptSignals(reader.getTerminal(), interrupt));
+        var restoreInterrupt = runFirst(widgets, LineReader.INTERRUPT, interrupt);
         try {
-            readWritingLines(session);
+            read.run();
         } finally {
             restoreInit.run();
             restoreInterrupt.run();
@@ -468,11 +487,10 @@ final class ChatStreamFollower implements AutoCloseable {
      * Marks the interrupt signals of the operator and passes them on to the line editor. It runs
      * once per line, when the editor has set its own handler.
      */
-    private static void markInterruptSignals(FollowSession session) {
-        var terminal = session.reader.getTerminal();
+    private static void markInterruptSignals(Terminal terminal, Runnable interrupt) {
         var editor = terminal.handle(Terminal.Signal.INT, Terminal.SignalHandler.SIG_IGN);
         terminal.handle(Terminal.Signal.INT, signal -> {
-            session.giveUpUnlessFinished();
+            interrupt.run();
             editor.handle(signal);
         });
     }
@@ -728,6 +746,15 @@ final class ChatStreamFollower implements AutoCloseable {
         enqueue(new StreamItem(StreamSignal.EVENT, EVENT_ENDED, parsed));
     }
 
+    /**
+     * @param event an event of the stream
+     * @return its name, or {@code null} for an event that names none
+     */
+    static @Nullable String eventName(SseEvent event) {
+        var parsed = parseMap(event.data());
+        return eventName(event, parsed == null ? Map.of() : parsed);
+    }
+
     private static @Nullable String eventName(SseEvent event, Map<String, Object> parsed) {
         return event.event().isBlank()
                             ? stringMember(parsed, EventEnvelope.FIELD_EVENT)
@@ -788,7 +815,7 @@ final class ChatStreamFollower implements AutoCloseable {
         return locale.toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
     }
 
-    private static void closeQuietly(HttpExchange target) {
+    static void closeQuietly(HttpExchange target) {
         try {
             target.close();
         } catch (IOException _) {

@@ -1,0 +1,555 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
+import org.jline.terminal.impl.DumbTerminal;
+import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
+import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/**
+ * The answer dialogue loses nothing the operator typed and hides nothing the runtime said
+ * ({@code doc/design/terminal-client/14-transcripts-decisions.adoc}): the prompt held by the chat, a
+ * waiver refused {@code conflict}, words that could not be interpreted, votes without a consensus and an
+ * act whose connection breaks.
+ */
+@DisplayName("AnswerCommand loses nothing and hides nothing")
+@EnableGeneratorController
+@Timeout(60)
+class AnswerLosesNothingTest {
+
+    private static final String QUESTION = "Q-007";
+    private static final String WAIVER = "WR-2";
+    private static final String CONFLICT = "{\"error\":\"conflict\"}";
+    private static final String ACCEPTED = "{\"ok\":true}";
+
+    @TempDir
+    Path tempDir;
+
+    private final String planId = "pln-" + lower();
+    private final String projectId = "prj-" + lower();
+    private final CopyOnWriteArrayList<String> posted = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<String> interpreted = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean closed = new AtomicBoolean();
+    private final AtomicBoolean writing = new AtomicBoolean(true);
+    private final StringWriter out = new StringWriter();
+    private final StringWriter err = new StringWriter();
+    private RuntimeFixture fixture;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        fixture.close();
+    }
+
+    @Nested
+    @DisplayName("(a) the prompt while the chat holds the decision")
+    @EnableGeneratorController
+    class Held {
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | h | l | is not offered here: h, l, ?, q",
+                            "de | t | s | wird hier nicht angeboten: t, s, ?, v"})
+        @DisplayName("an input that is not offered is answered with one line that names the keys")
+        void unknownKey(String locale, String chat, String later, String line) throws Exception {
+            serve(decision(1, null));
+            var typed = "9" + lower();
+
+            var code = run(locale, chat + "\n\n" + typed + "\n" + later + "\n", QUESTION);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(out.toString().contains(typed + " " + line), out.toString()));
+        }
+
+        @ParameterizedTest(name = "{0}: {2}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | h | q | Left Q-007. Nothing was sent.",
+                            "de | t | v | Verlassen: Q-007. Es wurde nichts gesendet."})
+        @DisplayName("the leave key leaves")
+        void leaveKey(String locale, String chat, String leave, String line) throws Exception {
+            serve(decision(1, null));
+
+            var code = run(locale, chat + "\n\n" + leave + "\n", QUESTION);
+
+            var held = "de".equals(locale) ? "Antworte, sobald" : "Answer once";
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(out.toString().contains(line), out.toString()),
+                                () -> assertEquals(1, count(out.toString(), held), "asked once: " + out));
+        }
+
+        @ParameterizedTest(name = "{0}: {2}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | h | l | – Q-007 is closed; the chat has ended with it. | stays open",
+                            "de | t | s | – Q-007 ist geschlossen; der Chat endet mit ihr. | bleibt offen"})
+        @DisplayName("later says that the decision was closed meanwhile, never that it stays open")
+        void laterOnAClosedDecision(String locale, String chat, String later, String line, String open) throws Exception {
+            closeOnceHeld();
+
+            var code = run(locale, chat + "\n\n" + later + "\n", QUESTION);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(out.toString().contains(line), out.toString()),
+                                () -> assertFalse(out.toString().contains(open), out.toString()));
+        }
+
+        @Test
+        @DisplayName("once the reply has ended the decision is asked again without a key")
+        void replyEndsWhileThePromptWaits() throws Exception {
+            var ended = new CountDownLatch(1);
+            serveStream(ended, "chat.turn.completed", """
+                                {"chat_id":"C-1","turn_id":"T-8","kind":"message","status":"complete",
+                                 "untrusted":false,"text":"answered","refs":[]}""");
+
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = answering(terminal);
+                await(terminal, "Answer once the reply has finished.");
+                writing.set(false);
+                ended.countDown();
+
+                await(terminal, "2) Rebase onto main", 3);
+                await(terminal, "m) add a note", 2);
+                terminal.type("1\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertAll(
+                                    () -> assertEquals(0, code.get(), err.toString()),
+                                    () -> assertEquals(1, posted.size(), posted.toString()),
+                                    () -> assertTrue(posted.getFirst().contains("\"1\""), posted.toString()));
+            }
+        }
+
+        @Test
+        @DisplayName("a decision closed while the prompt waits is told as closed without a key")
+        void closedWhileThePromptWaits() throws Exception {
+            var ended = new CountDownLatch(1);
+            serveStream(ended, "chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}");
+
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = answering(terminal);
+                await(terminal, "Answer once the reply has finished.");
+                closed.set(true);
+                writing.set(false);
+                ended.countDown();
+
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertAll(
+                                    () -> assertEquals(0, code.get(), err.toString()),
+                                    () -> assertTrue(out.toString().contains("– Q-007 is closed; the chat has ended with it."),
+                                                        out.toString()));
+            }
+        }
+
+        private void closeOnceHeld() throws IOException {
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                var target = request.target();
+                if (target.equals(chatPath()) && "GET".equals(request.method())) {
+                    // The chat still writes when it is left; the decision is closed right after.
+                    response.json(200, chat());
+                    closed.set(true);
+                } else {
+                    answer(request, response, decision(1, null));
+                }
+            }, decisionPath(QUESTION)));
+        }
+
+        private void serveStream(CountDownLatch ended, String event, String data) throws IOException {
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                if (request.target().equals("/api/v1/plans/" + planId + "/events")) {
+                    try (var stream = response.events(200)) {
+                        if (ended.await(20, TimeUnit.SECONDS)) {
+                            stream.send(event, data);
+                        }
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else {
+                    answer(request, response, decision(1, null));
+                }
+            }, decisionPath(QUESTION)));
+        }
+
+        /** Runs the dialogue, opens the chat and leaves it while the role writes. */
+        private AtomicInteger answering(VirtualScreenTerminal terminal) {
+            var code = new AtomicInteger(-1);
+            var context = context("en", terminal::terminal);
+            Thread.ofPlatform().daemon(true).start(() -> code.set(PmOperator.execute(context, new PrintWriter(out, true),
+                                new PrintWriter(err, true), new String[]{"answer", QUESTION, "-i"})));
+            await(terminal, "h) chat");
+            terminal.type("h\n");
+            // The chat prints the operator's earlier message and then its own prompt.
+            await(terminal, "you", 2);
+            terminal.type("\n");
+            return code;
+        }
+
+        private boolean awaitExit(AtomicInteger code) {
+            return waitFor(() -> code.get() >= 0);
+        }
+
+        private void await(VirtualScreenTerminal terminal, String text) {
+            await(terminal, text, 1);
+        }
+
+        private void await(VirtualScreenTerminal terminal, String text, int times) {
+            assertTrue(waitFor(() -> count(out + terminal.rawOutput(), text) >= times),
+                                text + " was not shown " + times + " times: " + out + terminal.rawOutput());
+        }
+    }
+
+    @Nested
+    @DisplayName("(b) a waiver refused conflict")
+    @EnableGeneratorController
+    class WaiverConflict {
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | y | Something changed in the meantime: the decision was updated.",
+                            "de | w | In der Zwischenzeit hat sich etwas geändert: Die Entscheidung wurde aktualisiert."})
+        @DisplayName("prints the request as it stands now and offers the reason typed before")
+        void printsTheRequestAndKeepsTheReason(String locale, String waive, String line) throws Exception {
+            var before = "before " + lower();
+            var now = "now " + lower();
+            var reason = lower();
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                if (request.target().endsWith("/answer")) {
+                    posted.add(request.bodyText());
+                    response.json(posted.size() == 1 ? 409 : 200, posted.size() == 1 ? CONFLICT : ACCEPTED);
+                } else {
+                    response.json(200, posted.isEmpty() ? waiver(1, before) : waiver(2, now));
+                }
+            }, decisionPath(WAIVER)));
+
+            var code = run(locale, waive + "\n" + reason + "\n" + waive + "\n\n", WAIVER);
+
+            var text = out.toString();
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(text.contains(line), text),
+                                () -> assertTrue(text.indexOf(now) > text.indexOf(line), text),
+                                () -> assertEquals(2, posted.size(), posted.toString()),
+                                () -> assertEquals(reason, member(posted.getLast(), "reason"), posted.toString()),
+                                () -> assertEquals("2", member(posted.getLast(), "revision"), posted.toString()));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | d | WR-2 is closed. Nothing was sent.",
+                            "de | a | WR-2 ist geschlossen. Es wurde nichts gesendet."})
+        @DisplayName("tells a request that is closed by now as closed")
+        void tellsAClosedRequest(String locale, String decline, String line) throws Exception {
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                if (request.target().endsWith("/answer")) {
+                    posted.add(request.bodyText());
+                    response.json(409, CONFLICT);
+                } else if (posted.isEmpty()) {
+                    response.json(200, waiver(1, lower()));
+                } else {
+                    response.json(404, "{\"error\":\"not_found\"}");
+                }
+            }, decisionPath(WAIVER)));
+
+            var code = run(locale, decline + "\n" + lower() + "\n", WAIVER);
+
+            assertAll(
+                                () -> assertEquals(1, code, out.toString()),
+                                () -> assertTrue(out.toString().contains(line), out.toString()));
+        }
+    }
+
+    @Nested
+    @DisplayName("(c) words that could not be interpreted")
+    @EnableGeneratorController
+    class Interpretation {
+
+        @ParameterizedTest(name = "{0}: {1}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | 409 | Your words could not be read (",
+                            "en | 500 | Your words could not be read (",
+                            "en | 0   | Your words could not be read (",
+                            "de | 409 | Deine Worte ließen sich nicht lesen (",
+                            "de | 0   | Deine Worte ließen sich nicht lesen ("})
+        @DisplayName("returns to the options with the reason and offers the words again")
+        void offersTheWordsAgain(String locale, int status, String line) throws Exception {
+            var words = lower();
+            var attempts = new AtomicInteger();
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                if (!request.target().endsWith("/interpret")) {
+                    answer(request, response, decision(1, null));
+                    return;
+                }
+                interpreted.add(member(request.bodyText(), "words"));
+                if (attempts.incrementAndGet() > 1) {
+                    response.json(200, "{\"interpretation_type\":\"own_option\",\"read_back_text\":\"" + words + "\"}");
+                } else if (status > 0) {
+                    response.json(status, status == 409 ? CONFLICT : "{\"error\":\"internal_error\"}");
+                } else {
+                    // The connection ends in the middle of the answer.
+                    response.raw("HTTP/1.1 200 X\r\nContent-Length: 90\r\n\r\n{");
+                }
+            }, decisionPath(QUESTION)));
+
+            var code = run(locale, "w\n" + words + "\nw\n\n\n", QUESTION);
+
+            var text = out.toString();
+            assertAll(
+                                () -> assertEquals(0, code, text + err),
+                                () -> assertTrue(text.contains(line), text),
+                                () -> assertTrue(text.lastIndexOf("2) Rebase onto main") > text.indexOf(line), text),
+                                () -> assertEquals(List.of(words, words), interpreted, text),
+                                () -> assertEquals(1, posted.size(), posted.toString()),
+                                () -> assertEquals(words, member(posted.getFirst(), "words"), posted.toString()));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | l | no_consensus | Votes: no consensus.",
+                        "de | s | no_consensus | Stimmen: keine Einigkeit.",
+                        "en | l | split        | Votes: split.",
+                        "de | s | split        | Stimmen: geteilt."})
+    @DisplayName("(d) the votes are named by the band the runtime gave them")
+    void namesTheBand(String locale, String later, String band, String line) throws Exception {
+        serve(decision(1, band));
+
+        var code = run(locale, later + "\n", QUESTION);
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains(line), out.toString()));
+    }
+
+    @ParameterizedTest(name = "{0}: {2}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | Q-007 | 1   | The connection broke: it is not known whether the answer to Q-007 was taken.",
+                        "de | Q-007 | 1   | Die Verbindung ist abgebrochen: Es ist nicht bekannt, ob die Antwort auf Q-007 angenommen wurde.",
+                        "en | Q-007 | x,  | The connection broke: it is not known whether the answer to Q-007 was taken.",
+                        "en | WR-2  | y,r | The connection broke: it is not known whether the answer to WR-2 was taken."})
+    @DisplayName("an act whose connection breaks says that it is not known whether it was taken")
+    void brokenAct(String locale, String id, String keys, String line) throws Exception {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if (request.target().endsWith("/answer") || request.target().endsWith("/withdraw")) {
+                posted.add(request.bodyText());
+                response.raw("HTTP/1.1 200 X\r\nContent-Length: 90\r\n\r\n{");
+            } else {
+                answer(request, response, WAIVER.equals(id) ? waiver(1, lower()) : decision(1, null));
+            }
+        }, decisionPath(id)));
+
+        var code = run(locale, keys.replace(',', '\n') + "\n", id);
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertEquals(1, posted.size(), posted.toString()),
+                            () -> assertTrue(err.toString().contains(line), err.toString()),
+                            () -> assertFalse(err.toString().contains("interactive input"), err.toString()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | 1        | The connection broke: it is not known whether the answer to Q-007 was taken.",
+                        "en | later    | The connection broke: it is not known whether the answer to Q-007 was taken.",
+                        "de | withdraw | Die Verbindung ist abgebrochen: Es ist nicht bekannt, ob die Antwort auf Q-007 angenommen wurde."})
+    @DisplayName("the direct form says it as well")
+    void brokenDirectAct(String locale, String value, String line) throws Exception {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("POST".equals(request.method())) {
+                response.raw("HTTP/1.1 200 X\r\nContent-Length: 90\r\n\r\n{");
+            } else {
+                answer(request, response, decision(1, null));
+            }
+        }, decisionPath(QUESTION)));
+
+        var code = PmOperator.execute(context(locale, () -> new DumbTerminal(
+                            new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())), new PrintWriter(out),
+                            new PrintWriter(err), new String[]{"answer", QUESTION, value});
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertTrue(err.toString().contains(line), err.toString()));
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | Q-007 | l | Q-007 is closed. Nothing was sent. | stays open",
+                        "de | WR-2  | s | WR-2 ist geschlossen. Es wurde nichts gesendet. | bleibt offen"})
+    @DisplayName("later never says that a closed decision stays open")
+    void laterOnAClosedOne(String locale, String id, String later, String line, String open) throws Exception {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            answer(request, response, WAIVER.equals(id) ? waiver(1, lower()) : decision(1, null));
+            closed.set(true);
+        }, decisionPath(id)));
+
+        var code = run(locale, later + "\n", id);
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains(line), out.toString()),
+                            () -> assertFalse(out.toString().contains(open), out.toString()));
+    }
+
+    private void serve(String envelope) throws IOException {
+        fixture.start(OpenDecisions.listing((request, response) -> answer(request, response, envelope),
+                            decisionPath(QUESTION)));
+    }
+
+    /** Answers as a runtime does whose chat writes a reply until {@link #writing} is taken back. */
+    private void answer(FakeRuntimeServer.Request request, FakeRuntimeServer.Response response, String envelope)
+                        throws IOException {
+        var target = request.target();
+        if (target.endsWith("/chat")) {
+            response.json(200, chat());
+        } else if (target.endsWith("/answer")) {
+            posted.add(request.bodyText());
+            response.json(200, ACCEPTED);
+        } else if ("GET".equals(request.method()) && target.contains("/decisions/") && !closed.get()) {
+            response.json(200, envelope);
+        } else {
+            response.json(404, "{\"error\":\"not_found\"}");
+        }
+    }
+
+    private int run(String locale, String input, String id) {
+        var context = context(locale, () -> new DumbTerminal(
+                            new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)), new ByteArrayOutputStream()));
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), new String[]{"answer", id, "-i"});
+    }
+
+    private OperatorContext context(String locale, OperatorContext.TerminalProvider terminal) {
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
+        return new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment), terminal, null);
+    }
+
+    private String decisionPath(String id) {
+        return "/api/v1/plans/" + planId + "/decisions/" + id;
+    }
+
+    private String chatPath() {
+        return decisionPath(QUESTION) + "/chat";
+    }
+
+    /** @param band the band of a vote on both options, or {@code null} for a part nobody voted on */
+    private String decision(int revision, @Nullable String band) {
+        var support = band == null ? "" : """
+                            , "quorum_support": {"votes_count": 1, "total_votes": 3, "models_count": 1, "band": "%s"}"""
+                            .formatted(band);
+        return """
+                            {
+                              "id": "%1$s", "revision": %5$d, "title": "Resolve rebase conflict",
+                              "subject": "plan %2$s", "scope": "plan", "asking_phase": "execute",
+                              "asking_role": "implement", "blocks": "plan", "reversibility": "reversible",
+                              "plan": "%2$s", "project": "%3$s", "is_waiver": false,
+                              "parts": [{
+                                "part_id": "1", "question": "How should the conflict be resolved?",
+                                "recommendation": "2", "recommending_role": "implement",
+                                "recommendation_rationale": "Keeps history linear",
+                                "allow_own_words": true, "allow_note": true,
+                                "options": [{"key": "1", "label": "Merge main into the branch"%4$s},
+                                            {"key": "2", "label": "Rebase onto main"%4$s}]
+                              }]
+                            }
+                            """.formatted(QUESTION, planId, projectId, support, revision);
+    }
+
+    private String waiver(int revision, String reason) {
+        return """
+                            {
+                              "id": "WR-2", "revision": %4$d, "title": "Waive the integration tests",
+                              "subject": "plan %1$s", "scope": "plan", "blocks": "plan",
+                              "reversibility": "reversible", "is_waiver": true, "waiver_gate": "ci_check:integration-tests",
+                              "waiver_reason": "%3$s", "plan": "%1$s", "project": "%2$s", "parts": []
+                            }
+                            """.formatted(planId, projectId, reason, revision);
+    }
+
+    private String chat() {
+        return """
+                            {"id":"C-1","subject":{"kind":"decision","id":"%s/%s"},
+                             "role":{"name":"implement","model":"sonnet"},"scope":"decision",
+                             "state":"%s","context":{"knows":[],"as_of":"2026-10-19T10:00:05Z"},
+                             "turns":[
+                               {"turn_id":"T-1","kind":"message","author":"operator","status":"complete",
+                                "format":"plain","untrusted":false,"text":"What does a rebase mean?",
+                                "steps":[],"refs":[],"at":"2026-10-19T10:00:00Z"},
+                               {"turn_id":"T-8","kind":"message","author":"implement","status":"%s",
+                                "format":"plain","untrusted":false,"model":"sonnet","text":"",
+                                "steps":[],"refs":[],"at":"2026-10-19T10:00:05Z"}]}
+                            """.formatted(planId, QUESTION, writing.get() ? "chat.reply" : "chat.turn",
+                            writing.get() ? "streaming" : "complete");
+    }
+
+    private static String member(String json, String name) throws IOException {
+        return String.valueOf(JsonTree.asObject(JsonTree.parse(json)).get(name));
+    }
+
+    private static int count(String text, String part) {
+        return text.split(Pattern.quote(part), -1).length - 1;
+    }
+
+    private static boolean waitFor(BooleanSupplier condition) {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+        }
+        return condition.getAsBoolean();
+    }
+
+    private static String lower() {
+        return Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+    }
+}
