@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
+  import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -35,19 +35,9 @@
       </div>
     {/if}
   </dl>
-  <div class="state-card__actions">
-    {#if view.links.length === 0}
-      <p class="state-card__next">{$t('onboard.state.no_links')}</p>
-    {:else}
-      {#each view.links as { id, isPrimary }}
-        <Button
-          variant={isPrimary ? 'primary' : 'secondary'}
-          loading={view.busy}
-          on:click={() => view.onLink(id)}
-        >
-          {view.linkLabel(id)}
-        </Button>
-      {/each}
-    {/if}
-  </div>
+  {#if view.links.length === 0}
+    <p class="state-card__next">{$t('onboard.state.no_links')}</p>
+  {:else}
+    <ScreenActs {view} />
+  {/if}
 </div>

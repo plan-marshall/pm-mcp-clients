@@ -1,9 +1,9 @@
 <script lang="ts">
-  import Button from '../../components/Button.svelte';
   import ModelsChoice, {
     type ModelHarnessInfo,
     type ModelRow,
   } from '../../components/ModelsChoice.svelte';
+  import ScreenActs from './ScreenActs.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -11,7 +11,7 @@
   let { view }: ScreenProps = $props();
 
   /** The later run's step out, when the state offers one. */
-  const backLink = $derived(view.linkBy('back'));
+  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
 
   // The row names the recommendation ("the recommendation preselected"), and nothing more: the
   // screen reads no `reason`, `rationale` or advice object a state might carry, because no row and
@@ -53,11 +53,5 @@
       if (target) view.onLink(target.id, modified ? { models: recordedModels(allowed) } : {});
     }}
   />
-  {#if backLink}
-    <div class="state-card__actions">
-      <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(backLink.id)}>
-        {view.linkLabel(backLink.id)}
-      </Button>
-    </div>
-  {/if}
+  <ScreenActs {view} links={backLinks} />
 </div>

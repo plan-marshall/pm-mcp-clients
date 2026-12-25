@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n';
   import Button from '../../components/Button.svelte';
+  import WizardFooter from '../../templates/WizardFooter.svelte';
   import type { ScreenProps } from './screens';
 
   /**
@@ -27,7 +28,7 @@
     {/each}
   </ol>
 
-  <div class="state-card__actions">
+  <WizardFooter class="state-card__actions">
     {#if view.links.length > 0}
       {#each view.links as { id, isPrimary }}
         <Button
@@ -52,5 +53,5 @@
         {$t('onboard.mode.guided')}
       </Button>
     {/if}
-  </div>
+  </WizardFooter>
 </div>

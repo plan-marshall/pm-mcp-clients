@@ -22,6 +22,7 @@ const VIEWS_ON_TEMPLATES: ReadonlyArray<{ file: string; root: string }> = [
   { file: 'SystemView.svelte', root: '.system-container' },
   { file: 'ReportsView.svelte', root: '.reports-view' },
   { file: 'StartView.svelte', root: '.start-view' },
+  { file: 'OnboardingView.svelte', root: '.onboarding' },
   // PLAN-58 moves the epic onto the object page (`epic-view.adoc#tabs`).
   { file: 'EpicView.svelte', root: '.epic-view' },
   // The start page is the lens's list column on the column engine (needs-and-find.adoc#route).

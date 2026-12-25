@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import RadioGroup, { type RadioOption } from '../../components/RadioGroup.svelte';
   import { t } from '../../i18n';
+  import WizardFooter from '../../templates/WizardFooter.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -218,6 +219,17 @@
   const otherLinks = $derived(view.links.filter((link) => link.id !== recordLink()?.id));
 </script>
 
+{#snippet linkAct(link: (typeof otherLinks)[number])}
+  <Button
+    variant="secondary"
+    loading={view.busy}
+    onclick={() => view.onLink(link.id)}
+    data-testid={`defaults-link-${link.id}`}
+  >
+    {view.linkLabel(link.id)}
+  </Button>
+{/snippet}
+
 <div class="state-card" data-testid="defaults-screen">
   <div class="state-card__header">
     <StateHeading {view} />
@@ -240,21 +252,19 @@
     {/each}
   </div>
 
-  <div class="state-card__actions">
+  <WizardFooter class="state-card__actions">
+    {#snippet back()}
+      {#each otherLinks as link (link.id)}
+        {#if link.id === 'back'}{@render linkAct(link)}{/if}
+      {/each}
+    {/snippet}
     {#if blockedAxis}
       <p class="defaults-blocked" role="alert" data-testid="defaults-blocked">
         {$t('onboard.defaults.review.choose_available', { axis: $t(blockedAxis.title) })}
       </p>
     {/if}
     {#each otherLinks as link (link.id)}
-      <Button
-        variant="secondary"
-        loading={view.busy}
-        onclick={() => view.onLink(link.id)}
-        data-testid={`defaults-link-${link.id}`}
-      >
-        {view.linkLabel(link.id)}
-      </Button>
+      {#if link.id !== 'back'}{@render linkAct(link)}{/if}
     {/each}
     <Button
       variant="primary"
@@ -267,7 +277,7 @@
         ? $t('onboard.defaults.review.action')
         : $t('onboard.defaults.review.action_defaults')}
     </Button>
-  </div>
+  </WizardFooter>
 </div>
 
 <style>

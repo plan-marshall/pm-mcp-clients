@@ -43,6 +43,7 @@
   import StatusLabel from '../../components/StatusLabel.svelte';
   import TextField from '../../components/TextField.svelte';
   import { hasMessage, t } from '../../i18n';
+  import WizardFooter from '../../templates/WizardFooter.svelte';
   import type { ScreenProps } from './screens';
   import { speechRoleOf } from './speech';
   import SpeechLine from './SpeechLine.svelte';
@@ -432,6 +433,17 @@
   }
 </script>
 
+{#snippet linkAct(link: (typeof otherLinks)[number])}
+  <Button
+    variant="secondary"
+    loading={view.busy}
+    onclick={() => view.onLink(link.id)}
+    data-testid={`roles-link-${link.id}`}
+  >
+    {view.linkLabel(link.id)}
+  </Button>
+{/snippet}
+
 <div class="state-card" data-testid="roles-screen">
   <div class="state-card__header">
     <StateHeading {view} />
@@ -605,16 +617,14 @@
     />
   {/if}
 
-  <div class="state-card__actions">
+  <WizardFooter class="state-card__actions">
+    {#snippet back()}
+      {#each otherLinks as link (link.id)}
+        {#if link.id === 'back'}{@render linkAct(link)}{/if}
+      {/each}
+    {/snippet}
     {#each otherLinks as link (link.id)}
-      <Button
-        variant="secondary"
-        loading={view.busy}
-        onclick={() => view.onLink(link.id)}
-        data-testid={`roles-link-${link.id}`}
-      >
-        {view.linkLabel(link.id)}
-      </Button>
+      {#if link.id !== 'back'}{@render linkAct(link)}{/if}
     {/each}
     {#if view.linkBy('ask_steward')}
       <Button
@@ -641,7 +651,7 @@
         {$t('onboard.roles.review.action')}
       {/if}
     </Button>
-  </div>
+  </WizardFooter>
 </div>
 
 <style>
