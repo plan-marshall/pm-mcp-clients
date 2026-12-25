@@ -239,11 +239,15 @@ function targetOfLink(link: string | null): string | null {
   if (!link) return null;
   if (link.includes('/system/cleanup')) return '/system/cleanup';
   if (link.includes('/credentials/')) return '/settings?tab=credentials';
-  const decision = idIn(link, '/decisions/');
-  if (decision) return `/decisions/${encodeURIComponent(decision)}`;
   const plan = idIn(link, '/plans/');
-  if (plan) return `/plans/${encodeURIComponent(plan)}`;
   const epic = idIn(link, '/epics/');
+  const decision = idIn(link, '/decisions/');
+  if (decision) {
+    // Another scope can ask a question of the same id, so the address names the scope as well.
+    const scope = plan ?? epic ?? idIn(link, '/entries/');
+    return `/decisions/${encodeURIComponent(scope === null ? decision : `${scope}/${decision}`)}`;
+  }
+  if (plan) return `/plans/${encodeURIComponent(plan)}`;
   if (epic) return `/epics/${encodeURIComponent(epic)}`;
   const project = idIn(link, '/projects/');
   if (project) return `/projects/${encodeURIComponent(project)}`;

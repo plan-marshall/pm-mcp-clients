@@ -93,9 +93,19 @@
     return stripControlSequences(value);
   }
 
+  /**
+   * @param match a decision
+   * @returns its address across scopes: another scope can ask a question of the same id
+   */
+  function decisionIdOf(match: FindMatch): string {
+    const scope = match.plan?.id ?? match.epic?.id;
+    return scope && !match.id.includes('/') ? `${scope}/${match.id}` : match.id;
+  }
+
   /** @param match a match @returns the stable key the selection is anchored to */
   function matchKey(match: FindMatch): string {
-    return `${match.ended ? 'ended:' : ''}${match.kind}:${match.id}`;
+    const id = match.kind === 'decision' ? decisionIdOf(match) : match.id;
+    return `${match.ended ? 'ended:' : ''}${match.kind}:${id}`;
   }
 
   /**
@@ -328,9 +338,7 @@
         }
         break;
       case 'decision':
-        // The decision id is its scope and its first question (`doc/design/shared/decisions.adoc`),
-        // so the id alone addresses the decision from any plan; the plan adds nothing to the route.
-        pushRoute('decision', { decisionId: match.id });
+        pushRoute('decision', { decisionId: decisionIdOf(match) });
         break;
       case 'report':
         if (match.id) {

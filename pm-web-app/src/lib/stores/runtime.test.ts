@@ -2122,6 +2122,20 @@ describe('the decision announcer', () => {
     expect(shown.map((notification) => notification.title)).toEqual(['two asks a decision']);
   });
 
+  it('announces a decision whose id another scope uses already, and opens that one', async () => {
+    const view = announcer('granted', [
+      { id: 'Q-001', scope: 'plan', address: 'one/Q-001' } as { id: string },
+    ]);
+    await view.prime();
+
+    view.decisionOpened({ id: 'Q-001', scope: 'plan', address: 'two/Q-001', subject: 'plan two' });
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['two asks a decision']);
+    shown[0].onclick();
+    expect(opened).toEqual(['two/Q-001']);
+  });
+
   it('makes one notification for three decisions within one second, which opens the list', () => {
     // Arrange
     const view = announcer();

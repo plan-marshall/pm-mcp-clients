@@ -20,7 +20,12 @@
   import EvidenceView from '../components/EvidenceView.svelte';
   import Chat from '../components/Chat.svelte';
   import TriagePage, { type Level, type PinnedRow } from '../templates/TriagePage.svelte';
-  import { decisionScopeOf } from '../api/decisionAddress';
+  import {
+    decisionKeyOf,
+    decisionScopeOf,
+    isKeyOfDecision,
+    scopedDecisionId,
+  } from '../api/decisionAddress';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { DECISION_EVENTS, handlesDecisionViewEvent } from './decisionEvents';
   import { changesIdentityMark } from '../stores/refreshEvents';
@@ -91,6 +96,8 @@
   let syncedRouteDecision: string | null | undefined;
   /** The decisions read that owns the list; a superseded answer never writes it. */
   let decisionsRequest = 0;
+  /** The read of the list that started last. */
+  let newestRead: Promise<void> = Promise.resolve();
 
   /** The line the last answer produced: the form's `FormStatus`, not a toast. */
   let outcome = $state<{ tone: 'neutral' | 'success' | 'danger'; text: string } | null>(null);
@@ -156,6 +163,9 @@
   /** The decisions whose own outcome line the reload already wrote; a late event adds no second one. */
   const announcedOwnAnswers = new Set<string>();
 
+  /** The decisions an answered event dropped, whose close is still to come. */
+  const answeredKeys = new Set<string>();
+
   /**
    * The answer words of a request still in flight, by decision, with the request they belong to.
    *
@@ -174,7 +184,7 @@
   const decisionHaystacks = $derived.by(() => {
     const haystacks = new Map<string, string>();
     for (const dec of decisions) {
-      haystacks.set(dec.id, buildHaystack(decisionVisibleFields(dec)));
+      haystacks.set(decisionKeyOf(dec), buildHaystack(decisionVisibleFields(dec)));
     }
     return haystacks;
   });
@@ -184,7 +194,7 @@
     queryTokens.length === 0
       ? decisions
       : decisions.filter((dec) =>
-          matchesHaystack(queryTokens, decisionHaystacks.get(dec.id) ?? ''),
+          matchesHaystack(queryTokens, decisionHaystacks.get(decisionKeyOf(dec)) ?? ''),
         ),
   );
 
@@ -228,7 +238,7 @@
   const displayedDecisions = $derived.by(() => groups.flatMap((group) => group.items));
 
   /** The decision the object column shows, or `null` while the list stands alone. */
-  const activeDecision = $derived(decisions.find((dec) => dec.id === activeId) ?? null);
+  const activeDecision = $derived(activeId === null ? null : namedDecision(decisions, activeId));
 
   // The trail names the open decision by its title.
   $effect(() => {
@@ -238,8 +248,57 @@
     }
   });
 
-  /** The decisions the list has served, so one that never arrived is not mistaken for one that left. */
-  const seenIds = new Set<string>();
+  /**
+   * The decisions the list has served, in the order they came, so one that never arrived is not
+   * mistaken for one that left.
+   */
+  const seenKeys = new Set<string>();
+
+  /**
+   * Finds the decision an address names: by its address across scopes, or by its id alone. Two scopes
+   * can ask a question of the same id; the id alone then names the one the list served first, so that
+   * one arriving later never takes the place of the one that is shown.
+   *
+   * @param list the decisions to search
+   * @param id the id or the address across scopes
+   * @returns the decision, or `null` when the list holds none
+   */
+  function namedDecision(list: readonly DecisionEnvelope[], id: string): DecisionEnvelope | null {
+    const named = list.filter(
+      (dec) =>
+        (dec.id === id || scopedDecisionId(dec) === id) &&
+        // The plan is compared only where the envelope names one: an absent plan is not another plan.
+        (!inPlace || !dec.plan || dec.plan === inPlace.planId),
+    );
+    if (named.length < 2) return named[0] ?? null;
+    for (const key of seenKeys) {
+      const first = named.find((dec) => decisionKeyOf(dec) === key);
+      if (first) return first;
+    }
+    return named[0];
+  }
+
+  /** @returns whether the list has served a decision the id or the address names */
+  function wasServed(id: string): boolean {
+    const question = id.slice(id.lastIndexOf('/') + 1);
+    return [...seenKeys].some((key) => isKeyOfDecision(key, id) || isKeyOfDecision(key, question));
+  }
+
+  /** The id a decision's address carries: with its scope where another open decision has the same id. */
+  function routeIdOf(dec: DecisionEnvelope): string {
+    return decisions.some((other) => other.id === dec.id && !isSame(other, dec))
+      ? scopedDecisionId(dec)
+      : dec.id;
+  }
+
+  function isSame(one: DecisionEnvelope | null, other: DecisionEnvelope): boolean {
+    return one !== null && decisionKeyOf(one) === decisionKeyOf(other);
+  }
+
+  /** The address a decision opens at. */
+  function hrefOf(dec: DecisionEnvelope): string {
+    return `/decisions/${encodeURIComponent(routeIdOf(dec))}`;
+  }
 
   /**
    * An id the address names that the list never held: the object column shows the not-found block
@@ -252,7 +311,7 @@
       loadError === null &&
       hasShownDecisions &&
       activeDecision === null &&
-      !seenIds.has(activeId),
+      !wasServed(activeId),
   );
 
   /** The chain the column engine draws: the list, and the decision beside it once one is open. */
@@ -276,10 +335,10 @@
       return [list, missingLevel];
     }
     const decisionLevel: Level = {
-      key: `decision:${activeDecision.id}`,
+      key: `decision:${decisionKeyOf(activeDecision)}`,
       kind: 'decision',
       title: displayTitle(activeDecision),
-      href: `/decisions/${encodeURIComponent(activeDecision.id)}`,
+      href: hrefOf(activeDecision),
       state: '',
     };
     // In place the decision is the whole chain: no list column stands beside it.
@@ -383,7 +442,7 @@
         if (proposal.turn_id !== consumedProposal) {
           consumedProposal = proposal.turn_id;
           // The acceptance belongs to the chat's own decision, never to whichever is shown now.
-          takeProposedAnswer(proposal, value.target.id);
+          takeProposedAnswer(proposal, value.target);
         }
       }
       if (chat !== null) {
@@ -425,13 +484,13 @@
     if (inPlace) return null;
     const active = activeDecision;
     if (active === null) return null;
-    if (matchingDecisions.some((dec) => dec.id === active.id)) return null;
+    if (matchingDecisions.some((dec) => isSame(dec, active))) return null;
     return {
       level: {
-        key: `decision:${active.id}`,
+        key: `decision:${decisionKeyOf(active)}`,
         kind: 'decision',
         title: displayTitle(active),
-        href: `/decisions/${encodeURIComponent(active.id)}`,
+        href: hrefOf(active),
         state: '',
       },
       reason: 'filtered',
@@ -613,8 +672,8 @@
   $effect(() => {
     const active = activeId;
     if (active === null || isLoading || decisions.length === 0) return;
-    if (decisions.some((dec) => dec.id === active)) return;
-    if (!seenIds.has(active)) return;
+    if (namedDecision(decisions, active) !== null) return;
+    if (!wasServed(active)) return;
     // In place the effect above owns the close, so the two never move the history in one update.
     if (inPlace) return;
     closeDetail();
@@ -626,14 +685,7 @@
   // failed read is not a missing decision: it keeps the column open and shows the error.
   $effect(() => {
     if (!inPlace || isLoading || loadError !== null) return;
-    // The plan is compared only where the envelope names one: an absent plan is not another plan.
-    if (
-      decisions.some(
-        (dec) => dec.id === inPlace.id && (!dec.plan || dec.plan === inPlace.planId),
-      )
-    ) {
-      return;
-    }
+    if (namedDecision(decisions, inPlace.id) !== null) return;
     inPlace.onClose();
   });
 
@@ -689,17 +741,18 @@
    * @param change what changed, as `decision.changed` reports it, if it does
    */
   function applyRevision(revised: DecisionEnvelope, change?: string | null): void {
-    revisedNotices[revised.id] = $t('decision.outcome.revised', {
+    const key = decisionKeyOf(revised);
+    revisedNotices[key] = $t('decision.outcome.revised', {
       change: change || $t('decision.changed'),
     });
-    clearDecisionState(revised.id);
+    clearDecisionState(key);
     // A proposal the chat made for the old question must not be taken for the revised one, and the
     // chat about the old question is retired with it.
-    if (ownsChatOf(revised.id)) {
+    if (ownsChatOf(key)) {
       hideDecisionChat();
       retireChat();
     }
-    decisions = decisions.map((entry) => (entry.id === revised.id ? revised : entry));
+    decisions = decisions.map((entry) => (isSame(entry, revised) ? revised : entry));
   }
 
   /**
@@ -712,17 +765,17 @@
   const interpretSeq: Record<string, number> = {};
 
   /** Drops every answer, note, interpretation, and submission the decision carried. */
-  function clearDecisionState(id: string): void {
-    stateEpochs[id] = (stateEpochs[id] ?? 0) + 1;
-    const prefix = `${id}:`;
-    delete partAnswers[id];
-    delete reopened[id];
+  function clearDecisionState(decisionKey: string): void {
+    stateEpochs[decisionKey] = (stateEpochs[decisionKey] ?? 0) + 1;
+    const prefix = `${decisionKey}:`;
+    delete partAnswers[decisionKey];
+    delete reopened[decisionKey];
     for (const map of [ownWordsMode, ownWordsTexts, interpretations, isInterpreting, partNotes]) {
       for (const key of Object.keys(map)) {
         if (key.startsWith(prefix)) delete map[key];
       }
     }
-    delete isSubmitting[id];
+    delete isSubmitting[decisionKey];
     for (const key of Object.keys(isSubmitting)) {
       if (key.startsWith(prefix)) delete isSubmitting[key];
     }
@@ -765,15 +818,15 @@
   /**
    * Ends the chat of a decision that closed elsewhere and says so.
    *
-   * @param id the decision whose chat ended
+   * @param key the key of the decision whose chat ended
    * @param line the line that says why
    */
-  function endChatOf(id: string, line: string): void {
-    if (!ownsChatOf(id)) {
+  function endChatOf(key: string, line: string): void {
+    if (!ownsChatOf(key)) {
       return;
     }
     setChatOpen(false);
-    notices = [{ id: `${id}-chat`, text: line }, ...notices];
+    notices = [{ id: `${key}-chat`, text: line }, ...notices];
   }
 
   /**
@@ -820,31 +873,31 @@
   /**
    * Keeps the answer's words until its event, its close, or a reload that drops it is handled.
    *
-   * @param id the decision this client just answered
+   * @param key the key of the decision this client just answered
    * @param answer the words that name the answer that was sent
    */
-  function rememberOwnAnswer(id: string, answer: string): void {
+  function rememberOwnAnswer(key: string, answer: string): void {
     // An event that already dropped the decision owns the answer: no marker to keep for it.
-    if (!seenIds.has(id)) return;
-    pendingOwnAnswers.set(id, answer);
+    if (!seenKeys.has(key)) return;
+    pendingOwnAnswers.set(key, answer);
   }
 
   /**
-   * @param id the decision an answer is sent for
+   * @param key the key of the decision an answer is sent for
    * @param requestId the request the answer belongs to
    * @param answer the words that name the answer
    */
-  function rememberInFlightAnswer(id: string, requestId: string, answer: string): void {
-    if (!seenIds.has(id)) return;
-    inFlightAnswers.set(id, { requestId, answer });
+  function rememberInFlightAnswer(key: string, requestId: string, answer: string): void {
+    if (!seenKeys.has(key)) return;
+    inFlightAnswers.set(key, { requestId, answer });
   }
 
   /**
-   * @param id the decision an answer was sent for
+   * @param key the key of the decision an answer was sent for
    * @param requestId the request that settled
    */
-  function forgetInFlightAnswer(id: string, requestId: string): void {
-    if (inFlightAnswers.get(id)?.requestId === requestId) inFlightAnswers.delete(id);
+  function forgetInFlightAnswer(key: string, requestId: string): void {
+    if (inFlightAnswers.get(key)?.requestId === requestId) inFlightAnswers.delete(key);
   }
 
   /**
@@ -853,26 +906,66 @@
    * @param order the list as it stood before the reload, so the successor is the one after it
    */
   function announceDroppedOwnAnswers(order: DecisionEnvelope[] = decisions): void {
-    for (const [id, answer] of pendingOwnAnswers) {
+    for (const [key, answer] of pendingOwnAnswers) {
       // A decision still listed, or one that never arrived, has nothing to announce here.
-      if (decisions.some((dec) => dec.id === id) || !seenIds.has(id)) continue;
-      pendingOwnAnswers.delete(id);
-      ownRequests.delete(id);
-      announcedOwnAnswers.add(id);
+      if (decisions.some((dec) => decisionKeyOf(dec) === key) || !seenKeys.has(key)) continue;
+      pendingOwnAnswers.delete(key);
+      ownRequests.delete(key);
+      announcedOwnAnswers.add(key);
       outcome = { tone: 'success', text: $t('decision.outcome.answered', { answer }) };
-      removeDecision(id, order);
+      removeDecision(key, order);
     }
   }
 
   /**
-   * @param id the decision an answer names
+   * The decision an event means that names its id, and its plan and the request where it knows them.
+   *
+   * @param id the id the event names
+   * @param planId the plan the event names, if any
+   * @param requestId the request the event answers, if it names one
+   * @returns the key of the decision, or `null` when it can be more than one of those that are open
+   */
+  function keyOfEvent(id: string, planId?: string, requestId?: string): string | null {
+    for (const [key, own] of ownRequests) {
+      if (requestId && own === requestId && isKeyOfDecision(key, id)) return key;
+    }
+    const open = decisions.filter(
+      (dec) => dec.id === id && (!planId || !dec.plan || dec.plan === planId),
+    );
+    if (open.length > 1) return null;
+    if (open.length === 1) return decisionKeyOf(open[0]);
+    const kept = [
+      ...announcedOwnAnswers,
+      ...pendingOwnAnswers.keys(),
+      ...inFlightAnswers.keys(),
+      ...ownRequests.keys(),
+    ];
+    return kept.find((key) => isKeyOfDecision(key, id)) ?? id;
+  }
+
+  /**
+   * The decision a `decision.closed` means: the close follows the answer that dropped its decision, so
+   * it never drops another one that is still open under the same id.
+   */
+  function keyOfClose(id: string, planId?: string): string | null {
+    for (const key of answeredKeys) {
+      if (!isKeyOfDecision(key, id)) continue;
+      answeredKeys.delete(key);
+      if (decisions.some((dec) => dec.id === id)) void loadDecisions(true);
+      return key;
+    }
+    return keyOfEvent(id, planId);
+  }
+
+  /**
+   * @param key the key of the decision an answer names
    * @param requestId the request id the answering client sent, where it sent one
    * @returns whether this client sent that answer
    */
-  function isOwnAnswer(id: string, requestId?: string | null, channel?: string): boolean {
+  function isOwnAnswer(key: string, requestId?: string | null, channel?: string): boolean {
     // An answer the runtime names as the console's is never this client's, whatever the id says.
     if (channel === 'cli') return false;
-    const pending = ownRequests.get(id);
+    const pending = ownRequests.get(key);
     if (pending === undefined) return false;
     return requestId ? pending === requestId : true;
   }
@@ -889,14 +982,15 @@
       sawDecisionEvent = true;
       const dec = decisionOf(data);
       if (dec) {
-        const existing = decisions.find((entry) => entry.id === dec.id);
+        answeredKeys.delete(decisionKeyOf(dec));
+        const existing = decisions.find((entry) => isSame(entry, dec));
         if (existing) {
           if (dec.revision > existing.revision) {
             applyRevision(dec);
           }
         } else {
           decisions = [dec, ...decisions];
-          seenIds.add(dec.id);
+          seenKeys.add(decisionKeyOf(dec));
           // A list read still in flight predates this event: read again so its answer cannot drop
           // the decision the event just added.
           if (isLoading) void loadDecisions();
@@ -907,11 +1001,11 @@
     } else if (event === DECISION_EVENTS.CHANGED) {
       const revised = decisionOf(data);
       if (revised) {
-        if (decisions.some((entry) => entry.id === revised.id)) {
+        if (decisions.some((entry) => isSame(entry, revised))) {
           applyRevision(revised, (data as { change_summary?: string | null }).change_summary);
         } else {
           decisions = [revised, ...decisions];
-          seenIds.add(revised.id);
+          seenKeys.add(decisionKeyOf(revised));
           if (isLoading) void loadDecisions();
         }
       } else {
@@ -920,26 +1014,28 @@
     } else if (event === DECISION_EVENTS.ANSWERED) {
       const answer = data as {
         id?: string;
+        plan_id?: string;
         channel?: string;
         device?: string;
         answer?: string;
         request_id?: string;
       };
       const id = answer?.id;
-      if (id) {
+      const key = id ? keyOfEvent(id, answer.plan_id, answer.request_id) : null;
+      if (id && key !== null) {
         // The event carries the option key the answer names; the option's label is the word the
         // operator chose. The decision is taken from the list here, before it is dropped below.
-        const answered = decisions.find((decision) => decision.id === id);
+        const answered = decisions.find((decision) => decisionKeyOf(decision) === key);
         const optionKey = answer.answer || '';
-        const own = isOwnAnswer(id, answer.request_id, answer.channel);
+        const own = isOwnAnswer(key, answer.request_id, answer.channel);
         // A reload can drop the decision before this event: the words kept at the answer name it.
         const kept = own
-          ? (pendingOwnAnswers.get(id) ?? inFlightAnswers.get(id)?.answer)
+          ? (pendingOwnAnswers.get(key) ?? inFlightAnswers.get(key)?.answer)
           : undefined;
         const label = kept ?? optionLabelOf(answered, optionKey);
-        const announced = announcedOwnAnswers.delete(id);
-        pendingOwnAnswers.delete(id);
-        inFlightAnswers.delete(id);
+        const announced = announcedOwnAnswers.delete(key);
+        pendingOwnAnswers.delete(key);
+        inFlightAnswers.delete(key);
         // The reload that already named this answer owns the line; a late event adds none.
         if (!announced) {
           outcome = own
@@ -964,38 +1060,45 @@
                     }),
               };
         }
-        ownRequests.delete(id);
+        ownRequests.delete(key);
         // The chat already ended with the answer given here; only an answer from elsewhere ends it
         // and says so, so this client's own answer never posts the answered-elsewhere line.
-        if (!own && chatTarget?.id === id) {
-          endChatOf(id, answeredElsewhereNotice(id, answer.channel, answer.device));
+        if (!own) {
+          endChatOf(key, answeredElsewhereNotice(id, answer.channel, answer.device));
         }
-        if (own && chatTarget?.id === id) {
+        if (own) {
           // The answer ends the chat the person is in: closed here, before the successor is
           // selected, so it never stands open over the next decision. An in-place decision owns
           // none of the caller's chat, so its answer never closes the chat beside its caller.
-          if (ownsChatOf(id)) {
+          if (ownsChatOf(key)) {
             hideDecisionChat();
           }
         }
-        removeDecision(id);
+        answeredKeys.add(key);
+        removeDecision(key);
       } else {
         void loadDecisions();
       }
       void refreshDecisionsCount();
     } else if (event === DECISION_EVENTS.CLOSED) {
-      const closeData = data as { id?: string; outcome?: string; reason?: string };
+      const closeData = data as {
+        id?: string;
+        plan_id?: string;
+        outcome?: string;
+        reason?: string;
+      };
       const id = closeData?.id;
-      if (id) {
-        ownRequests.delete(id);
-        pendingOwnAnswers.delete(id);
-        announcedOwnAnswers.delete(id);
-        inFlightAnswers.delete(id);
-        if (chatTarget?.id === id) {
+      const key = id ? keyOfClose(id, closeData.plan_id) : null;
+      if (id && key !== null) {
+        ownRequests.delete(key);
+        pendingOwnAnswers.delete(key);
+        announcedOwnAnswers.delete(key);
+        inFlightAnswers.delete(key);
+        if (ownsChatOf(key)) {
           // A revision that removed the need for the decision withdraws it; every other outcome
           // (answered, waived, declined) is an answer, and the chat ends with it as answered.
           endChatOf(
-            id,
+            key,
             closeData.outcome === 'withdrawn'
               ? $t('decision.chat.withdrawn', {
                   id,
@@ -1004,7 +1107,7 @@
               : $t('decision.chat.answered', { id }),
           );
         }
-        removeDecision(id);
+        removeDecision(key);
       } else {
         void loadDecisions();
       }
@@ -1040,7 +1143,21 @@
    * @param keepBanner whether another act's failure stays on screen; the reload that follows a
    *   successful answer reconciles the list and is not news about that failure
    */
-  async function loadDecisions(keepBanner = false) {
+  function loadDecisions(keepBanner = false): Promise<void> {
+    newestRead = readDecisions(keepBanner);
+    return newestRead;
+  }
+
+  /** Waits for the list as it stands: a read that is overtaken by a newer one leaves the list as it was. */
+  async function listSettled(): Promise<void> {
+    let awaited: Promise<void> | null = null;
+    while (awaited !== newestRead) {
+      awaited = newestRead;
+      await awaited;
+    }
+  }
+
+  async function readDecisions(keepBanner: boolean): Promise<void> {
     const request = ++decisionsRequest;
     isLoading = true;
     loadError = null;
@@ -1057,11 +1174,11 @@
       const previous = displayedDecisions;
       for (const dec of loaded) {
         // The answers belong to the revision they were given to, however the newer one arrives.
-        const shown = decisions.find((entry) => entry.id === dec.id);
+        const shown = decisions.find((entry) => isSame(entry, dec));
         if (shown && dec.revision > shown.revision) applyRevision(dec);
       }
       decisions = loaded;
-      for (const dec of decisions) seenIds.add(dec.id);
+      for (const dec of decisions) seenKeys.add(decisionKeyOf(dec));
       announceDroppedOwnAnswers(previous);
       hasShownDecisions = true;
       void refreshDecisionsCount();
@@ -1075,7 +1192,7 @@
 
   /** The key of one part of a decision, in the state maps. */
   function keyOf(dec: DecisionEnvelope, part: DecisionPart, index: number): string {
-    return `${dec.id}:${part.part_id || index}`;
+    return `${decisionKeyOf(dec)}:${part.part_id || index}`;
   }
 
   /** The question a part asks, which a revision replaces: a dictation for the one before is dropped. */
@@ -1109,7 +1226,7 @@
    * @returns the operator's own answer, or the recommendation the design preselects
    */
   function answerOf(dec: DecisionEnvelope, part: DecisionPart, index: number): string {
-    return partAnswers[dec.id]?.[part.part_id || String(index)] ?? preselectedOptionOf(dec, part);
+    return partAnswers[decisionKeyOf(dec)]?.[part.part_id || String(index)] ?? preselectedOptionOf(dec, part);
   }
 
   function setAnswer(
@@ -1119,7 +1236,7 @@
     value: string,
   ): void {
     const partId = part.part_id || String(index);
-    partAnswers[dec.id] = { ...(partAnswers[dec.id] ?? {}), [partId]: value };
+    partAnswers[decisionKeyOf(dec)] = { ...(partAnswers[decisionKeyOf(dec)] ?? {}), [partId]: value };
   }
 
   /** The 1-based part a dependency string names, if it names one. */
@@ -1188,7 +1305,7 @@
       .map(({ index }) => index + 1);
     clearDependants(dec, changedPart);
     const last = opened.at(-1);
-    if (last !== undefined) reopened[dec.id] = { n: last, m: changedPart };
+    if (last !== undefined) reopened[decisionKeyOf(dec)] = { n: last, m: changedPart };
   }
 
   /**
@@ -1210,7 +1327,7 @@
       if (dependencyIndex(dec, entry) !== changedPart || seen.has(index)) return;
       seen.add(index);
       const partId = entry.part_id || String(index);
-      partAnswers[dec.id] = { ...(partAnswers[dec.id] ?? {}), [partId]: '' };
+      partAnswers[decisionKeyOf(dec)] = { ...(partAnswers[decisionKeyOf(dec)] ?? {}), [partId]: '' };
       clearDependants(dec, index + 1, seen);
     });
   }
@@ -1233,8 +1350,14 @@
    * @param id the decision
    * @returns `true` when the page's chat session belongs to that decision
    */
-  function ownsChatOf(id: string): boolean {
-    return !inPlace && chatStoreKey !== '' && chatTarget?.id === id;
+  function ownsChatOf(key: string): boolean {
+    return (
+      !inPlace &&
+      chatStoreKey !== '' &&
+      chatTarget !== null &&
+      activeDecision !== null &&
+      decisionKeyOf(activeDecision) === key
+    );
   }
 
   /**
@@ -1246,7 +1369,7 @@
    * @returns `true` while an answer would cut into the chat's work
    */
   function answersHeld(dec: DecisionEnvelope): boolean {
-    return ownsChatOf(dec.id) && chatHold !== null;
+    return ownsChatOf(decisionKeyOf(dec)) && chatHold !== null;
   }
 
   /** A new client request id, so the answered event can be attributed to this client's answer. */
@@ -1258,37 +1381,47 @@
 
   /**
    * Reads a decision again whose act the runtime refused because it changed meanwhile. The newer revision
-   * replaces the one shown, and its notice says so in place of a failure.
+   * replaces the one shown, and its notice says so in place of a failure; one that is closed by now is
+   * told as closed.
    *
    * @param dec the decision as it was shown
    * @param err the failure of the act
-   * @returns whether the newer revision is on screen
+   * @returns whether the decision is told as it stands, so that no failure is
    */
   async function showsNewerRevision(dec: DecisionEnvelope, err: unknown): Promise<boolean> {
     if (errorCodeOf(err) !== 'conflict') return false;
-    await loadDecisions(true);
-    const current = decisions.find((entry) => entry.id === dec.id);
-    return current !== undefined && current.revision > dec.revision;
+    void loadDecisions(true);
+    await listSettled();
+    if (loadError !== null) return false;
+    const current = decisions.find((entry) => isSame(entry, dec));
+    if (current === undefined) {
+      outcome = {
+        tone: 'neutral',
+        text: $t('operator.decision.closed_meanwhile', { id: dec.id }),
+      };
+      return true;
+    }
+    return current.revision > dec.revision;
   }
 
   async function handleWaiver(dec: DecisionEnvelope, action: 'waive' | 'decline') {
-    const { id } = dec;
-    const reason = waiverReasons[id]?.trim() || '';
+    const key = decisionKeyOf(dec);
+    const reason = waiverReasons[key]?.trim() || '';
     if (!reason) return;
     const requestId = newRequestId();
-    ownRequests.set(id, requestId);
-    isSubmitting[id] = true;
+    ownRequests.set(key, requestId);
+    isSubmitting[key] = true;
     try {
       await apiClient.answerDecision(dec, { action, reason, request_id: requestId });
-      clearActFailure(`waiver:${id}`);
+      clearActFailure(`waiver:${key}`);
       // The list follows the answer even when the stream is down: the runtime no longer lists it.
       void loadDecisions(true);
     } catch (err: unknown) {
-      ownRequests.delete(id);
+      ownRequests.delete(key);
       if (await showsNewerRevision(dec, err)) return;
-      showActFailure(`waiver:${id}`, actFailureText(err, $t('decision.waiver.failed')));
+      showActFailure(`waiver:${key}`, actFailureText(err, $t('decision.waiver.failed')));
     } finally {
-      isSubmitting[id] = false;
+      isSubmitting[key] = false;
     }
   }
 
@@ -1300,21 +1433,21 @@
     const key = keyOf(dec, part, index);
     const words = ownWordsTexts[key]?.trim() || '';
     if (!words) return;
-    const epoch = stateEpochs[dec.id] ?? 0;
+    const epoch = stateEpochs[decisionKeyOf(dec)] ?? 0;
     // The latest reading of a part is the one that publishes: an older answer cannot replace it.
     const seq = (interpretSeq[key] ?? 0) + 1;
     interpretSeq[key] = seq;
     isInterpreting[key] = true;
     try {
       const interpretation = await apiClient.interpretDecision(dec, words);
-      if ((stateEpochs[dec.id] ?? 0) !== epoch || (interpretSeq[key] ?? 0) !== seq) return;
+      if ((stateEpochs[decisionKeyOf(dec)] ?? 0) !== epoch || (interpretSeq[key] ?? 0) !== seq) return;
       interpretations[key] = interpretation;
       clearActFailure(`interpret:${key}`);
     } catch (err: unknown) {
-      if ((stateEpochs[dec.id] ?? 0) !== epoch || (interpretSeq[key] ?? 0) !== seq) return;
+      if ((stateEpochs[decisionKeyOf(dec)] ?? 0) !== epoch || (interpretSeq[key] ?? 0) !== seq) return;
       showActFailure(`interpret:${key}`, actFailureText(err, $t('decision.interpret.failed')));
     } finally {
-      if ((stateEpochs[dec.id] ?? 0) === epoch && (interpretSeq[key] ?? 0) === seq) {
+      if ((stateEpochs[decisionKeyOf(dec)] ?? 0) === epoch && (interpretSeq[key] ?? 0) === seq) {
         isInterpreting[key] = false;
       }
     }
@@ -1338,7 +1471,7 @@
       return;
     }
     const requestId = newRequestId();
-    ownRequests.set(dec.id, requestId);
+    ownRequests.set(decisionKeyOf(dec), requestId);
     isSubmitting[key] = true;
     // The answer that is sent is the one named later, whatever the operator picks meanwhile.
     const answerText =
@@ -1346,7 +1479,7 @@
         ? ownWordsTexts[key]?.trim() || optionLabelOf(dec, option, part)
         : optionLabelOf(dec, option, part);
     // The words stand before the request waits, so an event that arrives first can name the answer.
-    rememberInFlightAnswer(dec.id, requestId, answerText);
+    rememberInFlightAnswer(decisionKeyOf(dec), requestId, answerText);
     try {
       await apiClient.answerDecision(dec, {
         words: ownWordsTexts[key],
@@ -1356,13 +1489,13 @@
       });
       clearActFailure(`answer:${key}`);
       setAnswer(dec, part, index, option);
-      rememberOwnAnswer(dec.id, answerText);
-      forgetInFlightAnswer(dec.id, requestId);
+      rememberOwnAnswer(decisionKeyOf(dec), answerText);
+      forgetInFlightAnswer(decisionKeyOf(dec), requestId);
       void loadDecisions(true);
     } catch (err: unknown) {
       // Clear only this attempt's record: a newer confirmation keeps its own.
-      if (ownRequests.get(dec.id) === requestId) ownRequests.delete(dec.id);
-      forgetInFlightAnswer(dec.id, requestId);
+      if (ownRequests.get(decisionKeyOf(dec)) === requestId) ownRequests.delete(decisionKeyOf(dec));
+      forgetInFlightAnswer(decisionKeyOf(dec), requestId);
       if (await showsNewerRevision(dec, err)) return;
       showActFailure(`answer:${key}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {
@@ -1372,14 +1505,14 @@
 
   async function submitDecision(dec: DecisionEnvelope): Promise<void> {
     if (!allPartsAnswered(dec)) return;
-    const submittingKey = dec.parts[0] ? keyOf(dec, dec.parts[0], 0) : dec.id;
+    const submittingKey = dec.parts[0] ? keyOf(dec, dec.parts[0], 0) : decisionKeyOf(dec);
     const requestId = newRequestId();
-    ownRequests.set(dec.id, requestId);
+    ownRequests.set(decisionKeyOf(dec), requestId);
     isSubmitting[submittingKey] = true;
     // The answer that is sent is the one named later, whatever the operator picks meanwhile.
     const answerText = ownAnswerText(dec);
     // The words stand before the request waits, so an event that arrives first can name the answer.
-    rememberInFlightAnswer(dec.id, requestId, answerText);
+    rememberInFlightAnswer(decisionKeyOf(dec), requestId, answerText);
     try {
       if (dec.parts.length === 1) {
         const part = dec.parts[0];
@@ -1409,15 +1542,15 @@
         });
       }
       clearActFailure(`answer:${submittingKey}`);
-      rememberOwnAnswer(dec.id, answerText);
-      forgetInFlightAnswer(dec.id, requestId);
+      rememberOwnAnswer(decisionKeyOf(dec), answerText);
+      forgetInFlightAnswer(decisionKeyOf(dec), requestId);
       // An answer closes the decision, and its chat ends with it: the next decision inherits none.
-      if (ownsChatOf(dec.id)) hideDecisionChat();
+      if (ownsChatOf(decisionKeyOf(dec))) hideDecisionChat();
       void loadDecisions(true);
     } catch (err: unknown) {
       // Clear only this attempt's record: a newer attempt keeps its own.
-      if (ownRequests.get(dec.id) === requestId) ownRequests.delete(dec.id);
-      forgetInFlightAnswer(dec.id, requestId);
+      if (ownRequests.get(decisionKeyOf(dec)) === requestId) ownRequests.delete(decisionKeyOf(dec));
+      forgetInFlightAnswer(decisionKeyOf(dec), requestId);
       if (await showsNewerRevision(dec, err)) return;
       showActFailure(`answer:${submittingKey}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {
@@ -1426,16 +1559,16 @@
   }
 
   async function submitWithdraw(dec: DecisionEnvelope) {
-    isSubmitting[dec.id] = true;
+    isSubmitting[decisionKeyOf(dec)] = true;
     try {
       await apiClient.withdrawDecision(dec);
-      clearActFailure(`withdraw:${dec.id}`);
+      clearActFailure(`withdraw:${decisionKeyOf(dec)}`);
       void loadDecisions(true);
     } catch (err: unknown) {
       if (await showsNewerRevision(dec, err)) return;
-      showActFailure(`withdraw:${dec.id}`, actFailureText(err, $t('decision.withdraw.failed')));
+      showActFailure(`withdraw:${decisionKeyOf(dec)}`, actFailureText(err, $t('decision.withdraw.failed')));
     } finally {
-      isSubmitting[dec.id] = false;
+      isSubmitting[decisionKeyOf(dec)] = false;
     }
   }
 
@@ -1448,23 +1581,30 @@
    * (`#outcomes`). A reload that drops the decision before its event is handled first, by
    * `announceDroppedOwnAnswers`, which names the answer from the words kept at the answer.
    *
-   * @param id the decision that left
+   * @param key the key of the decision that left
    * @param order the order it stood in; the successor is the next open one after it
    */
-  function removeDecision(id: string, order: DecisionEnvelope[] = displayedDecisions): void {
-    const index = order.findIndex((dec) => dec.id === id);
+  function removeDecision(key: string, order: DecisionEnvelope[] = displayedDecisions): void {
+    const index = order.findIndex((dec) => decisionKeyOf(dec) === key);
     const stillOpen = (dec: DecisionEnvelope) =>
-      dec.id !== id && decisions.some((entry) => entry.id === dec.id);
+      decisionKeyOf(dec) !== key && decisions.some((entry) => isSame(entry, dec));
     const successor =
       index >= 0
         ? (order.slice(index + 1).find(stillOpen) ??
           order.slice(0, Math.max(index, 0)).find(stillOpen) ??
           null)
-        : (decisions.find((dec) => dec.id !== id) ?? null);
-    seenIds.delete(id);
-    decisions = decisions.filter((dec) => dec.id !== id);
-    if (activeId === id) {
-      selectDecision(successor?.id ?? null, 'replace');
+        : (decisions.find((dec) => decisionKeyOf(dec) !== key) ?? null);
+    const active = activeId;
+    const shown =
+      active === null ? null : (namedDecision(order, active) ?? namedDecision(decisions, active));
+    const wasShown =
+      shown === null
+        ? active !== null && isKeyOfDecision(key, active)
+        : decisionKeyOf(shown) === key;
+    seenKeys.delete(key);
+    decisions = decisions.filter((dec) => decisionKeyOf(dec) !== key);
+    if (wasShown) {
+      selectDecision(successor === null ? null : routeIdOf(successor), 'replace');
     }
   }
 
@@ -1496,15 +1636,15 @@
    * @param dec the decision the act belongs to
    */
   function openDecisionChat(dec: DecisionEnvelope): void {
-    if (chatDocked && chatTarget?.id === dec.id) {
+    if (chatDocked && isSame(activeDecision, dec)) {
       focusChat();
       return;
     }
     if (chatTargetFor(dec) === null) {
       return;
     }
-    if (chatTarget?.id !== dec.id) {
-      selectDecision(dec.id, 'replace');
+    if (!isSame(activeDecision, dec)) {
+      selectDecision(routeIdOf(dec), 'replace');
     }
     setChatOpen(true);
   }
@@ -1518,11 +1658,11 @@
   /**
    * Leaves a decision unanswered: it answers nothing, so the decision stays open and in the list.
    *
-   * @param id the decision the operator leaves
+   * @param dec the decision the operator leaves
    */
-  function handleLater(id: string) {
+  function handleLater(dec: DecisionEnvelope): void {
     outcome = null;
-    if (activeId === id) closeDetail();
+    if (isSame(activeDecision, dec)) closeDetail();
   }
 
   /**
@@ -1554,11 +1694,14 @@
    *
    * @param proposal the accepted `answer` proposal
    */
-  function takeProposedAnswer(proposal: ChatProposal, decisionId: string): void {
+  function takeProposedAnswer(proposal: ChatProposal, target: ChatTarget): void {
     if (!proposal.after) {
       return;
     }
-    const dec = decisions.find((entry) => entry.id === decisionId);
+    const dec = decisions.find((entry) => {
+      const own = chatTargetFor(entry);
+      return own !== null && subjectKeyFor(own) === subjectKeyFor(target);
+    });
     if (!dec || dec.parts.length === 0) {
       return;
     }
@@ -1585,7 +1728,7 @@
   }
 
   function recommendationVisible(dec: DecisionEnvelope): boolean {
-    return !recommendationOnRequest(dec) || Boolean(revealed[dec.id]);
+    return !recommendationOnRequest(dec) || Boolean(revealed[decisionKeyOf(dec)]);
   }
 
   /**
@@ -1984,19 +2127,19 @@
                 />
               </h3>
               <div class="decisions-group__rows">
-                {#each group.items as dec (dec.id)}
+                {#each group.items as dec (decisionKeyOf(dec))}
                   <!-- svelte-ignore a11y_click_events_have_key_events -->
                   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                   <div
                     class="decisions-row"
                     data-decision-id={dec.id}
                     role="presentation"
-                    onclick={(event) => onRowClick(event, dec.id)}
+                    onclick={(event) => onRowClick(event, routeIdOf(dec))}
                   >
                     <RowLink
-                      href={`/decisions/${encodeURIComponent(dec.id)}`}
+                      href={hrefOf(dec)}
                       title={displayTitle(dec)}
-                      current={activeId === dec.id}
+                      current={isSame(activeDecision, dec)}
                     >
                       {#snippet tags()}
                         {#if dec.subject}
@@ -2117,27 +2260,27 @@
 
   <div class="waiver-form">
     <TextArea
-      value={waiverReasons[dec.id] ?? ''}
+      value={waiverReasons[decisionKeyOf(dec)] ?? ''}
       label={$t('decision.waiver.reason')}
       hint={$t('decision.waiver.reason_required')}
       rows={2}
       testid="waiver-reason"
       dictation={{ project: dec.project, subject: dec.id }}
-      oninput={(event) => (waiverReasons[dec.id] = event.currentTarget.value)}
+      oninput={(event) => (waiverReasons[decisionKeyOf(dec)] = event.currentTarget.value)}
     />
   </div>
 
   <footer class="decision-actions">
     <Button
       variant="ghost"
-      onclick={() => handleLater(dec.id)}
+      onclick={() => handleLater(dec)}
       data-advisory={$t('decision.waiver.later.title')}
     >
       {$t('common.action.later')}
     </Button>
     <Button
       variant="secondary"
-      disabled={!waiverReasons[dec.id]?.trim() || isSubmitting[dec.id]}
+      disabled={!waiverReasons[decisionKeyOf(dec)]?.trim() || isSubmitting[decisionKeyOf(dec)]}
       onclick={() => handleWaiver(dec, 'decline')}
       data-advisory={$t('decision.waiver.decline.title')}
     >
@@ -2145,7 +2288,7 @@
     </Button>
     <Button
       variant="secondary"
-      disabled={!waiverReasons[dec.id]?.trim() || isSubmitting[dec.id]}
+      disabled={!waiverReasons[decisionKeyOf(dec)]?.trim() || isSubmitting[decisionKeyOf(dec)]}
       onclick={() => handleWaiver(dec, 'waive')}
       data-advisory={$t('decision.waiver.waive.title')}
     >
@@ -2161,9 +2304,9 @@
     <p class="decision-description" data-model-text>{dec.description}</p>
   {/if}
 
-  {#if revisedNotices[dec.id]}
+  {#if revisedNotices[decisionKeyOf(dec)]}
     <p class="decision-revised" data-testid="decision-revised-{dec.id}" role="status">
-      {revisedNotices[dec.id]}
+      {revisedNotices[decisionKeyOf(dec)]}
     </p>
   {/if}
 
@@ -2202,11 +2345,11 @@
         {/if}
       {/if}
 
-      {#if partAvailable(dec, part, pIdx) && reopened[dec.id]?.n === pIdx + 1}
+      {#if partAvailable(dec, part, pIdx) && reopened[decisionKeyOf(dec)]?.n === pIdx + 1}
         <p class="part-reopened" data-testid="part-reopened-{dec.id}" role="status">
           {$t('decision.part.reopened', {
-            n: reopened[dec.id].n,
-            m: reopened[dec.id].m,
+            n: reopened[decisionKeyOf(dec)].n,
+            m: reopened[decisionKeyOf(dec)].m,
           })}
         </p>
       {/if}
@@ -2228,7 +2371,7 @@
             <p class="recommendation-request-text">
               {$t('decision.recommendation.on_request')}
             </p>
-            <Button size="sm" variant="secondary" onclick={() => (revealed[dec.id] = true)}>
+            <Button size="sm" variant="secondary" onclick={() => (revealed[decisionKeyOf(dec)] = true)}>
               {$t('decision.recommendation.show')}
             </Button>
           </div>
@@ -2414,7 +2557,7 @@
       <span class="decision-chat-act">
         <Link
           look="button"
-          href={`/decisions/${encodeURIComponent(dec.id)}?chat=open`}
+          href={`${hrefOf(dec)}?chat=open`}
           label={$t('decision.chat.open')}
         />
       </span>
@@ -2445,7 +2588,7 @@
     </Button>
     <Button
       variant="ghost"
-      onclick={() => handleLater(dec.id)}
+      onclick={() => handleLater(dec)}
       data-advisory={$t('decision.answer.later.title')}
     >
       {$t('decision.answer.later')}

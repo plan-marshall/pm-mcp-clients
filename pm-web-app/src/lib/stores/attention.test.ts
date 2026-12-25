@@ -127,7 +127,7 @@ describe('the attention store', () => {
   it('opens a decision its link names when the item belongs to no work', () => {
     const item = itemOf('decision', { link: '/api/v1/plans/fix-relay/decisions/Q-016' });
 
-    expect(attentionTargetOf(item)).toBe('/decisions/Q-016');
+    expect(attentionTargetOf(item)).toBe('/decisions/fix-relay%2FQ-016');
     expect(attentionTitleOf(item)).toBe('');
     expect(attentionFallbackKeyOf(item)).toBe('overview.needs.decision');
     // The act names what the row asks for, never the object or its bare id again.

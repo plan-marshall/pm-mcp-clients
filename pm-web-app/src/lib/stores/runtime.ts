@@ -14,6 +14,7 @@ import {
   type EpicResource,
   type IdentityMarkRecord,
 } from '../api/client';
+import { decisionKeyOf, scopedDecisionId } from '../api/decisionAddress';
 import { forgetProjectMethods, readProjectMethodsAgain } from './projectSpeech';
 import {
   matchPath,
@@ -1229,6 +1230,10 @@ export interface AnnouncedDecision {
   id: string;
   subject?: string;
   is_waiver?: boolean;
+  /** What names the scope that asked it: its id is unique within that scope only. */
+  scope?: string;
+  address?: string;
+  plan?: string;
 }
 
 /** One notification the announcer asks the browser to show. */
@@ -1247,7 +1252,7 @@ export interface DecisionAnnouncerDeps {
    */
   visible: () => boolean;
   /** Reads the decisions that are open now, for the silent prime. */
-  openDecisions: () => Promise<ReadonlyArray<{ id: string }>>;
+  openDecisions: () => Promise<ReadonlyArray<AnnouncedDecision>>;
   /** Shows one notification and wires its click. */
   notify: (notification: AnnouncedNotification) => void;
   /** Opens the list of open decisions. */
@@ -1284,7 +1289,7 @@ export interface DecisionAnnouncer {
  * @returns the announcer the event stream and the reconnect prime
  */
 export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAnnouncer {
-  /** The ids the announcer has announced, or primed silently. */
+  /** The decisions the announcer has announced, or primed silently, by scope and id. */
   const announced = new Set<string>();
   /** The decisions of the burst that has not shown yet. */
   let burst: AnnouncedDecision[] = [];
@@ -1302,7 +1307,7 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
       const decision = collected[0];
       deps.notify({
         title: translate(get(currentLocale), 'decision.notify.title', notificationParams(decision)),
-        onclick: () => deps.openDecision(decision.id),
+        onclick: () => deps.openDecision(scopedDecisionId(decision)),
       });
       return;
     }
@@ -1317,7 +1322,7 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
       try {
         const open = await deps.openDecisions();
         for (const decision of open) {
-          announced.add(decision.id);
+          announced.add(decisionKeyOf(decision));
         }
       } catch {
         // An unreadable list primes nothing: the next arrival is then announced, which is the
@@ -1326,10 +1331,11 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
     },
 
     decisionOpened(decision: AnnouncedDecision): void {
-      if (announced.has(decision.id)) {
+      const key = decisionKeyOf(decision);
+      if (announced.has(key)) {
         return;
       }
-      announced.add(decision.id);
+      announced.add(key);
       burst.push(decision);
       timer ??= deps.setTimer(flush, DECISION_BURST_MS);
     },
@@ -1420,7 +1426,14 @@ function announcedDecisionOf(data: unknown): AnnouncedDecision | null {
   const payload = (data ?? {}) as { decision?: AnnouncedDecision } & Partial<AnnouncedDecision>;
   const decision = (payload.decision ?? payload) as Partial<AnnouncedDecision>;
   return decision.id
-    ? { id: decision.id, subject: decision.subject, is_waiver: decision.is_waiver }
+    ? {
+        id: decision.id,
+        subject: decision.subject,
+        is_waiver: decision.is_waiver,
+        scope: decision.scope,
+        address: decision.address,
+        plan: decision.plan,
+      }
     : null;
 }
 

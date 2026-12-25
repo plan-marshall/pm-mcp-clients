@@ -199,6 +199,24 @@ describe('the command palette listbox', () => {
     }
   });
 
+  it('lists the decisions of two plans that share an id, and opens the chosen one', async () => {
+    const decision = { ...PLAN_MATCH, kind: 'decision' as const, id: 'Q-001' };
+    openPalette({
+      text: 'which',
+      matches: [
+        { ...decision, title: 'Which store?', plan: { id: 'fix-relay', title: 'Fix Relay' } },
+        { ...decision, title: 'Which port?', plan: { id: 'storage-v2', title: 'Storage' } },
+      ],
+      status: 'done',
+    });
+    render(CommandPalette);
+    expect(screen.getAllByTestId('command-palette-match')).toHaveLength(2);
+
+    await fireEvent.click(screen.getByText('Which port?'));
+
+    expect(window.location.pathname).toBe('/decisions/storage-v2%2FQ-001');
+  });
+
   describe('the identity marks of the matches', () => {
     const CR = { letters: 'CR', colour: 'ocean' };
     const CL = { letters: 'CL', colour: 'indigo' };

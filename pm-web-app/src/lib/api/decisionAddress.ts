@@ -2,8 +2,8 @@ import type { DecisionScopeTarget } from '../chat/types';
 import type { DecisionEnvelope } from './client';
 
 /** What a decision's address is read from. */
-export type AddressedDecision = Pick<DecisionEnvelope, 'id' | 'scope'> &
-  Partial<Pick<DecisionEnvelope, 'address' | 'plan' | 'project'>>;
+export type AddressedDecision = Pick<DecisionEnvelope, 'id'> &
+  Partial<Pick<DecisionEnvelope, 'scope' | 'address' | 'plan' | 'project'>>;
 
 /** The scope that asked a decision; the machine is one, although it has no chat. */
 export type DecisionScope = DecisionScopeTarget | { kind: 'machine' };
@@ -56,6 +56,37 @@ export function decisionScopePath(scope: DecisionScope): string {
     case 'machine':
       return '/api/v1/machine';
   }
+}
+
+/**
+ * The address of a decision across scopes, `<scope id>/<question id>`, as the runtime serves it.
+ *
+ * @param decision the decision as the runtime served it
+ * @returns the address, or the id alone where no scope is known
+ */
+export function scopedDecisionId(decision: AddressedDecision): string {
+  if (decision.address?.includes('/')) return decision.address;
+  const scope = decisionScopeOf(decision);
+  return scope !== null && 'id' in scope ? `${scope.id}/${decision.id}` : decision.id;
+}
+
+/**
+ * The key a client keeps the state of a decision under: two scopes can ask a question of the same id.
+ *
+ * @param decision the decision as the runtime served it
+ * @returns its path, or its id where the scope is not known
+ */
+export function decisionKeyOf(decision: AddressedDecision): string {
+  return decisionPathOf(decision) ?? decision.id;
+}
+
+/**
+ * @param key a key of {@link decisionKeyOf}
+ * @param id a question id
+ * @returns whether the key is one of a decision of that id
+ */
+export function isKeyOfDecision(key: string, id: string): boolean {
+  return key === id || key.endsWith(`/decisions/${encodeURIComponent(id)}`);
 }
 
 /**
