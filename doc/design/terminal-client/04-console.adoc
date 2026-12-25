@@ -22,7 +22,7 @@ Status: `AGREED`.
 
 * `pm ›` is the prompt; it is the same in every language.
 * *The count* says that something waits for the operator, only when there is something: `pm !18 ›`, the total of the runtime's `needs_operator` list (<<pushed>>). It names no kind; `needs`, or `!` at the prompt, lists every item. The count comes from the runtime, never from counting in the client, so a question answered in the web app leaves it at once.
-* *Connection*: `pm ✗ reconnecting ›` while the runtime cannot be reached (<<connection>>). *A runtime that stops*: `pm [stopping] ›` and `pm [upgrading] ›` while it ends its work, `pm (stopped) ›` when it reports that it has stopped (xref:25-system.adoc[System]).
+* *Connection*: `pm ✗ reconnecting ›` while the runtime cannot be reached (<<connection>>). *A runtime that stops*: `pm [stopping] ›` and `pm [upgrading] ›` while it ends its work; once it has stopped, the connection is lost and the prompt shows `✗ reconnecting` (xref:25-system.adoc[System]).
 * *The status block* says what the prompt leaves out: the runtime with its version and state, whether a browser is paired, the unread reports, and what needs the operator, runs and is paused. The breakdown by act group follows the count when something waits and the line fits. It stands in the greeting and is printed again by `Enter` on the empty prompt; while the runtime stops, a third line shows how far it is (xref:25-system.adoc[System]).
 +
 ----

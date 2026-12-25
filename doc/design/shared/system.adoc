@@ -253,7 +253,7 @@ While the runtime drains, every client shows one line at the top of every view, 
 === Stopped, and Starting Again
 
 * *The web app* shows a page in place of the view it showed: `The runtime is stopped (by the console, 14:12).`, how to start it on the machine (`pm-operator runtime start`, or any verb of `pm-operator` that needs the runtime), with a button that copies the command, and that the page connects again by itself once the runtime runs. It tries again every five seconds, quietly, and returns to the view it showed. A browser that loads the app while the runtime is stopped gets no page at all, since nothing serves it; that is the browser's own error.
-* *The terminal client* prints `▪ The runtime is stopped. runtime start starts it.` and keeps the console open with the prompt `pm (stopped) ›`. The console does not reconnect by itself; `runtime start` starts it, and so does the next verb that needs the runtime (not `status`, `system`, `drain`, or `runtime stop`; <<channels>>), saying so first (`Starting the runtime …`).
+* *The terminal client* keeps the console open, prints that the connection is lost (`operator.console.connection.lost`), and shows the prompt `pm ✗ reconnecting ›`. It connects again by itself once the runtime runs, and never starts it by doing so; `runtime start` starts it, and so does the next verb that needs the runtime (not `status`, `system`, `drain`, or `runtime stop`; <<channels>>), saying so first (`Starting the runtime …`).
 * A runtime that stopped itself or ended unexpectedly is shown the same way, with what the runtime recorded (`ended unexpectedly at 14:12`) where it recorded anything.
 
 [#restart]

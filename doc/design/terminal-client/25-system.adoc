@@ -191,15 +191,15 @@ pm ›
 [source,text]
 ----
 pm [stopping] ›
-▪ The runtime is stopped (by the console, 14:12). runtime start starts it.
-pm (stopped) › runtime start
+Lost the connection to the runtime (unknown). Reconnecting …
+pm ✗ reconnecting › runtime start
 Starting the runtime …
 ✓ Runtime pm-mcpd 0.9.1 running since 14:13. 3 plans running again.
 pm ›
 ----
 
 * `runtime stop --withdraw` withdraws a drain the operator asked with `DELETE /api/v1/operator/runtime/stop` (link:../../../../pm-mcp-core/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#withdraw-drain[Runtime Lifecycle, Drain, Stop & Upgrade]) and prints `system.stopping.withdrawn`. The runtime refuses it `not_withdrawable`, the detail naming the line: for a drain of a signal it prints `The drain was started by a signal; it cannot be withdrawn.` (`operator.system.signal_drain`); too late, once the runtime has begun to stop, `system.stopping.too_late` (also for a refusal without a detail). Both exit `1`, since nothing was withdrawn; every other refusal is the refusal of the act.
-* *Stopped*: the console stays open and does not reconnect by itself (link:../shared/system.adoc#stopped[System, Stopped, and Starting Again]); a verb that needs the runtime starts it and prints `Starting the runtime …` first.
+* *Stopped*: the console stays open, shows `✗ reconnecting`, and connects again by itself once the runtime runs, without starting it (link:../shared/system.adoc#stopped[System, Stopped, and Starting Again]); a verb that needs the runtime starts it and prints `Starting the runtime …` first.
 
 [#t-restart]
 == Restarting
