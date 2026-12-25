@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.decision.DecisionScope;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.runtime.RuntimeClient;
@@ -33,27 +34,31 @@ record DecisionAddress(String scopeId, String id, String scopePath) {
 
     private static final String API = "/api/v1/";
 
-    /** The wire value of a project setup's scope ({@code DecisionScope#PROJECT_SETUP}). */
-    private static final String SETUP = "setup";
+    private static final String PLANS = API + "plans/";
 
     /** @return the full form, {@code <scope_id>/<question_id>} */
     String address() {
         return scopeId + "/" + id;
     }
 
+    /** @return whether a plan asked, so that {@code --plan} names the decision too */
+    boolean ofPlan() {
+        return scopePath.startsWith(PLANS);
+    }
+
     /**
-     * Reads the open decisions of every scope. An answer names its decision on its own, so a list that
-     * cannot be read is no failure of the verb: it answers no address.
+     * Reads the open decisions of every scope.
      *
      * @param runtime the runtime
-     * @return the addresses, in the order the runtime lists them
+     * @return the addresses, in the order the runtime lists them, or {@code null} when the list cannot
+     *         be read: nothing is known then about the scopes, which is not the same as no open decision
      */
-    static List<DecisionAddress> openDecisions(RuntimeClient runtime) {
+    static @Nullable List<DecisionAddress> openDecisions(RuntimeClient runtime) {
         try {
             var response = runtime.send(HttpRequest.get(API + "decisions"));
-            return response.status() == 200 ? of(JsonTree.parse(response.bodyText())) : List.of();
+            return response.status() == 200 ? of(JsonTree.parse(response.bodyText())) : null;
         } catch (IOException _) {
-            return List.of();
+            return null;
         }
     }
 
@@ -92,15 +97,30 @@ record DecisionAddress(String scopeId, String id, String scopePath) {
     }
 
     private static boolean isSetup(Map<String, Object> decision) {
-        return SETUP.equals(JsonTree.string(decision, "scope"));
+        return scopeOf(JsonTree.string(decision, "scope")) == DecisionScope.PROJECT_SETUP;
+    }
+
+    /**
+     * @param wire the scope as the runtime wrote it, or {@code null}
+     * @return the scope, by any of the names the contract accepts, or {@code null} for an unknown one
+     */
+    static @Nullable DecisionScope scopeOf(@Nullable String wire) {
+        if (wire == null) {
+            return null;
+        }
+        try {
+            return DecisionScope.fromValue(wire);
+        } catch (IllegalArgumentException _) {
+            return null;
+        }
     }
 
     private static String scopePathOf(Map<String, Object> decision, String scopeId) {
         var segment = OperatorUrlUtil.encodePathSegment(scopeId);
-        return switch (Objects.requireNonNullElse(JsonTree.string(decision, "scope"), "")) {
-            case "epic" -> API + "epics/" + segment;
-            case SETUP -> API + "projects/" + segment + "/workspace";
-            default -> API + "plans/" + segment;
+        return switch (Objects.requireNonNullElse(scopeOf(JsonTree.string(decision, "scope")), DecisionScope.PLAN)) {
+            case EPIC -> API + "epics/" + segment;
+            case PROJECT_SETUP -> API + "projects/" + segment + "/workspace";
+            case PLAN, MACHINE -> PLANS + segment;
         };
     }
 }

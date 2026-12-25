@@ -137,12 +137,21 @@ final class EpicDecompositionDialogue {
     }
 
     /**
-     * Runs the decomposition dialogue.
+     * Runs the decomposition dialogue. {@code Ctrl+C} keeps the draft as the leave key does, and says so.
      *
      * @return the exit code
      * @throws IOException on transport failure
      */
     int run() throws IOException {
+        try {
+            return decompose();
+        } catch (StartPrompt.InterruptException interrupt) {
+            interrupt.leaveWith(prompt.out(), text(KEY_LEFT, Map.of("epic", clean(epicId))));
+            throw new StartPrompt.InterruptException(true);
+        }
+    }
+
+    private int decompose() throws IOException {
         var cut = api.decomposition(project, epicId);
         if (cut == null) {
             prompt.raw(text(KEY_UNAVAILABLE, Map.of("epic", clean(epicId))));

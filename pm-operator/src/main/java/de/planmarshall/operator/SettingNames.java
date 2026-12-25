@@ -24,6 +24,8 @@ class SettingNames {
 
     private static final String ASPECT = "control.aspect.";
     private static final String UNIT = "unit.";
+    /** The aspect whose value is the name of a branch. */
+    private static final String BASE = "base";
 
     /**
      * @param locale the interface locale
@@ -42,13 +44,18 @@ class SettingNames {
     }
 
     /**
+     * Names a value the settings offer. Such a value carries its group before a dot; anything else, the
+     * base branch above all, is what someone typed, and it stays as it is.
+     *
      * @param locale the interface locale
+     * @param aspect the aspect's wire id
      * @param value  the value's wire form, such as {@code landing.pull-request}
      * @return the value's name
      */
-    static String value(String locale, String value) {
+    static String value(String locale, String aspect, String value) {
         var key = UNIT + value;
-        return MessageCatalogue.hasKey(locale, key) ? MessageCatalogue.format(locale, key, Map.of())
+        return !BASE.equals(aspect) && value.indexOf('.') > 0 && MessageCatalogue.hasKey(locale, key)
+                            ? MessageCatalogue.format(locale, key, Map.of())
                             : OutputSafety.stripControlSequences(value);
     }
 }

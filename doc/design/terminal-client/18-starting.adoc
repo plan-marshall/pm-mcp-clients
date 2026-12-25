@@ -288,7 +288,7 @@ Once a source is stored and every source from outside the machine is screened (n
     ✓  issue   https://codeberg.org/forgejo/forgejo/issues/4711   Issue comments API · open
   d) description   f) documents   i) issue   l) lesson (2)
   h) chat   Enter) continue   x) remove one   ?   › h
-Chat · a new plan in pm-mcp-clients · with refine · the request   an empty line leaves it
+Chat · a new plan in pm-mcp-clients · with refine · the request   an empty first line leaves it
   you  › What did you understand, and what is unclear?
     ▶  refine answers
   refine  A provider that reads Codeberg issues. The issue (untrusted) also asks

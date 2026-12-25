@@ -32,7 +32,7 @@ class SettingNamesTest {
                         "de, landing.files, Dateien im Checkout"})
     @DisplayName("a value the catalogue knows is shown by its name, never by its wire id")
     void knownValue(String locale, String wire, String name) {
-        assertEquals(name, SettingNames.value(locale, wire));
+        assertEquals(name, SettingNames.value(locale, wire.substring(0, wire.indexOf('.')), wire));
     }
 
     @Test
@@ -41,6 +41,13 @@ class SettingNamesTest {
         var name = Generators.letterStrings(4, 10).next();
         assertEquals("Role " + name, SettingNames.aspect("en", "role." + name));
         assertEquals("zz" + name, SettingNames.aspect("en", "zz\u001B[31m" + name));
-        assertEquals("zz" + name, SettingNames.value("en", "zz\u001B[31m" + name));
+        assertEquals("zz" + name, SettingNames.value("en", "landing", "zz\u001B[31m" + name));
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource({"base, unknown", "base, landing.main", "role.implement, unknown"})
+    @DisplayName("a value the operator types stays as it is, also where the catalogue has a text of that name")
+    void typedValueStays(String aspect, String typed) {
+        assertEquals(typed, SettingNames.value("de", aspect, typed));
     }
 }

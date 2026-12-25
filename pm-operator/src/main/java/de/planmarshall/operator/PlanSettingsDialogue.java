@@ -137,7 +137,7 @@ final class PlanSettingsDialogue {
             var set = value.value();
             var renderedValue = set == null
                                 ? MessageCatalogue.format(prompt.locale(), "common.none", Map.of())
-                                : SettingNames.value(prompt.locale(), set);
+                                : SettingNames.value(prompt.locale(), value.aspect(), set);
             prompt.raw("  " + SettingNames.aspect(prompt.locale(), value.aspect()) + "  "
                                 + renderedValue
                                 + "   " + MessageCatalogue.format(prompt.locale(), "control.settings.origin",
@@ -217,7 +217,7 @@ final class PlanSettingsDialogue {
                         PlanSettingsUpdateResult result) throws IOException {
         var current = result.currentValue();
         prompt.line("common.conflict.changed", Map.of("value",
-                            current == null ? "" : SettingNames.value(prompt.locale(), current)));
+                            current == null ? "" : SettingNames.value(prompt.locale(), aspect, current)));
         if (!applyAgain()) {
             return null;
         }
@@ -240,7 +240,7 @@ final class PlanSettingsDialogue {
         var value = chosen.value();
         prompt.line("control.settings.refused",
                             Map.of("value", value == null ? SettingNames.aspect(prompt.locale(), aspect)
-                                                                    : SettingNames.value(prompt.locale(), value),
+                                                                    : SettingNames.value(prompt.locale(), aspect, value),
                                                 "reason", refusalReason(answer)));
     }
 
@@ -264,7 +264,7 @@ final class PlanSettingsDialogue {
     private @Nullable ChosenValue askValue(String aspect, List<String> choices) {
         var options = new StringBuilder();
         for (int index = 0; index < choices.size(); index++) {
-            options.append(index + 1).append(") ").append(SettingNames.value(prompt.locale(), choices.get(index)))
+            options.append(index + 1).append(") ").append(SettingNames.value(prompt.locale(), aspect, choices.get(index)))
                                 .append("  ");
         }
         options.append("0) ").append(MessageCatalogue.format(prompt.locale(),

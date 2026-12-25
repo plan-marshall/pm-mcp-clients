@@ -187,6 +187,27 @@ public final class ProjectSelector {
     }
 
     /**
+     * The project of a verb called without {@code --project}: the one {@code --project .} names.
+     *
+     * @param context the operator context
+     * @param err     the error output the refusal is printed on
+     * @param locale  the interface locale
+     * @return the project's id, or {@code null} when it cannot be told; the refusal is printed
+     */
+    static @Nullable String ofWorkingDirectory(OperatorContext context, PrintWriter err, String locale) {
+        var projects = fetch(context, new PrintWriter(new StringWriter()), err, locale);
+        if (projects == null) {
+            return null;
+        }
+        var resolved = matchWorkingDirectory(projects, context.workingDirectory());
+        if (resolved == null) {
+            RefusalRenderer.render(err, locale, ApiErrorCode.PROJECT_NOT_ENROLLED);
+            err.flush();
+        }
+        return resolved;
+    }
+
+    /**
      * @param projects the enrolled projects
      * @return the id of the enrolled project whose id names the working directory's git top level, or
      *         {@code null} when the working directory is not inside a git repository or names no

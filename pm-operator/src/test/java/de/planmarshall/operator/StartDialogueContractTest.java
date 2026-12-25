@@ -25,6 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.source.git.ChangedFile;
+import de.planmarshall.api.source.git.LocalChangesPreview;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryResource;
 import de.planmarshall.api.start.RecipeRef;
@@ -258,6 +260,78 @@ class StartDialogueContractTest {
         }, "l\nq\n", "plan", "add", "--project", project(), "--entry", ENTRY);
 
         assertEquals(List.of("/api/v1/projects/" + owner + "/sources/lessons"), read, outcome.rendered());
+    }
+
+    @Test
+    @DisplayName("the local changes are previewed for the project the resumed entry belongs to")
+    void previewComesFromTheEntrysProject() throws Exception {
+        var owner = "own" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var sources = state(new EntryResource(ENTRY, EntryKind.PLAN, owner, StartState.SOURCES, null, null, List.of(),
+                            List.of(SourceKindOffer.available(SourceKind.LOCAL_CHANGES)), false, false,
+                            "start.chat.waits", null, List.of(), null), null, List.of());
+        var read = new ArrayList<String>();
+
+        var outcome = run((request, response) -> {
+            if (request.target().endsWith(PREVIEW)) {
+                read.add(request.target());
+                response.json(200, preview());
+            } else {
+                response.json(200, sources.toJson());
+            }
+        }, "c\nn\nq\n", "plan", "add", "--project", project(), "--entry", ENTRY);
+
+        assertAll(
+                            () -> assertEquals(List.of("/api/v1/projects/" + owner + PREVIEW), read, outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("Local changes of " + owner + " against "),
+                                                outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("--local-changes on an entry that is ready prints the preview before it adds them")
+    void readyEntryPrintsThePreview() throws Exception {
+        var ready = state(changesOffered(StartState.READY), null, List.of());
+        var asked = new ArrayList<String>();
+
+        var outcome = run((request, response) -> {
+            asked.add(request.target());
+            response.json(200, request.target().endsWith(PREVIEW) ? preview() : ready.toJson());
+        }, "q\n", "plan", "add", "--project", project(), "--entry", ENTRY, "--local-changes");
+
+        var preview = asked.stream().filter(target -> target.endsWith(PREVIEW)).findFirst().orElse("");
+        var added = asked.stream().filter(target -> target.endsWith("/links/add_local_changes")).findFirst().orElse("");
+        assertAll(
+                            () -> assertTrue(asked.contains(preview), asked + outcome.rendered()),
+                            () -> assertTrue(asked.indexOf(preview) < asked.indexOf(added), asked.toString()),
+                            () -> assertTrue(outcome.rendered().contains("Local changes of "), outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("a preview that cannot be understood does not stop --local-changes: the runtime decides about the source")
+    void brokenPreviewStillAddsTheChanges() throws Exception {
+        var sources = state(changesOffered(StartState.SOURCES), null, List.of());
+        var asked = new ArrayList<String>();
+
+        var outcome = run((request, response) -> {
+            asked.add(request.target());
+            response.json(200, request.target().endsWith(PREVIEW) ? "[" : sources.toJson());
+        }, "q\n", "plan", "add", "--project", project(), "--entry", ENTRY, "--local-changes");
+
+        assertTrue(asked.stream().anyMatch(target -> target.endsWith("/links/add_local_changes")),
+                            asked + outcome.rendered());
+    }
+
+    private static final String PREVIEW = "/sources/local-changes/preview";
+
+    private static EntryResource changesOffered(StartState state) {
+        return new EntryResource(ENTRY, EntryKind.PLAN, "project", state, null, null, List.of(described()),
+                            List.of(SourceKindOffer.available(SourceKind.LOCAL_CHANGES)), true, false,
+                            "start.chat.waits", null, List.of(), null);
+    }
+
+    private static String preview() {
+        return new LocalChangesPreview(LocalChangesPreview.STATUS_PREVIEWED, "p-1", Generators.letterStrings(4, 8).next(),
+                            List.of(new ChangedFile(Generators.letterStrings(4, 8).next(), 1, 0, false, true)),
+                            "landing.main", true, true, null).toJson();
     }
 
     private static String project() {

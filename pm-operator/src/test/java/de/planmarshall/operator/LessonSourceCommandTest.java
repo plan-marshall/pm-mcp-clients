@@ -21,6 +21,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 
@@ -35,6 +36,7 @@ import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.transcript.TerminalTestDriver;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,6 +45,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * {@code lesson check <lesson_id>}, the premise check of a lesson on its own, and the start of a
@@ -79,7 +82,14 @@ class LessonSourceCommandTest {
     }
 
     private int run(String... args) {
-        var context = new OperatorContext(fixture.environment(), fixture.base().getParent());
+        return runIn(fixture.base().getParent(), args);
+    }
+
+    private int runIn(Path directory, String... args) {
+        var environment = fixture.environment();
+        var context = new OperatorContext(environment, fixture.base().getParent(), true,
+                            ClientEnvironment.capture(environment),
+                            new OperatorContext.Seams(null, null, null, directory));
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
@@ -141,52 +151,98 @@ class LessonSourceCommandTest {
     @DisplayName("lesson release prints the issue body for the operator to file and says that nothing was sent")
     void lessonReleasePrintsTheIssueBody() throws Exception {
         var id = Generators.letterStrings(4, 12).next();
+        var heading = Generators.letterStrings(8, 20).next();
+        var text = Generators.letterStrings(8, 20).next();
         var server = releaseServer(200, "{\"lesson_id\":\"" + id + "\",\"status\":\"released\","
-                            + "\"issue_body\":\"Component: maven-build\\nPlan: fix-relay\\n\\nKeep \\u001b[31mthe cursor.\"}");
+                            + "\"issue_body\":\"" + heading + "\\n\\n\\u001b[31m" + text + "\"}");
 
         var code = run("lesson", "release", "--lesson", id, "--project", PROJECT);
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(output.startsWith("The issue for " + id + ". Read it before you file it."), output),
-                            () -> assertTrue(output.contains("Component: maven-build\nPlan: fix-relay\n\nKeep"), output),
+                            () -> assertTrue(output.contains(heading + "\n\n" + text), output),
                             () -> assertFalse(output.contains("\u001b[31m"), output),
                             () -> assertTrue(output.contains("Nothing was sent. File this text yourself on the tracker of "
                                                 + "plan-marshall; the lesson stays here and waits for its release."), output),
                             () -> assertEquals(List.of("/api/v1/projects/" + PROJECT + "/sources/lessons/" + id + "/release"),
-                                                server.requests().stream().filter(request -> "POST".equals(request.method()))
-                                                                    .map(FakeRuntimeServer.Request::target).toList()));
+                                                releases(server)));
+    }
+
+    private static List<String> releases(FakeRuntimeServer server) {
+        return server.requests().stream().filter(request -> "POST".equals(request.method()))
+                            .map(FakeRuntimeServer.Request::target).toList();
+    }
+
+    @Test
+    @DisplayName("lesson release without --project takes the enrolled project of the working directory")
+    void lessonReleaseOfTheWorkingDirectory() throws Exception {
+        var id = Generators.letterStrings(4, 12).next();
+        var checkout = Files.createDirectories(fixture.base().resolve(PROJECT));
+        Files.createDirectories(checkout.resolve(".git"));
+        var server = releaseServer(200, "{\"lesson_id\":\"" + id + "\",\"status\":\"already_promoted\"}");
+
+        var code = runIn(checkout, "lesson", "release", "--lesson", id);
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(List.of("/api/v1/projects/" + PROJECT + "/sources/lessons/" + id + "/release"),
+                                                releases(server)));
+    }
+
+    @ParameterizedTest(name = "lesson {0} {1}")
+    @CsvSource({"release, --lesson", "check, "})
+    @DisplayName("without --project outside an enrolled checkout the verb is refused and asks for no lesson")
+    void lessonVerbOutsideACheckout(String verb, @Nullable String option) throws Exception {
+        var id = Generators.letterStrings(4, 12).next();
+        var other = Files.createDirectories(fixture.base().resolve("dir-" + Generators.letterStrings(4, 8).next()));
+        Files.createDirectories(other.resolve(".git"));
+        var server = releaseServer(200, "{}");
+
+        var code = option == null ? runIn(other, "lesson", verb, id) : runIn(other, "lesson", verb, option, id);
+
+        assertAll(
+                            () -> assertEquals(1, code),
+                            () -> assertFalse(err.toString().isBlank(), "the refusal is said"),
+                            () -> assertTrue(server.requests().stream().noneMatch(request -> request.target().contains(id)),
+                                                server.requests().toString()));
     }
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', textBlock = """
                         audience_mismatch | it is about this project, not about plan-marshall.
-                        duplicate         | another lesson already states the same: les-0044. Release that one.
+                        duplicate         | another lesson already states the same: %s. Release that one.
                         unavailable       | it is retired, or its file cannot be read.
                         later_reason      | the runtime gave a reason this client does not know. Update the client.
                         """)
     @DisplayName("a refused lesson release names its reason on stderr and exits 1")
     void lessonReleaseRefused(String reason, String text) throws Exception {
         var id = Generators.letterStrings(4, 12).next();
+        var duplicate = Generators.letterStrings(4, 12).next();
         releaseServer(409, "{\"error\":\"act_not_available\",\"lesson_id\":\"" + id
-                            + "\",\"status\":\"refused\",\"reason\":\"" + reason + "\",\"duplicates\":[\"les-0044\"]}");
+                            + "\",\"status\":\"refused\",\"reason\":\"" + reason + "\",\"duplicates\":[\"" + duplicate + "\"]}");
 
         var code = run("lesson", "release", "--lesson", id, "--project", PROJECT);
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains(id + " was not released: " + text), err.toString()),
+                            () -> assertTrue(err.toString().contains(id + " was not released: " + text.formatted(duplicate)),
+                                                err.toString()),
                             () -> assertEquals("", out.toString()));
     }
 
-    @Test
-    @DisplayName("lesson release says when the text was handed over before")
-    void lessonReleaseAlready() throws Exception {
+    @ParameterizedTest(name = "with its text: {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("lesson release says when the text was handed over before, and prints it again where the runtime sends it")
+    void lessonReleaseAlready(boolean sent) throws Exception {
         var id = Generators.letterStrings(4, 12).next();
-        releaseServer(200, "{\"lesson_id\":\"" + id + "\",\"status\":\"already_promoted\"}");
+        var text = Generators.letterStrings(13, 20).next();
+        releaseServer(200, "{\"lesson_id\":\"" + id + "\",\"status\":\"already_promoted\""
+                            + (sent ? ",\"issue_body\":\"" + text + "\"" : "") + "}");
 
-        assertEquals(0, run("lesson", "release", "--lesson", id), err.toString());
+        assertEquals(0, run("lesson", "release", "--lesson", id, "--project", PROJECT), err.toString());
         assertTrue(out.toString().contains("The text for " + id + " was already handed to you once. Nothing changed."),
                             out.toString());
+        assertEquals(sent, out.toString().contains(text), out.toString());
     }
 
     private FakeRuntimeServer releaseServer(int status, String body) throws IOException {
@@ -194,7 +250,13 @@ class LessonSourceCommandTest {
         Files.createDirectories(fixture.paths().stateDir());
         Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid() + ",\"start_instant\":\""
                             + self.info().startInstant().orElseThrow() + "\"}");
-        return fixture.start((request, response) -> response.json(status, body));
+        return fixture.start((request, response) -> {
+            if ("/api/v1/projects".equals(request.target())) {
+                response.json(200, "{\"projects\":[{\"project_id\":\"" + PROJECT + "\"}]}");
+            } else {
+                response.json(status, body);
+            }
+        });
     }
 
     @Test

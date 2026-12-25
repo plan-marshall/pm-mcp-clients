@@ -75,14 +75,18 @@ public final class QuestionsCommand implements Callable<Integer> {
                 out.flush();
                 return 0;
             }
-            printQuestions(out, response.body(), context.clientEnvironment().locale(), context.clock());
+            var parsed = JsonTree.parse(response.body());
+            // An id is short only where no other open decision carries it, also outside the filter.
+            var addresses = project == null && plan == null ? DecisionAddress.of(parsed)
+                                : DecisionAddress.openDecisions(context.runtime(true));
+            printQuestions(out, parsed, addresses, context.clientEnvironment().locale(), context.clock());
             return 0;
         }
         throw new OperatorRefusedException("questions", response);
     }
 
-    private static void printQuestions(PrintWriter out, byte[] body, String locale, Clock clock) throws IOException {
-        var parsed = JsonTree.parse(body);
+    private static void printQuestions(PrintWriter out, @Nullable Object parsed,
+                        @Nullable List<DecisionAddress> addresses, String locale, Clock clock) {
         if (parsed instanceof List<?> list && !list.isEmpty()) {
             boolean allWaivers = list.stream().allMatch(item -> item instanceof Map<?, ?> m
                                 && isWaiver(m, text(m.get("id"))));
@@ -95,7 +99,6 @@ public final class QuestionsCommand implements Callable<Integer> {
                                     Map.of("count", list.size())));
             }
 
-            var addresses = DecisionAddress.of(parsed);
             for (var item : list) {
                 printQuestionItem(out, item, addresses, locale, clock);
             }
@@ -105,7 +108,7 @@ public final class QuestionsCommand implements Callable<Integer> {
         out.flush();
     }
 
-    private static void printQuestionItem(PrintWriter out, Object item, List<DecisionAddress> addresses,
+    private static void printQuestionItem(PrintWriter out, Object item, @Nullable List<DecisionAddress> addresses,
                         String locale, Clock clock) {
         if (!(item instanceof Map<?, ?> q)) {
             out.println("  " + OutputSafety.stripControlSequences(String.valueOf(item)));
@@ -174,9 +177,9 @@ public final class QuestionsCommand implements Callable<Integer> {
     }
 
     /** The short id, or the full address where the same id waits in another scope as well. */
-    private static String addressOf(Map<?, ?> q, List<DecisionAddress> addresses) {
+    private static String addressOf(Map<?, ?> q, @Nullable List<DecisionAddress> addresses) {
         var id = text(q.get("id"));
-        if (addresses.stream().filter(open -> open.id().equals(q.get("id"))).distinct().count() < 2) {
+        if (addresses != null && addresses.stream().filter(open -> open.id().equals(q.get("id"))).distinct().count() < 2) {
             return id;
         }
         return DecisionAddress.of(List.of(q)).stream().findFirst()

@@ -230,14 +230,15 @@ public final class TuiLayout {
      *         wide is cut at its end
      */
     public static String truncatePath(String path, int maxColumns) {
-        int slash = path.lastIndexOf('/');
-        if (slash < 0 || displayWidth(path) <= maxColumns) {
-            return truncate(path, maxColumns);
+        var safe = sanitizeCell(path);
+        int slash = safe.lastIndexOf('/');
+        if (slash < 0 || displayWidth(safe) <= maxColumns) {
+            return truncate(safe, maxColumns);
         }
-        var name = path.substring(slash);
+        var name = safe.substring(slash);
         int folders = maxColumns - displayWidth(name);
         return folders < 1 ? truncate(name.substring(1), maxColumns)
-                            : truncate(path.substring(0, slash), folders) + name;
+                            : truncate(safe.substring(0, slash), folders) + name;
     }
 
     /**

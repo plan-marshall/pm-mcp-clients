@@ -13547,7 +13547,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * The decision, question and plan-scoped forms all name the id and then the act; a question names
+     * The decision, question and scoped forms (a plan, an epic, a project's setup) all name the id and then the act; a question names
      * its act like a decision does, so only /answers answers it.
      *
      * @return the path after the forms' prefix, or {@code null} when the path is no decision route
@@ -13559,7 +13559,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (path.startsWith(API_QUESTIONS_PATH)) {
             return path.substring(API_QUESTIONS_PATH.length());
         }
-        if (path.startsWith(PATH_PLANS_PREFIX) && path.contains(SEGMENT_DECISIONS)) {
+        if (path.contains(SEGMENT_DECISIONS) && (path.startsWith(PATH_PLANS_PREFIX) || path.startsWith(PATH_EPICS_PREFIX)
+                || (path.startsWith(PREFIX_PROJECTS) && path.contains("/workspace" + SEGMENT_DECISIONS)))) {
             return path.substring(path.indexOf(SEGMENT_DECISIONS) + SEGMENT_DECISIONS.length());
         }
         return null;

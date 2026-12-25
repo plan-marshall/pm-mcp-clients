@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -162,6 +163,38 @@ class HandlerInterruptExitCodeTest {
                                                 "plan", "pause", plan, "--project", "?"));
 
         assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString());
+        assertNoAct(server);
+    }
+
+    @Test
+    @DisplayName("the decomposition opened from the work view interrupted leaves with 130 and says that the draft is kept")
+    void decompositionInterrupt() throws Exception {
+        var epic = "e-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var plan = Generators.letterStrings(6, 10).next();
+        var server = fixture.start((request, response) -> {
+            if (request.target().endsWith("/epics/" + epic + "/actions")) {
+                response.json(200, "{\"subject_kind\":\"epic\",\"subject_id\":\"" + epic + "\",\"state\":\"running\",\"actions\":["
+                                    + "{\"action\":\"decompose\",\"available\":true}]}");
+            } else if (request.target().endsWith("/epics/" + epic)) {
+                response.json(200, "{\"epic_id\":\"" + epic + "\",\"project_id\":\"pr\",\"workstreams\":[]}");
+            } else if (request.target().endsWith("/decomposition")) {
+                response.json(200, "{\"epic_id\":\"" + epic + "\",\"status\":\"review\",\"revision\":1,\"workstreams\":["
+                                    + "{\"id\":\"WS-1\",\"name\":\"" + plan + "\",\"order\":1,\"staged_plans\":[{\"plan_id\":\"" + plan
+                                    + "\",\"title\":\"" + plan + "\",\"expected_surface\":[],\"dependencies\":[],"
+                                    + "\"status\":\"staged\"}]}],\"findings\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = interruptedAt("add a plan",
+                            () -> WorkActionDialogue.run(context, new PrintWriter(out), "epic", epic, "decompose", false, null));
+
+        assertAll(
+                            () -> assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString()),
+                            () -> assertTrue(out.toString().contains("Left [3/3] Decomposition of " + epic + ". The draft is kept."),
+                                                out.toString()),
+                            () -> assertFalse(out.toString().contains("Left the act"), out.toString()));
         assertNoAct(server);
     }
 

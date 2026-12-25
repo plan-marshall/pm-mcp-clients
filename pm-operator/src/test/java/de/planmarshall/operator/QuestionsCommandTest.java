@@ -162,10 +162,10 @@ class QuestionsCommandTest {
                         throws Exception {
         var label = Generators.letterStrings(8, 20).next();
         serveDecisions("""
-                            [{"id":"Q-007","subject":"plan fix-relay","plan":"fix-relay","title":"t","blocks":"plan",
-                              "reversibility":"%s","parts":[{"part_id":"1","question":"q","recommendation":"2",
-                              "options":[{"key":"1","label":"x"},{"key":"2","label":"%s"}]}]}]
-                            """.formatted(reversibility, label));
+                            [{"id":"Q-007","subject":"plan fix-relay","plan":"fix-relay","title":"%s","blocks":"plan",
+                              "reversibility":"%s","parts":[{"part_id":"1","question":"%s","recommendation":"2",
+                              "options":[{"key":"1","label":"%s"},{"key":"2","label":"%s"}]}]}]
+                            """.formatted(words(), reversibility, words(), words(), label));
 
         var code = executeWithLocale(locale, "questions");
 
@@ -179,10 +179,10 @@ class QuestionsCommandTest {
     @DisplayName("questions prints the full address where a short id is open in several scopes (TE-164)")
     void questionsPrintTheFullAddressOfASharedId() throws Exception {
         serveDecisions("""
-                            [{"id":"Q-004","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"a"},
-                             {"id":"Q-004","scope":"epic","subject":"epic storage-v2","title":"b"},
-                             {"id":"Q-007","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"c"}]
-                            """);
+                            [{"id":"Q-004","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"%s"},
+                             {"id":"Q-004","scope":"epic","subject":"epic storage-v2","title":"%s"},
+                             {"id":"Q-007","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"%s"}]
+                            """.formatted(words(), words(), words()));
 
         execute("questions");
 
@@ -191,6 +191,37 @@ class QuestionsCommandTest {
                             () -> assertTrue(out.toString().contains("  storage-v2/Q-004 "), out.toString()),
                             () -> assertTrue(out.toString().contains("  Q-007 "), out.toString()),
                             () -> assertFalse(out.toString().contains("fix-relay/Q-007"), out.toString()));
+    }
+
+    @ParameterizedTest(name = "every open decision readable: {0}")
+    @CsvSource({"true, Q-007", "false, fix-relay/Q-007"})
+    @DisplayName("a filtered list prints the full address of an id that is open outside the filter too")
+    void filteredQuestionsLookOutsideTheFilter(boolean readable, String unique) throws Exception {
+        var filtered = """
+                            [{"id":"Q-004","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"%s"},
+                             {"id":"Q-007","scope":"plan","subject":"plan fix-relay","plan":"fix-relay","title":"%s"}]
+                            """.formatted(words(), words());
+        var all = filtered.replace("}]", "},{\"id\":\"Q-004\",\"scope\":\"epic\",\"subject\":\"epic storage-v2\"}]");
+        fixture.start((request, response) -> {
+            if ("/api/v1/decisions?plan=fix-relay".equals(request.target())) {
+                response.json(200, filtered);
+            } else if (readable && "/api/v1/decisions".equals(request.target())) {
+                response.json(200, all);
+            } else {
+                response.send(500, null, "");
+            }
+        });
+
+        var code = execute("questions", "--plan", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("  fix-relay/Q-004 "), out.toString()),
+                            () -> assertTrue(out.toString().contains("  " + unique + " "), out.toString()));
+    }
+
+    private static String words() {
+        return Generators.letterStrings(5, 12).next();
     }
 
     @Test

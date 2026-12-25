@@ -1290,8 +1290,8 @@ class WorkChatDialogueTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', value = {
-                            "en | q | Accept? [Enter]   r) reject   ? | an empty line leaves it",
-                            "de | v | Annehmen? [Enter]   l) lehne ab   ? | eine leere Zeile verl\u00e4sst ihn"})
+                            "en | q | Accept? [Enter]   r) reject   ? | an empty first line leaves it",
+                            "de | v | Annehmen? [Enter]   l) lehne ab   ? | eine leere erste Zeile verl\u00e4sst ihn"})
         @DisplayName("the proposal shows its change once, and its prompt names every key (TE-197, TE-203)")
         void openProposalNamesItsKeys(String locale, String leave, String row, String head)
                             throws Exception {

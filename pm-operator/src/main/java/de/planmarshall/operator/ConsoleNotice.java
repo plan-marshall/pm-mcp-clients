@@ -602,7 +602,7 @@ public final class ConsoleNotice {
         var safeRecommendation = recommendation != null
                             ? TerminalSanitizer.sanitizeLine(recommendation) : null;
         var detail = safeRecommendation != null ? summary + Glyphs.SEP + safeRecommendation : summary;
-        if (DecisionScope.PROJECT_SETUP.value().equals(stringOf(source, SCOPE))) {
+        if (DecisionAddress.scopeOf(stringOf(source, SCOPE)) == DecisionScope.PROJECT_SETUP) {
             detail = setupDetail(locale, source, summary);
         }
         return noticeLine(locale, "decision", id, subject, detail, "answer " + id, style);

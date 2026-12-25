@@ -2042,7 +2042,7 @@ public final class PlanCommand implements Callable<Integer> {
                 var value = entry.value();
                 out.printf("  %-18s %-28s %s%n",
                                     SettingNames.aspect(locale, entry.aspect()),
-                                    value == null ? Glyphs.EM_DASH : SettingNames.value(locale, value),
+                                    value == null ? Glyphs.EM_DASH : SettingNames.value(locale, entry.aspect(), value),
                                     MessageCatalogue.format(locale, "control.settings.origin", Map.of("origin", entry.origin())));
             }
             for (var command : changeCommands(settings)) {

@@ -84,7 +84,7 @@ class AnswerTranscriptTest {
     private final Deque<String> readings = new ArrayDeque<>();
     /** What an answer is refused with, in turn; once it is empty every answer is accepted. */
     private final Deque<String> refusals = new ArrayDeque<>();
-    private @Nullable String list;
+    private @Nullable String list = "[]";
     private @Nullable String chat;
     private String plan;
     private String first;
@@ -221,10 +221,10 @@ class AnswerTranscriptTest {
         void ambiguousIdNamesItsCandidates(String locale, String line) {
             var other = "p-" + lower(7);
             list = """
-                                [{"id":"Q-007","scope":"plan","subject":"plan %1$s","plan":"%1$s","title":"a"},
-                                 {"id":"Q-007","scope":"plan","subject":"plan %2$s","plan":"%2$s","title":"b"},
-                                 {"id":"Q-008","scope":"plan","subject":"plan %2$s","plan":"%2$s","title":"c"}]
-                                """.formatted(plan, other);
+                                [{"id":"Q-007","scope":"plan","subject":"plan %1$s","plan":"%1$s","title":"%3$s"},
+                                 {"id":"Q-007","scope":"plan","subject":"plan %2$s","plan":"%2$s","title":"%4$s"},
+                                 {"id":"Q-008","scope":"plan","subject":"plan %2$s","plan":"%2$s","title":"%5$s"}]
+                                """.formatted(plan, other, lower(5), lower(5), lower(5));
             envelopes.add(decision().json());
 
             var code = run(locale, "2\n", "answer", ID);
@@ -237,11 +237,78 @@ class AnswerTranscriptTest {
                                 () -> assertFalse(err.toString().contains("Q-008"), err.toString()),
                                 () -> assertTrue(posts.isEmpty(), posts.toString()));
         }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | could not be read; nothing was sent.",
+                            "de | lie\u00df sich nicht lesen; nichts wurde gesendet."})
+        @DisplayName("a full address is not guessed at when the open decisions cannot be read")
+        void unreadableListGuessesNoScope(String locale, String line) {
+            list = null;
+            envelopes.add(decision().json());
+
+            var code = run(locale, "2\n", "answer", "e-" + lower(8) + "/" + ID);
+
+            assertAll(
+                                () -> assertEquals(1, code),
+                                () -> assertTrue(err.toString().contains(ID + " " + line), err.toString()),
+                                () -> assertTrue(posts.isEmpty(), posts.toString()));
+        }
+
+        @Test
+        @DisplayName("a full address two scopes share names the plan's own form and sends nothing")
+        void sharedScopeNameSendsNothing() {
+            list = """
+                                [{"id":"Q-007","scope":"epic","subject":"epic %1$s","title":"%2$s"},
+                                 {"id":"Q-007","scope":"plan","subject":"plan %1$s","plan":"%1$s","title":"%3$s"}]
+                                """.formatted(plan, lower(5), lower(5));
+            envelopes.add(decision().json());
+
+            var code = run("en", "2\n", "answer", plan + "/" + ID);
+
+            assertAll(
+                                () -> assertEquals(1, code),
+                                () -> assertTrue(err.toString().contains(plan + "/Q-007 names more than one decision; nothing was sent."),
+                                                    err.toString()),
+                                () -> assertTrue(err.toString().contains("  answer Q-007 --plan " + plan), err.toString()),
+                                () -> assertTrue(posts.isEmpty(), posts.toString()));
+        }
+
+        @Test
+        @DisplayName("a setup's scope is recognized by every name the contract accepts")
+        void setupByItsOtherName() {
+            var project = "s-" + lower(8);
+            list = "[{\"id\":\"%s\",\"scope\":\"project_setup\",\"project\":\"%s\",\"subject\":\"setup of %s\",\"title\":\"%s\"}]"
+                                .formatted(ID, project, lower(6), lower(5));
+            envelopes.add(decision().json());
+
+            var code = run("en", "2\n", "answer", project + "/" + ID);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(posts.get(0).startsWith("/api/v1/projects/" + project
+                                                    + "/workspace/decisions/" + ID + "/answer"), posts.toString()));
+        }
     }
 
     @Nested
     @DisplayName("TE-166 and TE-168: a refused answer says what happened")
     class Refused {
+
+        @Test
+        @DisplayName("a conflict whose decision cannot be read again ends the dialogue instead of asking the old one")
+        void conflictWithoutARereadAsksNothing() {
+            envelopes.add(decision().json());
+            envelopes.add("{}");
+            refusals.add("{\"error\":\"conflict\"}");
+
+            var code = run("en", "2\n1\n", "answer", ID);
+
+            assertAll(
+                                () -> assertEquals(1, code),
+                                () -> assertTrue(err.toString().contains("Q-007 could not be read; nothing was sent."), err.toString()),
+                                () -> assertEquals(1, posts.size(), posts.toString()));
+        }
 
         @ParameterizedTest(name = "{0}: {1}")
         @CsvSource(delimiter = '|', value = {
@@ -737,6 +804,18 @@ class AnswerTranscriptTest {
         }
 
         @Test
+        @DisplayName("a majority the runtime calls split preselects nothing: the band is the runtime's")
+        void splitBandOverridesTheCount() {
+            envelopes.add(decision().votes(2, 1).band("split").json());
+
+            run("en", "\nq\n", "answer", ID);
+
+            assertAll(
+                                () -> assertTrue(out.toString().contains("Enter does nothing here"), out.toString()),
+                                () -> assertTrue(posts.isEmpty(), posts.toString()));
+        }
+
+        @Test
         @DisplayName("the arrow follows the label and the supports share one column")
         void arrowBeforeThePadding() {
             second = lower(31);
@@ -1032,6 +1111,12 @@ class AnswerTranscriptTest {
         private @Nullable String third;
         private int votesFor;
         private int votesAgainst;
+        private @Nullable String band;
+
+        Decision band(String value) {
+            band = value;
+            return this;
+        }
 
         Decision revision(int value) {
             revision = value;
@@ -1077,9 +1162,9 @@ class AnswerTranscriptTest {
             if (votes == 0) {
                 return "";
             }
-            var band = votesFor == votesAgainst ? "split" : votesAgainst == 0 ? "unanimous" : "clear_majority";
+            var counted = votesFor == votesAgainst ? "split" : votesAgainst == 0 ? "unanimous" : "clear_majority";
             return ",\"quorum_support\":{\"votes_count\":%d,\"total_votes\":%d,\"models_count\":%d,\"band\":\"%s\"}"
-                                .formatted(votes, total, votes, band);
+                                .formatted(votes, total, votes, band != null ? band : counted);
         }
     }
 }

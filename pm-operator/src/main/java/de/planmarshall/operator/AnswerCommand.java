@@ -79,6 +79,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private static final String ROLE_KEY = "role";
     private static final String SCOPE_KEY = "scope";
     private static final String ID_KEY = "id";
+    private static final String ADDRESS_KEY = "address";
     private static final String HINT_KEY = "hint";
     private static final String EVIDENCE_KEY = "evidence";
     private static final String RANGE_KEY = "range";
@@ -203,9 +204,11 @@ public final class AnswerCommand implements Callable<Integer> {
 
     /**
      * Resolves the address of the decision ({@code 04-console.adoc#answering}): {@code <scope>/<id>}
-     * goes below its scope, and a short id that several open decisions share names them.
+     * goes below its scope, and a short id that several open decisions share names them. A full
+     * address is never guessed at: where the open decisions cannot be read, or two scopes of the same
+     * name carry the id, nothing is sent.
      *
-     * @return {@code false} when the short id is ambiguous; its candidates are printed and nothing is sent
+     * @return {@code false} when the address names no single decision; that is said and nothing is sent
      */
     private boolean resolveAddress(RuntimeClient runtime, String locale) {
         if (plan != null) {
@@ -215,28 +218,57 @@ public final class AnswerCommand implements Callable<Integer> {
         if (slash > 0) {
             var scope = questionId.substring(0, slash);
             questionId = questionId.substring(slash + 1);
-            var path = DecisionAddress.openDecisions(runtime).stream()
-                                .filter(open -> open.id().equals(questionId) && open.scopeId().equals(scope))
-                                .map(DecisionAddress::scopePath)
-                                .findFirst().orElse(null);
-            if (path == null) {
-                plan = scope;
-            } else {
-                scopePath = path;
-            }
-            return true;
+            return resolveScope(DecisionAddress.openDecisions(runtime), scope, locale);
         }
-        var candidates = DecisionAddress.openDecisions(runtime).stream()
-                            .filter(open -> open.id().equals(questionId)).distinct().toList();
+        // A short id needs no list: where it cannot be read, the runtime resolves the id or refuses it.
+        var candidates = Objects.requireNonNullElse(DecisionAddress.openDecisions(runtime), List.<DecisionAddress>of())
+                            .stream().filter(open -> open.id().equals(questionId)).distinct().toList();
         if (candidates.size() < 2) {
             return true;
         }
         var err = spec.commandLine().getErr();
         err.println(MessageCatalogue.format(locale, "operator.decision.ambiguous", Map.of(ID_KEY, questionId)));
-        candidates.forEach(open -> err.println(MessageCatalogue.format(locale, "operator.decision.candidate",
-                            Map.of("address", TerminalSanitizer.sanitizeLine(open.address())))));
+        candidates.forEach(open -> printCandidate(err, locale, open.address()));
         err.flush();
         return false;
+    }
+
+    private boolean resolveScope(@Nullable List<DecisionAddress> listed, String scope, String locale) {
+        if (listed == null) {
+            notRead(locale);
+            return false;
+        }
+        var named = listed.stream()
+                            .filter(open -> open.id().equals(questionId) && open.scopeId().equals(scope))
+                            .distinct().toList();
+        if (named.size() > 1) {
+            var err = spec.commandLine().getErr();
+            err.println(MessageCatalogue.format(locale, "operator.decision.ambiguous_scope",
+                                Map.of(ADDRESS_KEY, TerminalSanitizer.sanitizeLine(named.getFirst().address()))));
+            named.stream().filter(DecisionAddress::ofPlan)
+                                .forEach(open -> printCandidate(err, locale, open.id() + " --plan " + open.scopeId()));
+            err.flush();
+            return false;
+        }
+        if (named.isEmpty()) {
+            plan = scope;
+        } else {
+            scopePath = named.getFirst().scopePath();
+        }
+        return true;
+    }
+
+    private static void printCandidate(PrintWriter err, String locale, String address) {
+        err.println(MessageCatalogue.format(locale, "operator.decision.candidate",
+                            Map.of(ADDRESS_KEY, TerminalSanitizer.sanitizeLine(address))));
+    }
+
+    /** Says that the decision could not be read, so that nothing was sent. */
+    private void notRead(String locale) {
+        var err = spec.commandLine().getErr();
+        err.println(MessageCatalogue.format(locale, "operator.decision.unreadable",
+                            Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(questionId))));
+        err.flush();
     }
 
     private boolean isDirectAnswer() {
@@ -1143,7 +1175,19 @@ public final class AnswerCommand implements Callable<Integer> {
             if (showing.exitCode().isPresent()) {
                 return showing.exitCode().getAsInt();
             }
-            var current = readAgain(session.runtime(), envelope);
+            final DecisionEnvelope current;
+            try {
+                current = readAgain(session.runtime(), envelope);
+            } catch (IOException _) {
+                if (showing.refused()) {
+                    // The runtime said that the decision shown is outdated: it is not asked again.
+                    session.out().flush();
+                    notRead(session.locale());
+                    return 1;
+                }
+                // After a chat the decision is asked as it was shown; the runtime checks the answer.
+                continue;
+            }
             if (current == null) {
                 session.out().println(MessageCatalogue.format(session.locale(), showing.refused()
                                                         ? "operator.decision.closed_meanwhile" : "operator.decision.chat_closed",
@@ -1166,22 +1210,21 @@ public final class AnswerCommand implements Callable<Integer> {
     /**
      * Reads the decision again after a chat, or after a refusal that says it changed.
      *
-     * @return the decision as it stands, the one shown before where the read fails, or {@code null}
-     *         when the runtime does not know it any more: it is closed
+     * @return the decision as it stands, or {@code null} when the runtime does not know it any more:
+     *         it is closed
+     * @throws IOException when the read fails or returns no decision of that id
      */
-    private @Nullable DecisionEnvelope readAgain(RuntimeClient runtime, DecisionEnvelope shown) {
-        try {
-            var response = runtime.send(HttpRequest.get(
-                                resolveDecisionPath(OperatorUrlUtil.encodePathSegment(shown.id()))));
-            if (response.status() == 404) {
-                return null;
-            }
-            var current = response.status() == 200 ? identified(response) : null;
-            return current != null ? current : shown;
-        } catch (IOException _) {
-            // An unread decision is asked as it was shown; the runtime checks the answer in any case.
-            return shown;
+    private @Nullable DecisionEnvelope readAgain(RuntimeClient runtime, DecisionEnvelope shown) throws IOException {
+        var response = runtime.send(HttpRequest.get(
+                            resolveDecisionPath(OperatorUrlUtil.encodePathSegment(shown.id()))));
+        if (response.status() == 404) {
+            return null;
         }
+        var current = response.status() == 200 ? identified(response) : null;
+        if (current == null) {
+            throw new IOException("The decision " + shown.id() + " could not be read again");
+        }
+        return current;
     }
 
     private Showing askAndConfirm(DialogueSession session, DecisionEnvelope envelope, Walk walk) throws IOException {
@@ -2076,8 +2119,10 @@ public final class AnswerCommand implements Callable<Integer> {
 
     /** @return whether the votes on the part are split or reached no consensus */
     private static boolean votesSplit(DecisionPart part) {
-        // An option with more than half of the votes settles it, whatever band the others carry.
-        return part.options().stream().noneMatch(AnswerCommand::hasMajority) && part.options().stream()
+        // The band is the runtime's word for the whole part. Where an option has more than half of the
+        // votes, its own band says it, whatever the others carry.
+        var majority = part.options().stream().filter(AnswerCommand::hasMajority).toList();
+        return (majority.isEmpty() ? part.options() : majority).stream()
                             .map(DecisionOption::quorumSupport)
                             .filter(Objects::nonNull)
                             .anyMatch(support -> support.band() == QuorumBand.SPLIT

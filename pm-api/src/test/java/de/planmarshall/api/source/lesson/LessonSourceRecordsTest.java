@@ -84,8 +84,8 @@ class LessonSourceRecordsTest {
         assertEquals(refused, LessonReleaseResult.fromJson(refused.toJson()));
         assertFalse(released.toMap().containsKey("reason"));
         assertThrows(JsonFormatException.class,
-                () -> LessonReleaseResult.fromJson("{\"lesson_id\":\"les-1\",\"status\":\"released\"}"));
-        assertThrows(JsonFormatException.class, () -> LessonReleaseResult.fromJson("{\"lesson_id\":\"les-1\"}"));
+                () -> LessonReleaseResult.fromJson("{\"lesson_id\":\"" + id + "\",\"status\":\"released\"}"));
+        assertThrows(JsonFormatException.class, () -> LessonReleaseResult.fromJson("{\"lesson_id\":\"" + id + "\"}"));
         assertThrows(JsonFormatException.class, () -> LessonReleaseResult.fromJson("[]"));
     }
 

@@ -51,7 +51,6 @@ public final class LessonSourceCommand implements Callable<Integer> {
     private static final String SUFFIX_PREMISE_CHECK = "/premise-check";
     private static final String SUFFIX_RELEASE = "/release";
     private static final String RELEASE_REFUSED = "lesson_source.release.refused";
-    private static final String DEFAULT_PROJECT = "default";
     private static final String NONE = "none";
     private static final String PARAM_LESSON = "lesson";
 
@@ -169,11 +168,27 @@ public final class LessonSourceCommand implements Callable<Integer> {
                 return ConfigCommand.refuse(spec.commandLine().getErr(),
                                     MessageCatalogue.get(locale, "lesson_source.action.lesson_required"));
             }
-            var projectId = projectOption != null && !projectOption.isBlank() ? projectOption : DEFAULT_PROJECT;
+            var projectId = projectOf(context, spec, projectOption);
+            if (projectId == null) {
+                return 1;
+            }
             var check = checkPremise(context, projectId, lesson);
             printCheck(out, locale, check);
             return check.holds() ? 0 : 1;
         }
+    }
+
+    /**
+     * @param context the operator context
+     * @param spec    the verb
+     * @param named   the value of {@code --project}, or {@code null}
+     * @return the project named, else the enrolled project of the working directory, or {@code null}
+     *         when there is none: the refusal is printed
+     */
+    private static @Nullable String projectOf(OperatorContext context, CommandSpec spec, @Nullable String named) {
+        return named != null && !named.isBlank() ? named
+                            : ProjectSelector.ofWorkingDirectory(context, spec.commandLine().getErr(),
+                                                context.clientEnvironment().locale());
     }
 
     /**
@@ -204,7 +219,10 @@ public final class LessonSourceCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             context.gate().verify();
-            var projectId = projectOption != null && !projectOption.isBlank() ? projectOption : DEFAULT_PROJECT;
+            var projectId = projectOf(context, spec, projectOption);
+            if (projectId == null) {
+                return 1;
+            }
             var response = context.runtime(true).send(HttpRequest.json("POST",
                                 lessonPath(projectId, lesson, SUFFIX_RELEASE), "{}"));
             var result = refusal(response);
@@ -244,8 +262,14 @@ public final class LessonSourceCommand implements Callable<Integer> {
                     out.println();
                     out.println(MessageCatalogue.format(locale, "lesson_source.release.next", id));
                 }
-                case LessonReleaseResult.STATUS_ALREADY_PROMOTED ->
+                case LessonReleaseResult.STATUS_ALREADY_PROMOTED -> {
                     out.println(MessageCatalogue.format(locale, "lesson_source.release.already", id));
+                    var body = result.issueBody();
+                    if (body != null && !body.isBlank()) {
+                        out.println();
+                        out.println(safe(body));
+                    }
+                }
                 case LessonReleaseResult.STATUS_REFUSED -> {
                     return ConfigCommand.refuse(spec.commandLine().getErr(), refusedLine(locale, result));
                 }

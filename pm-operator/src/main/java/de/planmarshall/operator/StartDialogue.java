@@ -280,11 +280,7 @@ final class StartDialogue {
             return;
         }
         if (!pending.isEmpty()) {
-            var intent = pending.poll();
-            if (intent.kind() == SourceKind.LOCAL_CHANGES) {
-                previewGiven();
-            }
-            addSource(intent);
+            addPending(pending.poll());
             return;
         }
         if (recipeMode && !recipeSelected) {
@@ -353,7 +349,7 @@ final class StartDialogue {
     private void addLocalChanges() throws IOException {
         final LocalChangesPreview preview;
         try {
-            preview = api.previewLocalChanges(project);
+            preview = api.previewLocalChanges(entry().projectId());
         } catch (OperatorRefusedException refused) {
             // The sources chosen so far stay; the refusal ends this one alone.
             prompt.refusalRaw(OutputSafety.stripControlSequences(refused.message(prompt.locale())));
@@ -366,7 +362,7 @@ final class StartDialogue {
         if (!preview.eligible()) {
             var landing = preview.landing();
             prompt.line(Style.Role.ATTENTION, "start.sources.local_changes_landing", Map.of("landing",
-                                landing == null ? "" : SettingNames.value(prompt.locale(), landing)));
+                                landing == null ? "" : SettingNames.value(prompt.locale(), "landing", landing)));
             return;
         }
         printPreview(preview);
@@ -392,12 +388,20 @@ final class StartDialogue {
         }
     }
 
+    /** Adds a source the call named; what {@code --local-changes} adds is printed first. */
+    private void addPending(SourceIntent intent) throws IOException {
+        if (intent.kind() == SourceKind.LOCAL_CHANGES && offered(intent.kind())) {
+            previewGiven();
+        }
+        addSource(intent);
+    }
+
     /** Prints what {@code --local-changes} adds; the argument itself is the confirmation. */
     private void previewGiven() throws IOException {
         final LocalChangesPreview preview;
         try {
-            preview = api.previewLocalChanges(project);
-        } catch (OperatorRefusedException _) {
+            preview = api.previewLocalChanges(entry().projectId());
+        } catch (IOException _) {
             // A preview that cannot be read changes nothing: adding the source has its own refusal.
             return;
         }
@@ -408,7 +412,7 @@ final class StartDialogue {
 
     private void printPreview(LocalChangesPreview preview) {
         prompt.raw(INDENT + prompt.paint(Style.Role.PLACE, text("start.local_changes.preview", Map.of(
-                            KEY_PROJECT, OutputSafety.stripControlSequences(project), "branch",
+                            KEY_PROJECT, OutputSafety.stripControlSequences(entry().projectId()), "branch",
                             OutputSafety.stripControlSequences(Objects.requireNonNullElse(preview.branch(), "HEAD"))))));
         int columns = prompt.reader().getTerminal().getColumns();
         int room = (columns > 0 ? columns : DEFAULT_COLUMNS) - 2 * INDENT.length() - COUNT_COLUMNS;
@@ -763,7 +767,7 @@ final class StartDialogue {
      */
     private boolean ready() throws IOException {
         if (!pending.isEmpty()) {
-            addSource(pending.poll());
+            addPending(pending.poll());
             return false;
         }
         var entry = entry();
@@ -844,9 +848,8 @@ final class StartDialogue {
         try {
             new EpicDecompositionDialogue(api, prompt, project, epic, answers.instruction).run();
         } catch (StartPrompt.InterruptException interrupt) {
-            interrupt.leaveWith(prompt.out(), text("start.decomposition.left_kept", Map.of("epic",
-                                OutputSafety.stripControlSequences(epic))));
-            throw new StartPrompt.InterruptException(true);
+            // The cut said itself that its draft is kept; an interrupt leaves with its exit code.
+            throw interrupt;
         } catch (StartPrompt.StartLeftException _) {
             prompt.line("start.decomposition.left_kept", Map.of("epic", OutputSafety.stripControlSequences(epic)));
         }

@@ -51,10 +51,11 @@ pm-operator epic add [--project <project_id>|.] [<source>]... [--title <title>] 
 pm-operator recipe run [<recipe_key>] [--project <project_id>|.] [<source>]... [--param <name>=<value>]... [--title <title>]
                                                           [op]  run a recipe of the project (18-starting)
 pm-operator lesson check <lesson_id> [--project <project_id>]
-                                                                a lesson's premise against the repository, before a plan starts from it (UC-STA-8, 18-starting)
+                                                                a lesson's premise against the repository, before a plan starts from it (UC-STA-8, 18-starting);
+                                                                without --project, the project of the working directory
 pm-operator lesson release --lesson <lesson_id> [--project <project_id>]
                                                           [op]  print a lesson about a shipped component as the issue the operator files; nothing is
-                                                                sent (PM-ARCH-2)
+                                                                sent (PM-ARCH-2); without --project, the project of the working directory
 pm-operator plan pause <plan_id> [--now|--after-task|--after-phase]
 pm-operator plan start <plan_id>
 pm-operator plan cancel|abandon <plan_id> [--reason <text>] [--close-pr|--keep-pr]
