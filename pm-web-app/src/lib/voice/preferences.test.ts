@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { ownNameOf, SPOKEN_LANGUAGES } from './languages';
 import {
   chooseVoiceLanguage,
   chooseVoiceMethod,
+  ownNameOf,
   readVoiceLanguage,
   readVoiceMethod,
+  SPOKEN_LANGUAGES,
   voiceLanguageStore,
   voiceMethodStore,
 } from './preferences';

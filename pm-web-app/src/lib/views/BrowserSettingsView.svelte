@@ -8,16 +8,17 @@
   import SelectField from '../components/SelectField.svelte';
   import { chooseSingleKeyShortcuts, singleKeyShortcutsStore } from '../shell/preferences';
   import { ensureMachineSpeech, runtimeStore } from '../stores/runtime';
-  import { ownNameOf, SPOKEN_LANGUAGES } from '../voice/languages';
   import { chosenMethod, knowsLanguage, usableMethods } from '../voice/methods';
   import {
     chooseVoiceLanguage,
     chooseVoiceMethod,
     LANGUAGE_DETECTED,
+    ownNameOf,
+    SPOKEN_LANGUAGES,
+    type VoiceChoice,
     VOICE_OFF,
     voiceLanguageStore,
     voiceMethodStore,
-    type VoiceChoice,
   } from '../voice/preferences';
 
   /**
