@@ -2459,7 +2459,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     if (Objects.equals(this.currentStateId.get(), nextStateId)) {
                         var target = speechRegistry.autoTarget(nextStateId, auto.next());
                         transitionTo(target);
-                        announceSpeechRecorded(nextStateId, target);
+                        announceSpeechWalk(nextStateId, target);
                     }
                 }
             }, auto.afterMs(), TimeUnit.MILLISECONDS);
@@ -2595,17 +2595,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Tells the clients that the speech role's methods are recorded and the roles step stands at its
-     * overview again: the walk ends in a state the runtime leaves on its own, so no answer of a step
-     * carries the overview, and a client that shows the working state reads the state again on this
-     * event.
+     * Tells the clients that a working state of the speech role's walk is over: the methods are recorded
+     * and the roles step stands at its overview again, or the check did not pass and it stands at the
+     * methods. The runtime leaves both states on its own, so no answer of a step carries the next one,
+     * and a client that shows the working state reads the state again on this event.
      *
      * @param left   the state the automatic move left
      * @param target the state it entered
      */
-    private void announceSpeechRecorded(String left, String target) {
+    private void announceSpeechWalk(String left, String target) {
         var aspect = MachineOnboardingState.aspectOf(left);
-        if (!SpeechRegistry.STATE_WRITE.equals(left) || aspect == null) {
+        var over = SpeechRegistry.STATE_WRITE.equals(left)
+                || SpeechRegistry.STATE_CHECK.equals(left) && SpeechRegistry.STATE_CHOOSE.equals(target);
+        if (!over || aspect == null) {
             return;
         }
         broadcastEvent(OnboardingStepCompletedEvent.EVENT_NAME,

@@ -35,6 +35,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.speech.SpeechMethod;
+import de.planmarshall.api.speech.SpeechProvider;
 import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TerminalSanitizer;
@@ -677,16 +678,16 @@ public final class StateDialogue {
 
     /**
      * Reads the methods of the speech role with the toggles of every list parameter, then what a
-     * chosen method needs: the model file of a local model, the provider of a speech provider.
+     * chosen method needs: the model file of a local model, the id, address, model and credential key
+     * of a speech provider. The provider's token is not asked: it is stored with the credentials.
      *
      * @param prompt the prompt of the state
      * @param frame  the state of the choice
      * @return the values the choice sends
      */
     private Map<String, Object> readSpeechChoice(ChoicePrompt prompt, Frame frame) {
-        var names = SpeechDialogue.offeredNames(locale, frame);
-        var allowed = SpeechDialogue.allowedNames(locale, frame).stream().filter(names::contains).toList();
-        var chosen = readToggle(prompt, stepText("onboard.roles.speech.choose_title"), names, allowed,
+        var chosen = readToggle(prompt, stepText("onboard.roles.speech.choose_title"),
+                            SpeechDialogue.methodNames(locale), SpeechDialogue.allowedNames(locale, frame),
                             new ParamType("text", true, null, false, 0, Integer.MAX_VALUE));
         var methods = SpeechDialogue.methodsOf(locale, chosen instanceof List<?> list ? list : List.of());
         var values = new LinkedHashMap<String, Object>();
@@ -695,20 +696,32 @@ public final class StateDialogue {
             values.put(SpeechDialogue.PARAM_MODEL_PATH, readModelFile(prompt, frame));
         }
         if (methods.contains(SpeechMethod.PROVIDER)) {
-            // A provider is offered only where the state names one, and is taken by its position:
-            // two providers may share a name, and each label names one of them.
-            var providers = SpeechDialogue.providers(frame);
-            var labels = SpeechDialogue.providerLabels(providers);
-            var position = labels.indexOf(askEnum(prompt, frame, SpeechDialogue.PARAM_PROVIDER_ID,
-                                stepText("onboard.roles.speech.provider_choose"), labels, false));
-            values.put(SpeechDialogue.PARAM_PROVIDER_ID, providers.get(position).id());
+            out.println("  " + stepText("onboard.roles.speech.credential_hint"));
+            for (var field : SpeechProvider.Field.values()) {
+                values.put(field.wireValue(), readProviderField(prompt, frame, field));
+            }
         }
         return values;
     }
 
     private String readModelFile(ChoicePrompt prompt, Frame frame) {
-        var recorded = frame.facts().get(SpeechDialogue.PARAM_MODEL_PATH) instanceof String path ? path.trim() : "";
-        var label = stepText("onboard.roles.speech.model_file");
+        return readRequired(prompt, stepText("onboard.roles.speech.model_file"), SpeechDialogue.namedModelFile(frame));
+    }
+
+    private String readProviderField(ChoicePrompt prompt, Frame frame, SpeechProvider.Field field) {
+        var recorded = frame.facts().get(field.wireValue()) instanceof String value ? value.trim() : "";
+        while (true) {
+            var value = readRequired(prompt, stepText(field.labelKey()), recorded);
+            if (field.accepts(value)) {
+                return value;
+            }
+            out.println("  " + SpeechDialogue.invalidProviderValue(locale, field));
+            out.flush();
+        }
+    }
+
+    /** Asks a text until there is one; an empty answer keeps the recorded value, which the label shows. */
+    private String readRequired(ChoicePrompt prompt, String label, String recorded) {
         while (true) {
             var line = prompt.readPromptedLine(recorded.isEmpty() ? label
                                 : label + " [" + TerminalSanitizer.sanitizeLine(recorded) + "]").trim();
@@ -1322,7 +1335,7 @@ public final class StateDialogue {
             return completedContent(frame);
         }
         if (SpeechDialogue.isChoice(frame)) {
-            return SpeechDialogue.choiceContent(locale);
+            return SpeechDialogue.choiceContent(locale, frame);
         }
         var lines = new ArrayList<String>();
         if (!hasTitle(frame) && frame.summary() != null && !frame.summary().isBlank()) {

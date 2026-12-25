@@ -17,6 +17,8 @@
   export let looksFor: string | undefined = undefined;
   export let inDir: string | undefined = undefined;
   export let runs: string | undefined = undefined;
+  /** Where what the consent allows sends data, for the kinds that send any. */
+  export let sends: string | undefined = undefined;
   export let never: string | undefined = undefined;
   export let tokens: string | undefined = undefined;
   export let canRemember = true;
@@ -61,6 +63,12 @@
       <div class="consent-box__row">
         <dt class="consent-box__label">{$t('common.consent.field.runs')}</dt>
         <dd class="consent-box__value mono">{runs}</dd>
+      </div>
+    {/if}
+    {#if sends}
+      <div class="consent-box__row">
+        <dt class="consent-box__label">{$t('common.consent.field.sends')}</dt>
+        <dd class="consent-box__value">{sends}</dd>
       </div>
     {/if}
     {#if never}

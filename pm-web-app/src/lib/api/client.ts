@@ -1754,7 +1754,7 @@ export interface LocalSpeechModel {
 /**
  * One method of the speech role (PM-WF-24): whether the operator allowed it, whether it is
  * available now, and the reason where it is not (`consent_missing`, `model_not_found`,
- * `model_check_failed`, `credential_missing`).
+ * `model_check_failed`, `local_transcription_unavailable`, `credential_missing`).
  */
 export interface SpeechMethodState {
   method: string;

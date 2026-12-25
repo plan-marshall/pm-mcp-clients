@@ -4341,19 +4341,16 @@
                   "name": "whisper.cpp broken",
                   "english_only": false,
                   "sample": "fails"
-                }
-              ],
-              "providers": [
-                {
-                  "id": "openai",
-                  "name": "OpenAI",
-                  "token": true
                 },
                 {
-                  "id": "groq",
-                  "name": "Groq",
-                  "token": false
+                  "path": "~/models/ggml-cancelled.bin",
+                  "name": "whisper.cpp medium",
+                  "english_only": false,
+                  "sample": "cancelled"
                 }
+              ],
+              "tokens": [
+                "openai"
               ],
               "projects": {
                 "docs": [
@@ -4379,7 +4376,10 @@
             "params": {
               "methods": "list<text>",
               "model_path": "text",
-              "provider_id": "text"
+              "provider_id": "text",
+              "base_url": "text",
+              "model_id": "text",
+              "credential_key": "text"
             }
           },
           {
@@ -4416,7 +4416,6 @@
         "facts": {
           "summary": "Allow this method for dictation?",
           "kind": "transcribe_browser",
-          "method": "browser",
           "position": 1,
           "count": 1
         },

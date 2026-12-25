@@ -16,8 +16,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -38,8 +40,10 @@ import de.planmarshall.api.onboarding.ConsentAnswer;
 import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.speech.LocalSpeechModel;
+import de.planmarshall.api.speech.SpeechCheckOutcome;
 import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechMethodState;
+import de.planmarshall.api.speech.SpeechProvider;
 import de.planmarshall.api.speech.SpeechRole;
 import de.planmarshall.api.speech.SpeechUnavailableReason;
 import de.planmarshall.api.speech.TranscriptionFailure;
@@ -54,11 +58,14 @@ import de.planmarshall.mock.http.MockHttpResponse;
  * {@code roles.speech-check}, {@code roles.speech-write}), and the transcription route.
  * <p>
  * The scenario's fixture ({@code facts.runtime.speech} of the state {@code roles.speech}) names what
- * the machine holds: the model files with what their check finds, the speech providers with whether
- * their token is stored, the methods allowed from the start, a project's narrowing, and the answer
- * of a transcription. What the check of a local model finds is decided by the model file the
- * operator names, so one scenario offers a model found, one that knows English only, one that fails
- * the sample, and none.
+ * the machine holds: the model files with how their check ends, the credential keys whose token is
+ * stored ({@code tokens}), the methods allowed from the start with their model file and provider, a
+ * project's narrowing, and the answer of a transcription. How the check of a local model ends is
+ * decided by the model file the operator names, so one scenario offers a model found, one that knows
+ * English only, one that fails the sample, one whose check is cancelled, and none.
+ * <p>
+ * The exits of the check are those of the state catalogue: only a model found goes on to the record;
+ * every other end returns to the methods with its reason, and nothing of the walk is recorded.
  * <p>
  * A recording is never kept: the route reads it, checks its form, and answers; no field of this
  * class holds it and nothing of it is logged.
@@ -91,12 +98,10 @@ final class SpeechRegistry {
     private static final String KEY_METHODS = "methods";
     private static final String KEY_METHOD = "method";
     private static final String KEY_MODEL_PATH = "model_path";
-    private static final String KEY_PROVIDER_ID = "provider_id";
-    private static final String KEY_PROVIDERS = "providers";
+    private static final String KEY_SPEECH_LOCAL = "speech_local";
     private static final String KEY_NAME = "name";
     private static final String KEY_TEXT = "text";
     private static final String KEY_REASON = "reason";
-    private static final String KEY_OUTCOME = "outcome";
     private static final String KEY_ENGLISH_ONLY = "english_only";
     private static final String KEY_SUMMARY = "summary";
     private static final String KEY_ERROR = "error";
@@ -132,34 +137,6 @@ final class SpeechRegistry {
         void remember(ConsentKind kind, @Nullable String provider, String channel);
     }
 
-    /** What the check of a local model found. */
-    enum CheckOutcome {
-
-        /** No check ran. */
-        NOT_SCANNED("not_scanned", null),
-
-        /** The model was found and understood the sample. */
-        FOUND("found", null),
-
-        /** No local speech model was found. */
-        NOT_FOUND("not_found", SpeechUnavailableReason.MODEL_NOT_FOUND),
-
-        /** The model was found and did not understand the sample. */
-        SAMPLE_FAILED("sample_failed", SpeechUnavailableReason.MODEL_CHECK_FAILED);
-
-        private final String wireValue;
-        private final @Nullable SpeechUnavailableReason reason;
-
-        CheckOutcome(String wireValue, @Nullable SpeechUnavailableReason reason) {
-            this.wireValue = wireValue;
-            this.reason = reason;
-        }
-
-        String wireValue() {
-            return wireValue;
-        }
-    }
-
     /** The answer a transcription plays. */
     private enum Outcome {
         TEXT, EMPTY, FAILED;
@@ -174,12 +151,27 @@ final class SpeechRegistry {
         }
     }
 
-    /** A model file of the fixture with what its check finds. */
-    private record ModelFile(String path, String name, boolean englishOnly, boolean samplePasses) {
+    /** A model file of the fixture with how its check ends. */
+    private record ModelFile(String path, String name, boolean englishOnly, SpeechCheckOutcome outcome) {
     }
 
-    /** A speech provider of the fixture. */
-    private record Provider(String id, String name, boolean token) {
+    /** A checked local model: what the check found and how it ended. */
+    private record CheckedModel(String path, @Nullable String name, boolean englishOnly, SpeechCheckOutcome outcome) {
+
+        boolean found() {
+            return outcome == SpeechCheckOutcome.FOUND;
+        }
+
+        Map<String, Object> toFacts() {
+            var facts = new LinkedHashMap<String, Object>();
+            facts.put(SpeechCheckOutcome.KEY_OUTCOME, outcome.wireValue());
+            facts.put(KEY_MODEL_PATH, path);
+            if (name != null) {
+                facts.put("model", name);
+            }
+            facts.put(KEY_ENGLISH_ONLY, englishOnly);
+            return facts;
+        }
     }
 
     /** The answer of one transcription. */
@@ -202,18 +194,19 @@ final class SpeechRegistry {
     private final MockTiming timing;
 
     private final Map<String, ModelFile> modelFiles = new LinkedHashMap<>();
-    private final List<Provider> providers = new ArrayList<>();
+    private final Set<String> tokens = new HashSet<>();
     private final Map<String, Set<SpeechMethod>> projectNarrowing = new LinkedHashMap<>();
     private final Deque<Script> injected = new ArrayDeque<>();
     private Script scripted = new Script(Outcome.TEXT, DEFAULT_TEXT, DEFAULT_FAILURE_REASON);
     private long delayMs = DEFAULT_DELAY_MS;
 
     private final Set<SpeechMethod> allowed = EnumSet.noneOf(SpeechMethod.class);
-    private @Nullable String modelPath;
-    private @Nullable String modelName;
-    private boolean englishOnly;
-    private CheckOutcome check = CheckOutcome.NOT_SCANNED;
-    private @Nullable String providerId;
+    private @Nullable CheckedModel model;
+    private @Nullable SpeechProvider provider;
+    /** Why the recorded local model cannot be used now, as the control route set it, or {@code null}. */
+    private @Nullable SpeechUnavailableReason localUnavailable;
+    /** The address each remembered consent of a provider was given for, by the provider's id. */
+    private final Map<String, String> consentedAddresses = new HashMap<>();
 
     private @Nullable String origin;
     private final Deque<SpeechMethod> pending = new ArrayDeque<>();
@@ -222,7 +215,9 @@ final class SpeechRegistry {
     private final Set<SpeechMethod> grantedOnce = EnumSet.noneOf(SpeechMethod.class);
     private int asked;
     private @Nullable String walkModelPath;
-    private @Nullable String walkProviderId;
+    private @Nullable SpeechProvider walkProvider;
+    /** The last check of the open walk, until the walk goes on. */
+    private @Nullable CheckedModel walkCheck;
 
     /**
      * @param ledger the engine's remembered consents
@@ -241,23 +236,22 @@ final class SpeechRegistry {
      */
     synchronized void init(@Nullable Map<String, Object> fixture) {
         modelFiles.clear();
-        providers.clear();
+        tokens.clear();
+        consentedAddresses.clear();
         projectNarrowing.clear();
         injected.clear();
         allowed.clear();
         scripted = new Script(Outcome.TEXT, DEFAULT_TEXT, DEFAULT_FAILURE_REASON);
         delayMs = DEFAULT_DELAY_MS;
-        modelPath = null;
-        modelName = null;
-        englishOnly = false;
-        check = CheckOutcome.NOT_SCANNED;
-        providerId = null;
+        model = null;
+        provider = null;
+        localUnavailable = null;
         resetWalk(null);
         if (fixture == null) {
             return;
         }
         seedModels(JsonTree.asArray(fixture.get("models")));
-        seedProviders(JsonTree.asArray(fixture.get(KEY_PROVIDERS)));
+        seedTokens(JsonTree.asArray(fixture.get("tokens")));
         seedNarrowing(JsonTree.asObject(fixture.get("projects")));
         var transcription = JsonTree.asObject(fixture.get(KEY_TRANSCRIPTION));
         if (transcription != null) {
@@ -273,33 +267,35 @@ final class SpeechRegistry {
             return;
         }
         for (var item : models) {
-            var model = JsonTree.asObject(item);
-            if (model == null) {
+            var declared = JsonTree.asObject(item);
+            if (declared == null) {
                 continue;
             }
-            var path = JsonTree.string(model, "path");
+            var path = JsonTree.string(declared, "path");
             if (path != null) {
                 modelFiles.put(path, new ModelFile(path,
-                        orElse(JsonTree.string(model, KEY_NAME), path),
-                        Boolean.TRUE.equals(JsonTree.bool(model, KEY_ENGLISH_ONLY)),
-                        !"fails".equals(JsonTree.string(model, "sample"))));
+                        orElse(JsonTree.string(declared, KEY_NAME), path),
+                        Boolean.TRUE.equals(JsonTree.bool(declared, KEY_ENGLISH_ONLY)),
+                        outcomeOf(JsonTree.string(declared, "sample"))));
             }
         }
     }
 
-    private void seedProviders(@Nullable List<@Nullable Object> list) {
-        if (list == null) {
+    private static SpeechCheckOutcome outcomeOf(@Nullable String sample) {
+        return switch (sample) {
+            case "fails" -> SpeechCheckOutcome.CHECK_FAILED;
+            case "cancelled" -> SpeechCheckOutcome.CANCELLED;
+            case null, default -> SpeechCheckOutcome.FOUND;
+        };
+    }
+
+    private void seedTokens(@Nullable List<@Nullable Object> keys) {
+        if (keys == null) {
             return;
         }
-        for (var item : list) {
-            var provider = JsonTree.asObject(item);
-            if (provider == null) {
-                continue;
-            }
-            var id = JsonTree.string(provider, KEY_ID);
-            if (id != null) {
-                providers.add(new Provider(id, orElse(JsonTree.string(provider, KEY_NAME), id),
-                        Boolean.TRUE.equals(JsonTree.bool(provider, "token"))));
+        for (var key : keys) {
+            if (key instanceof String text) {
+                tokens.add(text);
             }
         }
     }
@@ -313,10 +309,14 @@ final class SpeechRegistry {
 
     private void seedAllowed(Map<String, Object> fixture) {
         allowed.addAll(methodsOf(JsonTree.asArray(fixture.get("allowed"))));
-        providerId = JsonTree.string(fixture, KEY_PROVIDER_ID);
+        var named = SpeechProvider.fromMap(fixture);
+        if (named != null) {
+            provider = named;
+            consentedAddresses.put(named.providerId(), named.baseUrl());
+        }
         var path = JsonTree.string(fixture, KEY_MODEL_PATH);
         if (path != null) {
-            runCheck(path);
+            model = check(path);
         }
     }
 
@@ -334,7 +334,7 @@ final class SpeechRegistry {
     }
 
     private static Script scriptOf(Map<String, Object> source, Script fallback) {
-        var outcome = Outcome.fromWire(JsonTree.string(source, KEY_OUTCOME));
+        var outcome = Outcome.fromWire(JsonTree.string(source, SpeechCheckOutcome.KEY_OUTCOME));
         return new Script(outcome != null ? outcome : fallback.outcome(),
                 orElse(JsonTree.string(source, KEY_TEXT), fallback.text()),
                 orElse(JsonTree.string(source, KEY_REASON), fallback.reason()));
@@ -351,7 +351,8 @@ final class SpeechRegistry {
         grantedOnce.clear();
         asked = 0;
         walkModelPath = null;
-        walkProviderId = null;
+        walkProvider = null;
+        walkCheck = null;
     }
 
     // ---- the machine's answer ------------------------------------------------------------------
@@ -385,30 +386,44 @@ final class SpeechRegistry {
         if (!allowed.contains(SpeechMethod.LOCAL)) {
             return SpeechMethodState.off(SpeechMethod.LOCAL);
         }
+        var recorded = model;
+        if (recorded == null) {
+            return new SpeechMethodState(SpeechMethod.LOCAL, true, false, null,
+                    new LocalSpeechModel(null, null, false), null);
+        }
         // A checked model stays in use when the consent to look for it is withdrawn.
-        return new SpeechMethodState(SpeechMethod.LOCAL, true, check == CheckOutcome.FOUND, check.reason,
-                new LocalSpeechModel(modelName, modelPath, englishOnly), null);
+        var reason = localUnavailable != null ? localUnavailable : reasonOf(recorded.outcome());
+        return new SpeechMethodState(SpeechMethod.LOCAL, true, reason == null, reason,
+                new LocalSpeechModel(recorded.name(), recorded.path(), recorded.englishOnly()), null);
+    }
+
+    private static @Nullable SpeechUnavailableReason reasonOf(SpeechCheckOutcome outcome) {
+        return switch (outcome) {
+            case FOUND -> null;
+            case NOT_FOUND -> SpeechUnavailableReason.MODEL_NOT_FOUND;
+            case CHECK_FAILED, CANCELLED -> SpeechUnavailableReason.MODEL_CHECK_FAILED;
+        };
     }
 
     private SpeechMethodState providerState() {
         if (!allowed.contains(SpeechMethod.PROVIDER)) {
             return SpeechMethodState.off(SpeechMethod.PROVIDER);
         }
+        var recorded = provider;
         SpeechUnavailableReason reason = null;
-        if (!ledger.remembered(ConsentKind.TRANSCRIBE_PROVIDER, providerId)) {
+        if (recorded == null || !consented(recorded)) {
             reason = SpeechUnavailableReason.CONSENT_MISSING;
-        } else if (!hasToken(providerId)) {
+        } else if (!tokens.contains(recorded.credentialKey())) {
             reason = SpeechUnavailableReason.CREDENTIAL_MISSING;
         }
-        return new SpeechMethodState(SpeechMethod.PROVIDER, true, reason == null, reason, null, providerId);
+        return new SpeechMethodState(SpeechMethod.PROVIDER, true, reason == null, reason, null,
+                recorded != null ? recorded.providerId() : null);
     }
 
-    private boolean hasToken(@Nullable String id) {
-        return providers.stream().anyMatch(provider -> provider.id().equals(id) && provider.token());
-    }
-
-    private @Nullable Provider provider(@Nullable String id) {
-        return providers.stream().filter(provider -> provider.id().equals(id)).findFirst().orElse(null);
+    /** A consent holds for the provider and the address it was given for: another address asks again. */
+    private boolean consented(SpeechProvider named) {
+        return ledger.remembered(ConsentKind.TRANSCRIBE_PROVIDER, named.providerId())
+                && named.baseUrl().equals(consentedAddresses.get(named.providerId()));
     }
 
     // ---- the walk of the roles step ------------------------------------------------------------
@@ -424,9 +439,10 @@ final class SpeechRegistry {
 
     /**
      * Completes a state's representation with what the role holds now: the role itself on the
-     * overview that opens the walk, the methods and providers on {@code roles.speech}, the consent
-     * asked on {@code roles.speech-consent} with the answers its kind offers, the outcome of the
-     * check, and the recorded methods.
+     * overview that opens the walk, the methods with the recorded model file and provider on
+     * {@code roles.speech} and the check that returned there, the consent asked on
+     * {@code roles.speech-consent} with the answers its kind offers, the outcome of the check, and the
+     * recorded methods.
      *
      * @param stateId        the state
      * @param representation the scenario's representation of the state
@@ -453,7 +469,9 @@ final class SpeechRegistry {
             consentFacts(facts);
             served.put(KEY_LINKS, offeredLinks(representation, currentConsent().consentKind()));
         } else if (STATE_CHECK.equals(stateId)) {
-            facts.put("check", checkFacts());
+            if (walkCheck != null) {
+                facts.put(SpeechCheckOutcome.FACT, walkCheck.toFacts());
+            }
         } else {
             facts.put(SpeechRole.MEMBER, role().toMap());
         }
@@ -477,20 +495,14 @@ final class SpeechRegistry {
 
     private void chooseFacts(Map<String, Object> facts) {
         facts.put(KEY_METHODS, role().toMap().get(KEY_METHODS));
-        var listed = new ArrayList<Map<String, Object>>();
-        for (var provider : providers) {
-            var entry = new LinkedHashMap<String, Object>();
-            entry.put(KEY_ID, provider.id());
-            entry.put(KEY_NAME, provider.name());
-            entry.put("token", provider.token());
-            listed.add(entry);
+        if (model != null) {
+            facts.put(KEY_MODEL_PATH, model.path());
         }
-        facts.put(KEY_PROVIDERS, listed);
-        if (modelPath != null) {
-            facts.put(KEY_MODEL_PATH, modelPath);
+        if (provider != null) {
+            facts.putAll(provider.toMap());
         }
-        if (providerId != null) {
-            facts.put(KEY_PROVIDER_ID, providerId);
+        if (walkCheck != null) {
+            facts.put(SpeechCheckOutcome.FACT, walkCheck.toFacts());
         }
     }
 
@@ -504,13 +516,12 @@ final class SpeechRegistry {
         var method = currentConsent();
         facts.keySet().removeIf(key -> !KEY_SUMMARY.equals(key));
         facts.put(KEY_KIND, method.consentKind().wireValue());
-        facts.put(KEY_METHOD, method.wireValue());
         facts.put("position", asked + 1);
         facts.put("count", asked + Math.max(pending.size(), 1));
         if (method == SpeechMethod.PROVIDER) {
-            var provider = provider(walkProviderId);
-            if (provider != null) {
-                facts.put("provider", provider.name());
+            if (walkProvider != null) {
+                facts.put(SpeechProvider.Field.PROVIDER_ID.wireValue(), walkProvider.providerId());
+                facts.put(SpeechProvider.Field.BASE_URL.wireValue(), walkProvider.baseUrl());
             }
         } else if (method == SpeechMethod.LOCAL) {
             facts.put("looks_for", "the program whisper-cli of a local speech model");
@@ -534,16 +545,6 @@ final class SpeechRegistry {
             }
         }
         return offered;
-    }
-
-    private Map<String, Object> checkFacts() {
-        var facts = new LinkedHashMap<String, Object>();
-        facts.put(KEY_OUTCOME, check.wireValue());
-        if (modelName != null) {
-            facts.put("model", modelName);
-        }
-        facts.put(KEY_ENGLISH_ONLY, englishOnly);
-        return facts;
     }
 
     /**
@@ -599,28 +600,36 @@ final class SpeechRegistry {
     }
 
     private Step choose(Map<String, Object> body) {
-        var named = JsonTree.asArray(body.get(KEY_METHODS));
-        if (named == null && body.containsKey(KEY_METHODS)) {
+        var list = JsonTree.asArray(body.get(KEY_METHODS));
+        if (list == null && body.containsKey(KEY_METHODS)) {
             return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "methods is a list of the methods to allow");
         }
-        var chosen = methodsOf(named);
-        if (named != null && new HashSet<>(named).size() != chosen.size()) {
+        var chosen = methodsOf(list);
+        if (list != null && new HashSet<>(list).size() != chosen.size()) {
             return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "methods names a method the role does not have");
         }
-        var path = named(JsonTree.string(body, KEY_MODEL_PATH), modelPath);
+        var path = named(JsonTree.string(body, KEY_MODEL_PATH), model != null ? model.path() : null);
         if (chosen.contains(SpeechMethod.LOCAL) && path == null) {
             return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "a local model needs its model file");
         }
-        var providerChoice = named(JsonTree.string(body, KEY_PROVIDER_ID), providerId);
-        if (chosen.contains(SpeechMethod.PROVIDER) && provider(providerChoice) == null) {
-            return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "a speech provider must be one the machine knows");
+        var named = namesProvider(body) ? SpeechProvider.fromMap(body) : provider;
+        if (chosen.contains(SpeechMethod.PROVIDER) && named == null) {
+            return Step.refused(ApiErrorCode.INVALID_ARGUMENTS,
+                    "a speech provider needs its id, its https address, its model and its credential key");
         }
         var from = origin;
         resetWalk(from);
         walkModelPath = path;
-        walkProviderId = providerChoice;
-        askOrGrant(chosen, providerChoice);
-        return pending.isEmpty() ? recordWalk() : Step.to(STATE_CONSENT);
+        walkProvider = named;
+        askOrGrant(chosen);
+        return pending.isEmpty() ? checkOrRecord() : Step.to(STATE_CONSENT);
+    }
+
+    /** Whether the step names a provider: a step that names none keeps the recorded one. */
+    private static boolean namesProvider(Map<String, Object> body) {
+        return Arrays.stream(SpeechProvider.Field.values())
+                .map(field -> JsonTree.string(body, field.wireValue()))
+                .anyMatch(value -> value != null && !value.isBlank());
     }
 
     /**
@@ -637,10 +646,12 @@ final class SpeechRegistry {
     }
 
     /** Sorts the chosen methods: a remembered consent passes its state without a question. */
-    private void askOrGrant(Set<SpeechMethod> chosen, @Nullable String providerChoice) {
+    private void askOrGrant(Set<SpeechMethod> chosen) {
         for (var method : chosen) {
-            var provider = method == SpeechMethod.PROVIDER ? providerChoice : null;
-            if (ledger.remembered(method.consentKind(), provider)) {
+            var remembered = method == SpeechMethod.PROVIDER
+                    ? walkProvider != null && consented(walkProvider)
+                    : ledger.remembered(method.consentKind(), null);
+            if (remembered) {
                 granted.add(method);
             } else {
                 pending.addLast(method);
@@ -674,64 +685,83 @@ final class SpeechRegistry {
             granted.add(method);
         }
         if (answer == ConsentAnswer.YES_REMEMBER) {
-            ledger.remember(kind, method == SpeechMethod.PROVIDER ? walkProviderId : null, channel);
+            var named = method == SpeechMethod.PROVIDER ? walkProvider : null;
+            ledger.remember(kind, named != null ? named.providerId() : null, channel);
+            if (named != null) {
+                consentedAddresses.put(named.providerId(), named.baseUrl());
+            }
         } else if (answer == ConsentAnswer.YES) {
             grantedOnce.add(method);
         }
-        return pending.isEmpty() ? recordWalk() : Step.to(STATE_CONSENT);
-    }
-
-    /** Records the methods whose consent was given, and checks the local model where it is one. */
-    private Step recordWalk() {
-        // The consent to look for a model may be withdrawn while the walk waits for another answer: no
-        // new model is looked for then, and a model checked already stays as it is.
-        var mayScan = grantedOnce.contains(SpeechMethod.LOCAL)
-                || ledger.remembered(ConsentKind.SCAN_SPEECH_MODEL, null);
-        var keepsModel = allowed.contains(SpeechMethod.LOCAL) && check == CheckOutcome.FOUND
-                && Objects.equals(walkModelPath, modelPath);
-        if (!mayScan && !keepsModel) {
-            granted.remove(SpeechMethod.LOCAL);
-        }
-        allowed.clear();
-        allowed.addAll(granted);
-        if (granted.contains(SpeechMethod.PROVIDER)) {
-            providerId = walkProviderId;
-        }
-        if (!granted.contains(SpeechMethod.LOCAL) || !mayScan) {
-            return Step.to(STATE_WRITE);
-        }
-        runCheck(Objects.requireNonNull(walkModelPath));
-        return Step.to(STATE_CHECK);
-    }
-
-    private void runCheck(String path) {
-        modelPath = path;
-        var file = modelFiles.get(path);
-        if (file == null) {
-            modelName = null;
-            englishOnly = false;
-            check = CheckOutcome.NOT_FOUND;
-            return;
-        }
-        modelName = file.name();
-        englishOnly = file.englishOnly();
-        check = file.samplePasses() ? CheckOutcome.FOUND : CheckOutcome.SAMPLE_FAILED;
+        return pending.isEmpty() ? checkOrRecord() : Step.to(STATE_CONSENT);
     }
 
     /**
+     * Checks the local model where its consent was given and it is not checked yet, and otherwise
+     * records the methods whose consent was given.
+     */
+    private Step checkOrRecord() {
+        var keepsModel = allowed.contains(SpeechMethod.LOCAL) && model != null && model.found()
+                && model.path().equals(walkModelPath);
+        if (granted.contains(SpeechMethod.LOCAL) && !keepsModel) {
+            // The consent to look for a model may be withdrawn while the walk waits for another answer: no
+            // new model is looked for then, and a model checked already stays as it is.
+            if (grantedOnce.contains(SpeechMethod.LOCAL) || ledger.remembered(ConsentKind.SCAN_SPEECH_MODEL, null)) {
+                walkCheck = check(Objects.requireNonNull(walkModelPath));
+                return Step.to(STATE_CHECK);
+            }
+            granted.remove(SpeechMethod.LOCAL);
+        }
+        recordWalk();
+        return Step.to(STATE_WRITE);
+    }
+
+    /** Records the methods whose consent was given, with the model just checked and the provider named. */
+    private void recordWalk() {
+        allowed.clear();
+        allowed.addAll(granted);
+        if (granted.contains(SpeechMethod.PROVIDER)) {
+            provider = walkProvider;
+        }
+        if (granted.contains(SpeechMethod.LOCAL) && walkCheck != null) {
+            model = walkCheck;
+            localUnavailable = null;
+        }
+        walkCheck = null;
+    }
+
+    private CheckedModel check(String path) {
+        var file = modelFiles.get(path);
+        return file != null
+                ? new CheckedModel(path, file.name(), file.englishOnly(), file.outcome())
+                : new CheckedModel(path, null, false, SpeechCheckOutcome.NOT_FOUND);
+    }
+
+    /**
+     * Ends a working state of the walk: a check that found the model records the methods, and one that
+     * did not returns to the methods; a record returns to the overview the walk came from.
+     *
      * @param stateId      the state an automatic move leaves
      * @param scenarioNext the state the scenario names
-     * @return the state to enter: the overview the walk came from once the methods are recorded
+     * @return the state to enter
      */
     synchronized String autoTarget(String stateId, String scenarioNext) {
+        if (STATE_CHECK.equals(stateId) && walkCheck != null) {
+            if (!walkCheck.found()) {
+                return STATE_CHOOSE;
+            }
+            recordWalk();
+            return scenarioNext;
+        }
         return STATE_WRITE.equals(stateId) ? cameFrom(scenarioNext) : scenarioNext;
     }
 
     // ---- the transcription ---------------------------------------------------------------------
 
     /**
-     * Serves {@code POST /mock/inject} with a {@code transcription} member: arms the answer of the
-     * next transcription, played once.
+     * Serves {@code POST /mock/inject} with a {@code transcription} member, which arms the answer of the
+     * next transcription, played once, or with a {@code speech_local} member, which makes the recorded
+     * local model unavailable for the reason it names until a model is checked again.
      *
      * @param request  the request
      * @param response the response
@@ -747,6 +777,10 @@ final class SpeechRegistry {
             body = JsonTree.asObject(JsonTree.parse(request.body()));
         } catch (IOException _) {
             return false;
+        }
+        if (body != null && body.containsKey(KEY_SPEECH_LOCAL)) {
+            injectLocalReason(JsonTree.string(body, KEY_SPEECH_LOCAL), response);
+            return true;
         }
         if (body == null || !body.containsKey(KEY_TRANSCRIPTION)) {
             return false;
@@ -766,6 +800,19 @@ final class SpeechRegistry {
         }
         response.json(200, Map.of("armed", outcome.name().toLowerCase(Locale.ROOT), "pending", waiting));
         return true;
+    }
+
+    private void injectLocalReason(@Nullable String value, MockHttpResponse response) throws IOException {
+        var reason = SpeechUnavailableReason.fromWire(value);
+        if (reason == null) {
+            response.json(ApiErrorCode.INVALID_ARGUMENTS.status(), Map.of(KEY_ERROR,
+                    ApiErrorCode.INVALID_ARGUMENTS.wire(), KEY_MESSAGE, "speech_local is a reason of the role"));
+            return;
+        }
+        synchronized (this) {
+            localUnavailable = reason;
+        }
+        response.json(200, Map.of(KEY_SPEECH_LOCAL, reason.wireValue()));
     }
 
     /**
@@ -869,9 +916,9 @@ final class SpeechRegistry {
         if (!state.available()) {
             var reason = state.reason();
             return "The method " + method.wireValue() + " is not available: "
-                    + (reason != null ? reason.wireValue() : CheckOutcome.NOT_SCANNED.wireValue);
+                    + (reason != null ? reason.wireValue() : "no model is checked");
         }
-        if (method == SpeechMethod.LOCAL && englishOnly && !LANGUAGE_ENGLISH.equals(language)) {
+        if (method == SpeechMethod.LOCAL && model != null && model.englishOnly() && !LANGUAGE_ENGLISH.equals(language)) {
             return "The local model knows English only";
         }
         return null;
