@@ -1,6 +1,9 @@
 = Design: Web App, Process Designer
 :toc: left
-:toclevels: 2
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
 :nofooter:
 
 link:../README.adoc[Design] » link:README.adoc[Web App] » Process Designer

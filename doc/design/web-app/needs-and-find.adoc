@@ -1,6 +1,9 @@
 = Design: What Waits and Find in the Web App
 :toc: left
-:toclevels: 2
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
 :nofooter:
 
 link:README.adoc[Web App] » What Waits and Find
