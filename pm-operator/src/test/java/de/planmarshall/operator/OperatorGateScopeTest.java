@@ -25,6 +25,8 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -150,7 +152,7 @@ class OperatorGateScopeTest {
                             new String[]{"answer", "Q-007"},
                             new String[]{"plan", "add", "--project", "pm-mcp-clients", "--description", description},
                             new String[]{"plan", "chat", "fix-relay"},
-                            new String[]{"plan", "pause", "fix-relay"},
+                            new String[]{"plan", "pause", "fix-relay", "--now"},
                             new String[]{"plan", "start", "fix-relay"},
                             new String[]{"plan", "cancel", "fix-relay", "--reason", reason},
                             new String[]{"plan", "abandon", "fix-relay", "--reason", reason},
@@ -190,8 +192,8 @@ class OperatorGateScopeTest {
                             new String[]{"credentials", "rotate", "github"},
                             new String[]{"credentials", "remove", "github"},
                             new String[]{"credentials", "set", "github", "--kind", "fine-grained"},
-                            new String[]{"config", "set", "language.ui", "de"},
-                            new String[]{"config", "unset", "language.ui"},
+                            new String[]{"config", "set", "custom.flag", "on"},
+                            new String[]{"config", "unset", "custom.flag"},
                             new String[]{"config", "language", "--interface", "de"},
                             new String[]{"config", "consents"},
                             new String[]{"config", "documents", "--mode", "copy"},
@@ -322,7 +324,13 @@ class OperatorGateScopeTest {
     @ParameterizedTest
     @MethodSource("actVerbs")
     @DisplayName("the same verb with a terminal and without a marker sends its request (matched control)")
-    void actVerbSendsWhereTheGatePermits(String[] args) {
+    void actVerbSendsWhereTheGatePermits(String[] args) throws IOException {
+        // enrol-harness asks the harness on the PATH for its version before it sends anything.
+        var harness = harnessDirectory(fixture).resolve("claude");
+        Files.createDirectories(harness.getParent());
+        Files.writeString(harness, "#!/bin/sh\necho 2.0.0\n");
+        Files.setPosixFilePermissions(harness, PosixFilePermissions.fromString("rwx------"));
+
         var result = runWith("UNMARKED", true, args);
 
         assertNotEquals(OperatorGate.EXIT_OPERATOR_CHECKS, result.code(), result.err());
@@ -560,7 +568,12 @@ class OperatorGateScopeTest {
         var environment = new HashMap<>(machine.environment());
         environment.put(marker, "1");
         environment.put("LANG", "en_US.UTF-8");
+        environment.put("PATH", harnessDirectory(machine).toString());
         return environment;
+    }
+
+    private static Path harnessDirectory(RuntimeFixture machine) {
+        return machine.base().getParent().resolve("bin");
     }
 
     private Result run(boolean interactive, String... args) {
