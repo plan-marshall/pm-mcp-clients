@@ -8,7 +8,9 @@
     "WS-03-ui-polish",
     "WS-04-terminal-quality",
     "WS-05-non-ui-code-follow-ups",
-    "WS-06-landing-leftovers"
+    "WS-06-landing-leftovers",
+    "WS-07-voice-input",
+    "WS-08-second-review"
   ],
   "metadata": {
     "parallelization_scope": "4",
