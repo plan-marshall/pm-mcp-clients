@@ -53,6 +53,7 @@ import de.planmarshall.api.testsupport.CliProcess;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.api.testsupport.StagedDaemon;
 import de.planmarshall.api.testsupport.VerificationResults;
+import de.planmarshall.operator.transcript.PtySession;
 import de.planmarshall.operator.tui.Glyphs;
 
 import org.junit.jupiter.api.AfterEach;
@@ -159,18 +160,40 @@ class PmOperatorProcessIT {
      * state and break the single writer (PM-ARCH-7).
      */
     @ParameterizedTest
-    @ValueSource(strings = {"status", "system", "drain", "client status", "runtime stop", "runtime stop --withdraw"})
+    @ValueSource(strings = {"status", "system", "drain", "client status"})
     @DisplayName("without a runtime a runtime-free verb leaves the machine's tree as it was")
     void runtimeFreeVerbLeavesTheTree(String verb) throws Exception {
-        var runtimeRecord = fixture.paths().runtimeRecord();
-        Files.createDirectories(runtimeRecord.getParent());
-        Files.writeString(runtimeRecord, "{\"pid\":" + (Integer.MAX_VALUE - 1) + "}");
+        recordDeadRuntime();
         var before = tree();
 
         try (var process = operator(environment(), verb.split(" "))) {
             assertEquals(0, process.awaitExit(WAIT), "stderr: " + process.stderr());
             assertEquals(before, tree(), "stderr: " + process.stderr());
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"runtime stop", "runtime stop --withdraw"})
+    @DisplayName("without a runtime an act that needs none leaves the machine's tree as it was, on a terminal")
+    void runtimeStopLeavesTheTree(String verb) throws Exception {
+        recordDeadRuntime();
+        var before = tree();
+        var environment = environment();
+        environment.put("TERM", "xterm-256color");
+
+        try (var session = PtySession.start(binary.with(verb.split(" ")), environment, fixture.base().getParent(),
+                            80, 24)) {
+            assertTrue(session.awaitExit(WAIT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertEquals(before, tree(), session.rawOutput());
+        }
+    }
+
+    /** Leaves the record of a runtime that is gone, so that the machine root exists. */
+    private void recordDeadRuntime() throws IOException {
+        var runtimeRecord = fixture.paths().runtimeRecord();
+        Files.createDirectories(runtimeRecord.getParent());
+        Files.writeString(runtimeRecord, "{\"pid\":" + (Integer.MAX_VALUE - 1) + "}");
     }
 
     @Test
