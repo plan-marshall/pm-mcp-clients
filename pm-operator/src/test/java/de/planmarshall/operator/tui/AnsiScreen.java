@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
  * screen is active, how often it was entered and left, and whether the cursor is visible.
  *
  * <p>The parser understands the subset of ANSI that {@code Display}, an {@code xterm} terminal,
- * and the console hand-off use: cursor addressing and movement, erase in line and display, SGR
+ * and the console hand-off use: cursor addressing and movement, erase in line and display, the
+ * insertion and deletion of lines and cells, with which JLine moves what a frame keeps, SGR
  * (inverse, bold, dim, foreground and background colour indices), the private modes 1049/47/1047 (alternate
  * screen) and 25 (cursor), OSC, and the string introducers. Everything else is skipped.
  *
@@ -285,23 +286,57 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
         }
 
         private void scrollUp() {
-            System.arraycopy(cells, columns, cells, 0, columns * (rows - 1));
-            System.arraycopy(inverse, columns, inverse, 0, columns * (rows - 1));
-            System.arraycopy(bold, columns, bold, 0, columns * (rows - 1));
-            System.arraycopy(dim, columns, dim, 0, columns * (rows - 1));
-            System.arraycopy(colour, columns, colour, 0, columns * (rows - 1));
-            System.arraycopy(background, columns, background, 0, columns * (rows - 1));
-            System.arraycopy(continuation, columns, continuation, 0, columns * (rows - 1));
-            for (int cell = columns * (rows - 1); cell < columns * rows; cell++) {
-                cells[cell] = null;
-                inverse[cell] = false;
-                bold[cell] = false;
-                dim[cell] = false;
-                colour[cell] = -1;
-                background[cell] = -1;
-                continuation[cell] = false;
-            }
+            deleteLines(0, 1);
+        }
+
+        private void insertLines(int count) {
+            int lines = Math.min(count, rows - row);
+            shift(row * columns, (row + lines) * columns, (rows - row - lines) * columns);
+            clear(row * columns, (row + lines) * columns);
             recomputeInvertedRows();
+            column = 0;
+        }
+
+        private void deleteLines(int first, int count) {
+            int lines = Math.min(count, rows - first);
+            shift((first + lines) * columns, first * columns, (rows - first - lines) * columns);
+            clear((rows - lines) * columns, rows * columns);
+            recomputeInvertedRows();
+        }
+
+        private void insertCells(int count) {
+            int cell = row * columns + column;
+            int width = Math.min(count, columns - column);
+            shift(cell, cell + width, columns - column - width);
+            clear(cell, cell + width);
+            recomputeInvertedRows();
+        }
+
+        private void deleteCells(int count) {
+            int cell = row * columns + column;
+            int width = Math.min(count, columns - column);
+            shift(cell + width, cell, columns - column - width);
+            clear((row + 1) * columns - width, (row + 1) * columns);
+            recomputeInvertedRows();
+        }
+
+        private void eraseCells(int count) {
+            int cell = row * columns + column;
+            clear(cell, cell + Math.min(count, columns - column));
+            recomputeInvertedRows();
+        }
+
+        /** Copies the cells with their attributes; source and target may overlap. */
+        private void shift(int from, int to, int length) {
+            for (var attribute : new Object[]{cells, inverse, bold, dim, colour, background, continuation}) {
+                System.arraycopy(attribute, from, attribute, to, length);
+            }
+        }
+
+        private void clear(int from, int to) {
+            for (int cell = from; cell < to; cell++) {
+                clear(cell);
+            }
         }
 
         private void recomputeInvertedRows() {
@@ -329,11 +364,19 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                 case 'd' -> row = Math.clamp(number(raw, 1) - 1, 0, rows - 1);
                 case 'J' -> eraseDisplay(number(raw, 0));
                 case 'K' -> eraseLine(number(raw, 0));
+                case 'L' -> insertLines(count(raw));
+                case 'M' -> {
+                    deleteLines(row, count(raw));
+                    column = 0;
+                }
+                case '@' -> insertCells(count(raw));
+                case 'P' -> deleteCells(count(raw));
+                case 'X' -> eraseCells(count(raw));
                 case 'm' -> style(raw);
                 case 'h' -> setMode(privateMode, raw, true);
                 case 'l' -> setMode(privateMode, raw, false);
                 default -> {
-                    // Scroll regions, tabs, and the rest do not change the text of a screen.
+                    // What is left, as reports and tab stops, is not sent by the views or changes no text.
                 }
             }
         }
@@ -549,6 +592,11 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             }
             return new AnsiScreen(List.copyOf(lines), Set.copyOf(invertedRows), alternate,
                                 new Alternation(entries, exits), cursorVisible, List.copyOf(styles));
+        }
+
+        /** @return the count of a command: one when it names none or zero */
+        private static int count(String raw) {
+            return Math.max(1, number(raw, 1));
         }
 
         private static int number(String raw, int fallback) {

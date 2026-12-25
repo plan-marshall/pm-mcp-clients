@@ -335,8 +335,7 @@ class ReportsFullScreenTest {
     private Thread startAndOpenReports(VirtualScreenTerminal virtual, OverviewFullScreenApp app)
                         throws InterruptedException {
         var thread = startView(virtual, app);
-        virtual.type("R");
-        await(() -> shows(virtual, "Reports \u00b7 4 unread"));
+        virtual.typeUntil("R", () -> shows(virtual, "Reports \u00b7 4 unread"));
         return thread;
     }
 
@@ -368,8 +367,7 @@ class ReportsFullScreenTest {
             var thread = startAndOpenReports(virtual, createApp(context, virtual));
 
             await(() -> selectedRow(virtual).contains("fix-relay"));
-            virtual.type("m");
-            await(() -> !shows(virtual, "\u25b8 fix-relay"));
+            virtual.typeUntil("m", () -> !shows(virtual, "\u25b8 fix-relay"));
             await(() -> selectedRow(virtual).contains("relay-token-store"));
 
             assertEquals(List.of("rep-0142"), readIds);
@@ -386,8 +384,7 @@ class ReportsFullScreenTest {
             var context = createContext(virtual);
             var thread = startAndOpenReports(virtual, createApp(context, virtual));
 
-            virtual.type("M");
-            await(() -> shows(virtual, "Nothing new"));
+            virtual.typeUntil("M", () -> shows(virtual, "Nothing new"));
             await(() -> shows(virtual, "Reports \u00b7 0 unread"));
 
             assertEquals(1, bulkReads.size());
@@ -411,15 +408,12 @@ class ReportsFullScreenTest {
             var thread = startAndOpenReports(virtual, createApp(context, virtual));
 
             await(() -> selectedRow(virtual).contains("fix-relay"));
-            virtual.type("p");
-            await(() -> shows(virtual, "by plan"));
+            virtual.typeUntil("p", () -> shows(virtual, "by plan"));
             assertTrue(readIds.isEmpty(), readIds.toString());
 
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "Reports \u00b7 4 unread"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "Reports \u00b7 4 unread"));
 
-            virtual.type("e");
-            await(() -> shows(virtual, "by epic"));
+            virtual.typeUntil("e", () -> shows(virtual, "by epic"));
             assertTrue(readIds.isEmpty(), readIds.toString());
 
             virtual.type("q");
@@ -435,13 +429,11 @@ class ReportsFullScreenTest {
             var thread = startAndOpenReports(virtual, createApp(context, virtual));
 
             await(() -> selectedRow(virtual).contains("fix-relay"));
-            virtual.type("\r");
-            await(() -> shows(virtual, "completion report"));
+            virtual.typeUntil("\r", () -> shows(virtual, "completion report"));
             await(() -> shows(virtual, "Deliverables"));
             await(() -> readIds.contains("rep-0142"));
 
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "Reports \u00b7 3 unread"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "Reports \u00b7 3 unread"));
             await(() -> !shows(virtual, "\u25b8 fix-relay"));
 
             virtual.type("q");
@@ -476,10 +468,8 @@ class ReportsFullScreenTest {
             var thread = startAndOpenReports(virtual, createApp(context, virtual));
 
             await(() -> selectedRow(virtual).contains("fix-relay"));
-            virtual.type("jj");
-            await(() -> selectedRow(virtual).contains("docs-typo"));
-            virtual.type("?");
-            await(() -> shows(virtual, "Esc close") && shows(virtual, "the plan produced no change"));
+            virtual.typeUntil("jj", () -> selectedRow(virtual).contains("docs-typo"));
+            virtual.typeUntil("?", () -> shows(virtual, "Esc close") && shows(virtual, "the plan produced no change"));
 
             var text = String.join("\n", virtual.screen().lines());
             assertTrue(text.contains("rep-0139"), text);
@@ -499,12 +489,10 @@ class ReportsFullScreenTest {
             var thread = startAndOpenReports(virtual, createApp(context, virtual));
 
             await(() -> selectedRow(virtual).contains("fix-relay"));
-            virtual.type("\r");
-            await(() -> shows(virtual, "completion report"));
+            virtual.typeUntil("\r", () -> shows(virtual, "completion report"));
             assertTrue(readIds.contains("rep-0142"));
 
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "Reports \u00b7 4 unread"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "Reports \u00b7 4 unread"));
             await(() -> shows(virtual, "\u25b8 fix-relay"));
 
             virtual.type("q");
@@ -523,8 +511,7 @@ class ReportsFullScreenTest {
                 var context = createContext(virtual);
                 var thread = startView(virtual, createApp(context, virtual));
 
-                virtual.type("R");
-                await(() -> shows(virtual, "Reports \u00b7 0 unread"));
+                virtual.typeUntil("R", () -> shows(virtual, "Reports \u00b7 0 unread"));
                 await(() -> shows(virtual, "Nothing new"));
 
                 virtual.type("q");

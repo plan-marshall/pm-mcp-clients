@@ -54,8 +54,7 @@ class ActionsFullScreenTest {
             var context = control.context(virtual);
             var thread = openProject(context, virtual);
             select(virtual, "Fix Relay Transport");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Pause\u2026")
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026")
                                 && ControlFixture.shows(virtual, "Plan settings\u2026"));
             var screen = virtual.screen().lines();
             assertTrue(screen.stream().anyMatch(line -> line.startsWith("      p  Pause\u2026")), screen.toString());
@@ -63,14 +62,11 @@ class ActionsFullScreenTest {
             assertTrue(screen.stream().anyMatch(line -> line.contains("Chat\u2026")), screen.toString());
             assertTrue(screen.stream().anyMatch(line -> line.contains("Plan settings\u2026")), screen.toString());
             // While the menu is open the view's keys do not act: Esc closes the menu, not the level.
-            virtual.type("\u001b");
-            ControlFixture.await(() -> !ControlFixture.shows(virtual, "Pause\u2026"));
+            virtual.typeUntil("\u001b", () -> !ControlFixture.shows(virtual, "Pause\u2026"));
             assertTrue(ControlFixture.shows(virtual, "by plan"));
 
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Pause\u2026"));
-            virtual.type("a");
-            ControlFixture.await(() -> !ControlFixture.shows(virtual, "Pause\u2026"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
+            virtual.typeUntil("a", () -> !ControlFixture.shows(virtual, "Pause\u2026"));
 
             virtual.type("q");
             ControlFixture.join(thread);
@@ -85,11 +81,9 @@ class ActionsFullScreenTest {
             var out = new StringWriter();
             var thread = openProject(context, virtual, out);
             select(virtual, "Fix Relay Transport");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Pause\u2026"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
             virtual.type("p");
-            virtual.type("2\r");
-            ControlFixture.await(() -> out.toString().contains("fix-relay pausing after the task"));
+            virtual.typeUntil("2\r", () -> out.toString().contains("fix-relay pausing after the task"));
             assertTrue(control.requests().stream().anyMatch(
                                                     request -> request.endsWith("/api/v1/plans/fix-relay/actions/pause")),
                                 control.requests().toString());
@@ -109,10 +103,8 @@ class ActionsFullScreenTest {
             var out = new StringWriter();
             var thread = openProject(context, virtual, out);
             select(virtual, "Relay Metrics");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Start"));
-            virtual.type("s");
-            ControlFixture.await(() -> out.toString().contains("relay-metrics started"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Start"));
+            virtual.typeUntil("s", () -> out.toString().contains("relay-metrics started"));
             assertTrue(control.requests().stream().anyMatch(
                                                     request -> request.endsWith("/api/v1/plans/relay-metrics/actions/start")),
                                 control.requests().toString());
@@ -130,12 +122,10 @@ class ActionsFullScreenTest {
             var out = new StringWriter();
             var thread = openProject(context, virtual, out);
             select(virtual, "Relay Cursor Order");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Retry now")
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Retry now")
                                 && ControlFixture.shows(virtual, "Accept the change\u2026")
                                 && ControlFixture.shows(virtual, "Abort the plan\u2026"));
-            virtual.type("r");
-            ControlFixture.await(() -> out.toString().contains("relay-cursor-order goes on"));
+            virtual.typeUntil("r", () -> out.toString().contains("relay-cursor-order goes on"));
             assertTrue(control.requests().stream().anyMatch(
                                                     request -> request.endsWith(
                                                                         "/api/v1/plans/relay-cursor-order/holds/H-0001/resolve")),
@@ -157,11 +147,9 @@ class ActionsFullScreenTest {
                                 OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
                                 && ControlFixture.shows(virtual, "phase execute"));
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Pause\u2026"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
             assertTrue(ControlFixture.shows(virtual, "Pause\u2026"));
-            virtual.type("\u001b");
-            ControlFixture.await(() -> !ControlFixture.shows(virtual, "Pause\u2026"));
+            virtual.typeUntil("\u001b", () -> !ControlFixture.shows(virtual, "Pause\u2026"));
             assertFalse(ControlFixture.shows(virtual, "Pause\u2026"));
             virtual.type("q");
             ControlFixture.join(thread);
@@ -177,16 +165,13 @@ class ActionsFullScreenTest {
                                 OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
                                 && ControlFixture.shows(virtual, "What needs you"));
-            virtual.type("E");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Fix Relay Transport")
+            virtual.typeUntil("E", () -> ControlFixture.shows(virtual, "Fix Relay Transport")
                                 && ControlFixture.shows(virtual, "merged"));
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
             var screen = virtual.screen().lines();
             assertTrue(screen.stream().anyMatch(line -> line.contains("Chat")), screen.toString());
             assertFalse(screen.stream().anyMatch(line -> line.contains("Pause\u2026")), screen.toString());
-            virtual.type("\u001b");
-            ControlFixture.await(() -> !ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
+            virtual.typeUntil("\u001b", () -> !ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -202,13 +187,11 @@ class ActionsFullScreenTest {
                                 new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
                                 && ControlFixture.shows(virtual, "by epic"));
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
             var screen = virtual.screen().lines();
             assertTrue(screen.stream().anyMatch(line -> line.startsWith("      n  Next plan:")),
                                 screen.toString());
-            virtual.type("\u001b");
-            ControlFixture.await(() -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
+            virtual.typeUntil("\u001b", () -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -222,20 +205,17 @@ class ActionsFullScreenTest {
             var out = new StringWriter();
             var thread = openProject(context, virtual, out);
             select(virtual, "Relay Metrics");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Start"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Start"));
             // The paused plan offers no pause; the menu has no entry for it, so the key is inert.
             // The arrow typed after it is seen to act, so the view has read the letter before.
             var marked = virtual.invertedRows();
             virtual.type("p");
-            virtual.type(KeyMap.key(virtual.terminal(), InfoCmp.Capability.key_down));
-            ControlFixture.await(() -> !marked.equals(virtual.invertedRows()));
+            virtual.typeUntil(KeyMap.key(virtual.terminal(), InfoCmp.Capability.key_down), () -> !marked.equals(virtual.invertedRows()));
             assertTrue(ControlFixture.shows(virtual, "Start"));
             assertEquals("", out.toString(), "no dialogue was opened");
             assertFalse(control.requests().stream().anyMatch(
                                 request -> request.endsWith("/api/v1/plans/relay-metrics/actions/pause")));
-            virtual.type("\u001b");
-            ControlFixture.await(() -> !ControlFixture.shows(virtual, "Start"));
+            virtual.typeUntil("\u001b", () -> !ControlFixture.shows(virtual, "Start"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -250,17 +230,14 @@ class ActionsFullScreenTest {
             var out = new StringWriter();
             var thread = openProject(context, virtual, out);
             select(virtual, "Relay Metrics");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Start"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Start"));
             virtual.type(KeyMap.key(virtual.terminal(), InfoCmp.Capability.key_down));
-            virtual.type("\r");
-            ControlFixture.await(() -> out.toString().contains("Abandon relay-metrics?"));
+            virtual.typeUntil("\r", () -> out.toString().contains("Abandon relay-metrics?"));
             assertFalse(control.requests().stream().anyMatch(
                                                     request -> request.endsWith("/api/v1/plans/relay-metrics/actions/start")),
                                 control.requests().toString());
             // The dialogue asked its reason; an empty one is refused and nothing is sent.
-            virtual.type("\r");
-            ControlFixture.await(() -> out.toString().contains("The reason is required."));
+            virtual.typeUntil("\r", () -> out.toString().contains("The reason is required."));
             ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
@@ -275,10 +252,8 @@ class ActionsFullScreenTest {
             var context = control.context(virtual);
             var thread = openProject(context, virtual);
             select(virtual, "landing CI failure");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Retry now"));
-            virtual.type("r");
-            ControlFixture.await(() -> control.requests().stream().anyMatch(
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Retry now"));
+            virtual.typeUntil("r", () -> control.requests().stream().anyMatch(
                                 request -> request.contains("/landings/remediation.ci-failure/actions/retry")));
             assertTrue(control.requests().stream().anyMatch(
                                 request -> request.contains("/landings/remediation.ci-failure/actions/retry")));
@@ -295,12 +270,9 @@ class ActionsFullScreenTest {
             var out = new StringWriter();
             var thread = openProject(context, virtual, out);
             select(virtual, "Fix Relay Transport");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Chat\u2026"));
-            virtual.type("h");
-            ControlFixture.await(() -> out.toString().contains("The cursor is written late."));
-            virtual.type("\r");
-            ControlFixture.await(() -> out.toString().contains("Left the chat; it stays with fix-relay."));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Chat\u2026"));
+            virtual.typeUntil("h", () -> out.toString().contains("The cursor is written late."));
+            virtual.typeUntil("\r", () -> out.toString().contains("Left the chat; it stays with fix-relay."));
             assertTrue(out.toString().contains("Left the chat; it stays with fix-relay."), out.toString());
             ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
@@ -320,10 +292,8 @@ class ActionsFullScreenTest {
             ControlFixture.await(() -> virtual.alternateScreenActive()
                                 && ControlFixture.shows(virtual, "by plan"));
             select(virtual, "Relay Cursor Order");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Accept the change\u2026"));
-            virtual.type("i");
-            ControlFixture.await(() -> out.toString().contains("y) yes"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Accept the change\u2026"));
+            virtual.typeUntil("i", () -> out.toString().contains("y) yes"));
             assertFalse(app.interrupted(), out.toString());
 
             // The reader installs its interrupt handler only once it reads, so the raise repeats.
@@ -355,10 +325,8 @@ class ActionsFullScreenTest {
             ControlFixture.await(() -> virtual.alternateScreenActive()
                                 && ControlFixture.shows(virtual, "by plan"));
             select(virtual, "Relay Cursor Order");
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Accept the change\u2026"));
-            virtual.type("i");
-            ControlFixture.await(() -> out.toString().contains("y) yes"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Accept the change\u2026"));
+            virtual.typeUntil("i", () -> out.toString().contains("y) yes"));
 
             var deadline = System.nanoTime() + 5_000_000_000L;
             while (thread.isAlive() && System.nanoTime() < deadline) {
@@ -387,10 +355,8 @@ class ActionsFullScreenTest {
                                 "plan", "fix-relay")));
             ControlFixture.await(() -> virtual.alternateScreenActive()
                                 && ControlFixture.shows(virtual, "phase execute"));
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Pause\u2026"));
-            virtual.type("p");
-            ControlFixture.await(() -> out.toString().contains("Where does fix-relay hold?"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
+            virtual.typeUntil("p", () -> out.toString().contains("Where does fix-relay hold?"));
 
             var deadline = System.nanoTime() + 5_000_000_000L;
             while (thread.isAlive() && System.nanoTime() < deadline) {
@@ -424,20 +390,16 @@ class ActionsFullScreenTest {
                     break;
                 }
                 var before = selected;
-                virtual.type("j");
-                ControlFixture.await(() -> virtual.screen().lines().stream()
+                virtual.typeUntil("j", () -> virtual.screen().lines().stream()
                                     .filter(line -> line.startsWith("\u203a")).findFirst()
                                     .map(line -> !line.equals(before)).orElse(false));
             }
             ControlFixture.await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a")
                                                     && line.contains("Fix Relay Transport") && line.contains("execute")));
-            virtual.type("\r");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "phase execute"));
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Pause\u2026"));
-            virtual.type("p");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Where does fix-relay hold?"));
+            virtual.typeUntil("\r", () -> ControlFixture.shows(virtual, "phase execute"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
+            virtual.typeUntil("p", () -> ControlFixture.shows(virtual, "Where does fix-relay hold?"));
 
             var deadline = System.nanoTime() + 5_000_000_000L;
             while (thread.isAlive() && System.nanoTime() < deadline) {
@@ -478,8 +440,7 @@ class ActionsFullScreenTest {
             if (current.contains(title)) {
                 return;
             }
-            virtual.type("j");
-            ControlFixture.await(() -> virtual.screen().lines().stream()
+            virtual.typeUntil("j", () -> virtual.screen().lines().stream()
                                 .filter(line -> line.startsWith("\u203a"))
                                 .findFirst()
                                 .map(line -> !line.equals(current))

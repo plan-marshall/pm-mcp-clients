@@ -353,29 +353,22 @@ class PlanViewFullScreenTest {
                 if (selected.contains("execute.envelope")) {
                     break;
                 }
-                virtual.type("k");
-                await(() -> virtual.screen().lines().stream()
+                virtual.typeUntil("k", () -> virtual.screen().lines().stream()
                                     .filter(line -> line.startsWith("\u203a")).findFirst()
                                     .map(line -> !line.equals(selected)).orElse(false));
             }
             await(() -> virtual.screen().lines().stream().filter(line -> line.startsWith("\u203a"))
                                 .anyMatch(line -> line.contains("execute.envelope")));
             // Space folds the selected node and unfolds it again; * opens every level below it.
-            virtual.type(" ");
-            await(() -> !shows(virtual, "TASK-001"));
-            virtual.type(" ");
-            await(() -> shows(virtual, "TASK-001"));
-            virtual.type(" ");
-            await(() -> !shows(virtual, "TASK-001"));
-            virtual.type("*");
-            await(() -> shows(virtual, "TASK-001"));
+            virtual.typeUntil(" ", () -> !shows(virtual, "TASK-001"));
+            virtual.typeUntil(" ", () -> shows(virtual, "TASK-001"));
+            virtual.typeUntil(" ", () -> !shows(virtual, "TASK-001"));
+            virtual.typeUntil("*", () -> shows(virtual, "TASK-001"));
 
             // Jump back to where the plan is.
-            virtual.type("G");
-            await(() -> virtual.screen().lines().stream()
+            virtual.typeUntil("G", () -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("phase finalize")));
-            virtual.type(".");
-            await(() -> virtual.screen().lines().stream()
+            virtual.typeUntil(".", () -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("TASK-003")));
 
             virtual.type("q");
@@ -391,10 +384,8 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("docs-typo")), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "not in this plan:"));
 
-            virtual.type("n");
-            await(() -> !shows(virtual, "not in this plan:"));
-            virtual.type("n");
-            await(() -> shows(virtual, "not in this plan:"));
+            virtual.typeUntil("n", () -> !shows(virtual, "not in this plan:"));
+            virtual.typeUntil("n", () -> shows(virtual, "not in this plan:"));
 
             virtual.type("q");
             join(thread);
@@ -410,11 +401,9 @@ class PlanViewFullScreenTest {
             await(() -> virtual.alternateScreenActive() && shows(virtual, "tokens so far"));
 
             assertFalse(shows(virtual, "by phase"));
-            virtual.type("t");
-            await(() -> shows(virtual, "by phase") && shows(virtual, "by role")
+            virtual.typeUntil("t", () -> shows(virtual, "by phase") && shows(virtual, "by role")
                                 && shows(virtual, "tasks not measured"));
-            virtual.type("t");
-            await(() -> !shows(virtual, "by phase"));
+            virtual.typeUntil("t", () -> !shows(virtual, "by phase"));
 
             virtual.type("q");
             join(thread);
@@ -429,8 +418,7 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-003"));
 
-            virtual.type("\r");
-            await(() -> shows(virtual, "attempt 1") && shows(virtual, "wrote"));
+            virtual.typeUntil("\r", () -> shows(virtual, "attempt 1") && shows(virtual, "wrote"));
 
             var screen = String.join("\n", virtual.screen().lines());
             assertTrue(screen.contains("Fix Relay Transport \u203a execute.envelope \u203a TASK-003"), screen);
@@ -451,8 +439,7 @@ class PlanViewFullScreenTest {
             await(() -> shows(virtual, added));
             assertTrue(shows(virtual, "Injected Reading the relay's transport"));
 
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
             virtual.type("q");
             join(thread);
         }
@@ -466,15 +453,11 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "p project"));
 
-            virtual.type("p");
-            await(() -> shows(virtual, "by plan"));
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "p project"));
+            virtual.typeUntil("p", () -> shows(virtual, "by plan"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "p project"));
 
-            virtual.type("e");
-            await(() -> shows(virtual, "by epic") && shows(virtual, "Relay Hardening"));
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "p project"));
+            virtual.typeUntil("e", () -> shows(virtual, "by epic") && shows(virtual, "Relay Hardening"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "p project"));
 
             virtual.type("q");
             join(thread);
@@ -496,22 +479,17 @@ class PlanViewFullScreenTest {
                     break;
                 }
                 var before = selected;
-                virtual.type("j");
-                await(() -> virtual.screen().lines().stream()
+                virtual.typeUntil("j", () -> virtual.screen().lines().stream()
                                     .filter(line -> line.startsWith("\u203a")).findFirst()
                                     .map(line -> !line.equals(before)).orElse(false));
             }
             await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("Fix Relay Transport")));
-            virtual.type("\r");
-            await(() -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
+            virtual.typeUntil("\r", () -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
             // p from a plan opened in the overview opens its project
-            virtual.type("p");
-            await(() -> shows(virtual, "by plan"));
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "p project"));
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "What needs you"));
+            virtual.typeUntil("p", () -> shows(virtual, "by plan"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "p project"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "What needs you"));
             virtual.type("q");
             join(thread);
         }
@@ -526,13 +504,10 @@ class PlanViewFullScreenTest {
                                 new OverviewFullScreenApp.InitialSelection("pm-mcp-clients", "epic", false)),
                                 new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "by epic"));
-            virtual.type("j");
-            await(() -> virtual.screen().lines().stream()
+            virtual.typeUntil("j", () -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("Fix Relay Transport")));
-            virtual.type("\r");
-            await(() -> shows(virtual, "p project"));
-            virtual.type("e");
-            await(() -> shows(virtual, "by epic") && shows(virtual, "Relay Hardening"));
+            virtual.typeUntil("\r", () -> shows(virtual, "p project"));
+            virtual.typeUntil("e", () -> shows(virtual, "by epic") && shows(virtual, "Relay Hardening"));
             virtual.type("q");
             join(thread);
         }
@@ -546,18 +521,14 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
 
-            virtual.type("E");
-            await(() -> shows(virtual, "Fix Relay Transport") && shows(virtual, "merged"));
-            virtual.type("\r");
-            await(() -> shows(virtual, "completion report") && shows(virtual, "merged"));
+            virtual.typeUntil("E", () -> shows(virtual, "Fix Relay Transport") && shows(virtual, "merged"));
+            virtual.typeUntil("\r", () -> shows(virtual, "completion report") && shows(virtual, "merged"));
             assertTrue(shows(virtual, "c completion report"), String.join("\n", virtual.screen().lines()));
 
-            virtual.type("c");
-            await(() -> shows(virtual, "the relay transport is hardened"));
+            virtual.typeUntil("c", () -> shows(virtual, "the relay transport is hardened"));
             assertTrue(shows(virtual, "1 of 1 done"), String.join("\n", virtual.screen().lines()));
 
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "c completion report"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "c completion report"));
             virtual.type("q");
             join(thread);
         }

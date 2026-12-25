@@ -148,6 +148,35 @@ class AnsiScreenTest {
         );
     }
 
+    /** JLine redraws a changed frame with these commands instead of writing every line again. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("shiftCases")
+    @DisplayName("inserts and deletes lines and cells the way the terminal does")
+    void insertsAndDeletes(String name, String command, List<String> expected) {
+        var screen = AnsiScreen.parse("abcd\r\nefgh\r\nijkl" + command, 4, 3);
+
+        assertEquals(expected, screen.lines(), name);
+    }
+
+    private static Stream<Arguments> shiftCases() {
+        return Stream.of(
+                            arguments("insert one line", "\u001b[2;1H\u001b[Lnew", List.of("abcd", "new", "efgh")),
+                            arguments("insert more lines than are left", "\u001b[2;1H\u001b[9L", List.of("abcd", "", "")),
+                            arguments("delete one line", "\u001b[1;1H\u001b[M", List.of("efgh", "ijkl", "")),
+                            arguments("delete two lines", "\u001b[1;1H\u001b[2M", List.of("ijkl", "", "")),
+                            arguments("insert cells", "\u001b[1;2H\u001b[2@xy", List.of("axyb", "efgh", "ijkl")),
+                            arguments("delete cells", "\u001b[2;2H\u001b[2P", List.of("abcd", "eh", "ijkl")),
+                            arguments("erase cells", "\u001b[3;1H\u001b[2X", List.of("abcd", "efgh", "  kl")));
+    }
+
+    @Test
+    @DisplayName("moves the inverse row with an inserted line")
+    void insertedLineMovesTheInverseRow() {
+        var screen = AnsiScreen.parse("\u001b[7msel\u001b[0m\u001b[1;1H\u001b[L", 4, 3);
+
+        assertEquals(Set.of(1), screen.invertedRows());
+    }
+
     @Test
     @DisplayName("moves the cursor up, down, forward, back, and to an absolute column and row")
     void movesTheCursor() {
