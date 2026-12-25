@@ -221,6 +221,7 @@ class DecisionText {
      * @return the text below the header: the description, else the title
      */
     static String description(DecisionEnvelope envelope) {
-        return Objects.requireNonNullElse(envelope.description(), envelope.title());
+        var description = envelope.description();
+        return description == null ? envelope.title() : description;
     }
 }
