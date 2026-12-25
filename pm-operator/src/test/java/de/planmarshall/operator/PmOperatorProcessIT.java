@@ -182,7 +182,7 @@ class PmOperatorProcessIT {
         environment.put("TERM", "xterm-256color");
 
         try (var session = PtySession.start(binary.with(verb.split(" ")), environment, fixture.base().getParent(),
-                            80, 24)) {
+                                 80, 24)) {
             assertTrue(session.awaitExit(WAIT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertEquals(before, tree(), session.rawOutput());

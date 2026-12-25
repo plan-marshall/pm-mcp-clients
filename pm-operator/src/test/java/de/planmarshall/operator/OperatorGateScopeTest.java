@@ -50,6 +50,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
 import picocli.CommandLine;
 
 /**
@@ -293,7 +294,7 @@ class OperatorGateScopeTest {
     @ParameterizedTest
     @MethodSource("actVerbs")
     @DisplayName("without a runtime a refused act verb starts none and writes nothing")
-    void refusedActVerbStartsNoRuntime(String[] args) throws IOException {
+    void refusedActVerbStartsNoRuntime(String[] args) throws Exception {
         try (var untouched = RuntimeFixture.create()) {
             var result = runWith(untouched, AGENT, true, args);
 
