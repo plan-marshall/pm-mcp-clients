@@ -31,6 +31,8 @@ $ pm-operator
 ✓ Browser opened with a pairing code, valid for 10 minutes
     URL    http://127.0.0.1:7420/pair#code=KXQB-MRTN
     Code   KXQB-MRTN   valid until 14:32
+pm-mcpd 0.9.0 running · web not paired · 0 unread reports
+! 0 need you   ▶ 0 run   ‖ 0 paused
 pm › status
 …
 ✓ Paired: local (Firefox on mbp-oliver)
@@ -45,12 +47,15 @@ A later console, with the browser paired:
 $ pm-operator
 ✓ Runtime running (pm-mcpd 0.9.0)
 ✓ Web app: http://127.0.0.1:7420   (paired: Firefox on mbp-oliver)
-pm [1 question] ›
+pm-mcpd 0.9.0 running · web paired · 0 unread reports
+! 1 needs you   ▶ 2 run   ‖ 0 paused   : 1 decide · 0 review · 0 unblock · 0 machine
+pm !1 ›
 ----
 
 * `entry.runtime` prints `✓ Runtime running` when one was running already. On the desktop `entry.pairing` issues no code when a browser of this machine is paired (`paired_by: open`); the browser is then not opened again, and `web` opens it (`web pair` pairs another one). In an SSH session it always issues a code (<<t-entry-ssh>>).
 * `entry.browser` that cannot start the browser prints `– No browser opened: <reason>` and shows the ways in as over SSH.
 * `entry.wait` is the console itself: a pairing is reported above the prompt (`✓ Paired: …`), and a redeemed code is replaced by a new one for a further device, which `web` shows.
+* The last two lines before the prompt are the status block; `Enter` on the empty prompt prints it again (xref:04-console.adoc#prompt[The Prompt]).
 * The console's own views are its verbs at that prompt (`status` above, `plans` for the overview of running work); `pm-operator` without a verb never opens one of them, it connects the web app (xref:01-commands.adoc#command-tree[The Verbs]). Connecting it is an act — the listener is enabled and a code is issued — so where the operator checks refuse an act the console opens without the web app, and the refusal names it when an act is typed (xref:04-console.adoc#console-security[The Operator Checks]).
 
 [#t-entry-ssh]
@@ -94,7 +99,7 @@ pm ›
 
 * Over SSH `entry.pairing` always issues a code, whatever browser of this machine is paired, since the browser is on the operator's own computer; a browser that holds a valid device secret does not redeem it (link:../../specification/cli-and-security/01-cli-and-installer.adoc#start[The Terminal Client as the Entry]).
 * The operator may forward to another local port (`ssh -L 8000:127.0.0.1:7420 oliver@build-box`, then `http://127.0.0.1:8000/pair#code=…`): the app works the same, since the loopback listener accepts its `Host` with any port (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#loopback-host[`Host` Validation]).
-* `web qr` prints the QR code of the open code with its URL again, for a phone at hand; it issues no new code. After a redemption the fresh code is reported above the prompt (`operator.entry.fresh_code`), and `web qr` shows its QR code (link:../../specification/cli-and-security/01-cli-and-installer.adoc#fresh-code[A Fresh Code after a Redemption]). The code and its URL are shown only where the operator checks pass: `web` and every verb below it is an act, because the code it shows or copies is the way into the web app (xref:04-console.adoc#console-security[The Operator Checks]).
+* `web qr` prints the QR code of the open code with its URL again, for a phone at hand; it issues no new code. After a redemption the fresh code is reported above the prompt (`operator.console.new_code`), and `web qr` shows its QR code (link:../../specification/cli-and-security/01-cli-and-installer.adoc#fresh-code[A Fresh Code after a Redemption]). The code and its URL are shown only where the operator checks pass: `web` and every verb below it is an act, because the code it shows or copies is the way into the web app (xref:04-console.adoc#console-security[The Operator Checks]).
 * The time behind `valid until` is the runtime's: it follows from the `expires_in_seconds` of the answer that issued the code and is fixed at that moment, so the entry, `web pair`, the fresh code after a pairing and every later `web qr` show the same time for the same code. Once it has passed, `web qr` and `web copy` show and copy nothing of the code: they say that it has expired and name `web pair` (the last `web qr` above, typed after 14:35).
 * `web copy` and `web copy ssh` print what they copy above their line, on every terminal; on a terminal that takes no clipboard sequence the line is `– Not copied: this terminal takes no clipboard sequence. The text is above; select it there.` (xref:03-dialogues.adoc[Dialogues], _Copying_).
 * `web pair` in the console takes `--label` as the verb does and prints the QR code of the new code; the code before it no longer works, which the line says.
@@ -194,7 +199,7 @@ Set up this machine for plan-marshall
 
 * `entry.check-onboarded` prints nothing of its own; it leads to `entry.where-to-onboard` while the onboarding has not reached `onboard.completed`, otherwise to `entry.pairing` (<<t-entry-desktop>>).
 * The preselection of `entry.where-to-onboard` is _here_ in an SSH session, as shown, and _in the web app_ on a desktop, where the browser can open (`w) in the web app [Enter]   h) here, in the terminal`).
-* _In the web app_ goes on as the onboarded entry does from `entry.pairing` (<<t-entry-desktop>>, <<t-entry-ssh>>) and returns to the prompt with its badge; the web app shows `onboard.mode` or the state the onboarding stopped in. Only then is the kind of session told, over SSH as below:
+* _In the web app_ goes on as the onboarded entry does from `entry.pairing` (<<t-entry-desktop>>, <<t-entry-ssh>>) and returns to the prompt; the web app shows `onboard.mode` or the state the onboarding stopped in. Only then is the kind of session told, over SSH as below:
 
 [source,text]
 ----
@@ -208,10 +213,10 @@ Where do you want to set it up?   h) here, in the terminal [Enter]   w) in the w
        http://127.0.0.1:7420/pair#code=KXQB-MRTN
     Code KXQB-MRTN, valid until 14:32
   The web app opens at the setup of this machine.
-pm [setup 0/7] ›
+pm ›
 ----
 
-* Left before it completes, the onboarding waits behind the badge, and `Enter` on the empty prompt continues it; a new console asks again, naming where it stopped:
+* Left before it completes, the onboarding waits, the window title names its step (`setup 0/7`), and `Enter` on the empty prompt continues it; a new console asks again, naming where it stopped:
 
 [source,text]
 ----
@@ -221,9 +226,9 @@ Set up this machine for plan-marshall
   2) Begin with step 1 ←
   › q
 Left Set up this machine for plan-marshall. Nothing was sent.
-pm [setup 0/7] › status
+pm › status
 …
-pm [setup 0/7] › ⏎
+pm › ⏎
 Set up this machine for plan-marshall
 …
 $ pm-operator
@@ -243,8 +248,9 @@ Where do you want to go on?   h) here, in the terminal [Enter]   w) in the web a
 [source,text]
 ----
 $ pm-operator plan add --project .
-✗ This machine is not set up yet. Set it up in the console (pm-operator) or
-  in the web app.
+✗ A setup step is still missing
+  The act needs a step of the machine's setup that is not done yet.
+  → Finish the missing setup step in the console (pm-operator), or in the web app, and repeat the act.
 ----
 
 [#t-console]
@@ -256,17 +262,14 @@ $ pm-operator plan add --project .
 [source,text]
 ----
 pm › config roles --pro
-◆ Question Q-007 · plan fix-relay · blocks the plan
-  The change conflicts with main in RelayServer.java.
-  Recommended: 2) Rebase onto main
-  answer Q-007   ·   questions
-pm [1 question] › config roles --project .
+! Decide Q-007  The change conflicts with main in RelayServer.java. · blocks the plan · 2) Rebase onto main  →  answer Q-007
+pm !1 › config roles --project .
 Roles · project pm-mcp-clients · Give every role a harness and a model
 …
-pm [1 question] › questions
+pm !1 › questions
   Q-007   fix-relay   The change conflicts with main in RelayServer.java.
        recommended: Rebase onto main        waiting since 14:34
-pm [1 question] › answer Q-007
+pm !1 › answer Q-007
 Question Q-007 · plan fix-relay · phase 5 execute · blocks the plan
   The change conflicts with main in RelayServer.java.
     1) Merge main into the branch
@@ -287,14 +290,14 @@ A question of another plan arrives while the operator answers `Q-007`. Nothing i
 
 [source,text]
 ----
-pm [1 question] › answer Q-007
+pm !1 › answer Q-007
 Question Q-007 · plan fix-relay · phase 5 execute · blocks the plan
   The change conflicts with main in RelayServer.java.
   …
 Rebase onto main? [Enter]   other: 1-3   w) in my own words   m) add a note   h) chat   x) none fits   l) later   ?   › ⏎
 ✓ Q-007 answered: Rebase onto main. The plan goes on.
 ! Decide Q-012  Which store holds the index? · blocks the plan  →  answer Q-012
-pm [1 question] ›
+pm !1 ›
 ----
 
 With more than five notices held, the first five are printed and one line names the rest:
@@ -306,7 +309,7 @@ With more than five notices held, the first five are printed and one line names 
   …
 ! Decide Q-016  Drop the old endpoint? · blocks the plan  →  answer Q-016
 2 more notices arrived during the dialogue and are not shown here. needs lists what waits for you.
-pm [7 questions] ›
+pm !7 ›
 ----
 
 A notice about `Q-007` of `fix-relay` itself, which arrived while the operator was answering it, is not printed: this dialogue answered it.
@@ -316,23 +319,18 @@ A notice about `Q-007` of `fix-relay` itself, which arrived while the operator w
 
 [source,text]
 ----
-pm [1 question] ›
-◆ Waiver request WR-2 · plan fix-relay · gate ci_check:integration-tests
-  "The test needs a second machine the CI does not have."
-  answer WR-2   ·   questions
-◆ Question Q-004 · epic storage-v2 · blocks the epic
-  Which workstream goes first?
-  answer storage-v2/Q-004   ·   questions
-◆ Plan session-log stalled: the worker has not reported for 30 minutes
-  plan session-log
-pm [2 questions · 1 waiver request · 1 stalled] › questions
+pm !1 ›
+! Waive WR-2  plan fix-relay · The test needs a second machine the CI does not have.  →  answer WR-2
+! Decide Q-004  Which workstream goes first? · blocks the epic · 1) the store first  →  answer storage-v2/Q-004
+! Restart  session-log · the worker has not reported for 30 minutes  →  plan session-log
+pm !4 › questions
   Q-007                fix-relay     The change conflicts with main in RelayServer.java.
                        recommended: Rebase onto main             waiting since 14:34
   storage-v2/Q-004     storage-v2    Which workstream goes first?
                        recommended: the store first              waiting since 14:50
   WR-2                 fix-relay     waiver request: ci_check:integration-tests
                                                                   waiting since 13:10
-pm [2 questions · 1 waiver request · 1 stalled] ›
+pm !4 ›
 ----
 
 * Each notice names the command that opens it (xref:04-console.adoc#pushed[The Console, Pushed], the table of the kinds); `Q-004` is open in another scope too, so the console prints its full form.
@@ -342,7 +340,7 @@ pm [2 questions · 1 waiver request · 1 stalled] ›
 
 [source,text]
 ----
-pm [1 question] › answer Q-007
+pm !1 › answer Q-007
 Question Q-007 · plan fix-relay · blocks the plan
     1) Merge main into the branch
     2) Rebase onto main ← recommended
@@ -359,11 +357,11 @@ pm ›
 
 [source,text]
 ----
-pm [1 question] › stat
+pm !1 › stat
 – Lost the connection to the runtime (pm-mcpd stopped). Reconnecting …
-pm (reconnecting) › stat
+pm ✗ reconnecting › stat
 ✓ Reconnected: pm-mcpd 0.9.1, restarted at 14:41. 1 question open, 2 plans running.
-pm [1 question] › status
+pm !1 › status
 …
 ----
 
@@ -372,9 +370,9 @@ pm [1 question] › status
 
 [source,text]
 ----
-pm [2 questions] › exit
+pm !2 › exit
 2 questions stay open; you can answer them in the web app. exit or Ctrl+D again leaves.
-pm [2 questions] › exit
+pm !2 › exit
 $
 ----
 
@@ -517,4 +515,4 @@ Set up this machine for plan-marshall
   › ⏎
 ----
 
-* The intro of `onboard.mode` is the shared `onboard.entry.intro` with `onboard.mode.resume`; the entry's question says the same with the console's own hint (`operator.entry.resume_hint`).
+* The intro of `onboard.mode` is the shared `onboard.entry.intro`; the entry says the same before its question (`operator.entry.unonboarded.intro`).

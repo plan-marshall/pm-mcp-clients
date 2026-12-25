@@ -45,7 +45,7 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
 `projects` opens the explorer as the first level of the full-screen view of xref:15-overview.adoc[The Overview]: from a project, its actions; from _Running work_, the project's level of the overview; from a plan, its plan view (xref:16-plan-view.adoc[The Plan View]).
 
 ----
-plan-marshall  Projects                                                                                     ● connected
+plan-marshall  Projects                                                                                     !18 ▶3 ‖2
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   Being added
 › ~/git/cui-parent   identity (2 of 10)
@@ -272,25 +272,25 @@ pm ›
 [#several]
 === Several at Once
 
-Each project's onboarding runs in a scope of its own, so several can be open together; the console shows one badge per open run (xref:04-console.adoc#prompt[The Prompt]). Before its enrolment a run is named by the directory of its checkout, after it by the project's id:
+Each project's onboarding runs in a scope of its own, so several can be open together; the console's window title shows one badge per open run (xref:04-console.adoc#prompt[The Prompt]). Before its enrolment a run is named by the directory of its checkout, after it by the project's id:
 
 [source,text]
 ----
-pm [setup pm-mcp-clients 4/10] › project add ~/git/cui-parent
+pm › project add ~/git/cui-parent
 [1/10] Checkout · Which checkout is the project?
   …
 [2/10] Identity · How should the project be named?
   … q
 Left [2/10] Identity of /home/oliver/git/cui-parent. Nothing was sent. Enter continues it.
-pm [setup cui-parent 2/10 · setup pm-mcp-clients 4/10] › ⏎
+pm › ⏎
 [2/10] Identity · How should the project be named?
   …
-pm [setup cui-parent 3/10 · setup pm-mcp-clients 4/10] › project setup pm-mcp-clients
+pm › project setup pm-mcp-clients
 [4/10] Own settings · What pm-mcp-clients takes from the machine, and what it sets of its own
   …
 ----
 
-* `Enter` on the empty prompt continues the most recent run; `project setup <project_id>` continues a specific one, `project setup --entry -- <entry_id>` a run that is still being added, and `project add <path>` of a checkout whose run is open continues that run. The `--` ends the options, so an entry id that starts with `--` is never read as one (`PmConsole` passes it as an argument, not through a command line it parses back).
+* `Enter` on the empty prompt continues the first open run in the runtime's order; `project setup <project_id>` continues a specific one, `project setup --entry -- <entry_id>` a run that is still being added, and `project add <path>` of a checkout whose run is open continues that run. The `--` ends the options, so an entry id that starts with `--` is never read as one (`PmConsole` passes it as an argument, not through a command line it parses back).
 * A run before its enrolment is listed in the explorer under _Being added_ (<<explorer>>).
 
 [#release]
@@ -328,7 +328,7 @@ pm ›
 ----
 
 * *A short landing still running* (`project.release-wait`), the removal of a moved document from git (`git.land-removal`) or the landing of a placed workflow unit (`git.land-unit`), is waited for first, within its bound; when it does not land in it, the release is refused and nothing has ended: `✗ plan-marshall was not released: git.land-removal did not land within its bound. Nothing was ended.`, with `→ running plan-marshall` to its row in Running Work.
-* *A running onboarding* of the project (a later run of its setup, its badge at the prompt) is ended where it stands, and its badge goes.
+* *A running onboarding* of the project (a later run of its setup, its badge in the window title) is ended where it stands, and its badge goes.
 
 [source,text]
 ----

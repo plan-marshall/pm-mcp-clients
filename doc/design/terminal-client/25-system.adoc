@@ -85,7 +85,7 @@ pm ›
 `system` in the console opens the view on the alternate screen, built as the overview is (xref:15-overview.adoc#full-screen-build[The Overview, How It Is Built]); `S` in the overview of running work opens it as a level of that view, and `Esc` goes back there.
 
 ----
-plan-marshall  System · pm-mcpd 0.9.1                                                                       ● connected
+plan-marshall  System · pm-mcpd 0.9.1                                                                       !18 ▶3 ‖2
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 › Runtime   running since today 08:14 · 6 h 12 min · 0.10.0 available
           memory 412 MB in use of 1 GB · 680 MB resident · CPU 4 %
@@ -177,8 +177,8 @@ Stop the runtime?
 pm [stopping] ›
 ----
 
-* `Enter` takes `1`, the drain, the preselection of link:../shared/system.adoc#stop[System, Stopping]; `k` (German `l`) sends nothing.
-* *In the console* the prompt returns at once with the badge `stopping`; the progress is a quiet line above the prompt each time what is left changes, and the line of the stop itself when it stops. *As a shell command* the verb returns when the runtime accepted the stop, exits `0`, and leaves the drain running in the runtime.
+* `Enter` takes `1`, the drain, the preselection of link:../shared/system.adoc#stop[System, Stopping]; `k` (German `b`) sends nothing.
+* *In the console* the prompt returns at once with the state word `stopping`; the progress is a quiet line above the prompt each time what is left changes, and the line of the stop itself when it stops. *As a shell command* the verb returns when the runtime accepted the stop, exits `0`, and leaves the drain running in the runtime.
 * *Nothing runs*: the line says `Nothing runs.` and both choices are offered, because neither ends anything; `k` keeps it running.
 
 [source,text]
@@ -191,15 +191,15 @@ pm ›
 [source,text]
 ----
 pm [stopping] ›
-▪ The runtime is stopped (by the console, 14:12). runtime start starts it.
-pm (stopped) › runtime start
+Lost the connection to the runtime (unknown). Reconnecting …
+pm ✗ reconnecting › runtime start
 Starting the runtime …
 ✓ Runtime pm-mcpd 0.9.1 running since 14:13. 3 plans running again.
 pm ›
 ----
 
 * `runtime stop --withdraw` withdraws a drain the operator asked with `DELETE /api/v1/operator/runtime/stop` (link:../../../../pm-mcp-core/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#withdraw-drain[Runtime Lifecycle, Drain, Stop & Upgrade]) and prints `system.stopping.withdrawn`. The runtime refuses it `not_withdrawable`, the detail naming the line: for a drain of a signal it prints `The drain was started by a signal; it cannot be withdrawn.` (`operator.system.signal_drain`); too late, once the runtime has begun to stop, `system.stopping.too_late` (also for a refusal without a detail). Both exit `1`, since nothing was withdrawn; every other refusal is the refusal of the act.
-* *Stopped*: the console stays open and does not reconnect by itself (link:../shared/system.adoc#stopped[System, Stopped, and Starting Again]); a verb that needs the runtime starts it and prints `Starting the runtime …` first.
+* *Stopped*: the console stays open, shows `✗ reconnecting`, and connects again by itself once the runtime runs, without starting it (link:../shared/system.adoc#stopped[System, Stopped, and Starting Again]); a verb that needs the runtime starts it and prints `Starting the runtime …` first.
 
 [#t-restart]
 == Restarting
@@ -218,13 +218,13 @@ Restart the runtime?
   k) keep it running
 ◐ Restarting … the clients connect again by themselves.
 ✓ Reconnected: pm-mcpd 0.9.1, restarted at 14:41. 1 question open, 1 plan running.
-pm [1 question] ›
+pm !1 ›
 ----
 
 * `--when-done` and `--now` answer the choice of when, so the verb asks nothing; without either it
   asks, `Enter` takes the drain, and `k` keeps the runtime running.
 
-* *Not back in time*: `The runtime did not come back. On the machine: pm-operator status.`, and the prompt shows `(reconnecting)` (xref:04-console.adoc#connection[The Console, Connection]).
+* *Not back in time*: `The runtime did not come back. On the machine: pm-operator status.`, and the prompt shows `✗ reconnecting` (xref:04-console.adoc#connection[The Console, Connection]).
 
 [#t-upgrade]
 == Upgrading
@@ -387,8 +387,8 @@ The texts of the view and of the acts are those of link:../shared/system-texts.a
 |Die Runtime läuft mit {runtime}, diese Konsole mit {console}. Verlasse sie und öffne pm-operator erneut.
 
 |`operator.system.too_narrow`
-|The system view needs {columns} columns; here is a snapshot instead.
-|Die Systemansicht braucht {columns} Spalten; hier ist stattdessen eine Momentaufnahme.
+|The system view needs {needed} columns, this terminal has {actual}; here is a snapshot instead.
+|Die Systemansicht braucht {needed} Spalten, dieses Terminal hat {actual}; hier ist stattdessen eine Momentaufnahme.
 
 |`operator.system.models.summary`
 |{window} · {by} · {calls, plural, one {# call} other {# calls}} · {tokens}
@@ -400,7 +400,7 @@ The texts of the view and of the acts are those of link:../shared/system-texts.a
 
 |`operator.system.keep`
 |k) keep it running
-|l) lass sie laufen
+|b) lass sie laufen
 
 |`operator.system.stopped_no_input`
 |runtime {act} needs the choice of when; answer it with --when-done or --now.

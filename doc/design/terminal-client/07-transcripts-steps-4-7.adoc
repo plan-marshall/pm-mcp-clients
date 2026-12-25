@@ -240,7 +240,7 @@ Check again? [Enter]   o) choose another store   ?   › ⏎
 ----
 
 * `store.unavailable` is the operator's choice. `l` (here the primary link) runs `store.detect` again and checks the same store, under the consent already given; `o` returns to `store.choose` with the other stores. Nothing is written to the file store in place of the chosen one.
-* Later, a recorded store that has become unavailable makes every step that needs a credential refuse with `credential_store_unavailable` and its fix (`common.error.credential_store_unavailable`, xref:09-texts-common.adoc#texts-common[Common]); `pm-operator status` names it too.
+* Later, a recorded store that has become unavailable makes every step that needs a credential refuse with `credential_store_unavailable` and its fix (`error.credential_store_unavailable`, xref:09-texts-common.adoc#texts-common[Common]); `pm-operator status` names it too.
 
 [#t-store-move]
 === A Later Change Moves the Tokens (`config credentials`, `store.confirm-move`, `store.move`)

@@ -57,8 +57,8 @@ The texts of the machine settings' own states (`settings.choose`, `settings.docu
 |Dokumente
 
 |`onboard.settings.documents.title`
-|How should documents be taken into a plan?
-|Wie sollen Dokumente in einen Plan übernommen werden?
+|How documents are taken into a plan
+|Wie Dokumente in einen Plan übernommen werden
 
 |`onboard.settings.documents.copy`
 |Copy
@@ -174,14 +174,6 @@ The terminal's lines of `web devices`, `config`, `config consents`, `config docu
 |The console needs no pairing and is not listed. Network listener: {state, select, on {on} unknown {unknown} other {off}}.
 |Die Konsole braucht keine Kopplung und steht nicht in der Liste. Netzwerk-Listener: {state, select, on {an} unknown {unbekannt} other {aus}}.
 
-|`operator.devices.act_prompt`
-|Act on a device: {range}
-|Wähle ein Gerät: {range}
-
-|`operator.devices.rename_or_revoke`
-|Rename or revoke?
-|Umbenennen oder widerrufen?
-
 |`operator.devices.label_prompt`
 |Label
 |Bezeichnung
@@ -191,28 +183,28 @@ The terminal's lines of `web devices`, `config`, `config consents`, `config docu
 |Umbenannt: {label}
 
 |`operator.devices.revoke_confirm`
-|Revoke {label}? It is signed out at once; its open pages close with the reason.
-|{label} widerrufen? Das Gerät ist sofort abgemeldet; seine offenen Seiten schließen sich mit dem Grund.
+|Revoke {label}? ({id}) It is signed out at once; its open pages close with the reason.
+|{label} widerrufen? ({id}) Das Gerät ist sofort abgemeldet; seine offenen Seiten schließen sich mit dem Grund.
 
 |`operator.devices.revoke_this_confirm`
-|Revoke {label}? It is the browser you are using on this machine: its pages close and show the pairing page; a new code pairs it again.
-|{label} widerrufen? Das ist der Browser, den du auf dieser Maschine benutzt: seine Seiten schließen sich und zeigen die Kopplungsseite; ein neuer Code koppelt ihn wieder.
+|Revoke {label}? ({id}) It is the browser you are using on this machine: its pages close and show the pairing page; a new code pairs it again.
+|{label} widerrufen? ({id}) Das ist der Browser, den du auf dieser Maschine benutzt: seine Seiten schließen sich und zeigen die Kopplungsseite; ein neuer Code koppelt ihn wieder.
 
 |`operator.devices.revoke_action`
 |Revoke
 |Widerrufe
 
 |`operator.devices.revoked`
-|Revoked: {label}
-|Widerrufen: {label}
+|Revoked: {label} ({id})
+|Widerrufen: {label} ({id})
 
 |`operator.devices.revoked_all`
 |Revoked {count, plural, one {# device} other {# devices}}. No browser is paired; web pair issues a new code.
 |{count, plural, one {# Gerät} other {# Geräte}} widerrufen. Kein Browser ist gekoppelt; web pair gibt einen neuen Code aus.
 
 |`operator.devices.revoked_this`
-|Revoked: {label}. web pair issues a new code.
-|Widerrufen: {label}. web pair gibt einen neuen Code aus.
+|Revoked: {label} ({id}). web pair issues a new code.
+|Widerrufen: {label} ({id}). web pair gibt einen neuen Code aus.
 
 |`operator.settings.open_prompt`
 |Open: {range}

@@ -186,7 +186,7 @@ A step of the project's onboarding after its settings, and a page of the project
                                                                      [Done]
 ----
 
-* *The proposal*: the machine's items whose labels match the project's detected ecosystems and technologies are preselected and marked as proposed; every other item of those ecosystems is offered unticked. A project starts with nothing but what the operator confirms.
+* *The proposal*: the machine's items whose labels match the project's detected ecosystems and technologies are preselected and marked as proposed; every other item of those ecosystems is offered unticked. While the project's `kit` is absent, its whitelist is the shipped items among the proposed ones; _Done_ writes `kit`, and an item from outside the release is never in it without the operator's choice (link:../../../../pm-mcp-core/doc/specification/kits/04-levels-and-selection.adoc#kit-project[Kits Specification, Project]).
 * *A server* is switched on with the tools picked from its fetched list (_Tools…_), never typed; an item switched on whose `provides` another switched-on item holds is refused with `provides_conflict`, and the dialogue of <<confirm>> resolves it.
 * *The checkout's skills* are listed from the harness skill directories and `.marshall/skills/` at the checkout's current commit, each with its harness and, where a lock file names it, its source. _Adopt…_ runs the intake (<<intake>>) with the source `checkout:<path>@<commit>`; the adopted skill is then an item of this project only.
 * *A module of another ecosystem* is named with the two choices; neither is taken silently, and _Leave the module without its items_ is shown on each of its deliverables in the outline later.
@@ -226,4 +226,4 @@ Shown with a task in the plan view (link:plan-view.adoc[Plan View]), and by `kit
 [#texts]
 == Texts
 
-Keys of the area `kit`, shared by both clients (link:texts-and-languages.adoc#keys[Keys and Packs]); the texts are written when the design is agreed.
+Keys of the area `kit`, shared by both clients (link:texts-and-languages.adoc#keys[Keys and Packs]).

@@ -127,7 +127,7 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.work.tasks_console`
 |tasks  {running} running · {queued} queued
-|Tasks  {running} laufen · {queued} in der Warteschlange
+|Aufgaben  {running} laufen · {queued} in der Warteschlange
 
 |`system.work.projects`
 |{count, plural, one {# project} other {# projects}} with running work
@@ -267,7 +267,7 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.confirm.what`
 |{plans, plural, =0 {} one {# plan} other {# plans}}{epics, plural, =0 {} one { · # epic} other { · # epics}}{tasks, plural, =0 {} one { · # task} other { · # tasks}}{jobs, plural, =0 {} one { · # job} other { · # jobs}}{workers, plural, =0 {} one { · # worker} other { · # workers}}
-|{plans, plural, =0 {} one {# Plan} other {# Pläne}}{epics, plural, =0 {} one { · # Epic} other { · # Epics}}{tasks, plural, =0 {} one { · # Task} other { · # Tasks}}{jobs, plural, =0 {} one { · # Job} other { · # Jobs}}{workers, plural, =0 {} one { · # Worker} other { · # Worker}}
+|{plans, plural, =0 {} one {# Plan} other {# Pläne}}{epics, plural, =0 {} one { · # Epic} other { · # Epics}}{tasks, plural, =0 {} one { · # Aufgabe} other { · # Aufgaben}}{jobs, plural, =0 {} one { · # Job} other { · # Jobs}}{workers, plural, =0 {} one { · # Worker} other { · # Worker}}
 
 |`system.confirm.nothing_runs`
 |Nothing runs.
@@ -283,7 +283,7 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.confirm.drain_explain`
 |Nothing new starts. Each running task and job finishes, then the runtime stops.
-|Nichts Neues startet. Jeder laufende Task und Job wird fertig, dann stoppt die Runtime.
+|Nichts Neues startet. Jede laufende Aufgabe und jeder Job wird fertig, dann stoppt die Runtime.
 
 |`system.confirm.now`
 |Now
@@ -291,7 +291,7 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.confirm.now_explain`
 |Running tasks are withdrawn and jobs stopped. Everything goes on from its last committed state at the next start.
-|Laufende Tasks werden zurückgezogen und Jobs gestoppt. Alles geht beim nächsten Start vom letzten gespeicherten Stand weiter.
+|Laufende Aufgaben werden zurückgezogen und Jobs gestoppt. Alles geht beim nächsten Start vom letzten gespeicherten Stand weiter.
 
 |`system.confirm.stop_note`
 |Every client sees that it stops. Start it again on this machine: pm-operator runtime start.
@@ -483,7 +483,7 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.upgrade.failed_before`
 |The upgrade to {version} failed while {step}: {reason}. {installed} keeps running; nothing was changed.
-|Die Aktualisierung auf {version} ist beim Schritt „{step}" fehlgeschlagen: {reason}. {installed} läuft weiter; nichts wurde geändert.
+|Die Aktualisierung auf {version} ist beim Schritt „{step}“ fehlgeschlagen: {reason}. {installed} läuft weiter; nichts wurde geändert.
 
 |`system.upgrade.failed_start`
 |{version} did not start: {reason}. {installed} was restored and runs again; running work goes on from its last committed state.
@@ -495,7 +495,7 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.upgrade.try_again`
 |Try again
-|Versuche es erneut
+|Erneut versuchen
 
 |`system.mismatch.web`
 |The runtime now runs {version}; the web app loads again.

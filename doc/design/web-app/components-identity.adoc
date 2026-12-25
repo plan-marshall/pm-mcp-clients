@@ -32,7 +32,7 @@ Source and surface: `pm-web-app/src/lib/components/ProjectMark.svelte` and `pm-w
 [#place]
 == Where the Marks Stand
 
-A view never decides between a mark and a kind icon itself: `SubjectMark` (`pm-web-app/src/lib/components/SubjectMark.svelte`) draws the identity mark of a record that carries one, and the kind icon as before for a project or an epic whose record carries none or one this client cannot draw (link:components-tags.adoc[Tags and Kinds]). It has two forms:
+A view never decides between a mark and a kind icon itself: `SubjectMark` (`pm-web-app/src/lib/components/SubjectMark.svelte`) draws the identity mark of a record that carries one, and the kind icon for a project or an epic whose record carries none or one this client cannot draw (link:components-tags.adoc[Tags and Kinds]). It has two forms:
 
 * *In place of the kind icon*, in a row or a head of the project or the epic itself. The kind's word stays, shown or visually hidden as it was. Where the name follows, the mark is decorative.
 * *Alone*, first in a row of something else, to say whose it is. It carries no word, and a record without a mark draws nothing there; the row's own kind icon follows it.
@@ -101,7 +101,7 @@ A glyph is a choice, never a proposal: nothing proposes one, and a tile shows ei
 |`planet` |`shell` |`lantern` |`kite`
 |===
 
-Source and surface: `pm-web-app/src/lib/icons/identity/` holds one SVG per name, named `<name>.svg`; the components draw the glyph in place of the letters when the mark names one. `shell`, `lantern` and `kite` are the three further names added to the set on 2026-12-15.
+Source and surface: `pm-web-app/src/lib/icons/identity/` holds one SVG per name, named `<name>.svg`; the components draw the glyph in place of the letters when the mark names one.
 
 [#colours]
 == Identity Colours

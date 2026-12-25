@@ -10,7 +10,7 @@ The `pm-mock-runtime` module provides an in-memory, scenario-driven mock server 
 
 == Overview
 
-The mock runtime implements the link:../doc/plans/api-contract.adoc[Local API] `/api/v1` according to the contract defined in `pm-api`. It is driven by declarative scenario files rather than a live execution engine, allowing client applications to be developed and tested against every state a flow can produce—including edge cases that are difficult to reproduce with a live engine (such as unauthenticated harnesses, locked keychains, refused tokens, slow checks, or simulated failures).
+The mock runtime implements the link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#local-api[Local API] `/api/v1` according to the contract defined in `pm-api`. It is driven by declarative scenario files rather than a live execution engine, allowing client applications to be developed and tested against every state a flow can produce—including edge cases that are difficult to reproduce with a live engine (such as unauthenticated harnesses, locked keychains, refused tokens, slow checks, or simulated failures).
 
 === Key Properties
 
@@ -49,7 +49,7 @@ PM_MOCK_WEB_PORT=7420 ./pm-mock-runtime/start.sh --scenario onboarding-happy
 
 The script automatically:
 * Runs an incremental Maven build (`./mvnw -am` without `clean`) if sources have changed or target classes are missing.
-* Dynamically discovers and lists all available scenarios from `src/main/resources/scenarios/` with a numbered menu if no scenario argument is passed.
+* Lists the canonical scenarios of `src/main/resources/scenarios/primary.txt` in a numbered menu if no scenario argument is passed.
 * Starts the mock runtime in the background, writes its PID to `target/pm-mock-runtime.pid`, and outputs logs to `target/pm-mock-runtime.log`.
 
 To stop the background server:
@@ -74,7 +74,7 @@ To stop the background server:
 
 | `-s, --scenario`
 | `<name\|path>`
-| Initial scenario name (e.g. `status-only`, `onboarding-happy`) or path to a scenario JSON file. Defaults to `status-only`.
+| Initial scenario name (e.g. `running-work`), a state of a scenario (`running-work#control.overdue`), the name of a case (`status-only`, `onboarding-happy`), or the path to a scenario JSON file. Defaults to `status-only`.
 
 | `-b, --base`
 | `<dir>`
@@ -87,6 +87,10 @@ To stop the background server:
 | `-t, --token`
 | `<token>`
 | Fixed runtime token for authentication on the Unix domain socket. Defaults to a generated token.
+
+| `-d, --device-secret`
+| `<secret>`
+| Fixed device secret of the web listener. Defaults to the secret kept in the base directory.
 
 | `--timing`
 | `<realistic\|ordered>`
@@ -138,6 +142,7 @@ The mock runtime exposes dedicated control endpoints on both listeners for test 
 * `POST /mock/scenario`: Switches the active scenario dynamically using a name-based lookup. Accepts a JSON body `{"scenario": "<name>"}` or query parameters `?name=<name>`.
 * `POST /mock/goto/{state}`: Jumps directly to any target state within the active scenario (useful for skipping directly to a specific review or error screen).
 * `POST /mock/broadcast`: Triggers a custom Server-Sent Event broadcast to all connected SSE clients. The body is `{"event": <name>, "data": <payload>}`. A chat event (`chat.*`) plays another device: its `chat_id` names the chat, the event is applied to it and sent on the stream of the chat's subject (see <<chats>>); a chat nobody opened is refused `target_not_found`, a payload its event's `pm-api` record refuses `invalid_arguments`. A `plan.change_captured` applies the capture it announces to the list a later read answers, so the tab that follows the event serves the new capture. The payload may carry that capture as its `capture` member — a plan's changes in the shape `facts.runtime.plan_changes` holds: a `plan_id`, a `state`, and for a capture its `head`, `base_ref`, `files` and `contents`, or the `reason` of an `unavailable` one. The mock then serves it: a plan before its first capture becomes captured, a captured plan may turn `unavailable` (naming the figures of its last successful capture, which the plan keeps so its tab stays present), and a new list and size replace the old. The announcement's `plan_id`, `head` and size must agree with the capture it carries. Without the member it moves only the head of a capture the fixture already holds, and the announced size must equal the files it serves. Anything else is refused `invalid_arguments` and not sent, because the mock never serves a list whose totals contradict the announcement. A scenario schedules the event with the same members; the loader validates the payload, the capture it carries, and — for an announcement that only moves a head — the capture its state serves, so a scheduled capture that cannot be served fails the scenario's load. A fixture's `plan_changes` entry may serve a cut list (`truncated` with `files_omitted`): the mock computes no diff, so such a fixture lists fewer rows than the runtime's 1000-file bound, and the plan's declared size stays the whole size of the capture (the listed files plus the files left out).
+* `POST /mock/stream/drop` and `POST /mock/stream/restore`: End every open event stream and refuse new ones while the other requests are still answered, and serve them again.
 * `POST /mock/pairing`: Returns the currently open pairing code, or issues a fresh one when the previous code was consumed. The development loop has no terminal client to ask for a replacement; the single-use rule is unchanged, so a consumed code never becomes valid again.
 * `GET /mock/acts`: Returns every operator act recorded since the last reset, oldest first, as `{"count": n, "acts": [{"method", "path", "state"}, ...]}`. An act is an authenticated request that is not a read and not a call to the relay's `/mcp` endpoint; one the runtime refuses is recorded as well, so a dialogue test proves what was sent rather than only what the screen says. `POST /mock/reset` and a scenario switch empty the list.
 * `POST /mock/inject`: Arms a chat failure, played once by the next chat request or reply it matches, then the chat is clean again. The body names it as `{"failure": <name>}`; the answer is `{"armed", "pending"}`, and an unknown name, or a member its failure does not take, is refused `invalid_arguments`. The failures:
@@ -172,7 +177,7 @@ The role answers every chat from one scripted conversation per subject kind, by 
 . The third reply is an untrusted turn, plain as every turn from outside the machine; in an epic's chat it proposes a change to the decomposition draft, and the rows proposal still open is `replaced`.
 . Every later reply is a short answer without a proposal.
 
-Accept and reject act, each announced by `chat.proposal`. A revision of a plan is `accepted` and queued for the plan's next task boundary; the queued revision itself and its refusals are not played by the mock. Every other kind is `applied`: an entry's description replaces the entry's description source, a change to an epic's staged rows or draft moves the epic's decomposition on by one revision, a follow-up plan of ended work opens the start of a new plan in the ended work's project (for seeded ended work and for work a `scope.ended` naming its project ended while the runtime runs; the applied proposal and its `chat.proposal` name the opened entry by `entry_id`, and a follow-up that opened none carries none), and an answer is carried to the decision, which ends the chat (`proposal_carried`). An applied proposal its subject cannot take changes nothing and is logged (`MOCK-100`). A rejected proposal changes nothing, and a proposal answered once is refused a second answer (`act_not_available`).
+Accept and reject act, each announced by `chat.proposal`. A revision of a plan is `accepted` and queued for the plan's next task boundary, where it is `applied`, `refused` when the plan moved on meanwhile, or `lapsed` when the plan left the revision window; each change of the queued revision is announced by `plan.revision_queued`. Every other kind is `applied`: an entry's description replaces the entry's description source, a change to an epic's staged rows or draft moves the epic's decomposition on by one revision, a follow-up plan of ended work opens the start of a new plan in the ended work's project (for seeded ended work and for work a `scope.ended` naming its project ended while the runtime runs; the applied proposal and its `chat.proposal` name the opened entry by `entry_id`, and a follow-up that opened none carries none), and an answer is carried to the decision, which ends the chat (`proposal_carried`). An applied proposal its subject cannot take changes nothing and is logged (`MOCK-100`). A rejected proposal changes nothing, and a proposal answered once is refused a second answer (`act_not_available`).
 
 ==== A Second Device
 
@@ -353,13 +358,13 @@ A scenario file adheres to `format_version: 1`:
       "events": [
         {
           "after_ms": 100,
-          "event": "check",
-          "data": { "id": "version", "result": "pass" }
+          "event": "check.result",
+          "data": { "check_id": "version", "result": "pass" }
         },
         {
           "after_ms": 300,
-          "event": "check",
-          "data": { "id": "login", "result": "fail", "cause": "not logged in" }
+          "event": "check.result",
+          "data": { "check_id": "login", "result": "fail", "cause": { "key": "harness.login.missing", "args": { "harness": "claude" } } }
         }
       ],
       "auto": {
@@ -417,7 +422,7 @@ The module ships with six canonical scenarios, the ones link:src/main/resources/
 
 A state is a jump target where the engine applies the operator facts it carries: `POST /mock/goto/<state>` enters it and re-seeds its control state (plans, epics, holds, settings, chats, reviews), its decisions, reports, projects, start entry, system lifecycle, cleanup job, and its designer registry (units, catalogue blocks, and enrolled projects merged over `designer.ready`, clearing prior in-memory designer edits; reset restores the scenario's start state) — so the views those facts concern show the state, not the scenario's start.
 
-The fine-grained case scenarios (`status-only`, `onboarding-happy`, `web-pairing`, the onboarding harness cases, and the per-flow cases) remain resolvable by name for case-level tests.
+A case is a state of one of these files. `<scenario>#<state>` starts in it, and `ScenarioRegistry` resolves the case names (`status-only`, `onboarding-happy`, `web-pairing`, the onboarding harness cases, and the per-flow cases) to their states.
 
 `StandardScenarios.ALL` provides an unmodifiable list of all delivered standard scenario names.
 
@@ -490,7 +495,7 @@ import de.planmarshall.mock.scenario.StateDefinition;
 var states = Map.of(
     "step1", new StateDefinition(
         Map.of("step", 1, "message", "Welcome"),
-        Map.of("next", new LinkDefinition("step2", "/api/v1/next", "POST", 200, null, 0)),
+        Map.of("next", new LinkDefinition("step2", "POST", "/api/v1/next", 0, 200, null)),
         List.of(),
         null
     ),
@@ -578,6 +583,7 @@ Simulates asynchronous backend progress (e.g. background job finishing) by advan
 * Every link `next` must reference an existing state in `states` (no dangling links).
 * Every `auto.next` must reference an existing state in `states`.
 * Every `representation` must be a valid JSON object.
+* Every event must be one of the closed event catalogue of `pm-api` (`EventName`), and the payload of a chat event must read through its `pm-api` record.
 
 If any invariant is violated, a `ScenarioValidationException` is thrown, naming the file, state, field, and violation reason (e.g. `routes.GET /api/v1/status: route definition must be an object`).
 

@@ -5,30 +5,28 @@
 
 link:README.adoc[Work packages of `pm-mcp-clients`] » Orchestrator Brief
 
-The brief from which the plan-marshall orchestrator bootstraps and plans the implementation epic of this repository. It is read once at the epic's initialisation and again when the epic is re-planned; the epic's ledger then holds the plan, and the link:README.adoc#packages[index] stays the only place that states the status of a package and what it depends on.
+The brief from which the plan-marshall orchestrator bootstraps and plans an epic for the work packages of this repository. It is read once at the epic's initialisation and again when the epic is re-planned; the epic's ledger then holds the plan, and the link:README.adoc#packages[index] stays the only place that states the status of a package and what it depends on.
 
 [#epic]
 == Epic
 
 Slug:: `pm-mcp-clients`
-Title:: `pm-mcp-clients` work packages: client contract, binaries, mock runtime, and the two clients
-Vision:: Implement every work package of the index that is worked through plan-marshall, one plan per package, each landing as one pull request here with the updates of `plan-marshall-documentation` made as part of its own work. The epic covers the packages of roadmap Milestones 2 to 4 and the implementation packages of the link:epic-clients.adoc[client work] (the mock runtime, the message catalogue, the terminal test infrastructure, the contracts, and in both clients the onboarding, decisions, the overview, the plan view, projects, starting work, the actions on plans and epics, the reports, and the system, and the process designer in the web app). It is done when every package in its scope is `done` in the index, or waits on a dependency outside this repository or on a decision, whose reason the epic records.
-Sibling epic:: `pm-mcp-core-m2-m4` in `pm-mcp-core`, run in parallel; an epic orders only its own queue, so dependencies between the repositories stay rows of the indexes.
+Title:: `pm-mcp-clients` work packages: job launcher, client contract, and the two clients
+Vision:: Implement every work package of the index that is worked through plan-marshall, one plan per package, each landing as one pull request here with the updates of `plan-marshall-documentation` made as part of its own work. The epic covers the packages of the index that are not `done`, among them those of the link:epic-clients.adoc[client work]. It is done when every package in its scope is `done` in the index, or waits on a dependency outside this repository or on a decision, whose reason the epic records.
+Other repositories:: an epic orders only its own queue, so dependencies between the repositories stay rows of the indexes.
 
 [#scope]
 == Scope
 
-In scope:: every package of the index except those named below.
-Not in scope:: `cli-design` and `web-design`: design work, run directly in Claude Code sessions without plan-marshall (each file's _How It Is Run_). The epic waits on them as on an outside dependency: a package that depends on one is parked until the index shows it `done`.
-Parked from the start:: `landlock-on-wsl2`: its dependency in the index is the first fully integrated run of the system and the operator's Windows machine with WSL2; the session that reaches that run tells the operator.
+In scope:: every package of the index that is not `done`, except one that a running epic carries.
+Not in scope:: design that needs the operator's acceptance: it is made directly in Claude Code sessions, and a package that waits on it is parked until it is accepted.
+Parked from the start:: `landlock-on-wsl2`, whose dependency in the index is the first fully integrated run of the system and the operator's Windows machine with WSL2; the session that reaches that run tells the operator. `diagrams`, which waits on the layout endpoints of the runtime.
 
 [#order]
 == Order and Priority
 
 * The order is the dependency order of the index; ready packages run in parallel within the parallelization scope.
-* *First*: `profile-documents` and `exec-read-denied-paths`. The sibling epic in `pm-mcp-core` waits on both (its `profile-loader` and, through it, most of its roles and tasks; its `job-confinement-and-environment`); they take the first free slots.
-* *Then*: `api-contract`, which opens `mock-runtime` and the operator verbs; `mock-runtime`, `message-catalogue` and `cli-test-infra` need no design and run before the design gate.
-* *After the gate*: `cli-onboarding`, `web-app-foundation`, `web-onboarding`, each as soon as its design package and `onboarding-contract` are `done`; then the other client packages of both clients, each after its contract (see the index).
+* *First*: `exec-listed-read-set`, `exec-socket-list` and `exec-hardening`. The package `job-confinement-and-environment` of `pm-mcp-core` waits on them; they take the first free slots.
 
 [#workstreams]
 == Suggested Workstreams
@@ -37,23 +35,17 @@ Parked from the start:: `landlock-on-wsl2`: its dependency in the index is the f
 |===
 |Workstream |Packages
 
-|Client contract
-|`api-contract`, `profile-documents`, `installation-layout`
-
-|Operator CLI
-|`operator-checks`, `command-tree`, `operator-enrolment-verbs`, `operator-harness-and-roles-verbs`
-
-|Relay
-|`integration-layers`
-
 |Job launcher
-|`exec-read-denied-paths`, `landlock-on-wsl2`
+|`exec-listed-read-set`, `exec-socket-list`, `exec-hardening`, `landlock-on-wsl2`
 
-|Mock runtime and test infrastructure
-|`mock-runtime`, `message-catalogue`, `cli-test-infra`, `operator-interaction-contract`, `overview-contract`, `process-contract`, `project-contract`, `decision-contract`, `onboarding-contract`, `entry-contract`, `start-contract`, `control-contract`, `report-contract`, `system-contract`, `designer-contract`
+|Client contract
+|`api-hidden-characters`, `harness-decision-log-hold-names`
 
 |Clients
-|`cli-onboarding`, `web-app-foundation`, `web-onboarding`, `cli-decisions`, `web-decisions`, `cli-overview`, `web-overview`, `cli-plan-view`, `web-plan-view`, `cli-projects`, `web-projects`, `cli-start`, `web-start`, `cli-actions`, `web-actions`, `cli-reports`, `web-reports`, `cli-system`, `web-system`, `web-designer`
+|`cli-unit-validate`, `start-lesson-untrusted`, `overview-order-and-size`, `decomposition-source-points`, `voice-local-limit`, `diagrams`
+
+|Web app quality
+|`ui-rule-catalogue`, `npm-release-age`
 |===
 
 [#constraints]
@@ -66,12 +58,11 @@ To be carried into every staged plan spec, beside the rules of `CLAUDE.md` and o
 * *Both clients, one state.* No state is built for one client only; every user-facing text comes from the message catalogue.
 * *Mock first.* Every client-facing flow ships its scenarios in `pm-mock-runtime`; client tests run against the mock runtime, never a hand-made fake.
 * *The onboarding principles*: nothing happens without the operator's consent; preselect as much as possible and hide nothing; every check reports a checkmark or an error with its fix.
-* *No dependency without the operator*: the web toolchain, a browser test runner, and a terminal test library are asked for before they are added.
+* *No dependency without the operator*: a new dependency or plugin is asked for before it is added.
 * *Index discipline*: a plan changes only its own row of the index.
 
 [#bootstrap]
 == Bootstrap
 
-. *Prerequisite*: plan-marshall is set up for this repository (by the operator), as it is for `pm-mcp-core`.
-. Initialise the orchestrator with this file as the brief and the slug above; suggested parallelization scope 3, the ledger in the shared ledger worktree as in `pm-mcp-core`.
-. Decompose along the index: one staged plan per package in scope, the workstreams above, the order and priority above, the standing constraints in every spec, the design packages, and `landlock-on-wsl2` parked.
+. Initialise the orchestrator with this file as the brief and the slug above; suggested parallelization scope 3, the ledger in the shared ledger worktree.
+. Decompose along the index: one staged plan per package in scope, the workstreams above, the order and priority above, the standing constraints in every spec, and the packages named under link:#scope[Scope] parked.

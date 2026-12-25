@@ -5,7 +5,7 @@
 
 One file per work package and this index. How the work is planned, what a package file holds, when a package is ready, and what happens to a package when it is done are stated only in link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_planning_the_work[Project Setup § Planning the Work]. The links assume the repositories checked out beside each other (`../plan-marshall-documentation`, `../pm-mcp-clients`, `../pm-mcp-core`, `../plan-marshall-mcp`); they do not resolve in the web view of a single repository.
 
-The modules of this repository are listed only in the link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc[Module Structure Specification]; each package file names where it lands. The plan-marshall orchestrator bootstraps and re-plans the implementation epic of this repository from the link:orchestrator-brief.adoc[Orchestrator Brief].
+The modules of this repository are listed only in the link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc[Module Structure Specification]; each package file names where it lands. The plan-marshall orchestrator plans an epic for the packages of this index from the link:orchestrator-brief.adoc[Orchestrator Brief].
 
 [#packages]
 == Packages
@@ -77,7 +77,7 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 
 |link:exec-hardening.adoc[`exec-hardening`]
 |`pm-exec`: scopes, system call filter, parent watch and self-check
-|`in progress` (`PLAN-30`)
+|`open`
 |`exec-listed-read-set`
 |Milestone 4
 
@@ -352,25 +352,25 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |Milestone 10
 
 |link:overview-order-and-size.adoc[`overview-order-and-size`]
-|Running work in the stable order the runtime serves; a plan's size of change in the plan view and the completion report
+|The proof that both clients keep running work in the stable order the runtime serves
 |`open`
 |`overview-contract`; `web-plan-view`
 |Milestones 10 and 11
 
-|link:needs-and-find.adoc[`needs-and-find`]
+|`needs-and-find`
 |Everything that waits as one list, and finding work by name, in both clients; the badges of `credential` and `cleanup_due`
-|`open`
+|`done`
 |`overview-contract`; `overview-order-and-size`
 |Milestone 11
 
-|link:web-moving-between-plans.adoc[`web-moving-between-plans`]
-|Web app: the work list beside a plan and an epic (the column chain of link:../design/web-app/navigation.adoc#levels[Navigation]), _Add a plan_ on a project's row, one notification for a burst and none after a reconnect; built by the navigation engine, `PLAN-59` and `PLAN-51` (the notification part landed with `PLAN-51`, the navigation engine with `PLAN-143`, which superseded `PLAN-83`, and _Add a plan_ on the row with `PLAN-59`)
+|`web-moving-between-plans`
+|Web app: the work list beside a plan and an epic (the column chain of link:../design/web-app/navigation.adoc#levels[Navigation]), _Add a plan_ on a project's row, one notification for a burst and none after a reconnect
 |`done`
 |`overview-order-and-size`
 |Milestone 11
 
-|link:relay-session-mode-removal.adoc[`relay-session-mode-removal`]
-|`pm-mcp serve` only as the job relay: the option `--client`, the session mode and its headers removed
+|`relay-session-mode-removal`
+|`pm-mcp serve` only as the job relay, without the option `--client`, a session mode or its headers
 |`done`
 |nothing
 |client work
@@ -394,26 +394,26 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |client work
 
 |link:harness-decision-log-hold-names.adoc[`harness-decision-log-hold-names`]
-|The code carries the documents' names: `harness_id`, the verb `pm-operator harness`, the harness detection, `pm-operator decision-log export`, the intent's `choices`, the hold `integrity_hold`; the old stored names stay readable
+|The code carries the documents' names: `harness_id`, the verb `pm-operator harness`, the harness detection, the intent's `choices`; a record with another stored name stays readable
 |`open`
 |`operator-command-tree`
 |client work
 
-|link:harness-names-in-code.adoc[`harness-names-in-code`]
-|The code says harness where the documents do: the detection's members, the operator gate, the relay's help and Javadoc, the neutral profile's signal variable
-|`done` (the neutral profile is removed; its signal task fell away)
+|`harness-names-in-code`
+|The code says harness where the documents do: the detection's members, the operator gate, the relay's help and Javadoc
+|`done`
 |`harness-decision-log-hold-names`; `relay-session-mode-removal`
 |client work
 
 |`console-notification-signal`
-|The console sends OSC 9 only to the terminals that show it, never to every terminal
-|`done` (built as the operator decided on 2026-12-14: iTerm2, WezTerm and Ghostty, no bell; OSC 99 with its withdrawal and OSC 777 fell away)
+|The console sends OSC 9 only to the terminals that show it (iTerm2, WezTerm and Ghostty), without a bell
+|`done`
 |nothing
 |client work
 
-|link:plan-changes.adoc[`plan-changes`]
+|`plan-changes`
 |A plan's changes, file by file and hunk by hunk, read only in both clients, and a different model in a worker's activity
-|`in progress` (`PLAN-162`..`PLAN-164`)
+|`done`
 |`overview-order-and-size`
 |Milestone 10; client work
 
@@ -429,7 +429,7 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |nothing
 |client work
 
-|link:start-documents-by-others.adoc[`start-documents-by-others`]
+|`start-documents-by-others`
 |Documents written by others at the start: the mark when picked, its line, the trust `third_party`
 |`done`
 |`start-contract`; `cli-start`; `web-start`
