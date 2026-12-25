@@ -44,6 +44,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
@@ -336,6 +337,37 @@ class ConsoleNeedsNoticeTest {
                             () -> assertEquals("! Check  " + epic + " · " + cause + "  →  epic " + epic, english),
                             () -> assertEquals("! Nachsehen  " + epic + " · " + cause + "  →  epic " + epic, german)
         );
+    }
+
+    @ParameterizedTest(name = "{0} of a {1}")
+    @CsvSource({"held,plan", "held,epic", "landing_failed,plan", "landing_failed,epic", "stalled,plan", "stalled,epic",
+            "condition,plan", "condition,epic", "integrity_hold,plan", "integrity_hold,epic", "overdue,plan",
+            "overdue,epic"})
+    @DisplayName("the notice of a hold prints the command needs prints: it opens the plan or the epic the hold is on")
+    void noticeOpensWhatTheHoldIsOn(String kind, String subjectKind) throws Exception {
+        var subject = Generators.letterStrings(4, 12).next();
+        var cause = Generators.letterStrings(4, 12).next();
+        var opened = subjectKind + " " + subject;
+        var needs = String.join(" ", OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(
+                            Map.of("kind", kind, subjectKind, Map.of("id", subject)))));
+
+        var bySubject = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            holdOpened(kind, subject, subjectKind, cause)));
+        var byEnvelope = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            Map.of("event", "hold.opened", "scope", Map.of("kind", subjectKind, "id", subject),
+                                                "data", Map.of("hold_id", "H-1", "kind", kind, "cause", cause))));
+
+        assertAll(
+                            () -> assertEquals(opened, needs, "the command of needs"),
+                            () -> assertEquals(opened, bySubject, "the command of an event that names its subject_kind"),
+                            () -> assertEquals(opened, byEnvelope, "the command of an event with the envelope's scope alone")
+        );
+    }
+
+    /** The command of a notice line: the text behind its last arrow. */
+    private static String commandOf(String notice) {
+        var plain = TestText.plain(String.valueOf(notice));
+        return plain.substring(plain.lastIndexOf("  →  ") + "  →  ".length());
     }
 
     private static Map<String, Object> holdOpened(String kind, String subject, String subjectKind, String cause) {

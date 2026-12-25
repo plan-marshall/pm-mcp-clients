@@ -202,6 +202,54 @@ class ConfigCommandTest {
     }
 
     @Test
+    @DisplayName("config show --machine is the explicit form of the read without a scope")
+    void configShowMachineIsTheReadWithoutAScope() throws Exception {
+        var targets = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            targets.add(request.target());
+            if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[" + PORT_VALUE + "," + FLAG_VALUE + "," + OVERRIDDEN_VALUE + "]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int plainCode = execute("config", "show");
+        var plain = out.toString();
+        out.getBuffer().setLength(0);
+        int machineCode = execute("config", "show", "--machine");
+        var machine = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, plainCode, plain),
+                            () -> assertEquals(0, machineCode, err.toString()),
+                            () -> assertTrue(machine.contains("web.port"), machine),
+                            () -> assertEquals(plain, machine),
+                            () -> assertEquals(List.of("/api/v1/config", "/api/v1/config"), targets.stream()
+                                                .filter(target -> target.startsWith("/api/v1/config")).toList()));
+    }
+
+    @ParameterizedTest(name = "--machine with {0}")
+    @ValueSource(strings = {"--project", "--plan"})
+    @DisplayName("config show refuses --machine together with another level and reads nothing")
+    void configShowRefusesTwoLevels(String other) throws Exception {
+        var targets = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            targets.add(request.target());
+            response.json(200, "[" + PORT_VALUE + "]");
+        });
+
+        int code = execute("config", "show", "--machine", other, Generators.letterStrings(4, 12).next());
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("Name one level: --machine, --project or --plan."),
+                                                err.toString()),
+                            () -> assertTrue(targets.stream().noneMatch(target -> target.startsWith("/api/v1/config")),
+                                                targets.toString()));
+    }
+
+    @Test
     @DisplayName("config show aligns the values in one column")
     void configShowAlignsTheValues() throws Exception {
         fixture.start((request, response) -> {
