@@ -32,6 +32,7 @@ import de.planmarshall.api.config.ConfigValueChange;
 import de.planmarshall.api.config.ConfigValueResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.speech.SpeechRole;
 
 /**
  * The mock's configuration values: the three routes the transport table keeps (Runtime Model, Local
@@ -230,6 +231,13 @@ public final class MockConfigRoutes {
             response.json(409, Map.of(KEY_ERROR, ASPECT_OWNED));
             return;
         }
+        if (level == ConfigOrigin.PROJECT && SpeechRole.CONFIG_KEY_METHODS.equals(key)
+                && !narrows(change.value(), effective(key, machineValues, null, null, planProjects, ConfigOrigin.MACHINE)
+                        .get(KEY_VALUE))) {
+            response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
+                    KEY_MESSAGE, "A project allows a subset of the speech methods the machine allows"));
+            return;
+        }
         var served = served(key, level, scope, machineValues, planProjects);
         if (change.revision() != revisionOf(served)) {
             conflict(response, served);
@@ -239,6 +247,17 @@ public final class MockConfigRoutes {
         var next = ++revision;
         revisionsByLevel(level, scope).put(key, next);
         response.json(200, resource(key, level, change.value(), null, next));
+    }
+
+    /**
+     * @param chosen  the value a project is to have
+     * @param machine the machine's value
+     * @return whether the project names at least one method, each once, and none the machine does not
+     *         allow: a project narrows the machine's speech methods and never widens them
+     */
+    private static boolean narrows(@Nullable Object chosen, @Nullable Object machine) {
+        return chosen instanceof List<?> methods && !methods.isEmpty() && machine instanceof List<?> allowed
+                && allowed.containsAll(methods) && methods.stream().distinct().count() == methods.size();
     }
 
     private synchronized void delete(MockHttpResponse response, ConfigOrigin level, String key,

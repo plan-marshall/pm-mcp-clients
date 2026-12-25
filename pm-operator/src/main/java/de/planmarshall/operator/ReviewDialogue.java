@@ -107,34 +107,38 @@ final class ReviewDialogue {
     }
 
     private int execute() throws IOException {
-        var review = client.review(epicId, register);
-        while (true) {
+        @Nullable
+        ReviewResource review = client.review(epicId, register);
+        while (review != null) {
             var open = review.openItems();
-            if (open.isEmpty()) {
-                return finish();
-            }
-            var item = open.getFirst();
-            show(review, item);
-            var decision = askDecision(review, item);
-            if (decision == null) {
-                return 0;
-            }
-            review = switch (decision) {
-                case KEEP -> keep(item);
-                case DROP -> drop(item);
-                case PROMOTE -> promote(review, item);
-                case EDIT -> edit(review, item);
-                case CHAT -> {
-                    WorkChatDialogue.run(context, out, "epic", epicId, false, !prompt.asks());
-                    yield client.review(epicId, register);
-                }
-                case REMAINING -> acceptRemaining(review);
-                case FINISH -> review;
-            };
-            if (decision == Decision.FINISH) {
-                return finish();
-            }
+            review = open.isEmpty() ? finish() : askItem(review, open.getFirst());
         }
+        return 0;
+    }
+
+    /**
+     * Shows an item and does what the operator decides about it.
+     *
+     * @return the review to go on with, or {@code null} where the operator leaves it
+     */
+    private @Nullable ReviewResource askItem(ReviewResource review, ReviewItemResource item) throws IOException {
+        show(review, item);
+        var decision = askDecision(review, item);
+        if (decision == null) {
+            return null;
+        }
+        return switch (decision) {
+            case KEEP -> keep(item);
+            case DROP -> drop(item);
+            case PROMOTE -> promote(review, item);
+            case EDIT -> edit(review, item);
+            case CHAT -> {
+                WorkChatDialogue.run(context, out, "epic", epicId, false, !prompt.asks());
+                yield client.review(epicId, register);
+            }
+            case REMAINING -> acceptRemaining(review);
+            case FINISH -> finish();
+        };
     }
 
     private enum Decision {
@@ -572,14 +576,15 @@ final class ReviewDialogue {
      */
     private @Nullable ReviewResource decide(ReviewItemResource item, ReviewDisposition disposition,
                         @Nullable String reason) throws IOException {
+        var itemId = OutputSafety.stripControlSequences(item.itemId());
         ReviewResource updated;
         try {
             updated = client.disposition(epicId, item.itemId(), disposition.value(), reason);
         } catch (OperatorRefusedException refused) {
-            sayRefused(refused);
+            prompt.line(Style.Role.DANGER, "control.review.failed_item", Map.of("item", itemId, "reason",
+                                OutputSafety.stripControlSequences(refused.message(prompt.locale()))));
             return null;
         }
-        var itemId = OutputSafety.stripControlSequences(item.itemId());
         if (disposition == ReviewDisposition.DROPPED) {
             prompt.line(Style.Role.DANGER, "operator.actions.review.dropped", Map.of("item", itemId));
         } else {
@@ -625,7 +630,7 @@ final class ReviewDialogue {
      */
     private ReviewResource acceptRemaining(ReviewResource review) throws IOException {
         var open = review.openItems();
-        var taken = open.stream().filter(item -> item.acceptedDisposition() != null).toList();
+        var taken = open.stream().filter(item -> item.acceptedDisposition(register) != null).toList();
         prompt.line("operator.actions.review.remaining", Map.of(COUNT_PARAM, proposed(open).size()));
         open.forEach(this::showProposal);
         if (taken.isEmpty()) {
@@ -641,7 +646,7 @@ final class ReviewDialogue {
             return review;
         }
         for (var item : taken) {
-            var disposition = Objects.requireNonNull(item.acceptedDisposition());
+            var disposition = Objects.requireNonNull(item.acceptedDisposition(register));
             var proposal = Objects.requireNonNull(item.proposal());
             decide(item, disposition, disposition == ReviewDisposition.DROPPED ? proposal.rationale() : null);
         }
@@ -654,13 +659,13 @@ final class ReviewDialogue {
         prompt.raw("  " + OutputSafety.stripControlSequences(item.itemId()) + "  " + firstLine(item.statement()));
         var proposal = item.proposal();
         prompt.raw("      " + proposalWord(item)
-                            + (item.acceptedDisposition() == null ? SEPARATOR + text("control.review.stays_open") : "")
+                            + (item.acceptedDisposition(register) == null ? SEPARATOR + text("control.review.stays_open") : "")
                             + (proposal != null && proposal.knownKind() != null ? SEPARATOR + rationale(proposal) : ""));
     }
 
     private void sayStillOpen(List<ReviewItemResource> open) {
         var forAPlan = open.stream().filter(ReviewDialogue::isProposedForAPlan).count();
-        var withoutProposal = open.stream().filter(item -> item.acceptedDisposition() == null).count() - forAPlan;
+        var withoutProposal = open.stream().filter(item -> item.acceptedDisposition(register) == null).count() - forAPlan;
         if (forAPlan > 0) {
             prompt.line(Style.Role.ATTENTION, "control.review.remaining_plan", Map.of(COUNT_PARAM, forAPlan));
         }
@@ -687,18 +692,31 @@ final class ReviewDialogue {
         return OutputSafety.stripControlSequences(proposal.rationale()).replace('\n', ' ');
     }
 
-    private int finish() throws IOException {
+    /**
+     * Asks whether to write the decisions to the ledger, and writes them. A refusal is printed and
+     * leaves the review open.
+     *
+     * @return the review as the runtime holds it after a refusal, or {@code null} where it is finished
+     *         or the operator says no
+     */
+    private @Nullable ReviewResource finish() throws IOException {
         var answer = prompt.askRaw(MessageCatalogue.format(prompt.locale(), "control.review.finish", Map.of())
                             + "   " + text("operator.actions.yes_no"), STATE_ID,
                             MessageCatalogue.format(prompt.locale(), "control.review.finish", Map.of()), epicId);
         if (!Answers.isYes(answer)) {
-            return 0;
+            return null;
         }
-        var finished = client.commitReview(epicId);
+        ReviewResource finished;
+        try {
+            finished = client.commitReview(epicId);
+        } catch (OperatorRefusedException refused) {
+            sayRefused(refused);
+            return client.review(epicId, register);
+        }
         prompt.line(Style.Role.DONE, "operator.actions.review.finished",
                             Map.of("epic", OutputSafety.stripControlSequences(epicId),
                                                 "done", finished.decided(), "total", finished.total()));
-        return 0;
+        return null;
     }
 
     private ReviewDisposition keptValue() {

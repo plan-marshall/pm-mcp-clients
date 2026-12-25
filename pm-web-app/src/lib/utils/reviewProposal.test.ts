@@ -37,6 +37,16 @@ describe('the proposal of a review item', () => {
     expect(hasKnownProposal(item(null))).toBe(false);
   });
 
+  it.each([undefined, '', '  '])('counts as none without its reason (%o)', (rationale) => {
+    const unreasoned: ReviewItem[] = ['drop', 'promote'].map((kind) => ({
+      ...item(kind),
+      proposal: { kind, rationale: rationale as string },
+    }));
+    expect(unreasoned.map(hasKnownProposal)).toEqual([false, false]);
+    expect(unreasoned.map(isProposedForAPlan)).toEqual([false, false]);
+    expect(acceptedAct(unreasoned[0], 'findings')).toBeNull();
+  });
+
   it('is for a plan only where a plan is proposed', () => {
     expect(isProposedForAPlan(item('promote'))).toBe(true);
     expect(isProposedForAPlan(item('keep'))).toBe(false);

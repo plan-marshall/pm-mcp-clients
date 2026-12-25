@@ -770,6 +770,52 @@ describe('EpicView component', () => {
       );
     });
 
+    it('takes them for the review they were confirmed in when another one is opened meanwhile', async () => {
+      const review = reviewOf(['keep', 'keep']);
+      const watches = reviewOf(['promote'], 'watches');
+      const answers: Array<(answer: ReviewResource) => void> = [];
+      const keep = vi
+        .spyOn(apiClient, 'keepReviewItem')
+        .mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+      await takeTheRemaining('findings', review);
+      await fireEvent.click(screen.getByTestId('review-close'));
+      vi.spyOn(apiClient, 'getEpicReview').mockResolvedValue(watches);
+      await fireEvent.click(screen.getByTestId('open-watches-review'));
+      await screen.findByRole('dialog', { name: 'relay-hardening · watches review' });
+
+      answers[0](review);
+      await waitFor(() => expect(keep).toHaveBeenCalledTimes(2));
+      answers[1](review);
+
+      expect(keep.mock.calls).toEqual([
+        ['relay-hardening', 'findings', 'F-0', 'finding'],
+        ['relay-hardening', 'findings', 'F-1', 'finding'],
+      ]);
+      await waitFor(() => expect(apiClient.getEpicResource).toHaveBeenCalledTimes(2));
+      expect(screen.getAllByTestId(/^review-item-/)).toHaveLength(1);
+      expect(screen.getByTestId('review-promote')).toBeEnabled();
+    });
+
+    it('names every refused act with its item, and reads the review again', async () => {
+      const review = reviewOf(['drop', 'keep', 'keep']);
+      const conflict = Object.assign(new Error('conflict'), {
+        status: 409,
+        body: { error: 'conflict' },
+      });
+      vi.spyOn(apiClient, 'dropReviewItem').mockRejectedValue(conflict);
+      vi.spyOn(apiClient, 'keepReviewItem')
+        .mockRejectedValueOnce(conflict)
+        .mockResolvedValue(review);
+
+      await takeTheRemaining('findings', review);
+
+      const notice = await screen.findByTestId('review-notice');
+      expect(notice).toHaveTextContent('F-0: the review act did not go through: ');
+      expect(notice).toHaveTextContent('F-1: the review act did not go through: ');
+      expect(notice).not.toHaveTextContent('F-2');
+      expect(apiClient.getEpicReview).toHaveBeenCalledTimes(2);
+    });
+
     it('names a refused act, goes on with the next item and keeps the review open', async () => {
       const review = reviewOf(['drop', 'keep']);
       const drop = vi
@@ -782,7 +828,7 @@ describe('EpicView component', () => {
       await takeTheRemaining('findings', review);
 
       expect(await screen.findByTestId('review-notice')).toHaveTextContent(
-        /The review act did not go through: /,
+        /F-0: the review act did not go through: /,
       );
       expect(drop).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(keep).toHaveBeenCalledTimes(1));
@@ -805,9 +851,10 @@ describe('EpicView component', () => {
     await fireEvent.click(screen.getByTestId('review-drop'));
 
     expect(await screen.findByTestId('review-notice')).toHaveTextContent(
-      /The review act did not go through: /,
+      /F-0004: the review act did not go through: /,
     );
     expect(screen.getByTestId('review-drop-reason')).toHaveValue('fixed with the last landing');
+    expect(apiClient.getEpicReview).toHaveBeenCalledTimes(2);
   });
 
   it('opens the findings review on its first open item, with the counts the card shows', async () => {

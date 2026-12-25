@@ -102,6 +102,14 @@ Keys of the area `control`, shared by both clients (link:texts-and-languages.ado
 |{count, plural, one {# item has no proposal to take and stays open.} other {# items have no proposal to take and stay open.}}
 |{count, plural, one {# Eintrag hat keinen Vorschlag zum Übernehmen und bleibt offen.} other {# Einträge haben keinen Vorschlag zum Übernehmen und bleiben offen.}}
 
+|`control.review.failed`
+|The review act did not go through: {reason}
+|Die Prüfaktion ging nicht durch: {reason}
+
+|`control.review.failed_item`
+|{item}: the review act did not go through: {reason}
+|{item}: Die Prüfaktion ging nicht durch: {reason}
+
 |`control.review.stage`
 |Stage it
 |Merke ihn vor

@@ -516,9 +516,6 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         private @Nullable String refusedDetail(List<String> args) {
-            if (args.isEmpty()) {
-                return "";
-            }
             var flag = forbiddenFlag(args);
             if (flag != null) {
                 return flag;

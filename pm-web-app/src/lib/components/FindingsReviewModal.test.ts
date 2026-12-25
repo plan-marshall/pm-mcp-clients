@@ -529,6 +529,42 @@ describe('FindingsReviewModal component', () => {
     expect(screen.queryByTestId('review-remaining-yes')).not.toBeInTheDocument();
   });
 
+  it('offers the reason of a refused drop again when its item is selected again', async () => {
+    const twoOpen = { ...review, items: review.items.map((item) => ({ ...item, state: 'open' })) };
+    render(FindingsReviewModal, {
+      props: {
+        epicId: 'relay-hardening',
+        review: twoOpen,
+        open: true,
+        onDrop: vi.fn().mockResolvedValue(false),
+      },
+    });
+    await fireEvent.input(screen.getByTestId('review-drop-reason'), {
+      target: { value: 'fixed with the last landing' },
+    });
+    await fireEvent.click(screen.getByTestId('review-drop'));
+
+    await fireEvent.click(screen.getByTestId('review-item-F-0005'));
+    expect(screen.getByTestId('review-drop-reason')).toHaveValue('');
+    await fireEvent.click(screen.getByTestId('review-item-F-0004'));
+
+    expect(screen.getByTestId('review-drop-reason')).toHaveValue('fixed with the last landing');
+  });
+
+  it('takes no confirmation of the remaining proposals while an act is under way', async () => {
+    const keepable: ReviewResource = {
+      ...review,
+      items: [{ ...review.items[0], proposal: { kind: 'keep', rationale: 'it still holds' } }],
+    };
+    const onAcceptRemaining = vi.fn();
+    const props = { epicId: 'relay-hardening', review: keepable, open: true, onAcceptRemaining };
+    const { rerender } = render(FindingsReviewModal, { props });
+    await fireEvent.click(screen.getByTestId('review-accept-remaining'));
+    await rerender({ ...props, busy: true });
+
+    expect(screen.getByTestId('review-remaining-yes')).toBeDisabled();
+  });
+
   it('keeps the typed reason of a drop that was refused, and forgets it once the drop was taken', async () => {
     const onDrop = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     render(FindingsReviewModal, {

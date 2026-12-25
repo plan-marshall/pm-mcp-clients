@@ -70,6 +70,8 @@
   let editing = $state(false);
   let promoting = $state(false);
   let confirmingRemaining = $state(false);
+  /** The reason typed for each drop the runtime refused, by the item, offered again with it. */
+  const refusedReasons = new Map<string, string>();
   /** Whether the remaining proposals were taken: the lines on what stays open then follow. */
   let remainingTaken = $state(false);
 
@@ -94,6 +96,7 @@
       // A close — whether the modal's own or a parent's — forgets the selection, so the next open
       // selects its own first open item instead of a decided one it still remembers.
       selectedId = null;
+      refusedReasons.clear();
       resetDraft();
       return;
     }
@@ -138,6 +141,7 @@
   function select(item: ReviewItem): void {
     selectedId = item.item_id;
     resetDraft();
+    dropReason = refusedReasons.get(item.item_id) ?? '';
   }
 
   /** Forgets the words, the panels and the confirmations of the item selected before. */
@@ -169,9 +173,14 @@
   async function drop(): Promise<void> {
     if (!selected || !dropReason.trim()) return;
     const itemId = selected.item_id;
-    const taken = await onDrop(itemId, dropReason.trim());
+    const reason = dropReason.trim();
+    if ((await onDrop(itemId, reason)) === false) {
+      refusedReasons.set(itemId, reason);
+      return;
+    }
+    refusedReasons.delete(itemId);
     // Another item may be selected by now, with a reason of its own.
-    if (taken !== false && selectedId === itemId) dropReason = '';
+    if (selectedId === itemId) dropReason = '';
   }
 
   function acceptRemaining(): void {
@@ -507,7 +516,12 @@
     </Button>
     {#if confirmingRemaining}
       {#if takeableCount > 0}
-        <Button variant="secondary" data-testid="review-remaining-yes" on:click={acceptRemaining}>
+        <Button
+          variant="secondary"
+          data-testid="review-remaining-yes"
+          disabled={busy}
+          on:click={acceptRemaining}
+        >
           {$t('control.review.accept')}
         </Button>
       {/if}
@@ -707,6 +721,8 @@
     background-color: var(--color-danger-subtle);
     color: var(--color-danger);
     font-size: var(--text-sm);
+    /* One line for each refused act. */
+    white-space: pre-line;
   }
 
   .review-modal__empty {

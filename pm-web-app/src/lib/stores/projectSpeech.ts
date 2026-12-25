@@ -12,10 +12,10 @@ import { apiClient } from '../api/client';
  */
 export type ProjectMethods = readonly string[] | 'machine' | 'unread';
 
-const known = writable<Readonly<Record<string, ProjectMethods>>>({});
+const known = writable<ReadonlyMap<string, ProjectMethods>>(new Map());
 
 /** What is known by project; a project whose first read has no answer yet is absent. */
-export const projectMethodsStore: Readable<Readonly<Record<string, ProjectMethods>>> = {
+export const projectMethodsStore: Readable<ReadonlyMap<string, ProjectMethods>> = {
   subscribe: known.subscribe,
 };
 
@@ -30,10 +30,10 @@ async function load(project: string): Promise<void> {
   try {
     answer = (await apiClient.getProjectSpeechMethods(project)) ?? 'machine';
   } catch {
-    answer = get(known)[project] ?? 'unread';
+    answer = get(known).get(project) ?? 'unread';
   }
   read.underWay = false;
-  if (reads.get(project) === read) known.update((all) => ({ ...all, [project]: answer }));
+  if (reads.get(project) === read) known.update((all) => new Map(all).set(project, answer));
 }
 
 /**
@@ -42,7 +42,7 @@ async function load(project: string): Promise<void> {
  * @param project the project of the field
  */
 export async function ensureProjectMethods(project: string): Promise<void> {
-  const answer = get(known)[project];
+  const answer = get(known).get(project);
   const isKnown = answer !== undefined && answer !== 'unread';
   if (isKnown || reads.get(project)?.underWay || !apiClient.isPaired()) return;
   await load(project);
@@ -56,5 +56,5 @@ export function readProjectMethodsAgain(): void {
 /** Forgets every project with the pairing it was read over, also a read still under way. */
 export function forgetProjectMethods(): void {
   reads.clear();
-  known.set({});
+  known.set(new Map());
 }

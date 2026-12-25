@@ -9,7 +9,7 @@ import {
 } from './projectSpeech';
 import { handleRuntimeEvent } from './runtime';
 
-const known = () => get(projectMethodsStore)['docs'];
+const known = () => get(projectMethodsStore).get('docs');
 
 describe('the methods a project allows', () => {
   beforeEach(() => {
@@ -33,7 +33,7 @@ describe('the methods a project allows', () => {
     const request = vi.spyOn(apiClient, 'request').mockResolvedValue(entries as never);
     await ensureProjectMethods('a b');
     expect(request).toHaveBeenCalledExactlyOnceWith('GET', '/api/v1/config?project=a%20b');
-    expect(get(projectMethodsStore)['a b']).toEqual(expected);
+    expect(get(projectMethodsStore).get('a b')).toEqual(expected);
   });
 
   it('are read once, however many fields ask, and again after a read that failed', async () => {
@@ -49,6 +49,14 @@ describe('the methods a project allows', () => {
     await ensureProjectMethods('docs');
     expect(read).toHaveBeenCalledTimes(2);
     expect(known()).toEqual(['local']);
+  });
+
+  it('are read for a project named as a member every object has', async () => {
+    const read = vi.spyOn(apiClient, 'getProjectSpeechMethods').mockResolvedValue(['local']);
+    expect(get(projectMethodsStore).get('constructor')).toBeUndefined();
+    await ensureProjectMethods('constructor');
+    expect(read).toHaveBeenCalledOnce();
+    expect(get(projectMethodsStore).get('constructor')).toEqual(['local']);
   });
 
   it('are not asked for without a pairing', async () => {
