@@ -202,7 +202,7 @@ pm [1 question] › answer Q-007
 Question Q-007 · plan fix-relay · execute · blocks the plan · can be undone
   …
 Rebase onto main? [Enter]   other: 1-3   w) in my own words   m) add a note   h) chat   x) none fits   l) later   ?   › h
-Chat · fix-relay · with implement · decision Q-007      an empty first line leaves it
+Chat · fix-relay · with implement · decision Q-007      an empty line leaves it
   you        › What does a rebase mean for the open pull request #214?
     ▶  implement answers
   implement  #214 has 2 review comments on RelayServer.java. A rebase rewrites
@@ -232,7 +232,7 @@ pm [2 questions] › answer Q-016
 Question Q-016 · plan storage-v2 · execute · blocks the plan · can be undone
   How is the old store migrated?
 …   h) chat   x) none fits   l) later   ?   › h
-Chat · storage-v2 · with replan · decision Q-016        an empty first line leaves it
+Chat · storage-v2 · with replan · decision Q-016        an empty line leaves it
   you        › Could the plan avoid the migration altogether?
   replan     Yes: the new store can read the old files as they are.
   Proposed change
@@ -243,7 +243,7 @@ Accept? [Enter]   r) reject   ?   › ⏎
 – Q-016 is closed: the revision removed the need for it (nothing is migrated); the chat has ended with it.
 pm [1 question] › answer Q-014
 …   h) chat   x) none fits   l) later   ?   › h
-Chat · fix-relay · with replan · decision Q-014         an empty first line leaves it
+Chat · fix-relay · with replan · decision Q-014         an empty line leaves it
   you        › Why is this asked now and not after the review?
   replan     The task graph needs it before TASK-7 can be planned.
   you        › ⏎
