@@ -1,0 +1,127 @@
+"""Tests of the breeding: `python3 -m unittest test_breed` in this folder; needs neither Blender nor numpy."""
+
+import random
+import unittest
+
+import breed
+import traits
+from breed import Candidate, Choice
+
+EARS = [name for name, trait in traits.TRAITS.items() if trait.aspect == 'ears']
+EYES = [name for name, trait in traits.TRAITS.items() if trait.aspect == 'eyes']
+
+
+def candidate(number: int, share: float, generation: int = 1) -> Candidate:
+    """A candidate whose values all lie at one share of their ranges."""
+    values = {name: min(trait.high, trait.low + share * (trait.high - trait.low)) for name, trait in traits.TRAITS.items()}
+    return Candidate(number, generation, 'close', (), values)
+
+
+class CrossTest(unittest.TestCase):
+    def test_takes_an_aspect_from_the_parent_that_was_named(self) -> None:
+        one, two = candidate(1, 0.2), candidate(2, 0.8)
+        for seed in range(12):
+            child = breed.cross([one, two], {'ears': 1, 'eyes': 2}, random.Random(seed))
+            self.assertEqual({n: one.values[n] for n in EARS}, {n: child[n] for n in EARS})
+            self.assertEqual({n: two.values[n] for n in EYES}, {n: child[n] for n in EYES})
+
+    def test_mixes_whole_aspects_and_stays_between_the_parents(self) -> None:
+        one, two = candidate(1, 0.2), candidate(2, 0.8)
+        origins = set()
+        for seed in range(20):
+            child = breed.cross([one, two], {}, random.Random(seed))
+            for name in traits.TRAITS:
+                low, high = sorted((one.values[name], two.values[name]))
+                self.assertTrue(low <= child[name] <= high, name)
+            origins.add(tuple(child[n] == one.values[n] for n in ('head_w', 'ear_len', 'eye_x', 'muz_w', 'star')))
+        self.assertGreater(len(origins), 3)
+
+
+class VaryTest(unittest.TestCase):
+    def test_leaves_a_frozen_aspect_unchanged(self) -> None:
+        one = candidate(1, 0.5)
+        child = breed.vary(one.values, 0.3, random.Random(3), frozen=('ears',))
+        self.assertEqual({n: one.values[n] for n in EARS}, {n: child[n] for n in EARS})
+        self.assertNotEqual({n: one.values[n] for n in EYES}, {n: child[n] for n in EYES})
+
+    def test_varies_a_lot_more_with_a_larger_amount(self) -> None:
+        one = candidate(1, 0.5)
+        small = breed.vary(one.values, 0.04, random.Random(5))
+        large = breed.vary(one.values, 0.30, random.Random(5))
+        self.assertGreater(breed.distance(one.values, large), 3 * breed.distance(one.values, small))
+
+    def test_keeps_every_value_in_its_range_and_a_switch_whole(self) -> None:
+        for share in (0.0, 1.0):
+            child = breed.vary(candidate(1, share).values, 0.6, random.Random(9))
+            self.assertEqual(child, traits.complete(child))
+            for name in breed.SWITCHES:
+                self.assertIn(child[name], (0.0, 1.0), name)
+
+
+class PushTest(unittest.TestCase):
+    def test_more_goes_further_from_the_source_and_less_goes_back(self) -> None:
+        base = traits.source_values()
+        values = {**base, 'ear_len': base['ear_len'] + 0.4}
+        self.assertGreater(breed.push(values, base, {'ears': 1})['ear_len'], values['ear_len'])
+        less = breed.push(values, base, {'ears': -1})['ear_len']
+        self.assertTrue(base['ear_len'] < less < values['ear_len'])
+
+
+class ChoiceTest(unittest.TestCase):
+    def test_reads_the_text_of_the_page(self) -> None:
+        text = (
+            'MARSHAL generation 2\nfavourite: 11\nkeep: 11, 9\nout: 12\nears: from 9, more\neyes: freeze\n'
+            'shape: from 11, less, freeze\nhat: open\nwords: the nose\nis too big\n'
+        )
+        choice = breed.read_choice(text)
+        self.assertEqual(
+            Choice(2, 11, (11, 9), (12,), {'ears': 9, 'shape': 11}, {'ears': 1, 'shape': -1}, ('eyes', 'shape'),
+                   ('hat',), 'the nose\nis too big'),
+            choice,
+        )
+
+    def test_names_a_line_it_does_not_understand(self) -> None:
+        with self.assertRaisesRegex(ValueError, 'tail'):
+            breed.read_choice('MARSHAL generation 2\ntail: from 9\n')
+
+
+class GenerationTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.family = [candidate(number, 0.1 * number) for number in range(1, 9)]
+        self.choice = Choice(1, favourite=4, keep=(4, 6), take={'ears': 6}, freeze=('eyes',))
+
+    def test_keeps_the_best_one_unchanged_and_first(self) -> None:
+        children = breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7)
+        self.assertEqual(self.family[3].values, children[0].values)
+        self.assertEqual((4,), children[0].parents)
+
+    def test_numbers_go_on_and_parents_are_the_chosen_ones(self) -> None:
+        children = breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7, size=7)
+        self.assertEqual(list(range(9, 16)), [child.number for child in children])
+        self.assertEqual({2}, {child.generation for child in children})
+        for child in children:
+            self.assertLessEqual(set(child.parents), {4, 6})
+
+    def test_a_frozen_aspect_is_the_same_in_every_child_and_the_last_one_is_bold(self) -> None:
+        children = breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7)
+        for child in children:
+            self.assertEqual({n: self.family[3].values[n] for n in EYES}, {n: child.values[n] for n in EYES})
+        self.assertEqual('bold', children[-1].line)
+        far = [breed.distance(children[0].values, child.values) for child in children[1:]]
+        self.assertEqual(max(far), far[-1])
+
+    def test_no_two_are_nearly_the_same(self) -> None:
+        children = breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7)
+        self.assertEqual(7, len(children))
+        for k, one in enumerate(children):
+            for two in children[k + 1 :]:
+                self.assertGreaterEqual(breed.distance(one.values, two.values), breed.VISIBLE)
+
+    def test_the_same_seed_gives_the_same_generation(self) -> None:
+        first = breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7)
+        self.assertEqual(first, breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7))
+        self.assertNotEqual(first, breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=8))
+
+
+if __name__ == '__main__':
+    unittest.main()
