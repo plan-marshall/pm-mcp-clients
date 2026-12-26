@@ -24,10 +24,10 @@ Weights = dict[str, Array]
 
 # a finger: where it begins on the palm (along the paw, toward the thumb), its direction, its length, its thickness
 FINGERS = {
-    'index': ((0.98, 0.40), (1.0, 0.10), 0.84, (0.285, 0.235)),
-    'middle': ((1.06, 0.00), (1.0, 0.00), 0.88, (0.295, 0.24)),
-    'small': ((0.96, -0.39), (1.0, -0.12), 0.72, (0.27, 0.22)),
-    'thumb': ((0.42, 0.42), (0.62, 0.80), 0.80, (0.275, 0.23)),
+    'index': ((0.92, 0.40), (1.0, 0.22), 1.10, (0.235, 0.205)),
+    'middle': ((1.00, 0.00), (1.0, 0.00), 1.16, (0.245, 0.210)),
+    'small': ((0.90, -0.40), (1.0, -0.24), 0.98, (0.230, 0.200)),
+    'thumb': ((0.42, 0.40), (0.55, 0.83), 1.00, (0.250, 0.210)),
 }
 
 
@@ -210,7 +210,7 @@ class Marshal:
             self.add('hat', part, self.rigid(part.mesh, 'hat'))
         self.build_brim()
         for part in f.groups['star'].parts:
-            part.mesh.verts = part.mesh.verts + ahead + [0, -0.50, 0]
+            part.mesh.verts = part.mesh.verts + ahead + [0, -0.70, 0]
             self.add('star', part, self.rigid(part.mesh, 'star'))
         for part in f.groups['body'].parts:
             self.add('body', part, self.trunk(part.mesh.verts))
@@ -385,12 +385,9 @@ class Marshal:
                 ((1.76, 0.70), (1.77, 0.90), (1.80, 0.93), (1.92, 0.92), (2.05, 0.92), (2.09, 0.89), (2.09, 0.60), (2.00, 0.35))]
         cuff = shapes._outward(shapes.grid(np.stack(rows)), np.repeat(np.mean(rows[3], axis=0)[None], len(rows), 0))
         self.add(f'sleeve.{name}', Part(cuff, 'shirt'), self.rigid(cuff, f'forearm.{name}'), live=True)
-        edge = ring(elbow + fore * 1.09, fore, 0.72 * thick)
-        line = shapes.tube(np.vstack([edge, edge[:1]]), np.full(count + 1, 0.05), count=100, cols=10)
-        self.add(f'sleeve.{name}', self.ink(line), self.rigid(line, f'forearm.{name}'))
 
     def build_paw(self, side: int) -> None:
-        """A paw of a palm, three fingers and a thumb; its wrist reaches into the cuff."""
+        """A paw of a palm, three fingers and a thumb; its heel lies over the cuff."""
         v, name, size = self.v, SIDES[side], self.v['paw']
         fore, thumb, back = self.axes[side]
         wrist = self.bones[f'hand.{name}'][0]
@@ -406,11 +403,9 @@ class Marshal:
             faces = mesh.faces[:, ::-1] if np.linalg.det(turn) < 0 else mesh.faces
             self.add(group, Part(Mesh(verts, normals, faces), 'fur'), weights, live=True)
 
-        palm = shapes.ellipsoid((0.66, 0.0, -0.02), (0.74, 0.44, 0.64), 2.15, rows=40, cols=64)
+        palm = shapes.ellipsoid((0.58, 0.0, -0.02), (0.68, 0.42, 0.60), 2.15, rows=40, cols=64)
         put(palm, self.rigid(palm, f'hand.{name}'))
         ground = [palm]
-        stub = shapes.tube([(-0.55, 0, 0), (0.0, 0, 0), (0.5, 0, 0)], [0.42, 0.47, 0.50], flat=0.85, count=20, cap=0.3)
-        put(stub, self.rigid(stub, f'hand.{name}'))
         for finger, (start, aim, long, (thick, thin)) in FINGERS.items():
             way = np.array([aim[0], 0, aim[1]]) / np.hypot(*aim)
             root = np.array([start[0], 0, start[1]])
@@ -422,10 +417,10 @@ class Marshal:
             base = smooth(-0.25, 0.10, t)
             ground.append(mesh)
             put(mesh, {f'hand.{name}': 1 - base, f'{finger}.1.{name}': base * (1 - tip), f'{finger}.2.{name}': base * tip})
-        for path in ([(1.40, 0.24), (1.16, 0.20), (0.94, 0.17)], [(1.40, -0.21), (1.16, -0.20), (0.94, -0.18)],
-                     [(0.84, 0.66), (0.72, 0.52), (0.58, 0.40)]):
+        for path in ([(1.24, 0.24), (1.08, 0.23), (0.86, 0.13)], [(1.24, -0.23), (1.08, -0.23), (0.86, -0.15)],
+                     [(0.92, 0.74), (0.74, 0.54), (0.48, 0.50)]):
             for way in (1, -1):  # on the back of the paw and on its inside
-                stroke = shapes.wedge([(a, -3.0, b) for a, b in path], 0.85 * v['line_w'])
+                stroke = shapes.wedge([(a, -3.0, b) for a, b in path], 1.15 * v['line_w'])
                 under = [Mesh(mesh.verts * [1, way, 1], mesh.normals, mesh.faces) for mesh in ground]
                 self.drape([self.ink(stroke)], under)
                 stroke.verts = (stroke.verts + [0, 0.05, 0]) * [1, way, 1]

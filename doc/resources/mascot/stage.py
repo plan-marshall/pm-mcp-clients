@@ -29,26 +29,26 @@ from shapes import Array  # noqa: E402
 HERE = Path(__file__).resolve().parent
 CURLS = {  # how far a finger bends at its two joints: index, middle, small, thumb; then how far the fingers spread
     'relax': ((22, 30), (26, 34), (32, 38), (12, 18), 0),
-    'open': ((2, 4), (0, 2), (2, 6), (0, 4), 9),
+    'open': ((2, 4), (0, 2), (2, 6), (-6, 2), 8),
     'flat': ((4, 4), (4, 4), (6, 6), (4, 6), 0),
     'fist': ((82, 88), (84, 88), (84, 88), (38, 48), 0),
     'point': ((2, 4), (84, 88), (86, 88), (42, 50), 0),
     'grip': ((58, 62), (62, 64), (66, 66), (14, 30), 0),
     'chin': ((8, 16), (84, 88), (86, 88), (-34, 0), 0),
     'thumb': ((84, 88), (86, 88), (88, 88), (-16, -10), 0),
-    'cup': ((16, 22), (18, 24), (20, 28), (4, 14), 4),
+    'cup': ((16, 22), (18, 24), (20, 28), (4, 14), 0),
 }
 
 
 class Skin(look.Look):
     """The look of the drawing on a surface that bends: the shade follows from where the surface points now."""
 
-    alive = False
+    alive = ''  # 'yes' for a part that bends, 'paw' for a paw, which has a stronger rim and shade
 
     def material(self, colour: str, marks: tuple[str, ...]) -> bpy.types.Material:
         if not self.alive:
             return super().material(colour, marks)
-        key = f'{colour} skin'
+        key = f'{colour} skin {self.alive}'
         if key not in self.materials:
             plain = '+'.join((colour, *marks))
             kept = self.materials.pop(plain, None)  # the still parts of this colour keep their own
@@ -89,12 +89,12 @@ class Skin(look.Look):
         noise.inputs['Scale'].default_value = 1.3
         links.new(place.outputs['Position'], noise.inputs['Vector'])
         wave = math('MULTIPLY_ADD', noise.outputs[0], 0.22, -0.11)
-        cut = 0.80 - 0.45 * (self.v['shade'] - 0.5)
+        cut = (0.55 if self.alive == 'paw' else 0.80) - 0.45 * (self.v['shade'] - 0.5)
         tone = math('MULTIPLY', math('ADD', math('SUBTRACT', cut, aside), wave), 2.6)
-        tone = math('MAXIMUM', math('MINIMUM', tone, 0.3), -1.2)
+        tone = math('MAXIMUM', math('MINIMUM', tone, 0.3), -1.2 if self.alive == 'paw' else -0.35)
         facing = toward(np.array([0.0, -1.0, 0.0]))
         lit = math('MULTIPLY', math('ADD', toward(np.array([-0.55, 0.0, 0.83])), -0.35), 0.12)
-        rim = math('MINIMUM', math('SUBTRACT', 0.30, facing), lit)
+        rim = math('SUBTRACT', 0.40, facing) if self.alive == 'paw' else math('MINIMUM', math('SUBTRACT', 0.20, facing), lit)
         numbers = {'tone': tone, 'form': toward(LIGHT), 'rim': rim}
         for node in [n for n in nodes if n.type == 'ATTRIBUTE']:
             if node.attribute_name in numbers:
@@ -103,7 +103,7 @@ class Skin(look.Look):
 
 
 def _thing(name: str, verts: Array, faces: Array, material: bpy.types.Material, mesh: shapes.Mesh | None,
-           weights: model.Weights, bones: bpy.types.Object, soft: bool, behind: float = 0) -> bpy.types.Object:
+           weights: model.Weights, bones: bpy.types.Object, soft: bool, behind: float = 0, most: str = '') -> bpy.types.Object:
     """Create an object that the skeleton moves."""
     look._object(name, verts, faces, material, mesh)
     made = bpy.data.objects[name]
@@ -123,32 +123,50 @@ def _thing(name: str, verts: Array, faces: Array, material: bpy.types.Material, 
     if behind:
         back = made.modifiers.new('behind', 'DISPLACE')
         back.direction, back.space, back.mid_level, back.strength = 'Y', 'GLOBAL', 0.0, behind
+        back.vertex_group = most
     return made
 
 
-def dress(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, ink: bool = True) -> None:
-    """Hang all parts on the skeleton, each with its line."""
+def dress(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene: Scene, ink: bool = True) -> None:
+    """Hang all parts on the skeleton, each with its line.
+
+    The camera looks along `y` without perspective, so a part can be moved toward it unseen. A drawing puts the head over
+    the collar and a paw over the sleeve; here they come forward by that much, and their lines stay whole.
+    """
     v = marshal.v
+    near = {'head': 1.2, 'hat': 1.2, 'star': 1.2, 'board': scene.board_over, 'paw.L': scene.left.over, 'paw.R': scene.right.over}
     for group, parts in marshal.build().items():
+        lower = f'forearm.{group[-1]}' if group.startswith('sleeve') else ''
         for number, (part, weights, live) in enumerate(parts):
             mesh, name = part.mesh, f'{group} {number}'
-            skin.alive = live
-            _thing(name, mesh.verts, mesh.faces, skin.material(part.colour, tuple(mesh.marks)), mesh, weights, bones, True)
-            skin.alive = False
+            front = 0.0 if not ink else -near.get(group, 0.0)
+            if lower and lower in weights and ink:
+                front = -1.4
+            most = lower if lower in weights else ''
+
+            def hang(title: str, verts: Array, faces: Array, material: bpy.types.Material, kept: shapes.Mesh | None,
+                     away: float, soft: bool = False) -> None:
+                _thing(title, verts, faces, material, kept, weights, bones, soft, away, most if away == front else '')
+
+            skin.alive = 'paw' if group.startswith('paw') else 'yes' if live else ''
+            hang(name, mesh.verts, mesh.faces, skin.material(part.colour, tuple(mesh.marks)), mesh, front, True)
+            skin.alive = ''
             if not ink or part.colour == 'cream':
                 continue
-            if (part.shell or part.outer) and not any(mesh is one for one in marshal.quiet):
+            if group.startswith('paw'):
+                if part.outer:  # one line round the whole paw, and a fine one where its fingers lie over each other
+                    hang(f'{name} round', skin.swollen(mesh, v['line_w'], whole=True), mesh.faces, skin.material('ink', ()), None, front + 1.3)
+                    hang(f'{name} line', skin.swollen(mesh, 0.6 * v['line_in']), mesh.faces[:, ::-1], skin.shell(), None, front + 0.10)
+            elif (part.shell or part.outer) and not any(mesh is one for one in marshal.quiet):
                 width = 0.88 * v['line_w'] if part.outer else v['line_in']
                 if mesh.flat:
-                    verts = skin.swollen(mesh, width) + [0, 1.6 * v['line_in'], 0]
-                    _thing(f'{name} line', verts, mesh.faces, skin.material('ink', ()), None, weights, bones, False)
+                    hang(f'{name} line', skin.swollen(mesh, width) + [0, 1.6 * v['line_in'], 0], mesh.faces, skin.material('ink', ()), None, front)
                 else:
-                    verts = skin.swollen(mesh, width)
-                    _thing(f'{name} line', verts, mesh.faces[:, ::-1], skin.shell(), None, weights, bones, False,
-                           -0.12 if group.startswith('paw') else 0.20 if group.startswith('sleeve') else 0)
+                    if group == 'head' and part.outer:  # the line round the head lies over ears and collar
+                        hang(f'{name} round', skin.swollen(mesh, v['line_w'], whole=True), mesh.faces, skin.material('ink', ()), None, front + 0.75)
+                    hang(f'{name} line', skin.swollen(mesh, width), mesh.faces[:, ::-1], skin.shell(), None, front)
             if part.outer:
-                _thing(f'{name} outline', skin.swollen(mesh, v['line_w'], whole=True), mesh.faces,
-                       skin.material('ink', ()), None, weights, bones, False, model.FAR)
+                hang(f'{name} outline', skin.swollen(mesh, v['line_w'], whole=True), mesh.faces, skin.material('ink', ()), None, model.FAR)
 
 
 def _spin(turn: tuple[float, float, float]) -> Array:
@@ -213,7 +231,7 @@ def pose(marshal: model.Marshal, bones: bpy.types.Object, scene: Scene) -> None:
                     turn = _about(back0, (1 if finger == 'index' else -1) * spread * hand) @ turn
                 model.turn(bones, f'{finger}.{joint}.{name}', turn)
             if finger in {'point': ('index',), 'chin': ('index',), 'thumb': ('thumb',)}.get(paw.curl, ()):  # what shows is drawn longer
-                bones.pose.bones[f'{finger}.1.{name}'].scale = (1.0, 1.4, 1.0)
+                bones.pose.bones[f'{finger}.1.{name}'].scale = (1.0, 1.15, 1.0)
     bpy.context.view_layer.update()
 
 
@@ -291,7 +309,7 @@ def draw(values: dict[str, float], scene: Scene, job: dict) -> None:
     bones = model.armature(marshal)
     view = job.get('view', 'drawing')
     skin = Skin(values)
-    dress(marshal, bones, skin, view == 'drawing')
+    dress(marshal, bones, skin, scene, view == 'drawing')
     away = [name for name, there in (('board ', scene.board), ('star ', scene.star), ('holster ', scene.holster)) if not there]
     for thing in [t for t in bpy.data.objects if t.name.startswith(tuple(away))]:
         bpy.data.objects.remove(thing)

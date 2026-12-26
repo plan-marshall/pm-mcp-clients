@@ -15,6 +15,7 @@ class Paw:
     curl: str = 'relax'
     space: str = 'chest'  # `at` moves with 'chest', 'head' or 'board', or stands in the 'world'
     elbow: tuple[float, float, float] | None = None  # where the elbow points
+    over: float = 2.4  # how far the paw is drawn in front of where it is, so that its line stays whole
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +26,7 @@ class Scene:
     right: Paw = field(default_factory=Paw)
     face: Pose = field(default_factory=Pose)
     board: tuple[tuple[float, float, float], tuple[float, float, float], float] | None = None  # place, turn, size
+    board_over: float = 0  # the same for the clipboard
     root: tuple[float, float, float] = (0, 0, 0)
     spine: tuple[float, float, float] = (0, 0, 0)
     chest: tuple[float, float, float] = (0, 0, 0)
