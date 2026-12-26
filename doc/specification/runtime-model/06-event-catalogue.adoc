@@ -58,10 +58,11 @@ Streams: *R* the runtime-wide stream, *P* a plan's, *E* an epic's, *W* a project
 
 |`project.work_started`, `project.work_ended` |R |`project_id` (the project gained or lost running work)
 |`project.changed` |R |`project_id`, the fields that changed (display name, readiness, released)
-|`project.mark_changed` |R |`project_id` and the project's identity `mark` (`letters`, `colour`, `glyph` where the operator chose one), set on the identity step or changed in the project's settings
+|`project.mark_changed` |R |`project_id`: the project's identity mark was set on the identity step or changed in its settings; the client reads the record again
 |`scope.started` |R, E |`kind` (`plan`, `epic`), `id`, `project_id`, `epic_id`, `title`
 |`scope.ended` |R, E |`kind`, `id`, `outcome` or `terminal_reason`, `reason`
 |`phase.changed` |R, P, E |`plan_id`, `phase`, `phase_entered_at`
+|`plan.wait_changed` |R, P, E |`plan_id`, `state_entered_at`, and the plan's first open `wait` (`group`, `reason`, `since`), absent when none is open; sent when a wait of the plan opens or closes (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#plan-time[Runtime & Interaction Model, Where the Time Went])
 |`activity.changed` |R, P, E |`plan_id`, `activity` (`running`, `pausing`, `paused`), derived from the plan's `pause` record and never stored apart from it, the pause's `point` (`task` or `phase` while `pausing`, link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/02-plan-pause-and-stalled-plans.adoc#plan-pause[Pausing and Starting a Plan]); a wait for the operator is no activity but `needs_operator.changed`, and a stalled plan is held (`hold.opened` of kind `stalled`), as is a plan whose CI wait is overdue (of kind `overdue`, link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/02-plan-pause-and-stalled-plans.adoc#overdue-waits[Overdue Waits])
 |`plan.revision_queued` |R, P, E |`plan_id`, and the plan's `queued_revision` as the plan's resource gives it (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#local-api[Local API]), or absent, its `chat_open` derived when it is sent; sent when a revision accepted in a chat is queued, when the chat that proposed it ends, and when it leaves the queue, applied, refused, or lapsed (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#chat-proposal-states[A Proposal's States])
 |`needs_operator.changed` |R, P, E, W |`kind` and `id` of the summarized scope or project, or the machine (runtime-wide only), the new summary (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#needs-operator[What Needs the Operator])
@@ -96,7 +97,7 @@ Streams: *R* the runtime-wide stream, *P* a plan's, *E* an epic's, *W* a project
 |`epic.auto_changed` |E |`auto_start`
 |`epic.register_changed` |E |`register` (`findings`, `watches`), the item's id
 |`epic.decomposition_changed` |E |the draft's state
-|`epic.mark_changed` |R, E |`epic_id`, `project_id` and the epic's identity `mark`, set when the epic starts or changed in its settings
+|`epic.mark_changed` |R, E |`epic_id`, `project_id`: the epic's identity mark was set when it started or changed in its settings; the client reads the record again
 |===
 
 [#chat-events]
@@ -125,7 +126,7 @@ The events of a chat are sent on the stream of the scope that holds it: a plan's
 
 |`report.sent` |Rep |`report_id`, `kind`, `from` (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#reports[Reports to the Operator])
 |`report.read` |Rep |the `report_id` values read
-|`activity` |A |one entry of the task's activity journal in the journal's own form (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/store-schemas/16-task-queue.adoc#activity-journal[Store Schemas, Activity Journal]): the members of the entry are the members of the payload, none renamed, and the entry's `at` is the event's. Its fields are untrusted plain text (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/harness-profiles/01-profile-schema.adoc#worker-activity[Harness Profiles Specification, What a Worker Does]); a client keeps an entry whose `kind` it does not know as an entry of an unknown kind
+|`activity` |A |one entry of the task's activity journal in the journal's own form (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/store-schemas/16-task-queue.adoc#activity-journal[Store Schemas, Activity Journal]): the members of the entry are the members of the payload, none renamed, and the entry's `at` is the event's. The SSE `id` is the entry's `seq`, and the stream opens at the client's `cursor` (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#task-activity[Runtime & Interaction Model, A Task's Activity]). Its fields are untrusted plain text (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/harness-profiles/01-profile-schema.adoc#worker-activity[Harness Profiles Specification, What a Worker Does]); a client keeps an entry whose `kind` it does not know as an entry of an unknown kind
 |===
 
 [#client-text-hidden-characters]
