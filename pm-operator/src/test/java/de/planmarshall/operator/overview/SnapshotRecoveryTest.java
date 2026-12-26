@@ -112,6 +112,50 @@ class SnapshotRecoveryTest {
     }
 
     @Test
+    @DisplayName("a reading that only follows a change does not count as a loss while the runtime answers it")
+    void readingAfterAChangeIsNoLoss() {
+        var release = new CountDownLatch(1);
+        var reads = new AtomicInteger();
+        try (var recovery = new SnapshotRecovery(() -> {
+            if (reads.incrementAndGet() > 1) {
+                awaitLatch(release);
+            }
+            return true;
+        })) {
+            recovery.start();
+            recovery.request();
+            awaitDone(recovery);
+
+            recovery.readAgain();
+
+            assertTrue(recovery.pending());
+            assertFalse(recovery.lost(), "the runtime left nothing unanswered");
+            release.countDown();
+            awaitDone(recovery);
+        }
+    }
+
+    @Test
+    @DisplayName("a reading the runtime does not answer counts as a loss until it is answered")
+    void unansweredReadingIsALoss() {
+        var answered = new AtomicBoolean();
+        try (var recovery = new SnapshotRecovery(answered::get)) {
+            recovery.start();
+
+            recovery.readAgain();
+
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!recovery.lost() && System.nanoTime() < deadline) {
+                Thread.onSpinWait();
+            }
+            assertTrue(recovery.lost());
+            answered.set(true);
+            awaitDone(recovery);
+            assertFalse(recovery.lost());
+        }
+    }
+
+    @Test
     @DisplayName("a change that no reading overlaps asks for none")
     void changeAloneAsksForNoReading() {
         var changes = new AtomicInteger();

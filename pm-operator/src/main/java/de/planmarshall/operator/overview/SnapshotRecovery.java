@@ -25,27 +25,42 @@ final class SnapshotRecovery implements AutoCloseable {
 
     private static final Duration RETRY = Duration.ofSeconds(1);
 
-    private final BooleanSupplier readAgain;
+    private final BooleanSupplier reading;
     private final AtomicInteger requested = new AtomicInteger();
     private final AtomicInteger answered = new AtomicInteger();
+    /** The last request made because a read was left unanswered. */
+    private final AtomicInteger unanswered = new AtomicInteger();
     private final AtomicBoolean open = new AtomicBoolean(true);
     private final Thread thread = Thread.ofPlatform().daemon().name("pm-overview-recovery").unstarted(this::run);
 
     /**
-     * @param readAgain reads what is shown, and says whether the runtime answered every read
+     * @param reading reads what is shown, and says whether the runtime answered every read
      */
-    SnapshotRecovery(BooleanSupplier readAgain) {
-        this.readAgain = Objects.requireNonNull(readAgain, "readAgain");
+    SnapshotRecovery(BooleanSupplier reading) {
+        this.reading = Objects.requireNonNull(reading, "reading");
     }
 
     void start() {
         thread.start();
     }
 
-    /** Asks for the reading; one asked for while another runs is made after it. */
+    /**
+     * Asks for the reading because what is shown was not read, or not answered; one asked for while
+     * another runs is made after it.
+     */
     void request() {
+        loseUntil(requested.incrementAndGet());
+        LockSupport.unpark(thread);
+    }
+
+    /** Asks for one more reading of what the runtime has answered: nothing is lost meanwhile. */
+    void readAgain() {
         requested.incrementAndGet();
         LockSupport.unpark(thread);
+    }
+
+    private void loseUntil(int request) {
+        unanswered.accumulateAndGet(request, Math::max);
     }
 
     /**
@@ -58,7 +73,7 @@ final class SnapshotRecovery implements AutoCloseable {
         var before = answered.get();
         change.run();
         if (pending() || answered.get() != before) {
-            request();
+            readAgain();
         }
     }
 
@@ -68,9 +83,14 @@ final class SnapshotRecovery implements AutoCloseable {
     }
 
     /**
-     * @return whether a reading that was asked for has not been answered completely yet, so that what
-     *         is shown may be old
+     * @return whether the runtime has left something unanswered since it last answered a whole reading,
+     *         so that what is shown may be old
      */
+    boolean lost() {
+        return unanswered.get() > answered.get();
+    }
+
+    /** @return whether a reading that was asked for has not been answered completely yet */
     boolean pending() {
         return requested.get() != answered.get();
     }
@@ -80,9 +100,10 @@ final class SnapshotRecovery implements AutoCloseable {
             var request = requested.get();
             if (request == answered.get()) {
                 LockSupport.park(this);
-            } else if (readAgain.getAsBoolean()) {
+            } else if (reading.getAsBoolean()) {
                 answered.set(request);
             } else {
+                loseUntil(request);
                 LockSupport.parkNanos(this, RETRY.toNanos());
             }
         }

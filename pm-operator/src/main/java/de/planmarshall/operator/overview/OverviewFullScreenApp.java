@@ -772,10 +772,10 @@ public final class OverviewFullScreenApp {
                 return;
             }
             var explorer = ProjectExplorer.fromJson(response.bodyText());
-            var current = explorerLevel.get();
-            boolean byMostUsed = current != null && current.byMostUsed();
             refuseExplorer(null);
-            explorerLevel.set(new ProjectsExplorerLevel(explorer, byMostUsed, null));
+            // In one step with the sort it keeps: the operator may choose another one meanwhile.
+            explorerLevel.updateAndGet(current -> new ProjectsExplorerLevel(explorer,
+                                current != null && current.byMostUsed(), null));
         } catch (IOException _) {
             keepExplorerRefusal(LoadRefusal.unreachable(locale, EXPLORER_LEVEL));
         } catch (IllegalArgumentException failure) {
@@ -791,11 +791,9 @@ public final class OverviewFullScreenApp {
      */
     private void keepExplorerRefusal(LoadRefusal refusal) {
         refuseExplorer(refusal);
-        var current = explorerLevel.get();
-        var explorer = current != null ? current.explorer()
-                            : new ProjectExplorer(List.of(), List.of(), List.of(), List.of());
-        explorerLevel.set(new ProjectsExplorerLevel(explorer, current != null && current.byMostUsed(),
-                            refusal));
+        explorerLevel.updateAndGet(current -> new ProjectsExplorerLevel(current != null ? current.explorer()
+                            : new ProjectExplorer(List.of(), List.of(), List.of(), List.of()),
+                            current != null && current.byMostUsed(), refusal));
     }
 
     void fetchUnreadReports(RuntimeClient runtime) {
@@ -1201,7 +1199,7 @@ public final class OverviewFullScreenApp {
                             stack.selectedIndex(),
                             stack.filter(),
                             stack.helpVisible(),
-                            connected.get() && !recovery.pending(),
+                            connected.get() && !recovery.lost(),
                             unreadReports.get(),
                             footer,
                             menu,
@@ -1725,7 +1723,9 @@ public final class OverviewFullScreenApp {
         int depth;
         synchronized (this) {
             depth = stack.depth();
-            staleBelow.set(depth);
+            if (recovery.lost()) {
+                staleBelow.set(depth);
+            }
             top = stack.level();
         }
         refreshActiveLevels();
@@ -1778,10 +1778,18 @@ public final class OverviewFullScreenApp {
      */
     private void refreshOrRecover(Runnable refresh) {
         var unanswered = unansweredReads.get();
+        var shown = shownLevel();
         recovery.keep(refresh);
         if (unansweredReads.get() != unanswered) {
             recovery.request();
+        } else if (!isSameLevel(shown, shownLevel())) {
+            // The answer was for a level that is no longer the one shown, and was dropped.
+            recovery.readAgain();
         }
+    }
+
+    private synchronized @Nullable TuiLevel shownLevel() {
+        return stack.level();
     }
 
     void handleSseDisconnect() {
@@ -2633,7 +2641,7 @@ public final class OverviewFullScreenApp {
         }
         synchronized (this) {
             var lvl = stack.level();
-            if (lvl == null || lvl.kind() != TuiLevel.Kind.SYSTEM) {
+            if (lvl == null || lvl.kind() != TuiLevel.Kind.SYSTEM || currentSystem.get() != fresh) {
                 return;
             }
             var section = SystemLevel.sectionOf(lvl.id());
@@ -2922,7 +2930,7 @@ public final class OverviewFullScreenApp {
                     // An entry this view does not know leaves the view unchanged.
                 }
             }
-            refreshSystem();
+            refreshOrRecover(OverviewFullScreenApp.this::refreshSystem);
         }
 
         private boolean handleLocked(TuiKeyAction action) {
@@ -2974,8 +2982,8 @@ public final class OverviewFullScreenApp {
                     stack.toggleHelp();
                     refreshHelpRows();
                 }
-                case SWITCH_VIEW -> switchView();
-                case EPIC -> jumpToEpic();
+                case SWITCH_VIEW -> recovery.keep(this::switchView);
+                case EPIC -> recovery.keep(this::jumpToEpic);
                 case OPEN -> {
                     return openSelected();
                 }
@@ -3004,9 +3012,9 @@ public final class OverviewFullScreenApp {
                 case SYSTEM -> openSystem(null, null, null);
                 case MARK_READ -> recovery.keep(this::markSelectedReportRead);
                 case MARK_ALL_READ -> recovery.keep(this::markShownReportsRead);
-                case WINDOW -> systemCycleWindow();
-                case GROUP_BY -> systemToggleGroup();
-                case PER_PROJECT -> systemToggleProject();
+                case WINDOW -> refreshOrRecover(this::systemCycleWindow);
+                case GROUP_BY -> refreshOrRecover(this::systemToggleGroup);
+                case PER_PROJECT -> refreshOrRecover(this::systemToggleProject);
                 case EXPAND_ALL -> expandSelected();
                 case WHERE -> planJumpToWhere();
                 case NON_LANE -> planToggleNonLane();
@@ -4666,20 +4674,16 @@ public final class OverviewFullScreenApp {
         }
 
         /**
-         * A capture may have landed while another level covered the changes; the rows are rebuilt
-         * from a fresh read, not from the model as it was left behind
-         * ({@code plan-view.adoc} § Live).
+         * A capture may have landed while another level covered the changes: the level shows what it
+         * had at once, and the recovery reads it again ({@code plan-view.adoc} § Live).
          */
         private void refreshReturnedChanges() {
             var level = currentChanges.get();
             if (level == null) {
                 return;
             }
-            try {
-                refreshChanges(context.runtime(false));
-            } catch (IOException _) {
-                // A runtime that cannot be read now leaves the rows the level had.
-            }
+            stack.refresh(level.rows(locale));
+            recovery.readAgain();
         }
 
         /**
@@ -4913,13 +4917,11 @@ public final class OverviewFullScreenApp {
         }
 
         private void toggleExplorerSort() {
-            var level = explorerLevel.get();
+            var next = explorerLevel.updateAndGet(level -> level != null ? level.withSortToggled() : null);
             var selected = stack.selected();
-            if (level == null) {
+            if (next == null) {
                 return;
             }
-            var next = level.withSortToggled();
-            explorerLevel.set(next);
             stack.refresh(next.rows(locale, clock));
             if (selected != null) {
                 stack.select(selected.id());

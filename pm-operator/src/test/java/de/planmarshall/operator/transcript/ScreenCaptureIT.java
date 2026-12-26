@@ -162,10 +162,10 @@ class ScreenCaptureIT {
                                                             + READY_TIMEOUT);
                 }
                 if (!capture.broadcast().isEmpty()) {
+                    var event = !capture.broadcast().startsWith(CONTROL_ROUTE);
                     // A console prints an event at once, unless the keys before it opened a dialogue.
-                    var printed = consoleCapture && capture.beforeBroadcast().isEmpty()
-                                        && !capture.broadcast().startsWith(CONTROL_ROUTE);
-                    if (printed) {
+                    var printed = event && consoleCapture && capture.beforeBroadcast().isEmpty();
+                    if (event) {
                         assertTrue(awaitEventStream(runtime), capture.name() + " opened no event stream");
                     }
                     var drawn = session.rawOutput().length();

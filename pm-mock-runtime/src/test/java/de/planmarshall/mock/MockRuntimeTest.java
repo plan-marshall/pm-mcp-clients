@@ -144,8 +144,8 @@ class MockRuntimeTest {
     }
 
     @Test
-    @DisplayName("GET /mock/state counts the open event streams")
-    void stateCountsTheOpenStreams() throws Exception {
+    @DisplayName("GET /mock/state counts the registered event streams")
+    void stateCountsTheRegisteredStreams() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING_HAPPY)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             assertEquals(0L, openStreams(client));

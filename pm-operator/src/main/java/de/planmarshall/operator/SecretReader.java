@@ -153,9 +153,6 @@ public final class SecretReader {
         var introducer = skipPrintable(reader);
         if (introducer == 'O') {
             skipPrintable(reader);
-        } else if (introducer > 0 && Character.isHighSurrogate((char) introducer)) {
-            // Alt with a character of two units, such as an emoji.
-            skipPrintable(reader);
         } else if (introducer == '[') {
             var next = skipPrintable(reader);
             if (next == '[') {
@@ -170,10 +167,23 @@ public final class SecretReader {
         }
     }
 
-    /** Reads the next character of a sequence, or returns a negative value and leaves what is none. */
+    /**
+     * Reads the next character of a sequence, both units of one that has two, such as an emoji, or
+     * returns a negative value and leaves what is none.
+     */
     private static int skipPrintable(NonBlockingReader reader) throws IOException {
         var next = reader.peek(SEQUENCE_MILLIS);
-        return next >= ' ' && next != DELETE ? reader.read() : -1;
+        if (next < ' ' || next == DELETE) {
+            return -1;
+        }
+        var read = reader.read();
+        if (read > 0 && Character.isHighSurrogate((char) read)) {
+            var second = reader.peek(SEQUENCE_MILLIS);
+            if (second > 0 && Character.isLowSurrogate((char) second)) {
+                return reader.read();
+            }
+        }
+        return read;
     }
 
     /** A growable secret buffer that is cleared after the request. */

@@ -53,6 +53,7 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.resource.ErrorTexts;
+import de.planmarshall.api.system.SystemWindow;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
@@ -79,8 +80,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("OverviewFullScreenAppTest")
@@ -758,9 +759,8 @@ class OverviewFullScreenAppTest {
 
         // One of the reading itself for the header, the others of the reading that follows.
         await("a reading that is newer than the act", () -> requestsOf(path) >= before + 3);
-        await("the connection", () -> app.buildScreen().connected());
-        assertTrue(app.buildScreen().rows().stream().noneMatch(row -> row.id().contains(reportId)),
-                            "the older answer brings the report back");
+        await("the list without the report the older answer had", () -> app.buildScreen().rows().stream()
+                            .noneMatch(row -> row.id().contains(reportId)));
         leave(virtual, view);
     }
 
@@ -787,9 +787,8 @@ class OverviewFullScreenAppTest {
         projectsJson = favourites(second, first);
         heldRead.countDown();
 
-        await("the connection", () -> app.buildScreen().connected());
-        var shown = lines(app);
-        assertTrue(shown.indexOf(second) < shown.indexOf(first), shown);
+        await("a reading that is newer than the act", () -> requestsOf(path) >= reads + 2);
+        await("the new order", () -> lines(app).indexOf(second) < lines(app).indexOf(first));
         leave(virtual, view);
     }
 
@@ -841,7 +840,6 @@ class OverviewFullScreenAppTest {
         virtual.type("\u001b");
 
         await("the project drawn, marked as old", () -> String.join("\n", virtual.lines()).contains("reconnecting"));
-        assertEquals(1, heldRead.getCount(), "the read is still held");
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
         heldRead.countDown();
         await("the connection", () -> app.buildScreen().connected());
@@ -887,6 +885,111 @@ class OverviewFullScreenAppTest {
         app.refreshActiveLevels();
 
         assertEquals(shown, lines(app), "no row is removed for being unreachable");
+    }
+
+    @Test
+    @DisplayName("what waits stays on the overview while the runtime does not answer its read")
+    void unansweredNeedsKeepTheirRows() throws Exception {
+        needsJson = THREE_NEEDS_JSON;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        app.loadInitialData(createContext(virtual).runtime(false));
+        assertTrue(lines(app).contains("Stalled epic"), lines(app));
+
+        failingPath = "/api/v1/machine/needs-operator";
+        app.refreshActiveLevels();
+
+        assertTrue(lines(app).contains("Stalled epic"), lines(app));
+    }
+
+    @Test
+    @DisplayName("a project whose view is switched while an event reads it is read again")
+    void viewSwitchedDuringAReadingIsReadAfterIt() throws Exception {
+        var path = "/api/v1/projects/pm-mcp-clients";
+        eventsServed = true;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("the connection", () -> app.buildScreen().connected());
+        assertTrue(app.openProject(createContext(virtual).runtime(false), "pm-mcp-clients", false, null));
+        virtual.terminal().raise(Terminal.Signal.WINCH);
+        await("the project on the screen", () -> virtual.lines().getFirst().contains("pm-mcp-clients"));
+        var reads = requestsOf(path);
+        heldPath = path;
+        Objects.requireNonNull(events).send("phase.changed", "{\"type\":\"phase.changed\"}");
+        await("the reading of the event", () -> requestsOf(path) == reads + 1);
+
+        virtual.type("\t");
+        await("the other view", () -> app.buildScreen().kind() == TuiLevel.Kind.PROJECT_BY_EPIC);
+        heldRead.countDown();
+
+        await("a reading of the other view", () -> requestsOf(path) >= reads + 2);
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("figures of the system view the runtime does not answer for the operator's choice are read again")
+    void unansweredSystemChoiceIsTriedAgain() throws Exception {
+        var path = "/api/v1/system?window=" + SystemWindow.TODAY.value();
+        eventsServed = true;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("the connection", () -> app.buildScreen().connected());
+        app.openSystem(SystemWindow.HOUR.value(), null, null);
+        virtual.terminal().raise(Terminal.Signal.WINCH);
+        await("the system view on the screen", () -> virtual.lines().getFirst().contains("System"));
+        failingPath = path;
+
+        virtual.type("w");
+
+        await("the failed read tried again", () -> requestsOf(path) >= 2);
+        assertFalse(app.buildScreen().connected(), "the figures were not answered");
+        failingPath = null;
+        await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("Esc to the changes of a plan shows them before the runtime answers")
+    void backToTheChangesDoesNotWaitForTheRuntime() throws Exception {
+        var path = "/api/v1/plans/pln-live/changes";
+        var title = Generators.letterStrings(4, 20).next();
+        var file = Generators.letterStrings(4, 12).next() + ".java";
+        liveRoutes = (request, response) -> {
+            switch (request.target()) {
+                case "/api/v1/plans/pln-live/process" -> response.json(200, """
+                                    {"plan_id":"pln-live","title":"%s","current_phase":"execute","phase_state":"held",
+                                     "project":{"project_id":"pm-mcp-clients","display_name":"pm-mcp-clients"},"nodes":[]}
+                                    """.formatted(title));
+                case "/api/v1/plans/pln-live/changes" -> response.json(200, """
+                                    {"plan_id":"pln-live","state":"captured","head":"9f3c2ab41d07","base_ref":"main",
+                                     "files":[{"path":"%s","status":"modified","added":2,"removed":1,"binary":false,"unplanned":false}]}
+                                    """.formatted(file));
+                default -> response.send(404, null, "");
+            }
+        };
+        eventsServed = true;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("the connection", () -> app.buildScreen().connected());
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-live", null));
+        virtual.terminal().raise(Terminal.Signal.WINCH);
+        await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("held"));
+        virtual.type("d");
+        await("the changes on the screen", () -> String.join("\n", virtual.lines()).contains(file));
+        virtual.type("R");
+        await("the reports on the screen", () -> !String.join("\n", virtual.lines()).contains(file));
+        var reads = requestsOf(path);
+        heldPath = path;
+
+        virtual.type("\u001b");
+
+        await("the changes drawn", () -> String.join("\n", virtual.lines()).contains(file));
+        await("the changes read again", () -> requestsOf(path) == reads + 1);
+        heldRead.countDown();
+        leave(virtual, view);
     }
 
     private static Thread show(OverviewFullScreenApp app) {

@@ -631,7 +631,8 @@ The header's right side says when the connection to the runtime is lost:
   status from 500 on), the rows stay as they are, and the client reads again every second and goes on
   taking the events of the open stream. The same holds for a reading that an event, a reload or an
   act of the operator asks for. What the view learns while it reads again is followed by one more
-  reading, so an older answer never stays. `Esc` to a level that has to be read shows it at once. The
+  reading, so an older answer never stays; while the runtime answers, that reading alone does not
+  show `✗ reconnecting`. `Esc` to a level that has to be read shows it at once. The
   client never replays the missed events as notices,
   because a restarted runtime holds no events to replay. The selection stays on its row id, or on
   the nearest row when the id is gone.
