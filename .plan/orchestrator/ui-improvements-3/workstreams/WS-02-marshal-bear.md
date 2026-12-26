@@ -16,7 +16,7 @@ It closes when the eight poses are accepted by the operator and shown in the web
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-UI3-2-marshal-bear-model | staged | stops twice for the operator: the figure, then the eight poses |
+| PLAN-UI3-2-marshal-bear-model | staged | bred with the operator in generations; from close to the source picture to a guinea pig |
 
 ## Sequencing and Surface Notes
 
