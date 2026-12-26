@@ -13,7 +13,7 @@ Status: `AGREED`. Shared by both clients.
 
 The kit decides which skills and MCP tools a worker gets. The operator takes items onto the machine, switches them on for a project and an epic, and the server chooses each task's part by its labels (link:../../../../plan-marshall-documentation/doc/concepts/harness-as-worker/kits.adoc[Concepts, Kits]). Every view here shows only the machine's ecosystems: an item, a technology, or a shipped skill of another ecosystem is never listed, proposed, or offered.
 
-* In the web app the machine's kit is a page of the machine settings (_Kit_, beside _Credentials_ and _Paired devices_), the project's kit a step of the project's onboarding and a page of its setup, and the epic's selection a step of the epic's start and an act on the epic.
+* In the web app the machine's kit is a page of the machine settings (_Kit_, beside _Credentials_ and _Paired devices_), the project's kit a part of the project's own settings in its onboarding (link:project-onboarding.adoc#steps[Project Onboarding, ④ Own Settings]) and a page of its setup, and the epic's selection an optional step aside from ② Ready of the epic's start (link:starting-work.adoc#steps[Starting Work, Steps]) and an act on the epic.
 * In the terminal client the console command is `kit`: without an option the machine's kit, `kit --project <project>` a project's kit, `kit --epic <epic>` an epic's selection, and `kit explain <task>` a task's kit. The verbs of `pm-operator kit` run the same acts as one shell command (link:../../specification/cli-and-security/02-operator-channel.adoc#kit-acts[Kit Acts]).
 
 [#ecosystems]
@@ -70,7 +70,7 @@ The step `ecosystems` of the machine's onboarding, and an aspect of the machine 
 
 * *Grouped by ecosystem*, in the order the machine chose them, `general` last but one and `docs` last. An item without an ecosystem (one only roles and states name) is listed under _Other_.
 * *A row*: the item's name, its kind, its origin (`shipped`, or the source with its pin, or `project: <name>` for a project's own skill), its `provides`, and how many projects and epics have it switched on. A status shows only where it is not `active`: `refused` with its reason, `update available` with the new pin, `untrusted` for an item the operator accepted after a suspicious verdict, `switched off` and `replaced` for a shipped one.
-* *One step away from a row* (`kit.item-choose`): its labels per axis, its digest and licence, its verdicts, the projects and epics that use it, and the acts _Update…_ (`update available` only), _Remove…_, and for a shipped item _Switch off_ or _Replace…_; a shipped item offers no edit.
+* *One step away from a row* (`kit.item-choose`): its labels per axis, its digest and licence, its verdicts, the projects and epics that use it, and the acts _Update…_ (asks for the new pin, filled in where one is known), _Remove…_, and for a shipped item _Switch off_ or _Replace…_; a shipped item offers no edit.
 * *Add…* opens the intake (<<intake>>). *Check for releases* runs `kit.check` and marks each item with a newer release and the age of its pin; nothing changes by it. *Technologies* lists the vocabulary of the machine's ecosystems and offers _Add technology…_ (<<technology>>).
 * *Removing* asks first, naming the server's credential that goes with it. It is refused with `item_in_use` while a project or an epic has the item switched on; the refusal names them, each one step away.
 
@@ -86,11 +86,12 @@ The form asks for the source; the intake then runs its steps and stops only wher
   Source      github.com/acme/agent-skills@4f2a91c   path: java/testing
               a repository at a commit, an archive with its SHA-256, a local
               directory, or a skills-lock.json or agent-skills index to import
+  Releases    (an archive only)  [https://…            ]  [ ] announces none
   ─────────────────────────────────────────────────────────────────────────────
                                                           [Cancel]  [Fetch]
 ----
 
-* *A skill* takes a repository at a commit with a path, an archive with its SHA-256, a local directory, or a file to import; each skill of an import runs its own intake. A source without a pin is refused with `pin_missing` before anything is fetched.
+* *A skill* takes a repository at a commit with a path, an archive with its SHA-256 and its release URL or the choice _announces no releases_, a local directory, or a file to import; each skill of an import runs its own intake. A source without a pin is refused with `pin_missing`, and an archive without either of the two release choices with `release_url_missing`, before anything is fetched.
 * *An MCP server* takes an HTTPS URL or a template of the release, and its credential, entered as every credential (never shown again); a URL without HTTPS is refused.
 * *The steps* show as they run: _Fetched_, _Checked_, _Screened_, _Labelled_. A step that fails ends the intake with its reason and writes nothing: `source_unreachable` with its cause, or the check's report.
 
@@ -153,7 +154,7 @@ The form asks for the source; the intake then runs its steps and stops only wher
 * *An overlap* of `provides` is resolved here, in the dialogue: keep the other item, or mark the new one replacing it. A likely overlap the labeller found by description is shown the same way and may be dismissed.
 * *A proposed technology* the vocabulary lacks is shown with its detection rule, to be accepted into the vocabulary or not.
 * *Refused at the confirmation*: an ecosystem the machine lacks (`ecosystem_not_on_machine`, with the way to add it in <<ecosystems>>), and a name another item holds (`name_taken`).
-* *An update* shows the same dialogue with the change against the recorded digests above it: the files added, removed, and changed, and the changed lines of each.
+* *An update* shows the same dialogue with the change against the recorded digests above it: the files added, removed, and changed, and the changed lines of each. For a server it names the tools it no longer offers with the projects and epics that lose them, and for an item a role names, the roles that stay unqualified until they are graded again.
 
 [#technology]
 == Adding a Technology
@@ -164,7 +165,7 @@ The form asks for the source; the intake then runs its steps and stops only wher
 [#project-kit]
 == The Project's Kit
 
-A step of the project's onboarding after its settings, and a page of the project's setup (UC-PRJ-1, UC-PRJ-4).
+Opened from ④ Own settings of the project's onboarding, to which _Done_ and _Back_ return, and a page of the project's setup (UC-PRJ-1, UC-PRJ-4).
 
 ----
   Kit of service-platform · Java, Documentation
@@ -195,7 +196,7 @@ A step of the project's onboarding after its settings, and a page of the project
 [#epic-kit]
 == The Epic's Selection
 
-The state `start-epic.kit` of an epic's start, after its sources and before `start-epic.ready` (UC-STA-2), and the act _Kit_ on the epic (UC-CTL-2).
+The state `start-epic.kit` of an epic's start, optional, reached from `start-epic.ready` with _Kit…_ and returning there (UC-STA-2), and the act _Kit_ on the epic (UC-CTL-2).
 
 * *The list* is the project's kit, each item kept or switched off for the epic; the items the epic's sources suggest are preselected and marked. _Keep all_ leaves the epic's selection empty, which means the project's kit.
 * *The checkout's skills not yet adopted* are offered with _Adopt for the project_ and _Adopt for this epic alone_.
@@ -226,4 +227,90 @@ Shown with a task in the plan view (link:plan-view.adoc[Plan View]), and by `kit
 [#texts]
 == Texts
 
-Keys of the area `kit`, shared by both clients (link:texts-and-languages.adoc#keys[Keys and Packs]).
+Keys of the area `kit`, shared by both clients (link:texts-and-languages.adoc#keys[Keys and Packs]). A refusal (`item_in_use`, `pin_missing`, `release_url_missing`, `ecosystem_not_on_machine`, `name_taken`, `provides_conflict`) is an error code of the local API and has its texts in the area `error`; the title of the consent `scan_toolchains` is in link:consents.adoc#texts[Consents, Texts].
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`kit.ecosystems.title`
+|Ecosystems · What this machine works in
+|Ökosysteme · Womit diese Maschine arbeitet
+
+|`kit.machine.title`
+|Kit · Skills and MCP servers of this machine
+|Kit · Skills und MCP-Server dieser Maschine
+
+|`kit.machine.add`
+|Add…
+|Hinzufügen…
+
+|`kit.machine.check`
+|Check for releases
+|Nach Releases suchen
+
+|`kit.machine.technologies`
+|Technologies
+|Technologien
+
+|`kit.item.status`
+|{status, select, update_available {update available} untrusted {untrusted} switched_off {switched off} replaced {replaced} other {{status}}}
+|{status, select, update_available {Aktualisierung verfügbar} untrusted {nicht vertrauenswürdig} switched_off {ausgeschaltet} replaced {ersetzt} other {{status}}}
+
+|`kit.item.update`
+|Update…
+|Aktualisieren…
+
+|`kit.item.remove`
+|Remove…
+|Entfernen…
+
+|`kit.item.replace`
+|Replace…
+|Ersetzen…
+
+|`kit.intake.title`
+|Add to the kit
+|Zum Kit hinzufügen
+
+|`kit.intake.no_releases`
+|announces no releases
+|kündigt keine Releases an
+
+|`kit.intake.rules_broken`
+|{source} cannot be taken: {count} of {total, plural, one {# skill breaks a rule} other {# skills break a rule}}
+|{source} kann nicht übernommen werden: {count} von {total, plural, one {# Skill verletzt eine Regel} other {# Skills verletzen eine Regel}}
+
+|`kit.intake.suspicious`
+|The screener flags {item}
+|Der screener markiert {item}
+
+|`kit.intake.accept_untrusted`
+|Accept as untrusted
+|Nimm es als nicht vertrauenswürdig an
+
+|`kit.labels.title`
+|Labels of {item}
+|Labels von {item}
+
+|`kit.project.title`
+|Kit of {project} · {ecosystems}
+|Kit von {project} · {ecosystems}
+
+|`kit.epic.open`
+|Kit…
+|Kit…
+
+|`kit.epic.title`
+|Kit of {epic}
+|Kit von {epic}
+
+|`kit.epic.keep_all`
+|Keep all
+|Alle behalten
+
+|`kit.task.title`
+|Kit of {task}
+|Kit von {task}
+|===

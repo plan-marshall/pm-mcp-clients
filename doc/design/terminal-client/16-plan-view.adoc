@@ -16,7 +16,7 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
 == Two Ways
 
 * *In the full-screen view*: `Enter` on a plan in `plans`, in an epic's view, or in ended work opens its plan view in the same view; `Esc` goes back to where it was opened, and `p` and `e` lead to the plan's project and its epic from wherever that was (<<full-screen>>).
-* *`plan <plan_id>`* prints the plan's process as a tree into the scrollback, opened down to where the plan is; `--all` opens every level, `--depth <n>` opens n levels (<<tree>>). It is the accessible path and the fallback of the full-screen view, as `status` is for the overview.
+* *`plan <plan_id> --print`* prints the plan's process as a tree into the scrollback, opened down to where the plan is; `--all` opens every level, `--depth <n>` opens n levels (<<tree>>). It is the accessible path and the fallback of the full-screen view, as `status` is for the overview.
 
 [#full-screen]
 == In the Full-Screen View
@@ -193,7 +193,7 @@ A plan that has ended, opened from ended work (xref:15-overview.adoc#ended[Ended
 
 [source,text]
 ----
-pm › plan fix-relay
+pm › plan fix-relay --print
 fix-relay · execute · running · 2 h 10 min · pull request #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214
   in pm-mcp-clients · epic relay-hardening     status --project pm-mcp-clients · epic relay-hardening
   tokens so far   412 k (380 k in · 32 k out)       plan fix-relay --tokens
@@ -208,7 +208,7 @@ fix-relay · execute · running · 2 h 10 min · pull request #214 https://githu
   ○ planned   phase finalize
 pm ›
 
-pm › plan docs-typo
+pm › plan docs-typo --print
 docs-typo · execute · running · 3 min
   in pm-mcp-clients                            status --project pm-mcp-clients
   ✓ done      phase init                       1 min

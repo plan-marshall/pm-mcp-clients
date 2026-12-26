@@ -43,7 +43,7 @@ Two classes, kept apart:
 |its unenrolment
 |===
 
-* *Technical residue* is removed by the periodic sweep of the runtime by itself, each removal audited, and never asked: temporary files, caches, the worker directories of ended jobs, stale locks and leases, fenced generations, rotated audit files, and the candidates of the evidence-based sweeps (ended task records, old rows of the workspace, retired lesson bodies). The cleanup view shows it as figures per step only (<<residue>>); in the terminal `pm-operator sweep` lists what the next pass would remove, and `--apply` runs it now.
+* *Technical residue* is removed by the periodic sweep of the runtime by itself, each removal audited, and never asked: temporary files, the worker directories of ended jobs, stale locks and leases, fenced generations, rotated audit files, and the candidates of the evidence-based sweeps (ended task records, old rows of the workspace, retired lesson bodies). The cleanup view shows it as figures per step only (<<residue>>); in the terminal `pm-operator sweep` lists what the next pass would remove, and `--apply` runs it now.
 * *Never offered*: an unread report, a pending entry (a start not finished), an archived plan that still owes an item (it is never due while it does), anything of running work but the logs of its ended jobs, and anything outside the machine store: a branch, a pull request, the remote, a checkout, the team's `.marshall/`. Unread reports and pending entries never expire.
 * *No automatic deletion of work history*: no retention period applies to it; an archived plan and a job log wait for the cleanup however old they are (link:../../../../pm-mcp-core/doc/specification/timeouts/03-retention-harness-config.adoc#cleanup[One Cleanup]).
 

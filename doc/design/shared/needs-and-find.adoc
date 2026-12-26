@@ -18,36 +18,36 @@ Both views read the runtime and derive nothing. The list is `GET /api/v1/machine
 [#waits]
 == The List of What Waits
 
-One list of every item of every `needs_operator` summary: a plan's decision or waiver request or hold, a project's setup question, an epic's new findings, the machine's own credential and due cleanup. Each item says what it is (its kind and the name of the place it belongs to), where it belongs, since when it waits, what it blocks, and the act that resolves it.
+One list of every item of every `needs_operator` summary: a plan's decision or waiver request or hold, a project's setup question, an epic's new findings, the machine's own credential, harness bundle, and due cleanup. Each item says what it is (its kind and the name of the place it belongs to), where it belongs, since when it waits, what it blocks, and the act that resolves it.
 
 ----
   What waits                                                   5 items
   ───────────────────────────────────────────────────────────────────────────
-  decision  Drop the legacy endpoints
-            pm-mcp-clients › relay-hardening › drop-legacy-api
-            waits since 15:05 · blocks the plan · answer it
-  plan      Session log and generations                      [! needs a fix]
-            pm-mcp-core › session-log
-            waits since 14:52 · blocks the plan · unlock the store
   plan      Fix Relay Transport                                  [! overdue]
             pm-mcp-clients › relay-hardening › fix-relay
             waits since 14:49 · blocks the plan · open the hold
-  machine                                                    [! credential]
-            waits since 09:00 · blocks nothing · check the provider in the settings
+  plan      Session log and generations                      [! needs a fix]
+            pm-mcp-core › session-log
+            waits since 14:52 · blocks the plan · unlock the store
+  decision  Drop the legacy endpoints
+            pm-mcp-clients › relay-hardening › drop-legacy-api
+            waits since 15:05 · blocks the plan · answer it
   machine                                                   [! cleanup due]
             waits since yesterday 18:40 · blocks nothing · open the cleanup
+  machine                                                    [! credential]
+            waits since 09:00 · blocks nothing · check the provider in the settings
 ----
 
 The first word of a row is the kind of the object the item belongs to, its kind mark; the bracket is the reason (`[…]`, in the web app a `ReasonBadge`).
 
 * *The order* is the runtime's: the items that block running work first, then the oldest. A client keeps it and sorts nothing, so a row never moves under the pointer while the list is open; an item that is resolved leaves, and an item that arrives stands where the runtime puts it.
-* *A row* shows the kind of the object the item belongs to (its kind mark: a project, an epic, a plan, a side job, a decision, or the machine; link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]; in the web app a project or an epic shows its identity mark in place of the kind icon, and every other row of a project leads with the project's mark, link:../web-app/components-identity.adoc#place[Identity Marks, Where the Marks Stand]), the name of that object (the plan's, the epic's, or the project's title), the reason why it waits (<<reasons>>), the path itself (`project › epic › plan`; none for the machine's own items, whose kind mark already says `machine`), since when it waits, what it blocks, and the act that resolves it. *A decision* is a row of the kind Decision, named by the place that asks it, and carries no reason `decision`: its kind already says what waits. A waiver request is a row of the kind Decision with the reason `waiver`, so the two are told apart on the row. The contract carries no title of an item apart from those names: a decision's question, a hold's reason, and a credential's provider are read at the place the act opens, never on the row. The act is the one the item's own place offers — answering the decision, unlocking the store, checking the credential, opening the cleanup (link:decisions.adoc[Decisions], link:work-actions.adoc#holds[What Holds a Plan], link:project-onboarding.adoc[Project Onboarding], link:cleanup.adoc[Cleanup], link:../web-app/machine-settings.adoc[Machine Settings]).
+* *A row* shows the kind of the object the item belongs to (its kind mark: a project, an epic, a plan, a side job, a decision, or the machine; link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]; in the web app a project or an epic shows its identity mark in place of the kind icon, and every other row of a project leads with the project's mark, link:../web-app/components-identity.adoc#place[Identity Marks, Where the Marks Stand]), the name of that object (the plan's, the epic's, or the project's title), the reason why it waits (<<reasons>>), the path itself (`project › epic › plan`; none for the machine's own items, whose kind mark already says `machine`), since when it waits, what it blocks, and the act that resolves it. *A decision* is a row of the kind Decision, named by the place that asks it, and carries no reason `decision`: its kind already says what waits. A waiver request is a row of the kind Decision with the reason `waiver`, so the two are told apart on the row. The contract carries no title of an item apart from those names: a decision's question, a hold's reason, and a credential's provider are read at the place the act opens, never on the row. The act is the one the item's own place offers — answering the decision, unlocking the store, checking the credential, updating the harness bundle, opening the cleanup (link:decisions.adoc[Decisions], link:work-actions.adoc#holds[What Holds a Plan], link:project-onboarding.adoc[Project Onboarding], link:cleanup.adoc[Cleanup], link:../web-app/machine-settings.adoc[Machine Settings]).
 * *The decisions of one plan*: an item carries no title of its own, so two decisions that one plan asks share the plan's name. In the web app the id of the decision, read from the item's link, leads the row's second line and tells the rows apart, and the act of every row has an accessible name of its word, the row's name and, for a decision, that id (`Decide: Fix relay, relay-timeout`; `overview.needs.act.named`, `overview.needs.act.named_decision`), so two acts of one word are never one name to a screen reader. The visible word of the act stays the first part of that name.
-* [[reasons]]*The kinds of an item are reasons*: the closed list of the runtime, in the order it serves them (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#needs-operator[What Needs the Operator, at a Glance]). An item's kind says why it waits, never what it is; a row shows it as its reason (`! needs a fix`; in the web app a `ReasonBadge`, link:../web-app/components-tags.adoc#reason-badge[Web App, ReasonBadge]), beside the kind mark of the object. A waiver request is shown with the reason `waiver` and any other operator wait with the reason `waits_for_you`, each with one key for both clients (link:texts-and-languages.adoc#keys[Texts and Languages, One Key per Concept]). The holds stand in the order the runtime serves them. Their words are the catalogue keys `overview.needs.*` (<<texts>>). A credential an onboarding still owes and a provider check only a project's setup can fix are `setup`, not `credential`; the credentials the runtime holds are the machine's own items, as a due cleanup is.
+* [[reasons]]*The kinds of an item are reasons*: the closed list of the runtime, in the order it serves them (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#needs-operator[What Needs the Operator, at a Glance]). An item's kind says why it waits, never what it is; a row shows it as its reason (`! needs a fix`; in the web app a `ReasonBadge`, link:../web-app/components-tags.adoc#reason-badge[Web App, ReasonBadge]), beside the kind mark of the object. A waiver request is shown with the reason `waiver` and any other operator wait with the reason `waits_for_you`, each with one key for both clients (link:texts-and-languages.adoc#keys[Texts and Languages, One Key per Concept]). The holds stand in the order the runtime serves them. Their words are the catalogue keys `overview.needs.*` (<<texts>>). A credential an onboarding still owes and a provider check only a project's setup can fix are `setup`, not `credential`; the credentials the runtime holds are the machine's own items, as a due cleanup is. A harness bundle that is outdated or was changed (`bundle_drift`) is the machine's own item where it is installed for the user, and its project's where it is installed for a project; its act is the update.
 * *An overdue plan* is an item although it still waits for its CI run (link:../../../../pm-mcp-core/doc/specification/runtime-lifecycle/02-plan-pause-and-stalled-plans.adoc#overdue-waits[Overdue Waits]): its row says so (`! overdue`), its act opens the hold with what it awaits (link:work-actions.adoc#holds[What Holds a Plan]), and the item leaves by itself at the next observed change of the checks, or, when it is held as running far too long, when the wait ends.
-* *The machine's own items* (`credential`, `cleanup_due`) belong to no plan and no project. Their kind mark is the machine's (`common.kind.machine`), they show no path, and they change no count of a plan, an epic, or a project.
+* *The machine's own items* (`credential`, `bundle_drift` of the user scope, `cleanup_due`, and `setup` of the machine or of a project not yet enrolled) belong to no plan and no project. Their kind mark is the machine's (`common.kind.machine`), they show no path, and they change no count of a plan, an epic, or a project.
 * *Nothing waits*: the list says so and names the work that runs, so the answer to "what needs me now?" is never an empty screen: `Nothing waits for you.` and, below it, the projects with running work, each one step away (link:plan-overview.adoc[Plan Overview]).
-* *An item resolved elsewhere* leaves the list with a quiet notice once, in a polite live region, never a dialogue and never a sound: `A decision was answered in the web app; it left the list.` The view says it once and never again; the item that remains is the runtime's truth, not a local copy.
+* *An item resolved elsewhere* leaves the list with a quiet notice once, in a polite live region, never a dialogue and never a sound: `decision was resolved in another client; it left the list.` (`overview.needs.left`). The view says it once and never again; the item that remains is the runtime's truth, not a local copy.
 * *Reports are no items.* A report tells what happened and asks nothing (link:reports.adoc[Reports]); a due cleanup is an item because it needs the operator, and the report `system.cleanup_due` merely points at it.
 * *The count* beside the view's own entry in each client is the list's total (`total` of the page), never a count of the rows loaded so far.
 * *Live*: the view follows `needs_operator.changed` on the runtime-wide stream. An item that arrives is added where the runtime puts it, an item resolved elsewhere leaves with the quiet notice, and the selection stays on the item's link (its own path), and on kind plus the project, epic and plan ids where the link is absent, never on its row.
@@ -91,7 +91,7 @@ One field, one answer: the operator types a part of an id, a part of a title, or
 Two commands, one key, one count. The terminal client has no rail and no search field of its own; it has the console's prompt (link:../terminal-client/04-console.adoc[The Console]).
 
 * *`needs`* prints the list (<<waits>>) in the order the runtime serves: one numbered row per item with the act its kind asks for, the decision's or waiver request's id where it has one, the subject, its scope, its age, and the command that opens it. In the console `answer <n>`, `plan <n>`, and `plan resolve <n>` take the number of a row. `needs --page <n>` prints the page `<n>` (the runtime's `?page=<n>`), `needs --all` every page; where the runtime has more, the last line names the next page's command (`Show more  needs --page 2`). A page past the last one prints `Page 5 is past the end: 7 items wait on 1 page; needs shows the first.` (`operator.needs.page_beyond`), never `Nothing needs you.`, which is true only of an empty list. The command of an item is the one the kind table of link:../terminal-client/04-console.adoc#pushed[What the Runtime Pushes] names, and a reason is named by its contract kind, `waiver` among them.
-* *The count* of the console's prompt is the total of the machine's summary (`pm !18 ›`), and each kind that is not zero is a badge of the window title, `credential` and `cleanup_due` included; an item that arrives is announced by its notice (link:../terminal-client/04-console.adoc#pushed[What the Runtime Pushes]).
+* *The count* of the console's prompt is the total of the machine's summary (`pm !18 ›`), and each kind that is not zero is a badge of the window title, `credential`, `bundle_drift`, and `cleanup_due` included; an item that arrives is announced by its notice (link:../terminal-client/04-console.adoc#pushed[What the Runtime Pushes]).
 * *`find <text>`* prints the matches (<<find>>), grouped by kind in the order served, each with its title, where it belongs, and the command that opens it; `--print` prints and exits; in the console the matches are a choice, and selecting one opens it where it belongs.
 * *`/`* at the empty prompt opens the find field in the console: the operator types the text and `Enter` lists the matches, `Esc` returns to the prompt with nothing sent. `/` is free at the prompt and is not a verb of its own; the shell takes the verb `find` only.
 * *The overview* gains the group `Needs you` above the projects, in the order the runtime serves; `!` on a row of that group runs exactly the command `needs` prints for the item — one derivation, so what the operator reads is what `!` opens — `!` on another waiting row opens its decision, hold, or setup, and `!` elsewhere jumps to the next waiting row (link:../terminal-client/15-overview.adoc[The Overview], link:../terminal-client/16-plan-view.adoc[The Plan View]).
@@ -102,117 +102,23 @@ Two commands, one key, one count. The terminal client has no rail and no search 
 
 Keys of the area `overview`, shared by both clients. A reason's word is the row's own label; the badge of the console's window title and the rail of the web app use the same keys, so the same reason never carries two words.
 
+The texts are in the packs
+link:../../../pm-api/src/main/resources/messages/overview.en.properties[`overview.en.properties`] and
+link:../../../pm-api/src/main/resources/messages/overview.de.properties[`overview.de.properties`]; the packs are the
+source of these texts, and this design does not repeat them.
+
+The kind of a row and of a match is the word of its kind mark, `common.kind.<kind>` (link:texts-and-languages.adoc#kinds[Texts and Languages, Kinds]), the same key in both clients; the reason of a row is `overview.needs.<reason>` in `overview.needs.badge`. The word of an act is its kind's key `overview.needs.act.<kind>` in this list; several kinds share a word (`check`, `unblock`, `open`).
+
+.Texts to add
 [cols="3,3,3",options="header"]
 |===
 |Key |English |German
 
-|`overview.needs.title`
-|What waits
-|Was wartet
+|`overview.needs.bundle_drift`
+|harness bundle outdated or changed
+|Harness-Bundle veraltet oder geändert
 
-|`overview.needs.empty`
-|Nothing waits for you.
-|Nichts wartet auf dich.
-
-|`overview.needs.empty.running`
-|What runs:
-|Was läuft:
-
-|`overview.needs.since`
-|waits since {time}
-|wartet seit {time}
-
-|`overview.needs.more`
-|Show more
-|Mehr zeigen
-
-|`overview.needs.left`
-|{kind} was resolved in another client; it left the list.
-|{kind} wurde in einem anderen Client erledigt; der Eintrag ist aus der Liste verschwunden.
-
-|`overview.needs.credential`
-|credential
-|Zugangsdaten
-
-|`overview.needs.cleanup_due`
-|cleanup due
-|Aufräumen fällig
-
-|`overview.needs.completion_review`
-|completion review
-|Abschlussprüfung
-
-|`overview.needs.badge`
-|! {count, plural, =1 {{reason}} other {# · {reason}}}
-|! {count, plural, =1 {{reason}} other {# · {reason}}}
-
-|`overview.needs.act.decision`
-|Decide
-|Entscheiden
-
-|`overview.needs.act.waiver`
-|Review
-|Prüfen
-
-|`overview.needs.act.waits_for_you`
-|Answer
-|Antworten
-
-|`overview.needs.act.check`
-|Check
-|Nachsehen
-
-|`overview.needs.act.unblock`
-|Unblock
-|Freigeben
-
-|`overview.needs.act.findings`
-|Triage
-|Sichten
-
-|`overview.needs.act.setup`
-|Set up
-|Einrichten
-
-|`overview.needs.act.credential`
-|Renew
-|Erneuern
-
-|`overview.needs.act.cleanup_due`
-|Clean up
-|Aufräumen
-
-|`overview.needs.act.open`
-|Open
-|Öffnen
-
-|`overview.needs.act.named`
-|{act}: {name}
-|{act}: {name}
-
-|`overview.needs.act.named_decision`
-|{act}: {name}, {id}
-|{act}: {name}, {id}
-
-|`overview.find.title`
-|Go to work by name
-|Springe zu Arbeit nach Namen
-
-|`overview.find.hint`
-|A part of an id or a title, or a pull request number
-|Ein Teil einer Kennung oder eines Titels, oder eine Pull-Request-Nummer
-
-|`overview.find.empty`
-|Nothing matches “{text}”.
-|Nichts passt zu „{text}“.
-
-|`overview.find.ended`
-|ended
-|beendet
-
-|`overview.find.no_text`
-|Type a name to look for.
-|Gib einen Namen zum Suchen ein.
+|`overview.needs.act.bundle_drift`
+|Update
+|Aktualisieren
 |===
-
-The kind of a row and of a match is the word of its kind mark, `common.kind.<kind>` (link:texts-and-languages.adoc#kinds[Texts and Languages, Kinds]), the same key in both clients; the reason of a row is `overview.needs.<reason>` in `overview.needs.badge`. The word of an act is its kind's key `overview.needs.act.<kind>` in this list; several kinds share a word (`check`, `unblock`, `open`).
