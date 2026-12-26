@@ -13,7 +13,7 @@ import hashlib
 import re
 
 from catalogue import LEFT_OUT, STATES, UNITS, owner
-from simulation import START
+from simulation import START, exact
 
 # The groups in the order the engine counts them: an instant belongs to the first one that covers it (pm-mcp-core,
 # PLAN-CL-111). The runtime's own time is what is left where nothing waits.
@@ -47,7 +47,12 @@ HERE = datetime.timezone(datetime.timedelta(hours=1))
 
 
 def instant(seconds):
-    return (START + datetime.timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    moment = START + datetime.timedelta(seconds=seconds)
+    return moment.isoformat(timespec="milliseconds" if moment.microsecond else "seconds").replace("+00:00", "Z")
+
+
+def milliseconds(seconds):
+    return round(seconds * 1000)
 
 
 def local_time(seconds):
@@ -115,7 +120,7 @@ class Cut:
         """The version of the instance: one for the start, one more for each change of its composition."""
         return sum(at <= self.at for at, _ in self.run.events)
 
-    # --- the time of the plan (entry T-1; its form on the wire is still open)
+    # --- the time of the plan (Runtime & Interaction Model Specification, Where the Time Went)
 
     def rows(self):
         """The waits as they are recorded: the sleep of the machine stands in place of the wait it interrupts."""
@@ -128,10 +133,11 @@ class Cut:
         """A wait that is open is read from the state the plan stands in, whether or not a record will follow."""
         return row["open"] or row["reason"] not in self.unrecorded
 
-    def split(self, spans):
-        """Cuts the spans into their parts: each second counted once, in the first group that covers it.
+    def divided(self, spans):
+        """The spans in their parts: each instant counted once, in the first group that covers it.
 
-        What only a wait without a record covers is `unmeasured` and names the reasons, never the runtime's own time.
+        What only a wait without a record covers belongs to no group, nor to the runtime's own time: it stands beside
+        the groups as `unmeasured` and names the reasons.
         """
         queues = [(t["offered"], min(t["start"], self.at)) for t in self.run.tasks if t["offered"] <= self.at]
         rows, seconds, queued, missing = self.rows(), dict.fromkeys([*GROUPS, "unmeasured"], 0), 0, set()
@@ -148,20 +154,25 @@ class Cut:
                     missing |= {r["reason"] for r in over}
                 if group == "models" and any(start <= left and end >= right for start, end in queues):
                     queued += right - left
-        more = {"models": {"queued_seconds": queued}, "unmeasured": {"reasons": sorted(missing)}}
-        return [{"group": g, "seconds": s} | more.get(g, {}) for g, s in seconds.items() if s]
+        nobody, more = exact(seconds.pop("unmeasured")), {"models": {"queued_seconds": exact(queued)}}
+        split = [{"group": g, "seconds": exact(s)} | more.get(g, {}) for g, s in seconds.items() if s]
+        return {"split": split} | ({"unmeasured": {"seconds": nobody, "reasons": sorted(missing)}} if missing else {})
 
-    def time(self, report=False):
+    @property
+    def total(self):
+        return exact(self.at - self.run.start)
+
+    def time(self):
         """The whole time of the plan, what it waits for now, and where the time went, by reason and by phase."""
         result = {"started_at": instant(self.run.start)}
         if self.ended:
             result["ended_at"] = instant(self.at)
-        result |= {"as_of": instant(self.at), "total_seconds": self.at - self.run.start}
-        if not report and not self.ended:
+        result |= {"as_of": instant(self.at), "total_seconds": self.total}
+        if not self.ended:
             result["now"] = {"node_id": self.current["node"], "entered_at": instant(self.current["start"]),
                              "waits": [self._wait(w) for w in self.open_waits()]}
-        return result | {"split": self.split([(self.run.start, self.at)]), "reasons": self._reasons(),
-                         "phases": self._phases()}
+        return result | self.divided([(self.run.start, self.at)]) | {"reasons": self._reasons(),
+                                                                     "phases": self._phases()}
 
     def _reasons(self):
         """The plain sum of each reason and how often it occurred: here two waits at once count twice."""
@@ -170,7 +181,7 @@ class Cut:
             seconds, waits = reasons.setdefault(row["reason"], [0, set()])
             reasons[row["reason"]][0] = seconds + row["end"] - row["start"]
             waits.add(row["id"])
-        return [{"reason": reason, "seconds": seconds, "count": len(waits)}
+        return [{"reason": reason, "seconds": exact(seconds), "count": len(waits)}
                 for reason, (seconds, waits) in reasons.items()]
 
     def _phases(self):
@@ -181,8 +192,9 @@ class Cut:
             phase = phases.setdefault(name, {"runs": 0, "spans": []})
             phase["runs"] += phase_name(visit["name"]) is not None
             phase["spans"].append((visit["start"], following["start"] if following else self.at))
-        return [{"phase": name, "runs": phase["runs"], "total_seconds": sum(high - low for low, high in phase["spans"]),
-                 "split": self.split(phase["spans"])} for name, phase in phases.items()]
+        return [{"phase": name, "runs": phase["runs"],
+                 "total_seconds": exact(sum(high - low for low, high in phase["spans"])),
+                 **self.divided(phase["spans"])} for name, phase in phases.items()]
 
     def _wait(self, wait):
         result = {"group": GROUP_OF[wait["reason"]], "reason": wait["reason"], "since": instant(wait["start"])}
@@ -191,7 +203,7 @@ class Cut:
         if wait["last_change"] is not None:
             result["last_change"] = instant(min(self.at, wait["start"] + wait["last_change"]))
         if wait["subject"]:
-            result["subject"] = wait["subject"]
+            result["subject"] = {name: wait["subject"][name] for name in ("kind", "link")}
         return result
 
     def short_time(self):
@@ -199,7 +211,7 @@ class Cut:
         waits, result = self.open_waits(), {"state_entered_at": instant(self.current["start"])}
         if waits:
             first = self._wait(waits[0])
-            result["wait"] = {k: first[k] for k in ("group", "reason", "since", "expected_seconds") if k in first}
+            result["wait"] = {name: first[name] for name in ("group", "reason", "since")}
         return result
 
     # --- the process
@@ -254,7 +266,7 @@ class Cut:
     def _ran(self, state, visits):
         first, last = visits[0], visits[-1]
         result = {"state": "done", "run_count": len(visits), "current_run": 0,
-                  "duration_seconds": sum(self._end(v) - v["start"] for v in visits),
+                  "duration_seconds": int(sum(self._end(v) - v["start"] for v in visits)),
                   "first_entered_at": instant(first["start"]), "last_entered_at": instant(last["start"])}
         if self.is_open(last):
             # Only the step that asks waits for the operator; the calls above it run on.
@@ -292,7 +304,7 @@ class Cut:
         status, outcome = ("running", None) if running else {
             "submitted": ("done", "success"), "lost": ("failed", "failure")}.get(last["result"], ("waiting", None))
         result = self._facts(last) | {"attempt": last["attempt"], "status": status,
-                                      "duration_seconds": sum(self._end(a) - a["start"] for a in attempts)}
+                                      "duration_seconds": int(sum(self._end(a) - a["start"] for a in attempts))}
         if self._is_measured(attempts):
             result["tokens_so_far"] = sum(self._tokens(a) for a in attempts)
         if outcome:
@@ -329,7 +341,7 @@ class Cut:
                   "budget_seconds": job["budget"]}
         if job["start"] > self.at:
             return result | {"waits_slot": True}
-        result |= {"status": "running", "duration_seconds": self._end(job) - job["start"]}
+        result |= {"status": "running", "duration_seconds": int(self._end(job) - job["start"])}
         if not self.is_open(job):
             status, outcome = ("failed", "failure") if job["failed"] else ("done", "success")
             result |= {"status": status, "outcome": outcome}
@@ -387,10 +399,10 @@ class Cut:
                       "value": entered({"replan.gather"})}]
         result = {"counters": counters}
         jobs = [{"job_id": job["id"], "node_id": job["node"], "kind": job["kind"],
-                 "elapsed_seconds": self.at - job["start"], "budget_seconds": job["budget"]}
+                 "elapsed_seconds": int(self.at - job["start"]), "budget_seconds": job["budget"]}
                 for job in self.running_jobs()]
         waits = [{"wait_id": wait["id"], "node_id": wait["node"], "reason": wait["reason"],
-                  "elapsed_seconds": self.at - wait["start"], "expected_seconds": wait["expected"]}
+                  "elapsed_seconds": int(self.at - wait["start"]), "expected_seconds": wait["expected"]}
                  for wait in self.open_waits() if wait["expected"]]
         return result | ({"running_jobs": jobs} if jobs else {}) | ({"open_waits": waits} if waits else {})
 
@@ -417,7 +429,7 @@ class Cut:
                 if line["outcome"]:
                     facts["outcome"] = line["outcome"]
                 if line["seconds"] is not None:
-                    facts["duration_ms"] = line["seconds"] * 1000
+                    facts["duration_ms"] = milliseconds(line["seconds"])
                 yield line["at"], 0, f"{number:010d}", facts
 
     def _firings(self):
@@ -436,7 +448,7 @@ class Cut:
                      "detail": job["kind"], "outcome": "running" if job["start"] <= self.at else "queued"}
             if job["start"] <= self.at and not self.is_open(job):
                 facts |= {"at": instant(job["end"]), "outcome": "failed" if job["failed"] else "succeeded",
-                          "duration_ms": (job["end"] - job["start"]) * 1000}
+                          "duration_ms": milliseconds(job["end"] - job["start"])}
             yield job["queued"], 2, job["id"], facts
 
     def _attempts(self):
@@ -446,7 +458,8 @@ class Cut:
             facts = {"at": instant(attempt["offered"]), "kind": "queue_attempt", "queue_task_id": attempt["id"],
                      "outcome": "open", "re_offer_count": again, "detail": f"attempt={attempt['re_offers'] + 1}"}
             if not self.is_open(attempt):
-                facts |= {"at": instant(attempt["end"]), "duration_ms": (attempt["end"] - attempt["offered"]) * 1000,
+                facts |= {"at": instant(attempt["end"]),
+                          "duration_ms": milliseconds(attempt["end"] - attempt["offered"]),
                           "outcome": "worker_lost" if attempt["result"] == "lost" else "closed"}
             yield attempt["offered"], 3, f"{attempt['id']}#{attempt['re_offers'] + 1}", facts
 
@@ -459,7 +472,7 @@ class Cut:
             if not row["open"]:
                 yield row["start"], 4, f"{row['id']}:{number:04d}", {
                     "at": instant(row["start"]), "kind": "wait", "reason": row["reason"],
-                    "duration_ms": (row["end"] - row["start"]) * 1000}
+                    "duration_ms": milliseconds(row["end"] - row["start"])}
 
     def _holds(self):
         for hold in self.started(self.run.holds):
@@ -469,7 +482,7 @@ class Cut:
             if not self.is_open(hold):
                 yield hold["end"], 5, f"{hold['id']}#1closed", {
                     "at": instant(hold["end"]), "kind": "hold.closed", **facts,
-                    "duration_ms": (hold["end"] - hold["start"]) * 1000}
+                    "duration_ms": milliseconds(hold["end"] - hold["start"])}
 
 
 def _seq(source, kind, key):
@@ -485,7 +498,7 @@ def covered(spans):
         if end > start:
             total += end - start
             reach = end
-    return total
+    return exact(total)
 
 
 def _without(span, holes):

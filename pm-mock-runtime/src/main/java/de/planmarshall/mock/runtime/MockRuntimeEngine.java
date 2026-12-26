@@ -647,7 +647,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String FIXTURE_REPORTS = "reports";
     private static final String FIXTURE_COMPLETION_REPORTS = "completion_reports";
     private static final String PATH_COMPLETION_REPORTS = PATH_RUNTIME_FACTS + FIXTURE_COMPLETION_REPORTS;
-    /** The member of a completion report that carries the time of its plan and the parts it consists of. */
+    /** The member of a completion report and of an epic's resource that says where the time went. */
     private static final String FIXTURE_TIME = "time";
     private static final String PATH_COMPLETION_REPORTS_TIME = PATH_COMPLETION_REPORTS + "." + FIXTURE_TIME;
     private static final String FIXTURE_PROJECTS = "projects";
@@ -893,9 +893,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final List<ReportItem> mockReports = new ArrayList<>();
     private final Map<String, PlanCompletionReport> completionReports = new ConcurrentHashMap<>();
     /**
-     * The {@code time} object of a fixture's completion report by plan. The clients have asked the engine for it
-     * and {@link PlanCompletionReport} has no such member yet, so it is kept beside the decoded report and served
-     * as the scenario declares it.
+     * The {@code time} object of a fixture's completion report by plan. The contract of the local API has it and
+     * {@link PlanCompletionReport} does not read it yet, so it is kept beside the decoded report and served as the
+     * scenario declares it.
      */
     private final Map<String, Map<String, Object>> completionReportTimes = new ConcurrentHashMap<>();
     private final Object planChangesLock = new Object();
@@ -1043,6 +1043,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Map<String, Integer> controlSettingsRevisions = new LinkedHashMap<>();
     private final Map<String, Map<String, PlanSettingsValue>> controlSettings = new LinkedHashMap<>();
     private final Map<String, EpicResource> controlEpics = new LinkedHashMap<>();
+    /** The {@code time} object of an epic's resource by epic, kept beside it as {@link #completionReportTimes} are. */
+    private final Map<String, Map<String, Object>> controlEpicTimes = new LinkedHashMap<>();
     /** A row's status once an epic's act moved it, by epic and plan; the epic's row is the seed. */
     private final Map<String, Map<String, String>> controlEpicRowStates = new LinkedHashMap<>();
     private final Map<String, ReviewResource> controlReviews = new LinkedHashMap<>();
@@ -4475,6 +4477,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlSettingsRevisions.clear();
             controlSettings.clear();
             controlEpics.clear();
+            controlEpicTimes.clear();
             controlEpicRowStates.clear();
             controlReviews.clear();
             controlArchiveChecks.clear();
@@ -4502,6 +4505,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlSettingsRevisions.putAll(seed.settingsRevisions());
             controlSettings.putAll(seed.settings());
             controlEpics.putAll(seed.epics());
+            controlEpicTimes.putAll(seed.epicTimes());
             controlReviews.putAll(seed.reviews());
             controlArchiveChecks.putAll(seed.archiveChecks());
         }
@@ -4525,6 +4529,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     Map<String, Integer> settingsRevisions,
     Map<String, Map<String, PlanSettingsValue>> settings,
     Map<String, EpicResource> epics,
+    Map<String, Map<String, Object>> epicTimes,
     Map<String, ReviewResource> reviews,
     Map<String, ArchiveCheck> archiveChecks) {
     }
@@ -4550,14 +4555,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    /** Reads an epic's control resource and archive check, each when its fixture member is present. */
+    /** Reads an epic's control resource, its time and its archive check, each when its fixture member is present. */
     private static void readEpicResources(Map<String, Object> epic, String epicId, Map<String, EpicResource> epics,
-            Map<String, ArchiveCheck> archiveChecks) {
-        var resource = fixtureObject(epic, "resource",
-                PATH_CONTROL_EPICS + epicId + ".resource");
+            Map<String, Map<String, Object>> times, Map<String, ArchiveCheck> archiveChecks) {
+        var path = PATH_CONTROL_EPICS + epicId + ".resource";
+        var resource = fixtureObject(epic, "resource", path);
         if (resource != null) {
-            epics.put(epicId, readFixture(() -> EpicResource.fromMap(resource),
-                    PATH_CONTROL_EPICS + epicId + ".resource"));
+            epics.put(epicId, readFixture(() -> EpicResource.fromMap(resource), path));
+            var time = fixtureObject(resource, FIXTURE_TIME, path + "." + FIXTURE_TIME);
+            if (time != null) {
+                times.put(epicId, time);
+            }
         }
         var archiveCheck = fixtureObject(epic, "archive_check",
                 PATH_CONTROL_EPICS + epicId + ".archive_check");
@@ -4602,6 +4610,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var epicRunning = new LinkedHashMap<String, Integer>();
         var epicOverlap = new LinkedHashMap<String, Integer>();
         var epics = new LinkedHashMap<String, EpicResource>();
+        var epicTimes = new LinkedHashMap<String, Map<String, Object>>();
         var archiveChecks = new LinkedHashMap<String, ArchiveCheck>();
         var reviews = new LinkedHashMap<String, ReviewResource>();
         for (var epic : fixtureObjects(control, KEY_EPICS, "facts.runtime.control.epics")) {
@@ -4620,7 +4629,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             epicRunning.put(epicId, intMember(epic, ACTIVITY_RUNNING));
             epicOverlap.put(epicId, intMember(epic, FIELD_OVERLAP_MAX_FILES));
 
-            readEpicResources(epic, epicId, epics, archiveChecks);
+            readEpicResources(epic, epicId, epics, epicTimes, archiveChecks);
             readEpicReviews(epic, epicId, reviews);
         }
 
@@ -4647,8 +4656,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
 
         return new ControlSeed(planStates, pausePoints, planEpics, epicStates, epicAuto, epicScope,
-                epicRunning, epicOverlap, holds, observedChanges, settingsRevisions, settings, epics, reviews,
-                archiveChecks);
+                epicRunning, epicOverlap, holds, observedChanges, settingsRevisions, settings, epics, epicTimes,
+                reviews, archiveChecks);
     }
 
     /**
@@ -7555,6 +7564,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (overlap != null) {
                 map.put(FIELD_OVERLAP_MAX_FILES, overlap);
             }
+            var time = controlEpicTimes.get(epicId);
+            if (time != null) {
+                map.put(FIXTURE_TIME, time);
+            }
             response.json(200, map);
         }
     }
@@ -8734,7 +8747,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * in the state it moves to. Deriving the list from the stores here would make the mock a second
      * implementation of the runtime's derivation and disagree with the fixtures the tests pin. The
      * item id is absent as well: the contract's {@link NeedsOperatorItem} has none, and that was the
-     * operator's decision (2026-11-05).
+     * operator's decision (2026-11-05). The title of a decision is in the contract of the local API
+     * and that record does not read it yet, so it is served as the scenario declares it.
      */
     private void serveNeedsOperatorPage(MockHttpRequest request, MockHttpResponse response) throws IOException {
         var route = activeRoute("GET", MachineApiPaths.NEEDS_OPERATOR);
@@ -8747,11 +8761,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var items = new ArrayList<NeedsOperatorItem>();
+        var titles = new HashMap<NeedsOperatorItem, String>();
         var rep = JsonTree.asObject(route.representation());
         for (var raw : rowsOf(rep, KEY_ITEMS)) {
-            var item = JsonTree.asObject(raw);
-            if (item != null) {
-                items.add(NeedsOperatorItem.fromMap(item));
+            var fixture = JsonTree.asObject(raw);
+            if (fixture != null) {
+                var item = NeedsOperatorItem.fromMap(fixture);
+                items.add(item);
+                var title = JsonTree.string(fixture, KEY_TITLE);
+                if (title != null) {
+                    titles.put(item, title);
+                }
             }
         }
         items.sort((a, b) -> {
@@ -8762,7 +8782,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             return sinceOf(a).compareTo(sinceOf(b));
         });
-        response.json(200, pageOf(items, request).toMap());
+        var page = pageOf(items, request);
+        var body = page.toMap();
+        body.put(KEY_ITEMS, page.items().stream().map(item -> titled(item, titles.get(item))).toList());
+        response.json(200, body);
+    }
+
+    private static Map<String, Object> titled(NeedsOperatorItem item, @Nullable String title) {
+        var map = item.toMap();
+        if (title != null) {
+            map.put(KEY_TITLE, title);
+        }
+        return map;
     }
 
     /**

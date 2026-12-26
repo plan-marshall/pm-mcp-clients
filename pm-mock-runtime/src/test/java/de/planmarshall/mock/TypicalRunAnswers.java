@@ -10,6 +10,8 @@
 package de.planmarshall.mock;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -54,6 +56,8 @@ class TypicalRunAnswers {
     static final String PLAN_ID = "plan_id";
     static final String NODE_ID = "node_id";
     static final String TIME = "time";
+    static final String SPLIT = "split";
+    static final String UNMEASURED = "unmeasured";
 
     /**
      * The answers of one state.
@@ -206,6 +210,16 @@ class TypicalRunAnswers {
         return Objects.requireNonNull(JsonTree.number(object, name), name).longValue();
     }
 
+    /** A figure in seconds, which the wire gives with up to three decimals. */
+    static Duration duration(Map<String, Object> object, String name) {
+        var figure = Objects.requireNonNull(JsonTree.number(object, name), name);
+        return Duration.ofMillis(new BigDecimal(figure.toString()).movePointRight(3).longValueExact());
+    }
+
+    static Duration sum(Stream<Duration> durations) {
+        return durations.reduce(Duration.ZERO, Duration::plus);
+    }
+
     /** Every node of a process, each before the ones below it. */
     static List<Map<String, Object>> nodes(Map<String, Object> process) {
         var found = new ArrayList<Map<String, Object>>();
@@ -236,9 +250,13 @@ class TypicalRunAnswers {
         return time.containsKey("now") ? children(child(time, "now"), "waits") : List.of();
     }
 
-    /** The seconds of each part of a divided time, the unmeasured part among them. */
-    static Map<String, Long> split(Map<String, Object> divided) {
-        return children(divided, "split").stream()
-                .collect(Collectors.toMap(part -> text(part, "group"), part -> seconds(part, "seconds")));
+    /** The parts a time is divided into: what each group took, and beside the groups what nobody recorded. */
+    static Map<String, Duration> split(Map<String, Object> divided) {
+        var parts = new LinkedHashMap<String, Duration>();
+        children(divided, SPLIT).forEach(part -> parts.put(text(part, "group"), duration(part, "seconds")));
+        if (divided.containsKey(UNMEASURED)) {
+            parts.put(UNMEASURED, duration(child(divided, UNMEASURED), "seconds"));
+        }
+        return parts;
     }
 }

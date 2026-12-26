@@ -58,18 +58,17 @@ ENDED = {"merged": "shipped", "handed_back": "handed back"}
 
 
 def epic_time(plans, at, deleted):
-    """The time of an epic: its own span, when a plan of it waited for the operator, and the split of each plan.
+    """The time of an epic: its own span, when a plan of it waited for the operator, and the parts of each plan.
 
-    Nothing is added up over the plans. A deleted plan has left no waits, so what waited for the operator is a minimum.
+    Nothing is added up over the plans. A deleted plan has left no figures: it is not among the plans, and what waited
+    for the operator is a minimum.
     """
     asked = [(wait["start"], wait["end"]) for plan in plans for wait in plan.rows()
              if GROUP_OF[wait["reason"]] == "operator"]
-    of_plans = [{"plan_id": plan.run.plan_id, "total_seconds": plan.at - plan.run.start, "split": plan.time()["split"]}
-                for plan in plans]
-    gone = [{"plan_id": name, "deleted_at": instant(when)} for name, when in deleted.items()]
+    of_plans = [{"plan_id": plan.run.plan_id, "total_seconds": plan.total,
+                 **plan.divided([(plan.run.start, plan.at)])} for plan in plans]
     return {"started_at": instant(FIRST), "as_of": instant(at), "total_seconds": at - FIRST,
-            "operator_seconds": covered(asked), **({"operator_is_floor": True} if deleted else {}),
-            "plans": of_plans + gone}
+            "operator_seconds": covered(asked), "at_least": bool(deleted), "plans": of_plans}
 
 
 def epic_rows(plans, deleted):
@@ -96,21 +95,21 @@ def epic_tokens(plans):
                      "not_measured": False}
 
 
-def epic_process(plans, rows, at, deleted):
+def epic_process(plans, rows):
     shown = ("plan_id", "title", "current_phase", "phase_state", "tasks_done", "tasks_total")
     return {"epic_id": EPIC, "project": PROJECT, "title": EPIC_TITLE, "state": "running",
             "running_plans": [{name: answers.row(plan)[name] for name in shown} | {"running": True}
                               for plan in plans if not plan.ended],
             "staged_plans": [{"plan_id": name, "title": TITLES[name], "current_phase": "init", "phase_state": "staged",
                               "tasks_done": 0, "tasks_total": 0, "running": False} for name in staged(rows)],
-            "tokens_so_far": epic_tokens(plans), "review_ready": False, "time": epic_time(plans, at, deleted)}
+            "tokens_so_far": epic_tokens(plans), "review_ready": False}
 
 
 def staged(rows):
     return [name for name, each in rows.items() if each["status"] == "staged"]
 
 
-def epic_resource(plans, rows):
+def epic_resource(plans, rows, at, deleted):
     tokens = epic_tokens(plans)
     not_measured = tokens["tasks_total"] - tokens["tasks_measured"]
     figure = {"total": tokens["total"], "input": tokens["input"], "output": tokens["output"], "measured": True,
@@ -123,7 +122,7 @@ def epic_resource(plans, rows):
             "sources": ["1 document"], "landings": shipped(rows), "findings": nothing, "watches": nothing,
             "tokens": {"total": figure, "own": figure | none | {"floor": False}, "plans": [], "not_measured": False,
                        "not_measured_count": not_measured},
-            "events": []}
+            "events": [], "time": epic_time(plans, at, deleted)}
 
 
 def running_epic(plans):
@@ -198,7 +197,7 @@ def state(name, runs):
                "last_activity_at": instant(at)}
     counts = {"running_plans_count": sum(not plan.ended for plan in of_the_epic),
               "staged_plans_count": len(staged(rows))}
-    epic = {"epic_id": EPIC, "title": EPIC_TITLE, "running_since": instant(FIRST), **counts,
+    epic = {"epic_id": EPIC, "title": EPIC_TITLE, "created_at": instant(FIRST), "running_since": instant(FIRST), **counts,
             "plans_done": sum(each["status"] in ENDED.values() for each in rows.values()), "plans_total": len(rows),
             "plans": [answers.row(plan) for plan in of_the_epic if not plan.ended]}
     routes = {
@@ -216,7 +215,7 @@ def state(name, runs):
             "project_id": PROJECT, "page": 1, "total_pages": 1, "has_newer": False, "has_older": False,
             "items": [{"id": plan.run.plan_id, "kind": "plan", "title": TITLES[plan.run.plan_id], "outcome": plan.ended,
                        **answers.pull_request(plan), "ended_at": instant(plan.at)} for plan in ended]},
-        f"/api/v1/epics/{EPIC}/process": epic_process(of_the_epic, rows, at, deleted),
+        f"/api/v1/epics/{EPIC}/process": epic_process(of_the_epic, rows),
         f"/api/v1/plans/{PLAN}/timeline": plans[0].timeline()}
     for plan in plans:
         address = f"/api/v1/plans/{plan.run.plan_id}"
@@ -228,8 +227,8 @@ def state(name, runs):
         routes |= dict.fromkeys((address, f"{address}/process"), answers.tombstone(plan, when))
     control = {"plans": [{"plan_id": plan.run.plan_id, "state": answers.activity(plan).removesuffix("_for_you"),
                           **answers.in_epic(plan)} for plan in plans],
-               "epics": [{"epic_id": EPIC, **running_epic(of_the_epic), "resource": epic_resource(of_the_epic, rows),
-                          "archive_check": archive_check(rows)}],
+               "epics": [{"epic_id": EPIC, **running_epic(of_the_epic), "archive_check": archive_check(rows),
+                          "resource": epic_resource(of_the_epic, rows, at, deleted)}],
                "holds": [hold for plan in running for hold in answers.holds(plan)]}
     runtime = {"routes": {f"GET {path}": body for path, body in routes.items()}, "control": control,
                "decisions": [decision for plan in running for decision in answers.decisions(plan)],

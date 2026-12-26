@@ -16,6 +16,7 @@ contradict each other. All plans run on one machine: they share its build slot a
 import contextlib
 import datetime
 import hashlib
+import itertools
 import random
 import re
 
@@ -39,6 +40,14 @@ WORKERS = {
     "implement": SONNET, "pr-author": SONNET, "lessons": SONNET, "review-simplify": SONNET, "commit-message": HAIKU,
     "screener": HAIKU, "review-code": CODEX, "quorum-b": CODEX,
 }
+
+
+
+def exact(seconds):
+    """Seconds with at most three decimals, as the wire has them, and without any where the instant is a whole one."""
+    seconds = round(seconds, 3)
+    return int(seconds) if seconds == int(seconds) else seconds
+
 
 _STEP = re.compile(r"([a-z-]+)(?:\[([a-z_-]+)\])?(?::([\d.]+))?")
 
@@ -66,8 +75,10 @@ class Run:
     A frame per open unit holds the states that may come next and the outcome the unit ended with.
     """
 
-    def __init__(self, plan_id, machine, start=0, seed=43, pace=1):
+    def __init__(self, plan_id, machine, start=0, seed=43, pace=1, own_steps=(1,)):
         self.plan_id, self.machine, self.start, self.now = plan_id, machine, start, start
+        # How long the steps the runtime takes itself last, one after the other.
+        self.own_steps = itertools.cycle(own_steps)
         # A small change is read and judged faster than the large one.
         self.pace = pace
         # The queue has a sequence of its own, so that a wait for a model slot changes nothing else of the run.
@@ -86,7 +97,7 @@ class Run:
         if night and self.now <= night[0] < self.now + seconds:
             self._sleeps(night)
             seconds += night[1] - night[0]
-        self.now += int(seconds)
+        self.now = exact(self.now + seconds)
 
     def until(self, instant):
         """Waits up to an instant, through the night where it lies between."""
@@ -95,7 +106,7 @@ class Run:
         night = self.machine.night
         if night and self.now <= night[0] < instant:
             self._sleeps(night)
-        self.now = int(instant)
+        self.now = exact(instant)
 
     def sleep(self, hour, minute):
         """The machine falls asleep and wakes at this time of the day (UTC); every plan on it sleeps with it."""
@@ -114,7 +125,7 @@ class Run:
         night = self.machine.night
         if night and self.now < night[1] and self.now + seconds > night[0]:
             raise ValueError(f"{self.plan_id} works while the machine sleeps, at {self.place}")
-        self.now += seconds
+        self.now = exact(self.now + seconds)
 
     def mark(self, name, minutes=0):
         """Names an instant a state of the scenario is cut at."""
@@ -180,7 +191,7 @@ class Run:
             elif name in JOBS:
                 self.job(*JOBS[name], minutes, failed=outcome in FAILED)
             else:
-                self.tick(minutes * MINUTE if minutes else 1)
+                self.tick(int(minutes * MINUTE) if minutes else next(self.own_steps))
 
     def play(self, prefix, steps):
         """Plays states of one unit, each as `name[outcome]:minutes`, without the outcome where there is only one."""
@@ -233,7 +244,7 @@ class Run:
         harness, model = WORKERS.get(role, OPUS)
         tokens = int(seconds / MINUTE * self.random.uniform(5200, 8800))
         task = {"id": task_id, "node": self.place, "role": role, "harness": harness, "model": model, "attempt": 1,
-                "offered": self.now, "start": taken, "end": taken + seconds, "result": result,
+                "offered": self.now, "start": exact(taken), "end": exact(taken + seconds), "result": result,
                 "tokens": None if harness == "codex" else tokens, **facts}
         self.tasks.append(task)
         return task
@@ -286,8 +297,8 @@ class Run:
         return self._job("build", budget, queued, start, start + minutes * MINUTE, node=task["node"], beside=True)
 
     def _job(self, kind, budget, queued, start, end, failed=False, **facts):
-        job = {"id": self._name(kind[0]), "node": self.place, "kind": kind, "queued": queued, "start": start,
-               "end": end, "budget": budget * MINUTE, "failed": failed, "beside": False, **facts}
+        job = {"id": self._name(kind[0]), "node": self.place, "kind": kind, "queued": queued, "start": exact(start),
+               "end": exact(end), "budget": budget * MINUTE, "failed": failed, "beside": False, **facts}
         self.jobs.append(job)
         return job
 
@@ -299,8 +310,8 @@ class Run:
 
     def beside(self, reason, start, end, subject=None, expected=None, last_change=None):
         """A wait with a span of its own, beside whatever else happens."""
-        wait = {"id": f"W-{len(self.waits) + 1:03d}", "reason": reason, "node": self.place, "start": int(start),
-                "end": None if end is None else int(end), "subject": subject, "expected": expected,
+        wait = {"id": f"W-{len(self.waits) + 1:03d}", "reason": reason, "node": self.place, "start": exact(start),
+                "end": None if end is None else exact(end), "subject": subject, "expected": expected,
                 "last_change": last_change}
         self.waits.append(wait)
         return wait

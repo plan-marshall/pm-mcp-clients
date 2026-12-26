@@ -2421,6 +2421,30 @@ class MockRuntimeEngineTest {
     }
 
     @Test
+    @DisplayName("refuses an epic whose time is no object, before anything is switched")
+    void refusesAnEpicWithAMalformedTime() {
+        var before = engine.currentScenario().name();
+        var malformed = Generators.integers(1, 3600).next();
+        registry.register(withStartRuntimeFixture(StandardScenarios.TYPICAL_RUN + "#ended.merged", runtime -> {
+            var control = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(runtime.get("control"))));
+            var epics = Objects.requireNonNull(JsonTree.asArray(control.get("epics")));
+            var epic = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(epics.getFirst())));
+            var resource = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(epic.get("resource"))));
+            resource.put("time", malformed);
+            epic.put("resource", resource);
+            control.put("epics", List.of(epic));
+            runtime.put("control", control);
+        }));
+
+        var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(brokenName));
+
+        assertAll(
+                () -> assertEquals("facts.runtime.control.epics.offline-bookings.resource.time must be an object",
+                        failure.getMessage()),
+                () -> assertEquals(before, engine.currentScenario().name(), "the refused switch changes nothing"));
+    }
+
+    @Test
     @DisplayName("refuses a completion report whose time is no object, before anything is switched")
     void refusesACompletionReportWithAMalformedTime() {
         var before = engine.currentScenario().name();

@@ -53,14 +53,16 @@ def in_epic(plan):
 
 
 def row(plan):
-    """The row of running work, with the short form of the time."""
+    """The row of running work, with the short form of the time. Its start stands under two names: `created_at` is the
+    contract's, `running_since` the one the clients read today."""
     name, waits = plan.run.plan_id, plan.operator_waits()
     result = {"plan_id": name, "title": TITLES[name], "current_phase": plan.phase, "phase_state": activity(plan),
-              "running_since": instant(plan.run.start), "phase_entered_at": instant(plan.phase_entered),
+              "created_at": instant(plan.run.start), "running_since": instant(plan.run.start),
+              "phase_entered_at": instant(plan.phase_entered),
               "tasks_done": len(plan.tasks_done()), "tasks_total": len(plan.known_tasks())}
     if in_epic(plan):
         result |= {"epic_id": EPIC, "epic_title": EPIC_TITLE}
-    result |= {**pull_request(plan), **change(plan), "time": plan.short_time()}
+    result |= {**pull_request(plan), **change(plan), **plan.short_time()}
     return result | ({"needs_operator_kind": kind_of(waits[0]), "needs_operator_count": len(waits)} if waits else {})
 
 
@@ -77,7 +79,7 @@ def process(plan, brief):
     result |= {"current_phase": plan.phase, "phase_state": activity(plan),
                "needs_operator": bool(plan.operator_waits()), "instance_version": plan.version,
                "tokens_so_far": plan.tokens(), **change(plan), **pull_request(plan),
-               "duration_seconds": plan.at - plan.run.start, "current_position_path": plan.path}
+               "duration_seconds": int(plan.total), "current_position_path": plan.path}
     if plan.ended:
         result["ended"] = {"outcome": plan.ended, "reason": end_of(plan), "ended_at": instant(plan.at)}
     else:
@@ -106,11 +108,12 @@ def tombstone(plan, deleted_at):
 
 
 def needs_operator(plan):
-    """What of the plan waits for the operator."""
+    """What of the plan waits for the operator; only a question has a title of its own."""
     name = plan.run.plan_id
     epic = {"epic": {"id": EPIC, "title": EPIC_TITLE}} if in_epic(plan) else {}
     return [{"kind": kind_of(wait),
-             "link": wait["subject"]["link"] if wait["reason"] == "operator_wait" else f"/api/v1/plans/{name}",
+             **({"link": wait["subject"]["link"], "title": QUESTIONS[wait["subject"]["id"]][0]}
+                if wait["reason"] == "operator_wait" else {"link": f"/api/v1/plans/{name}"}),
              "project": {"id": PROJECT, "title": PROJECT}, **epic, "plan": {"id": name, "title": TITLES[name]},
              "since": instant(wait["start"]), "blocks": "plan"} for wait in plan.operator_waits()]
 
@@ -166,14 +169,14 @@ def task_activity(plan):
 
 def completion(plan):
     """The report of a plan that has ended, its figures those of the same cut."""
-    name, time, tokens = plan.run.plan_id, plan.time(report=True), plan.tokens()
+    name, time, tokens = plan.run.plan_id, plan.time(), plan.tokens()
     done = {task["id"] for task in plan.tasks_done()}
     still_open = {task["deliverable"] for task in plan.known_tasks() if task["id"] not in done}
-    paused = sum(part["seconds"] for part in time["split"] if part["group"] == "paused")
+    paused = int(sum(part["seconds"] for part in time["split"] if part["group"] == "paused"))
     return {
         "plan_id": name, "title": TITLES[name], "from": {"project_id": PROJECT, **in_epic(plan), "plan_id": name},
         "outcome": plan.ended, "terminal_reason": end_of(plan), **pull_request(plan), "reason": "—",
-        "started_at": time["started_at"], "ended_at": time["ended_at"], "duration_seconds": time["total_seconds"],
+        "started_at": time["started_at"], "ended_at": time["ended_at"], "duration_seconds": int(plan.total),
         **({"paused_seconds": paused, "paused_by": "you"} if paused else {}), **change(plan),
         "deliverables": [{"name": title, "state": "open" if f"D{number}" in still_open else "done"}
                          for number, (title, _) in enumerate(DELIVERABLES[name], 1)],
@@ -182,7 +185,7 @@ def completion(plan):
         "decision_records": [decided(record) for record in plan.run.decisions], "own_calls": OWN_CALLS[name],
         "token_usage": {
             "total_tokens": tokens["total"], "input_tokens": tokens["input"], "output_tokens": tokens["output"],
-            "duration_seconds": time["total_seconds"], "workers_count": len(plan.run.attempts),
+            "duration_seconds": int(plan.total), "workers_count": len(plan.run.attempts),
             "models_count": len({task["model"] for task in plan.run.tasks}),
             "tasks_measured": tokens["tasks_measured"], "tasks_total": tokens["tasks_total"],
             "is_floor": tokens["floor"], "unmeasured_reason": "the harness reports no usage",

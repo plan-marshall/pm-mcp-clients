@@ -17,6 +17,7 @@ import static de.planmarshall.mock.TypicalRunAnswers.PLAN;
 import static de.planmarshall.mock.TypicalRunAnswers.PLANS;
 import static de.planmarshall.mock.TypicalRunAnswers.PLAN_ID;
 import static de.planmarshall.mock.TypicalRunAnswers.PROJECT;
+import static de.planmarshall.mock.TypicalRunAnswers.SPLIT;
 import static de.planmarshall.mock.TypicalRunAnswers.STATES;
 import static de.planmarshall.mock.TypicalRunAnswers.STATUS;
 import static de.planmarshall.mock.TypicalRunAnswers.TIME;
@@ -31,6 +32,7 @@ import static de.planmarshall.mock.TypicalRunAnswers.report;
 import static de.planmarshall.mock.TypicalRunAnswers.seconds;
 import static de.planmarshall.mock.TypicalRunAnswers.tasksOfThePlan;
 import static de.planmarshall.mock.TypicalRunAnswers.text;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
@@ -72,6 +74,7 @@ class TypicalRunFiguresTest {
     private static final String BOUNDS = "bounds";
     private static final String BUDGET = "budget_seconds";
     private static final String COUNTERS = "counters";
+    private static final String CREATED_AT = "created_at";
     private static final String DURATION = "duration_seconds";
     private static final String ELAPSED = "elapsed_seconds";
     private static final String ITEMS = "items";
@@ -83,16 +86,19 @@ class TypicalRunFiguresTest {
             "phases.finalize/finalize.remediate-analysis/remediation-analysis";
     private static final String RUNNING = "running";
     private static final String RUNNING_JOBS = "running_jobs";
+    private static final String RUNNING_SINCE = "running_since";
     private static final String RUN_COUNT = "run_count";
     private static final String SINCE = "since";
     private static final String SLOTS_USED = "build_slots_used";
-    private static final String SPLIT = "split";
     private static final String STATE = "state";
+    private static final String STATE_ENTERED_AT = "state_entered_at";
     private static final String STATUS_OF = "status";
     private static final String TASKS_DONE = "tasks_done";
     private static final String TASKS_TOTAL = "tasks_total";
+    private static final String TITLE = "title";
     private static final String TOKENS = "tokens_so_far";
     private static final String VALUE = "value";
+    private static final String WAIT = "wait";
     private static final String WORKERS = "workers_count";
     private static final String EARLY = "execute.early";
     private static final String BUILD_RUNS = "execute.build-running";
@@ -213,12 +219,36 @@ class TypicalRunFiguresTest {
         @DisplayName("a row that entered its state at another instant, and one with another phase")
         void otherInstant() {
             var answers = served(EARLY).with(PROJECT, project -> {
-                child(row(project, PLAN), TIME).put("state_entered_at", invented);
+                row(project, PLAN).put(STATE_ENTERED_AT, invented);
                 row(project, BESIDE).put("current_phase", invented);
             });
 
             assertEquals(Set.of(PLAN + ": other instants", BESIDE + ": another phase or state"),
                     Set.copyOf(rows(answers)));
+        }
+
+        @Test
+        @DisplayName("a row that says another start than its plan, and an epic's that says two")
+        void otherStart() {
+            var answers = served(EARLY).with(PROJECT, project -> {
+                row(project, BESIDE).put(CREATED_AT, invented);
+                children(project, "epics").getFirst().put(CREATED_AT, invented);
+            });
+
+            assertAll(
+                    () -> assertEquals(List.of(BESIDE + ": other instants"), rows(answers)),
+                    () -> assertEquals(List.of("the epic started at two instants"), epic(answers)));
+        }
+
+        @Test
+        @DisplayName("a row whose wait says more than the short form, and one without its wait")
+        void otherWait() {
+            var answers = served(EARLY).with(PROJECT, project -> {
+                child(row(project, PLAN), WAIT).put("expected_seconds", fault);
+                row(project, BESIDE).remove(WAIT);
+            });
+
+            assertEquals(Set.of(PLAN + ": another wait", BESIDE + ": another wait"), Set.copyOf(rows(answers)));
         }
 
         @Test
@@ -272,6 +302,21 @@ class TypicalRunFiguresTest {
         }
 
         @Test
+        @DisplayName("a question listed under another title, and a hold that has one")
+        void otherTitle() {
+            var question = served(BUILD_RUNS_BESIDE).with(NEEDS_OPERATOR,
+                    list -> children(list, ITEMS).getFirst().put(TITLE, invented));
+            var hold = served("plan.held").with(NEEDS_OPERATOR, list -> children(list, ITEMS).stream()
+                    .filter(item -> "integrity_hold".equals(text(item, KIND))).findFirst().orElseThrow()
+                    .put(TITLE, invented));
+
+            assertAll(
+                    () -> assertEquals(1, questions(question).size()),
+                    () -> assertEquals(List.of("%s is listed as %s".formatted(plan(PLAN), invented)),
+                            questions(hold)));
+        }
+
+        @Test
         @DisplayName("tokens the tasks did not use")
         void otherTokens() {
             var answers = served(EARLY).with(process(PLAN), process -> add(child(process, TOKENS), "total"));
@@ -316,7 +361,7 @@ class TypicalRunFiguresTest {
             var report = answers.find(report(id));
             if (!report.isEmpty()) {
                 longer(id + ": the report", report, time, found);
-                if (!children(time, SPLIT).equals(children(child(report, TIME), SPLIT))) {
+                if (!time.equals(child(report, TIME))) {
                     found.add(id + ": the report divides the time otherwise");
                 }
             }
@@ -394,14 +439,15 @@ class TypicalRunFiguresTest {
             var id = text(row, PLAN_ID);
             var plan = answers.get(plan(id));
             var process = answers.get(process(id));
-            var now = child(child(plan, TIME), "now");
-            var first = openWaits(child(plan, TIME)).stream().findFirst().map(wait -> text(wait, SINCE));
-            var time = child(row, TIME);
-            var ofTheRow = time.containsKey("wait") ? text(child(time, "wait"), SINCE) : null;
-            if (!text(row, "running_since").equals(text(child(plan, TIME), "started_at"))
-                    || !text(time, "state_entered_at").equals(text(now, "entered_at"))
-                    || !Objects.equals(first.orElse(null), ofTheRow)) {
+            var time = child(plan, TIME);
+            var started = text(time, "started_at");
+            if (!started.equals(row.get(CREATED_AT)) || !started.equals(row.get(RUNNING_SINCE))
+                    || !text(child(time, "now"), "entered_at").equals(row.get(STATE_ENTERED_AT))) {
                 found.add(id + ": other instants");
+            }
+            var first = openWaits(time).stream().findFirst().map(TypicalRunFiguresTest::shortForm);
+            if (!Objects.equals(first.orElse(null), row.get(WAIT))) {
+                found.add(id + ": another wait");
             }
             if (Stream.of("current_phase", "phase_state").anyMatch(name -> !text(row, name).equals(text(plan, name))
                     || !text(row, name).equals(text(process, name)))) {
@@ -415,6 +461,11 @@ class TypicalRunFiguresTest {
             }
         }
         return found;
+    }
+
+    /** An open wait as a row carries it: its group, its reason and since when, and nothing else. */
+    private static Map<String, Object> shortForm(Map<String, Object> wait) {
+        return Stream.of("group", "reason", SINCE).collect(Collectors.toMap(name -> name, name -> text(wait, name)));
     }
 
     /** Each way back from the landing to {@code execute} is one use of a repairing unit, as is a fix in the branch. */
@@ -475,7 +526,11 @@ class TypicalRunFiguresTest {
         }
         var asksIn = Map.of("refine.awaiting_answers", "refine", "outline.awaiting_answers", "outline",
                 "execute.task-question", "implement");
-        items.stream().filter(item -> "decision".equals(text(item, KIND))).forEach(item -> {
+        // Only a decision has a title of its own; what else waits is named by its kind and its place.
+        items.stream().filter(item -> !Objects.equals(item.get(TITLE), isDecision(item)
+                ? text(answers.get(text(item, "link")), TITLE) : null))
+                .forEach(item -> found.add("%s is listed as %s".formatted(text(item, "link"), item.get(TITLE))));
+        items.stream().filter(TypicalRunFiguresTest::isDecision).forEach(item -> {
             var decision = answers.get(text(item, "link"));
             var place = text(child(answers.time(text(child(item, "plan"), "id")), "now"), NODE_ID).split("/")[1];
             var role = text(decision, ASKING_ROLE);
@@ -484,6 +539,10 @@ class TypicalRunFiguresTest {
             }
         });
         return found;
+    }
+
+    private static boolean isDecision(Map<String, Object> item) {
+        return "decision".equals(text(item, KIND));
     }
 
     private static List<String> tokens(Answers answers) {
@@ -519,6 +578,9 @@ class TypicalRunFiguresTest {
         compare("staged plans", seconds(summary, "staged_plans_count"), staged, found);
         compare("running plans", seconds(summary, "running_plans_count"), rows.size() - over - staged, found);
         compare("landings", seconds(answers.get(EPIC), "landings"), count(rows, "shipped"::equals), found);
+        if (!text(summary, RUNNING_SINCE).equals(summary.get(CREATED_AT))) {
+            found.add("the epic started at two instants");
+        }
         return found;
     }
 

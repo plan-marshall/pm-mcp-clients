@@ -51,8 +51,12 @@ def seat_cache(machine):
 
 
 def conflict_rules(machine, mutex):
-    """Asks over the night and lands right before the large plan, which waits for it: `mutex` is that wait."""
-    run = Run(CONFLICT, machine, 50 * MINUTE, seed=45, pace=0.8)
+    """Asks over the night and lands right before the large plan, which waits for it: `mutex` is that wait.
+
+    The runtime's own steps end between two seconds here, as they do on a real machine: figures in seconds then have
+    decimals, and a client that expects whole ones fails.
+    """
+    run = Run(CONFLICT, machine, 50 * MINUTE, seed=45, pace=0.8, own_steps=(0.582, 1.418))
     story.init(run, 3)
     story.refine(run, "Q-037", 22)
     story.outline(run, "Q-038", 85)

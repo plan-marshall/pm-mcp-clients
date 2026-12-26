@@ -14,11 +14,14 @@ import static de.planmarshall.mock.TypicalRunAnswers.EPIC;
 import static de.planmarshall.mock.TypicalRunAnswers.EPIC_PROCESS;
 import static de.planmarshall.mock.TypicalRunAnswers.NODE_ID;
 import static de.planmarshall.mock.TypicalRunAnswers.PLAN;
+import static de.planmarshall.mock.TypicalRunAnswers.SPLIT;
 import static de.planmarshall.mock.TypicalRunAnswers.STATES;
 import static de.planmarshall.mock.TypicalRunAnswers.TIME;
 import static de.planmarshall.mock.TypicalRunAnswers.TIMELINE;
+import static de.planmarshall.mock.TypicalRunAnswers.UNMEASURED;
 import static de.planmarshall.mock.TypicalRunAnswers.child;
 import static de.planmarshall.mock.TypicalRunAnswers.children;
+import static de.planmarshall.mock.TypicalRunAnswers.duration;
 import static de.planmarshall.mock.TypicalRunAnswers.node;
 import static de.planmarshall.mock.TypicalRunAnswers.nodes;
 import static de.planmarshall.mock.TypicalRunAnswers.openWaits;
@@ -27,12 +30,14 @@ import static de.planmarshall.mock.TypicalRunAnswers.process;
 import static de.planmarshall.mock.TypicalRunAnswers.report;
 import static de.planmarshall.mock.TypicalRunAnswers.seconds;
 import static de.planmarshall.mock.TypicalRunAnswers.split;
+import static de.planmarshall.mock.TypicalRunAnswers.sum;
 import static de.planmarshall.mock.TypicalRunAnswers.tasksOfThePlan;
 import static de.planmarshall.mock.TypicalRunAnswers.text;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -82,7 +87,6 @@ class TypicalRunScenarioTest {
     private static final String LANDING = "phases.finalize";
     private static final String NODES = "nodes";
     private static final String RUNNING = "running";
-    private static final String SPLIT = "split";
     private static final String ENTRIES = "entries";
     private static final String STATE = "state";
     private static final String OUTCOME = "outcome";
@@ -91,9 +95,9 @@ class TypicalRunScenarioTest {
     private static final String RUN_COUNT = "run_count";
     private static final String REASON = "reason";
 
-    /** The parts a time is divided into: the groups of the engine, and what was not measured. */
-    private static final Set<String> PARTS = Set.of("asleep", OPERATOR, PAUSED, EXTERNAL, BUILD, "other_work",
-            "models", "runtime", "unmeasured");
+    /** The groups a time is divided into. What nobody recorded is none of them. */
+    private static final Set<String> GROUPS = Set.of("asleep", OPERATOR, PAUSED, EXTERNAL, BUILD, "other_work",
+            "models", "runtime");
 
     /** What the plan leaves out from its start: what it was set to go without, and the variants it does not take. */
     private static final List<String> LEFT_OUT = """
@@ -234,7 +238,7 @@ class TypicalRunScenarioTest {
         var origins = tasksOfThePlan(process).stream()
                 .collect(Collectors.groupingBy(task -> text(task, "origin").split(" ")[0], Collectors.counting()));
         var deliverables = tasksOfThePlan(process).stream().map(task -> text(task, "deliverable")).distinct().count();
-        var hours = seconds(served(MERGED).time(PLAN), TOTAL) / 3600;
+        var hours = duration(served(MERGED).time(PLAN), TOTAL).toHours();
 
         assertAll(
                 () -> assertEquals(Map.of("plan", 15L, BUILD, 1L, "round", 29L), origins, "45 tasks by their origin"),
@@ -266,12 +270,13 @@ class TypicalRunScenarioTest {
                 () -> assertEquals(PAUSED, openGroups("plan.paused").getFirst()),
                 () -> assertEquals(List.of(OPERATOR, PAUSED), openGroups("plan.paused-with-question")),
                 () -> assertEquals(3, seconds(thirdLoopBack, "current_run")),
-                () -> assertTrue(split(served("machine.slept").time(PLAN)).getOrDefault("asleep", 0L) > 6 * 3600L),
+                () -> assertTrue(split(served("machine.slept").time(PLAN)).get("asleep").toHours() >= 6),
                 () -> assertEquals("integrity_hold", firstReason("plan.held")),
                 () -> assertEquals("merge_mutex", firstReason(MUTEX)),
                 () -> assertEquals("merged", outcomeOf(MERGED)),
                 () -> assertEquals("handed_back", outcomeOf("ended.handed-back")),
-                () -> assertTrue(ordinary.getOrDefault("unmeasured", 0L) > 3 * 3600L, "not measured: " + ordinary),
+                () -> assertTrue(ordinary.getOrDefault(UNMEASURED, Duration.ZERO).toHours() >= 3,
+                        "not measured: " + ordinary),
                 () -> assertEquals(external, openGroups("time.unmeasured-running")));
     }
 
@@ -281,6 +286,7 @@ class TypicalRunScenarioTest {
     class PlantedFaults {
 
         private final int fault = Generators.integers(1, 3600).next();
+        private final Duration tooLong = Duration.ofSeconds(fault);
         private final String invented = Generators.letterStrings(5, 12).next() + ".invented";
 
         @Test
@@ -289,8 +295,22 @@ class TypicalRunScenarioTest {
             var answers = served(CHECKS).with(plan(PLAN),
                     plan -> lengthen(children(child(plan, TIME), SPLIT).getFirst()));
 
-            assertEquals(List.of("the whole of %s is %d s off".formatted(plan(PLAN), fault)),
+            assertEquals(List.of("the whole of %s is %s off".formatted(plan(PLAN), tooLong)),
                     partsThatDoNotAddUp(answers));
+        }
+
+        @Test
+        @DisplayName("a part nobody recorded that stands among the groups, and one without a reason")
+        void unmeasured() {
+            var group = served(CHECKS).with(plan(PLAN),
+                    plan -> children(child(plan, TIME), SPLIT).getFirst().put("group", UNMEASURED));
+            var withoutReason = served("time.unmeasured").with(plan(PLAN),
+                    plan -> child(child(plan, TIME), UNMEASURED).put("reasons", List.of()));
+
+            assertAll(
+                    () -> assertEquals(1, partsThatDoNotAddUp(group).size()),
+                    () -> assertEquals(List.of("the whole of " + plan(PLAN) + " does not say what is unmeasured"),
+                            partsThatDoNotAddUp(withoutReason)));
         }
 
         @Test
@@ -300,7 +320,7 @@ class TypicalRunScenarioTest {
             var answers = served(MERGED).with(report, ended -> lengthen(
                     children(children(child(ended, TIME), PHASES).getFirst(), SPLIT).getFirst()));
 
-            assertEquals(List.of("the phase init of %s is %d s off".formatted(report, fault)),
+            assertEquals(List.of("the phase init of %s is %s off".formatted(report, tooLong)),
                     partsThatDoNotAddUp(answers));
         }
 
@@ -440,22 +460,26 @@ class TypicalRunScenarioTest {
         var phases = children(time, PHASES);
         divided("the whole of " + path, time, found);
         phases.forEach(phase -> divided("the phase " + text(phase, "phase") + " of " + path, phase, found));
-        var together = phases.stream().mapToLong(phase -> seconds(phase, TOTAL)).sum();
-        if (together != seconds(time, TOTAL)) {
-            found.add("the phases of %s cover %d s of %d".formatted(path, together, seconds(time, TOTAL)));
+        var together = sum(phases.stream().map(phase -> duration(phase, TOTAL)));
+        if (!together.equals(duration(time, TOTAL))) {
+            found.add("the phases of %s cover %s of %s".formatted(path, together, duration(time, TOTAL)));
         }
         return found;
     }
 
     private static void divided(String what, Map<String, Object> divided, List<String> found) {
         var groups = children(divided, SPLIT).stream().map(part -> text(part, "group")).toList();
-        if (!PARTS.containsAll(groups) || new HashSet<>(groups).size() != groups.size()) {
-            found.add(what + " has the parts " + groups);
+        if (!GROUPS.containsAll(groups) || new HashSet<>(groups).size() != groups.size()) {
+            found.add(what + " has the groups " + groups);
             return;
         }
-        var off = split(divided).values().stream().mapToLong(Long::longValue).sum() - seconds(divided, TOTAL);
-        if (off != 0) {
-            found.add(what + " is " + off + " s off");
+        if (divided.containsKey(UNMEASURED) && (split(divided).get(UNMEASURED).isZero()
+                || !(child(divided, UNMEASURED).get("reasons") instanceof List<?> reasons) || reasons.isEmpty())) {
+            found.add(what + " does not say what is unmeasured");
+        }
+        var off = sum(split(divided).values().stream()).minus(duration(divided, TOTAL));
+        if (!off.isZero()) {
+            found.add(what + " is " + off + " off");
         }
     }
 
