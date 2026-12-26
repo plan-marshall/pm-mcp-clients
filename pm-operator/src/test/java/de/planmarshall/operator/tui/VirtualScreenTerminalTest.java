@@ -58,6 +58,17 @@ class VirtualScreenTerminalTest {
     }
 
     @Test
+    @DisplayName("keys typed ahead wait in the terminal's input once the call returns")
+    void typesAhead() throws Exception {
+        var keys = Generators.letterStrings(6, 12).next() + "\n";
+        try (var term = VirtualScreenTerminal.create(80, 24)) {
+            term.typeAhead(keys);
+
+            assertEquals(keys.length(), term.terminal().input().available());
+        }
+    }
+
+    @Test
     @DisplayName("types the keys once the text is shown, and closes without a failure")
     void typesOnceShown() throws Exception {
         var term = VirtualScreenTerminal.create(80, 24);
