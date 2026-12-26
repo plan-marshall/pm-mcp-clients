@@ -16,8 +16,8 @@ It closes when both skills have been used for real work.
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-44-audit-and-design-skills | staged | both skills, made with `skill-creator` |
+| PLAN-UI3-1-ui-audit-and-ui-design-skills | staged | both skills, made with `skill-creator` |
 
 ## Sequencing and Surface Notes
 
-- PLAN-44 shares two files with PLAN-27 of `ui-improvements-2`.
+- PLAN-UI3-1 shares two files with PLAN-27 of `ui-improvements-2`.
