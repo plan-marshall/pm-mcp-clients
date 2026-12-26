@@ -8,7 +8,7 @@ A verdict says what the app shows at the pinned commit with the data of the mock
 
 ## What reached `main` since the pinned commit
 
-Between `0403999c8` and `c66e27ac7` (looked at on 2026-12-26) two changes touched the web app: `#973` and `#978` raise two libraries for security (`domutils`, `jsdom`). Both are used by the tests, and the other changed files are two test files and the package lists. `#974` to `#977` are documents, workflows and the ledger. No view, text, colour or state of the mock changed, so there was no view to look at again, and every finding stands for the new `main` too.
+Between `0403999c8` and `561138de3` (looked at on 2026-12-26) two changes touched the web app: `#973` and `#978` raise two libraries for security (`domutils`, `jsdom`). Both are used by the tests, and the other changed files are two test files and the package lists. `#974` to `#977` are documents, workflows and the ledger. `#968` changes tests of the terminal client and gives a command in the design of System the name the texts already had (`pm-operator client update`); no screen seen in this review shows that command. No view, text, colour or state of the mock changed, so there was no view to look at again, and every finding stands for the new `main` too.
 
 ## The old findings
 
