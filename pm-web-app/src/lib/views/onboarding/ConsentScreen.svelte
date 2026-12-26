@@ -83,12 +83,15 @@
   );
 
   /**
-   * What an answer to a consent of the speech role names: its kind. The state asks several kinds in
-   * turn under one id, and the runtime takes the answer only for the kind this screen showed.
+   * What an answer to a consent of the speech role names: its kind and the revision of the state. The
+   * state asks several kinds in turn under one id, and the runtime takes the answer only for the
+   * consent this screen showed, with the address it named.
    */
-  const answered = $derived(
-    sendsSpeech || consentKind === 'scan_speech_model' ? { kind: consentKind } : {},
-  );
+  const answered = $derived.by((): Record<string, unknown> => {
+    if (!sendsSpeech && consentKind !== 'scan_speech_model') return {};
+    const revision = view.state?.revision;
+    return typeof revision === 'number' ? { kind: consentKind, revision } : { kind: consentKind };
+  });
 
   /** The third answer a state may offer: allow the probing, refuse the model's advice. */
   const noAdvice = $derived(view.linkBy('no_advice'));

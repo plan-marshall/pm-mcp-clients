@@ -29,10 +29,8 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.ChatResource;
@@ -2022,21 +2020,7 @@ class ControlDialoguesTest {
 
         /** Types each line once its prompt is shown: the dialogue drops what is typed before a cut is shown. */
         private void answerEach(String keys) {
-            var lines = keys.lines().toList();
-            Thread.ofPlatform().daemon(true).name("answering-operator").start(() -> {
-                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-                for (var answered = 0; answered < lines.size(); answered++) {
-                    while (prompts() <= answered && System.nanoTime() < deadline) {
-                        LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
-                    }
-                    virtual.type(lines.get(answered) + "\n");
-                }
-                virtual.endOfInput();
-            });
-        }
-
-        private int prompts() {
-            return out.toString().split(StartPrompt.SUFFIX, -1).length - 1;
+            virtual.typeEachOncePrompted(out::toString, StartPrompt.SUFFIX, keys);
         }
 
         @Test

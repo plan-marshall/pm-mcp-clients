@@ -68,15 +68,17 @@ class TypedAhead {
      * in {@link #discard(Terminal)}.
      *
      * @param terminal the terminal the dialogue reads
-     * @return the lines typed, the last one the part not entered yet, which is empty behind an entered
-     *         line; empty when nothing was typed
+     * @param begun    the part of a line read before and not entered, which what waits goes on with or
+     *                 corrects; empty where there is none
+     * @return the lines typed, the first one with what was begun before it, the last one the part not
+     *         entered yet, which is empty behind an entered line; empty when nothing was typed
      */
-    static List<String> take(Terminal terminal) {
+    static List<String> take(Terminal terminal, String begun) {
         if (terminal.getType().startsWith(Terminal.TYPE_DUMB)) {
             return List.of();
         }
         var lines = new ArrayList<String>();
-        var line = new StringBuilder();
+        var line = new StringBuilder(begun);
         var attributes = terminal.enterRawMode();
         try {
             if (take(terminal.reader(), attributes, lines, line)) {

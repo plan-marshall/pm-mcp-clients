@@ -343,10 +343,14 @@ class ConsoleNeedsNoticeTest {
         );
     }
 
+    /** Every kind of hold, on a plan and on an epic. */
+    static Stream<Arguments> holdsOnWork() {
+        return Stream.of(HoldKind.values())
+                            .flatMap(kind -> Stream.of("plan", "epic").map(level -> Arguments.of(kind.value(), level)));
+    }
+
     @ParameterizedTest(name = "{0} of a {1}")
-    @CsvSource({"held,plan", "held,epic", "landing_failed,plan", "landing_failed,epic", "stalled,plan", "stalled,epic",
-                        "condition,plan", "condition,epic", "integrity_hold,plan", "integrity_hold,epic", "overdue,plan",
-                        "overdue,epic"})
+    @MethodSource("holdsOnWork")
     @DisplayName("the notice of a hold prints the command needs prints: it opens the plan or the epic the hold is on")
     void noticeOpensWhatTheHoldIsOn(String kind, String subjectKind) throws Exception {
         var subject = Generators.letterStrings(4, 12).next();
@@ -397,6 +401,20 @@ class ConsoleNeedsNoticeTest {
                             Map.of("event", "hold.opened", "data", data)));
 
         assertEquals(String.join(" ", OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(item))), printed);
+    }
+
+    @ParameterizedTest(name = "{0} on a {1} that also names its {2}")
+    @CsvSource({"held,plan,epic_id", "landing_failed,plan,epic_id", "stalled,epic,plan_id", "overdue,epic,plan_id"})
+    @DisplayName("the scope an event names in words decides what its notice opens, not the other place it names")
+    void noticeOpensTheScopeTheEventNames(String kind, String level, String other) {
+        var subject = Generators.letterStrings(4, 12).next();
+        var data = Map.of("hold_id", "H-1", "kind", kind, "cause", Generators.letterStrings(4, 12).next(),
+                            "scope", level + " " + subject, other, Generators.letterStrings(4, 12).next());
+
+        var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            Map.of("event", "hold.opened", "data", data)));
+
+        assertEquals(level + " " + subject, printed);
     }
 
     @ParameterizedTest(name = "of a {0}")

@@ -167,12 +167,12 @@ class UnseenAnswerTest {
 
     private static String cut(String epic) {
         return """
-                            {"epic_id":"%s","status":"review","revision":3,
-                             "workstreams":[{"id":"WS-1","name":"Reconnect","order":1,
+                            {"epic_id":"%1$s","status":"review","revision":3,
+                             "workstreams":[{"id":"WS-1","name":"%2$s","order":1,
                                "staged_plans":[
-                                 {"plan_id":"%s","title":"a","expected_surface":["a"],"dependencies":[],"status":"staged"}]}],
+                                 {"plan_id":"%3$s","title":"%4$s","expected_surface":["%4$s"],"dependencies":[],"status":"staged"}]}],
                              "findings":[]}
-                            """.formatted(epic, lowerLetters());
+                            """.formatted(epic, lowerLetters(), lowerLetters(), lowerLetters());
     }
 
     private static String lowerLetters() {

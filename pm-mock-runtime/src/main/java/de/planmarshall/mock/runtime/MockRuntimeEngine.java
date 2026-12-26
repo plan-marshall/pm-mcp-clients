@@ -10369,8 +10369,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * Serves the current onboarding state. The state's representation is the operator state the
      * scenario file carries; this endpoint keeps the flat member names the onboarding clients read
-     * (the summary, the domain facts, the state id, the link map) and preserves the whole operator
-     * envelope under {@code operator}.
+     * (the summary, the domain facts, the state's revision, the state id, the link map) and preserves
+     * the whole operator envelope under {@code operator}.
      *
      * @param state   the state definition, may be {@code null}
      * @param stateId the state id
@@ -10382,6 +10382,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var rep = speechRegistry.represent(stateId, declared);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
+            var revision = rep.get(OperatorStateResource.FIELD_REVISION);
+            if (revision != null) {
+                body.put(OperatorStateResource.FIELD_REVISION, revision);
+            }
             body.put(OPERATOR_FIELD, rep);
         }
         var links = onboardingLinkMap(state);

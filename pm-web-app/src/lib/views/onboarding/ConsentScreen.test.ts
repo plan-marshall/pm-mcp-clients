@@ -23,6 +23,7 @@ describe('ConsentScreen', () => {
       state: {
         state: 'roles.speech-consent',
         kind: consentKind,
+        revision: 4,
         summary: 'Allow dictation?',
       },
       links,
@@ -60,6 +61,7 @@ describe('ConsentScreen', () => {
     expect(onLink).toHaveBeenCalledWith('yes_remember', {
       remember: true,
       kind: 'transcribe_browser',
+      revision: 4,
     });
 
     onLink.mockClear();
@@ -68,6 +70,7 @@ describe('ConsentScreen', () => {
     expect(onLink).toHaveBeenCalledWith('yes_remember', {
       remember: true,
       kind: 'transcribe_browser',
+      revision: 4,
     });
     expect(onLink).not.toHaveBeenCalledWith('no', expect.anything());
   });

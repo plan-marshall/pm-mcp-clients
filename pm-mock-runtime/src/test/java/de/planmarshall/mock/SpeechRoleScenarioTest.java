@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -114,10 +115,20 @@ class SpeechRoleScenarioTest {
         }
     }
 
-    /** The members of the choice that name a speech provider, its credential key being its id. */
+    /** The members of the choice that name a speech provider with a generated model. */
     private static String providerOf(String providerId) {
-        return "\"provider_id\":\"%s\",\"base_url\":\"%s\",\"model_id\":\"whisper-1\",\"credential_key\":\"%s\""
-                .formatted(providerId, addressOf(providerId), providerId);
+        return providerOf(providerId, addressOf(providerId), Generators.letterStrings(4, 12).next());
+    }
+
+    /** The members of the choice that name a speech provider, its credential key being its id. */
+    private static String providerOf(String providerId, String address, String modelId) {
+        return "\"provider_id\":\"%s\",\"base_url\":\"%s\",\"model_id\":\"%s\",\"credential_key\":\"%s\""
+                .formatted(providerId, address, modelId, providerId);
+    }
+
+    /** An answer to a consent: its link, the consent's kind and the revision the frame carried. */
+    private static String consentAnswer(String link, Object kind, @Nullable Object revision) {
+        return "{\"link\":\"%s\",\"kind\":\"%s\",\"revision\":%s}".formatted(link, kind, revision);
     }
 
     private static String addressOf(String providerId) {
@@ -170,9 +181,10 @@ class SpeechRoleScenarioTest {
             return step("{\"link\":\"" + link + "\"}");
         }
 
-        /** Answers the consent the state asks now, by its kind, as a client does that shows it. */
+        /** Answers the consent the state asks now, by its kind and revision, as a client does that shows it. */
         Map<String, Object> answer(String link) throws Exception {
-            return step("{\"link\":\"" + link + "\",\"kind\":\"" + state().get("kind") + "\"}");
+            var asked = state();
+            return step(consentAnswer(link, asked.get("kind"), asked.get("revision")));
         }
 
         Map<String, Object> state() throws Exception {
@@ -409,6 +421,21 @@ class SpeechRoleScenarioTest {
         }
 
         @Test
+        @DisplayName("checks a recorded model again that cannot be used now, and takes it back into use once found")
+        void shouldCheckAnUnavailableModelAgain() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.allow(SpeechMethod.LOCAL, MODEL, "", YES_REMEMBER);
+                session.inject("{\"speech_local\":\"model_check_failed\"}");
+                assertFalse(session.role().method(SpeechMethod.LOCAL).available());
+
+                assertEquals(CHECK, session.choose("\"local\"", MODEL, "").get("state"));
+
+                assertEquals(REVIEW, session.state().get("state"));
+                assertTrue(session.role().method(SpeechMethod.LOCAL).available());
+            }
+        }
+
+        @Test
         @DisplayName("announces the return to the methods, so a client that shows the check reads the state again")
         void shouldAnnounceTheReturnToTheMethods() throws Exception {
             try (var session = Session.onboarding();
@@ -513,9 +540,10 @@ class SpeechRoleScenarioTest {
         @DisplayName("refuses the answer yes at a consent that can only be remembered, naming the code")
         void shouldRefuseYesWhereOnlyRememberingIsOffered() throws Exception {
             try (var session = Session.onboarding()) {
-                session.choose("\"browser\"", "", "");
+                var consent = session.choose("\"browser\"", "", "");
 
-                var refused = session.stepResponse("{\"link\":\"yes\",\"kind\":\"transcribe_browser\"}");
+                var refused = session.stepResponse(
+                        consentAnswer("yes", "transcribe_browser", consent.get("revision")));
 
                 assertEquals(409, refused.status());
                 assertEquals("act_not_available", session.json(refused).get("error"));
@@ -556,14 +584,19 @@ class SpeechRoleScenarioTest {
         @DisplayName("names the recorded provider with its address, model and credential key at the next choice")
         void shouldNameTheRecordedProvider() throws Exception {
             try (var session = Session.onboarding()) {
-                session.allow(SpeechMethod.PROVIDER, "", PROVIDER_WITH_TOKEN, YES_REMEMBER);
+                var model = Generators.letterStrings(4, 12).next();
+                session.link("speech");
+                session.step("{\"link\":\"allow\",\"methods\":[\"provider\"],"
+                        + providerOf(PROVIDER_WITH_TOKEN, addressOf(PROVIDER_WITH_TOKEN), model) + "}");
+                session.answer(YES_REMEMBER);
+                assertEquals(REVIEW, session.state().get("state"));
 
                 var choice = session.link("speech");
 
                 assertAll(
                         () -> assertEquals(PROVIDER_WITH_TOKEN, choice.get("provider_id")),
                         () -> assertEquals(addressOf(PROVIDER_WITH_TOKEN), choice.get("base_url")),
-                        () -> assertEquals("whisper-1", choice.get("model_id")),
+                        () -> assertEquals(model, choice.get("model_id")),
                         () -> assertEquals(PROVIDER_WITH_TOKEN, choice.get("credential_key")));
             }
         }
@@ -574,8 +607,8 @@ class SpeechRoleScenarioTest {
             try (var session = Session.onboarding()) {
                 session.allow(SpeechMethod.PROVIDER, "", PROVIDER_WITH_TOKEN, YES_REMEMBER);
                 session.link("speech");
-                var moved = providerOf(PROVIDER_WITH_TOKEN)
-                        .replace(addressOf(PROVIDER_WITH_TOKEN), addressOf(PROVIDER_WITHOUT_TOKEN));
+                var moved = providerOf(PROVIDER_WITH_TOKEN, addressOf(PROVIDER_WITHOUT_TOKEN),
+                        Generators.letterStrings(4, 12).next());
 
                 var asked = session.step("{\"link\":\"allow\",\"methods\":[\"provider\"]," + moved + "}");
 
@@ -585,25 +618,27 @@ class SpeechRoleScenarioTest {
             }
         }
 
-        @Test
-        @DisplayName("keeps the provider in use when a walk with another address of it ends at a failed check")
-        void shouldKeepTheProviderInUseAfterAFailedCheck() throws Exception {
+        @ParameterizedTest(name = "{0} at {1}")
+        @DisplayName("remembers one provider with its address: another one replaces it and takes the recorded one out of use")
+        @CsvSource({"openai, https://api.groq.example", "groq, https://api.groq.example"})
+        void shouldRememberOneProviderWithItsAddress(String providerId, String address) throws Exception {
             try (var session = Session.onboarding()) {
                 session.allow(SpeechMethod.PROVIDER, "", PROVIDER_WITH_TOKEN, YES_REMEMBER);
-                var recorded = session.role();
+                assertTrue(session.role().method(SpeechMethod.PROVIDER).available());
                 session.link("speech");
-                var moved = providerOf(PROVIDER_WITH_TOKEN)
-                        .replace(addressOf(PROVIDER_WITH_TOKEN), addressOf(PROVIDER_WITHOUT_TOKEN));
+                var other = providerOf(providerId, address, Generators.letterStrings(4, 12).next());
                 session.step("{\"link\":\"allow\",\"methods\":[\"local\",\"provider\"],\"model_path\":\"" + MODEL_BROKEN
-                        + "\"," + moved + "}");
+                        + "\"," + other + "}");
                 session.answer(YES_REMEMBER);
                 assertEquals(CHECK, session.answer(YES_REMEMBER).get("state"));
 
                 assertEquals(CHOOSE, session.state().get("state"));
 
+                var recorded = session.role().method(SpeechMethod.PROVIDER);
                 assertAll(
-                        () -> assertTrue(recorded.method(SpeechMethod.PROVIDER).available()),
-                        () -> assertEquals(recorded, session.role(), "what was allowed before stays"));
+                        () -> assertTrue(recorded.allowed(), "a failed check records nothing"),
+                        () -> assertEquals(PROVIDER_WITH_TOKEN, recorded.providerId()),
+                        () -> assertEquals(SpeechUnavailableReason.CONSENT_MISSING, recorded.reason()));
             }
         }
 
@@ -638,10 +673,11 @@ class SpeechRoleScenarioTest {
         @DisplayName("takes an answer only for the consent it names, so a client that shows an earlier frame answers nothing")
         void shouldTakeAnAnswerOnlyForTheConsentItNames() throws Exception {
             try (var session = Session.onboarding()) {
-                session.choose("\"browser\",\"provider\"", "", PROVIDER_WITH_TOKEN);
-                session.step("{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\"}");
+                var first = session.choose("\"browser\",\"provider\"", "", PROVIDER_WITH_TOKEN);
+                var answer = consentAnswer(YES_REMEMBER, "transcribe_browser", first.get("revision"));
+                session.step(answer);
 
-                var late = session.stepResponse("{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\"}");
+                var late = session.stepResponse(answer);
 
                 assertEquals(409, late.status(), late.bodyText());
                 var refusal = session.json(late);
@@ -654,9 +690,32 @@ class SpeechRoleScenarioTest {
             }
         }
 
+        @Test
+        @DisplayName("refuses an answer to an older revision of a consent, so no address is allowed that was not seen")
+        void shouldRefuseAnAnswerToAnOlderRevision() throws Exception {
+            try (var session = Session.onboarding()) {
+                var seen = session.choose("\"provider\"", "", PROVIDER_WITH_TOKEN);
+                session.runtime.goToState(REVIEW);
+                var asked = session.choose("\"provider\"", "", PROVIDER_WITHOUT_TOKEN);
+
+                var late = session.stepResponse(consentAnswer(YES_REMEMBER, "transcribe_provider", seen.get("revision")));
+
+                assertRefused(session, late, 409, "conflict");
+                var state = session.state();
+                assertAll(
+                        () -> assertEquals(addressOf(PROVIDER_WITH_TOKEN), seen.get("base_url")),
+                        () -> assertEquals(CONSENT, state.get("state")),
+                        () -> assertEquals(addressOf(PROVIDER_WITHOUT_TOKEN), state.get("base_url")),
+                        () -> assertEquals(asked.get("revision"), state.get("revision"), "a read asks nothing anew"),
+                        () -> assertEquals(NOTHING_ALLOWED, session.role()));
+            }
+        }
+
         @ParameterizedTest(name = "{0}")
         @DisplayName("refuses an answer that does not name the consent it is given to")
-        @ValueSource(strings = {"{\"link\":\"yes_remember\"}", "{\"link\":\"yes_remember\",\"kind\":7}"})
+        @ValueSource(strings = {"{\"link\":\"yes_remember\"}", "{\"link\":\"yes_remember\",\"kind\":7}",
+                "{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\"}",
+                "{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\",\"revision\":\"first\"}"})
         void shouldRefuseAnAnswerWithoutItsConsent(String unnamed) throws Exception {
             try (var session = Session.onboarding()) {
                 session.choose("\"browser\"", "", "");
@@ -673,11 +732,11 @@ class SpeechRoleScenarioTest {
         @DisplayName("refuses an answer the consent does not know instead of taking the first one")
         void shouldRefuseAnUnknownAnswer() throws Exception {
             try (var session = Session.onboarding()) {
-                session.choose("\"local\"", MODEL, "");
+                var consent = session.choose("\"local\"", MODEL, "");
                 var unknown = Generators.letterStrings(9, 12).next();
 
                 var response = session.stepResponse(
-                        "{\"link\":\"" + unknown + "\",\"kind\":\"scan_speech_model\"}");
+                        consentAnswer(unknown, "scan_speech_model", consent.get("revision")));
 
                 assertRefused(session, response, 409, "act_not_available");
                 assertEquals(CONSENT, session.state().get("state"));
@@ -737,8 +796,8 @@ class SpeechRoleScenarioTest {
 
                 var consent = session.send(HttpRequest.json("POST", "/api/v1/onboarding/roles/speech-allow",
                         "{\"methods\":[\"browser\"]}"));
-                var recorded = session.send(HttpRequest.json("POST",
-                        "/api/v1/onboarding/roles/speech-remember", "{\"kind\":\"transcribe_browser\"}"));
+                var recorded = session.send(HttpRequest.json("POST", "/api/v1/onboarding/roles/speech-remember",
+                        consentAnswer(YES_REMEMBER, "transcribe_browser", session.json(consent).get("revision"))));
 
                 assertAll(
                         () -> assertEquals(200, consent.status(), consent.bodyText()),
@@ -806,7 +865,8 @@ class SpeechRoleScenarioTest {
                 Arguments.of("a provider without https",
                         "{\"link\":\"allow\",\"methods\":[\"provider\"]," + provider.replace("https:", "http:") + "}"),
                 Arguments.of("a provider without a model",
-                        "{\"link\":\"allow\",\"methods\":[\"provider\"]," + provider.replace("whisper-1", " ") + "}"));
+                        "{\"link\":\"allow\",\"methods\":[\"provider\"]," + providerOf(PROVIDER_WITH_TOKEN,
+                                addressOf(PROVIDER_WITH_TOKEN), " ") + "}"));
     }
 
     @Nested

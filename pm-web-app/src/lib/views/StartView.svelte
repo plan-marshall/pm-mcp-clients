@@ -178,11 +178,22 @@
   let markChoice: IdentityMarkChoice | undefined;
   /** Whether a start was held back for the mark's letters, which the field then names. */
   let epicMarkErrors = false;
+  /** The mark ② Ready chose for an epic, from the press that starts it until the runtime keeps it. */
+  interface EpicMark {
+    mark: IdentityMarkRecord;
+    /** Why the runtime did not take it, where the pair was in use. */
+    refusal: IdentityMarkRefusal | null;
+    /** `sending` while the start or the mark's write is on its way, `saved` once it was retried. */
+    progress: 'sending' | 'owed' | 'saved';
+  }
+
   /**
-   * The started epic's mark that the runtime did not take: the epic exists without it, and the
-   * started step offers the fields again, with the refusal where the pair was in use.
+   * The marks by the entry they were chosen for: the epic exists without its mark until the mark's
+   * own act is taken, also when the answer to the start was lost, and the started step of that entry
+   * alone offers the fields again.
    */
-  let epicMarkOwed: { mark: IdentityMarkRecord; refusal: IdentityMarkRefusal | null } | null = null;
+  let epicMarks: Record<string, EpicMark> = {};
+  $: epicMark = epicMarks[entry?.entry_id ?? ''];
 
   /** Whether the abandon question is open; the entry is deleted only on its confirm. */
   let abandonOpen = false;
@@ -525,6 +536,10 @@
 
   async function load(generation: number): Promise<void> {
     const requestedEntryId = entryId;
+    // A mark saved by its retry says so where it was saved, not when an entry is opened again.
+    epicMarks = Object.fromEntries(
+      Object.entries(epicMarks).filter(([, mark]) => mark.progress !== 'saved'),
+    );
     loading = true;
     loadError = null;
     gateTimedOut = false;
@@ -982,7 +997,6 @@
         return;
       }
       epicMarkErrors = false;
-      epicMarkOwed = null;
       await endLiveChat();
     } finally {
       busy = false;
@@ -992,9 +1006,15 @@
     if (ready?.id_editable) {
       body[epic ? 'epic_slug' : 'plan_slug'] = readyId;
     }
+    if (mark) noteEpicMark(pressedOn, { mark, refusal: null, progress: 'sending' });
     const result = await act('create', body);
-    if (!result) return;
+    if (!result) {
+      // The epic may exist although no answer came: the mark stays with its entry.
+      if (mark) noteEpicMark(pressedOn, { mark, refusal: null, progress: 'owed' });
+      return;
+    }
     if (result.commit_refused) {
+      noteEpicMark(pressedOn, null);
       // Nothing was created: the step stands with the cause. What was typed stays, but an id that was
       // itself refused gives way to the free one the runtime proposes.
       if (refusesId(result.commit_refused)) readyId = result.ready?.plan_id ?? readyId;
@@ -1002,15 +1022,28 @@
     }
     const work = committedWork(result);
     if (work === null) {
+      noteEpicMark(pressedOn, null);
       createUnknown = true;
       return;
     }
-    if (mark) {
-      const owed = await setStartedEpicMark(work.id, mark);
-      // The mark's write can outlast the entry too: the started step and the mark it still owes
-      // belong to the entry the epic was started on, never to the one that was opened meanwhile.
-      if (!stillPressedOn()) return;
-      epicMarkOwed = owed;
+    // The mark's write can outlast the entry too: what is still owed is noted for the entry the epic
+    // was started on, never for the one that was opened meanwhile.
+    if (mark) noteEpicMark(pressedOn, await setStartedEpicMark(work.id, mark));
+  }
+
+  /**
+   * @param id the entry a mark was chosen for
+   * @param mark the mark and how far it is, or `null` once nothing is left to do
+   */
+  function noteEpicMark(id: string, mark: EpicMark | null): void {
+    const { [id]: _, ...others } = epicMarks;
+    epicMarks = mark ? { ...others, [id]: mark } : others;
+  }
+
+  /** @param mark the mark the runtime keeps after the started step's retry */
+  function epicMarkSaved(mark: IdentityMarkRecord): void {
+    if (entry?.entry_id) {
+      noteEpicMark(entry.entry_id, { mark, refusal: null, progress: 'saved' });
     }
   }
 
@@ -1030,13 +1063,13 @@
   async function setStartedEpicMark(
     epicId: string,
     mark: IdentityMarkRecord,
-  ): Promise<typeof epicMarkOwed> {
+  ): Promise<EpicMark | null> {
     busy = true;
     try {
       await apiClient.setEpicMark(epicId, mark);
       return null;
     } catch (e) {
-      return { mark, refusal: identityMarkRefusalOf(e) };
+      return { mark, refusal: identityMarkRefusalOf(e), progress: 'owed' };
     } finally {
       busy = false;
     }
@@ -1403,7 +1436,7 @@
         <p class="start-view__started" data-testid="started-title">
           {$t('start.started.title', { name: createdTitle || createdId })}
         </p>
-        {#if epic && epicMarkOwed}
+        {#if epic && epicMark && epicMark.progress !== 'sending'}
           <section class="start-view__identity" data-testid="started-mark">
             <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
             <IdentityMarkEditor
@@ -1411,9 +1444,10 @@
               projectId={currentProject}
               epicId={createdId}
               title={createdTitle}
-              current={epicMarkOwed.mark}
-              refused={epicMarkOwed.refusal}
-              failed={!epicMarkOwed.refusal}
+              current={epicMark.mark}
+              refused={epicMark.refusal}
+              failed={!epicMark.refusal}
+              onsaved={epicMarkSaved}
               testid="started-mark-editor"
             />
           </section>
@@ -1423,6 +1457,7 @@
             <Button
               variant="secondary"
               data-testid="started-decompose"
+              disabled={busy}
               on:click={loadDecomposition}
             >
               {$t('start.step.decomposition')}
@@ -1431,6 +1466,7 @@
           <Button
             variant="ghost"
             data-testid="started-back"
+            disabled={busy}
             on:click={() => navigateTo('projects')}
           >
             {$t('start.started.back')}

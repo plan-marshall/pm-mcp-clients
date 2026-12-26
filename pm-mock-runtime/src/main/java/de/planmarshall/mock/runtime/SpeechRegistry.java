@@ -34,6 +34,7 @@ import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.MachineApiPaths;
+import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.onboarding.ConsentAnswer;
 import de.planmarshall.api.onboarding.ConsentKind;
@@ -89,6 +90,7 @@ final class SpeechRegistry {
     /** The header that carries the SHA-256 of the recording the route read, for the tests. */
     static final String HEADER_AUDIO_DIGEST = "X-Mock-Audio-Sha256";
 
+    private static final String THE_CONSENT = "the consent ";
     private static final String PATH_INJECT = "/mock/inject";
     private static final String LINK_ALLOW = "allow";
     private static final String LINK_BACK = "back";
@@ -172,7 +174,7 @@ final class SpeechRegistry {
         }
     }
 
-    /** One address a provider's consent was given for: consenting to another one leaves it as it is. */
+    /** The provider and the address the remembered consent was given for. */
     private record ConsentedAddress(String providerId, String baseUrl) {
     }
 
@@ -207,8 +209,11 @@ final class SpeechRegistry {
     private @Nullable SpeechProvider provider;
     /** Why the recorded local model cannot be used now, as the control route set it, or {@code null}. */
     private @Nullable SpeechUnavailableReason localUnavailable;
-    /** The providers and addresses consented to; one counts only while its consent is remembered. */
-    private final Set<ConsentedAddress> consentedAddresses = new HashSet<>();
+    /**
+     * The one provider with its address the remembered consent covers: a consent to another one replaces
+     * it, as the engine's does. It counts only while that consent is remembered.
+     */
+    private @Nullable ConsentedAddress consentedAddress;
 
     private @Nullable String origin;
     private final Deque<SpeechMethod> pending = new ArrayDeque<>();
@@ -216,6 +221,8 @@ final class SpeechRegistry {
     /** The methods consented to for this walk only, which no withdrawal of a remembered consent undoes. */
     private final Set<SpeechMethod> grantedOnce = EnumSet.noneOf(SpeechMethod.class);
     private int asked;
+    /** Counts every consent asked, over all walks: the revision an answer names, never given twice. */
+    private long consentRevision;
     private @Nullable String walkModelPath;
     private @Nullable SpeechProvider walkProvider;
     /** The last check of the open walk, until the walk goes on. */
@@ -239,7 +246,7 @@ final class SpeechRegistry {
     synchronized void init(@Nullable Map<String, Object> fixture) {
         modelFiles.clear();
         tokens.clear();
-        consentedAddresses.clear();
+        consentedAddress = null;
         projectNarrowing.clear();
         injected.clear();
         allowed.clear();
@@ -314,7 +321,7 @@ final class SpeechRegistry {
         var named = SpeechProvider.fromMap(fixture);
         if (named != null) {
             provider = named;
-            consentedAddresses.add(new ConsentedAddress(named.providerId(), named.baseUrl()));
+            rememberAddress(named);
         }
         var path = JsonTree.string(fixture, KEY_MODEL_PATH);
         if (path != null) {
@@ -422,18 +429,15 @@ final class SpeechRegistry {
                 recorded != null ? recorded.providerId() : null);
     }
 
-    /** Adds an address to a provider's consent; what a withdrawn consent covered does not come back. */
+    /** Binds the remembered consent to a provider and its address; what it covered before asks again. */
     private void rememberAddress(SpeechProvider named) {
-        if (!ledger.remembered(ConsentKind.TRANSCRIBE_PROVIDER, named.providerId())) {
-            consentedAddresses.removeIf(consent -> consent.providerId().equals(named.providerId()));
-        }
-        consentedAddresses.add(new ConsentedAddress(named.providerId(), named.baseUrl()));
+        consentedAddress = new ConsentedAddress(named.providerId(), named.baseUrl());
     }
 
     /** A consent holds for the provider and the address it was given for: another address asks again. */
     private boolean consented(SpeechProvider named) {
         return ledger.remembered(ConsentKind.TRANSCRIBE_PROVIDER, named.providerId())
-                && consentedAddresses.contains(new ConsentedAddress(named.providerId(), named.baseUrl()));
+                && new ConsentedAddress(named.providerId(), named.baseUrl()).equals(consentedAddress);
     }
 
     // ---- the walk of the roles step ------------------------------------------------------------
@@ -451,8 +455,8 @@ final class SpeechRegistry {
      * Completes a state's representation with what the role holds now: the role itself on the
      * overview that opens the walk, the methods with the recorded model file and provider on
      * {@code roles.speech} and the check that returned there, the consent asked on
-     * {@code roles.speech-consent} with the answers its kind offers, the outcome of the check, and the
-     * recorded methods.
+     * {@code roles.speech-consent} with the answers its kind offers and the revision an answer names, the
+     * outcome of the check, and the recorded methods.
      *
      * @param stateId        the state
      * @param representation the scenario's representation of the state
@@ -478,6 +482,7 @@ final class SpeechRegistry {
         } else if (STATE_CONSENT.equals(stateId)) {
             consentFacts(facts);
             served.put(KEY_LINKS, offeredLinks(representation, currentConsent().consentKind()));
+            served.put(OperatorStateResource.FIELD_REVISION, consentRevision);
         } else if (STATE_CHECK.equals(stateId)) {
             if (walkCheck != null) {
                 facts.put(SpeechCheckOutcome.FACT, walkCheck.toFacts());
@@ -591,7 +596,8 @@ final class SpeechRegistry {
             return LINK_ALLOW.equals(linkId) ? choose(body) : leave(linkId, scenarioNext);
         }
         if (STATE_CONSENT.equals(stateId)) {
-            return answer(ConsentAnswer.fromWire(linkId), JsonTree.string(body, KEY_KIND), channel, scenarioNext);
+            var refused = refusedAnswer(ConsentAnswer.fromWire(linkId), body);
+            return refused != null ? refused : answer(ConsentAnswer.fromWire(linkId), channel, scenarioNext);
         }
         return Step.to(scenarioNext);
     }
@@ -632,7 +638,7 @@ final class SpeechRegistry {
         walkModelPath = path;
         walkProvider = named;
         askOrGrant(chosen);
-        return pending.isEmpty() ? checkOrRecord() : Step.to(STATE_CONSENT);
+        return askNext();
     }
 
     /** Whether the step names a provider: a step that names none keeps the recorded one. */
@@ -669,26 +675,59 @@ final class SpeechRegistry {
         }
     }
 
-    private Step answer(@Nullable ConsentAnswer answer, @Nullable String answeredKind, String channel,
-            String scenarioNext) {
+    /** Asks the next consent as a revision of its own, or goes on where none is left to ask. */
+    private Step askNext() {
+        if (pending.isEmpty()) {
+            return checkOrRecord();
+        }
+        consentRevision++;
+        return Step.to(STATE_CONSENT);
+    }
+
+    /**
+     * An answer names the consent of the frame the operator saw, by its kind and its revision: the state
+     * asks several kinds under one id, and one kind for one address after another, and a client that still
+     * shows an earlier frame never answers the one asked now.
+     *
+     * @param answer the answer, or {@code null} for one no consent knows
+     * @param body   the step's body
+     * @return the refusal, or {@code null} for an answer to the consent asked now
+     */
+    private @Nullable Step refusedAnswer(@Nullable ConsentAnswer answer, Map<String, Object> body) {
         var method = pending.peekFirst();
         if (method == null) {
-            return Step.to(cameFrom(scenarioNext));
+            return null;
         }
         var kind = method.consentKind();
-        // An answer names the consent of the frame the operator saw: the state asks several under one id,
-        // and a client that still shows an earlier frame never answers the one asked now.
+        var answeredKind = JsonTree.string(body, KEY_KIND);
         if (answeredKind == null) {
             return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "the answer names no consent: kind");
         }
         if (!answeredKind.equals(kind.wireValue())) {
             return Step.refused(ApiErrorCode.ACT_NOT_AVAILABLE,
-                    "the consent " + answeredKind + " is no longer asked");
+                    THE_CONSENT + answeredKind + " is no longer asked");
+        }
+        var revision = JsonTree.number(body, OperatorStateResource.FIELD_REVISION);
+        if (revision == null) {
+            return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "the answer names no revision of the consent: revision");
+        }
+        if (revision.longValue() != consentRevision) {
+            return Step.refused(ApiErrorCode.CONFLICT,
+                    THE_CONSENT + answeredKind + " is asked anew: read it before you answer it");
         }
         if (answer == null || !kind.answers().contains(answer)) {
             return Step.refused(ApiErrorCode.ACT_NOT_AVAILABLE,
-                    "the consent " + kind.wireValue() + " does not offer this answer");
+                    THE_CONSENT + kind.wireValue() + " does not offer this answer");
         }
+        return null;
+    }
+
+    private Step answer(@Nullable ConsentAnswer answer, String channel, String scenarioNext) {
+        var method = pending.peekFirst();
+        if (method == null) {
+            return Step.to(cameFrom(scenarioNext));
+        }
+        var kind = method.consentKind();
         pending.removeFirst();
         asked++;
         if (answer != ConsentAnswer.NO) {
@@ -703,16 +742,16 @@ final class SpeechRegistry {
         } else if (answer == ConsentAnswer.YES) {
             grantedOnce.add(method);
         }
-        return pending.isEmpty() ? checkOrRecord() : Step.to(STATE_CONSENT);
+        return askNext();
     }
 
     /**
-     * Checks the local model where its consent was given and it is not checked yet, and otherwise
+     * Checks the local model where its consent was given and it is not in use already, and otherwise
      * records the methods whose consent was given.
      */
     private Step checkOrRecord() {
         var keepsModel = allowed.contains(SpeechMethod.LOCAL) && model != null && model.found()
-                && model.path().equals(walkModelPath);
+                && localUnavailable == null && model.path().equals(walkModelPath);
         if (granted.contains(SpeechMethod.LOCAL) && !keepsModel) {
             // The consent to look for a model may be withdrawn while the walk waits for another answer: no
             // new model is looked for then, and a model checked already stays as it is.
@@ -771,7 +810,7 @@ final class SpeechRegistry {
     /**
      * Serves {@code POST /mock/inject} with a {@code transcription} member, which arms the answer of the
      * next transcription, played once, or with a {@code speech_local} member, which makes the recorded
-     * local model unavailable for the reason it names until a model is checked again.
+     * local model unavailable for the reason it names until a check finds a model.
      *
      * @param request  the request
      * @param response the response

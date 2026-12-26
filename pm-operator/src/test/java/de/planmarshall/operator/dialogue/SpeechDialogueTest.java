@@ -23,8 +23,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
+import de.planmarshall.api.json.JsonTree;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -94,8 +96,9 @@ class SpeechDialogueTest {
     @Test
     @DisplayName("keeps the recorded provider with empty answers")
     void keepsTheRecordedProvider() throws Exception {
-        var recorded = Map.<String, Object>of("provider_id", "openai", "base_url", "https://api.openai.example",
-                            "model_id", "whisper-1", "credential_key", "openai-speech");
+        var id = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+        var recorded = Map.<String, Object>of("provider_id", id, "base_url", "https://" + id + ".example",
+                            "model_id", Generators.letterStrings(4, 10).next(), "credential_key", id + "-speech");
 
         var sent = sentFor(recorded, "\n3\n\n\n\n\n");
 
@@ -144,12 +147,18 @@ class SpeechDialogueTest {
     }
 
     @Test
-    @DisplayName("names the kind of the consent in an answer to the walk, and nothing in any other answer")
-    void namesTheConsentInAnAnswerOfTheWalk() {
+    @DisplayName("names the consent's kind and revision in an answer to the walk, and nothing in any other answer")
+    void namesTheConsentInAnAnswerOfTheWalk() throws Exception {
         var kind = Generators.letterStrings(4, 16).next();
-        var facts = Map.<String, Object>of("kind", kind);
+        var revision = Generators.integers(1, 9000).next();
+        var facts = Map.<String, Object>of("kind", kind, "revision", revision);
+        var served = StateDialogue.fromJson("""
+                            {"state":"roles.speech-consent","operator":{"state":{"state_id":"roles.speech-consent"},
+                             "facts":{"kind":"%s"},"revision":%d,"links":[]}}""".formatted(kind, revision), 7, false);
 
-        assertEquals(Map.of("kind", kind), SpeechDialogue.consentBody(frame(SpeechDialogue.STATE_CONSENT, facts)));
+        assertEquals("{\"kind\":\"%s\",\"revision\":%d}".formatted(kind, revision),
+                            JsonTree.write(new TreeMap<>(SpeechDialogue.consentBody(served))));
+        assertEquals(facts, SpeechDialogue.consentBody(frame(SpeechDialogue.STATE_CONSENT, facts)));
         assertEquals(Map.of(), SpeechDialogue.consentBody(frame("harness.consent", facts)));
         assertEquals(Map.of(), SpeechDialogue.consentBody(frame(SpeechDialogue.STATE_CONSENT, Map.of())));
     }

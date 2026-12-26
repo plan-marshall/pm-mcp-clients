@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
@@ -1811,6 +1812,10 @@ public final class StateDialogue {
         if (!facts.containsKey(STEP_SUMMARIES)
                             && map.get(STEP_SUMMARIES) instanceof Map<?, ?> summaries) {
             facts.put(STEP_SUMMARIES, summaries);
+        }
+        var revision = source.get(OperatorStateResource.FIELD_REVISION);
+        if (revision != null && SpeechDialogue.inWalk(stateId)) {
+            facts.put(OperatorStateResource.FIELD_REVISION, revision);
         }
         return new Frame(stateId, kindOf(source), stepOf(source, map, stateId, effectiveTotal, project),
                             effectiveTotal, summaryOf(source), facts, linksOf(source));

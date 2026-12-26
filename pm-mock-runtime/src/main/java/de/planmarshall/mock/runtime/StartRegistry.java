@@ -497,10 +497,11 @@ final class StartRegistry {
     private void seedEntry(Map<String, Object> fixture) {
         var projectId = JsonTree.string(fixture, KEY_PROJECT_ID);
         var kind = EntryKind.fromWireOrNull(JsonTree.string(fixture, KEY_KIND));
-        var state = JsonTree.string(fixture, KEY_STATE);
-        if (projectId == null || kind == null || state == null) {
+        var declared = JsonTree.string(fixture, KEY_STATE);
+        if (projectId == null || kind == null || declared == null) {
             return;
         }
+        var state = walkedState(declared);
         var entryId = JsonTree.string(fixture, KEY_ENTRY_ID);
         var entry = new StartEntry(entryId != null ? entryId : nextEntryId(), kind, projectId, state);
         entry.throughSources = STATE_SOURCES.equals(state);
@@ -523,6 +524,22 @@ final class StartRegistry {
                 || entry.recipe != null && entry.recipe.takesRequest());
         refresh(entry);
         entries.put(entry.entryId, entry);
+    }
+
+    /**
+     * The registry walks both kinds of work through one set of states; a fixture may name a state of an
+     * epic's start as the wire does.
+     *
+     * @param declared the state a fixture names
+     * @return the state the registry walks
+     */
+    private static String walkedState(String declared) {
+        for (var shared : List.of(StartState.SOURCES, StartState.READY, StartState.REFUSED)) {
+            if (shared.in(EntryKind.EPIC).wireValue().equals(declared)) {
+                return shared.wireValue();
+            }
+        }
+        return declared;
     }
 
     private void seedEntryRefusal(StartEntry entry, Map<String, Object> fixture, String projectId) {
@@ -1195,12 +1212,19 @@ final class StartRegistry {
         entry.createRefusal = null;
         if (reason == CommitRefusalReason.PLAN_ID_TAKEN) {
             var taken = entry.planId != null ? entry.planId : DEFAULT_WORK;
-            var free = taken + "-2";
+            var free = entry.recipe != null ? nextRecipePlanId(entry, taken) : taken + "-2";
             entry.planId = free;
             entry.commitRefused = CommitRefusal.idTaken(taken, free);
             return;
         }
         entry.commitRefused = CommitRefusal.of(reason, Map.of());
+    }
+
+    /** The id of a recipe's plan names its key and a second: the free one is that of the next free second. */
+    private static String nextRecipePlanId(StartEntry entry, String taken) {
+        var now = LocalDateTime.now(ZoneOffset.UTC);
+        var derived = RecipePlanId.derive(entry.recipeKey, now);
+        return derived.equals(taken) ? RecipePlanId.derive(entry.recipeKey, now.plusSeconds(1)) : derived;
     }
 
     private @Nullable String createdId(StartEntry entry, @Nullable String requestedPlanId) {

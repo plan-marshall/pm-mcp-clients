@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
@@ -25,6 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import de.planmarshall.api.start.CommitRefusalReason;
 
 @DisplayName("Start message catalogue")
+@EnableGeneratorController
 class StartCatalogueTest {
 
     @Test
@@ -189,7 +192,8 @@ class StartCatalogueTest {
     @ValueSource(strings = {"en", "de"})
     @DisplayName("every reason a creation is refused for has its own cause")
     void everyCommitRefusalHasItsText(String locale) {
-        var args = Map.of("id", "a", "free", "b");
+        var args = Map.of("id", Generators.letterStrings(4, 12).next(), "free",
+                Generators.letterStrings(4, 12).next());
 
         var missing = CommitRefusalReason.wireValues().stream()
                 .filter(wire -> MessageCatalogue.formatIfComplete(locale, "start.commit_refused." + wire, args).isEmpty())

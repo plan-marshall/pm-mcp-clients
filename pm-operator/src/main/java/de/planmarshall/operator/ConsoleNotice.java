@@ -904,8 +904,11 @@ public final class ConsoleNotice {
             }
         }
         var scope = scopeOf(event);
-        var epic = scope.startsWith(EPIC_PREFIX) || firstText(payload, event, EPIC, KEY_EPIC_ID, null) != null;
-        var plan = scope.startsWith(PLAN_PREFIX) || firstText(payload, event, PLAN_KEY, KEY_PLAN_ID, null) != null;
+        if (scope.startsWith(EPIC_PREFIX) || scope.startsWith(PLAN_PREFIX)) {
+            return scope.startsWith(EPIC_PREFIX);
+        }
+        var epic = firstText(payload, event, EPIC, KEY_EPIC_ID, null) != null;
+        var plan = firstText(payload, event, PLAN_KEY, KEY_PLAN_ID, null) != null;
         return epic == plan ? List.of("held", KIND_LANDING_FAILED, KIND_FINDINGS).contains(kind) : epic;
     }
 

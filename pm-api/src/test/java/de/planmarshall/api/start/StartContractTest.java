@@ -593,7 +593,7 @@ class StartContractTest {
         void committedStateIsTerminal(EntryKind kind, String stateId) throws Exception {
             var committed = StartState.committedOf(kind);
             var id = Generators.letterStrings(4, 12).next();
-            var entry = new EntryResource("ent-3", kind, "pm-mcp-clients", committed, null, id, List.of(), List.of(),
+            var entry = new EntryResource(letters(), kind, letters(), committed, null, id, List.of(), List.of(),
                     true, false, StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
 
             var state = StartStateResource.of(entry, null, null, null, List.of());
@@ -610,7 +610,7 @@ class StartContractTest {
         void refusedCreationIsAFactOfReady() throws Exception {
             var id = Generators.letterStrings(4, 12).next();
             var refused = CommitRefusal.idTaken(id, id + "-2");
-            var entry = new EntryResource("ent-4", EntryKind.PLAN, "pm-mcp-clients", StartState.READY, null, id,
+            var entry = new EntryResource(letters(), EntryKind.PLAN, letters(), StartState.READY, null, id,
                     List.of(), List.of(), true, false, StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
 
             var state = StartStateResource.of(entry, StartReadyResource.ofPlan(null, id + "-2", null), null, null,
@@ -652,7 +652,7 @@ class StartContractTest {
         void epicReadyCarriesTheRefusedCreation() throws Exception {
             var id = Generators.letterStrings(4, 12).next();
             var refused = CommitRefusal.idTaken(id, id + "-2");
-            var entry = new EntryResource("ent-5", EntryKind.EPIC, "pm-mcp-clients",
+            var entry = new EntryResource(letters(), EntryKind.EPIC, letters(),
                     StartState.fromWire("start-epic.ready"), null, id, List.of(), List.of(), true, false,
                     StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
             var ready = StartReadyResource.ofEpic(null, id + "-2", true, ConfigOrigin.PROJECT, 1, 0);
@@ -1213,5 +1213,9 @@ class StartContractTest {
         assertEquals(List.of("description", "documents", "issue", "lesson", "local_changes", "pull_request"),
                 List.copyOf(SourceKind.wireValues()));
         assertNull(SourceKind.fromWireOrNull(null));
+    }
+
+    private static String letters() {
+        return Generators.letterStrings(4, 12).next();
     }
 }
