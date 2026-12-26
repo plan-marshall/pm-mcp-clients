@@ -51,8 +51,7 @@ class EpicViewFullScreenTest {
                                 new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
                                 && ControlFixture.shows(virtual, "by epic"));
-            virtual.type("\r");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "WS-1  Reconnect")
+            virtual.typeUntil("\r", () -> ControlFixture.shows(virtual, "WS-1  Reconnect")
                                 && ControlFixture.shows(virtual, "relay-auth-v2 asks a decision"));
 
             var screen = String.join("\n", virtual.screen().lines());
@@ -71,9 +70,7 @@ class EpicViewFullScreenTest {
             assertTrue(screen.contains("a actions"), screen);
             assertTrue(screen.contains("p project"), screen);
 
-            virtual.type("\u001b");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "by epic"));
-            ControlFixture.delay(200L);
+            virtual.typeUntil("\u001b", () -> ControlFixture.shows(virtual, "by epic"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -88,13 +85,10 @@ class EpicViewFullScreenTest {
                                 OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
                                 && ControlFixture.shows(virtual, "phase execute"));
-            virtual.type("e");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "WS-1  Reconnect")
+            virtual.typeUntil("e", () -> ControlFixture.shows(virtual, "WS-1  Reconnect")
                                 && ControlFixture.shows(virtual, "p project"));
-            virtual.type("\u001b");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "phase execute"));
+            virtual.typeUntil("\u001b", () -> ControlFixture.shows(virtual, "phase execute"));
             assertTrue(ControlFixture.shows(virtual, "p project"));
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -106,8 +100,7 @@ class EpicViewFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 45)) {
             var context = control.context(virtual);
             var thread = openEpic(context, virtual);
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics")
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics")
                                 && ControlFixture.shows(virtual, "Automatic: on"));
             var screen = String.join("\n", virtual.screen().lines());
             assertTrue(screen.contains("Findings review (3)"), screen);
@@ -117,14 +110,10 @@ class EpicViewFullScreenTest {
             assertTrue(screen.contains("Archive"), screen);
             assertTrue(screen.contains("Cancel"), screen);
 
-            virtual.type("a");
-            ControlFixture.await(() -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
-            virtual.type("\u001b");
-            ControlFixture.await(() -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
+            virtual.typeUntil("a", () -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
+            virtual.typeUntil("\u001b", () -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
 
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -137,16 +126,14 @@ class EpicViewFullScreenTest {
             var context = control.context(virtual);
             var out = new StringWriter();
             var thread = openEpic(context, virtual, out);
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Automatic: on"));
-            virtual.type("u");
-            ControlFixture.await(() -> out.toString().contains("starts no plan by itself any more"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Automatic: on"));
+            virtual.typeUntil("u", () -> out.toString().contains("starts no plan by itself any more"));
             assertTrue(control.requests().stream().anyMatch(
                                                     request -> request.endsWith("/api/v1/epics/relay-hardening/actions/auto")),
                                 control.requests().toString());
             assertTrue(control.bodies().stream().anyMatch(body -> body.contains("\"enabled\":false")),
                                 control.bodies().toString());
-            ControlFixture.delay(200L);
+            ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -162,10 +149,8 @@ class EpicViewFullScreenTest {
             // p pushes the project's level, so Esc returns to the epic.
             ControlFixture.await(() -> ControlFixture.shows(virtual, "by plan"));
             assertTrue(ControlFixture.shows(virtual, "by plan"));
-            virtual.type("\u001b");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "WS-1  Reconnect"));
+            virtual.typeUntil("\u001b", () -> ControlFixture.shows(virtual, "WS-1  Reconnect"));
             assertTrue(ControlFixture.shows(virtual, "WS-1  Reconnect"));
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -183,12 +168,10 @@ class EpicViewFullScreenTest {
             ControlFixture.await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a")
                                                     && line.contains("relay-reconnect-metrics")));
-            virtual.type("\r");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "Objective     measure the reconnect")
+            virtual.typeUntil("\r", () -> ControlFixture.shows(virtual, "Objective     measure the reconnect")
                                 && ControlFixture.shows(virtual, "Surface       pm-relay/src/metrics"));
             assertTrue(ControlFixture.shows(virtual, "Objective     measure the reconnect"));
             assertTrue(ControlFixture.shows(virtual, "Surface       pm-relay/src/metrics"));
-            ControlFixture.delay(200L);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -201,9 +184,7 @@ class EpicViewFullScreenTest {
             var context = control.context(virtual);
             var thread = openEpic(context, virtual);
             assertFalse(ControlFixture.shows(virtual, "relay-reconnect-backoff  #211"));
-            virtual.type("*");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "relay-reconnect-backoff  #211"));
-            ControlFixture.delay(200L);
+            virtual.typeUntil("*", () -> ControlFixture.shows(virtual, "relay-reconnect-backoff  #211"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -218,23 +199,17 @@ class EpicViewFullScreenTest {
                                 OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
                                 && ControlFixture.shows(virtual, "What needs you"));
-            virtual.type("E");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "relay-docs")
+            virtual.typeUntil("E", () -> ControlFixture.shows(virtual, "relay-docs")
                                 && ControlFixture.shows(virtual, "completed"));
-            virtual.type("j");
-            ControlFixture.await(() -> virtual.screen().lines().stream()
+            virtual.typeUntil("j", () -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("relay-docs")));
-            virtual.type("\r");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "ended")
+            virtual.typeUntil("\r", () -> ControlFixture.shows(virtual, "ended")
                                 && ControlFixture.shows(virtual, "completed"));
-            virtual.type("a");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
+            virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
             var screen = String.join("\n", virtual.screen().lines());
             assertTrue(screen.contains("Chat"), screen);
             assertFalse(screen.contains("Next plan:"), screen);
-            ControlFixture.delay(200L);
-            virtual.type("\u001b");
-            ControlFixture.delay(150L);
+            virtual.typeUntil("\u001b", () -> !ControlFixture.shows(virtual, "has ended: its view, and a chat about it"));
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -250,15 +225,13 @@ class EpicViewFullScreenTest {
             var thread = openEpic(context, virtual, out);
             for (int step = 0; step < 3; step++) {
                 virtual.type("j");
-                ControlFixture.delay(40L);
             }
             ControlFixture.await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("relay-cursor-order")));
-            virtual.type("!");
-            ControlFixture.await(() -> out.toString().contains("holds: an integrity hold"));
+            virtual.typeUntil("!", () -> out.toString().contains("holds: an integrity hold"));
             assertTrue(out.toString().contains("references.json"), out.toString());
             virtual.type("\r");
-            ControlFixture.delay(300L);
+            ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -274,8 +247,7 @@ class EpicViewFullScreenTest {
                                                 new OverviewFullScreenApp.InitialSelection("pm-mcp-clients", "epic", false)),
                             out);
         ControlFixture.await(() -> virtual.alternateScreenActive() && ControlFixture.shows(virtual, "by epic"));
-        virtual.type("\r");
-        ControlFixture.await(() -> ControlFixture.shows(virtual, "WS-1  Reconnect"));
+        virtual.typeUntil("\r", () -> ControlFixture.shows(virtual, "WS-1  Reconnect"));
         return thread;
     }
 
@@ -285,10 +257,8 @@ class EpicViewFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 45)) {
             var context = control.context(virtual);
             var thread = openEpic(context, virtual);
-            virtual.type("\u001b");
-            ControlFixture.await(() -> ControlFixture.shows(virtual, "by epic"));
+            virtual.typeUntil("\u001b", () -> ControlFixture.shows(virtual, "by epic"));
             assertEquals(1, virtual.alternation().entries());
-            ControlFixture.delay(150L);
             virtual.type("q");
             ControlFixture.join(thread);
         }

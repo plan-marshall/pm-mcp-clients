@@ -137,18 +137,27 @@ public final class RuntimeFixture implements AutoCloseable {
     /**
      * Stops the server, keeping the files.
      *
-     * @throws IOException on a close failure
+     * @throws IOException    on a close failure
+     * @throws AssertionError if a handler of the server failed
      */
     public void stop() throws IOException {
         if (server != null) {
-            server.close();
+            var stopped = server;
             server = null;
+            stopped.close();
         }
     }
 
     @Override
     public void close() throws IOException {
-        stop();
+        try {
+            stop();
+        } finally {
+            deleteFiles();
+        }
+    }
+
+    private void deleteFiles() throws IOException {
         var root = base.getParent();
         if (Files.exists(root)) {
             try (var walk = Files.walk(root)) {

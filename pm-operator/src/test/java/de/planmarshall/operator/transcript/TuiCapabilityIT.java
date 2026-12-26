@@ -12,6 +12,7 @@ package de.planmarshall.operator.transcript;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.nayuki.qrcodegen.QrCode;
@@ -52,6 +53,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -111,8 +113,7 @@ class TuiCapabilityIT {
         try (var session = start(List.of("plans"), Map.of(), 120, 30)) {
             assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
 
-            assertTrue(session.alternateScreenActive(), session.screenText());
-            assertEquals(1, session.alternateScreenEntries(), session.rawOutput());
+            assertViewOpen(session);
             // Beside the alternate screen and the cursor, the attributes: the selection is drawn in
             // reverse video (an attribute, not only a position), so a view that drops its styles
             // fails here even though the two assertions above still hold.
@@ -121,16 +122,34 @@ class TuiCapabilityIT {
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
-
             assertEquals(0, session.exitCode(), session.rawOutput());
-            assertTrue(session.alternateScreenExits() >= 1, session.screenText());
-            assertTrue(session.cursorVisible(), session.screenText());
+            assertTerminalRestored(session);
         }
-        recordVerification("tui-capability-" + binary.mode(), Map.of(
+        var written = recordVerification("tui-capability-" + binary.mode(), Map.of(
                             "mode", binary.mode(),
                             "columns", 120L,
                             "rows", 30L,
                             "alternate_screen", true));
+        assertTrue(Files.readString(written).contains("\"mode\":\"" + binary.mode() + "\""), written.toString());
+    }
+
+    @Test
+    @DisplayName("the process on the terminal is the native image or a JVM, as the recorded mode says")
+    void runsTheBinaryItsModeNames() throws Exception {
+        try (var session = start(List.of("plans"), Map.of(), 80, 24)) {
+            assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
+
+            var executables = session.runningExecutables().stream()
+                                .map(command -> Path.of(command).getFileName().toString()).toList();
+
+            assertTrue(executables.contains("native".equals(binary.mode()) ? "pm-operator" : "java"),
+                                binary.mode() + ": " + executables);
+            assertFalse(executables.contains("native".equals(binary.mode()) ? "java" : "pm-operator"),
+                                binary.mode() + ": " + executables);
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
     }
 
     @Test
@@ -138,12 +157,12 @@ class TuiCapabilityIT {
     void plansAtEightyByTwentyFour() throws Exception {
         try (var session = start(List.of("plans"), Map.of(), 80, 24)) {
             assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
+            assertViewOpen(session);
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
-            assertTrue(session.cursorVisible(), session.screenText());
+            assertTerminalRestored(session);
         }
     }
 
@@ -153,12 +172,12 @@ class TuiCapabilityIT {
         startScenario(StandardScenarios.RUNNING_WORK);
         try (var session = start(List.of("plans"), Map.of(), 80, 24)) {
             assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
+            assertViewOpen(session);
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
-            assertTrue(session.cursorVisible(), session.screenText());
+            assertTerminalRestored(session);
         }
     }
 
@@ -167,11 +186,12 @@ class TuiCapabilityIT {
     void tuiFlagOpens() throws Exception {
         try (var session = start(List.of("--tui"), Map.of(), 120, 30)) {
             assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
+            assertViewOpen(session);
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
+            assertTerminalRestored(session);
         }
     }
 
@@ -180,12 +200,12 @@ class TuiCapabilityIT {
     void planViewOpens() throws Exception {
         try (var session = start(List.of("plan", "fix-relay"), Map.of(), 120, 30)) {
             assertTrue(session.awaitText("tokens so far", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
+            assertViewOpen(session);
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
-            assertTrue(session.cursorVisible(), session.screenText());
+            assertTerminalRestored(session);
         }
     }
 
@@ -342,11 +362,12 @@ class TuiCapabilityIT {
     void projectsOpens() throws Exception {
         try (var session = start(List.of("projects"), Map.of(), 120, 30)) {
             assertTrue(session.awaitText("All projects", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
+            assertViewOpen(session);
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
+            assertTerminalRestored(session);
         }
     }
 
@@ -359,11 +380,11 @@ class TuiCapabilityIT {
 
             session.send("system\n");
             assertTrue(session.awaitText("System", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
+            assertViewOpen(session);
 
             session.send("q");
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenExits() >= 1, session.screenText());
+            assertTerminalRestored(session);
 
             assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
@@ -431,12 +452,12 @@ class TuiCapabilityIT {
         try (var session = start(List.of("plans"),
                                  Map.of(TERM_PROGRAM, "vscode", TERM, "xterm-256color"), 80, 24)) {
             assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
+            assertViewOpen(session);
 
             session.send("q");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
-            assertTrue(session.cursorVisible(), session.screenText());
+            assertTerminalRestored(session);
         }
     }
 
@@ -448,13 +469,11 @@ class TuiCapabilityIT {
 
             session.send("plans\n");
             assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
-            assertEquals(1, session.alternateScreenEntries(), session.rawOutput());
+            assertViewOpen(session);
 
             session.send("q");
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenExits() >= 1, session.screenText());
-            assertTrue(session.cursorVisible(), session.screenText());
+            assertTerminalRestored(session);
 
             assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
@@ -469,11 +488,11 @@ class TuiCapabilityIT {
 
             session.send("tui\n");
             assertTrue(session.awaitText("What needs you", TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenActive(), session.screenText());
+            assertViewOpen(session);
 
             session.send("q");
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
-            assertTrue(session.alternateScreenExits() >= 1, session.screenText());
+            assertTerminalRestored(session);
 
             assertTrue(session.leaveConsole(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
@@ -543,15 +562,15 @@ class TuiCapabilityIT {
     }
 
     @Test
-    @DisplayName("the lone-dash pattern finds a dash cell and no hyphen inside a word")
-    void loneDashPattern() {
-        assertAll(
-                            () -> assertTrue(LONE_DASH_CELL.matcher("pid       -").find()),
-                            () -> assertTrue(LONE_DASH_CELL.matcher("- \u00b7 running").find()),
-                            () -> assertTrue(LONE_DASH_CELL.matcher("value: -").find()),
-                            () -> assertFalse(LONE_DASH_CELL.matcher("TASK-001").find()),
-                            () -> assertFalse(LONE_DASH_CELL.matcher("refine \u00b7 waiting \u00b7 24 d").find())
-        );
+    @DisplayName("the residue check fails on every planted token and placeholder and passes a hyphen inside a word")
+    void residueCheckFailsOnPlantedResidue() {
+        assertAll(Stream.concat(
+                            Stream.of("remediation.ci-failure", "ci_check:integration-tests", "refine (step current)",
+                                                "pid       -", "- \u00b7 running", "value: -", "since 2026-10-20T11:55")
+                                                .map(planted -> (Executable) () -> assertThrows(AssertionError.class,
+                                                                    () -> assertNoRawResidue("planted", planted), planted)),
+                            Stream.<Executable>of(() -> assertNoRawResidue("clean",
+                                                "TASK-001 refine \u00b7 waiting \u00b7 24 d"))));
     }
 
     @Test
@@ -1007,6 +1026,23 @@ class TuiCapabilityIT {
                             + " under LANG=C:\n" + text);
     }
 
+    /** The view holds the terminal: the alternate screen, entered once, with the cursor hidden. */
+    private static void assertViewOpen(PtySession session) {
+        assertAll(
+                            () -> assertTrue(session.alternateScreenActive(), session.screenText()),
+                            () -> assertEquals(1, session.alternateScreenEntries(), session.rawOutput()),
+                            () -> assertEquals(0, session.alternateScreenExits(), session.rawOutput()),
+                            () -> assertFalse(session.cursorVisible(), "the view hides the cursor"));
+    }
+
+    /** The view gave the terminal back: the alternate screen left once, and the cursor shown again. */
+    private static void assertTerminalRestored(PtySession session) {
+        assertAll(
+                            () -> assertFalse(session.alternateScreenActive(), session.screenText()),
+                            () -> assertEquals(1, session.alternateScreenExits(), session.rawOutput()),
+                            () -> assertTrue(session.cursorVisible(), "the cursor is shown again"));
+    }
+
     private PtySession start(List<String> arguments, Map<String, String> extraEnvironment,
                         int columns, int rows) throws IOException {
         var environment = new HashMap<>(runtime.environment());
@@ -1029,13 +1065,10 @@ class TuiCapabilityIT {
      *
      * @param item   the verification item
      * @param values the measured values
+     * @return the written record
+     * @throws IOException when the record cannot be written, which fails the test
      */
-    static void recordVerification(String item, Map<String, Object> values) {
-        try {
-            var all = new LinkedHashMap<String, Object>(values);
-            VerificationResults.write(item, all, true);
-        } catch (IOException _) {
-            // The verification record is best effort; the assertions are the gate.
-        }
+    private static Path recordVerification(String item, Map<String, Object> values) throws IOException {
+        return VerificationResults.write(item, new LinkedHashMap<>(values), true);
     }
 }

@@ -14,9 +14,11 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
@@ -193,9 +195,18 @@ public final class PmOperator implements Callable<Integer> {
         var humanHelp = helpOrVersionRequested(context, args);
         var stdout = AsciiOutput.of(out, environment, machineReadable && !humanHelp);
         var stderr = AsciiOutput.of(err, environment, machineReadable && !humanHelp);
-        var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
-        if (!selection.proceed()) {
-            return selection.exitCode();
+        var selected = List.of(args);
+        // Help is the parser's answer: it needs neither the operator nor the project the line leaves open.
+        if (!humanHelp) {
+            var refused = refuseBeforeSelection(context, stderr, args);
+            if (refused != null) {
+                return refused;
+            }
+            var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
+            if (!selection.proceed()) {
+                return selection.exitCode();
+            }
+            selected = selection.args();
         }
         var commandLine = rootCommandLine(context, stdout, stderr);
         commandLine.setParameterExceptionHandler((ex, parseArgs) ->
@@ -204,10 +215,34 @@ public final class PmOperator implements Callable<Integer> {
                             handleExecutionException(exception, command, context, stderr, machineReadable));
         commandLine.setExecutionStrategy(parseResult ->
                             executeSelected(parseResult, context, stderr, machineReadable));
-        var code = commandLine.execute(selection.args().toArray(String[]::new));
+        var code = commandLine.execute(selected.toArray(String[]::new));
         stdout.flush();
         stderr.flush();
         return code;
+    }
+
+    /**
+     * The verb of an act checks the operator itself, but the selector in front of it already asks the
+     * runtime, and may start it, or refuses the line for want of a terminal: a caller whose act is
+     * refused reaches neither (PM-SEC-3).
+     *
+     * @return the exit code of the refusal, which is printed, or {@code null} when the selector may run
+     */
+    private static @Nullable Integer refuseBeforeSelection(OperatorContext context, PrintWriter err, String[] args) {
+        if (!ProjectSelector.takesOver(args)) {
+            return null;
+        }
+        var parsed = readLine(context, List.of(args));
+        if (!OperatorActs.isAct(parsed)) {
+            return null;
+        }
+        try {
+            context.gate().verify();
+            return null;
+        } catch (OperatorSecurityException refusal) {
+            return renderOperatorChecks(refusal, parsed.asCommandLineList().getLast().getCommandName(), context, err,
+                                machineReadable(args));
+        }
     }
 
     /**
@@ -302,6 +337,26 @@ public final class PmOperator implements Callable<Integer> {
         applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
         applyTerminalCapability(commandLine, context);
         return commandLine;
+    }
+
+    /**
+     * Reads a command line past what the parser refuses in it, so that the verb it names is known
+     * before its options are complete: a {@code --project} without a value is answered by the selector.
+     *
+     * @param context the operator context
+     * @param args    the verb and its arguments
+     * @return what the parser matched
+     */
+    static CommandLine.ParseResult readLine(OperatorContext context, List<String> args) {
+        var silent = new PrintWriter(Writer.nullWriter());
+        var commandLine = rootCommandLine(context, silent, silent);
+        collectErrors(commandLine);
+        return commandLine.parseArgs(args.toArray(String[]::new));
+    }
+
+    private static void collectErrors(CommandLine commandLine) {
+        commandLine.getCommandSpec().parser().collectErrors(true);
+        commandLine.getSubcommands().values().forEach(PmOperator::collectErrors);
     }
 
     private static void addSubcommandHelpOptions(CommandLine commandLine) {
@@ -447,6 +502,31 @@ public final class PmOperator implements Callable<Integer> {
         return String.join(" ", parts);
     }
 
+    /**
+     * @param refusal         the refusal of the operator checks
+     * @param act             the name of the refused command
+     * @param context         the process context
+     * @param err             where the refusal goes
+     * @param machineReadable whether the run prints one document
+     * @return the exit code of the refusal
+     */
+    private static int renderOperatorChecks(OperatorSecurityException refusal, String act, OperatorContext context,
+                        PrintWriter err, boolean machineReadable) {
+        var message = TerminalSanitizer.sanitizeLine(refusal.getMessage());
+        var refusalKey = refusal.refusalKey();
+        if (machineReadable) {
+            RefusalRenderer.renderJsonOperatorChecks(err, message);
+        } else if (refusalKey != null) {
+            var params = new LinkedHashMap<String, Object>(refusal.refusalParams());
+            params.put("act", act);
+            RefusalRenderer.renderParts(err, context.locale(), OperatorStyle.of(context, null), refusalKey, params);
+        } else {
+            err.println(act + ": " + message);
+            err.flush();
+        }
+        return refusal.exitCode();
+    }
+
     private static int handleExecutionException(Exception exception, CommandLine command,
                         OperatorContext context, PrintWriter err, boolean machineReadable) {
         if (exception instanceof StartPrompt.InterruptException
@@ -454,20 +534,7 @@ public final class PmOperator implements Callable<Integer> {
             return StartPrompt.EXIT_INTERRUPTED;
         }
         if (exception instanceof OperatorSecurityException ose) {
-            var message = TerminalSanitizer.sanitizeLine(ose.getMessage());
-            var refusalKey = ose.refusalKey();
-            if (machineReadable) {
-                RefusalRenderer.renderJsonOperatorChecks(err, message);
-            } else if (refusalKey != null) {
-                var params = new LinkedHashMap<String, Object>(ose.refusalParams());
-                params.put("act", command.getCommandName());
-                RefusalRenderer.renderParts(err, context.locale(),
-                                    OperatorStyle.of(context, null), refusalKey, params);
-            } else {
-                err.println(command.getCommandName() + ": " + message);
-                err.flush();
-            }
-            return ose.exitCode();
+            return renderOperatorChecks(ose, command.getCommandName(), context, err, machineReadable);
         }
         if (exception instanceof OperatorRefusedException ore) {
             if (machineReadable) {

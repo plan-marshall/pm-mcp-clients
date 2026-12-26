@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -49,6 +50,7 @@ class CredentialsVerbsTest {
     private RuntimeFixture fixture;
     private StringWriter out;
     private StringWriter err;
+    private final ByteArrayOutputStream terminalOutput = new ByteArrayOutputStream();
     private final List<String> requests = new ArrayList<>();
     private final List<String> steps = new ArrayList<>();
     private @Nullable String reportedKey;
@@ -75,7 +77,7 @@ class CredentialsVerbsTest {
         return new OperatorContext(fixture.environment(), tempDir, true,
                             ClientEnvironment.capture(fixture.environment()),
                             () -> new DumbTerminal(new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8)),
-                                                new ByteArrayOutputStream()),
+                                                terminalOutput),
                             null);
     }
 
@@ -208,6 +210,28 @@ class CredentialsVerbsTest {
                             () -> assertEquals(0, code, text + err),
                             () -> assertFalse(text.contains("s3cret"), text),
                             () -> assertFalse(text.contains("******"), text));
+    }
+
+    @ParameterizedTest(name = "credentials {0}")
+    @ValueSource(strings = {"rotate", "set"})
+    @DisplayName("a typed secret is in the one request that stores it and in nothing else (PM-CRED-5)")
+    void typedSecretReachesTheStoreRequestOnly(String verb) throws Exception {
+        present();
+        var secret = Generators.letterStrings(24, 32).next();
+        var kind = "set".equals(verb) ? "1\n" : "";
+
+        int code = run(kind + secret + "\ny\n", "credentials", verb, "github");
+
+        var carrying = requests.stream().filter(request -> request.contains(secret)).toList();
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertEquals(1, carrying.size(), requests.toString()),
+                            () -> assertTrue(carrying.getFirst().startsWith("BODY "), carrying.toString()),
+                            () -> assertFalse(steps.toString().contains(secret), steps.toString()),
+                            () -> assertFalse(out.toString().contains(secret), out.toString()),
+                            () -> assertFalse(err.toString().contains(secret), err.toString()),
+                            () -> assertFalse(terminalOutput.toString(StandardCharsets.UTF_8).contains(secret),
+                                                "the terminal shows the secret"));
     }
 
     @Test
