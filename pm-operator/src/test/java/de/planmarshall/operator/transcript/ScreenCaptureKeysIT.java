@@ -18,6 +18,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
  * capture sets, which are selected by a property.
  */
 @DisplayName("pm-operator screen captures: the keys before a capture")
+@EnableGeneratorController
 @EnabledOnOs({OS.MAC, OS.LINUX})
 class ScreenCaptureKeysIT {
 
@@ -44,29 +48,31 @@ class ScreenCaptureKeysIT {
     @Test
     @DisplayName("the keys before a capture are typed before it: the capture shows the state they opened")
     void keysBeforeTheCaptureAreTypedBeforeIt(@TempDir Path output) throws Exception {
-        var capture = ScreenCaptureIT.parse("keys | fully-onboarded | - |  | \\cexit\\n | 80x24 | en_US.UTF-8 | - | " + TYPED);
+        var name = Generators.letterStrings(4, 12).next();
+        var capture = ScreenCaptureIT.parse(name + " | fully-onboarded | - |  | \\cexit\\n | 80x24 | en_US.UTF-8 | - | " + TYPED);
 
         new ScreenCaptureIT().capture(capture, output);
 
-        var screen = read(output, "keys.txt");
-        var before = read(output, "keys.before.txt");
+        var screen = read(output, name + ".txt");
+        var before = read(output, name + ".before.txt");
         assertAll(
                             () -> assertTrue(screen.contains("\u203a " + TYPED), "the state the keys opened: " + screen),
                             () -> assertFalse(before.contains("\u203a " + TYPED), "the screen before the keys: " + before),
-                            () -> assertTrue(Files.exists(output.resolve("keys.attrs.txt"))),
-                            () -> assertTrue(Files.exists(output.resolve("keys.before.attrs.txt"))));
+                            () -> assertTrue(Files.exists(output.resolve(name + ".attrs.txt"))),
+                            () -> assertTrue(Files.exists(output.resolve(name + ".before.attrs.txt"))));
     }
 
     @Test
     @DisplayName("a capture without keys before it writes its one screen")
     void captureWithoutKeysWritesOneScreen(@TempDir Path output) throws Exception {
-        var capture = ScreenCaptureIT.parse("plain | fully-onboarded | - | status | - | 80x24 | en_US.UTF-8 | -");
+        var name = Generators.letterStrings(4, 12).next();
+        var capture = ScreenCaptureIT.parse(name + " | fully-onboarded | - | status | - | 80x24 | en_US.UTF-8 | -");
 
         new ScreenCaptureIT().capture(capture, output);
 
         assertAll(
-                            () -> assertTrue(Files.exists(output.resolve("plain.txt"))),
-                            () -> assertFalse(Files.exists(output.resolve("plain.before.txt"))));
+                            () -> assertTrue(Files.exists(output.resolve(name + ".txt"))),
+                            () -> assertFalse(Files.exists(output.resolve(name + ".before.txt"))));
     }
 
     private static String read(Path output, String name) throws IOException {

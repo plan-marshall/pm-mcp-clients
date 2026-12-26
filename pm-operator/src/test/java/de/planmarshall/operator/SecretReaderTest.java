@@ -174,12 +174,13 @@ class SecretReaderTest {
     @DisplayName("a backspace removes a character outside the basic plane as a whole")
     void backspaceRemovesASurrogatePair() {
         var buffer = new SecretReader.Buffer();
-        buffer.add('a');
-        "\uD83D\uDD11".chars().forEach(unit -> buffer.add((char) unit));
+        var kept = Generators.letterStrings(1, 8).next();
+        var removed = Character.toString(Generators.integers(0x1F300, 0x1F5FF).next());
+        (kept + removed).chars().forEach(unit -> buffer.add((char) unit));
 
         buffer.backspace();
 
-        assertArrayEquals(new char[]{'a'}, buffer.take());
+        assertArrayEquals(kept.toCharArray(), buffer.take());
     }
 
     @Test

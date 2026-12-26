@@ -92,12 +92,13 @@ class DialogueSafetyTest {
                         "tokens|list<text>"})
     @DisplayName("a secret field is never read through the echoing line reader")
     void secretFieldNamesAreReadWithoutEcho(String name, String type) throws Exception {
+        var summary = Generators.letterStrings(4, 20).next();
         var frame = StateDialogue.fromJson("""
                             {"state":"form.choose","operator":{"state":{"state_id":"form.choose","kind":"operator_wait"},
-                              "facts":{"summary":"Form"},
+                              "facts":{"summary":"%s"},
                               "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
                                 "params":{"%s":"%s"}}]}}
-                            """.formatted(name, type), 7, false);
+                            """.formatted(summary, name, type), 7, false);
         var source = new RecordingSource(frame, completed());
         var rendered = new ByteArrayOutputStream();
         var writer = new StringWriter();
@@ -125,12 +126,13 @@ class DialogueSafetyTest {
     @CsvSource(delimiter = '|', value = {"name|text", "path|text[1..40]", "patch|text", "pattern|text"})
     @DisplayName("the exception: a field whose type and name say no secret goes through the echoing line reader")
     void fieldThatIsNoSecretIsReadWithTheEcho(String name, String type) throws Exception {
+        var summary = Generators.letterStrings(4, 20).next();
         var frame = StateDialogue.fromJson("""
                             {"state":"form.choose","operator":{"state":{"state_id":"form.choose","kind":"operator_wait"},
-                              "facts":{"summary":"Form"},
+                              "facts":{"summary":"%s"},
                               "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
                                 "params":{"%s":"%s"}}]}}
-                            """.formatted(name, type), 7, false);
+                            """.formatted(summary, name, type), 7, false);
         var source = new RecordingSource(frame, completed());
         var typed = Generators.letterStrings(8, 20).next();
         var out = new PrintWriter(new StringWriter(), true);

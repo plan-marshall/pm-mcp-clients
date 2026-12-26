@@ -2192,51 +2192,6 @@
         "next": "store.record"
       }
     },
-    "store.unavailable": {
-      "representation": {
-        "scope": {
-          "kind": "machine"
-        },
-        "state": {
-          "state_id": "store.unavailable",
-          "kind": "operator_wait",
-          "level": "machine"
-        },
-        "facts": {
-          "summary": "The macOS Keychain is not available now",
-          "store": "macOS Keychain",
-          "cause": "the keychain is locked",
-          "fix": "unlock it (for example by logging in at the desktop), then check again"
-        },
-        "links": [
-          {
-            "id": "recheck",
-            "rel": "retry",
-            "method": "POST",
-            "href": "/api/v1/onboarding/store/recheck",
-            "preselected": true
-          },
-          {
-            "id": "choose_another",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/store/choose-another"
-          }
-        ]
-      },
-      "links": {
-        "recheck": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/store/recheck",
-          "next": "store.check"
-        },
-        "choose_another": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/store/choose-another",
-          "next": "store.choose"
-        }
-      }
-    },
     "store.record": {
       "representation": {
         "scope": {

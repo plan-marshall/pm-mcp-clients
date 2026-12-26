@@ -125,6 +125,8 @@ public final class OverviewFullScreenApp {
     private static final String PROJECTS_API_PREFIX = "/api/v1/projects/";
     private static final String PLANS_API_PREFIX = "/api/v1/plans/";
     private static final String PROCESS_PATH = "/process";
+    /** From this status on the runtime failed to answer; a lower one is its answer. */
+    private static final int SERVER_ERROR = 500;
     private static final String ENDED_FIRST_PAGE = "/ended?page=1";
     private static final String SETUP_PREFIX = "setup:";
     private static final String PROJECT_VERB = "project";
@@ -257,6 +259,8 @@ public final class OverviewFullScreenApp {
     private final AtomicBoolean streamLost = new AtomicBoolean(false);
     /** The levels below this depth still show what was read before the stream was lost. */
     private final AtomicInteger staleBelow = new AtomicInteger();
+    /** The reads of the view the runtime left unanswered; the reading after a loss compares it. */
+    private final AtomicInteger unansweredReads = new AtomicInteger();
     private final AtomicInteger unreadReports = new AtomicInteger(0);
     private final NeedsOperatorNotices needsNotices = new NeedsOperatorNotices();
 
@@ -653,7 +657,7 @@ public final class OverviewFullScreenApp {
 
     void fetchNeedsOperator(RuntimeClient runtime) {
         try {
-            var response = runtime.send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
+            var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
             if (response.status() == 200) {
                 cachedNeedsOperator.set(NeedsOperatorPage.fromJson(response.bodyText()));
                 refuseNeeds(null);
@@ -707,7 +711,7 @@ public final class OverviewFullScreenApp {
         for (var project : cached.projects()) {
             var segment = OperatorUrlUtil.encodePathSegment(project.projectId());
             try {
-                var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + segment));
+                var response = read(runtime, HttpRequest.get(PROJECTS_API_PREFIX + segment));
                 if (response.status() == 200) {
                     details.add(ProjectDetailResponse.fromJson(response.bodyText()));
                 }
@@ -715,7 +719,7 @@ public final class OverviewFullScreenApp {
                 // The other projects still fill their rows.
             }
             try {
-                var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + segment + ENDED_FIRST_PAGE));
+                var response = read(runtime, HttpRequest.get(PROJECTS_API_PREFIX + segment + ENDED_FIRST_PAGE));
                 if (response.status() == 200) {
                     ended.add(EndedWorkPage.fromJson(response.bodyText()));
                 }
@@ -729,7 +733,7 @@ public final class OverviewFullScreenApp {
 
     void fetchProjects(RuntimeClient runtime) {
         try {
-            var response = runtime.send(HttpRequest.get("/api/v1/projects"));
+            var response = read(runtime, HttpRequest.get("/api/v1/projects"));
             if (response.status() == 200) {
                 cachedProjects.set(ProjectOverviewResponse.fromJson(response.bodyText()));
                 refuseProjects(null);
@@ -745,7 +749,7 @@ public final class OverviewFullScreenApp {
 
     void fetchExplorer(RuntimeClient runtime) {
         try {
-            var response = runtime.send(HttpRequest.get("/api/v1/projects"));
+            var response = read(runtime, HttpRequest.get("/api/v1/projects"));
             if (response.status() != 200) {
                 keepExplorerRefusal(LoadRefusal.of(locale, response, EXPLORER_LEVEL));
                 return;
@@ -793,7 +797,7 @@ public final class OverviewFullScreenApp {
     @Nullable
     ReportsPage fetchReportsPage(RuntimeClient runtime) {
         try {
-            var response = runtime.send(HttpRequest.get("/api/v1/reports"));
+            var response = read(runtime, HttpRequest.get("/api/v1/reports"));
             if (response.status() == 200) {
                 var page = ReportsPage.fromJson(response.bodyText());
                 unreadReports.set(page.unreadCount());
@@ -820,7 +824,7 @@ public final class OverviewFullScreenApp {
             var path = "/api/v1/system?window=" + OperatorUrlUtil.encodePathSegment(window.value())
                                 + (projectId != null
                                 ? "&project=" + OperatorUrlUtil.encodePathSegment(projectId) : "");
-            var response = runtime.send(HttpRequest.get(path));
+            var response = read(runtime, HttpRequest.get(path));
             if (response.status() == 200) {
                 return SystemSnapshot.fromJson(response.bodyText());
             }
@@ -1667,10 +1671,12 @@ public final class OverviewFullScreenApp {
                 if (exchange.status() != 200 || !exchange.isEventStream()) {
                     throw new IOException("the event stream was refused with " + exchange.status());
                 }
-                connected.set(true);
-                if (streamLost.getAndSet(false)) {
+                if (streamLost.get()) {
+                    // Until all of it was read, the view says that what it shows may be old.
                     readAgainAfterLoss();
+                    streamLost.set(false);
                 }
+                connected.set(true);
                 terminal.raise(Terminal.Signal.WINCH);
                 var sseReader = exchange.events();
                 var event = sseReader.next();
@@ -1689,30 +1695,30 @@ public final class OverviewFullScreenApp {
      * Reads what the view shows again, because what happened while the stream was closed sent no event
      * here: the open level and the counts of the header now, a level below when it is shown again
      * ({@code 15-overview.adoc#full-screen-connection}).
+     *
+     * @throws IOException when the runtime left a read unanswered; the next connection reads again
      */
-    private void readAgainAfterLoss() {
+    private void readAgainAfterLoss() throws IOException {
+        var unanswered = unansweredReads.get();
         TuiLevel top;
         synchronized (this) {
             staleBelow.set(stack.depth());
             top = stack.level();
         }
         refreshActiveLevels();
-        if (top == null || top.kind() == TuiLevel.Kind.OVERVIEW || top.kind() == TuiLevel.Kind.BAND) {
-            return;
-        }
-        try {
+        if (top != null && top.kind() != TuiLevel.Kind.OVERVIEW && top.kind() != TuiLevel.Kind.BAND) {
             var runtime = context.runtime(false);
             fetchProjects(runtime);
             fetchNeedsOperator(runtime);
             fetchOverviewExtras(runtime);
             fetchUnreadReports(runtime);
-        } catch (IOException _) {
-            // The runtime is gone again: the stream ends too, and the next connection reads again.
-            return;
+            var cached = cachedProjects.get();
+            if (cached != null && currentOverviewLevel.get() != null) {
+                currentOverviewLevel.set(overviewLevel(cached.projects()));
+            }
         }
-        var cached = cachedProjects.get();
-        if (cached != null && currentOverviewLevel.get() != null) {
-            currentOverviewLevel.set(overviewLevel(cached.projects()));
+        if (unansweredReads.get() != unanswered) {
+            throw new IOException("the runtime left a read after the loss unanswered");
         }
     }
 
@@ -1841,6 +1847,28 @@ public final class OverviewFullScreenApp {
         return changesLevels.get(planId);
     }
 
+    /**
+     * Reads one part of what the view shows, and counts it where the runtime left it unanswered. A
+     * refusal is an answer: what the view asked for is gone, and asking again does not bring it back.
+     *
+     * @param runtime the runtime client
+     * @param request the read
+     * @return the answer
+     * @throws IOException when the runtime cannot be reached
+     */
+    private HttpResponse read(RuntimeClient runtime, HttpRequest request) throws IOException {
+        try {
+            var response = runtime.send(request);
+            if (response.status() >= SERVER_ERROR) {
+                unansweredReads.incrementAndGet();
+            }
+            return response;
+        } catch (IOException failure) {
+            unansweredReads.incrementAndGet();
+            throw failure;
+        }
+    }
+
     void refreshActiveLevels() {
         if (interrupted.get()) {
             // The program is leaving with the interrupt status: a read of an unresponsive runtime
@@ -1901,9 +1929,9 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    static @Nullable ProjectDetailResponse fetchTargetDetail(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
+    @Nullable ProjectDetailResponse fetchTargetDetail(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
         if ((kind == TuiLevel.Kind.PROJECT_BY_PLAN || kind == TuiLevel.Kind.PROJECT_BY_EPIC) && projectId != null) {
-            var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId)));
+            var response = read(runtime, HttpRequest.get(PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId)));
             if (response.status() == 200) {
                 return ProjectDetailResponse.fromJson(response.bodyText());
             }
@@ -1911,9 +1939,9 @@ public final class OverviewFullScreenApp {
         return null;
     }
 
-    static @Nullable EndedWorkPage fetchTargetEnded(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
+    @Nullable EndedWorkPage fetchTargetEnded(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
         if (kind == TuiLevel.Kind.ENDED && projectId != null) {
-            var response = runtime.send(HttpRequest.get(PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId) + ENDED_FIRST_PAGE));
+            var response = read(runtime, HttpRequest.get(PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId) + ENDED_FIRST_PAGE));
             if (response.status() == 200) {
                 return EndedWorkPage.fromJson(response.bodyText());
             }
@@ -1997,8 +2025,6 @@ public final class OverviewFullScreenApp {
     }
 
     private void refreshExplorer() {
-        var selected = stack.selected();
-        var selectedId = selected != null ? selected.id() : null;
         try {
             var runtime = context.runtime(false);
             fetchExplorer(runtime);
@@ -2013,9 +2039,14 @@ public final class OverviewFullScreenApp {
         if (level != null) {
             var refreshed = level;
             synchronized (this) {
-                stack.refresh(refreshed.rows(locale, clock));
-                if (selectedId != null) {
-                    stack.select(selectedId);
+                // A level the operator opened meanwhile keeps its own rows.
+                var top = stack.level();
+                if (top != null && top.kind() == TuiLevel.Kind.PROJECTS) {
+                    var selected = stack.selected();
+                    stack.refresh(refreshed.rows(locale, clock));
+                    if (selected != null) {
+                        stack.select(selected.id());
+                    }
                 }
             }
         }
@@ -2033,7 +2064,7 @@ public final class OverviewFullScreenApp {
             return;
         }
         try {
-            var response = runtime.send(HttpRequest.get(PLANS_API_PREFIX
+            var response = read(runtime, HttpRequest.get(PLANS_API_PREFIX
                                 + OperatorUrlUtil.encodePathSegment(planId) + PROCESS_PATH));
             if (response.status() != 200) {
                 return;
@@ -2067,11 +2098,20 @@ public final class OverviewFullScreenApp {
             var resource = new WorkActionsClient(context).epic(view.epicId());
             synchronized (this) {
                 view.update(resource);
-                stack.refresh(view.rows(locale));
+                // A level the operator opened meanwhile keeps its own rows.
+                var top = stack.level();
+                if (top != null && top.kind() == TuiLevel.Kind.EPIC && view.epicId().equals(top.id())
+                                    && currentEpicView.get() == view) {
+                    stack.refresh(view.rows(locale));
+                }
             }
             terminal.raise(Terminal.Signal.WINCH);
+        } catch (OperatorRefusedException refused) {
+            if (refused.status() >= SERVER_ERROR) {
+                unansweredReads.incrementAndGet();
+            }
         } catch (IOException _) {
-            // best-effort refresh
+            unansweredReads.incrementAndGet();
         }
     }
 
@@ -2096,7 +2136,7 @@ public final class OverviewFullScreenApp {
             return false;
         }
         try {
-            var response = runtime.send(HttpRequest.get(activityPath(view)));
+            var response = read(runtime, HttpRequest.get(activityPath(view)));
             if (response.status() != 200) {
                 return false;
             }
@@ -2240,7 +2280,7 @@ public final class OverviewFullScreenApp {
 
     private void refreshPlanForActivity(RuntimeClient runtime, PlanViewLevel planView, String planId) {
         try {
-            var planResponse = runtime.send(HttpRequest.get(PLANS_API_PREFIX
+            var planResponse = read(runtime, HttpRequest.get(PLANS_API_PREFIX
                                 + OperatorUrlUtil.encodePathSegment(planId) + PROCESS_PATH));
             if (planResponse.status() != 200) {
                 return;
@@ -2277,7 +2317,7 @@ public final class OverviewFullScreenApp {
             return;
         }
         try {
-            var list = runtime.send(HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).list()));
+            var list = read(runtime, HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).list()));
             if (list.status() != 200) {
                 return;
             }
@@ -2324,7 +2364,7 @@ public final class OverviewFullScreenApp {
     private void readOpenFile(RuntimeClient runtime, ChangesLevel changes, PlanChangesAnswer fresh,
                         String openPath) {
         try {
-            var file = runtime.send(HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).file(openPath)));
+            var file = read(runtime, HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).file(openPath)));
             if (file.status() != 200) {
                 return;
             }
@@ -2437,7 +2477,7 @@ public final class OverviewFullScreenApp {
     @Nullable
     RuntimeStatus fetchStatus() {
         try {
-            var response = context.runtime(false).send(HttpRequest.get("/api/v1/status"));
+            var response = read(context.runtime(false), HttpRequest.get("/api/v1/status"));
             if (response.status() == 200) {
                 return RuntimeStatus.fromJson(response.bodyText());
             }
@@ -4535,8 +4575,11 @@ public final class OverviewFullScreenApp {
                 }
             }
             if (stack.depth() < staleBelow.get()) {
-                staleBelow.set(stack.depth());
+                var unanswered = unansweredReads.get();
                 refreshActiveLevels();
+                if (unansweredReads.get() == unanswered) {
+                    staleBelow.set(stack.depth());
+                }
             }
         }
 

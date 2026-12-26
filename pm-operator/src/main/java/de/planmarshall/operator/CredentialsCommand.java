@@ -730,7 +730,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         private @Nullable Integer confirmRemoval(PrintWriter out) throws IOException {
             var locale = context.clientEnvironment().locale();
             if (noInput) {
-                return notRemoved(out, locale, ConfigAspectRun.EXIT_MISSING_INPUT);
+                return notRemoved(out, locale);
             }
             Confirmation confirmation;
             try (var lease = context.openTerminal()) {
@@ -738,16 +738,14 @@ public final class CredentialsCommand implements Callable<Integer> {
                                     MessageCatalogue.format(locale, "operator.credentials.remove_confirm",
                                                         Map.of(KEY, TerminalSanitizer.sanitizeLine(key))));
             }
-            if (confirmation == Confirmation.YES) {
-                return null;
-            }
-            return notRemoved(out, locale, confirmation == Confirmation.NO_INPUT ? ConfigAspectRun.EXIT_MISSING_INPUT : 0);
+            return confirmation == Confirmation.YES ? null : notRemoved(out, locale);
         }
 
-        private static int notRemoved(PrintWriter out, String locale, int exitCode) {
+        /** Says that nothing was removed; the exit code tells a script that the removal is not done. */
+        private static int notRemoved(PrintWriter out, String locale) {
             out.println(MessageCatalogue.format(locale, "operator.credentials.not_removed", Map.of()));
             out.flush();
-            return exitCode;
+            return ConfigAspectRun.EXIT_MISSING_INPUT;
         }
     }
 

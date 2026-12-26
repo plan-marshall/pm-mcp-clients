@@ -2,8 +2,9 @@
 # 07-transcripts-steps-4-7.adoc). PLAN-19.txt holds the others.
 #
 # Each capture opens the bare pm-operator, answers the entry prompt with `h` (a finished setup asks none)
-# and shows the state the scenario is placed at. `store.check` and
-# `harness.probe` have no row: the mock leaves them by itself.
+# and shows the state the scenario is placed at. `onboarding-held` is a scenario of the tests
+# (src/test/resources/scenarios): in it a working state stays until the operator leaves it, and the
+# store is not available now.
 #
 # name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | timing | after-broadcast | before-broadcast
 
@@ -13,8 +14,8 @@ auto-consent-80x24-de | onboarding | auto.consent |  | v\nexit\n | 80x24 | de_DE
 auto-result-80x24-en | onboarding | auto.result |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
 auto-result-80x24-de | onboarding | auto.result |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
 
-working-interrupted-80x24-en | onboarding | harness.scan |  | exit\n | 80x24 | en_US.UTF-8 | - | h\n\c
-working-interrupted-80x24-de | onboarding | harness.scan |  | exit\n | 80x24 | de_DE.UTF-8 | - | h\n\c
+working-interrupted-80x24-en | onboarding-held | harness.probe |  | exit\n | 80x24 | en_US.UTF-8 | - | h\n\c
+working-interrupted-80x24-de | onboarding-held | harness.probe |  | exit\n | 80x24 | de_DE.UTF-8 | - | h\n\c
 
 harness-choose-80x24-en | onboarding | harness.choose |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
 harness-choose-80x24-de | onboarding | harness.choose |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
@@ -33,17 +34,20 @@ harness-blocked-80x24-de | onboarding | harness.blocked |  | v\nexit\n | 80x24 |
 
 harness-check-80x24-en | onboarding | harness.probe-consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
 harness-check-80x24-de | onboarding | harness.probe-consent |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
-harness-checking-80x24-en | onboarding | harness.verify-profile |  | exit\n | 80x24 | en_US.UTF-8 | - | h\n\c
-harness-checking-80x24-de | onboarding | harness.verify-profile |  | exit\n | 80x24 | de_DE.UTF-8 | - | h\n\c
+harness-checking-80x24-en | onboarding-held | harness.probe |  | \cexit\n | 80x24 | en_US.UTF-8 | - | h\n
+harness-checking-80x24-de | onboarding-held | harness.probe |  | \cexit\n | 80x24 | de_DE.UTF-8 | - | h\n
 
 store-choose-80x24-en | onboarding | store.choose |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
 store-choose-80x24-de | onboarding | store.choose |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
 
-store-unavailable-80x24-en | onboarding | store.unavailable |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
-store-unavailable-80x24-de | onboarding | store.unavailable |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
-store-unavailable-80x24-nocolor | onboarding | store.unavailable |  | q\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | h\n
-store-unavailable-80x24-ascii | onboarding | store.unavailable |  | q\nexit\n | 80x24 | C | - | h\n
-store-unavailable-80x24-dumb | onboarding | store.unavailable |  | q\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb | h\n
+store-check-80x24-en | onboarding-held | store.check |  | \cexit\n | 80x24 | en_US.UTF-8 | - | h\n
+store-check-80x24-de | onboarding-held | store.check |  | \cexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+
+store-unavailable-80x24-en | onboarding-held | store.unavailable |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
+store-unavailable-80x24-de | onboarding-held | store.unavailable |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+store-unavailable-80x24-nocolor | onboarding-held | store.unavailable |  | q\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | h\n
+store-unavailable-80x24-ascii | onboarding-held | store.unavailable |  | q\nexit\n | 80x24 | C | - | h\n
+store-unavailable-80x24-dumb | onboarding-held | store.unavailable |  | q\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb | h\n
 
 providers-select-80x24-en | onboarding | providers.select |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
 providers-select-80x24-de | onboarding | providers.select |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n

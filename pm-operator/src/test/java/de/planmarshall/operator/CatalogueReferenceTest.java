@@ -24,6 +24,7 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.onboarding.DocumentsMode;
 
 import org.junit.jupiter.api.DisplayName;
@@ -44,10 +45,8 @@ class CatalogueReferenceTest {
     private static final List<Path> SOURCES = List.of(Path.of("src/main/java"), Path.of("../pm-api/src/main/java"),
                         Path.of("../pm-web-app/src"));
 
-    /** The states whose title both clients compose as {@code onboard.<state>.title}. */
-    private static final List<String> TITLED_STATES = List.of("choose", "conflict", "withdraw", "documents-mode",
-                        "plan-defaults", "cleanup-durations", "record", "store-credential", "verify-providers",
-                        "credential");
+    /** The scenario that holds the states of the settings, whose titles both clients compose. */
+    private static final Path STATES = Path.of("../pm-mock-runtime/src/main/resources/scenarios/onboarding.json");
 
     @ParameterizedTest
     @ValueSource(strings = {"en", "de"})
@@ -80,17 +79,26 @@ class CatalogueReferenceTest {
         assertFalse(keys("en").isEmpty());
         assertEquals(keys("en"), keys("de"));
         assertFalse(literals().isEmpty());
+        assertFalse(settingsStates().isEmpty());
     }
 
-    private static Set<String> composedKeys() {
+    private static Set<String> composedKeys() throws IOException {
         var keys = new TreeSet<String>();
-        TITLED_STATES.forEach(state -> keys.add("onboard.settings." + state + ".title"));
+        settingsStates().forEach(state -> keys.add("onboard." + state + ".title"));
         PlanSettingsDialogue.GROUPS.forEach(group -> keys.add(PlanSettingsDialogue.PREFIX + group));
         for (var mode : DocumentsMode.values()) {
             keys.add("onboard.settings.documents." + mode.wireValue());
             keys.add("onboard.settings.documents." + mode.wireValue() + "_text");
         }
         return keys;
+    }
+
+    /** @return the ids of the settings' states, from which a client composes {@code onboard.<state>.title} */
+    private static List<String> settingsStates() throws IOException {
+        var scenario = JsonTree.asObject(JsonTree.parse(Files.readString(STATES)));
+        var states = JsonTree.object(scenario, "states");
+        return states == null ? List.of()
+                            : states.keySet().stream().filter(state -> state.startsWith("settings.")).toList();
     }
 
     private static Set<String> keys(String locale) throws IOException {

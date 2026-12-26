@@ -1115,15 +1115,17 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("what an irreversible decision does is on the terminal before the prompt that confirms it")
     void irreversibleDecisionIsShownBeforeItsPrompt() throws Exception {
+        var title = Generators.letterStrings(4, 20).next();
+        var option = Generators.letterStrings(4, 11).next();
         var consequence = Generators.letterStrings(12, 30).next();
         fixture.start((request, response) -> {
             if (isGet(request, "/api/v1/decisions/Q-002")) {
                 response.json(200, """
-                                    {"id": "Q-002", "revision": 1, "title": "Drop database table", "subject": "plan fix-relay",
+                                    {"id": "Q-002", "revision": 1, "title": "%s", "subject": "plan fix-relay",
                                      "scope": "plan", "blocks": "plan", "reversibility": "irreversible",
                                      "parts": [{"part_id": "part-1", "options": [
-                                       {"key": "1", "label": "Drop table", "consequences": "%s"}]}]}
-                                    """.formatted(consequence));
+                                       {"key": "1", "label": "%s", "consequences": "%s"}]}]}
+                                    """.formatted(title, option, consequence));
             } else {
                 response.send(404, null, "");
             }

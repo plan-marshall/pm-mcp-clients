@@ -188,7 +188,7 @@ separated:
 |The file name below the output directory
 
 |scenario
-|The standard scenario the mock starts with
+|The standard scenario the mock starts with, or one of `src/test/resources/scenarios` for a state no standard scenario holds
 
 |states
 |The states to enter, comma separated (`-` for none)

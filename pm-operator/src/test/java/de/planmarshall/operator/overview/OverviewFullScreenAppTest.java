@@ -191,6 +191,13 @@ class OverviewFullScreenAppTest {
                         }
                         """;
 
+    private static final String EPIC_JSON = """
+                        {"epic_id":"epc-late","project_id":"pm-mcp-clients","display_name":"client work",
+                         "state":"running","auto_start":true,"overlap_max_files":0,"scope":1,"running":0,
+                         "workstreams":[],"sources":[],"landings":0,"events":[],
+                         "findings":{"new":0,"open":0,"kept":0},"watches":{"new":0,"open":0,"kept":0}}
+                        """;
+
     /** Three rows of what waits: a landing, a waiver and a stalled epic. */
     private static final String THREE_NEEDS_JSON = """
                         {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":3,"items":[
@@ -208,6 +215,11 @@ class OverviewFullScreenAppTest {
     private volatile @Nullable String needsJson;
     /** Whether the runtime opens its event stream, or answers that there is none. */
     private volatile boolean eventsServed;
+    /** The path the runtime answers with an error of its own, or {@code null} for none. */
+    private volatile @Nullable String failingPath;
+    /** What the read of {@link #heldPath} waits for before it is answered. */
+    private final CountDownLatch heldRead = new CountDownLatch(1);
+    private volatile @Nullable String heldPath;
     /** The routes of the plan whose task is live, or {@code null} to leave them unserved. */
     private volatile FakeRuntimeServer.@Nullable Handler liveRoutes;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
@@ -220,6 +232,13 @@ class OverviewFullScreenAppTest {
         fixture.start((request, response) -> {
             var path = request.target();
             requestCounts.merge(path, 1, Integer::sum);
+            if (path.equals(heldPath)) {
+                awaitRelease(heldRead);
+            }
+            if (path.equals(failingPath)) {
+                response.send(503, null, "");
+                return;
+            }
             var live = liveRoutes;
             if (live != null && path.startsWith("/api/v1/plans/pln-live/")) {
                 live.handle(request, response);
@@ -245,6 +264,8 @@ class OverviewFullScreenAppTest {
                                       "nodes": []
                                     }
                                     """);
+            } else if ("/api/v1/epics/epc-late".equals(path)) {
+                response.json(200, EPIC_JSON);
             } else if (path.startsWith("/api/v1/projects/pm-mcp-clients/ended")) {
                 response.json(200, ENDED_CLIENTS_JSON);
             } else if ("/api/v1/reports".equals(path)) {
@@ -575,6 +596,81 @@ class OverviewFullScreenAppTest {
         assertFalse(view.isAlive(), "q leaves the view");
     }
 
+    @ParameterizedTest(name = "a failed read of {0}")
+    @ValueSource(strings = {"/api/v1/reports", "/api/v1/plans/pln-overview-resource/process",
+                        "/api/v1/projects/pm-mcp-clients"})
+    @DisplayName("after a loss the view stays reconnecting until every read was answered")
+    void unansweredReadAfterALossIsTriedAgain(String path) throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = Thread.ofPlatform().start(() -> {
+            try {
+                app.run(new PrintWriter(new StringWriter()));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
+        failingPath = path;
+        var reads = requestsOf(path);
+
+        eventsServed = true;
+
+        await("the failed read tried again", () -> requestsOf(path) >= reads + 2);
+        assertFalse(app.buildScreen().connected(), "what is shown may be older than the loss");
+        failingPath = null;
+        await("the connection", () -> app.buildScreen().connected());
+        virtual.type("q");
+        view.join(TimeUnit.SECONDS.toMillis(5));
+        assertFalse(view.isAlive(), "q leaves the view");
+    }
+
+    @Test
+    @DisplayName("a read of an epic that ends late leaves the level opened meanwhile as it is")
+    void lateEpicReadLeavesTheNewLevel() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        app.loadInitialData(createContext(virtual).runtime(false));
+        assertTrue(app.openEpicView("epc-late"));
+
+        assertLateReadLeavesTheNewLevel(app, virtual, "/api/v1/epics/epc-late");
+    }
+
+    @Test
+    @DisplayName("a read of the projects that ends late leaves the level opened meanwhile as it is")
+    void lateExplorerReadLeavesTheNewLevel() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.explorerRoot());
+        app.loadInitialData(createContext(virtual).runtime(false));
+
+        assertLateReadLeavesTheNewLevel(app, virtual, "/api/v1/projects");
+    }
+
+    private void assertLateReadLeavesTheNewLevel(OverviewFullScreenApp app, VirtualScreenTerminal virtual,
+                        String path) throws Exception {
+        var reads = requestsOf(path);
+        heldPath = path;
+        var refresh = Thread.ofPlatform().start(app::refreshActiveLevels);
+        await("the read", () -> requestsOf(path) > reads);
+        assertTrue(app.openProject(createContext(virtual).runtime(false), "pm-mcp-clients", false, null));
+        var opened = lines(app);
+
+        heldRead.countDown();
+        refresh.join(TimeUnit.SECONDS.toMillis(5));
+
+        assertFalse(refresh.isAlive(), "the read ended");
+        assertEquals(opened, lines(app));
+    }
+
+    private static void awaitRelease(CountDownLatch release) {
+        try {
+            assertTrue(release.await(5, TimeUnit.SECONDS), "the read was released");
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private int requestsOf(String path) {
         return requestCounts.getOrDefault(path, 0);
     }
@@ -583,20 +679,21 @@ class OverviewFullScreenAppTest {
     @DisplayName("fetchTargetDetail and fetchTargetEnded validate kinds and project IDs")
     void fetchTargetDetailAndEnded() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
         var runtime = createContext(virtual).runtime(false);
 
         // fetchTargetDetail
-        assertNull(OverviewFullScreenApp.fetchTargetDetail(runtime, TuiLevel.Kind.OVERVIEW, "pm-mcp-clients"));
-        assertNull(OverviewFullScreenApp.fetchTargetDetail(runtime, TuiLevel.Kind.PROJECT_BY_PLAN, null));
-        assertNotNull(OverviewFullScreenApp.fetchTargetDetail(runtime, TuiLevel.Kind.PROJECT_BY_PLAN, "pm-mcp-clients"));
-        assertNotNull(OverviewFullScreenApp.fetchTargetDetail(runtime, TuiLevel.Kind.PROJECT_BY_EPIC, "pm-mcp-clients"));
-        assertNull(OverviewFullScreenApp.fetchTargetDetail(runtime, TuiLevel.Kind.PROJECT_BY_PLAN, "unknown-project"));
+        assertNull(app.fetchTargetDetail(runtime, TuiLevel.Kind.OVERVIEW, "pm-mcp-clients"));
+        assertNull(app.fetchTargetDetail(runtime, TuiLevel.Kind.PROJECT_BY_PLAN, null));
+        assertNotNull(app.fetchTargetDetail(runtime, TuiLevel.Kind.PROJECT_BY_PLAN, "pm-mcp-clients"));
+        assertNotNull(app.fetchTargetDetail(runtime, TuiLevel.Kind.PROJECT_BY_EPIC, "pm-mcp-clients"));
+        assertNull(app.fetchTargetDetail(runtime, TuiLevel.Kind.PROJECT_BY_PLAN, "unknown-project"));
 
         // fetchTargetEnded
-        assertNull(OverviewFullScreenApp.fetchTargetEnded(runtime, TuiLevel.Kind.OVERVIEW, "pm-mcp-clients"));
-        assertNull(OverviewFullScreenApp.fetchTargetEnded(runtime, TuiLevel.Kind.ENDED, null));
-        assertNotNull(OverviewFullScreenApp.fetchTargetEnded(runtime, TuiLevel.Kind.ENDED, "pm-mcp-clients"));
-        assertNull(OverviewFullScreenApp.fetchTargetEnded(runtime, TuiLevel.Kind.ENDED, "unknown-project"));
+        assertNull(app.fetchTargetEnded(runtime, TuiLevel.Kind.OVERVIEW, "pm-mcp-clients"));
+        assertNull(app.fetchTargetEnded(runtime, TuiLevel.Kind.ENDED, null));
+        assertNotNull(app.fetchTargetEnded(runtime, TuiLevel.Kind.ENDED, "pm-mcp-clients"));
+        assertNull(app.fetchTargetEnded(runtime, TuiLevel.Kind.ENDED, "unknown-project"));
     }
 
     @Test

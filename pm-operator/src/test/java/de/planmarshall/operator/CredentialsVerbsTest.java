@@ -54,6 +54,7 @@ class CredentialsVerbsTest {
     private final List<String> requests = new ArrayList<>();
     private final List<String> steps = new ArrayList<>();
     private @Nullable String reportedKey;
+    private final String removedKey = Generators.letterStrings(4, 12).next();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -95,7 +96,8 @@ class CredentialsVerbsTest {
             } else if ("/api/v1/credentials/github".equals(request.target()) && "PUT".equals(request.method())) {
                 requests.add("BODY " + request.bodyText());
                 response.json(200, "{\"derived_tokens_dropped\":0}");
-            } else if ("/api/v1/credentials/github".equals(request.target()) && "DELETE".equals(request.method())) {
+            } else if (("/api/v1/credentials/" + removedKey).equals(request.target())
+                                && "DELETE".equals(request.method())) {
                 response.send(204, null, "");
             } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, "{\"revision\":1,\"consents\":[{\"kind\":\"verify_providers\","
@@ -166,24 +168,24 @@ class CredentialsVerbsTest {
     }
 
     private boolean deleteSent() {
-        return requests.contains("DELETE /api/v1/credentials/github");
+        return requests.contains("DELETE /api/v1/credentials/" + removedKey);
     }
 
     @ParameterizedTest(name = "answer ''{0}'' removes nothing")
     @ValueSource(strings = {"n", "q", "?", ""})
-    @DisplayName("remove asks first and n, q, ? and an empty answer remove nothing")
+    @DisplayName("remove asks first and n, q, ? and an empty answer remove nothing: the removal is not done")
     void removeKeepsTheEntryUnlessYes(String answer) throws Exception {
         present();
 
-        int code = run(answer + "\n", "credentials", "remove", "github");
+        int code = run(answer + "\n", "credentials", "remove", removedKey);
 
         assertAll(
-                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
                             () -> assertFalse(deleteSent(), requests.toString()),
                             () -> assertTrue(terminalOutput.toString(StandardCharsets.UTF_8)
-                                                .contains("Remove the token github?"), terminalOutput.toString(StandardCharsets.UTF_8)),
+                                                .contains("Remove the token " + removedKey + "?"), terminalOutput.toString(StandardCharsets.UTF_8)),
                             () -> assertTrue(out.toString().contains("Nothing was removed."), out.toString()),
-                            () -> assertFalse(out.toString().contains("Token github removed"), out.toString()));
+                            () -> assertFalse(out.toString().contains("Token " + removedKey + " removed"), out.toString()));
     }
 
     @Test
@@ -191,7 +193,7 @@ class CredentialsVerbsTest {
     void removeAtEndOfInputRemovesNothing() throws Exception {
         present();
 
-        int code = run("", "credentials", "remove", "github");
+        int code = run("", "credentials", "remove", removedKey);
 
         assertAll(
                             () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
@@ -204,7 +206,7 @@ class CredentialsVerbsTest {
     void removeWithoutInputRemovesNothing() throws Exception {
         present();
 
-        int code = run("y\n", "credentials", "remove", "github", "--no-input");
+        int code = run("y\n", "credentials", "remove", removedKey, "--no-input");
 
         assertAll(
                             () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, code, out.toString() + err),
@@ -218,13 +220,13 @@ class CredentialsVerbsTest {
     void removeSaysRemoved() throws Exception {
         present();
 
-        int code = run("y\n", "credentials", "remove", "github");
+        int code = run("y\n", "credentials", "remove", removedKey);
 
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err),
                             () -> assertTrue(deleteSent(), requests.toString()),
-                            () -> assertTrue(text.contains("Token github removed"), text),
+                            () -> assertTrue(text.contains("Token " + removedKey + " removed"), text),
                             () -> assertFalse(text.contains("stored"), text));
     }
 
@@ -233,7 +235,7 @@ class CredentialsVerbsTest {
     void removeWithYesAsksNothing() throws Exception {
         present();
 
-        int code = run("", "credentials", "remove", "github", "--yes");
+        int code = run("", "credentials", "remove", removedKey, "--yes");
 
         assertAll(
                             () -> assertEquals(0, code, out.toString() + err),
