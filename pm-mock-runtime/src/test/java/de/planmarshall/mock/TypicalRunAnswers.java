@@ -9,25 +9,23 @@
  */
 package de.planmarshall.mock;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 
-import lombok.With;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
-import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 
@@ -38,51 +36,79 @@ import de.planmarshall.api.json.JsonTree;
 class TypicalRunAnswers {
 
     static final String PLAN = "offline-queue";
-    static final String PLANS_PATH = "/api/v1/plans/";
     static final List<String> STATES = List.of("execute.early", "execute.build-running",
             "decision.while-build-runs", "finalize.concurrent-wait", "plan.paused", "plan.paused-with-question",
             "loop-back.third", "machine.slept", "plan.held", "merge.mutex", "ended.merged", "ended.handed-back",
             "time.unmeasured", "time.unmeasured-running");
     static final Set<String> ENDED = Set.of("ended.merged", "ended.handed-back", "time.unmeasured");
 
-    private static final String PROJECT_PATH = "/api/v1/projects/ferry-booking";
-    private static final String EPIC_PATH = "/api/v1/epics/offline-bookings";
+    static final String STATUS = "/api/v1/status";
+    static final String NEEDS_OPERATOR = "/api/v1/machine/needs-operator";
+    static final String PROJECT = "/api/v1/projects/ferry-booking";
+    static final String ENDED_WORK = PROJECT + "/ended";
+    static final String EPIC = "/api/v1/epics/offline-bookings";
+    static final String EPIC_PROCESS = EPIC + "/process";
+    static final String TIMELINE = plan(PLAN) + "/timeline";
+
+    static final String PLANS = "plans";
+    static final String PLAN_ID = "plan_id";
+    static final String NODE_ID = "node_id";
+    static final String TIME = "time";
 
     /**
      * The answers of one state.
      *
-     * @param plans         the resource of every plan the project or its epic names, by its id; none for a deleted plan
-     * @param process       the process of the large plan
-     * @param timeline      the newest page of its timeline
-     * @param needsOperator the list of what waits for the operator
-     * @param project       the project with its running work
-     * @param ended         the project's ended work
-     * @param epicProcess   the process of the epic
-     * @param epic          the epic
-     * @param completions   the completion report of every ended plan that has one, by its id
-     * @param activity      what the running task of the large plan has done so far; empty when no task runs
+     * @param byPath     each answer by the path it was asked at
+     * @param unanswered the paths that were asked and gave no answer
      */
-    @With
-    record Answers(Map<String, Map<String, Object>> plans, Map<String, Object> process, Map<String, Object> timeline,
-    Map<String, Object> needsOperator, Map<String, Object> project, Map<String, Object> ended,
-    Map<String, Object> epicProcess, Map<String, Object> epic, Map<String, Map<String, Object>> completions,
-    List<Map<String, Object>> activity) {
+    record Answers(Map<String, Map<String, Object>> byPath, List<String> unanswered) {
 
-        /** The resource of the large plan. */
-        Map<String, Object> plan() {
-            return Objects.requireNonNull(plans.get(PLAN), PLAN);
+        Map<String, Object> get(String path) {
+            return Objects.requireNonNull(byPath.get(path), path);
         }
 
-        /** The time of the large plan. */
-        Map<String, Object> time() {
-            return child(plan(), "time");
+        /** The answer at a path, or an empty one where the mock gave none. */
+        Map<String, Object> find(String path) {
+            return byPath.getOrDefault(path, Map.of());
         }
 
-        /** The row of running work of the large plan. */
-        Map<String, Object> row() {
-            return children(project, "plans").stream().filter(plan -> PLAN.equals(text(plan, "plan_id"))).findFirst()
-                    .orElseThrow();
+        /** The same answers with a fault planted into one of them. */
+        Answers with(String path, Consumer<Map<String, Object>> fault) {
+            var answer = copy(get(path));
+            fault.accept(answer);
+            var changed = new LinkedHashMap<>(byPath);
+            changed.put(path, answer);
+            return new Answers(changed, unanswered);
         }
+
+        /** The plans that have a time, those that ended among them; a deleted plan has none. */
+        List<String> plans() {
+            return planIds(byPath.get(PROJECT), byPath.get(ENDED_WORK), byPath.get(EPIC)).stream()
+                    .filter(id -> find(plan(id)).containsKey(TIME)).toList();
+        }
+
+        /** The time of a plan. */
+        Map<String, Object> time(String planId) {
+            return child(get(plan(planId)), TIME);
+        }
+
+        /** The rows of running work, by the plan they stand for. */
+        Map<String, Map<String, Object>> rows() {
+            return children(get(PROJECT), PLANS).stream()
+                    .collect(Collectors.toMap(row -> text(row, PLAN_ID), row -> row));
+        }
+    }
+
+    static String plan(String planId) {
+        return "/api/v1/plans/" + planId;
+    }
+
+    static String process(String planId) {
+        return plan(planId) + "/process";
+    }
+
+    static String report(String planId) {
+        return plan(planId) + "/completion";
     }
 
     /**
@@ -101,51 +127,55 @@ class TypicalRunAnswers {
     }
 
     private static Answers read(MockRuntime runtime) throws Exception {
-        var project = get(runtime, PROJECT_PATH);
-        var ended = get(runtime, PROJECT_PATH + "/ended");
-        var epic = get(runtime, EPIC_PATH);
-        var ids = Stream.of(children(project, "plans").stream().map(plan -> text(plan, "plan_id")),
-                children(ended, "items").stream().map(item -> text(item, "id")),
-                children(epic, "workstreams").stream().flatMap(stream -> children(stream, "rows").stream())
-                        .map(row -> text(row, "plan_id"))).flatMap(names -> names).collect(Collectors.toSet());
-        var process = get(runtime, PLANS_PATH + PLAN + "/process");
-        var activity = new ArrayList<Map<String, Object>>();
-        for (var node : nodes(process)) {
+        var answers = new Answers(new LinkedHashMap<>(), new ArrayList<>());
+        for (var path : List.of(STATUS, NEEDS_OPERATOR, PROJECT, ENDED_WORK, EPIC, EPIC_PROCESS, TIMELINE)) {
+            ask(runtime, path, answers);
+        }
+        for (var id : planIds(answers.get(PROJECT), answers.get(ENDED_WORK), answers.get(EPIC))) {
+            ask(runtime, plan(id), answers);
+            ask(runtime, process(id), answers);
+            if (!answers.rows().containsKey(id)) {
+                ask(runtime, report(id), answers);
+            }
+        }
+        for (var item : children(answers.get(NEEDS_OPERATOR), "items")) {
+            if ("decision".equals(text(item, "kind"))) {
+                ask(runtime, text(item, "link"), answers);
+            }
+        }
+        for (var node : nodes(answers.get(process(PLAN)))) {
             for (var task : children(node, "leaf_tasks")) {
                 if (task.containsKey("activity_link")) {
-                    activity.addAll(children(get(runtime, text(task, "activity_link")), "entries"));
+                    ask(runtime, text(task, "activity_link"), answers);
                 }
             }
         }
-        return new Answers(whereServed(runtime, ids, ""), process, get(runtime, PLANS_PATH + PLAN + "/timeline"),
-                get(runtime, "/api/v1/machine/needs-operator"), project, ended, get(runtime, EPIC_PATH + "/process"), epic,
-                whereServed(runtime, ids, "/completion"), activity);
+        return answers;
     }
 
-    private static Map<String, Map<String, Object>> whereServed(MockRuntime runtime, Set<String> ids, String resource)
-            throws Exception {
-        var found = new LinkedHashMap<String, Map<String, Object>>();
-        for (var id : ids) {
-            var response = send(runtime, PLANS_PATH + id + resource);
-            if (response.status() == 200) {
-                found.put(id, object(JsonTree.parse(response.bodyText())));
-            }
-        }
-        return found;
-    }
-
-    private static Map<String, Object> get(MockRuntime runtime, String path) throws Exception {
-        var response = send(runtime, path);
-        assertEquals(200, response.status(), path + " in " + runtime.currentStateName() + ": " + response.bodyText());
-        return object(JsonTree.parse(response.bodyText()));
-    }
-
-    private static HttpResponse send(MockRuntime runtime, String path) throws Exception {
-        return new UnixSocketHttpClient(runtime.socketPath())
+    private static void ask(MockRuntime runtime, String path, Answers answers) throws Exception {
+        var response = new UnixSocketHttpClient(runtime.socketPath())
                 .send(HttpRequest.get(path).withHeader("Authorization", "Bearer " + runtime.token()));
+        if (response.status() == 200) {
+            answers.byPath().put(path, object(JsonTree.parse(response.bodyText())));
+        } else {
+            answers.unanswered().add(path);
+        }
     }
 
-    static Map<String, Object> copy(Map<String, Object> tree) {
+    /** The plans a client can reach from the project, its ended work and its epic; a staged one has no address yet. */
+    private static Set<String> planIds(@Nullable Map<String, Object> project, @Nullable Map<String, Object> ended,
+            @Nullable Map<String, Object> epic) {
+        var running = children(object(project), PLANS).stream().map(row -> text(row, PLAN_ID));
+        var over = children(object(ended), "items").stream().map(item -> text(item, "id"));
+        var ofTheEpic = children(object(epic), "workstreams").stream()
+                .flatMap(stream -> children(stream, "rows").stream())
+                .filter(row -> !"staged".equals(text(row, "status"))).map(row -> text(row, PLAN_ID));
+        return Stream.of(running, over, ofTheEpic).flatMap(ids -> ids)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private static Map<String, Object> copy(Map<String, Object> tree) {
         try {
             return object(JsonTree.parse(JsonTree.write(tree)));
         } catch (IOException e) {
@@ -188,6 +218,17 @@ class TypicalRunAnswers {
             found.add(node);
             collect(children(node, "sub_nodes"), found);
         }
+    }
+
+    /** The node with an id, wherever it stands in a process. */
+    static Map<String, Object> node(Map<String, Object> process, String nodeId) {
+        return nodes(process).stream().filter(node -> nodeId.equals(text(node, NODE_ID))).findFirst().orElseThrow();
+    }
+
+    /** The tasks of the plan and of its repairs, without the queue tasks the engine gives a model on its own. */
+    static List<Map<String, Object>> tasksOfThePlan(Map<String, Object> process) {
+        return nodes(process).stream().flatMap(node -> children(node, "leaf_tasks").stream())
+                .filter(task -> text(task, "task_id").startsWith("TASK-")).toList();
     }
 
     /** The waits open now, the first of the counting order first. */

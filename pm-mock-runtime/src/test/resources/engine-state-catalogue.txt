@@ -1,561 +1,343 @@
-# The state names of the engine's state catalogue: the [[state-...]] anchors of doc/specification/state-catalogue/
-# in plan-marshall/pm-mcp-core at 1fb49bb58, sorted. A state shared by the remediation units is listed as
-# remediation.<state> and stands in a run as remediation-<class>.<state>.
-adjudicate.check
-adjudicate.decide
-adjudicate.decided
-adjudicate.escalated
-adjudicate.vote
-ask-every-phase.confirm
-ask-every-phase.done
-ask-key-points.done
-ask-key-points.pass
-ask-questions-only.done
-ask-questions-only.pass
-auto.change
-auto.consent
-auto.declined
-auto.finished
-auto.result
-auto.run
-auto.started
-catalogue.advise
-catalogue.consent
-catalogue.done
-catalogue.models
-catalogue.record
-catalogue.select
-completed
-decision.announce
-decision.answer
-decision.chat
-decision.clarify
-decision.closed
-decision.confirm
-decision.interpret
-decision.open
-decision.read-back
-decision.record
-decision.withdraw
-decision.withdrawn
-decomposition.chat
-decomposition.check
-decomposition.commit
-decomposition.done
-decomposition.draft
-decomposition.held
-decomposition.instruct
-decomposition.read-back
-decomposition.review
-decomposition.rewrite
-defaults.done
-defaults.load
-defaults.record
-defaults.review
-defaults.validate
-ecosystems.choose
-ecosystems.consent
-ecosystems.done
-ecosystems.record
-ecosystems.scan
-entity-multi.active
-entity-multi.asked
-entity-multi.awaiting_answer
-entity-multi.completed
-entity-multi.infeasible
-entity.active
-entity.asked
-entity.awaiting_answer
-entity.completed
-entity.infeasible
-envelope.completed
-envelope.task.active
-envelope.task.awaiting_answer
-epic.aborted
-epic.active
-epic.analyze-landing
-epic.archive
-epic.archive-check
-epic.archived
-epic.commit-ledger
-epic.decompose
-epic.ingest
-epic.landing
-epic.next-work
-epic.recheck-watches
-epic.recut
-epic.review
-epic.review-completion
-execute.allocate-remediation
-execute.chain-tail-commit
-execute.deliverable-build
-execute.envelope-ready
-execute.exit-barrier
-execute.land
-execute.localise-sweep
-execute.remediate-build
-execute.remediation-commit
-execute.replan
-execute.replan-check
-execute.route-build-cause
-execute.route-commit-cause
-execute.task-question
-execute.verify-sweep
-execute.worktree-init
-finalize.adopt-blocked
-finalize.adopt-pr
-finalize.adr-author
-finalize.adr-propose
-finalize.allocate-remediation
-finalize.architecture-judgment
-finalize.architecture-refresh
-finalize.archive-plan
-finalize.archive-unobserved
-finalize.concurrent-wait
-finalize.create-pr
-finalize.emit-landing
-finalize.emit-landing-failed
-finalize.hand-back
-finalize.handed-back
-finalize.land-files
-finalize.land-main
-finalize.land-message
-finalize.lessons-author
-finalize.lessons-capture
-finalize.loop-back-outline
-finalize.merge-barrier
-finalize.merge-dispatch
-finalize.merge-evidence-wait
-finalize.merge-gate
-finalize.merge-lease
-finalize.merge-lease-interrupted
-finalize.merge-queue-exit
-finalize.merge-queue-wait
-finalize.merge-refused
-finalize.merge-sync
-finalize.merged
-finalize.next-step
-finalize.no-change
-finalize.open-pr
-finalize.plan-retrospective
-finalize.pre-push-quality-gate
-finalize.print-phase-breakdown
-finalize.push-barrier
-finalize.record-metrics
-finalize.reenter-execute
-finalize.remediate-analysis
-finalize.remediate-barrier
-finalize.remediate-barrier-ci
-finalize.remediate-build
-finalize.remediate-ci
-finalize.remediate-merge-conflict
-finalize.remediate-review
-finalize.remediate-security-audit
-finalize.remediate-self-review
-finalize.remediate-sync-conflict
-finalize.replan
-finalize.restart-watch
-finalize.returned
-finalize.review-full-trigger
-finalize.review-retrigger
-finalize.review-window-wait
-finalize.sanity-recheck
-finalize.security-audit
-finalize.self-review
-finalize.self-review-code
-finalize.settle-commit
-finalize.simplify
-finalize.simplify-apply
-finalize.step-failed
-finalize.sync-baseline
-git-land.await-merge
-git-land.commit
-git-land.failed
-git-land.given-up
-git-land.landed
-git-land.left
-git-land.prepare
-git.artifact-escalate
-git.artifact-review
-git.check-branch-parity
-git.commit-fix
-git.compose-message
-git.continue-rebase
-git.detect-artifacts
-git.done
-git.evaluate-push-policy
-git.execute-push
-git.freshness-blocked
-git.freshness-build-running
-git.inspect-worktree
-git.push-retry-wait
-git.push-with-lease
-git.resolve-conflicts
-git.resolve-message
-git.stage-and-commit
-git.stepped-out
-git.sync-required
-git.template-message
-git.verify-freshness
-handed_back
-harness.add
-harness.add-confirm
-harness.add-consent
-harness.apply-bundle
-harness.blocked
-harness.bundle
-harness.choose
-harness.confirm
-harness.consent
-harness.done
-harness.enrol
-harness.fetch-icons
-harness.icons-consent
-harness.install-profile
-harness.none
-harness.probe
-harness.probe-consent
-harness.scan
-harness.verify-profile
-init.classify
-init.options
-init.ready
-kit-intake.confirm
-kit-intake.fetch
-kit-intake.label
-kit-intake.record
-kit-intake.recorded
-kit-intake.refused
-kit-intake.rejected
-kit-intake.screen
-kit-intake.suspicious
-kit-intake.validate
-land.exit-barrier
-land.handed-back
-land.passed
-land.remediate-build
-land.remediation-commit
-land.verify-sweep
-land.worktree-init
-language.choose
-language.detect
-language.done
-language.record
-method-test-first.done
-method-test-first.order
-method-tests-after.done
-method-tests-after.order
-onboard.assign-roles
-onboard.auto
-onboard.auto-result
-onboard.completed
-onboard.credential-store
-onboard.ecosystems
-onboard.entry
-onboard.harnesses
-onboard.language
-onboard.mode
-onboard.models
-onboard.next
-onboard.plan-defaults
-onboard.providers
-outline.awaiting_answers
-outline.deep
-outline.gate
-outline.light
-outline.light-gate
-outline.qgate
-outline.remediate-qgate
-outline.review
-outline.route-review
-phase.awaiting_answers
-phase.remediate-build
-phase.remediate-qgate
-phases.ask
-phases.ask-light
-phases.call
-phases.execute
-phases.execute-land
-phases.execute-light
-phases.execute-reentry
-phases.execute-reentry-light
-phases.finalize
-phases.finalize-adopt
-phases.finalize-hand-back
-phases.finalize-light
-phases.finalize-post-run
-phases.init
-phases.outline
-phases.outline-light
-phases.outline-rework
-phases.outline-rework-light
-phases.plan
-phases.plan-light
-phases.refine
-phases.route
-phases.route-light
-phases.sanity-check
-phases.sanity-check-light
-plan.aborted
-plan.derive-tasks
-plan.describe-tasks
-plan.order-tasks
-plan.qgate
-plan.remediate-qgate
-plan.return
-plan.revise-tasks
-project.abandoned
-project.checkout
-project.completed
-project.consent
-project.detect
-project.enrol
-project.enrolment
-project.identity
-project.kit
-project.kit-intake
-project.models
-project.operator
-project.probe
-project.roles
-project.run-consent
-project.setup
-providers.consent
-providers.credentials
-providers.done
-providers.failed
-providers.record
-providers.scan
-providers.select
-providers.verify
-providers.verify-consent
-recipe.choose
-recipe.chosen
-recipe.create
-recipe.created
-recipe.parameters
-recipe.refused
-recipe.request-scoped
-refine.analyze
-refine.apply-narrowing
-refine.awaiting_answers
-refine.builder-check
-refine.hypothesis-refuted
-refine.qgate
-refine.ready
-refine.remediate-qgate
-remediation-analysis.await-analysis
-remediation-analysis.choose
-remediation-analysis.decide
-remediation-analysis.gather
-remediation-analysis.rerun
-remediation-build.await-build
-remediation-build.choose
-remediation-build.decide
-remediation-build.gather
-remediation-build.rerun
-remediation-ci.await-ci
-remediation-ci.choose
-remediation-ci.decide
-remediation-ci.gather
-remediation-ci.rerun
-remediation-merge.choose
-remediation-merge.continue
-remediation-merge.decide
-remediation-merge.gather
-remediation-merge.rerun
-remediation-qgate.choose
-remediation-qgate.conservative
-remediation-qgate.decide
-remediation-qgate.gather
-remediation-review.await-review
-remediation-review.choose
-remediation-review.decide
-remediation-review.gather
-remediation-review.rerun
-remediation-review.triage
-remediation.apply-fix
-remediation.budget-check
-remediation.commit-fix
-remediation.conservative
-remediation.exhausted
-remediation.fix-requested
-remediation.resolved
-remediation.screen
-remediation.waived
-remediation.waiver-wait
-replan.apply
-replan.await-prerequisite
-replan.conservative
-replan.done
-replan.gather
-replan.hand-back
-replan.integrate-base
-replan.reauthor
-replan.reentered
-replan.resolve-conflict
-replan.review
-returned
-review.chat
-review.commit
-review.confirm-plan
-review.done
-review.draft-plan
-review.drop
-review.instruct
-review.instruct-plan
-review.item
-review.keep
-review.open
-review.read-back
-review.read-back-plan
-review.redraft-plan
-review.rewrite
-roles.consent
-roles.default
-roles.done
-roles.load
-roles.propose
-roles.review
-roles.speech
-roles.speech-check
-roles.speech-consent
-roles.speech-write
-roles.validate
-roles.write
-sanity.apply
-sanity.check
-sanity.commit
-sanity.fix
-sanity.passed
-sanity.passed-committed
-sanity.question
-sanity.retry-wait
-sanity.run
-sanity.stepped-out
-settings.choose
-settings.cleanup-durations
-settings.credential
-settings.diagrams-format
-settings.documents-mode
-settings.kit-intake
-settings.record
-settings.remove-consent
-settings.store-credential
-settings.verify-providers
-settings.withdraw
-setup.check-operator-files
-setup.checkout-skill-intake
-setup.checkout-skills
-setup.commit-changes
-setup.completed
-setup.configure-finalize
-setup.detect-domains
-setup.discover-modules
-setup.enrich-architecture
-setup.enrich-consent
-setup.entry
-setup.land-changes
-setup.merge-queue
-setup.needs-repair
-setup.offer-new-steps
-setup.operator-values
-setup.prepare-workspace
-setup.probe-build-map
-setup.probe-checkout-skills
-setup.probe-enrichment
-setup.probe-integration-variants
-setup.probe-merge-queue
-setup.probe-new-steps
-setup.probe-qualification
-setup.project-settings
-setup.qualify-consent
-setup.qualify-roles
-setup.reconcile-config
-setup.reseed-build-map
-setup.route-setup-run
-setup.seed-build-map
-setup.select-providers
-setup.verify-credentials
-source-documents.check
-source-documents.mode
-source-documents.pick
-source-documents.store
-source-epic-row.read
-source-epic-row.refused
-source-issue.fetch
-source-issue.grant
-source-issue.name
-source-issue.resolve
-source-issue.store
-source-lesson.choose
-source-lesson.premise
-source-lesson.resolve
-source-lesson.store
-source-local-changes.confirm
-source-local-changes.preview
-source-local-changes.store
-source-pr.name
-source-pr.observe
-source-pr.store
-source.done
-source.failed
-source.flagged
-source.screen
-source.unscreened
-start-epic.abandoned
-start-epic.adopt
-start-epic.adopt-failed
-start-epic.chat
-start-epic.committed
-start-epic.create
-start-epic.kit
-start-epic.kit-intake
-start-epic.open
-start-epic.ready
-start-epic.refused
-start-epic.source-documents
-start-epic.source-issue
-start-epic.sources
-start-epic.store-description
-start.abandoned
-start.chat
-start.choose
-start.committed
-start.create
-start.launch
-start.open
-start.ready
-start.recipe
-start.recipe-create
-start.refused
-start.source
-start.source-documents
-start.source-epic-row
-start.source-issue
-start.source-lesson
-start.source-local-changes
-start.source-pr
-start.sources
-start.store-description
-state.asked
-store.check
-store.choose
-store.confirm-move
-store.consent
-store.detect
-store.done
-store.move
-store.record
-store.unavailable
-task.asked
-task.awaiting_answer
-task.consulting
-task.executing
-task.infeasible
-task.lost
-task.offered
-task.queued
-task.submitted
-task.suspended
-task.waiting
+# The states of a plan in the engine: every unit with its states, what each of them is, and what follows it.
+#
+# Made from the tables of the state catalogue of the engine (doc/specification/state-catalogue/ in
+# plan-marshall/pm-mcp-core at b46776e3c): names, kinds, roles and transitions, none of its text. The scenario
+# `typical-run` is told with this list (scripts/typical-run/simulation.py) and its test checks the answers against it.
+#
+#   unit <unit> | <the states it is entered at>
+#   <state> | <kind>[ <the unit it calls, or the roles that work in it>] | <outcome>><next state>[,<next state>] ; ...
+#
+# Kinds: `auto`, `job`, `composite_job`, `model` (a job of a model), `call`, `operator_wait`, `terminal` (with its class:
+# only a `failure` is a failed state). An outcome the catalogue has no word for is `-`; `=x` leaves the unit with `x`,
+# which is the outcome of the state that called it, and of the plan for the unit `plan`.
+# What the catalogue says once for every remediation unit stands here for each of them. A state that asks calls
+# `decision`; the unit `adjudicate.decisions` runs in it first, and its end enters `decision.open`.
+
+unit plan | phases.init
+phases.init | call phase-1-init | deep>phases.ask ; light>phases.ask-light ; land>phases.ask ; adopt>phases.ask ; returned>plan.return
+phases.refine | call phase-2-refine | ready>phases.ask ; returned>plan.return
+phases.outline | call phase-3-outline | passed>phases.ask ; rework>phases.outline-rework ; returned>plan.return
+phases.outline-rework | call phase-3-outline | passed>phases.ask ; rework>phases.outline-rework ; returned>plan.return
+phases.plan | call phase-4-plan | ready>phases.ask ; loop_back_outline>phases.outline-rework ; returned>plan.return
+phases.execute | call phase-5-execute | exit>phases.ask ; loop_back_outline>phases.outline-rework ; hand_back>phases.finalize-hand-back
+phases.execute-land | call phase-5-execute | exit>phases.ask ; hand_back>phases.finalize-hand-back
+phases.execute-reentry | call phase-5-execute | exit>phases.ask ; loop_back_outline>phases.outline-rework ; hand_back>phases.finalize-hand-back
+phases.sanity-check | call phase-sanity-check | passed>phases.ask ; hand_back>phases.finalize-hand-back
+phases.finalize | call phase-6-finalize | merged>completed ; no_change>completed ; handed_back>handed_back ; returned>returned ; reenter_execute>phases.execute-reentry ; loop_back_outline>phases.outline-rework
+phases.finalize-adopt | call phase-6-finalize | merged>completed ; no_change>completed ; handed_back>handed_back ; returned>returned ; reenter_execute>phases.execute-reentry ; loop_back_outline>phases.outline-rework
+phases.finalize-hand-back | call phase-6-finalize | merged>completed ; no_change>completed ; handed_back>handed_back ; returned>returned
+phases.finalize-post-run | call phase-6-finalize | merged>completed ; no_change>completed ; handed_back>handed_back ; returned>returned
+phases.outline-light | call phase-3-outline | passed>phases.ask-light ; rework>phases.outline-rework-light ; returned>plan.return ; escalate_to_deep>phases.ask
+phases.outline-rework-light | call phase-3-outline | passed>phases.ask-light ; rework>phases.outline-rework-light ; returned>plan.return ; escalate_to_deep>phases.ask
+phases.plan-light | call phase-4-plan | ready>phases.ask-light ; loop_back_outline>phases.outline-rework-light ; returned>plan.return
+phases.execute-light | call phase-5-execute | exit>phases.ask-light ; loop_back_outline>phases.outline-rework-light ; hand_back>phases.finalize-hand-back
+phases.execute-reentry-light | call phase-5-execute | exit>phases.ask-light ; loop_back_outline>phases.outline-rework-light ; hand_back>phases.finalize-hand-back
+phases.sanity-check-light | call phase-sanity-check | passed>phases.ask-light ; hand_back>phases.finalize-hand-back
+phases.finalize-light | call phase-6-finalize | merged>completed ; no_change>completed ; handed_back>handed_back ; returned>returned ; reenter_execute>phases.execute-reentry-light ; loop_back_outline>phases.outline-rework-light
+phases.ask | call ask.questions-only | continue>phases.route
+phases.ask-light | call ask.questions-only | continue>phases.route-light
+phases.route | auto | ->phases.refine,phases.outline,phases.plan,phases.execute,phases.execute-land,phases.sanity-check,phases.finalize,phases.finalize-adopt
+phases.route-light | auto | ->phases.outline-light,phases.plan-light,phases.execute-light,phases.sanity-check-light,phases.finalize-light
+plan.return | auto | returned>phases.finalize-post-run ; committed_work>phases.finalize-hand-back
+completed | terminal success | merged>=merged
+handed_back | terminal failure | handed_back>=handed_back
+returned | terminal failure | returned>=returned
+plan.aborted | terminal failure | aborted>=aborted
+
+unit phase-1-init | init.classify
+init.classify | auto | options_open>init.options ; ->init.ready
+init.options | operator_wait | set>init.classify
+init.ready | auto | deep>=deep ; light>=light ; land>=land ; adopt>=adopt
+
+unit phase-2-refine | refine.analyze
+refine.analyze | model refine | builder_check>refine.builder-check ; qgate>refine.qgate ; ready>refine.ready ; ask>refine.awaiting_answers ; refuted_again>refine.hypothesis-refuted ; infeasible>=returned ; lost>=returned
+refine.awaiting_answers | call decision | answered>refine.analyze ; withdrawn>refine.analyze
+refine.builder-check | model qgate | ask>refine.awaiting_answers ; continue>refine.qgate,refine.ready ; infeasible>refine.qgate,refine.ready ; lost>refine.qgate,refine.ready
+refine.hypothesis-refuted | model refine | continue_narrowed>refine.apply-narrowing ; return>=returned ; infeasible>=returned ; lost>=returned
+refine.apply-narrowing | auto | recorded>refine.ready
+refine.qgate | model qgate | clean>refine.ready ; blocking>refine.remediate-qgate ; infeasible>=returned ; lost>=returned
+refine.remediate-qgate | call remediation.qgate-findings | resolved>refine.ready ; waived>refine.ready ; fix_requested>refine.analyze ; exhausted>=returned ; stepped_out>=returned
+refine.ready | auto | ->=ready
+
+unit phase-3-outline | outline.deep outline.light
+outline.deep | model outline | accepted>outline.qgate ; bypass>outline.gate ; ask>outline.awaiting_answers ; infeasible>=returned ; lost>=returned
+outline.light | model outline | accepted>outline.light-gate ; escalate_to_deep>=escalate_to_deep ; infeasible>=returned ; lost>=returned
+outline.light-gate | auto | neighbours_indeterminate>=escalate_to_deep ; pass>outline.gate
+outline.awaiting_answers | call decision | answered>outline.deep ; withdrawn>outline.deep
+outline.qgate | model qgate | clean>outline.gate ; blocking>outline.remediate-qgate ; infeasible>=returned ; lost>=returned
+outline.remediate-qgate | call remediation.qgate-findings | resolved>outline.gate ; waived>outline.gate ; fix_requested>=rework ; exhausted>=returned ; stepped_out>=returned
+outline.gate | auto | pass>=passed ; review>outline.review ; findings_pending>outline.remediate-qgate
+outline.review | call decision | answered>outline.route-review ; withdrawn>outline.review
+outline.route-review | auto | approve>=passed ; revise>=rework ; budget_spent>=returned
+
+unit phase-4-plan | plan.derive-tasks
+plan.derive-tasks | auto | derived>plan.order-tasks ; derivation_failed>=loop_back_outline
+plan.order-tasks | call method.test-first | done>plan.describe-tasks
+plan.describe-tasks | model plan | described>plan.qgate ; infeasible>=returned ; lost>=returned
+plan.qgate | model qgate | clean>=ready ; blocking>plan.remediate-qgate ; infeasible>=returned ; lost>=returned
+plan.remediate-qgate | call remediation.qgate-findings | resolved>=ready ; waived>=ready ; fix_requested>plan.revise-tasks ; exhausted>=returned ; stepped_out>=returned
+plan.revise-tasks | model plan | revalidate>plan.qgate ; loop_back_outline>=loop_back_outline ; infeasible>=returned ; lost>=returned
+
+unit phase-5-execute | execute.worktree-init execute.land
+execute.worktree-init | auto | ->execute.envelope-ready
+execute.envelope-ready | model implement | question_pending>execute.task-question ; infeasible_pending>execute.replan ; chain_tail>execute.chain-tail-commit ; remediation_chain_tail>execute.remediation-commit ; continue>execute.envelope-ready ; all_complete>execute.verify-sweep ; lost>=hand_back
+execute.task-question | call decision | answered>execute.envelope-ready ; withdrawn>execute.envelope-ready
+execute.chain-tail-commit | call git.commit_and_push | done>execute.deliverable-build ; stepped_out>=hand_back
+execute.deliverable-build | job | succeeded>execute.replan-check ; failed>execute.remediate-build ; failed_unparsed>execute.remediate-build ; refused>execute.remediate-build ; cancelled>execute.remediate-build ; timed_out>execute.remediate-build ; killed>execute.remediate-build ; indeterminate>execute.remediate-build
+execute.replan-check | auto | none>execute.envelope-ready
+execute.remediate-build | call remediation.build-failure | resolved>execute.route-build-cause ; fix_requested>execute.allocate-remediation ; exhausted>execute.replan ; stepped_out>=hand_back
+execute.route-build-cause | auto | deliverable>execute.envelope-ready ; sweep>execute.verify-sweep
+execute.allocate-remediation | auto | allocated>execute.envelope-ready
+execute.remediation-commit | call git.commit_and_push | done>execute.route-commit-cause ; stepped_out>=hand_back
+execute.route-commit-cause | auto | deliverable>execute.deliverable-build ; sweep>execute.verify-sweep
+execute.replan | call replan | done>execute.envelope-ready,execute.verify-sweep ; reentered>execute.envelope-ready ; reauthor>=loop_back_outline ; hand_back>=hand_back ; stepped_out>=hand_back
+execute.verify-sweep | composite_job | all_green>execute.exit-barrier ; red_interaction>execute.localise-sweep ; red>execute.remediate-build ; cancelled>execute.remediate-build
+execute.localise-sweep | job | ->execute.remediate-build
+execute.exit-barrier | auto | pass>=exit ; dirty>execute.remediation-commit ; stale>execute.verify-sweep ; runnable_open>execute.envelope-ready ; none_runnable>execute.replan
+execute.land | call land | passed>=exit ; hand_back>=hand_back ; stepped_out>=hand_back
+
+unit phase-sanity-check | sanity.check
+sanity.check | call sanity-check | passed>=passed ; passed_committed>=passed ; stepped_out>=hand_back
+
+unit phase-6-finalize | finalize.settle-commit finalize.adopt-pr finalize.hand-back finalize.next-step
+finalize.adopt-pr | auto | adopted>finalize.settle-commit ; head_not_writable>finalize.adopt-blocked ; checkout_failed>finalize.adopt-blocked
+finalize.adopt-blocked | composite_job | retry>finalize.adopt-pr ; retry_spent>finalize.hand-back ; cancelled>finalize.adopt-pr
+finalize.settle-commit | call git.commit_and_push | done>finalize.concurrent-wait,finalize.next-step ; stepped_out>finalize.hand-back
+finalize.next-step | auto | ->finalize.sync-baseline,finalize.simplify,finalize.security-audit,finalize.self-review,finalize.architecture-refresh,finalize.pre-push-quality-gate,finalize.push-barrier,finalize.create-pr,finalize.concurrent-wait,finalize.adr-propose,finalize.merge-gate,finalize.sanity-recheck,finalize.lessons-capture,finalize.plan-retrospective,finalize.record-metrics,finalize.print-phase-breakdown,finalize.emit-landing,finalize.archive-plan ; reentered>finalize.reenter-execute
+finalize.sync-baseline | composite_job | replan>finalize.replan ; up_to_date>finalize.next-step ; rebased>finalize.next-step ; conflict>finalize.remediate-sync-conflict ; fetch_failed>finalize.step-failed ; cancelled>finalize.step-failed
+finalize.remediate-sync-conflict | call remediation.merge-conflict | resolved>finalize.settle-commit ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.simplify | model review-simplify | proposals>finalize.simplify-apply ; no_proposals>finalize.next-step ; infeasible>finalize.next-step ; lost>finalize.next-step
+finalize.simplify-apply | model implement | applied>finalize.settle-commit ; none_applied>finalize.next-step ; infeasible>finalize.next-step ; lost>finalize.next-step
+finalize.security-audit | model review-security | clean>finalize.next-step ; findings>finalize.remediate-security-audit ; infeasible>finalize.hand-back ; lost>finalize.hand-back
+finalize.remediate-security-audit | call remediation.review-findings | resolved>finalize.next-step ; waived>finalize.next-step ; fix_requested>finalize.allocate-remediation ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.self-review | model review-requirement | reviewed>finalize.self-review-code ; infeasible>finalize.self-review-code ; lost>finalize.self-review-code
+finalize.self-review-code | model review-code | clean_full>finalize.next-step,finalize.merge-gate ; clean_delta>finalize.self-review,finalize.merge-gate ; not_covered>finalize.next-step ; not_run>finalize.next-step,finalize.merge-gate ; findings>finalize.remediate-self-review,finalize.merge-gate ; terminus_submitted>finalize.merge-gate
+finalize.remediate-self-review | call remediation.review-findings | resolved>finalize.next-step ; waived>finalize.next-step ; fix_requested>finalize.allocate-remediation ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.architecture-refresh | composite_job | unchanged>finalize.next-step ; changed>finalize.architecture-judgment ; failed>finalize.step-failed ; cancelled>finalize.step-failed
+finalize.architecture-judgment | model architecture | submitted>finalize.settle-commit ; infeasible>finalize.settle-commit ; lost>finalize.settle-commit
+finalize.pre-push-quality-gate | composite_job | passed>finalize.settle-commit ; baseline_red>finalize.settle-commit ; red>finalize.remediate-build ; no_verdict>finalize.remediate-build ; cancelled>finalize.remediate-build
+finalize.remediate-build | call remediation.build-failure | resolved>finalize.settle-commit ; fix_requested>finalize.allocate-remediation ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.push-barrier | call git.commit_and_push | done>finalize.merge-gate,finalize.next-step ; stepped_out>finalize.hand-back
+finalize.create-pr | model pr-author | submitted>finalize.open-pr ; infeasible>finalize.hand-back ; lost>finalize.hand-back
+finalize.open-pr | composite_job | opened>finalize.next-step ; pr_exists>finalize.next-step ; merged>finalize.merge-gate ; retry_spent>finalize.hand-back ; cancelled>finalize.step-failed
+finalize.concurrent-wait | composite_job | all_green>finalize.merge-gate ; ci_failed>finalize.remediate-ci ; analysis_failed>finalize.remediate-analysis ; findings_open>finalize.remediate-review ; bot_refused_structural>finalize.remediate-review ; review_evidence_missing>finalize.remediate-review ; bot_refused_awaitable>finalize.review-window-wait ; bot_no_unreviewed_commit>finalize.review-full-trigger ; watch_interrupted>finalize.restart-watch ; cancelled>finalize.restart-watch
+finalize.restart-watch | auto | concurrent_restarted>finalize.concurrent-wait ; evidence_restarted>finalize.merge-evidence-wait ; exhausted>finalize.hand-back
+finalize.remediate-ci | call remediation.ci-failure | resolved>finalize.next-step ; waived>finalize.next-step ; fix_requested>finalize.allocate-remediation ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.remediate-analysis | call remediation.analysis | resolved>finalize.next-step ; waived>finalize.next-step ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.remediate-review | call remediation.review-findings | resolved>finalize.next-step ; waived>finalize.next-step ; fix_requested>finalize.allocate-remediation ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.review-window-wait | job | succeeded>finalize.review-retrigger ; failed>finalize.remediate-review ; refused>finalize.remediate-review ; cancelled>finalize.remediate-review ; timed_out>finalize.remediate-review ; killed>finalize.remediate-review ; indeterminate>finalize.remediate-review
+finalize.review-retrigger | auto | triggered>finalize.concurrent-wait ; window_closed>finalize.review-window-wait
+finalize.review-full-trigger | auto | triggered>finalize.concurrent-wait ; already_triggered>finalize.remediate-review ; window_closed>finalize.review-window-wait
+finalize.allocate-remediation | auto | allocated>finalize.reenter-execute
+finalize.replan | call replan | done>finalize.next-step ; reentered>finalize.reenter-execute ; reauthor>finalize.loop-back-outline ; hand_back>finalize.hand-back ; stepped_out>finalize.hand-back
+finalize.step-failed | auto | refire>finalize.next-step ; before_merge>finalize.hand-back ; after_merge>finalize.next-step
+finalize.adr-propose | auto | no_signal>finalize.next-step ; signal>finalize.adr-author
+finalize.adr-author | model adr-author | recorded>finalize.settle-commit ; declined>finalize.next-step ; infeasible>finalize.next-step ; lost>finalize.next-step
+finalize.merge-gate | auto | pr_closed>finalize.hand-back ; pr_merged_unlanded>finalize.hand-back ; pr_merged>finalize.next-step ; ready>finalize.sanity-recheck ; incomplete>finalize.next-step ; local_only>finalize.hand-back ; terminus_review_owed>finalize.self-review
+finalize.sanity-recheck | call sanity-check | passed>finalize.merge-lease,finalize.land-message,finalize.land-files ; passed_committed>finalize.next-step ; stepped_out>finalize.hand-back
+finalize.merge-lease | job | succeeded>finalize.merge-sync ; failed>finalize.merge-lease-interrupted ; refused>finalize.merge-lease-interrupted ; cancelled>finalize.merge-lease-interrupted ; timed_out>finalize.merge-lease-interrupted ; killed>finalize.merge-lease-interrupted ; indeterminate>finalize.merge-lease-interrupted
+finalize.merge-lease-interrupted | auto | retry>finalize.merge-gate ; retry_spent>finalize.hand-back
+finalize.merge-sync | auto | replan>finalize.replan ; not_required>finalize.merge-barrier ; rebased>finalize.merge-evidence-wait ; pushed>finalize.merge-evidence-wait ; conflict>finalize.remediate-merge-conflict ; rejected_lease>finalize.remediate-merge-conflict ; foreign_head>finalize.remediate-merge-conflict ; sync_failed>finalize.merge-gate ; retry_spent>finalize.hand-back
+finalize.remediate-merge-conflict | call remediation.merge-conflict | resolved>finalize.merge-gate,finalize.sanity-recheck ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.merge-evidence-wait | composite_job | all_green>finalize.merge-gate ; ci_failed>finalize.remediate-ci ; analysis_failed>finalize.remediate-analysis ; findings_open>finalize.remediate-review ; bot_refused_structural>finalize.remediate-review ; review_evidence_missing>finalize.remediate-review ; bot_refused_awaitable>finalize.review-window-wait ; bot_no_unreviewed_commit>finalize.review-full-trigger ; watch_interrupted>finalize.restart-watch ; cancelled>finalize.restart-watch
+finalize.merge-barrier | auto | pass>finalize.merge-dispatch ; pass_hand_back>finalize.hand-back ; findings_untriaged>finalize.remediate-barrier ; evidence_missing>finalize.remediate-barrier ; baseline_cleared>finalize.merge-gate ; baseline_red_required>finalize.hand-back ; ci_failed>finalize.remediate-barrier-ci ; indeterminate>finalize.merge-gate ; retry_spent>finalize.hand-back
+finalize.remediate-barrier | call remediation.review-findings | resolved>finalize.merge-gate,finalize.sanity-recheck ; waived>finalize.merge-gate,finalize.sanity-recheck ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.remediate-barrier-ci | call remediation.ci-failure | resolved>finalize.merge-gate ; waived>finalize.merge-gate ; exhausted>finalize.replan ; stepped_out>finalize.hand-back
+finalize.merge-dispatch | auto | merged>finalize.next-step ; enqueued>finalize.merge-queue-wait ; enqueued_indeterminate>finalize.merge-queue-wait ; head_moved>finalize.merge-gate ; retry_spent>finalize.hand-back ; not_mergeable>finalize.merge-refused
+finalize.merge-refused | auto | re_enter>finalize.merge-gate ; checks_pending>finalize.merge-evidence-wait ; pr_closed>finalize.hand-back ; pr_merged_unlanded>finalize.hand-back ; pr_merged>finalize.next-step ; ci_failed>finalize.remediate-barrier-ci ; provider_refused>finalize.hand-back ; retry_spent>finalize.hand-back
+finalize.merge-queue-wait | composite_job | merged>finalize.next-step ; ejected>finalize.merge-queue-exit ; closed>finalize.merge-queue-exit ; timed_out>finalize.merge-queue-exit ; interrupted>finalize.merge-queue-exit ; cancelled>finalize.merge-queue-exit
+finalize.merge-queue-exit | auto | re_enter>finalize.merge-gate ; resume_wait>finalize.merge-queue-wait ; closed>finalize.hand-back ; budget_spent>finalize.hand-back
+finalize.land-message | model commit-message | written>finalize.land-main ; infeasible>finalize.hand-back ; lost>finalize.hand-back
+finalize.land-main | composite_job | landed>finalize.next-step ; incomplete>finalize.next-step ; replan>finalize.replan ; conflict>finalize.remediate-merge-conflict ; findings_untriaged>finalize.remediate-barrier ; evidence_missing>finalize.remediate-barrier ; local_only>finalize.hand-back ; refused>finalize.hand-back ; retry_spent>finalize.hand-back ; stepped_out>finalize.hand-back
+finalize.land-files | auto | written>finalize.next-step ; not_applicable>finalize.hand-back
+finalize.hand-back | auto | handed_back>finalize.next-step ; returned>finalize.next-step
+finalize.lessons-capture | auto | no_signal>finalize.next-step ; signal>finalize.lessons-author
+finalize.lessons-author | model lessons | submitted>finalize.next-step ; infeasible>finalize.next-step ; lost>finalize.next-step
+finalize.plan-retrospective | auto | recorded>finalize.next-step
+finalize.record-metrics | auto | recorded>finalize.next-step
+finalize.print-phase-breakdown | auto | recorded>finalize.next-step
+finalize.emit-landing | auto | verified>finalize.next-step ; not_orchestrated>finalize.next-step ; pending>finalize.next-step ; append_failed>finalize.emit-landing-failed ; incomplete>finalize.emit-landing-failed ; failed>finalize.emit-landing-failed
+finalize.emit-landing-failed | auto | verified>finalize.next-step ; pending>finalize.next-step
+finalize.archive-plan | auto | merged>finalize.merged ; no_change>finalize.no-change ; handed_back>finalize.handed-back ; returned>finalize.returned ; observation_failed>finalize.archive-unobserved
+finalize.archive-unobserved | composite_job | retry>finalize.archive-plan ; cancelled>finalize.archive-plan
+finalize.merged | terminal success | merged>=merged
+finalize.no-change | terminal success | no_change>=no_change
+finalize.handed-back | terminal failure | handed_back>=handed_back
+finalize.returned | terminal failure | returned>=returned
+finalize.reenter-execute | terminal unsettled | reenter_execute>=reenter_execute
+finalize.loop-back-outline | terminal unsettled | loop_back_outline>=loop_back_outline
+
+unit ask.every-phase | ask-every-phase.confirm
+ask-every-phase.confirm | operator_wait | continue>ask-every-phase.done
+ask-every-phase.done | terminal success | continue>=continue
+
+unit ask.key-points | ask-key-points.pass
+ask-key-points.pass | auto | continue>ask-key-points.done
+ask-key-points.done | terminal success | continue>=continue
+
+unit ask.questions-only | ask-questions-only.pass
+ask-questions-only.pass | auto | continue>ask-questions-only.done
+ask-questions-only.done | terminal success | continue>=continue
+
+unit method.test-first | method-test-first.order
+method-test-first.order | auto | ordered>method-test-first.done
+method-test-first.done | terminal success | done>=done
+
+unit method.tests-after | method-tests-after.order
+method-tests-after.order | auto | ordered>method-tests-after.done
+method-tests-after.done | terminal success | done>=done
+
+unit git.commit_and_push | git.inspect-worktree
+git.inspect-worktree | auto | dirty>git.detect-artifacts ; clean_skip_push>git.done ; clean_needs_push_check>git.evaluate-push-policy
+git.detect-artifacts | auto | clean_or_safe_deleted>git.resolve-message ; uncertain_or_prohibited>git.artifact-review ; oracle_failed>git.artifact-escalate
+git.artifact-escalate | auto | clean_or_safe_deleted>git.resolve-message ; uncertain_or_prohibited>git.artifact-review ; exhausted>git.stepped-out
+git.artifact-review | model artifact-review | resolved>git.resolve-message ; prohibited_remaining>git.artifact-review ; attempts_exhausted>git.stepped-out ; infeasible>git.stepped-out ; lost>git.stepped-out
+git.resolve-message | auto | ready>git.stage-and-commit ; needs_interactive>git.compose-message
+git.compose-message | model commit-message | valid>git.stage-and-commit ; infeasible>git.template-message ; lost>git.template-message
+git.template-message | auto | ready>git.stage-and-commit
+git.stage-and-commit | auto | committed>git.evaluate-push-policy ; nothing_to_commit>git.evaluate-push-policy ; hook_failed>git.commit-fix ; attempts_exhausted>git.stepped-out ; failed>git.stepped-out
+git.commit-fix | model implement | fixed>git.stage-and-commit ; infeasible>git.stepped-out ; lost>git.stepped-out
+git.evaluate-push-policy | auto | skip_push>git.done ; push_required>git.verify-freshness
+git.verify-freshness | auto | fresh_or_exempt>git.check-branch-parity ; stale_or_undecidable>git.freshness-blocked
+git.freshness-blocked | auto | started>git.freshness-build-running ; attempts_exhausted>git.stepped-out
+git.freshness-build-running | job | succeeded>git.verify-freshness ; failed>git.freshness-blocked ; failed_unparsed>git.freshness-blocked ; refused>git.freshness-blocked ; cancelled>git.freshness-blocked ; timed_out>git.freshness-blocked ; killed>git.freshness-blocked ; indeterminate>git.freshness-blocked
+git.check-branch-parity | auto | first_push>git.execute-push ; refire>git.execute-push ; rewritten_by_rebase>git.push-with-lease ; sync_required>git.sync-required ; synced>git.done ; landed>git.done ; push_state_unknown>git.stepped-out ; credential_shaped>git.stepped-out
+git.execute-push | auto | pushed>git.done ; up_to_date>git.done ; rejected_non_ff>git.sync-required ; rejected_lease>git.sync-required ; push_failed>git.push-retry-wait ; retry_spent>git.stepped-out
+git.push-with-lease | auto | pushed>git.done ; up_to_date>git.done ; rejected_non_ff>git.sync-required ; rejected_lease>git.sync-required ; push_failed>git.push-retry-wait ; retry_spent>git.stepped-out
+git.push-retry-wait | composite_job | retry>git.check-branch-parity ; cancelled>git.check-branch-parity
+git.sync-required | auto | rebased>git.verify-freshness ; conflict>git.resolve-conflicts ; rebase_failed>git.stepped-out ; attempts_exhausted>git.stepped-out
+git.resolve-conflicts | model implement | resolved>git.continue-rebase ; infeasible>git.stepped-out ; lost>git.stepped-out
+git.continue-rebase | auto | rebased>git.verify-freshness ; conflict>git.resolve-conflicts ; attempts_exhausted>git.stepped-out
+git.done | terminal success | done>=done
+git.stepped-out | terminal stepped | stepped_out>=stepped_out
+
+unit adjudicate.decisions | adjudicate.check
+adjudicate.check | auto | eligible>adjudicate.vote ; ineligible>adjudicate.escalated
+adjudicate.vote | model quorum-a,quorum-b | collected>adjudicate.decide ; lost>adjudicate.escalated
+adjudicate.decide | auto | agreed>adjudicate.decided ; not_agreed>adjudicate.escalated
+adjudicate.decided | terminal success | decided>decision.open
+adjudicate.escalated | terminal success | escalated>decision.open
+
+unit decision | decision.open
+decision.open | auto | decided>decision.closed ; deliver>decision.announce
+decision.announce | auto | announced>decision.answer
+decision.answer | operator_wait | answer>decision.answer ; complete>decision.confirm,decision.record ; own_words>decision.interpret ; chat>decision.chat ; none_fits>decision.record ; later>decision.announce
+decision.interpret | model interpret | understood>decision.read-back ; unclear>decision.clarify ; unclear_bound>decision.answer ; infeasible>decision.answer ; lost>decision.answer
+decision.read-back | operator_wait | confirm>decision.answer ; edit>decision.interpret ; choose>decision.answer
+decision.clarify | operator_wait | reply>decision.interpret
+decision.chat | call chat | proposed>decision.interpret ; ended>decision.answer
+decision.withdraw | auto | withdrawn>decision.withdrawn
+decision.confirm | operator_wait | confirm>decision.record ; back>decision.answer
+decision.record | auto | recorded>decision.closed
+decision.closed | terminal success | answered>=answered
+decision.withdrawn | terminal success | withdrawn>=withdrawn
+
+unit replan | replan.gather
+replan.gather | auto | review>replan.review ; fallback>replan.conservative
+replan.review | model replan | reintegrate_in_plan>replan.apply ; split_change>replan.apply ; defer_to_follow_up_plan>replan.apply ; wait_for_prerequisite>replan.await-prerequisite ; rebase_and_reverify_only>replan.integrate-base ; hand_back>replan.hand-back ; lost>replan.conservative ; infeasible>replan.conservative
+replan.conservative | auto | continue>replan.done ; hand_back>replan.hand-back
+replan.apply | auto | tasks_added>replan.reentered ; outline_reentry>replan.reauthor ; settled>replan.done
+replan.await-prerequisite | composite_job | landed>replan.integrate-base ; closed>replan.hand-back ; expired>replan.hand-back ; cancelled>replan.hand-back ; interrupted>replan.await-prerequisite
+replan.integrate-base | auto | rebased>replan.done ; up_to_date>replan.done ; conflict>replan.resolve-conflict ; fetch_failed>replan.hand-back
+replan.resolve-conflict | call remediation.merge-conflict | resolved>replan.done ; exhausted>replan.hand-back ; stepped_out>replan.hand-back
+replan.done | terminal success | done>=done
+replan.reentered | terminal unsettled | reentered>=reentered
+replan.reauthor | terminal unsettled | reauthor>=reauthor
+replan.hand-back | terminal failure | hand_back>=hand_back
+
+unit sanity-check | sanity.run
+sanity.run | composite_job | clean>sanity.passed ; clean_committed>sanity.passed-committed ; items>sanity.question ; fix_open>sanity.fix ; fix_spent>sanity.stepped-out ; indeterminate>sanity.retry-wait ; cancelled>sanity.retry-wait
+sanity.retry-wait | composite_job | retry>sanity.run ; retry_spent>sanity.stepped-out
+sanity.question | operator_wait | answered>sanity.apply
+sanity.apply | auto | fix_requested>sanity.fix ; credential_fix>sanity.stepped-out ; budget_spent>sanity.stepped-out ; settled>sanity.commit,sanity.run
+sanity.fix | model implement | submitted>sanity.commit ; infeasible>sanity.stepped-out ; lost>sanity.stepped-out
+sanity.commit | call git.commit_and_push | done>sanity.run ; stepped_out>sanity.stepped-out
+sanity.passed | terminal success | passed>=passed
+sanity.passed-committed | terminal success | passed_committed>=passed_committed
+sanity.stepped-out | terminal stepped | stepped_out>=stepped_out
+
+unit remediation.ci-failure | remediation-ci.gather
+remediation-ci.gather | composite_job | failures>remediation-ci.budget-check ; none>remediation-ci.resolved ; all_waived>remediation-ci.waived ; cancelled>remediation-ci.budget-check
+remediation-ci.budget-check | auto | budget_left>remediation-ci.decide ; exhausted>remediation-ci.exhausted
+remediation-ci.decide | auto | retry>remediation-ci.rerun ; fix>remediation-ci.apply-fix ; loop_back>remediation-ci.fix-requested ; choice>remediation-ci.choose
+remediation-ci.choose | model triage-ci | retry>remediation-ci.rerun ; fix>remediation-ci.apply-fix ; loop_back>remediation-ci.fix-requested ; request_waiver>remediation-ci.waiver-wait ; infeasible>remediation-ci.conservative ; lost>remediation-ci.conservative
+remediation-ci.conservative | auto | retry>remediation-ci.rerun ; exhausted>remediation-ci.exhausted
+remediation-ci.rerun | auto | rerun_started>remediation-ci.await-ci
+remediation-ci.await-ci | composite_job | passed>remediation-ci.resolved ; failed>remediation-ci.gather ; interrupted>remediation-ci.gather ; cancelled>remediation-ci.gather
+remediation-ci.apply-fix | model implement | fixed>remediation-ci.commit-fix ; no_change>remediation-ci.budget-check ; infeasible>remediation-ci.conservative ; lost>remediation-ci.conservative
+remediation-ci.commit-fix | call git.commit_and_push | done>remediation-ci.await-ci,remediation-ci.budget-check ; stepped_out>remediation-ci.budget-check
+remediation-ci.waiver-wait | composite_job | raised>remediation-ci.budget-check ; waived>remediation-ci.waived ; declined>remediation-ci.exhausted ; cancelled>remediation-ci.exhausted
+remediation-ci.resolved | terminal success | resolved>=resolved
+remediation-ci.waived | terminal success | waived>=waived
+remediation-ci.exhausted | terminal failure | exhausted>=exhausted
+remediation-ci.fix-requested | terminal unsettled | fix_requested>=fix_requested
+
+unit remediation.analysis | remediation-analysis.gather
+remediation-analysis.gather | composite_job | failures_unscreened>remediation-analysis.screen ; failures_screened>remediation-analysis.budget-check ; none>remediation-analysis.resolved ; all_waived>remediation-analysis.waived ; cancelled>remediation-analysis.budget-check
+remediation-analysis.screen | model screener | clean>remediation-analysis.budget-check ; suspicious>remediation-analysis.budget-check ; lost>remediation-analysis.budget-check
+remediation-analysis.budget-check | auto | budget_left>remediation-analysis.decide ; exhausted>remediation-analysis.exhausted
+remediation-analysis.decide | auto | retry>remediation-analysis.rerun ; fix>remediation-analysis.apply-fix ; choice>remediation-analysis.choose
+remediation-analysis.choose | model triage-analysis | retry>remediation-analysis.rerun ; fix>remediation-analysis.apply-fix ; request_waiver>remediation-analysis.waiver-wait ; infeasible>remediation-analysis.conservative ; lost>remediation-analysis.conservative
+remediation-analysis.conservative | auto | retry>remediation-analysis.rerun ; exhausted>remediation-analysis.exhausted
+remediation-analysis.rerun | auto | rerun_started>remediation-analysis.await-analysis
+remediation-analysis.await-analysis | composite_job | passed>remediation-analysis.resolved ; failed>remediation-analysis.gather ; interrupted>remediation-analysis.gather ; cancelled>remediation-analysis.gather
+remediation-analysis.apply-fix | model implement | fixed>remediation-analysis.commit-fix ; no_change>remediation-analysis.budget-check ; infeasible>remediation-analysis.conservative ; lost>remediation-analysis.conservative
+remediation-analysis.commit-fix | call git.commit_and_push | done>remediation-analysis.await-analysis,remediation-analysis.budget-check ; stepped_out>remediation-analysis.budget-check
+remediation-analysis.waiver-wait | composite_job | raised>remediation-analysis.budget-check ; waived>remediation-analysis.waived ; declined>remediation-analysis.exhausted ; cancelled>remediation-analysis.exhausted
+remediation-analysis.resolved | terminal success | resolved>=resolved
+remediation-analysis.waived | terminal success | waived>=waived
+remediation-analysis.exhausted | terminal failure | exhausted>=exhausted
+
+unit remediation.review-findings | remediation-review.gather
+remediation-review.gather | composite_job | failures_unscreened>remediation-review.screen ; failures_screened>remediation-review.triage ; failures_no_triage>remediation-review.budget-check ; none>remediation-review.resolved ; all_waived>remediation-review.waived ; cancelled>remediation-review.budget-check
+remediation-review.screen | model screener | clean>remediation-review.triage ; suspicious>remediation-review.triage ; lost>remediation-review.triage
+remediation-review.triage | model triage-review | triaged_with_fix>remediation-review.budget-check ; triaged_without_fix>remediation-review.resolved,remediation-review.budget-check ; infeasible>remediation-review.budget-check ; lost>remediation-review.budget-check
+remediation-review.budget-check | auto | budget_left>remediation-review.decide ; exhausted>remediation-review.exhausted
+remediation-review.decide | auto | retry>remediation-review.rerun ; fix>remediation-review.apply-fix ; loop_back>remediation-review.fix-requested ; choice>remediation-review.choose
+remediation-review.choose | model triage-review | retry>remediation-review.rerun ; fix>remediation-review.apply-fix ; loop_back>remediation-review.fix-requested ; request_waiver>remediation-review.waiver-wait ; infeasible>remediation-review.conservative ; lost>remediation-review.conservative
+remediation-review.conservative | auto | retry>remediation-review.rerun ; exhausted>remediation-review.exhausted
+remediation-review.rerun | auto | rerun_started>remediation-review.await-review
+remediation-review.await-review | composite_job | reviewed>remediation-review.gather ; interrupted>remediation-review.gather ; cancelled>remediation-review.gather
+remediation-review.apply-fix | model implement | fixed>remediation-review.commit-fix ; no_change>remediation-review.budget-check ; infeasible>remediation-review.conservative ; lost>remediation-review.conservative
+remediation-review.commit-fix | call git.commit_and_push | done>remediation-review.await-review,remediation-review.budget-check ; stepped_out>remediation-review.budget-check
+remediation-review.waiver-wait | composite_job | raised>remediation-review.budget-check ; waived>remediation-review.waived ; declined>remediation-review.exhausted ; cancelled>remediation-review.exhausted
+remediation-review.resolved | terminal success | resolved>=resolved
+remediation-review.waived | terminal success | waived>=waived
+remediation-review.exhausted | terminal failure | exhausted>=exhausted
+remediation-review.fix-requested | terminal unsettled | fix_requested>=fix_requested
+
+unit remediation.build-failure | remediation-build.gather
+remediation-build.gather | composite_job | failures>remediation-build.budget-check ; none>remediation-build.resolved ; cancelled>remediation-build.budget-check
+remediation-build.budget-check | auto | budget_left>remediation-build.decide ; exhausted>remediation-build.exhausted
+remediation-build.decide | auto | retry>remediation-build.rerun ; fix>remediation-build.fix-requested ; choice>remediation-build.choose
+remediation-build.choose | model triage-build | retry>remediation-build.rerun ; fix>remediation-build.fix-requested ; infeasible>remediation-build.conservative ; lost>remediation-build.conservative
+remediation-build.conservative | auto | retry>remediation-build.rerun ; exhausted>remediation-build.exhausted
+remediation-build.rerun | auto | rerun_started>remediation-build.await-build
+remediation-build.await-build | job | succeeded>remediation-build.resolved ; failed>remediation-build.gather ; failed_unparsed>remediation-build.gather ; refused>remediation-build.gather ; cancelled>remediation-build.gather ; timed_out>remediation-build.gather ; killed>remediation-build.gather ; indeterminate>remediation-build.gather
+remediation-build.resolved | terminal success | resolved>=resolved
+remediation-build.exhausted | terminal failure | exhausted>=exhausted
+remediation-build.fix-requested | terminal unsettled | fix_requested>=fix_requested
+
+unit remediation.merge-conflict | remediation-merge.gather
+remediation-merge.gather | composite_job | none>remediation-merge.resolved ; failures>remediation-merge.budget-check ; cancelled>remediation-merge.budget-check
+remediation-merge.budget-check | auto | budget_left>remediation-merge.decide ; exhausted>remediation-merge.exhausted
+remediation-merge.decide | auto | retry>remediation-merge.rerun ; fix>remediation-merge.apply-fix ; choice>remediation-merge.choose
+remediation-merge.choose | model triage-merge | retry>remediation-merge.rerun ; fix>remediation-merge.apply-fix ; infeasible>remediation-merge.conservative ; lost>remediation-merge.conservative
+remediation-merge.conservative | auto | retry>remediation-merge.rerun ; exhausted>remediation-merge.exhausted
+remediation-merge.rerun | composite_job | rebased>remediation-merge.resolved ; conflict>remediation-merge.gather ; cancelled>remediation-merge.gather
+remediation-merge.apply-fix | model implement | fixed>remediation-merge.continue ; no_change>remediation-merge.budget-check ; infeasible>remediation-merge.conservative ; lost>remediation-merge.conservative
+remediation-merge.continue | auto | rebased>remediation-merge.resolved ; conflict>remediation-merge.gather
+remediation-merge.resolved | terminal success | resolved>=resolved
+remediation-merge.exhausted | terminal failure | exhausted>=exhausted
+
+unit remediation.qgate-findings | remediation-qgate.gather
+remediation-qgate.gather | auto | failures>remediation-qgate.budget-check ; none>remediation-qgate.resolved ; all_waived>remediation-qgate.waived
+remediation-qgate.budget-check | auto | budget_left>remediation-qgate.decide ; exhausted>remediation-qgate.exhausted
+remediation-qgate.decide | auto | fix>remediation-qgate.fix-requested ; choice>remediation-qgate.choose
+remediation-qgate.choose | model qgate | fix>remediation-qgate.fix-requested ; request_waiver>remediation-qgate.waiver-wait ; infeasible>remediation-qgate.conservative ; lost>remediation-qgate.conservative
+remediation-qgate.conservative | auto | exhausted>remediation-qgate.exhausted
+remediation-qgate.waiver-wait | composite_job | raised>remediation-qgate.budget-check ; waived>remediation-qgate.waived ; declined>remediation-qgate.exhausted ; cancelled>remediation-qgate.exhausted
+remediation-qgate.resolved | terminal success | resolved>=resolved
+remediation-qgate.waived | terminal success | waived>=waived
+remediation-qgate.exhausted | terminal failure | exhausted>=exhausted
+remediation-qgate.fix-requested | terminal unsettled | fix_requested>=fix_requested

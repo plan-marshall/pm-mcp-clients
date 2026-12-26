@@ -649,6 +649,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String PATH_COMPLETION_REPORTS = PATH_RUNTIME_FACTS + FIXTURE_COMPLETION_REPORTS;
     /** The member of a completion report that carries the time of its plan and the parts it consists of. */
     private static final String FIXTURE_TIME = "time";
+    private static final String PATH_COMPLETION_REPORTS_TIME = PATH_COMPLETION_REPORTS + "." + FIXTURE_TIME;
     private static final String FIXTURE_PROJECTS = "projects";
     private static final String FIXTURE_BEING_ADDED = "being_added";
     private static final String FIXTURE_IDENTITY_MARKS = "identity_marks";
@@ -4796,6 +4797,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         for (var report : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
             readFixture(() -> PlanCompletionReport.fromMap(report), PATH_COMPLETION_REPORTS);
+            fixtureObject(report, FIXTURE_TIME, PATH_COMPLETION_REPORTS_TIME);
         }
         for (var project : fixtureObjects(fixture, FIXTURE_PROJECTS)) {
             readFixture(() -> EnrolledProject.fromMap(project), "facts.runtime.projects");
@@ -7893,7 +7895,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         for (var entry : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
             var report = readFixture(() -> PlanCompletionReport.fromMap(entry), PATH_COMPLETION_REPORTS);
             completionReports.put(report.planId(), report);
-            var time = fixtureObject(entry, FIXTURE_TIME, PATH_COMPLETION_REPORTS + "." + FIXTURE_TIME);
+            var time = fixtureObject(entry, FIXTURE_TIME, PATH_COMPLETION_REPORTS_TIME);
             if (time != null) {
                 completionReportTimes.put(report.planId(), time);
             }

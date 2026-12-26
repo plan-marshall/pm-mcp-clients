@@ -7,524 +7,563 @@
 # No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
 # the root of this repository.
 #
-"""The invented work of the scenario `typical-run`: the epic `offline-bookings` and the story of each of its plans."""
-from simulation import Run
+"""The large plan `offline-queue`, and the pieces every plan of the scenario is told with."""
+import contextlib
 
-MINUTE = 60
-PULL_REQUEST = "https://github.com/example/ferry-booking/pull/{}"
+from simulation import MINUTE, Run
+from texts import CONFLICT, DELIVERABLES, FAILED_BUILD, PLAN, PULL_REQUEST, PULLS, ROUNDS
 
-# The eight deliverables of the large plan, each with its title and its tasks of the plan: (role, title, minutes).
-DELIVERABLES = [
-    ("Store a booking on the device", [
-        ("implement", "Add the table of waiting bookings", 9), ("module-tester", "Test the table with a full device", 7)]),
-    ("Send waiting bookings when the line is back", [
-        ("implement", "Send the waiting bookings in their order", 12), ("module-tester", "Test a line that drops twice", 9)]),
-    ("Show that a booking is waiting", [
-        ("implement", "Mark a waiting booking in the list", 8), ("implement", "Say on the ticket that it is not confirmed", 6)]),
-    ("Refuse a sailing that is full", [
-        ("implement", "Give the seat back when the sailing is full", 10), ("module-tester", "Test two devices and one seat", 9)]),
-    ("Keep payments out of the waiting list", [
-        ("implement", "Hold the payment until the booking is confirmed", 11)]),
-    ("Expire what waits too long", [
-        ("implement", "Expire a waiting booking at departure", 7), ("module-tester", "Test the expiry over midnight", 6)]),
-    ("Report the waiting bookings to the harbour", [
-        ("implement", "Send the harbour the number of waiting bookings", 8), ("module-tester", "Test the harbour's report", 6)]),
-    ("Describe the offline mode", [
-        ("document", "Write the page for travellers", 7), ("document", "Write the page for the harbour", 5)]),
-]
-
-# The nine loop-backs of the landing: what sent the plan back, why, and the tasks it made (deliverable, role, title, min).
-LOOP_BACKS = [
-    ("ci", "2 checks failed: the Android build, the test of the ferry list", [
-        (1, "implement", "Raise the schema version for Android", 6), (3, "implement", "Sort waiting bookings after confirmed ones", 5),
-        (3, "module-tester", "Test the order of the ferry list", 5)]),
-    ("review", "4 comments of the reviewers", [
-        (2, "implement", "Stop sending after the third refusal", 7), (2, "module-tester", "Test three refusals", 5),
-        (4, "implement", "Name the sailing in the refusal", 4), (8, "document", "Say what happens to a refused booking", 3)]),
-    ("analysis", "3 findings of the analysis", [
-        (1, "implement", "Close the statement in every path", 4), (5, "implement", "Split the method that holds the payment", 6),
-        (5, "module-tester", "Cover the payment that times out", 6)]),
-    ("review", "5 comments of the reviewers", [
-        (2, "implement", "Send in one transaction", 8), (2, "module-tester", "Test a crash between two bookings", 7),
-        (6, "implement", "Take the time zone of the harbour", 5), (6, "module-tester", "Test the change to summer time", 5),
-        (7, "implement", "Leave out names in the harbour's report", 4)]),
-    ("ci", "1 check failed: the end-to-end test of the ticket", [
-        (3, "implement", "Wait for the ticket before it is read", 5), (3, "module-tester", "Test the ticket on a slow device", 6),
-        (3, "document", "Correct the picture of the ticket", 3)]),
-    ("analysis", "2 findings of the analysis", [
-        (4, "implement", "Compare the seats without a lock", 6), (4, "module-tester", "Cover the seat that is given back twice", 6),
-        (7, "implement", "Remove the unused harbour code", 3)]),
-    ("review", "3 comments of the reviewers", [
-        (5, "implement", "Say why a payment is held", 5), (5, "module-tester", "Test the text of a held payment", 4),
-        (8, "document", "Link the page of the payments", 3)]),
-    ("analysis", "coverage of new code below the limit", [
-        (6, "module-tester", "Cover the expiry of a cancelled sailing", 6), (7, "module-tester", "Cover a harbour that does not answer", 6),
-        (1, "module-tester", "Cover the full device", 5)]),
-    ("queue", "the merge queue dropped the change: 1 check failed on the merged state", [
-        (4, "implement", "Take the new seat map into account", 7), (4, "module-tester", "Test the new seat map", 6),
-        (1, "implement", "Follow the renamed column", 4)]),
-]
+# What the unit `git.commit_and_push` does with a clean tree, with changes, and with commits that are to be pushed.
+CLEAN = "inspect-worktree[clean_skip_push] done"
+COMMIT = ("inspect-worktree[dirty] detect-artifacts[clean_or_safe_deleted] resolve-message[needs_interactive] "
+          "compose-message[valid]:0.5 stage-and-commit[committed]:0.05")
+KEEP = "evaluate-push-policy[skip_push] done"
+UNPUSHED = "inspect-worktree[clean_needs_push_check]"
+PUSH = ("evaluate-push-policy[push_required] verify-freshness[fresh_or_exempt] check-branch-parity[{}] "
+        "execute-push[pushed]:0.1 done")
+# How long CI, the analysis and a reviewer usually take, in minutes.
+USUAL = {"checks": 15, "analysis": 20, "review": 10, "queue": 20}
 
 
-def commit(run, call, push=False):
-    with run.state(call):
-        run.auto("git.inspect-worktree", "git.detect-artifacts", "git.resolve-message")
-        if not push:
-            run.model("git.compose-message", "commit-message", 0.5, model="haiku-5.5")
-            run.auto("git.stage-and-commit", seconds=3)
-        run.auto("git.evaluate-push-policy")
-        if push:
-            run.auto("git.verify-freshness", "git.check-branch-parity")
-            run.auto("git.execute-push", seconds=7)
-        run.auto("git.done")
+def git(run, call, steps):
+    with run.call(call):
+        run.play("git", steps)
 
 
-def ask(run, call, question, minutes, marks=(), paused=None):
-    """A question that goes to the operator, because its kind is declared `ask`; `minutes` is how long it waited.
-
-    The operator may have paused the plan meanwhile: `paused` holds after how many minutes, and for how many.
-    """
-    with run.state(call, "answered"):
-        run.auto("adjudicate.check", "adjudicate.escalated", "decision.open", "decision.announce")
-        with run.state("decision.answer", "complete"):
-            for name, after in marks:
-                run.mark(name, after * MINUTE)
-            with run.wait("operator_wait", run.subject("decision", question)):
-                if paused:
-                    run.open_wait("paused", paused[1], after=paused[0])
-                run.tick(minutes * MINUTE)
-        run.auto("decision.record", "decision.closed")
+def route(run, lane=""):
+    """Between two phases: the plan asks nothing of its own accord, and the router calls the next phase."""
+    with run.call(f"phases.ask{lane}"):
+        run.play("ask-questions-only", "pass done")
+    run.state(f"phases.route{lane}")
 
 
-def quorum(run, call):
-    """A question three roles decided without the operator."""
-    with run.state(call, "answered"):
-        run.auto("adjudicate.check")
-        run.model("adjudicate.vote", "quorum", 2, model="opus-5.6")
-        run.auto("adjudicate.decide", "adjudicate.decided", "decision.open", "decision.closed")
+def init(run, minutes, lane="deep"):
+    with run.call("phases.init"):
+        run.play("init", "classify[options_open]")
+        with run.within("init.options"), run.wait("operator_wait", run.subject("plan", run.plan_id)):
+            run.tick(minutes * MINUTE)
+        run.event("override")
+        run.play("init", f"classify[-] ready[{lane}]")
+    route(run, "" if lane == "deep" else f"-{lane}")
 
 
-def route(run):
-    """Between two phases: the variant of asking lets the plan go on, the router calls the next phase."""
-    with run.state("phases.ask", "continue"):
-        run.auto("ask-key-points.pass", "ask-key-points.done")
-    run.auto("phases.route")
+def ask(run, call, decision, waiting):
+    """A question that goes to the operator. `waiting` moves the clock, by minutes or as it needs."""
+    with run.call(call) as visit:
+        run.play("adjudicate", "check[ineligible] escalated")
+        run.play("decision", "open[deliver] announce")
+        asked = run.now
+        with run.within("decision.answer", "complete"), run.wait("operator_wait", run.subject("decision", decision)):
+            if callable(waiting):
+                waiting()
+            else:
+                run.tick(waiting * MINUTE)
+        run.play("decision", "record closed")
+    run.decided(decision, visit, asked, "operator")
 
 
-def tasks_of(run, root, origin, made):
-    """Allocates tasks: they stand in the envelope of the run that will do them."""
-    first = sum(len(tasks) for _, tasks in run.allocated) + 1
-    tasks = [{"id": f"TASK-{first + i:03d}", "node": f"{root}/execute.envelope-ready", "role": role, "title": title,
-              "deliverable": f"D{deliverable}", "origin": origin, "minutes": minutes}
-             for i, (deliverable, role, title, minutes) in enumerate(made)]
-    run.allocate(tasks)
+def quorum(run, call, decision):
+    """A question two models decided without the operator."""
+    with run.call(call) as visit:
+        asked = run.now
+        run.play("adjudicate", "check[eligible] vote[collected]:2 decide[agreed] decided")
+        run.play("decision", "open[decided] closed")
+    run.decided(decision, visit, asked, "quorum")
+
+
+def refine(run, decision=None, waiting=0):
+    """The goal is read and judged; what it leaves open is asked first."""
+    with run.call("phases.refine"):
+        if decision:
+            run.play("refine", "analyze[ask]:6")
+            ask(run, "refine.awaiting_answers", decision, waiting)
+        run.play("refine", "analyze[builder_check]:4 builder-check[continue]:3 ready")
+    route(run)
+
+
+def outline(run, decision, waiting, reworked=False):
+    """The outline is written around one question. Where its check finds something, it is written once more."""
+    with run.call("phases.outline"):
+        run.play("outline", "deep[ask]:9")
+        ask(run, "outline.awaiting_answers", decision, waiting)
+        run.play("outline", f"deep[accepted]:12 {'qgate[blocking]:5' if reworked else 'qgate[clean]:4 gate[pass]'}")
+        if reworked:
+            remediate(run, "outline.remediate-qgate",
+                      "gather[failures] budget-check[budget_left] decide[fix] fix-requested")
+    if reworked:
+        with run.call("phases.outline-rework"):
+            run.play("outline", "deep[accepted]:6 qgate[clean]:4 gate[pass]")
+    run.event("outline")
+    route(run)
+
+
+def plan_tasks(run, lane=""):
+    """The tasks of the deliverables, a list for each. They stand in the first run of `execute`."""
+    made = [(number, *task) for number, (_, tasks) in enumerate(DELIVERABLES[run.plan_id], 1) for task in tasks]
+    with run.call(f"phases.plan{lane}"):
+        run.play("plan", "derive-tasks[derived]:0.05")
+        tasks = run.allocate(f"phases.execute{lane}", "plan", made)
+        with run.call("plan.order-tasks"):
+            run.play("method-test-first", "order done")
+        run.play("plan", f"describe-tasks[described]:{2 + len(made) / 3:.1f} qgate[clean]:{1 + len(made) / 7:.1f}")
+        run.event("plan")
+    route(run, lane)
+    return [[task for task in tasks if task["deliverable"] == f"D{number + 1}"] for number in range(made[-1][0])]
+
+
+def envelope(run, outcome, *pieces):
+    """One worker with tasks of the plan, each as the task alone or as (task, minutes, how it ended)."""
+    with run.within("execute.envelope-ready", outcome):
+        run.work_on(*[piece if isinstance(piece, tuple) else (piece, piece["minutes"], "submitted")
+                      for piece in pieces])
+
+
+def close_deliverable(run, minutes):
+    """What a deliverable ends with: its commit and its build, which may have to wait for the build slot."""
+    git(run, "execute.chain-tail-commit", f"{COMMIT} {KEEP}")
+    run.play("execute", f"deliverable-build[succeeded]:{minutes} replan-check")
+
+
+def nothing_left(run):
+    with run.within("execute.envelope-ready", "all_complete"):
+        run.tick(1)
+
+
+def leave_execute(run, sweep, mark=None):
+    run.event("realized")
+    if mark:
+        run.mark(*mark)
+    run.play("execute", f"verify-sweep[all_green]:{sweep} exit-barrier[pass]")
+
+
+def check_sanity(run, lane="", asks=None):
+    """The sanity check behind a run of `execute`, which may ask."""
+    route(run, lane)
+    with run.call(f"phases.sanity-check{lane}"):
+        sanity(run, "sanity.check", asks)
+    route(run, lane)
+
+
+def sanity(run, call, asks=None):
+    """The sanity check: a build that may find something to ask about."""
+    with run.call(call):
+        if asks:
+            run.play("sanity", "run[items]:3")
+            with run.within("sanity.question") as visit, run.wait("operator_wait", run.subject("decision", asks)):
+                asked = run.now
+                run.tick(6 * MINUTE)
+            run.decided(asks, visit, asked, "operator")
+            run.play("sanity", "apply[settled]")
+        run.play("sanity", "run[clean]:3 passed")
+
+
+def remediate(run, call, steps, commits=None):
+    """One call of a unit that repairs. `commits` is the way of a fix in the branch: commit, push and a new check."""
+    with run.call(call):
+        prefix = "remediation-" + call.rpartition("remediate-")[2].replace("self-review", "review")
+        run.play(prefix, steps)
+        if commits:
+            commits(prefix)
+
+
+@contextlib.contextmanager
+def landing(run, lane=""):
+    """One run of the landing, which begins with a clean tree."""
+    with run.call(f"phases.finalize{lane}"):
+        git(run, "finalize.settle-commit", CLEAN)
+        yield
+
+
+def next_step(run):
+    run.state("finalize.next-step", "-")
+
+
+def settle(run, first=False, simplified=False, push="refire", audits=True):
+    """From the entry of the landing to the pull request: the change is reviewed, built, pushed and described."""
+    next_step(run)
+    with run.step("finalize-step-sync-baseline"):
+        run.play("finalize", "sync-baseline[up_to_date]:0.7")
+    next_step(run)
+    with run.step("finalize-step-simplify"):
+        if first or simplified:
+            run.play("finalize", "simplify[proposals]:7 simplify-apply[applied]:4" if first
+                     else "simplify[proposals]:3 simplify-apply[applied]:2")
+        else:
+            run.play("finalize", "simplify[no_proposals]:3")
+    if first or simplified:
+        git(run, "finalize.settle-commit", f"{COMMIT} {KEEP}")
+    next_step(run)
+    if audits:
+        with run.step("finalize-step-security-audit"):
+            run.play("finalize", f"security-audit[clean]:{9 if first else 3}")
+        next_step(run)
+    with run.step("pre-submission-self-review"):
+        if first:
+            run.play("finalize", "self-review[reviewed]:10 self-review-code[findings]:6")
+            remediate(run, "finalize.remediate-self-review",
+                      "gather[failures_screened]:0.1 triage[triaged_without_fix]:4 resolved")
+        else:
+            run.play("finalize", "self-review[reviewed]:2 self-review-code[clean_delta]:2 "
+                                 "self-review[reviewed]:2 self-review-code[clean_full]:2")
+    next_step(run)
+    with run.step("architecture-refresh"):
+        run.play("finalize", "architecture-refresh[unchanged]:0.5")
+    next_step(run)
+    with run.step("pre-push-quality-gate"):
+        run.play("finalize", f"pre-push-quality-gate[passed]:{11 if first else 7}")
+    git(run, "finalize.settle-commit", CLEAN)
+    next_step(run)
+    with run.step("push"):
+        git(run, "finalize.push-barrier", f"{UNPUSHED} {PUSH.format('first_push' if first else push)}")
+    next_step(run)
+    with run.step("create-pr"):
+        run.play("finalize", f"create-pr[submitted]:{2 if first else 1.2} "
+                             f"open-pr[{'opened' if first else 'pr_exists'}]:0.3")
+    next_step(run)
+
+
+class Checks:
+    """CI, the analysis and two reviewers look at one head of the pull request at once; `answers` are their minutes."""
+
+    WHO = (("ci", "ci", "checks", "CI of #{}"), ("analysis", "ci", "analysis", "analysis of #{}"),
+           ("aster", "review_bot_window", "review", "reviewer Aster"),
+           ("birch", "review_bot_window", "review", "reviewer Birch"))
+
+    def __init__(self, run, outcome, answers):
+        self.run, link = run, PULL_REQUEST.format(PULLS[run.plan_id])
+        # The step ends with the first class that fails: CI at once, the analysis after CI, and then the reviews.
+        needed = {"ci_failed": ("ci",), "analysis_failed": ("ci", "analysis")}.get(outcome, answers)
+        self.waits = {
+            who: run.beside(reason, run.now, run.now + answers[who] * MINUTE,
+                            run.subject(kind, link, title.format(PULLS[run.plan_id])), USUAL[kind] * MINUTE,
+                            int(answers[who] * 0.4 * MINUTE))
+            for who, reason, kind, title in self.WHO if who in answers}
+        self.ends = max(self.waits[who]["end"] for who in needed)
+
+    def ci_until(self, seconds):
+        """CI takes until this instant."""
+        self.waits["ci"]["end"] = seconds
+        self.ends = max(self.ends, seconds)
+
+    def settle(self):
+        """The step goes on once it has its answer; what has not answered by then is given up."""
+        self.run.until(max(self.ends, self.run.now))
+        for wait in self.waits.values():
+            wait["end"] = min(wait["end"], self.run.now)
+
+
+def checks(run, outcome, meanwhile=None, state="finalize.concurrent-wait", **answers):
+    """The checks of a pushed head. `meanwhile` is what stops the plan or the machine while they run."""
+    steps = {"ci": ("ci-verify", "ci_failed"), "aster": ("automatic-review", "findings_open"),
+             "birch": ("automatic-review", "findings_open"), "analysis": ("analysis-roundtrip", "analysis_failed")}
+    with contextlib.ExitStack() as firings:
+        for step, failure in dict.fromkeys(facts for who, facts in steps.items() if who in answers):
+            firings.enter_context(run.step(step, "failed" if outcome == failure else "done"))
+        with run.within(state, outcome):
+            waiting = Checks(run, outcome, answers)
+            if meanwhile:
+                meanwhile(waiting)
+            waiting.settle()
+
+
+def pause(run, minutes, mark, after):
+    """The operator pauses the plan; what runs outside runs on."""
+    run.mark(mark, after)
+    with run.wait("paused"):
+        run.tick(minutes * MINUTE)
+
+
+def hold(run, minutes, mark, after):
+    """A file of the plan's store was changed outside the runtime: the plan is held until the operator resolves it."""
+    held = {"id": "H-0007", "kind": "integrity_hold", "node": run.place, "start": run.now, "end": None, "tried": 1}
+    run.holds.append(held)
+    run.mark(mark, after)
+    with run.wait("integrity_hold", run.subject("hold", held["id"])):
+        run.tick(minutes * MINUTE)
+    held["end"] = run.now
+
+
+def send_back(run, cause, reason, made):
+    """The landing gives the plan new tasks and leaves; `execute` does them in a run of its own."""
+    found, choice = {"review": ("gather[failures_unscreened]:0.3 screen[clean]:1 triage[triaged_with_fix]:4", 2),
+                     "ci": ("gather[failures]:0.5", 5)}[cause]
+    remediate(run, f"finalize.remediate-{cause}",
+              f"{found} budget-check[budget_left] decide[choice] choose[loop_back]:{choice} fix-requested")
+    run.play("finalize", "allocate-remediation")
+    tasks = run.allocate("phases.execute-reentry", reason, made)
+    run.play("finalize", "reenter-execute")
     return tasks
 
 
-def work(run, tasks, marks=None):
-    with run.state("execute.envelope-ready", "submitted"):
-        for task in tasks:
-            if marks and task["id"] in marks:
-                run.mark(marks[task["id"]], 4 * MINUTE)
-            facts = {"task_id": task["id"], "title": task["title"], "deliverable": task["deliverable"], "origin": task["origin"]}
-            attempt = task.get("attempt", 1)
-            if task["id"] == "TASK-024":
-                run.task(task["role"], 3, attempts=attempt, lost=True, **facts)
-                attempt += 1
-            run.task(task["role"], task["minutes"], attempts=attempt, **facts)
+def fix_in_the_branch(run, waits=12):
+    """The findings of the analysis are repaired without leaving the landing: a fix, its push and a new analysis."""
+    def commits(prefix):
+        git(run, f"{prefix}.commit-fix", f"{COMMIT} {PUSH.format('refire')}")
+        number = PULLS[run.plan_id]
+        with run.within(f"{prefix}.await-analysis", "passed"), run.wait(
+                "ci", run.subject("analysis", PULL_REQUEST.format(number), f"analysis of #{number}"),
+                USUAL["analysis"] * MINUTE, int(waits * 0.4 * MINUTE)):
+            run.tick(waits * MINUTE)
+        run.play(prefix, "resolved")
+
+    remediate(run, "finalize.remediate-analysis",
+              "gather[failures_unscreened]:0.5 screen[clean]:1 budget-check[budget_left] decide[fix] "
+              "apply-fix[fixed]:6", commits)
 
 
-def build(run, state, minutes, budget, outcome="succeeded", mark=None, **facts):
-    with run.state(state, outcome):
-        if mark:
-            run.mark(mark[0], mark[1] * MINUTE)
-        run.job(state.partition(".")[2], minutes, budget, "success" if outcome == "succeeded" else "failure", **facts)
-
-
-def sanity(run, call="sanity.check", question=None):
-    with run.state(call, "passed"):
-        build(run, "sanity.run", 3, 15)
-        if question:
-            with run.state("sanity.question", "keep"), run.wait("operator_wait", run.subject("decision", question)):
-                run.tick(6 * MINUTE)
-            run.auto("sanity.apply")
-        run.auto("sanity.passed")
-
-
-def remediate(run, call, name, cause, outcome="fix_requested"):
-    """One call of a remediation unit; the shared states carry the name of the unit's class."""
-    prefix = f"remediation-{name}"
-    with run.state(call, outcome):
-        if name in ("review", "qgate", "build"):
-            run.auto(f"{prefix}.gather", seconds=4)
+def execute_again(run, tasks, work=None, asks=None):
+    """`execute` once more with the tasks of a repair, and the sanity check after it, which may ask."""
+    with run.call("phases.execute-reentry"):
+        run.play("execute", "worktree-init:0.1")
+        if work:
+            work(tasks)
         else:
-            with run.state(f"{prefix}.gather", "gathered"):
-                run.job("gather", 0.5, 10, reason="git")
-        if name in ("ci", "analysis", "review"):
-            run.model(f"{prefix}.screen", "screen", 1, model="haiku-5.5")
-        if name == "review":
-            run.model(f"{prefix}.triage", "triage", 4, model="opus-5.6")
-        run.auto(f"{prefix}.budget-check", f"{prefix}.decide")
-        if outcome == "waived":
-            return
-        run.auto(f"{prefix}.exhausted" if outcome == "exhausted" else f"{prefix}.fix-requested")
+            envelope(run, "remediation_chain_tail", *tasks)
+        git(run, "execute.remediation-commit", f"{COMMIT} {KEEP}")
+        run.play("execute", "route-commit-cause[sweep]")
+        leave_execute(run, 6)
+    check_sanity(run, asks=asks)
 
 
-def step(run, name=None):
-    run.auto("finalize.next-step")
-    if name:
-        run.step(name)
+def reach_the_queue(run, lease=None, sync=None, outcome="not_required"):
+    """The way of a green pull request to the merge queue, or to new checks where it had to be rebased.
 
-
-def concurrent_wait(run, number, ci, reviews, analysis, outcome, mark=None, before=None):
-    """CI, the analysis and two reviewers at once; the step ends when the last of them has answered."""
-    link = PULL_REQUEST.format(number)
-    with run.state("finalize.concurrent-wait", outcome):
-        last_answer = run.now + max(ci, analysis, *reviews) * MINUTE
-        for reason, kind, title, minutes, expected in (
-                ("ci", "checks", f"CI of #{number}", ci, 15), ("ci", "analysis", f"analysis of #{number}", analysis, 20),
-                ("review_bot_window", "review", "reviewer Aster", reviews[0], 10),
-                ("review_bot_window", "review", "reviewer Birch", reviews[1], 10)):
-            run.open_wait(reason, minutes, run.subject(kind, link, title), expected * MINUTE, minutes * 0.4 * MINUTE)
-        if mark:
-            run.mark(mark[0], mark[1] * MINUTE)
-        if before:
-            before(run)
-        run.tick(max(0, last_answer - run.now))
-
-
-def finalize_until_waits(run, round_number):
-    """From the entry of `finalize` to the pushed change; the first round reviews the whole change and opens the request."""
-    if round_number > 1:
-        commit(run, "finalize.settle-commit")
-    step(run)
-    build(run, "finalize.sync-baseline", 0.7, 10, reason="git")
-    step(run, "finalize-step-sync-baseline")
-    if round_number == 1:
-        run.model("finalize.simplify", "simplify", 7)
-        run.model("finalize.simplify-apply", "implement", 4)
-        step(run, "finalize-step-simplify")
-        run.model("finalize.security-audit", "security", 9, model="opus-5.6")
-        step(run, "finalize-step-security-audit")
-    run.model("finalize.self-review", "review", 10 if round_number == 1 else 3, model="opus-5.6")
-    if round_number in (1, 4):
-        run.model("finalize.self-review-code", "review", 6, model="gpt-5.3", harness="codex")
-        remediate(run, "finalize.remediate-self-review", "review", "2 findings of the second reading")
-    step(run, "pre-submission-self-review")
-    build(run, "finalize.pre-push-quality-gate", 11 if round_number == 1 else 8, 30)
-    step(run, "pre-push-quality-gate")
-    commit(run, "finalize.push-barrier", push=True)
-    step(run, "push")
-    if round_number == 1:
-        run.model("finalize.create-pr", "document", 2)
-        build(run, "finalize.open-pr", 0.3, 5, reason="git")
-        step(run, "create-pr")
-
-
-def merge(run, number, waits_for_lease, in_queue, dropped, marks=None):
-    """The merge path from the gate to the queue's answer."""
-    run.auto("finalize.merge-gate")
-    sanity(run, "finalize.sanity-recheck")
-    with run.state("finalize.merge-lease", "acquired"):
-        for name, after in (marks or {}).items():
-            run.mark(name, after * MINUTE)
-        with run.wait("merge_mutex", run.subject("plan", "conflict-rules", "conflict-rules"), last_change=0):
-            run.tick(waits_for_lease * MINUTE)
-    run.auto("finalize.merge-sync", seconds=5)
-    with run.state("finalize.merge-evidence-wait", "green"):
-        link = PULL_REQUEST.format(number)
-        with run.wait("ci", run.subject("checks", link, f"CI of #{number}"), 15 * MINUTE):
-            run.tick(12 * MINUTE)
-    run.auto("finalize.merge-barrier", "finalize.merge-dispatch")
-    with run.state("finalize.merge-queue-wait", "dropped" if dropped else "merged"):
-        with run.wait("merge_queue", run.subject("queue", link, f"merge queue, #{number}"), 20 * MINUTE):
-            run.tick(in_queue * MINUTE)
-    if dropped:
-        run.auto("finalize.merge-queue-exit")
-    else:
-        step(run, "branch-cleanup")
-
-
-def after_the_merge(run):
-    run.auto("finalize.lessons-capture")
-    run.model("finalize.lessons-author", "document", 4)
-    step(run, "lessons-capture")
-    run.auto("finalize.plan-retrospective", "finalize.record-metrics", "finalize.print-phase-breakdown", seconds=3)
-    run.auto("finalize.emit-landing", "finalize.archive-plan", "finalize.merged")
-
-
-def until_clock(run, hour, minute):
-    """Minutes from now to the next time the clock shows this, in the hours of the simulated machine."""
-    from simulation import START, datetime
-    now = START + datetime.timedelta(seconds=run.now)
-    then = now.replace(hour=hour, minute=minute, second=0)
-    return ((then - now).total_seconds() % 86400) / 60
-
-
-def execute_first_run(run):
-    """The tasks of the plan, deliverable by deliverable."""
-    run.auto("execute.worktree-init", seconds=9)
-    made = [(number, *task) for number, (_, tasks) in enumerate(DELIVERABLES, 1) for task in tasks]
-    tasks = tasks_of(run, "phases.execute", "plan", made)
-    for number in range(1, len(DELIVERABLES) + 1):
-        mine = [task for task in tasks if task["deliverable"] == f"D{number}"]
-        work(run, mine, {"TASK-003": "execute.early"})
-        commit(run, "execute.chain-tail-commit")
-        if number == 5:
-            # The build of the native packages waits for the machine, then runs long; the question is asked meanwhile.
-            run.job_beside("execute.deliverable-build", "native packages", 72, 120, wait_slot=108)
-            ask(run, "execute.task-question", "Q-041", 186, [("decision.while-build-runs", 152)])
-        elif number == 2:
-            build(run, "execute.deliverable-build", 5, 20, "red")
-            run.auto("execute.route-build-cause")
-            remediate(run, "execute.remediate-build", "build", "1 test failed")
-            work(run, [{"id": "TASK-004", "role": "implement", "minutes": 4, "title": "Test a line that drops twice",
-                        "deliverable": "D2", "origin": "plan", "attempt": 2}])
-            build(run, "execute.deliverable-build", 5, 20)
-        else:
-            build(run, "execute.deliverable-build", 4 + number % 3, 20)
-        run.auto("execute.replan-check")
-        if number == 3:
-            with run.state("execute.replan", "reentered"):
-                run.auto("replan.gather")
-                run.model("replan.review", "planner", 4, model="opus-5.6")
-                run.auto("replan.apply", "replan.integrate-base", "replan.reentered")
-        if number == 7:
-            quorum(run, "execute.task-question")
-    build(run, "execute.verify-sweep", 26, 45, mark=("execute.build-running", 17))
-    run.auto("execute.exit-barrier")
-
-
-def loop_back(run, round_number):
-    """`execute` again, with the tasks the landing made."""
-    cause, reason, made = LOOP_BACKS[round_number - 1]
-    route(run)
-    with run.state("phases.execute-reentry", "exit"):
-        run.auto("execute.worktree-init", seconds=4)
-        tasks = tasks_of(run, "phases.execute-reentry", f"loop-back {round_number}: {reason}", made)
-        work(run, tasks, {tasks[1]["id"]: "loop-back.third"} if round_number == 3 else None)
-        commit(run, "execute.chain-tail-commit")
-        build(run, "execute.deliverable-build", 4, 20)
-        run.auto("execute.replan-check")
-        build(run, "execute.verify-sweep", 6, 45)
-        run.auto("execute.exit-barrier")
-    route(run)
-    with run.state("phases.sanity-check", "passed"):
-        sanity(run, question="Q-046" if round_number == 6 else None)
-    route(run)
-
-
-def request_fix(run, cause, reason):
-    name = {"ci": "ci", "queue": "ci", "review": "review", "analysis": "analysis"}[cause]
-    remediate(run, f"finalize.remediate-{name}", name, reason)
-    run.auto("finalize.allocate-remediation", "finalize.reenter-execute")
-
-
-def interruption(round_number):
-    """What stops the machine or the plan while the round waits for its checks."""
-    def paused(run):
-        run.tick(5 * MINUTE)
-        run.mark("plan.paused", 31 * MINUTE)
-        run.open_wait("paused", 47)
-        run.tick(47 * MINUTE)
-
-    def asleep(run):
-        run.tick(6 * MINUTE)
-        minutes = until_clock(run, 6, 40)
-        run.open_wait("asleep", minutes)
-        run.tick(minutes * MINUTE)
-        # The checks ended while the machine slept; the analysis had expired and is asked for again.
-        run.mark("machine.slept", 4 * MINUTE)
-        with run.wait("ci", run.subject("analysis", PULL_REQUEST.format(412), "analysis of #412"), 20 * MINUTE, 2 * MINUTE):
-            run.tick(9 * MINUTE)
-
-    def held(run):
-        run.tick(3 * MINUTE)
-        hold = {"id": "H-0007", "kind": "integrity_hold", "node": "/".join(run.path), "start": run.now, "tried": 1}
-        run.mark("plan.held", 33 * MINUTE)
-        with run.wait("integrity_hold", run.subject("hold", "H-0007")):
-            run.tick(38 * MINUTE)
-        run.holds.append(hold | {"end": run.now})
-
-    return {2: paused, 5: asleep, 7: held}.get(round_number)
-
-
-def large_plan(handed_back=False):
-    """The plan `offline-queue`: thirty hours, ten rounds of the landing, and one of two ends."""
-    run = Run("offline-queue")
-    with run.state("phases.init", "deep"):
-        run.auto("init.classify")
-        with run.state("init.options", "confirm"), run.wait("operator_wait", run.subject("decision", "Q-031")):
-            run.tick(2 * MINUTE)
-        run.auto("init.ready")
-    route(run)
-    with run.state("phases.refine", "ready"):
-        run.model("refine.analyze", "analyst", 6, model="opus-5.6")
-        ask(run, "refine.awaiting_answers", "Q-033", 14)
-        run.model("refine.builder-check", "builder", 3)
-        run.model("refine.qgate", "review", 2, model="opus-5.6")
-        run.auto("refine.ready")
-    route(run)
-    with run.state("phases.outline", "passed"):
-        run.model("outline.deep", "planner", 16, model="opus-5.6")
-        run.model("outline.qgate", "review", 5, model="opus-5.6")
-        remediate(run, "outline.remediate-qgate", "qgate", "1 finding blocks")
-        run.model("outline.deep", "planner", 6, model="opus-5.6")
-        run.model("outline.qgate", "review", 4, model="opus-5.6")
-        run.auto("outline.gate")
-        ask(run, "outline.review", "Q-036", 58, [("plan.paused-with-question", 38)], paused=(20, 30))
-        run.auto("outline.route-review")
-    route(run)
-    with run.state("phases.plan", "ready"):
-        run.auto("plan.derive-tasks", seconds=3)
-        with run.state("plan.order-tasks"):
-            run.auto("method-test-first.order", "method-test-first.done")
-        run.model("plan.describe-tasks", "planner", 7, model="opus-5.6")
-        run.model("plan.qgate", "review", 3, model="opus-5.6")
-    route(run)
-    with run.state("phases.execute", "exit"):
-        execute_first_run(run)
-    route(run)
-    with run.state("phases.sanity-check", "passed"):
-        sanity(run)
-    route(run)
-    number = 412
-    rounds = [(27, (9, 12), 19), (18, (14, 21), 20), (21, (8, 11), 26), (19, (12, 24), 20), (28, (9, 10), 18),
-              (18, (8, 9), 23), (20, (11, 22), 19), (19, (7, 9), 24), (21, (8, 12), 20), (20, (9, 9), 19)]
-    marks = {1: ("finalize.concurrent-wait", 7), 8: ("time.unmeasured-running", 6)}
-    for round_number, (ci, reviews, analysis) in enumerate(rounds, 1):
-        cause, reason, _ = LOOP_BACKS[round_number - 1] if round_number <= len(LOOP_BACKS) else ("merged", "", [])
-        given_up = handed_back and cause == "queue"
-        with run.state("phases.finalize", "handed_back" if given_up else {"merged": "merged"}.get(cause, "reenter_execute")):
-            finalize_until_waits(run, round_number)
-            concurrent_wait(run, number, ci, reviews, analysis, {"ci": "ci_failed", "queue": "green"}.get(cause, "findings")
-                            if cause != "merged" else "green", marks.get(round_number), interruption(round_number))
-            if cause == "queue":
-                merge(run, number, 44, 17, True, {"merge.mutex": 29})
-                if given_up:
-                    hand_back(run)
-                    break
-                request_fix(run, cause, reason)
-            elif cause == "merged":
-                step(run, "automatic-review")
-                merge(run, number, 3, 19, False)
-                after_the_merge(run)
-            else:
-                request_fix(run, cause, reason)
-        if cause != "merged":
-            loop_back(run, round_number)
-    run.auto("handed_back" if handed_back else "completed", seconds=0)
-    return run
-
-
-def hand_back(run):
-    """The budget of the repairs is spent; the operator takes the change over."""
-    with run.state("finalize.remediate-ci", "exhausted"):
-        with run.state("remediation-ci.gather", "gathered"):
-            run.job("gather", 0.5, 10, reason="git")
-        run.model("remediation-ci.screen", "screen", 1, model="haiku-5.5")
-        run.auto("remediation-ci.budget-check", "remediation-ci.decide")
-        with run.state("remediation-ci.waiver-wait", "refused"):
-            with run.wait("operator_wait", run.subject("decision", "Q-052")):
-                run.tick(41 * MINUTE)
-        run.auto("remediation-ci.exhausted")
-    run.auto("finalize.hand-back", "finalize.record-metrics", "finalize.print-phase-breakdown", "finalize.emit-landing",
-             "finalize.archive-plan", "finalize.handed-back")
-
-
-def neighbour(plan_id, start, segments, seed, night=(0, 0)):
-    """A plan beside the large one, told by its phases and longest steps: (phase, [(step, reason, minutes, subject)]).
-
-    The machine is the same one, so what a step does over the night takes the night longer.
+    `lease` is what the plan waits for the merge mutex, `sync` what it does with it before the change is queued.
     """
-    run = Run(plan_id, start, seed)
+    run.play("finalize", "merge-gate[ready]")
+    sanity(run, "finalize.sanity-recheck")
+    for state, left_with, waiting in (("merge-lease", "succeeded", lease), ("merge-sync", outcome, sync)):
+        with run.within(f"finalize.{state}", left_with):
+            if waiting:
+                waiting()
+            else:
+                run.tick(3)
+    if outcome == "not_required":
+        run.play("finalize", "merge-barrier[pass] merge-dispatch[enqueued]")
 
-    def advance(minutes):
-        seconds = int(minutes * MINUTE)
-        if run.now < night[0] < run.now + seconds:
-            asleep = run.open_wait("asleep", 0)
-            asleep |= {"start": night[0], "end": night[1]}
-            seconds += night[1] - night[0]
-        run.tick(seconds)
 
-    for phase, steps in segments:
-        with run.state(f"phases.{phase}"):
-            for name, reason, minutes, subject in steps:
-                with run.state(name):
-                    if reason == "model_job":
-                        pieces = max(1, round(minutes / 24))
-                        for _ in range(pieces):
-                            task = run.task(subject, 0.3)
-                            task_wait = run.waits[-1]
-                            advance(minutes / pieces)
-                            task["end"] = task_wait["end"] = run.now
-                            task["tokens"] = int(minutes / pieces * 6900)
-                    elif reason == "build":
-                        run.job(name.partition(".")[2], minutes, 45)
-                    else:
-                        with run.wait(reason, subject and run.subject(*subject), 15 * MINUTE if reason == "ci" else None):
-                            advance(minutes)
-    run.auto("completed", seconds=0)
+def merge_queue(run, minutes, outcome):
+    number = PULLS[run.plan_id]
+    queue = run.subject("queue", PULL_REQUEST.format(number), f"merge queue, #{number}")
+    with run.within("finalize.merge-queue-wait", outcome), run.wait("merge_queue", queue, USUAL["queue"] * MINUTE):
+        run.tick(minutes * MINUTE)
+
+
+def close(run, outcome="merged", in_epic=True):
+    """The steps after the landing, up to the end of the plan's last phase."""
+    next_step(run)
+    with run.step("lessons-capture"):
+        run.play("finalize", "lessons-capture[signal] lessons-author[submitted]:4")
+    next_step(run)
+    for step, state in (("record-metrics", "record-metrics"),
+                        ("finalize-step-print-phase-breakdown", "print-phase-breakdown"),
+                        ("emit-landing", f"emit-landing[{'verified' if in_epic else 'not_orchestrated'}]")):
+        with run.step(step):
+            run.play("finalize", f"{state}:0.05")
+        next_step(run)
+    with run.step("archive-plan"):
+        run.play("finalize", f"archive-plan[{outcome}]:0.05")
+    run.play("finalize", outcome.replace("_", "-"))
+
+
+# --- the large plan
+
+
+def execute(run, deliverables):
+    """The fifteen tasks of the plan, deliverable by deliverable: one build fails, two tasks ask."""
+    run.marks_in_task["TASK-003"] = ("execute.early", 4)
+    with run.call("phases.execute"):
+        run.play("execute", "worktree-init:0.15")
+        for number, tasks in enumerate(deliverables, 1):
+            if number == 4:
+                ask_beside_a_build(run, *tasks)
+            elif number == 7:
+                envelope(run, "question_pending", (tasks[0], 3, "asked"))
+                quorum(run, "execute.task-question", "Q-043")
+                envelope(run, "chain_tail", *tasks)
+            else:
+                envelope(run, "chain_tail", *tasks)
+            if number == 2:
+                repair_build(run)
+            else:
+                close_deliverable(run, 4 + number % 3)
+        nothing_left(run)
+        leave_execute(run, 26, ("execute.build-running", 17))
+
+
+def ask_beside_a_build(run, seat, test):
+    """A worker starts a long build, asks a question and ends; its build runs on while the question waits for hours."""
+    envelope(run, "question_pending", (seat, 4, "asked"))
+    run.build_of(run.tasks[-1], 3, 165, 180)
+
+    def waiting():
+        run.mark("decision.while-build-runs", 150)
+        run.tick(176 * MINUTE)
+
+    ask(run, "execute.task-question", "Q-041", waiting)
+    envelope(run, "chain_tail", seat, test)
+
+
+def repair_build(run):
+    """The build of a deliverable fails: the repair is a task of its own, done before the build runs again."""
+    git(run, "execute.chain-tail-commit", f"{COMMIT} {KEEP}")
+    run.play("execute", "deliverable-build[failed]:5")
+    remediate(run, "execute.remediate-build",
+              "gather[failures]:0.1 budget-check[budget_left] decide[fix] fix-requested")
+    run.play("execute", "allocate-remediation")
+    fix = run.allocate("phases.execute", *FAILED_BUILD)
+    envelope(run, "remediation_chain_tail", *fix)
+    git(run, "execute.remediation-commit", f"{COMMIT} {KEEP}")
+    run.play("execute", "route-commit-cause[deliverable] deliverable-build[succeeded]:5 replan-check")
+
+
+def land(run, handed_back):
+    """Ten rounds in seven runs of the landing.
+
+    A round ends with what its checks found: a loop-back or a fix in the branch.
+    """
+    with landing(run):
+        settle(run, first=True)
+        checks(run, "ci_failed", lambda _: run.mark("finalize.concurrent-wait", 7),
+               ci=27, analysis=19, aster=9, birch=12)
+        tasks = round_back(run, "ci", 1)
+    execute_again(run, tasks)
+    with landing(run):
+        settle(run)
+        checks(run, "findings_open", lambda _: paused(run), ci=18, analysis=20, aster=14, birch=21)
+        tasks = round_back(run, "review", 2)
+    # The worker of the third task is lost, and the queue offers the task again.
+    execute_again(run, tasks, lambda made: envelope(
+            run, "remediation_chain_tail", *made[:2], (made[2], 2, "lost"), *made[2:]))
+    with landing(run):
+        settle(run)
+        checks(run, "findings_open", ci=21, analysis=26, aster=8, birch=11)
+        tasks = round_back(run, "review", 3)
+    run.marks_in_task[tasks[1]["id"]] = ("loop-back.third", 4)
+    execute_again(run, tasks)
+    with landing(run):
+        base_moved(run)
+        settle(run)
+        checks(run, "analysis_failed", ci=19, analysis=20, aster=12, birch=24)
+        fix_in_the_branch(run)
+        settle(run, simplified=True)
+        checks(run, "ci_failed", lambda waiting: asleep(run, waiting), ci=28, analysis=18, aster=9, birch=10)
+        tasks = round_back(run, "ci", 5, lambda: run.mark("machine.slept", 4))
+    execute_again(run, tasks)
+    with landing(run):
+        settle(run)
+        checks(run, "analysis_failed", ci=18, analysis=23, aster=8, birch=9)
+        fix_in_the_branch(run)
+        settle(run, simplified=True)
+        checks(run, "findings_open", lambda _: held(run), ci=20, analysis=19, aster=11, birch=22)
+        tasks = round_back(run, "review", 7)
+    execute_again(run, tasks, asks="Q-047")
+    with landing(run):
+        settle(run)
+        checks(run, "analysis_failed", lambda _: run.mark("time.unmeasured-running", 6),
+               ci=19, analysis=24, aster=7, birch=9)
+        fix_in_the_branch(run)
+        settle(run, simplified=True)
+        checks(run, "all_green", ci=21, analysis=20, aster=8, birch=12)
+        dropped_by_the_queue(run)
+        if handed_back:
+            give_up(run)
+            return
+        tasks = round_back(run, "ci", 9)
+    execute_again(run, tasks)
+    with landing(run):
+        settle(run)
+        checks(run, "all_green", ci=20, analysis=19, aster=9, birch=9)
+        reach_the_queue(run)
+        merge_queue(run, 19, "merged")
+        close(run)
+
+
+def round_back(run, cause, number, meanwhile=None):
+    reason, made = ROUNDS[number]
+    if meanwhile:
+        meanwhile()
+    return send_back(run, cause, f"round {number}: {reason}", made)
+
+
+def paused(run):
+    run.tick(5 * MINUTE)
+    pause(run, 47, "plan.paused", 31)
+
+
+def held(run):
+    run.tick(3 * MINUTE)
+    hold(run, 38, "plan.held", 33)
+
+
+def asleep(run, waiting):
+    """The machine sleeps from the evening until the morning. CI failed meanwhile, which the runtime sees then."""
+    run.tick(6 * MINUTE)
+    run.sleep(6, 40)
+    waiting.ci_until(run.now + 5)
+
+
+def base_moved(run):
+    """The trial merge finds that the base moved: the plan reviews what is left, rebases and resolves one conflict."""
+    next_step(run)
+    with run.step("finalize-step-sync-baseline"):
+        run.play("finalize", "sync-baseline[replan]:0.7")
+    with run.call("finalize.replan"):
+        run.play("replan", "gather[review] review[rebase_and_reverify_only]:4 integrate-base[conflict]:0.1")
+        with run.call("replan.resolve-conflict"):
+            run.play("remediation-merge", "gather[failures]:0.3 budget-check[budget_left] decide[fix] "
+                                          "apply-fix[fixed]:5 continue[rebased] resolved")
+        run.play("replan", "done")
+    run.replanned("the base moved", "no task changed; the change was rebased and is checked again")
+
+
+def dropped_by_the_queue(run):
+    """The green change waits for the merge mutex and is queued; the queue drops it, and so does CI after the rebase."""
+    def mutex():
+        run.mark("merge.mutex", 4.5)
+        with run.wait("merge_mutex", run.subject("plan", CONFLICT, CONFLICT), last_change=0):
+            run.tick(7 * MINUTE)
+
+    reach_the_queue(run, lease=mutex)
+    merge_queue(run, 17, "ejected")
+    run.play("finalize", "merge-queue-exit[re_enter]")
+    reach_the_queue(run, outcome="rebased")
+    checks(run, "ci_failed", state="finalize.merge-evidence-wait", ci=12, analysis=18, aster=9, birch=14)
+
+
+def give_up(run):
+    """The operator declines to merge with a red check: the repairs are used up, and the plan hands its change back."""
+    with run.call("finalize.remediate-ci"):
+        run.play("remediation-ci", "gather[failures]:0.5 budget-check[budget_left] decide[choice] "
+                                   "choose[request_waiver]:3")
+        asked = run.now
+        with run.within("remediation-ci.waiver-wait", "declined") as visit, run.wait(
+                "operator_wait", run.subject("decision", "Q-052")):
+            run.tick(41 * MINUTE)
+        run.decided("Q-052", visit, asked, "operator")
+        run.play("remediation-ci", "exhausted")
+    with run.call("finalize.replan"):
+        run.play("replan", "gather[review] review[hand_back]:4 hand-back")
+    run.replanned("a check stays red on the merged state", "the plan is handed back")
+    run.event("fallback")
+    run.play("finalize", "hand-back[handed_back]")
+    close(run, "handed_back")
+
+
+def large_plan(machine, handed_back=False):
+    """The plan `offline-queue`: more than thirty hours, ten rounds of the landing, and one of two ends."""
+    run = Run(PLAN, machine)
+
+    def paused_meanwhile():
+        run.mark("plan.paused-with-question", 38)
+        run.beside("paused", run.now + 20 * MINUTE, run.now + 50 * MINUTE)
+        run.tick(58 * MINUTE)
+
+    init(run, 2)
+    refine(run, "Q-033", 14)
+    outline(run, "Q-036", paused_meanwhile, reworked=True)
+    execute(run, plan_tasks(run))
+    check_sanity(run)
+    land(run, handed_back)
+    run.state("handed_back" if handed_back else "completed")
     return run
-
-
-def small_plan(end):
-    """A plan of one task beside the epic: most of its time it waits for what stands outside the machine."""
-    link = PULL_REQUEST.format(421)
-    steps = [
-        ("init", [("init.options", "operator_wait", 1, ("decision", "Q-048"))]),
-        ("refine", [("refine.analyze", "model_job", 3, "analyst")]),
-        ("outline", [("outline.deep", "model_job", 5, "planner"), ("outline.review", "operator_wait", 6, ("decision", "Q-049"))]),
-        ("plan", [("plan.describe-tasks", "model_job", 3, "planner")]),
-        ("execute", [("execute.envelope-ready", "model_job", 9, "implement"), ("execute.verify-sweep", "build", 6, None)]),
-        ("sanity-check", [("sanity.check", "build", 3, None)]),
-        ("finalize", [("finalize.concurrent-wait", "ci", 31, ("checks", link, "CI of #421")),
-                      ("finalize.review-window-wait", "review_bot_window", 44, ("review", link, "reviewer Birch")),
-                      ("finalize.merge-queue-wait", "merge_queue", 23, ("queue", link, "merge queue, #421"))])]
-    minutes = sum(minutes for _, inside in steps for _, _, minutes, _ in inside)
-    return neighbour("ticket-text", end - minutes * MINUTE, steps, 17)
-
-
-def neighbours(mutex, night):
-    """The other plans of the epic. `conflict-rules` holds the merge mutex while the large plan waits for it."""
-    pull = PULL_REQUEST.format
-    seat_cache = neighbour("seat-cache", -11 * 3600, [
-        ("init", [("init.options", "operator_wait", 4, ("decision", "Q-020"))]),
-        ("refine", [("refine.analyze", "model_job", 6, "analyst")]),
-        ("outline", [("outline.deep", "model_job", 14, "planner"), ("outline.review", "operator_wait", 31, ("decision", "Q-022"))]),
-        ("plan", [("plan.describe-tasks", "model_job", 6, "planner")]),
-        ("execute", [("execute.envelope-ready", "model_job", 74, "implement"), ("execute.verify-sweep", "build", 22, None)]),
-        ("sanity-check", [("sanity.check", "build", 3, None)]),
-        ("finalize", [("finalize.concurrent-wait", "ci", 34, ("checks", pull(398), "CI of #398")),
-                      ("finalize.merge-queue-wait", "merge_queue", 18, ("queue", pull(398), "merge queue, #398"))]),
-    ], 7)
-
-    def conflict_rules(fitted):
-        return neighbour("conflict-rules", 50 * MINUTE, [
-            ("init", [("init.options", "operator_wait", 3, ("decision", "Q-034"))]),
-            ("refine", [("refine.analyze", "model_job", 8, "analyst"),
-                        ("refine.awaiting_answers", "operator_wait", 22, ("decision", "Q-035"))]),
-            ("outline", [("outline.deep", "model_job", 19, "planner"),
-                         ("outline.review", "operator_wait", 47, ("decision", "Q-037"))]),
-            ("plan", [("plan.describe-tasks", "model_job", 9, "planner")]),
-            ("execute", [("execute.envelope-ready", "model_job", 310, "implement"), ("execute.verify-sweep", "build", 31, None),
-                         ("execute.task-question", "operator_wait", 505, ("decision", "Q-043")),
-                         ("execute.envelope-ready", "model_job", fitted, "implement"),
-                         ("execute.verify-sweep", "build", 29, None)]),
-            ("sanity-check", [("sanity.check", "build", 3, None)]),
-            ("finalize", [("finalize.concurrent-wait", "ci", 26, ("checks", pull(409), "CI of #409")),
-                          ("finalize.merge-queue-wait", "merge_queue", (mutex[1] - mutex[0]) / MINUTE + 6,
-                           ("queue", pull(409), "merge queue, #409"))])], 11, night)
-    # Its last tasks are fitted, so that it is in the merge queue exactly while the large plan waits for the mutex.
-    short = conflict_rules(60)
-    conflict = conflict_rules(60 + (mutex[1] - short.now) / MINUTE)
-    sync_view = neighbour("sync-status-view", 4 * 3600 + 25 * MINUTE, [
-        ("init", [("init.options", "operator_wait", 2, ("decision", "Q-039"))]),
-        ("refine", [("refine.analyze", "model_job", 5, "analyst")]),
-        ("outline", [("outline.deep", "model_job", 12, "planner"), ("outline.review", "operator_wait", 95, ("decision", "Q-040"))]),
-        ("plan", [("plan.describe-tasks", "model_job", 5, "planner")]),
-        ("execute", [("execute.envelope-ready", "model_job", 360, "implement"),
-                     ("execute.task-question", "operator_wait", 245, ("decision", "Q-044")),
-                     ("execute.envelope-ready", "model_job", 700, "implement")]),
-    ], 13, night)
-    return [seat_cache, conflict, sync_view]

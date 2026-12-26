@@ -2420,6 +2420,26 @@ class MockRuntimeEngineTest {
                 () -> assertEquals(before, engine.currentScenario().name(), "the refused switch changes nothing"));
     }
 
+    @Test
+    @DisplayName("refuses a completion report whose time is no object, before anything is switched")
+    void refusesACompletionReportWithAMalformedTime() {
+        var before = engine.currentScenario().name();
+        var malformed = Generators.integers(1, 3600).next();
+        registry.register(withStartRuntimeFixture(StandardScenarios.TYPICAL_RUN + "#ended.merged", runtime -> {
+            var reports = Objects.requireNonNull(JsonTree.asArray(runtime.get("completion_reports")));
+            var first = Objects.requireNonNull(JsonTree.asObject(reports.getFirst()));
+            var report = new LinkedHashMap<String, Object>(first);
+            report.put("time", malformed);
+            runtime.put("completion_reports", List.of(report));
+        }));
+
+        var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(brokenName));
+
+        assertAll(
+                () -> assertEquals("facts.runtime.completion_reports.time must be an object", failure.getMessage()),
+                () -> assertEquals(before, engine.currentScenario().name(), "the refused switch changes nothing"));
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"without subject_id", "without subject_kind", "with an unrecognized subject_kind",
             "with a non-object item"})
