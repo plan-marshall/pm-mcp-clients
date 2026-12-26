@@ -24,8 +24,8 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.DocumentsMode;
 
 import org.junit.jupiter.api.DisplayName;
