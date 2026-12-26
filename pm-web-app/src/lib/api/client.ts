@@ -1034,8 +1034,39 @@ export interface ReviewItem {
   trust: string;
   state: string;
   /** What the planning role proposes; the kind is the wire's word, a later one included. */
-  proposal?: { kind: string; rationale: string } | null;
+  proposal?: ReviewProposal | null;
+  /** The version of the record the item stands on, which an answer to its proposal names. */
+  version?: string | null;
 }
+
+/** What the planning role proposes for an item, and why. */
+export interface ReviewProposal {
+  kind: string;
+  rationale: string;
+}
+
+/** An undecided item with its proposal as the operator saw it. */
+export interface SeenProposal {
+  item_id: string;
+  proposal: ReviewProposal;
+  version: string;
+}
+
+/** The acts on one item of a register under review; each is the last segment of its route. */
+export type ReviewItemAction =
+  | 'keep'
+  | 'drop'
+  | 'promote'
+  | 'edit'
+  | 'instruct'
+  | 'accept'
+  | 'instruct_again'
+  | 'discard'
+  | 'stage'
+  | 'back';
+
+/** What makes a watch be checked again: the epic's next landing, or the default branch moving on. */
+export type WatchTrigger = 'landing' | 'base_advanced';
 
 /** A plan the planning role drafts for a promoted item. */
 export interface DraftedPlan {
@@ -4966,141 +4997,53 @@ export class ApiClient {
   ): Promise<ReviewResource> {
     return this.request<ReviewResource>(
       'GET',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review?register=${register}`,
+      `/api/v1/epics/${encodeURIComponent(epicId)}/registers/${register}`,
     );
   }
 
   /**
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @param itemId the item to keep
-   * @param as `finding` or `watch`
-   * @returns the review after the disposition
-   */
-  public async keepReviewItem(
-    epicId: string,
-    register: 'findings' | 'watches',
-    itemId: string,
-    as: 'finding' | 'watch',
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/items/${encodeURIComponent(itemId)}/keep`,
-      { register, as },
-    );
-  }
-
-  /**
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @param itemId the item to drop
-   * @param reason why the operator drops it
-   * @returns the review after the disposition
-   */
-  public async dropReviewItem(
-    epicId: string,
-    register: 'findings' | 'watches',
-    itemId: string,
-    reason: string,
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/items/${encodeURIComponent(itemId)}/drop`,
-      { register, reason },
-    );
-  }
-
-  /**
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @param itemId the item to promote
-   * @param instruction what the planning role should change, or `null` for the first draft
-   * @returns the review with the drafted plan
-   */
-  public async promoteReviewItem(
-    epicId: string,
-    register: 'findings' | 'watches',
-    itemId: string,
-    instruction?: string,
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/items/${encodeURIComponent(itemId)}/promote`,
-      instruction ? { register, instruction } : { register },
-    );
-  }
-
-  /**
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @param itemId the item whose statement and rules are rewritten
-   * @param instruction what to adapt or add, in the operator's words
-   * @returns the review with the read-back
-   */
-  public async editReviewItem(
-    epicId: string,
-    register: 'findings' | 'watches',
-    itemId: string,
-    instruction: string,
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/items/${encodeURIComponent(itemId)}/edit`,
-      { register, instruction },
-    );
-  }
-
-  /**
-   * Applies the read-back the planning role proposed.
+   * Sends one act on an item of a register under review.
    *
    * @param epicId the epic
    * @param register `findings` or `watches`
-   * @returns the review after the change
+   * @param itemId the item
+   * @param action the act
+   * @param body what the act carries: `as` and `trigger` of a keep, `reason` of a drop, `text` of an
+   *     instruction; nothing for every other act
+   * @returns the review after the act
    */
-  public async acceptReviewReadBack(
+  public async actOnReviewItem(
     epicId: string,
     register: 'findings' | 'watches',
+    itemId: string,
+    action: ReviewItemAction,
+    body: Record<string, unknown> = {},
   ): Promise<ReviewResource> {
     return this.request<ReviewResource>(
       'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/read-back/accept`,
-      { register },
+      `/api/v1/epics/${encodeURIComponent(epicId)}/registers/${register}/items/${encodeURIComponent(itemId)}/actions/${action}`,
+      body,
     );
   }
 
   /**
-   * Discards the read-back and returns to the item as it was.
+   * Accepts the planning role's proposals, each as the operator saw it: the runtime refuses the whole
+   * act with `conflict` where one changed since.
    *
    * @param epicId the epic
    * @param register `findings` or `watches`
-   * @returns the review before the change
+   * @param items the undecided items with their proposals and versions
+   * @returns the items that stay open, since their proposal needs a drafted plan or a trigger
    */
-  public async discardReviewReadBack(
+  public async acceptRemainingProposals(
     epicId: string,
     register: 'findings' | 'watches',
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
+    items: SeenProposal[],
+  ): Promise<{ left_open: string[] }> {
+    return this.request<{ left_open: string[] }>(
       'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/read-back/discard`,
-      { register },
-    );
-  }
-
-  /**
-   * Stages the plan the planning role drafted for a promoted item.
-   *
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @returns the review after the plan was staged
-   */
-  public async stageReviewPlan(
-    epicId: string,
-    register: 'findings' | 'watches',
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/plan/stage`,
-      { register },
+      `/api/v1/epics/${encodeURIComponent(epicId)}/registers/${register}/actions/accept_remaining`,
+      { items },
     );
   }
 
@@ -5109,14 +5052,14 @@ export class ApiClient {
    * @param register `findings` or `watches`
    * @returns the review after the decisions were written to the epic's ledger
    */
-  public async commitReview(
+  public async finishReview(
     epicId: string,
     register: 'findings' | 'watches',
   ): Promise<ReviewResource> {
     return this.request<ReviewResource>(
       'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/commit`,
-      { register },
+      `/api/v1/epics/${encodeURIComponent(epicId)}/registers/${register}/actions/finish`,
+      {},
     );
   }
 

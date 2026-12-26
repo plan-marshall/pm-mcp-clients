@@ -735,6 +735,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SEGMENT_HOLDS = "/holds";
     private static final String SEGMENT_HOLDS_PATH = "/holds/";
     private static final String SEGMENT_DECOMPOSITION = "/decomposition";
+    private static final String SEGMENT_REGISTERS = "/registers/";
     private static final String PATH_EPICS_PREFIX = "/api/v1/epics/";
     private static final String SUFFIX_INTENT = "/intent";
     private static final String SUFFIX_OUTLINE = "/outline";
@@ -6879,12 +6880,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
 
-        if (path.endsWith("/review")) {
-            handleGetReview(request, response, controlSubjectId(path, PATH_EPICS_PREFIX, "/review"));
+        var epicId = path.substring(PATH_EPICS_PREFIX.length());
+        var registers = epicId.indexOf(SEGMENT_REGISTERS);
+        if (registers > 0) {
+            var register = epicId.substring(registers + SEGMENT_REGISTERS.length());
+            if (register.isEmpty() || register.contains("/")) {
+                return false;
+            }
+            handleGetReview(response, epicId.substring(0, registers), register);
             return true;
         }
 
-        var epicId = path.substring(PATH_EPICS_PREFIX.length());
         if (!epicId.isEmpty() && !epicId.contains("/")) {
             handleGetEpicResource(response, epicId);
             return true;
@@ -7588,16 +7594,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private void handleGetReview(MockHttpRequest request, MockHttpResponse response, String epicId)
-            throws IOException {
-        var register = queryValue(request, "register");
-        var wanted = register != null && !register.isBlank() ? register : FIELD_FINDINGS;
+    private void handleGetReview(MockHttpResponse response, String epicId, String register) throws IOException {
         synchronized (controlLock) {
-            var review = controlReviews.get(reviewKey(epicId, wanted));
+            var review = controlReviews.get(reviewKey(epicId, register));
             if (review == null) {
                 response.json(404, Map.of(KEY_ERROR, epicKnownUnderControlLock(epicId)
                                 ? ERR_TARGET_NOT_FOUND : ERR_SCOPE_NOT_FOUND,
-                        KEY_MESSAGE, "No " + wanted + " review for epic: " + epicId));
+                        KEY_MESSAGE, "No " + register + " review for epic: " + epicId));
                 return;
             }
             response.json(200, review.toMap());

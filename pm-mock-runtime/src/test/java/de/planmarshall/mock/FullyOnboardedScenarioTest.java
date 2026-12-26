@@ -216,7 +216,7 @@ class FullyOnboardedScenarioTest {
                 endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/tokens", EpicTokens::fromJson));
                 endpoints.add(new Endpoint("/api/v1/epics/relay-hardening", EpicResource::fromJson));
                 endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/archive-check", ArchiveCheck::fromJson));
-                endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/review", ReviewResource::fromJson));
+                endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/registers/findings", ReviewResource::fromJson));
                 endpoints.add(new Endpoint("/api/v1/plans/fix-relay/chat", ChatResource::fromJson));
 
                 for (var endpoint : endpoints) {

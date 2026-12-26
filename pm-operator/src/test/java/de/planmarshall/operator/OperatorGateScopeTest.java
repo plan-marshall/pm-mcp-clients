@@ -40,6 +40,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.control.ReviewItemAction;
 import de.planmarshall.api.host.HostDetection;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -752,9 +753,12 @@ class OperatorGateScopeTest {
                             () -> assertThrows(OperatorRefusedException.class,
                                                 () -> client.updateSettings("fix-relay", 1L, "a", "b")),
                             () -> assertThrows(OperatorRefusedException.class,
-                                                () -> client.disposition("relay-hardening", "F-1", "kept", null)),
+                                                () -> client.reviewItemAct("relay-hardening", "findings", "F-1",
+                                                                    ReviewItemAction.KEEP, Map.of())),
                             () -> assertThrows(OperatorRefusedException.class,
-                                                () -> client.commitReview("relay-hardening")),
+                                                () -> client.acceptRemaining("relay-hardening", "findings", List.of())),
+                            () -> assertThrows(OperatorRefusedException.class,
+                                                () -> client.finishReview("relay-hardening", "findings")),
                             () -> assertThrows(OperatorRefusedException.class,
                                                 () -> client.chatTurn("plan", "fix-relay", "hi")),
                             () -> assertThrows(OperatorRefusedException.class,

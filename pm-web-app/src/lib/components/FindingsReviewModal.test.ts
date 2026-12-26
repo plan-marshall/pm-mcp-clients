@@ -25,6 +25,7 @@ describe('FindingsReviewModal component', () => {
         origin: 'landing of relay-reconnect (#211)',
         trust: 'trusted',
         state: 'open',
+        version: 'sha256:4',
         proposal: { kind: 'promote', rationale: 'it needs a change across two modules' },
       },
       {
@@ -241,7 +242,7 @@ describe('FindingsReviewModal component', () => {
     );
   });
 
-  it('keeps an item as a finding or moves it to the watches', async () => {
+  it('keeps an item as a finding, or moves it to the watches with what makes it be checked again', async () => {
     const onKeep = vi.fn();
     render(FindingsReviewModal, {
       props: { epicId: 'relay-hardening', review, open: true, onKeep },
@@ -250,9 +251,41 @@ describe('FindingsReviewModal component', () => {
     await fireEvent.click(screen.getByTestId('review-item-F-0004'));
     await fireEvent.click(screen.getByTestId('review-keep'));
     await fireEvent.click(screen.getByTestId('review-move'));
+    expect(onKeep.mock.calls).toEqual([['F-0004', 'finding']]);
+    expect(screen.getByTestId('review-trigger')).toHaveTextContent('When is it checked again?');
+    await fireEvent.click(screen.getByTestId('review-trigger-landing'));
+    expect(screen.queryByTestId('review-trigger')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('review-move'));
+    await fireEvent.click(screen.getByTestId('review-trigger-base_advanced'));
 
-    expect(onKeep).toHaveBeenNthCalledWith(1, 'F-0004', 'finding');
-    expect(onKeep).toHaveBeenNthCalledWith(2, 'F-0004', 'watch');
+    expect(onKeep.mock.calls.slice(1)).toEqual([
+      ['F-0004', 'watch', 'landing'],
+      ['F-0004', 'watch', 'base_advanced'],
+    ]);
+  });
+
+  it('asks for no trigger where a watch stays one or moves to the findings', async () => {
+    const onKeep = vi.fn();
+    render(FindingsReviewModal, {
+      props: { epicId: 'relay-hardening', register: 'watches', review, open: true, onKeep },
+    });
+
+    await fireEvent.click(screen.getByTestId('review-keep'));
+    await fireEvent.click(screen.getByTestId('review-move'));
+
+    expect(onKeep.mock.calls).toEqual([
+      ['F-0004', 'watch'],
+      ['F-0004', 'finding'],
+    ]);
+  });
+
+  it('forgets the question for the trigger when another item is selected', async () => {
+    render(FindingsReviewModal, { props: { epicId: 'relay-hardening', review, open: true } });
+    await fireEvent.click(screen.getByTestId('review-move'));
+
+    await fireEvent.click(screen.getByTestId('review-item-F-0005'));
+
+    expect(screen.queryByTestId('review-trigger')).not.toBeInTheDocument();
   });
 
   it('drops an item only once the reason is given', async () => {
@@ -273,21 +306,21 @@ describe('FindingsReviewModal component', () => {
 
   it('asks the planning role to promote or edit an item', async () => {
     const onPromote = vi.fn();
-    const onEdit = vi.fn();
+    const onInstruct = vi.fn();
     render(FindingsReviewModal, {
-      props: { epicId: 'relay-hardening', review, open: true, onPromote, onEdit },
+      props: { epicId: 'relay-hardening', review, open: true, onPromote, onInstruct },
     });
 
     await fireEvent.click(screen.getByTestId('review-item-F-0004'));
     await fireEvent.click(screen.getByTestId('review-promote'));
-    expect(onPromote).toHaveBeenCalledWith('F-0004', undefined);
+    expect(onPromote).toHaveBeenCalledWith('F-0004');
 
     await fireEvent.click(screen.getByTestId('review-edit'));
     await fireEvent.input(screen.getByTestId('review-instruction'), {
       target: { value: 'name the transport' },
     });
     await fireEvent.click(screen.getByTestId('review-instruct'));
-    expect(onEdit).toHaveBeenCalledWith('F-0004', 'name the transport');
+    expect(onInstruct).toHaveBeenCalledWith('F-0004', 'name the transport');
   });
 
   it.each([
@@ -310,7 +343,7 @@ describe('FindingsReviewModal component', () => {
     'takes a dictation into the instruction of %s, for its project',
     async (_what, field, shown) => {
       const { sentFrom } = allowDictation();
-      const onEdit = vi.fn();
+      const onInstruct = vi.fn();
       const onPromote = vi.fn();
       render(FindingsReviewModal, {
         props: {
@@ -319,7 +352,7 @@ describe('FindingsReviewModal component', () => {
           project: 'pm-relay',
           review: shown,
           open: true,
-          onEdit,
+          onInstruct,
         },
       });
       await fireEvent.click(screen.getByTestId('review-item-F-0004'));
@@ -330,7 +363,7 @@ describe('FindingsReviewModal component', () => {
       expect(await sentFrom(await screen.findByTestId(field))).toMatchObject({
         project: 'pm-relay',
       });
-      expect(onEdit).not.toHaveBeenCalled();
+      expect(onInstruct).not.toHaveBeenCalled();
       expect(onPromote).not.toHaveBeenCalled();
     },
   );
@@ -390,43 +423,150 @@ describe('FindingsReviewModal component', () => {
     expect(screen.getByTestId('review-read-back-discard')).toBeInTheDocument();
   });
 
-  it('asks the planning role to draft the plan again only with the operator’s words', async () => {
-    const onPromote = vi.fn();
-    render(FindingsReviewModal, {
-      props: {
-        epicId: 'relay-hardening',
-        review: {
-          ...review,
-          drafted_plan: {
-            plan_id: 'relay-cursor-fix',
-            objective: 'fix the cursor order',
-            deliverables: ['the cursor order'],
-            surface: ['pm-relay/src'],
-            dependencies: [],
-          },
-        },
-        open: true,
-        onPromote,
-      },
-    });
+  /** The review with a plan drafted for its first item. */
+  const drafted: ReviewResource = {
+    ...review,
+    drafted_plan: {
+      plan_id: 'relay-cursor-fix',
+      objective: 'fix the cursor order',
+      deliverables: ['the cursor order'],
+      surface: ['pm-relay/src'],
+      dependencies: [],
+    },
+  };
 
-    await fireEvent.click(screen.getByTestId('review-item-F-0004'));
+  it('asks the planning role to draft the plan again only with the operator’s words', async () => {
+    const onInstruct = vi.fn();
+    render(FindingsReviewModal, {
+      props: { epicId: 'relay-hardening', review: drafted, open: true, onInstruct },
+    });
     await fireEvent.click(screen.getByTestId('review-promote'));
-    expect(onPromote).toHaveBeenCalledWith('F-0004', undefined);
     expect(await screen.findByTestId('review-drafted-plan')).toBeInTheDocument();
 
-    onPromote.mockClear();
     // An empty redraft sends nothing: the act was disabled before the restyle and stays inert.
     await fireEvent.click(screen.getByTestId('review-plan-redraft'));
-    expect(onPromote).not.toHaveBeenCalled();
+    expect(onInstruct).not.toHaveBeenCalled();
 
     await fireEvent.input(screen.getByTestId('review-plan-instruction'), {
       target: { value: 'name the transport' },
     });
     await fireEvent.click(screen.getByTestId('review-plan-redraft'));
 
-    expect(onPromote).toHaveBeenCalledWith('F-0004', 'name the transport');
+    expect(onInstruct).toHaveBeenCalledWith('F-0004', 'name the transport');
   });
+
+  it('shows a draft that waits without asking for a new one, and tells the runtime of the way back', async () => {
+    const onPromote = vi.fn();
+    const onBack = vi.fn();
+    render(FindingsReviewModal, {
+      props: { epicId: 'relay-hardening', review: drafted, open: true, onPromote, onBack },
+    });
+
+    await fireEvent.click(screen.getByTestId('review-promote'));
+    expect(screen.getByTestId('review-drafted-plan')).toHaveTextContent('relay-cursor-fix');
+    await fireEvent.click(screen.getByTestId('review-plan-back'));
+
+    expect(onPromote).not.toHaveBeenCalled();
+    expect(onBack.mock.calls).toEqual([['F-0004']]);
+    expect(screen.queryByTestId('review-drafted-plan')).not.toBeInTheDocument();
+  });
+
+  it('reads a change back at the item it was asked for only, and names it in each act', async () => {
+    const onAcceptReadBack = vi.fn();
+    const onDiscardReadBack = vi.fn();
+    const twoOpen = { ...review, items: review.items.map((item) => ({ ...item, state: 'open' })) };
+    const props = {
+      epicId: 'relay-hardening',
+      review: twoOpen as ReviewResource,
+      open: true,
+      onAcceptReadBack,
+      onDiscardReadBack,
+    };
+    const { rerender } = render(FindingsReviewModal, { props });
+    await fireEvent.click(screen.getByTestId('review-edit'));
+    await fireEvent.input(screen.getByTestId('review-instruction'), {
+      target: { value: 'name the transport' },
+    });
+    await fireEvent.click(screen.getByTestId('review-instruct'));
+    await rerender({
+      ...props,
+      review: { ...twoOpen, read_back: { kind: 'statement', before: 'before', after: 'after' } },
+    });
+
+    await fireEvent.click(screen.getByTestId('review-item-F-0005'));
+    expect(screen.queryByTestId('review-read-back')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('review-item-F-0004'));
+    await fireEvent.click(screen.getByTestId('review-read-back-accept'));
+    await fireEvent.click(screen.getByTestId('review-read-back-discard'));
+
+    expect(onAcceptReadBack.mock.calls).toEqual([['F-0004']]);
+    expect(onDiscardReadBack.mock.calls).toEqual([['F-0004']]);
+  });
+
+  it('leaves the draft and the read-back at their item where an act on another one is refused', async () => {
+    const twoOpen = { ...drafted, items: review.items.map((item) => ({ ...item, state: 'open' })) };
+    const props = {
+      epicId: 'relay-hardening',
+      review: twoOpen as ReviewResource,
+      open: true,
+      onPromote: vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false),
+      onInstruct: vi.fn().mockResolvedValue(false),
+    };
+    const { rerender } = render(FindingsReviewModal, {
+      props: { ...props, review: { ...twoOpen, drafted_plan: null } as ReviewResource },
+    });
+    await fireEvent.click(screen.getByTestId('review-promote'));
+    await rerender(props);
+    expect(await screen.findByTestId('review-drafted-plan')).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByTestId('review-item-F-0005'));
+    await fireEvent.click(screen.getByTestId('review-promote'));
+    expect(props.onPromote).toHaveBeenLastCalledWith('F-0005');
+    await waitFor(() =>
+      expect(screen.queryByTestId('review-drafted-plan')).not.toBeInTheDocument(),
+    );
+    await fireEvent.click(screen.getByTestId('review-edit'));
+    await fireEvent.input(screen.getByTestId('review-instruction'), {
+      target: { value: 'name the transport' },
+    });
+    await fireEvent.click(screen.getByTestId('review-instruct'));
+
+    await fireEvent.click(screen.getByTestId('review-item-F-0004'));
+    await fireEvent.click(screen.getByTestId('review-promote'));
+    expect(screen.getByTestId('review-drafted-plan')).toBeInTheDocument();
+    expect(props.onPromote).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes no second answer to a read-back while the first is under way', async () => {
+    render(FindingsReviewModal, {
+      props: {
+        epicId: 'relay-hardening',
+        review: { ...review, read_back: { kind: 'statement', before: 'before', after: 'after' } },
+        open: true,
+        busy: true,
+      },
+    });
+
+    for (const answer of ['accept', 'instruct', 'discard']) {
+      expect(screen.getByTestId(`review-read-back-${answer}`)).toBeDisabled();
+    }
+  });
+
+  it.each(['review-keep', 'review-drop', 'review-promote', 'review-edit', 'review-move'])(
+    'takes back the question for the trigger at %s',
+    async (act) => {
+      render(FindingsReviewModal, { props: { epicId: 'relay-hardening', review, open: true } });
+      await fireEvent.input(screen.getByTestId('review-drop-reason'), {
+        target: { value: 'covered elsewhere' },
+      });
+      await fireEvent.click(screen.getByTestId('review-move'));
+      expect(screen.getByTestId('review-trigger')).toBeInTheDocument();
+
+      await fireEvent.click(screen.getByTestId(act));
+
+      expect(screen.queryByTestId('review-trigger')).not.toBeInTheDocument();
+    },
+  );
 
   it('stages a drafted plan after a promotion', async () => {
     const onStagePlan = vi.fn();
@@ -453,7 +593,7 @@ describe('FindingsReviewModal component', () => {
     expect(await screen.findByTestId('review-drafted-plan')).toHaveTextContent('relay-cursor-fix');
     await fireEvent.click(screen.getByTestId('review-plan-stage'));
 
-    expect(onStagePlan).toHaveBeenCalled();
+    expect(onStagePlan).toHaveBeenCalledWith('F-0004');
   });
 
   /** The review with one open item of each proposal, one of an unknown kind and one without. */
@@ -476,24 +616,24 @@ describe('FindingsReviewModal component', () => {
       [
         'F-0000 statement 0 keep · rationale 0',
         'F-0001 statement 1 drop · rationale 1',
-        'F-0002 statement 2 move to the watches · rationale 2',
+        'F-0002 statement 2 move to the watches · stays open · rationale 2',
         'F-0003 statement 3 promote to a plan · stays open · rationale 3',
         'F-0004 statement 4 no proposal · stays open',
         'F-0005 statement 5 no proposal · stays open',
       ],
-      'Take the proposal for these 3 items?',
+      'Take the proposal for these 2 items?',
     ],
     [
       'de',
       [
         'F-0000 statement 0 behalten · rationale 0',
         'F-0001 statement 1 verwerfen · rationale 1',
-        'F-0002 statement 2 zu den Beobachtungen verschieben · rationale 2',
+        'F-0002 statement 2 zu den Beobachtungen verschieben · bleibt offen · rationale 2',
         'F-0003 statement 3 zu einem Plan machen · bleibt offen · rationale 3',
         'F-0004 statement 4 kein Vorschlag · bleibt offen',
         'F-0005 statement 5 kein Vorschlag · bleibt offen',
       ],
-      'Den Vorschlag für diese 3 Einträge übernehmen?',
+      'Den Vorschlag für diese 2 Einträge übernehmen?',
     ],
   ] as Array<['en' | 'de', string[], string]>)(
     'lists each remaining item with its proposal before the one confirmation (%s)',
@@ -524,7 +664,7 @@ describe('FindingsReviewModal component', () => {
     await fireEvent.click(screen.getByTestId('review-accept-remaining'));
 
     expect(screen.getByTestId('review-remaining-confirm')).toHaveTextContent(
-      '1 item is proposed for a plan and stays open: read its draft first.',
+      '1 proposal needs a drafted plan or a trigger: its item stays open.',
     );
     expect(screen.queryByTestId('review-remaining-yes')).not.toBeInTheDocument();
   });

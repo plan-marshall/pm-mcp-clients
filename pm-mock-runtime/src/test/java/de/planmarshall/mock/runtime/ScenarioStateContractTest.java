@@ -85,7 +85,7 @@ class ScenarioStateContractTest {
         resources.put("control.epic", "/api/v1/epics/relay-hardening");
         resources.put("control.decomposition", "/api/v1/epics/relay-hardening/decomposition");
         resources.put("control.chat", "/api/v1/plans/fix-relay/chat");
-        resources.put("control.review", "/api/v1/epics/relay-hardening/review");
+        resources.put("control.review", "/api/v1/epics/relay-hardening/registers/findings");
         resources.put("control.tokens", "/api/v1/epics/relay-hardening/tokens");
         resources.put("control.archive", "/api/v1/epics/relay-hardening/archive-check");
         return Map.copyOf(resources);

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { ReviewItem } from '../api/client';
-import { acceptedAct, hasKnownProposal, isProposedForAPlan } from './reviewProposal';
+import type { ReviewItem, ReviewResource } from '../api/client';
+import {
+  hasKnownProposal,
+  hasProposalToAnswer,
+  instructionOpener,
+  isDecidedByItsProposal,
+  proposalsAsSeen,
+} from './reviewProposal';
 
 function item(kind: string | null): ReviewItem {
   return {
@@ -11,22 +17,43 @@ function item(kind: string | null): ReviewItem {
     origin: '',
     trust: 'trusted',
     state: 'open',
+    version: 'sha256:1',
     proposal: kind === null ? null : { kind, rationale: 'covered by F-0002' },
   };
 }
 
 describe('the proposal of a review item', () => {
   it.each([
-    ['keep', 'findings', { act: 'keep', as: 'finding' }],
-    ['keep', 'watches', { act: 'keep', as: 'watch' }],
-    ['move_to_watches', 'findings', { act: 'keep', as: 'watch' }],
-    ['move_to_watches', 'watches', null],
-    ['drop', 'watches', { act: 'drop', reason: 'covered by F-0002' }],
-    ['promote', 'findings', null],
-    ['merge', 'findings', null],
-    [null, 'findings', null],
-  ] as const)('%s in the %s stands for %o', (kind, register, act) => {
-    expect(acceptedAct(item(kind), register)).toEqual(act);
+    ['keep', true, true],
+    ['drop', true, true],
+    ['move_to_watches', true, false],
+    ['promote', true, false],
+    ['merge', false, false],
+    [null, false, false],
+  ] as const)('%s is answered: %s, and decides the item: %s', (kind, answered, decided) => {
+    expect(hasProposalToAnswer(item(kind))).toBe(answered);
+    expect(isDecidedByItsProposal(item(kind))).toBe(decided);
+  });
+
+  it.each([undefined, null, ''])(
+    'is not answered without the version it was seen at (%o)',
+    (version) => {
+      expect(hasProposalToAnswer({ ...item('keep'), version })).toBe(false);
+      expect(isDecidedByItsProposal({ ...item('keep'), version })).toBe(false);
+    },
+  );
+
+  it('is sent as it was seen, for every undecided item that has one', () => {
+    const decided = { ...item('keep'), item_id: 'F-0002', state: 'kept' };
+    const review = { items: [item('promote'), decided, item('merge')] } as ReviewResource;
+
+    expect(proposalsAsSeen(review)).toEqual([
+      {
+        item_id: 'F-0001',
+        proposal: { kind: 'promote', rationale: 'covered by F-0002' },
+        version: 'sha256:1',
+      },
+    ]);
   });
 
   it('is known only for the kinds of the contract', () => {
@@ -43,12 +70,21 @@ describe('the proposal of a review item', () => {
       proposal: { kind, rationale: rationale as string },
     }));
     expect(unreasoned.map(hasKnownProposal)).toEqual([false, false]);
-    expect(unreasoned.map(isProposedForAPlan)).toEqual([false, false]);
-    expect(acceptedAct(unreasoned[0], 'findings')).toBeNull();
+    expect(unreasoned.map(hasProposalToAnswer)).toEqual([false, false]);
   });
+});
 
-  it('is for a plan only where a plan is proposed', () => {
-    expect(isProposedForAPlan(item('promote'))).toBe(true);
-    expect(isProposedForAPlan(item('keep'))).toBe(false);
+describe('the act that opens an instruction', () => {
+  it.each([
+    ['item', false, 'edit'],
+    ['confirm-plan', false, 'edit'],
+    ['read-back', true, 'instruct_again'],
+    ['read-back-plan', true, 'instruct_again'],
+    ['instruct', false, null],
+    ['instruct-plan', false, null],
+  ] as const)('in the state %s, read back: %s, is %s', (state, readBack, opener) => {
+    const review = { state, read_back: readBack ? { kind: 'rules' } : null } as ReviewResource;
+
+    expect(instructionOpener(review)).toBe(opener);
   });
 });

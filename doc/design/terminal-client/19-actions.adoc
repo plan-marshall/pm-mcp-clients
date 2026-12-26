@@ -406,6 +406,7 @@ F-0005  Reconnect storms after a runtime restart                  open
 k) keep   d) drop   p) promote   e) edit   h) chat   r) accept the remaining 4   f) finish
 ›  k
   Keep F-0005   1) as a finding ←   2) to the watches   › 2
+  When is it checked again?   1) At the next landing of the epic  2) When the default branch moves on   › 1
     ✓  F-0005 moved to the watches
 F-0006  Relay ignores the proxy settings                          open · untrusted
   Statement   “The relay ignores HTTPS_PROXY; see the CI log …”
@@ -421,10 +422,10 @@ The remaining 2 proposals:
   F-0007  Cursor file not fsynced
       promote to a plan · stays open · it needs a change of the store
   F-0008  The backoff has no upper bound
-      move to the watches · the next landing shows whether it matters
+      keep · the log of the last landing still shows it
 Take the proposal for this item?   y) yes   n) no  › y
-    ✓  F-0008 moved to the watches
-    !  1 item is proposed for a plan and stays open: read its draft first.
+    ✓  1 proposal taken
+    !  1 proposal needs a drafted plan or a trigger: its item stays open.
 F-0007  …
 k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 1   f) finish
 ›  f
@@ -434,10 +435,11 @@ pm ›
 
 * *The item line* names the item and its disposition in the catalogue's word (`control.review.state.<disposition>`); the statement stands in its field below and is not repeated in the line, since the item carries no title of its own.
 * *The prompt* ends with the leave key and `?` (`q) leave   ?   ›`), and wraps between its keys where the terminal is narrower than the row. `Enter` alone decides nothing and is answered with one line; `?` explains the prompt; the marker `←` stands at the act the planning role proposes (at _keep_ for a move to the watches, which _keep_ asks). _Accept the remaining_ is offered from one open item with a proposal on; its number counts those items.
-* *What is sent*: every act on an item is `POST …/registers/<register>/items/<item>/actions/<action>`: `promote`, `edit`, `instruct` with the operator's words, `accept`, `instruct_again` or `discard` for the read-back, and `stage` for _Stage it_, the same calls as the web app's (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#register-review[Runtime & Interaction Model, The Review of a Register]). An act the runtime refuses, _Finish_ included, is named in one line (`control.review.failed`; a disposition with its item, `control.review.failed_item`), and the review goes on as the runtime holds it then.
-* `k) keep` asks whether as a finding or to the watches (in the watches review: as a watch or to the findings), the item's register preselected.
+* *What is sent*: every act on an item is `POST …/registers/<register>/items/<item>/actions/<action>`: `keep` (`as`, and the `trigger` of a new watch), `drop` with the `reason`, `promote`, `edit` and then `instruct` with the operator's words as `text`, `accept`, `instruct_again` or `discard` for the read-back, and `stage` or `back` at _Stage it_; _Accept the remaining_ and _Finish_ are `POST …/registers/<register>/actions/accept_remaining` and `…/finish`; the same calls as the web app's (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#register-review[Runtime & Interaction Model, The Review of a Register]). An act the runtime refuses, _Finish_ included, is named in one line (`control.review.failed`; a disposition with its item, `control.review.failed_item`), and the review goes on as the runtime holds it then.
+* `k) keep` asks whether as a finding or to the watches (in the watches review: as a watch or to the findings), the item's register preselected. A finding that goes to the watches is asked for what makes it be checked again (`control.review.trigger`): the next landing of the epic, preselected, or the next advance of the default branch.
+* `b) back` at `Stage it?` returns to the item and stages nothing; the runtime is told, so that the item is offered its acts again.
 * `e) edit` at `Stage it?` asks what to change in the drafted plan (`review.instruct-plan`); the planning role drafts it again (`review.redraft-plan`) and the read-back shows old against new (`review.read-back-plan`): `Enter` takes the new draft, `i)` instructs again, `x)` keeps the draft before; each returns to `Stage it?`.
-* `e) edit` on an item works the same on its statement and rules (`review.instruct`, `review.rewrite`, `review.read-back`): `Enter` applies the change, `x)` leaves the item unchanged. The operator's words are not interpreted: the planning role works from them, and only its proposal is read back.
+* `e) edit` on an item works the same on its statement and rules (`review.instruct`, `review.rewrite`, `review.read-back`): `Enter` applies the change, `x)` leaves the item unchanged. The operator's words are not interpreted: the planning role works from them, and only its proposal is read back. Words the runtime refuses are asked again while the instruction is open, which offers nothing else (state catalogue, `review.instruct` and `review.instruct-plan`).
 * `d) drop` asks the reason in one line; it is recorded. After a refused drop, the next one offers the reason typed before in brackets, and `Enter` takes it.
 * `r) accept the remaining` lists every item not decided yet with its proposal and confirms once, then does what the shared design says (link:../shared/work-actions.adoc#review-remaining[Reviewing Findings or Watches, _Accept the remaining proposals_]); where no item's proposal can be taken it asks nothing and prints only the lines on what stays open.
 * *An item from outside the machine* (a finding from a review comment) carries `untrusted`; its text is printed as text between quotes, never rendered, after the control characters are removed.

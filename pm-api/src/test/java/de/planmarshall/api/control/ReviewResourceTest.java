@@ -66,26 +66,65 @@ class ReviewResourceTest {
                         .toMap().containsKey("proposal")));
     }
 
-    @ParameterizedTest(name = "{0} of the {1}")
-    @CsvSource({
-            "keep, findings, KEPT", "keep, watches, WATCH", "drop, findings, DROPPED", "drop, watches, DROPPED",
-            "move_to_watches, findings, WATCH", "move_to_watches, watches,", "promote, findings,", "merge, findings,"})
-    @DisplayName("Should name the disposition a proposal stands for, and none where the item stays open")
-    void shouldNameTheAcceptedDisposition(String kind, String register, ReviewDisposition accepted) {
+    @ParameterizedTest(name = "{0}: answered {1}, decided {2}")
+    @CsvSource({"keep, true, true", "drop, true, true", "move_to_watches, true, false", "promote, true, false",
+            "merge, false, false"})
+    @DisplayName("Should answer a known proposal, and decide the item only where it needs no plan and no trigger")
+    void shouldAnswerTheProposal(String kind, boolean answered, boolean decided) {
         var item = new ReviewItemResource(text(), null, text(), List.of(), text(), null, null,
-                new ReviewProposal(kind, text()));
+                new ReviewProposal(kind, text()), text());
 
-        assertEquals(accepted, item.acceptedDisposition(register));
+        assertAll(
+                () -> assertEquals(answered, item.hasProposalToAnswer()),
+                () -> assertEquals(decided, item.isDecidedByItsProposal()));
     }
 
     @Test
-    @DisplayName("Should name no disposition for an item without a proposal")
-    void shouldNameNoDispositionWithoutAProposal() {
-        assertNull(item(text(), "open").acceptedDisposition("findings"));
+    @DisplayName("Should answer no proposal of an item without one, and none that names no version it was seen at")
+    void shouldAnswerNothingUnbound() throws Exception {
+        var unversioned = ReviewItemResource.fromMap(Map.of("item_id", text(), "version", " ", "proposal",
+                Map.of("kind", "keep", "rationale", text())));
+
+        assertAll(
+                () -> assertFalse(item(text(), "open").hasProposalToAnswer()),
+                () -> assertFalse(item(text(), "open").isDecidedByItsProposal()),
+                () -> assertFalse(unversioned.hasProposalToAnswer()),
+                () -> assertFalse(unversioned.isDecidedByItsProposal()),
+                () -> assertFalse(unversioned.toMap().containsKey("version")));
+    }
+
+    @Test
+    @DisplayName("Should carry the version of the record an item stands on")
+    void shouldCarryTheVersion() throws Exception {
+        var version = text();
+
+        assertEquals(version, ReviewItemResource.fromMap(Map.of("item_id", text(), "version", version)).toMap()
+                .get("version"));
+    }
+
+    @ParameterizedTest(name = "{0}, read back: {1}")
+    @CsvSource({"item, false, EDIT", "confirm-plan, false, EDIT", "read-back, true, INSTRUCT_AGAIN",
+            "read-back-plan, true, INSTRUCT_AGAIN", "instruct, false,", "instruct-plan, false,"})
+    @DisplayName("Should name the act that opens an instruction in the review's state, and none where it is open")
+    void shouldNameTheInstructionOpener(String state, boolean readBack, ReviewItemAction opener) throws Exception {
+        var map = new HashMap<String, Object>(Map.of("review_id", text(), "epic_id", text(), "state", state));
+        if (readBack) {
+            map.put("read_back", Map.of("kind", "rules", "before", text(), "after", text()));
+        }
+
+        assertEquals(opener, ReviewResource.fromMap(map).instructionOpener());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"KEEP, keep", "DROP, drop", "PROMOTE, promote", "EDIT, edit", "INSTRUCT, instruct", "ACCEPT, accept",
+            "INSTRUCT_AGAIN, instruct_again", "DISCARD, discard", "STAGE, stage", "BACK, back"})
+    @DisplayName("Should name each act as the route does")
+    void shouldNameTheActs(ReviewItemAction action, String wireValue) {
+        assertEquals(wireValue, action.wireValue());
     }
 
     private static ReviewItemResource item(String id, String state) {
-        return new ReviewItemResource(id, null, text(), List.of(), text(), null, state, null);
+        return new ReviewItemResource(id, null, text(), List.of(), text(), null, state, null, null);
     }
 
     @Test
