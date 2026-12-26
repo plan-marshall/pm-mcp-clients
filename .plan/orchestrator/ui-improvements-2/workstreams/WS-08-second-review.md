@@ -25,8 +25,8 @@ Opened 2026-12-25 on the operator's word: another full, visual quality review of
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-41-second-web-ui-review | staged | The web app in Chrome: six deliverables, findings `WR2-` |
-| PLAN-42-second-cli-review | staged | The terminal client: six deliverables, findings `CR2-`; after PLAN-41, whose report it compares with |
+| PLAN-41-second-web-ui-review | running | The web app in Chrome: six deliverables, findings `WR2-` |
+| PLAN-42-second-cli-review | staged | The terminal client: six deliverables, findings `CR2-`; beside PLAN-41 since 2026-12-25; compares with its report where it is there in time |
 
 ## Sequencing and Surface Notes
 

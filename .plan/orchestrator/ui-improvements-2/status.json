@@ -10,7 +10,8 @@
     "WS-05-non-ui-code-follow-ups",
     "WS-06-landing-leftovers",
     "WS-07-voice-input",
-    "WS-08-second-review"
+    "WS-08-second-review",
+    "WS-09-time-complex-runs-first-call"
   ],
   "metadata": {
     "parallelization_scope": "4",
