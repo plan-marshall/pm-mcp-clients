@@ -2,7 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { StartCommitRefusal } from '../api/client';
-import { refusesId } from './startAnswer';
+import { ClientError } from '../api/errors';
+import { isRefusal, refusesId } from './startAnswer';
 
 /** The closed list of the reasons in the contract, which says of each whether it refuses the id. */
 const SOURCE = fs.readFileSync(
@@ -12,6 +13,17 @@ const SOURCE = fs.readFileSync(
   ),
   'utf-8',
 );
+
+describe('isRefusal', () => {
+  it.each([
+    ['a conflict', Object.assign(new Error('act_not_available'), { status: 409 }), true],
+    ['a failure inside the runtime', Object.assign(new Error('HTTP 502'), { status: 502 }), false],
+    ['a request that ran out of its time', new ClientError('timeout'), false],
+    ['no failure', null, false],
+  ])('answers for %s', (_, failure, refused) => {
+    expect(isRefusal(failure)).toBe(refused);
+  });
+});
 
 describe('refusesId', () => {
   it('says so for exactly the reasons the contract says it for', () => {

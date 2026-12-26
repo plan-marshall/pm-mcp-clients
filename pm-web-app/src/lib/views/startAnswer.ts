@@ -32,6 +32,17 @@ export function isReady(state: string): boolean {
   return state === 'start.ready' || state === 'start-epic.ready';
 }
 
+/**
+ * @param failure why an act brought no answer
+ * @returns whether the runtime refused the act, so it did nothing; a request that was lost, ran out
+ *   of its time or failed inside the runtime can have done what it asked for
+ */
+export function isRefusal(failure: unknown): boolean {
+  if (!(failure instanceof Error) || !('status' in failure)) return false;
+  const { status } = failure;
+  return typeof status === 'number' && status >= 400 && status < 500;
+}
+
 /** The reasons that refuse the id itself, so the same id is refused again. */
 const REFUSES_ID: ReadonlySet<string> = new Set(['plan_id_taken', 'epic_pointer_mismatch']);
 

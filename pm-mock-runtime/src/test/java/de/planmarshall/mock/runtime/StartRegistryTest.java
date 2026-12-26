@@ -80,6 +80,22 @@ class StartRegistryTest {
         assertEquals(recipeKey, seeded.recipes(projectId).getFirst().key());
     }
 
+    @ParameterizedTest(name = "{1} of a {0}: {2}")
+    @CsvSource({"plan, start.committed, create", "plan, start.committed, abandon",
+            "epic, start-epic.committed, create", "epic, start-epic.committed, abandon"})
+    @DisplayName("an entry a fixture seeds as committed offers no act and stays")
+    void seededCommittedEntryOffersNoAct(String kind, String state, String act) {
+        var entryId = seedEntry(Map.of("kind", kind, "state", state));
+
+        var refused = assertThrows(StartRegistry.ActRefused.class, () -> registry.act(entryId, act, Map.of()));
+
+        var kept = registry.find(entryId);
+        assertNotNull(kept);
+        assertAll(
+                () -> assertEquals("act_not_available", refused.error()),
+                () -> assertEquals(state, kept.entry().state().wireValue()));
+    }
+
     @Test
     @DisplayName("falls back to the GET /api/v1/recipes route when the state names no recipe")
     void seedsRecipesFromTheRoute() {
