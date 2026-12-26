@@ -258,7 +258,8 @@ class Family:
         draft.write_text(json.dumps(data, indent=1), encoding='utf-8')
         draft.replace(self.folder / 'family.json')
 
-    def draw(self, generation: int, poses: Sequence[str] = ('source', 'plain'), high: int = 1100) -> None:
+    def draw(self, generation: int, poses: Sequence[str] = ('source', 'plain'), high: int = 1100,
+             runs: int = RUNS) -> None:
         """Draw the pictures of a generation in a few runs of Blender at a time."""
         folder = self.folder / f'g{generation:02d}'
         folder.mkdir(parents=True, exist_ok=True)
@@ -268,13 +269,13 @@ class Family:
 
         def run(part: int) -> None:
             file = folder / f'jobs-{part}.json'
-            file.write_text(json.dumps(jobs[part::RUNS]), encoding='utf-8')
+            file.write_text(json.dumps(jobs[part::runs]), encoding='utf-8')
             command = ['blender', '-b', '--factory-startup', '--python-exit-code', '1', '--python', str(script), '--',
                        '--jobs', str(file)]
             subprocess.run(command, check=True, capture_output=True, text=True)
 
-        with ThreadPoolExecutor(RUNS) as pool:
-            list(pool.map(run, range(min(RUNS, len(jobs)))))
+        with ThreadPoolExecutor(runs) as pool:
+            list(pool.map(run, range(min(runs, len(jobs)))))
         missing = [job['out'] for job in jobs if not Path(job['out']).exists()]
         if missing:
             raise FileNotFoundError(f'Blender left out {missing}')
@@ -324,11 +325,12 @@ def main() -> None:
     parser.add_argument('--picture', type=Path, help='the source picture, shown beside the candidates')
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--size', type=int, default=7)
+    parser.add_argument('--runs', type=int, default=RUNS, help='Blender runs side by side')
     options = parser.parse_args()
     family = Family.load(options.family)
     if options.step != 'page':
         generation = _start(family, options.hand) if options.step == 'start' else _next(family, options)
-        family.draw(generation)
+        family.draw(generation, runs=options.runs)
         family.save()
     family.write_pages(options.picture)
 

@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
 import figure  # noqa: E402
+import finish  # noqa: E402
 import look  # noqa: E402
 import rig  # noqa: E402
 import traits  # noqa: E402
@@ -67,6 +68,30 @@ def scene(high: int) -> bpy.types.Scene:
     return s
 
 
+def read(file: Path) -> np.ndarray:
+    """Read a picture as numbers from 0 to 1, the first row on top, the colours not multiplied."""
+    image = bpy.data.images.load(str(file), check_existing=False)
+    image.colorspace_settings.name = 'Non-Color'
+    image.alpha_mode = 'CHANNEL_PACKED'
+    wide, high = image.size
+    pixels = np.empty(wide * high * 4, np.float32)
+    image.pixels.foreach_get(pixels)
+    bpy.data.images.remove(image)
+    return pixels.reshape(high, wide, 4)[::-1].astype(float)
+
+
+def write(picture: np.ndarray, file: Path) -> None:
+    """Write a picture `read` gave as PNG."""
+    high, wide = picture.shape[:2]
+    image = bpy.data.images.new('finished', wide, high, alpha=True)
+    image.colorspace_settings.name = 'Non-Color'
+    image.alpha_mode = 'CHANNEL_PACKED'
+    image.pixels.foreach_set(picture[::-1].astype(np.float32).ravel())
+    image.filepath_raw, image.file_format = str(file), 'PNG'
+    image.save()
+    bpy.data.images.remove(image)
+
+
 def draw(values: dict[str, float], pose: rig.Pose, out: Path, high: int, keep: Path | None = None) -> None:
     """Draw one picture.
 
@@ -104,9 +129,15 @@ def main(arguments: list[str]) -> None:
     else:
         given = json.loads(options.values.read_text(encoding='utf-8')) if options.values else {}
         jobs = [{'values': given.get('values', given), 'pose': options.pose, 'out': str(options.out.resolve())}]
+    drawn: dict[tuple, np.ndarray] = {}
     for job in jobs:
-        draw(traits.complete(job['values']), known[job['pose']], Path(job['out']), job.get('high', options.high),
-             options.blend)
+        values, out, high = traits.complete(job['values']), Path(job['out']), job.get('high', options.high)
+        # candidates that differ in their finish only share one drawing
+        key = (job['pose'], high, *(value for name, value in values.items() if name not in finish.NAMES))
+        if key not in drawn:
+            draw(values, known[job['pose']], out, high, options.blend)
+            drawn = {key: read(out)}
+        write(finish.finish(drawn[key], values), out)
 
 
 if __name__ == '__main__':
