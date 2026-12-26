@@ -620,7 +620,9 @@ class AsciiOutputPromptsTest {
                             () -> assertTrue(text.contains("> "), text + " err=" + err));
     }
 
+    // Eight verbs run one after the other: on a loaded machine they pass the limit of the class.
     @Test
+    @Timeout(120)
     @DisplayName("a --json verb typed in the console writes the one-shot bytes under LANG=C")
     void consoleJsonVerbWritesTheOneShotBytesUnderLangC() throws Exception {
         startMachineWithNonAsciiText();

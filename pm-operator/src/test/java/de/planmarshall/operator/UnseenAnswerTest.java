@@ -147,7 +147,7 @@ class UnseenAnswerTest {
 
     private void typeAheadOnce() {
         if (typedAhead.compareAndSet(false, true)) {
-            term.type("\n");
+            term.typeAhead("\n");
         }
     }
 

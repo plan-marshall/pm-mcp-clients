@@ -3,7 +3,7 @@
 #
 # The captures prove the footer and key rules at 80x24, 120x40 and 200x50 in en and de, with
 # 80x24 NO_COLOR, ASCII (LANG=C) and TERM=dumb for the help overlay's degradation. A capture with
-# before-keys writes the screen it opened as the .after screen: ? is the help overlay on that
+# before-keys shows the screen they opened: ? is the help overlay on that
 # level, e is the epic view, /fix is the in-view filter, a is the plan actions menu, and \n is the
 # worker's activity or the opened activity entry.
 

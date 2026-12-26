@@ -5,7 +5,7 @@
 # One capture per line, pipe separated:
 #   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
 #
-# The rows a capture reaches by a key are its `.after` screen: E for ended work, e for the epic of
+# The rows a capture reaches by a key are its screen: E for ended work, e for the epic of
 # the open plan, and the Workers section for the system view.
 
 overview-ended-120x30-en | running-work | - | plans --ended --project pm-mcp-clients | q | 120x30 | en_US.UTF-8 | - | -

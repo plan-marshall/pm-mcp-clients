@@ -1751,8 +1751,10 @@ public final class ConfigCommand implements Callable<Integer> {
                                     "kind", consent.kind().wireValue())));
                 out.println(MessageCatalogue.format(locale, "operator.consents.row_detail", Map.of(
                                     "when", grantedAt(consent, locale),
-                                    "where", TerminalSanitizer.sanitizeLine(consent.channel() != null
-                                                        ? consent.channel() : "terminal"))));
+                                    "where", consent.channel() != null
+                                                        ? TerminalSanitizer.sanitizeLine(consent.channel())
+                                                        : MessageCatalogue.format(locale, "operator.consents.channel_terminal",
+                                                        Map.of()))));
             }
         }
 
@@ -1898,6 +1900,7 @@ public final class ConfigCommand implements Callable<Integer> {
                         out.flush();
                         return;
                     }
+                    out.flush();
                     var line = readConsentLine(out, locale, reader, current.consents().size());
                     if (line == null || leaves(locale, line.trim())) {
                         return;
@@ -2002,7 +2005,8 @@ public final class ConfigCommand implements Callable<Integer> {
                                     DOCUMENTS_TEXT_PREFIX + candidate.wireValue(), Map.of());
                 var text = MessageCatalogue.format(locale,
                                     DOCUMENTS_TEXT_PREFIX + candidate.wireValue() + "_text", Map.of());
-                out.println("  " + idx++ + ") " + name + "            " + text
+                out.println(MessageCatalogue.format(locale, "onboard.settings.documents.row",
+                                    Map.of(INDEX, idx++, "name", name, "text", text))
                                     + (candidate == current ? " " + Glyphs.ARROW_LEFT : ""));
             }
             out.flush();

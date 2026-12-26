@@ -46,7 +46,8 @@ import picocli.CommandLine.Spec;
  * {@code status} reports an entry without revealing the secret; {@code remove} retires it.
  *
  * <p>A secret is read with the echo off into a {@code char[]} ({@link SecretReader}) that is cleared
- * after the request and never reaches an argument, the history, a log, or a {@code String}.
+ * after the request and never reaches an argument, the history or a log. {@code putSecret} converts it
+ * at one place: the request body is JSON text, and neither the {@code String} nor the body can be cleared.
  */
 @Command(name = "credentials", description = "The operator's credential acts.",
                     subcommands = {
@@ -319,7 +320,8 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     private @Nullable Integer confirmStore(PrintWriter out, Terminal terminal, String locale) {
-        var confirmation = confirm(out, terminal, locale);
+        var confirmation = confirm(out, terminal,
+                            MessageCatalogue.format(locale, "operator.credentials.store_confirm", Map.of()));
         if (confirmation == Confirmation.NO_INPUT) {
             out.println(MessageCatalogue.format(locale, "operator.credentials.store_stopped", Map.of()));
             out.flush();
@@ -529,21 +531,21 @@ public final class CredentialsCommand implements Callable<Integer> {
                             "operator.credentials.verify_failed", Map.of(REASON, reason)));
     }
 
-    /** What the operator answered at the store confirmation. */
+    /** What the operator answered at a confirmation; everything but the literal yes is no yes. */
     private enum Confirmation {
-        STORE, BACK, NO_INPUT
+        YES, BACK, NO_INPUT
     }
 
-    private Confirmation confirm(PrintWriter out, Terminal terminal, String locale) {
+    private Confirmation confirm(PrintWriter out, Terminal terminal, String question) {
+        var locale = locale();
         var reader = LineReaderBuilder.builder().terminal(terminal).build();
         try {
-            var line = reader.readLine(AsciiOutput.text(context, MessageCatalogue.format(locale,
-                                "operator.credentials.store_confirm", Map.of())));
+            var line = reader.readLine(AsciiOutput.text(context, question));
             if (line == null) {
                 return Confirmation.NO_INPUT;
             }
             var yes = MessageCatalogue.format(locale, "operator.key.yes", Map.of());
-            return yes.equalsIgnoreCase(line.trim()) ? Confirmation.STORE : Confirmation.BACK;
+            return yes.equalsIgnoreCase(line.trim()) ? Confirmation.YES : Confirmation.BACK;
         } catch (UserInterruptException _) {
             // The interrupt is the exit-code table's 130, not a declined confirmation.
             throw StartPrompt.InterruptException.announcedAt(out, locale, LABEL);
@@ -689,6 +691,12 @@ public final class CredentialsCommand implements Callable<Integer> {
         @Parameters(index = "0", description = "Credential key")
         String key = "";
 
+        @Option(names = {"-y", "--yes"}, description = "Remove without the confirmation")
+        boolean yes;
+
+        @Option(names = "--no-input", description = "Non-interactive run")
+        boolean noInput;
+
         RemoveCommand(OperatorContext context) {
             this.context = context;
         }
@@ -697,6 +705,12 @@ public final class CredentialsCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             context.gate().verify();
             var out = spec.commandLine().getOut();
+            if (!yes) {
+                var stopped = confirmRemoval(out);
+                if (stopped != null) {
+                    return stopped;
+                }
+            }
             var response = context.runtime(true).send(new HttpRequest("DELETE", path(key), Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
                 out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
@@ -711,6 +725,27 @@ public final class CredentialsCommand implements Callable<Integer> {
                                                     .message(locale))));
             err.flush();
             return PmOperator.EXIT_FAILURE;
+        }
+
+        private @Nullable Integer confirmRemoval(PrintWriter out) throws IOException {
+            var locale = context.clientEnvironment().locale();
+            if (noInput) {
+                return notRemoved(out, locale);
+            }
+            Confirmation confirmation;
+            try (var lease = context.openTerminal()) {
+                confirmation = new CredentialsCommand(context).confirm(out, lease.terminal(),
+                                    MessageCatalogue.format(locale, "operator.credentials.remove_confirm",
+                                                        Map.of(KEY, TerminalSanitizer.sanitizeLine(key))));
+            }
+            return confirmation == Confirmation.YES ? null : notRemoved(out, locale);
+        }
+
+        /** Says that nothing was removed; the exit code tells a script that the removal is not done. */
+        private static int notRemoved(PrintWriter out, String locale) {
+            out.println(MessageCatalogue.format(locale, "operator.credentials.not_removed", Map.of()));
+            out.flush();
+            return ConfigAspectRun.EXIT_MISSING_INPUT;
         }
     }
 

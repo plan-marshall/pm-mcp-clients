@@ -1,0 +1,46 @@
+# Screen captures of the reports, the system view, the cleanup and the runtime acts (24-reports.adoc,
+# 25-system.adoc, 26-cleanup.adoc). 26-cli-system-model.txt, PLAN-174.txt and 17-cli-runtime-act-confirm.txt
+# hold the system view, the cleanup and the stop of the runtime in the widths and languages missing here.
+#
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | timing | after-broadcast | before-broadcast
+
+reports-printed-80x24-en | reports-and-system | reports.unread | reports | - | 80x24 | en_US.UTF-8 | -
+reports-printed-80x24-de | reports-and-system | reports.unread | reports | - | 80x24 | de_DE.UTF-8 | -
+reports-printed-80x24-nocolor | reports-and-system | reports.unread | reports | - | 80x24 | en_US.UTF-8 | NO_COLOR=1
+reports-printed-80x24-ascii | reports-and-system | reports.unread | reports | - | 80x24 | C | -
+reports-printed-80x24-dumb | reports-and-system | reports.unread | reports | - | 80x24 | en_US.UTF-8 | TERM=dumb
+
+reports-empty-80x24-en | reports-and-system | reports.empty | reports | - | 80x24 | en_US.UTF-8 | -
+reports-empty-80x24-de | reports-and-system | reports.empty | reports | - | 80x24 | de_DE.UTF-8 | -
+
+report-landed-80x24-en | reports-and-system | reports.completion-landed | plan report fix-relay | - | 80x24 | en_US.UTF-8 | -
+report-landed-80x24-de | reports-and-system | reports.completion-landed | plan report fix-relay | - | 80x24 | de_DE.UTF-8 | -
+
+report-failed-80x24-en | reports-and-system | reports.completion-failed | plan report relay-failed | - | 80x24 | en_US.UTF-8 | -
+report-failed-80x24-de | reports-and-system | reports.completion-failed | plan report relay-failed | - | 80x24 | de_DE.UTF-8 | -
+
+system-running-80x24-nocolor | reports-and-system | system.running |  | qexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | system\n
+system-running-80x24-ascii | reports-and-system | system.running |  | qexit\n | 80x24 | C | - | system\n
+
+system-dumb-80x24-dumb | reports-and-system | system.running | system | - | 80x24 | en_US.UTF-8 | TERM=dumb
+
+cleanup-preview-80x24-nocolor | reports-and-system | cleanup.preview |  | q\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | cleanup\n
+cleanup-preview-80x24-ascii | reports-and-system | cleanup.preview |  | q\nexit\n | 80x24 | C | - | cleanup\n
+cleanup-preview-80x24-dumb | reports-and-system | cleanup.preview |  | q\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb | cleanup\n
+
+cleanup-idle-80x24-en | reports-and-system | cleanup.idle | cleanup | - | 80x24 | en_US.UTF-8 | -
+cleanup-idle-80x24-de | reports-and-system | cleanup.idle | cleanup | - | 80x24 | de_DE.UTF-8 | -
+
+cleanup-kept-80x24-en | reports-and-system | cleanup.kept-items | cleanup --kept | - | 80x24 | en_US.UTF-8 | -
+cleanup-kept-80x24-de | reports-and-system | cleanup.kept-items | cleanup --kept | - | 80x24 | de_DE.UTF-8 | -
+
+runtime-stop-80x24-de | reports-and-system | system.running | runtime stop | b\n | 80x24 | de_DE.UTF-8 | -
+runtime-stop-80x24-nocolor | reports-and-system | system.running | runtime stop | k\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+runtime-stop-80x24-ascii | reports-and-system | system.running | runtime stop | k\n | 80x24 | C | -
+runtime-stop-80x24-dumb | reports-and-system | system.running | runtime stop | k\n | 80x24 | en_US.UTF-8 | TERM=dumb
+
+runtime-restart-80x24-en | reports-and-system | system.running | runtime restart | k\n | 80x24 | en_US.UTF-8 | -
+runtime-restart-80x24-de | reports-and-system | system.running | runtime restart | b\n | 80x24 | de_DE.UTF-8 | -
+
+runtime-upgrade-80x24-en | reports-and-system | system.running | runtime upgrade | k\n | 80x24 | en_US.UTF-8 | -
+runtime-upgrade-80x24-de | reports-and-system | system.running | runtime upgrade | b\n | 80x24 | de_DE.UTF-8 | -
