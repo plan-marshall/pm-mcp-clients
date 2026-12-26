@@ -74,7 +74,7 @@ The cut is made by the implementing repository at section level: every section o
 item lives in the repository whose code implements it. A section two repositories implement is split at a heading,
 never inside a paragraph; a section both implement in one statement, with no heading between the two halves, stays
 where it is and is named as shared in the table below and in the home table of `plan-marshall-mcp`
-(`doc/specification-move-plan.md`).
+(`doc/plans/specification-move-plan.md`).
 
 The sections the move touched, and the document that holds each of them now:
 
