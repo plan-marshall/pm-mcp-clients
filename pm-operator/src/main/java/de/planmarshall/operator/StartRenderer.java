@@ -327,7 +327,7 @@ final class StartRenderer {
      * @param refusal the refused creation
      */
     void commitRefused(CommitRefusal refusal) {
-        prompt.raw(Style.Role.DANGER, "    ✗  " + cause(refusal));
+        prompt.raw(Style.Role.DANGER, "    " + GLYPH_FAILED + "  " + cause(refusal));
     }
 
     /**
