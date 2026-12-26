@@ -87,7 +87,7 @@ class Run:
         self.firings, self.holds, self.allocated, self.decisions, self.replans = [], [], [], [], []
         self.marks, self.marks_in_task, self.outcome = {}, {}, None
         self._path, self._frames, self._named = [], [{"next": ENTRIES["plan"], "ended": None}], 0
-        self.events = [(start, "start")]
+        self.phase, self.events, self._is_composed = None, [(start, "start")], True
 
     # --- the clock
 
@@ -138,10 +138,23 @@ class Run:
         if name not in allowed:
             raise ValueError(f"{self.plan_id}: {name} cannot follow in {self.place}, only {allowed}")
         self._path.append(name)
+        self._find_phase()
         visit = {"node": self.place, "name": name, "start": self.now, "end": None, "outcome": None}
         self.visits.append(visit)
         self._log("entered", visit)
+        if not self._is_composed:
+            self._compose()
         return visit
+
+    def _find_phase(self):
+        """The phase the engine files the records of the plan under: the one it runs, between two phases the last one.
+
+        The step that calls a phase belongs to it where it has its name, as `phases.execute` does. A step of another
+        name, as `phases.execute-reentry`, still belongs to the phase before; the states it calls do not.
+        """
+        root = STATES[self._path[0]]
+        if root.phase and (len(self._path) > 1 or root.name == f"phases.{root.phase}"):
+            self.phase = root.detail
 
     def _leave(self, visit, outcome):
         exits = STATES[visit["name"]].exits
@@ -161,7 +174,8 @@ class Run:
         self._log("left", visit, visit["outcome"], self.now - visit["start"])
 
     def _log(self, kind, visit, outcome=None, seconds=None):
-        self.history.append({"kind": kind, "at": self.now, "visit": visit, "outcome": outcome, "seconds": seconds})
+        self.history.append({"kind": kind, "at": self.now, "node": visit["node"], "phase": self.phase,
+                             "outcome": outcome, "seconds": seconds})
 
     @contextlib.contextmanager
     def within(self, name, outcome=None):
@@ -180,6 +194,7 @@ class Run:
         frame = self._frames.pop()
         if frame["ended"] is None:
             raise ValueError(f"{self.plan_id}: {visit['node']} has not ended, one of {frame['next']} would follow")
+        self._find_phase()
         self._log("returned", visit, frame["ended"])
         self._leave(visit, frame["ended"])
 
@@ -212,8 +227,18 @@ class Run:
         firing |= {"end": self.now, "by": {key: ident for member in ran for key, ident in member.items()}}
 
     def event(self, name):
-        """The composition of the plan changed: its instance has a new version."""
+        """The composition of the plan changes: its instance has a new version from now on.
+
+        The timeline shows it at once where the operator made the change, else with the next state the plan enters.
+        """
         self.events.append((self.now, name))
+        self._is_composed = False
+        if name == "override":
+            self._compose()
+
+    def _compose(self):
+        self._is_composed = True
+        self._log("instance", {"node": "/".join([*self._path[:-1], "plan"])})
 
     def decided(self, decision, visit, asked, by):
         """A question is answered. The state that asked it says in which role."""
@@ -311,16 +336,17 @@ class Run:
     def beside(self, reason, start, end, subject=None, expected=None, last_change=None):
         """A wait with a span of its own, beside whatever else happens."""
         wait = {"id": f"W-{len(self.waits) + 1:03d}", "reason": reason, "node": self.place, "start": exact(start),
-                "end": None if end is None else exact(end), "subject": subject, "expected": expected,
-                "last_change": last_change}
+                "end": None if end is None else exact(end), "phase": self.phase, "subject": subject,
+                "expected": expected, "last_change": last_change}
         self.waits.append(wait)
         return wait
 
     def subject(self, kind, ident, title=None):
         """What a wait waits for: its kind and its address, and a title where the id says nothing."""
-        links = {"job": f"/api/v1/plans/{self.plan_id}/jobs/{ident}", "decision": f"/api/v1/decisions/{ident}",
-                 "task": f"/api/v1/plans/{self.plan_id}/tasks/{ident}/activity", "plan": f"/api/v1/plans/{ident}",
-                 "hold": f"/api/v1/plans/{self.plan_id}/holds"}
+        own = f"/api/v1/plans/{self.plan_id}"
+        # A job has no address of its own: it stands in the process of its plan.
+        links = {"job": f"{own}/process", "decision": f"/api/v1/decisions/{ident}", "hold": f"{own}/holds",
+                 "task": f"{own}/tasks/{ident}/activity", "plan": f"/api/v1/plans/{ident}"}
         return {"kind": kind, "id": ident, "link": links.get(kind, ident)} | ({"title": title} if title else {})
 
     def allocate(self, root, origin, made):

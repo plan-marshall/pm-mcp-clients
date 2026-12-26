@@ -40,9 +40,8 @@ STATES = {
     "merge.mutex": "Waits for the merge mutex that another plan holds",
     "ended.merged": "Ended after ten rounds of the landing, merged",
     "ended.handed-back": "Ended: a check stays red on the merged state and the operator took the change over",
-    "time.unmeasured": "The merged plan and a small one as the runtime records them today, "
-                       "without what they waited for outside",
-    "time.unmeasured-running": "The eighth round waits for its checks, recorded as today; "
+    "time.unmeasured": "The merged plan and a small one, without a record of what they waited for outside",
+    "time.unmeasured-running": "The eighth round waits for its checks, those before it have no record; "
                                "the epic's first plan was deleted",
 }
 ENDS = frozenset(("ended.merged", "ended.handed-back", "time.unmeasured"))
@@ -191,20 +190,22 @@ def state(name, runs):
     of_the_epic = [plan for plan in plans if answers.in_epic(plan)]
     rows = epic_rows(of_the_epic, deleted)
     items = sorted((item for plan in running for item in answers.needs_operator(plan)), key=lambda item: item["since"])
+    waiting = answers.needs(items)
     summary = {"project_id": PROJECT, "display_name": PROJECT, "active_plans_count": len(running),
                "active_epics_count": 1, "needs_operator_count": len(items),
-               "needs_operator_summary": items[0]["kind"] if items else None, "setup_needs_operator": False,
+               "needs_operator_summary": waiting.get("needs_operator_kind"), "setup_needs_operator": False,
                "last_activity_at": instant(at)}
     counts = {"running_plans_count": sum(not plan.ended for plan in of_the_epic),
               "staged_plans_count": len(staged(rows))}
-    epic = {"epic_id": EPIC, "title": EPIC_TITLE, "created_at": instant(FIRST), "running_since": instant(FIRST), **counts,
-            "plans_done": sum(each["status"] in ENDED.values() for each in rows.values()), "plans_total": len(rows),
-            "plans": [answers.row(plan) for plan in of_the_epic if not plan.ended]}
+    epic = {"epic_id": EPIC, "title": EPIC_TITLE, "created_at": instant(FIRST), "running_since": instant(FIRST),
+            **counts, "plans_done": sum(each["status"] in ENDED.values() for each in rows.values()), "plans_total": len(rows),
+            "plans": [answers.row(plan) for plan in of_the_epic if not plan.ended],
+            **answers.needs([item for item in items if "epic" in item])}
     routes = {
         "/api/v1/status": machine_status(plans), "/api/v1/overview": {"projects": [summary]},
         "/api/v1/projects": {"projects": [summary]},
-        "/api/v1/machine": {"name": MACHINE, "onboarded": True,
-                            "needs_operator": {"count": len(items), "items": items}},
+        # What waits in a plan is nothing the machine itself needs.
+        "/api/v1/machine": {"name": MACHINE, "onboarded": True, "needs_operator": {"count": 0, "items": []}},
         "/api/v1/machine/needs-operator": {"items": items},
         "/api/v1/plans": {"plans": [{"id": plan.run.plan_id, "title": TITLES[plan.run.plan_id], "project": PROJECT,
                                      "phase": plan.phase, "state": answers.activity(plan)} for plan in running]},
@@ -224,7 +225,8 @@ def state(name, runs):
         routes |= answers.task_activity(plan)
     for ident, (plan, when) in gone.items():
         address = f"/api/v1/plans/{ident}"
-        routes |= dict.fromkeys((address, f"{address}/process"), answers.tombstone(plan, when))
+        routes |= dict.fromkeys((address, f"{address}/process", f"{address}/completion"),
+                                answers.tombstone(plan, when))
     control = {"plans": [{"plan_id": plan.run.plan_id, "state": answers.activity(plan).removesuffix("_for_you"),
                           **answers.in_epic(plan)} for plan in plans],
                "epics": [{"epic_id": EPIC, **running_epic(of_the_epic), "archive_check": archive_check(rows),

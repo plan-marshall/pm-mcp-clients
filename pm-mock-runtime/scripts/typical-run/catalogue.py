@@ -9,6 +9,7 @@
 #
 """The states of the engine, read from the list the test checks the scenario against (`engine-state-catalogue.txt`)."""
 import pathlib
+import re
 from typing import NamedTuple
 
 LIST = pathlib.Path(__file__).resolve().parents[2] / "src/test/resources/engine-state-catalogue.txt"
@@ -32,10 +33,16 @@ class State(NamedTuple):
         return ("adjudicate.decisions", "decision") if self.detail == "decision" else (self.detail,)
 
     @property
+    def phase(self):
+        """The phase a state of the plan runs, and none for the steps between two phases."""
+        found = re.fullmatch(r"phase-(?:\d-)?(.+)", self.detail)
+        return found and found[1]
+
+    @property
     def node_kind(self):
         """What a node of this state is for the clients (`ProcessNode`)."""
         if self.kind == "call":
-            return "phase" if self.detail.startswith("phase-") else "sub_workflow"
+            return "phase" if self.phase else "sub_workflow"
         if self.kind in ("job", "composite_job"):
             job = self.name.partition(".")[2]
             waits = job in WAITING_JOBS or job.endswith("-wait") or job.startswith("await-") and job != "await-build"

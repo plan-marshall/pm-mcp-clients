@@ -11,18 +11,23 @@ package de.planmarshall.mock;
 
 import static de.planmarshall.mock.TypicalRunAnswers.ENDED_WORK;
 import static de.planmarshall.mock.TypicalRunAnswers.EPIC;
+import static de.planmarshall.mock.TypicalRunAnswers.MACHINE;
 import static de.planmarshall.mock.TypicalRunAnswers.NEEDS_OPERATOR;
 import static de.planmarshall.mock.TypicalRunAnswers.NODE_ID;
 import static de.planmarshall.mock.TypicalRunAnswers.PLAN;
 import static de.planmarshall.mock.TypicalRunAnswers.PLANS;
 import static de.planmarshall.mock.TypicalRunAnswers.PLAN_ID;
 import static de.planmarshall.mock.TypicalRunAnswers.PROJECT;
+import static de.planmarshall.mock.TypicalRunAnswers.PROJECTS;
 import static de.planmarshall.mock.TypicalRunAnswers.SPLIT;
 import static de.planmarshall.mock.TypicalRunAnswers.STATES;
 import static de.planmarshall.mock.TypicalRunAnswers.STATUS;
 import static de.planmarshall.mock.TypicalRunAnswers.TIME;
+import static de.planmarshall.mock.TypicalRunAnswers.UNMEASURED;
+import static de.planmarshall.mock.TypicalRunAnswers.actions;
 import static de.planmarshall.mock.TypicalRunAnswers.child;
 import static de.planmarshall.mock.TypicalRunAnswers.children;
+import static de.planmarshall.mock.TypicalRunAnswers.duration;
 import static de.planmarshall.mock.TypicalRunAnswers.node;
 import static de.planmarshall.mock.TypicalRunAnswers.nodes;
 import static de.planmarshall.mock.TypicalRunAnswers.openWaits;
@@ -30,12 +35,18 @@ import static de.planmarshall.mock.TypicalRunAnswers.plan;
 import static de.planmarshall.mock.TypicalRunAnswers.process;
 import static de.planmarshall.mock.TypicalRunAnswers.report;
 import static de.planmarshall.mock.TypicalRunAnswers.seconds;
+import static de.planmarshall.mock.TypicalRunAnswers.split;
+import static de.planmarshall.mock.TypicalRunAnswers.sum;
 import static de.planmarshall.mock.TypicalRunAnswers.tasksOfThePlan;
 import static de.planmarshall.mock.TypicalRunAnswers.text;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +84,7 @@ class TypicalRunFiguresTest {
     private static final String ASKING_ROLE = "asking_role";
     private static final String BOUNDS = "bounds";
     private static final String BUDGET = "budget_seconds";
+    private static final String CAP = "cap";
     private static final String COUNTERS = "counters";
     private static final String CREATED_AT = "created_at";
     private static final String DURATION = "duration_seconds";
@@ -81,9 +93,16 @@ class TypicalRunFiguresTest {
     private static final String KIND = "kind";
     private static final String LEAF_JOB = "leaf_job";
     private static final String LEAF_TASKS = "leaf_tasks";
+    private static final String NAME = "name";
+    private static final String NEEDS = "needs_operator";
+    private static final String NEEDS_COUNT = "needs_operator_count";
+    private static final String NEEDS_KIND = "needs_operator_kind";
+    private static final String NOW = "now";
+    private static final String OPERATOR_SECONDS = "operator_seconds";
     private static final String OUTCOME = "outcome";
-    private static final String REMEDIATE_ANALYSIS =
-            "phases.finalize/finalize.remediate-analysis/remediation-analysis";
+    private static final String PAUSED = "paused";
+    private static final String PHASE_STATE = "phase_state";
+    private static final String REASON = "reason";
     private static final String RUNNING = "running";
     private static final String RUNNING_JOBS = "running_jobs";
     private static final String RUNNING_SINCE = "running_since";
@@ -97,6 +116,8 @@ class TypicalRunFiguresTest {
     private static final String TASKS_TOTAL = "tasks_total";
     private static final String TITLE = "title";
     private static final String TOKENS = "tokens_so_far";
+    private static final String TOTAL = "total_seconds";
+    private static final String UNCAPPED = "uncapped_reason";
     private static final String VALUE = "value";
     private static final String WAIT = "wait";
     private static final String WORKERS = "workers_count";
@@ -104,6 +125,22 @@ class TypicalRunFiguresTest {
     private static final String BUILD_RUNS = "execute.build-running";
     private static final String BUILD_RUNS_BESIDE = "decision.while-build-runs";
     private static final String MERGED = "ended.merged";
+    private static final String PAUSE = "plan.paused";
+
+    /** The counters the engine keeps of every plan. One of a repair is there once the repair was needed. */
+    private static final Set<String> ALWAYS_COUNTED = Set.of("watch_restarts", "outline_loop_backs", "replan_budget");
+    private static final String FIXED_FOR_CI = "policy.ci-failure.fix_used";
+    /** What a counter counts: the runs of the state that ends with this name. */
+    private static final Map<String, String> COUNTED = Map.of(
+            FIXED_FOR_CI, "/remediation-ci.fix-requested",
+            "policy.review-findings.fix_used", "/remediation-review.fix-requested",
+            "policy.build-failure.fix_used", "/remediation-build.fix-requested",
+            "policy.qgate-findings.fix_used", "/remediation-qgate.fix-requested",
+            "policy.analysis.fix_used", "/remediation-analysis.apply-fix",
+            "policy.merge-conflict.fix_used", "/remediation-merge.apply-fix",
+            "replan_budget", "/replan.gather");
+    /** What waits for the operator in this run, in the order the contract sorts it by. */
+    private static final List<String> KINDS = List.of("decision", "integrity_hold");
 
     private static final Map<String, Answers> BY_STATE = new LinkedHashMap<>();
 
@@ -124,10 +161,13 @@ class TypicalRunFiguresTest {
         checks.put("slots and workers of the machine", TypicalRunFiguresTest::slotsAndWorkers);
         checks.put("rows of running work", TypicalRunFiguresTest::rows);
         checks.put(COUNTERS, TypicalRunFiguresTest::counters);
+        checks.put("acts", TypicalRunFiguresTest::acts);
         checks.put("positions", TypicalRunFiguresTest::positions);
         checks.put("questions", TypicalRunFiguresTest::questions);
+        checks.put("what needs the operator", TypicalRunFiguresTest::needs);
         checks.put("tokens", TypicalRunFiguresTest::tokens);
         checks.put("the epic", TypicalRunFiguresTest::epic);
+        checks.put("the time of the epic", TypicalRunFiguresTest::epicTime);
         checks.put("reports", TypicalRunFiguresTest::reports);
         return checks.entrySet().stream()
                 .flatMap(check -> STATES.stream().map(state -> Arguments.of(check.getKey(), state, check.getValue())));
@@ -158,6 +198,17 @@ class TypicalRunFiguresTest {
 
             assertEquals(List.of(PLAN + ": the process takes " + fault + " s longer",
                     BESIDE + ": the report takes " + fault + " s longer"), durations(answers));
+        }
+
+        @Test
+        @DisplayName("a time that does not run from its start to its end, of a plan that ended and of the epic")
+        void otherSpan() {
+            var answers = served(MERGED).with(plan(PLAN), plan -> child(plan, TIME).remove("ended_at"))
+                    .with(report(PLAN), report -> child(report, TIME).remove("ended_at"))
+                    .with(EPIC, epic -> add(child(epic, TIME), TOTAL));
+
+            assertEquals(List.of(PLAN + ": the time does not run from its start to its end",
+                    "the epic: the time does not run from its start to its end"), durations(answers));
         }
 
         @Test
@@ -252,15 +303,61 @@ class TypicalRunFiguresTest {
         }
 
         @Test
-        @DisplayName("a counter that misses a loop-back, and one above its cap")
-        void missedLoopBack() {
-            var answers = served("plan.paused")
-                    .with(plan(PLAN), plan -> add(counter(plan, "remediation.ci-failure.fix"), VALUE))
-                    .with(plan(PLAN), plan -> counter(plan, "replan").put("cap", -1));
+        @DisplayName("a counter that holds more repairs than there were")
+        void otherCount() {
+            var answers = served("machine.slept").with(plan(PLAN), plan -> add(counter(plan, FIXED_FOR_CI), VALUE));
 
-            assertEquals(List.of(PLAN + ": the counters hold %d loop-backs, the process 1".formatted(1 + fault),
-                    PLAN + ": replan is above its cap"), counters(answers).stream()
-                    .filter(line -> !line.contains("remediation.")).toList());
+            assertEquals(List.of(PLAN + ": %s counts %d, the process has 1".formatted(FIXED_FOR_CI, 1 + fault),
+                    PLAN + ": %d loop-backs are counted, the process has 3".formatted(3 + fault)),
+                    counters(answers).stream().filter(line -> !line.endsWith("above its cap")).toList());
+        }
+
+        @Test
+        @DisplayName("a counter above its cap, one without any and one that also says why it has none")
+        void otherCap() {
+            var answers = served(PAUSE).with(plan(PLAN), plan -> {
+                counter(plan, FIXED_FOR_CI).put(CAP, 0);
+                counter(plan, "replan_budget").remove(CAP);
+                counter(plan, "watch_restarts").put(UNCAPPED, invented);
+            });
+
+            assertEquals(Set.of(PLAN + ": " + FIXED_FOR_CI + " is above its cap",
+                    PLAN + ": replan_budget says neither its cap nor why it has none",
+                    PLAN + ": watch_restarts says its cap and why it has none"), Set.copyOf(counters(answers)));
+        }
+
+        @Test
+        @DisplayName("a counter the engine does not have, one it always has, and one at a node of no process")
+        void otherCounter() {
+            var answers = served(PAUSE).with(plan(PLAN), plan -> {
+                counter(plan, "watch_restarts").put(NAME, invented);
+                counter(plan, FIXED_FOR_CI).put(NODE_ID, invented);
+            });
+
+            assertEquals(Set.of(PLAN + ": the engine has no counter " + invented, PLAN + ": watch_restarts is missing",
+                    PLAN + ": " + FIXED_FOR_CI + " counts at " + invented), Set.copyOf(counters(answers)));
+        }
+
+        @Test
+        @DisplayName("a task that runs and whose offers nothing counts")
+        void uncountedTask() {
+            var answers = served(EARLY).with(plan(PLAN), plan -> child(plan, BOUNDS).put(COUNTERS,
+                    children(child(plan, BOUNDS), COUNTERS).stream()
+                            .filter(counter -> !isOfATask(String.valueOf(counter.get(NAME)))).toList()));
+
+            assertEquals(List.of(PLAN + ": 1 task runs, the offers of 0 are counted"), counters(answers));
+        }
+
+        @Test
+        @DisplayName("a paused plan that can be paused, and one that says it is paused and runs")
+        void otherActs() {
+            var offered = served(PAUSE).with(actions(PLAN),
+                    acts -> children(acts, "actions").getFirst().put("action", "pause"));
+            var said = served(PAUSE).with(PROJECT, project -> row(project, BESIDE).put(PHASE_STATE, PAUSED));
+
+            assertAll(
+                    () -> assertEquals(List.of(PLAN + " is paused and offers [pause, abandon]"), acts(offered)),
+                    () -> assertEquals(List.of(BESIDE + " runs, its row says paused"), acts(said)));
         }
 
         @Test
@@ -317,6 +414,28 @@ class TypicalRunFiguresTest {
         }
 
         @Test
+        @DisplayName("a machine that counts what waits in its plans as its own")
+        void otherMachine() {
+            var answers = served(EARLY).with(MACHINE, machine -> child(machine, NEEDS).put("count", fault));
+
+            assertEquals(List.of("the machine itself needs the operator %d times".formatted(fault)), needs(answers));
+        }
+
+        @Test
+        @DisplayName("an epic that names the wrong need, a plan that hides its need and a project that adds some")
+        void hiddenNeeds() {
+            var answers = served("plan.held").with(PROJECT, project -> {
+                children(project, "epics").getFirst().put(NEEDS_KIND, KINDS.getLast());
+                row(project, BESIDE).remove(NEEDS_COUNT);
+            }).with(PROJECTS, list -> add(children(list, "projects").getFirst(), NEEDS_COUNT));
+
+            assertEquals(Set.of("the epic needs the operator for [decision, integrity_hold], it says otherwise",
+                    BESIDE + " needs the operator for [decision], it says otherwise",
+                    "the project needs the operator for [decision, integrity_hold], it says otherwise"),
+                    Set.copyOf(needs(answers)));
+        }
+
+        @Test
         @DisplayName("tokens the tasks did not use")
         void otherTokens() {
             var answers = served(EARLY).with(process(PLAN), process -> add(child(process, TOKENS), "total"));
@@ -334,6 +453,22 @@ class TypicalRunFiguresTest {
         }
 
         @Test
+        @DisplayName("an epic whose time leaves out a plan, has another length for one or adds up their waits")
+        void otherTimeOfTheEpic() {
+            var left = served(MERGED).with(EPIC, epic -> child(epic, TIME).put(PLANS,
+                    children(child(epic, TIME), PLANS).stream().skip(1).toList()));
+            var longer = served(MERGED).with(EPIC,
+                    epic -> add(children(child(epic, TIME), PLANS).getFirst(), TOTAL));
+            var added = served(MERGED).with(EPIC, epic -> child(epic, TIME).put(OPERATOR_SECONDS,
+                    seconds(child(epic, TIME), TOTAL)));
+
+            assertAll(
+                    () -> assertEquals("the epic divides the time of 3 plans, it has 4", epicTime(left).getFirst()),
+                    () -> assertEquals(List.of(PLAN + ": the epic divides its time otherwise"), epicTime(longer)),
+                    () -> assertEquals(1, epicTime(added).size()));
+        }
+
+        @Test
         @DisplayName("a report without its decisions, and one with another outcome")
         void otherReport() {
             var answers = served(MERGED).with(report(PLAN), report -> report.put("decision_records", List.of()))
@@ -341,6 +476,16 @@ class TypicalRunFiguresTest {
 
             assertEquals(List.of(PLAN + ": 0 decisions, the process has 5",
                     BESIDE + ": ended " + invented + ", the list says merged"), reports(answers));
+        }
+
+        @Test
+        @DisplayName("a report that counts more attempts without a product than there were")
+        void otherWaste() {
+            var answers = served(MERGED).with(report(PLAN), report -> add(
+                    children(child(report, "token_usage"), "waste_records").getFirst(), "tasks_count"));
+
+            assertEquals(List.of(PLAN + ": 3 attempts brought nothing, the report says " + (3 + fault)),
+                    reports(answers));
         }
 
         private void add(Map<String, Object> object, String name) {
@@ -351,12 +496,21 @@ class TypicalRunFiguresTest {
             return children(project, PLANS).stream().filter(row -> planId.equals(text(row, PLAN_ID))).findFirst()
                     .orElseThrow();
         }
+
+        private static Map<String, Object> counter(Map<String, Object> plan, String name) {
+            return children(child(plan, BOUNDS), COUNTERS).stream().filter(counter -> name.equals(counter.get(NAME)))
+                    .findFirst().orElseThrow(() -> new AssertionError("the plan has no counter " + name));
+        }
     }
 
     private static List<String> durations(Answers answers) {
         var found = new ArrayList<String>();
         for (var id : answers.plans()) {
             var time = answers.time(id);
+            var runs = answers.rows().containsKey(id);
+            if (!isItsSpan(time, runs) || time.containsKey(NOW) != runs) {
+                found.add(id + ": the time does not run from its start to its end");
+            }
             longer(id + ": the process", answers.get(process(id)), time, found);
             var report = answers.find(report(id));
             if (!report.isEmpty()) {
@@ -366,11 +520,21 @@ class TypicalRunFiguresTest {
                 }
             }
         }
+        if (!isItsSpan(child(answers.get(EPIC), TIME), true)) {
+            found.add("the epic: the time does not run from its start to its end");
+        }
         return found;
     }
 
+    /** Whether a time runs from its start up to now, or up to the end it then names, and is as long as that. */
+    private static boolean isItsSpan(Map<String, Object> time, boolean runs) {
+        var upTo = text(time, "as_of");
+        return Duration.between(Instant.parse(text(time, "started_at")), Instant.parse(upTo))
+                .equals(duration(time, TOTAL)) && Objects.equals(time.get("ended_at"), runs ? null : upTo);
+    }
+
     private static void longer(String what, Map<String, Object> answer, Map<String, Object> time, List<String> found) {
-        var more = seconds(answer, DURATION) - seconds(time, "total_seconds");
+        var more = seconds(answer, DURATION) - seconds(time, TOTAL);
         if (more != 0) {
             found.add("%s takes %d s longer".formatted(what, more));
         }
@@ -442,14 +606,14 @@ class TypicalRunFiguresTest {
             var time = child(plan, TIME);
             var started = text(time, "started_at");
             if (!started.equals(row.get(CREATED_AT)) || !started.equals(row.get(RUNNING_SINCE))
-                    || !text(child(time, "now"), "entered_at").equals(row.get(STATE_ENTERED_AT))) {
+                    || !text(child(time, NOW), "entered_at").equals(row.get(STATE_ENTERED_AT))) {
                 found.add(id + ": other instants");
             }
             var first = openWaits(time).stream().findFirst().map(TypicalRunFiguresTest::shortForm);
             if (!Objects.equals(first.orElse(null), row.get(WAIT))) {
                 found.add(id + ": another wait");
             }
-            if (Stream.of("current_phase", "phase_state").anyMatch(name -> !text(row, name).equals(text(plan, name))
+            if (Stream.of("current_phase", PHASE_STATE).anyMatch(name -> !text(row, name).equals(text(plan, name))
                     || !text(row, name).equals(text(process, name)))) {
                 found.add(id + ": another phase or state");
             }
@@ -465,36 +629,105 @@ class TypicalRunFiguresTest {
 
     /** An open wait as a row carries it: its group, its reason and since when, and nothing else. */
     private static Map<String, Object> shortForm(Map<String, Object> wait) {
-        return Stream.of("group", "reason", SINCE).collect(Collectors.toMap(name -> name, name -> text(wait, name)));
+        return Stream.of("group", REASON, SINCE).collect(Collectors.toMap(name -> name, name -> text(wait, name)));
     }
 
-    /** Each way back from the landing to {@code execute} is one use of a repairing unit, as is a fix in the branch. */
+    /** The counters of every running plan are those the engine keeps, and they count what its process shows. */
     private static List<String> counters(Answers answers) {
         var found = new ArrayList<String>();
-        var plan = answers.get(plan(PLAN));
-        if (!plan.containsKey(BOUNDS)) {
-            return found;
+        for (var id : answers.rows().keySet()) {
+            var process = answers.get(process(id));
+            var counters = children(child(answers.get(plan(id)), BOUNDS), COUNTERS);
+            var names = counters.stream().map(counter -> String.valueOf(counter.get(NAME))).toList();
+            var wrong = new ArrayList<String>();
+            counters.forEach(counter -> wrong.addAll(wrongWith(counter, process)));
+            ALWAYS_COUNTED.stream().filter(name -> !names.contains(name)).map(name -> name + " is missing")
+                    .forEach(wrong::add);
+            COUNTED.forEach((name, state) -> {
+                if (used(counters, name) != runs(process, state)) {
+                    wrong.add("%s counts %d, the process has %d".formatted(name, used(counters, name),
+                            runs(process, state)));
+                }
+            });
+            // Each way back from the landing to execute is a fix for CI or for the reviewers.
+            var loopBacks = used(counters, FIXED_FOR_CI) + used(counters, "policy.review-findings.fix_used");
+            if (loopBacks != runs(process, "phases.execute-reentry")) {
+                wrong.add("%d loop-backs are counted, the process has %d".formatted(loopBacks,
+                        runs(process, "phases.execute-reentry")));
+            }
+            var working = nodes(process).stream().flatMap(node -> children(node, LEAF_TASKS).stream())
+                    .filter(task -> RUNNING.equals(text(task, STATUS_OF))).count();
+            var offered = names.stream().filter(TypicalRunFiguresTest::isOfATask).count();
+            if (working != offered) {
+                wrong.add("%d task runs, the offers of %d are counted".formatted(working, offered));
+            }
+            wrong.forEach(line -> found.add(id + ": " + line));
         }
-        var process = answers.get(process(PLAN));
-        var counted = seconds(counter(plan, "remediation.ci-failure.fix"), VALUE)
-                + seconds(counter(plan, "remediation.review-findings.fix"), VALUE);
-        var loopBacks = seconds(node(process, "phases.execute-reentry"), RUN_COUNT);
-        if (counted != loopBacks) {
-            found.add("%s: the counters hold %d loop-backs, the process %d".formatted(PLAN, counted, loopBacks));
-        }
-        var inTheBranch = seconds(node(process, REMEDIATE_ANALYSIS + ".apply-fix"), RUN_COUNT);
-        if (seconds(counter(plan, "remediation.analysis.fix"), VALUE) != inTheBranch) {
-            found.add(PLAN + ": the process has " + inTheBranch + " fixes in the branch");
-        }
-        children(child(plan, BOUNDS), COUNTERS).stream()
-                .filter(counter -> seconds(counter, VALUE) > seconds(counter, "cap"))
-                .forEach(counter -> found.add("%s: %s is above its cap".formatted(PLAN, text(counter, "counter"))));
         return found;
     }
 
-    private static Map<String, Object> counter(Map<String, Object> plan, String name) {
-        return children(child(plan, BOUNDS), COUNTERS).stream()
-                .filter(counter -> name.equals(text(counter, "counter"))).findFirst().orElseThrow();
+    /** What a counter says of itself: a name of the engine, its cap or why it has none, and a node of the process. */
+    private static List<String> wrongWith(Map<String, Object> counter, Map<String, Object> process) {
+        var found = new ArrayList<String>();
+        var name = String.valueOf(counter.get(NAME));
+        if (!ALWAYS_COUNTED.contains(name) && !isOfATask(name) && !isOfARepair(name)) {
+            found.add("the engine has no counter " + name);
+        }
+        if (counter.containsKey(CAP) == counter.containsKey(UNCAPPED)) {
+            found.add(name + (counter.containsKey(CAP)
+                    ? " says its cap and why it has none"
+                    : " says neither its cap nor why it has none"));
+        }
+        if (counter.containsKey(CAP) && seconds(counter, VALUE) > seconds(counter, CAP)) {
+            found.add(name + " is above its cap");
+        }
+        var place = counter.get(NODE_ID);
+        if (place != null && nodes(process).stream().noneMatch(node -> place.equals(node.get(NODE_ID)))) {
+            found.add(name + " counts at " + place);
+        }
+        return found;
+    }
+
+    /** Whether a counter is the one of a task in the queue: how often it was offered again. */
+    private static boolean isOfATask(String name) {
+        return name.startsWith("re_offers.qt-");
+    }
+
+    /** Whether a counter is one of the two the engine keeps of a repair, which is a unit of its own. */
+    private static boolean isOfARepair(String name) {
+        var parts = List.of(name.split("\\."));
+        return parts.size() == 3 && "policy".equals(parts.getFirst())
+                && EngineCatalogue.hasUnit("remediation." + parts.get(1))
+                && Set.of("retry_used", "fix_used").contains(parts.getLast());
+    }
+
+    private static long used(List<Map<String, Object>> counters, String name) {
+        return counters.stream().filter(counter -> name.equals(counter.get(NAME)))
+                .mapToLong(counter -> seconds(counter, VALUE)).sum();
+    }
+
+    /** How often the plan was in the states whose id ends with a name; a plan beside the large one has only some. */
+    private static long runs(Map<String, Object> process, String name) {
+        return nodes(process).stream().filter(node -> text(node, NODE_ID).endsWith(name))
+                .mapToLong(node -> seconds(node, RUN_COUNT)).sum();
+    }
+
+    /** A paused plan says so and can be started or given up; every other one that runs can be paused or cancelled. */
+    private static List<String> acts(Answers answers) {
+        var found = new ArrayList<String>();
+        answers.rows().forEach((id, row) -> {
+            var paused = openWaits(answers.time(id)).stream().anyMatch(wait -> PAUSED.equals(text(wait, REASON)));
+            var state = paused ? " is paused" : " runs";
+            if (paused != PAUSED.equals(text(row, PHASE_STATE))) {
+                found.add("%s%s, its row says %s".formatted(id, state, text(row, PHASE_STATE)));
+            }
+            var offered = children(answers.get(actions(id)), "actions").stream().map(act -> text(act, "action"))
+                    .filter(act -> !Set.of("chat", "settings").contains(act)).toList();
+            if (!offered.equals(paused ? List.of("start", "abandon") : List.of("pause", "cancel"))) {
+                found.add("%s%s and offers %s".formatted(id, state, offered));
+            }
+        });
+        return found;
     }
 
     private static List<String> positions(Answers answers) {
@@ -502,7 +735,7 @@ class TypicalRunFiguresTest {
         for (var id : answers.rows().keySet()) {
             var process = answers.get(process(id));
             var path = (List<?>) Objects.requireNonNull(process.get("current_position_path"));
-            var stands = text(child(answers.time(id), "now"), NODE_ID);
+            var stands = text(child(answers.time(id), NOW), NODE_ID);
             if (!stands.equals(path.getLast())) {
                 found.add("%s: stands at %s, the path ends at %s".formatted(id, stands, path.getLast()));
             }
@@ -532,7 +765,7 @@ class TypicalRunFiguresTest {
                 .forEach(item -> found.add("%s is listed as %s".formatted(text(item, "link"), item.get(TITLE))));
         items.stream().filter(TypicalRunFiguresTest::isDecision).forEach(item -> {
             var decision = answers.get(text(item, "link"));
-            var place = text(child(answers.time(text(child(item, "plan"), "id")), "now"), NODE_ID).split("/")[1];
+            var place = text(child(answers.time(text(child(item, "plan"), "id")), NOW), NODE_ID).split("/")[1];
             var role = text(decision, ASKING_ROLE);
             if (!role.equals(asksIn.get(place))) {
                 found.add("%s is asked by %s in %s".formatted(text(decision, "id"), role, place));
@@ -543,6 +776,37 @@ class TypicalRunFiguresTest {
 
     private static boolean isDecision(Map<String, Object> item) {
         return "decision".equals(text(item, KIND));
+    }
+
+    /** What waits in a plan is said by its row, its epic and its project, and is nothing the machine itself needs. */
+    private static List<String> needs(Answers answers) {
+        var found = new ArrayList<String>();
+        var items = children(answers.get(NEEDS_OPERATOR), ITEMS);
+        var project = answers.get(PROJECT);
+        for (var row : children(project, PLANS)) {
+            var id = text(row, PLAN_ID);
+            compareNeeds(id, items.stream().filter(item -> id.equals(text(child(item, "plan"), "id"))).toList(), row,
+                    NEEDS_KIND, found);
+        }
+        compareNeeds("the epic", items.stream().filter(item -> item.containsKey("epic")).toList(),
+                children(project, "epics").getFirst(), NEEDS_KIND, found);
+        compareNeeds("the project", items, children(answers.get(PROJECTS), "projects").getFirst(),
+                "needs_operator_summary", found);
+        var own = child(answers.get(MACHINE), NEEDS);
+        if (seconds(own, "count") != 0 || !children(own, ITEMS).isEmpty()) {
+            found.add("the machine itself needs the operator %d times".formatted(seconds(own, "count")));
+        }
+        return found;
+    }
+
+    /** A row names the first kind of what waits below it, in the order of the contract, and how much waits. */
+    private static void compareNeeds(String what, List<Map<String, Object>> items, Map<String, Object> row,
+            String kind, List<String> found) {
+        var kinds = items.stream().map(item -> text(item, KIND)).sorted(Comparator.comparing(KINDS::indexOf)).toList();
+        var count = row.containsKey(NEEDS_COUNT) ? seconds(row, NEEDS_COUNT) : 0;
+        if (count != kinds.size() || !Objects.equals(row.get(kind), kinds.isEmpty() ? null : kinds.getFirst())) {
+            found.add("%s needs the operator for %s, it says otherwise".formatted(what, kinds));
+        }
     }
 
     private static List<String> tokens(Answers answers) {
@@ -580,6 +844,27 @@ class TypicalRunFiguresTest {
         compare("landings", seconds(answers.get(EPIC), "landings"), count(rows, "shipped"::equals), found);
         if (!text(summary, RUNNING_SINCE).equals(summary.get(CREATED_AT))) {
             found.add("the epic started at two instants");
+        }
+        return found;
+    }
+
+    /** The epic repeats how each of its plans divides its time, and what waited in two of them at once counts once. */
+    private static List<String> epicTime(Answers answers) {
+        var found = new ArrayList<String>();
+        var time = child(answers.get(EPIC), TIME);
+        var plans = children(time, PLANS);
+        var ofTheEpic = answers.plans().stream().filter(id -> answers.get(plan(id)).containsKey("epic_id"))
+                .collect(Collectors.toSet());
+        if (!plans.stream().map(plan -> text(plan, PLAN_ID)).collect(Collectors.toSet()).equals(ofTheEpic)) {
+            found.add("the epic divides the time of %d plans, it has %d".formatted(plans.size(), ofTheEpic.size()));
+        }
+        plans.stream().filter(plan -> Stream.of(TOTAL, SPLIT, UNMEASURED).anyMatch(
+                name -> !Objects.equals(plan.get(name), answers.time(text(plan, PLAN_ID)).get(name))))
+                .forEach(plan -> found.add(text(plan, PLAN_ID) + ": the epic divides its time otherwise"));
+        var waited = plans.stream().map(plan -> split(plan).getOrDefault("operator", Duration.ZERO)).toList();
+        var inAll = duration(time, OPERATOR_SECONDS);
+        if (inAll.compareTo(Collections.max(waited)) < 0 || inAll.compareTo(sum(waited.stream())) > 0) {
+            found.add("the plans of the epic waited %s for the operator, the epic %s".formatted(waited, inAll));
         }
         return found;
     }

@@ -8,7 +8,8 @@
 # the root of this repository.
 #
 """The answers about one plan at an instant, each built from the same cut of its run."""
-from cut import instant, local_time, phase_name
+from catalogue import STATES
+from cut import instant, local_time
 from texts import DELIVERABLES, EPIC, EPIC_TITLE, OWN_CALLS, PROJECT, PULL_REQUEST, PULLS, QUESTIONS, SMALL, TITLES
 
 # Who asks in a state, and why the question could not be answered without the operator.
@@ -18,8 +19,13 @@ ASKS = {"refine.awaiting_answers": ("refine", "the goal leaves it open"),
 END = {"merged": "the pull request #{} was merged into main",
        "handed_back": "1 check fails on the merged state and you declined to merge with it; "
                       "the change is yours to finish"}
-# The waits that give a running plan another state than `running`, the one that speaks first in front.
-STOPS = {"integrity_hold": "held", "operator_wait": "waiting_for_you", "paused": "paused"}
+# The waits that give a running plan another state than `running`, the one that says it in front. A paused plan is
+# paused also where a question of it is open: the question is counted beside its state.
+STOPS = {"paused": "paused", "integrity_hold": "held", "operator_wait": "waiting_for_you"}
+# What waits for the operator, in the order of the contract: a summary names the first kind.
+KINDS = ("decision", "waiver_request", "operator_wait", "integrity_hold")
+# The states that ask for something else than the answer to a question.
+NO_QUESTION = {"init.options": "operator_wait", "remediation-ci.waiver-wait": "waiver_request"}
 # What an attempt that ended without a product stands for in the report, by how it ended.
 CAUSES = {"asked": "benign", "infeasible": "benign", "lost": "stall"}
 
@@ -55,19 +61,26 @@ def in_epic(plan):
 def row(plan):
     """The row of running work, with the short form of the time. Its start stands under two names: `created_at` is the
     contract's, `running_since` the one the clients read today."""
-    name, waits = plan.run.plan_id, plan.operator_waits()
+    name = plan.run.plan_id
     result = {"plan_id": name, "title": TITLES[name], "current_phase": plan.phase, "phase_state": activity(plan),
               "created_at": instant(plan.run.start), "running_since": instant(plan.run.start),
               "phase_entered_at": instant(plan.phase_entered),
               "tasks_done": len(plan.tasks_done()), "tasks_total": len(plan.known_tasks())}
     if in_epic(plan):
         result |= {"epic_id": EPIC, "epic_title": EPIC_TITLE}
-    result |= {**pull_request(plan), **change(plan), **plan.short_time()}
-    return result | ({"needs_operator_kind": kind_of(waits[0]), "needs_operator_count": len(waits)} if waits else {})
+    return result | {**pull_request(plan), **change(plan), **plan.short_time(), **needs(needs_operator(plan))}
 
 
 def kind_of(wait):
-    return "decision" if wait["reason"] == "operator_wait" else wait["reason"]
+    if wait["reason"] != "operator_wait":
+        return wait["reason"]
+    return NO_QUESTION.get(wait["node"].rpartition("/")[2], "decision")
+
+
+def needs(items):
+    """What a row says of the items that wait below it, and nothing where none does."""
+    kinds = sorted((item["kind"] for item in items), key=KINDS.index)
+    return {"needs_operator_kind": kinds[0], "needs_operator_count": len(kinds)} if kinds else {}
 
 
 def process(plan, brief):
@@ -113,7 +126,7 @@ def needs_operator(plan):
     epic = {"epic": {"id": EPIC, "title": EPIC_TITLE}} if in_epic(plan) else {}
     return [{"kind": kind_of(wait),
              **({"link": wait["subject"]["link"], "title": QUESTIONS[wait["subject"]["id"]][0]}
-                if wait["reason"] == "operator_wait" else {"link": f"/api/v1/plans/{name}"}),
+                if kind_of(wait) == "decision" else {"link": f"/api/v1/plans/{name}"}),
              "project": {"id": PROJECT, "title": PROJECT}, **epic, "plan": {"id": name, "title": TITLES[name]},
              "since": instant(wait["start"]), "blocks": "plan"} for wait in plan.operator_waits()]
 
@@ -189,7 +202,7 @@ def completion(plan):
             "models_count": len({task["model"] for task in plan.run.tasks}),
             "tasks_measured": tokens["tasks_measured"], "tasks_total": tokens["tasks_total"],
             "is_floor": tokens["floor"], "unmeasured_reason": "the harness reports no usage",
-            "by_phase": plan.usage_by(lambda task: phase_name(task["node"].split("/")[0])),
+            "by_phase": plan.usage_by(lambda task: STATES[task["node"].split("/")[0]].phase),
             "by_role": plan.usage_by(lambda task: task["role"]),
             "by_model": plan.usage_by(lambda task: f"{task['harness']}:{task['model']}"),
             **waste(plan, tokens["total"])},

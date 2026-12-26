@@ -12,8 +12,10 @@ package de.planmarshall.mock;
 import static de.planmarshall.mock.TypicalRunAnswers.ENDED;
 import static de.planmarshall.mock.TypicalRunAnswers.EPIC;
 import static de.planmarshall.mock.TypicalRunAnswers.EPIC_PROCESS;
+import static de.planmarshall.mock.TypicalRunAnswers.NEEDS_OPERATOR;
 import static de.planmarshall.mock.TypicalRunAnswers.NODE_ID;
 import static de.planmarshall.mock.TypicalRunAnswers.PLAN;
+import static de.planmarshall.mock.TypicalRunAnswers.REPORTS;
 import static de.planmarshall.mock.TypicalRunAnswers.SPLIT;
 import static de.planmarshall.mock.TypicalRunAnswers.STATES;
 import static de.planmarshall.mock.TypicalRunAnswers.TIME;
@@ -22,6 +24,7 @@ import static de.planmarshall.mock.TypicalRunAnswers.UNMEASURED;
 import static de.planmarshall.mock.TypicalRunAnswers.child;
 import static de.planmarshall.mock.TypicalRunAnswers.children;
 import static de.planmarshall.mock.TypicalRunAnswers.duration;
+import static de.planmarshall.mock.TypicalRunAnswers.links;
 import static de.planmarshall.mock.TypicalRunAnswers.node;
 import static de.planmarshall.mock.TypicalRunAnswers.nodes;
 import static de.planmarshall.mock.TypicalRunAnswers.openWaits;
@@ -37,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -94,10 +98,14 @@ class TypicalRunScenarioTest {
     private static final String TOTAL = "total_seconds";
     private static final String RUN_COUNT = "run_count";
     private static final String REASON = "reason";
+    private static final String LEAF_TASKS = "leaf_tasks";
+    private static final String NOW = "now";
 
     /** The groups a time is divided into. What nobody recorded is none of them. */
     private static final Set<String> GROUPS = Set.of("asleep", OPERATOR, PAUSED, EXTERNAL, BUILD, "other_work",
             "models", "runtime");
+    /** What stops a plan wherever it stands. Every other wait is one of the state the plan stands in. */
+    private static final Set<String> IN_ANY_STATE = Set.of("asleep", PAUSED, "integrity_hold");
 
     /** What the plan leaves out from its start: what it was set to go without, and the variants it does not take. */
     private static final List<String> LEFT_OUT = """
@@ -152,10 +160,9 @@ class TypicalRunScenarioTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("states")
-    @DisplayName("Every address a client can follow answers; only the report of a deleted plan is gone")
+    @DisplayName("Every address a client can follow answers, those of a deleted plan and those an answer names too")
     void everyAddressAnswers(String state) {
-        assertEquals("time.unmeasured-running".equals(state) ? List.of(report("seat-cache")) : List.of(),
-                served(state).unanswered());
+        assertEquals(List.of(), served(state).unanswered());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -167,9 +174,16 @@ class TypicalRunScenarioTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("states")
-    @DisplayName("Every open wait has its open node in the process and its entry in the timeline")
+    @DisplayName("Every open wait has its open node in the process of its plan and its entry in the timeline")
     void openWaitsAreShown(String state) {
         assertEquals(List.of(), openWaitsNotShown(served(state)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("states")
+    @DisplayName("The timeline names the phase of each step, the worker of each attempt and each version of the plan")
+    void timelineIsWrittenAsByTheEngine(String state) {
+        assertEquals(List.of(), EngineCatalogue.writtenOtherwise(served(state).get(TIMELINE)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -217,11 +231,7 @@ class TypicalRunScenarioTest {
     @MethodSource("states")
     @DisplayName("The process decodes with the contract's codec")
     void processDecodes(String state) throws Exception {
-        var tree = ProcessTree.fromMap(served(state).get(process(PLAN)));
-
-        assertAll(
-                () -> assertEquals(PLAN, tree.planId()),
-                () -> assertEquals(ENDED.contains(state), tree.currentPositionPath().isEmpty()));
+        assertEquals(List.of(), decodedOtherwise(served(state).get(process(PLAN))));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -267,11 +277,12 @@ class TypicalRunScenarioTest {
                 () -> assertEquals(List.of(OPERATOR), openGroups(BUILD_RUNS_BESIDE)),
                 () -> assertEquals(List.of(BUILD), kindsOfRunningJobs(BUILD_RUNS_BESIDE)),
                 () -> assertEquals(external, openGroups(CHECKS)),
-                () -> assertEquals(PAUSED, openGroups("plan.paused").getFirst()),
+                () -> assertEquals(behind(PAUSED, external), openGroups("plan.paused"), "what ends is not seen yet"),
                 () -> assertEquals(List.of(OPERATOR, PAUSED), openGroups("plan.paused-with-question")),
                 () -> assertEquals(3, seconds(thirdLoopBack, "current_run")),
                 () -> assertTrue(split(served("machine.slept").time(PLAN)).get("asleep").toHours() >= 6),
                 () -> assertEquals("integrity_hold", firstReason("plan.held")),
+                () -> assertEquals(behind(OPERATOR, external), openGroups("plan.held"), "nor while a hold stands"),
                 () -> assertEquals("merge_mutex", firstReason(MUTEX)),
                 () -> assertEquals("merged", outcomeOf(MERGED)),
                 () -> assertEquals("handed_back", outcomeOf("ended.handed-back")),
@@ -288,6 +299,22 @@ class TypicalRunScenarioTest {
         private final int fault = Generators.integers(1, 3600).next();
         private final Duration tooLong = Duration.ofSeconds(fault);
         private final String invented = Generators.letterStrings(5, 12).next() + ".invented";
+
+        @Test
+        @DisplayName("an address an answer names: of what waits, of a report, of a task's work and of what is awaited")
+        void namedAddress() {
+            var named = Stream.of("item", "report", "task", "wait").map(what -> "/api/v1/" + what + "/" + invented)
+                    .toList();
+            var answers = served(EARLY)
+                    .with(NEEDS_OPERATOR, list -> children(list, "items").getFirst().put("link", named.getFirst()))
+                    .with(REPORTS, list -> children(list, "items").getFirst().put("detail_link", named.get(1)))
+                    .with(process(PLAN), process -> runningTask(process).put("activity_link", named.get(2)))
+                    .with(plan(PLAN), plan -> child(openWaits(child(plan, TIME)).getFirst(), "subject")
+                            .put("link", named.getLast()));
+
+            assertEquals(Set.copyOf(named),
+                    links(answers).stream().filter(link -> link.endsWith(invented)).collect(Collectors.toSet()));
+        }
 
         @Test
         @DisplayName("a part of the whole that is too long")
@@ -347,7 +374,18 @@ class TypicalRunScenarioTest {
             var node = "phases.finalize/finalize.merge-lease";
             var answers = served(MUTEX).with(process(PLAN), process -> node(process, node).put(STATE, "done"));
 
-            assertEquals(List.of("merge_mutex has no open node " + node), openWaitsNotShown(answers));
+            assertEquals(List.of("merge_mutex of %s stands in %s, no open state that waits".formatted(PLAN, node)),
+                    openWaitsNotShown(answers));
+        }
+
+        @Test
+        @DisplayName("an open wait in a state the engine goes through without waiting")
+        void waitBetweenTwoSteps() {
+            var answers = served(MUTEX).with(plan(PLAN),
+                    plan -> child(child(plan, TIME), NOW).put(NODE_ID, LANDING));
+
+            assertEquals(List.of("merge_mutex of %s stands in %s, no open state that waits".formatted(PLAN, LANDING),
+                    "merge_mutex has no open entry in the timeline"), openWaitsNotShown(answers));
         }
 
         @Test
@@ -419,6 +457,37 @@ class TypicalRunScenarioTest {
         }
 
         @Test
+        @DisplayName("a step in a phase the plan does not have, an attempt without its worker and a version left out")
+        void otherEntries() {
+            var timeline = served("execute.build-running").with(TIMELINE, page -> {
+                first(page, "history.left").put("detail", invented);
+                first(page, "queue_attempt").remove("generation_id");
+                page.put(ENTRIES, children(page, ENTRIES).stream()
+                        .filter(entry -> !"history.instance".equals(text(entry, KIND))).toList());
+            }).get(TIMELINE);
+
+            var found = EngineCatalogue.writtenOtherwise(timeline);
+
+            assertAll(
+                    () -> assertEquals(3, found.size(), found.toString()),
+                    () -> assertEquals("history.left falls into the phase " + invented, found.getFirst()),
+                    () -> assertTrue(found.get(1).endsWith("the generation null"), found.get(1)),
+                    () -> assertEquals("no new version behind phases.execute/execute.verify-sweep", found.getLast()));
+        }
+
+        @Test
+        @DisplayName("a process of another plan, and a running one that stands nowhere")
+        void otherProcess() throws Exception {
+            var other = served(EARLY).with(process(PLAN), process -> process.put("plan_id", invented));
+            var nowhere = served(EARLY).with(process(PLAN), process -> process.put("current_position_path", List.of()));
+
+            var decoded = Stream.concat(decodedOtherwise(other.get(process(PLAN))).stream(),
+                    decodedOtherwise(nowhere.get(process(PLAN))).stream()).toList();
+
+            assertEquals(List.of("decodes as the plan " + invented, "decodes with the position []"), decoded);
+        }
+
+        @Test
         @DisplayName("a part left out for another reason")
         void otherReason() {
             var process = served(EARLY).with(process(PLAN),
@@ -446,6 +515,16 @@ class TypicalRunScenarioTest {
 
         private void lengthen(Map<String, Object> part) {
             part.put("seconds", seconds(part, "seconds") + fault);
+        }
+
+        private static Map<String, Object> runningTask(Map<String, Object> process) {
+            return nodes(process).stream().flatMap(node -> children(node, LEAF_TASKS).stream())
+                    .filter(task -> task.containsKey("activity_link")).findFirst().orElseThrow();
+        }
+
+        private static Map<String, Object> first(Map<String, Object> page, String kind) {
+            return children(page, ENTRIES).stream().filter(entry -> kind.equals(text(entry, KIND))).findFirst()
+                    .orElseThrow();
         }
     }
 
@@ -483,26 +562,50 @@ class TypicalRunScenarioTest {
         }
     }
 
+    /** Every plan is asked for the place of its waits; a timeline is served of the large one alone. */
     private static List<String> openWaitsNotShown(Answers answers) {
         var found = new ArrayList<String>();
-        var openNodes = nodes(answers.get(process(PLAN))).stream()
-                .filter(node -> Set.of(RUNNING, "waiting_for_operator").contains(text(node, STATE)))
-                .map(node -> text(node, NODE_ID)).collect(Collectors.toSet());
+        answers.rows().keySet().forEach(id -> found.addAll(waitsWithoutAPlace(id, answers)));
         var open = children(answers.get(TIMELINE), ENTRIES).stream()
                 .filter(entry -> "wait".equals(text(entry, KIND)) && Boolean.TRUE.equals(entry.get("open"))).toList();
         var waits = openWaits(answers.time(PLAN));
-        for (var wait : waits) {
-            var reason = text(wait, REASON);
-            var entries = open.stream().filter(entry -> reason.equals(text(entry, REASON))
-                    && text(wait, "since").equals(text(entry, "at"))).toList();
-            if (entries.isEmpty()) {
-                found.add(reason + " has no open entry in the timeline");
-            }
-            entries.stream().map(entry -> text(entry, NODE_ID)).filter(id -> !openNodes.contains(id)).distinct()
-                    .forEach(id -> found.add(reason + " has no open node " + id));
-        }
+        waits.stream().filter(wait -> open.stream().noneMatch(entry -> isEntryOf(entry, wait, answers.time(PLAN))))
+                .map(wait -> text(wait, REASON) + " has no open entry in the timeline").distinct().forEach(found::add);
         if (found.isEmpty() && open.size() != waits.size()) {
             found.add(open.size() + " open entries for " + waits.size() + " open waits");
+        }
+        return found;
+    }
+
+    private static List<String> waitsWithoutAPlace(String planId, Answers answers) {
+        var place = node(answers.get(process(planId)), standsAt(answers.time(planId)));
+        var isOpen = Set.of(RUNNING, "waiting_for_operator").contains(text(place, STATE));
+        return openWaits(answers.time(planId)).stream().map(wait -> text(wait, REASON)).distinct()
+                .filter(reason -> !isOpen || !IN_ANY_STATE.contains(reason) && !EngineCatalogue.canWait(place))
+                .map(reason -> "%s of %s stands in %s, no open state that waits".formatted(reason, planId,
+                        text(place, NODE_ID)))
+                .toList();
+    }
+
+    private static boolean isEntryOf(Map<String, Object> entry, Map<String, Object> wait, Map<String, Object> time) {
+        return text(wait, REASON).equals(text(entry, REASON)) && text(wait, "since").equals(text(entry, "at"))
+                && standsAt(time).equals(text(entry, NODE_ID));
+    }
+
+    /** The node a running plan stands at. */
+    private static String standsAt(Map<String, Object> time) {
+        return text(child(time, NOW), NODE_ID);
+    }
+
+    /** What the codec of the contract reads otherwise: the plan, and where it stands, unless it has ended. */
+    private static List<String> decodedOtherwise(Map<String, Object> process) throws IOException {
+        var tree = ProcessTree.fromMap(process);
+        var found = new ArrayList<String>();
+        if (!PLAN.equals(tree.planId())) {
+            found.add("decodes as the plan " + tree.planId());
+        }
+        if (tree.currentPositionPath().isEmpty() != process.containsKey("ended")) {
+            found.add("decodes with the position " + tree.currentPositionPath());
         }
         return found;
     }
@@ -534,6 +637,10 @@ class TypicalRunScenarioTest {
 
     private static long runsOfTheLanding(Map<String, Object> process, String below) {
         return seconds(node(process, LANDING + below), RUN_COUNT);
+    }
+
+    private static List<String> behind(String first, List<String> others) {
+        return Stream.concat(Stream.of(first), others.stream()).toList();
     }
 
     private static List<String> openGroups(String state) {

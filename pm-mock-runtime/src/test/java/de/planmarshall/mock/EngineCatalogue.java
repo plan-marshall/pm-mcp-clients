@@ -17,12 +17,15 @@ import static de.planmarshall.mock.TypicalRunAnswers.text;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 
@@ -52,9 +55,26 @@ class EngineCatalogue {
     private static final String CALL = "call";
     private static final String FAILED = "failed";
     private static final String FAILURE = "failure";
+    private static final String KIND = "kind";
+    private static final String JOB = "job";
+    private static final String COMPOSITE_JOB = "composite_job";
+    private static final String MODEL = "model";
+    private static final String OPERATOR_WAIT = "operator_wait";
+    private static final String HISTORY = "history.";
+    private static final String ENTERED = "history.entered";
 
     /** Jobs of the engine that do nothing but wait and whose name does not say so. */
     private static final Set<String> WAITING_JOBS = Set.of("merge-lease", "adopt-blocked", "archive-unobserved");
+    /** The kinds of the states the engine can wait in: it goes through all others in one step. */
+    private static final Set<String> WAITING_KINDS = Set.of(JOB, COMPOSITE_JOB, MODEL, OPERATOR_WAIT);
+
+    /** The phases a line of the history can fall into, as the engine writes them. */
+    private static final Set<String> PHASES = Set.of("phase-1-init", "phase-2-refine", "phase-3-outline",
+            "phase-4-plan", "phase-5-execute", "phase-sanity-check", "phase-6-finalize");
+    /** The states the engine composes a new version of the plan at, when it enters them. */
+    private static final Set<String> COMPOSING = Set.of("execute.verify-sweep", "finalize.hand-back");
+    /** The job of a worker, which is also the generation of its attempt. */
+    private static final Pattern WORKER = Pattern.compile("l-[0-9a-f]{16}");
 
     private static final Map<String, List<String>> ENTRIES = new LinkedHashMap<>();
     private static final Map<String, State> STATES = read();
@@ -80,7 +100,7 @@ class EngineCatalogue {
         boolean allows(String served, @Nullable String outcome) {
             var ended = "done".equals(served) || FAILED.equals(served);
             return switch (served) {
-                case "waiting_for_operator" -> "operator_wait".equals(kind);
+                case "waiting_for_operator" -> OPERATOR_WAIT.equals(kind);
                 case "done", FAILED -> FAILURE.equals(detail) == FAILED.equals(served);
                 default -> true;
             } && (ended ? exits.containsKey(outcome == null ? NO_WORD : outcome) : outcome == null);
@@ -110,8 +130,8 @@ class EngineCatalogue {
             found.add(id + " is no state of " + String.join(" or ", units));
             return;
         }
-        if (!kindOf(name, state).equals(text(node, "kind"))) {
-            found.add(id + " is served as " + text(node, "kind"));
+        if (!kindOf(name, state).equals(text(node, KIND))) {
+            found.add(id + " is served as " + text(node, KIND));
         }
         var outcome = JsonTree.string(node, OUTCOME);
         if (!state.allows(text(node, STATE), outcome)) {
@@ -176,7 +196,7 @@ class EngineCatalogue {
     }
 
     private static boolean leadsTo(Map<String, Object> before, Map<String, Object> node) {
-        return happenedAt(text(node, FIRST_ENTERED), before, FIRST_EXITED, LAST_EXITED)
+        return happenedAt(Instant.parse(text(node, FIRST_ENTERED)), before, FIRST_EXITED, LAST_EXITED)
                 && stateOf(before).exits().values().stream().anyMatch(next -> next.contains(nameOf(node)));
     }
 
@@ -184,19 +204,23 @@ class EngineCatalogue {
      * Whether a node was entered, or left, at an instant. The engine leaves one state and enters the next in one step,
      * at the same instant. Of a node only the first and the last time are served; what lies between them is open.
      */
-    private static boolean happenedAt(String instant, Map<String, Object> node, String first, String last) {
-        var from = JsonTree.string(node, first);
-        var to = JsonTree.string(node, last);
+    private static boolean happenedAt(Instant instant, Map<String, Object> node, String first, String last) {
+        var from = instant(node, first);
+        var to = instant(node, last);
         if (from == null || instant.equals(from) || instant.equals(to)) {
             return from != null;
         }
-        return seconds(node, "run_count") > 2 && instant.compareTo(from) > 0
-                && (to == null || instant.compareTo(to) < 0);
+        return seconds(node, "run_count") > 2 && instant.isAfter(from) && (to == null || instant.isBefore(to));
+    }
+
+    private static @Nullable Instant instant(Map<String, Object> node, String name) {
+        var instant = JsonTree.string(node, name);
+        return instant == null ? null : Instant.parse(instant);
     }
 
     private static boolean goesOn(Map<String, Object> node, List<Map<String, Object>> entered,
             @Nullable Map<String, Object> call) {
-        var left = text(node, LAST_EXITED);
+        var left = Instant.parse(text(node, LAST_EXITED));
         var next = next(nameOf(node), JsonTree.string(node, OUTCOME));
         return entered.stream().filter(sibling -> next.contains(nameOf(sibling)))
                 .anyMatch(sibling -> happenedAt(left, sibling, FIRST_ENTERED, LAST_ENTERED))
@@ -204,9 +228,9 @@ class EngineCatalogue {
     }
 
     /** Whether a call was left, or entered again, after the unit it called had ended. */
-    private static boolean endsWith(Map<String, Object> call, String left) {
+    private static boolean endsWith(Map<String, Object> call, Instant left) {
         return Stream.of(LAST_EXITED, LAST_ENTERED).filter(call::containsKey)
-                .anyMatch(instant -> text(call, instant).compareTo(left) >= 0);
+                .anyMatch(instant -> !Instant.parse(text(call, instant)).isBefore(left));
     }
 
     /**
@@ -214,13 +238,12 @@ class EngineCatalogue {
      * @return each step of its history that does not follow from the one before it
      */
     static List<String> lostSteps(Map<String, Object> timeline) {
-        var history = children(timeline, "entries").stream()
-                .filter(entry -> text(entry, "kind").startsWith("history.")).toList();
+        var history = history(timeline);
         var found = new ArrayList<String>();
         for (var index = 1; index < history.size(); index++) {
             var last = history.get(index - 1);
             var following = history.get(index);
-            if ("history.left".equals(text(last, "kind")) && !follows(last, following)) {
+            if ("history.left".equals(text(last, KIND)) && !follows(last, following)) {
                 found.add("%s after %s[%s]".formatted(text(following, NODE_ID), text(last, NODE_ID),
                         last.get(OUTCOME)));
             }
@@ -230,10 +253,57 @@ class EngineCatalogue {
 
     private static boolean follows(Map<String, Object> last, Map<String, Object> following) {
         var next = next(nameOf(last), JsonTree.string(last, OUTCOME));
-        return "history.entered".equals(text(following, "kind"))
+        return ENTERED.equals(text(following, KIND))
                 ? next.contains(nameOf(following)) && parentOf(last).equals(parentOf(following))
-                : "history.returned".equals(text(following, "kind")) && parentOf(last).equals(text(following, NODE_ID))
+                : "history.returned".equals(text(following, KIND)) && parentOf(last).equals(text(following, NODE_ID))
                         && next.contains(LEAVES + following.get(OUTCOME));
+    }
+
+    private static List<Map<String, Object>> history(Map<String, Object> timeline) {
+        return children(timeline, "entries").stream().filter(entry -> text(entry, KIND).startsWith(HISTORY)).toList();
+    }
+
+    /**
+     * @param timeline a page of a timeline
+     * @return what the engine writes otherwise: a line of the history or a wait that is over without its phase, an
+     *         attempt without its worker, and a state that composes the plan anew without the new version behind it
+     */
+    static List<String> writtenOtherwise(Map<String, Object> timeline) {
+        var entries = children(timeline, "entries");
+        var phases = entries.stream()
+                .filter(entry -> text(entry, KIND).startsWith(HISTORY) || isOver(entry))
+                .filter(entry -> !PHASES.contains(String.valueOf(entry.get("detail"))))
+                .map(entry -> text(entry, KIND) + " falls into the phase " + entry.get("detail"));
+        var workers = entries.stream().filter(entry -> "queue_attempt".equals(text(entry, KIND)))
+                .filter(entry -> !WORKER.matcher(String.valueOf(entry.get("job_id"))).matches()
+                        || !Objects.equals(entry.get("job_id"), entry.get("generation_id")))
+                .map(entry -> "an attempt has the worker %s and the generation %s".formatted(entry.get("job_id"),
+                        entry.get("generation_id")));
+        var history = history(timeline);
+        var versions = IntStream.range(0, history.size()).filter(index -> composes(history.get(index)))
+                .filter(index -> index + 1 == history.size()
+                        || !isVersionOf(history.get(index), history.get(index + 1)))
+                .mapToObj(index -> "no new version behind " + text(history.get(index), NODE_ID));
+        return Stream.of(phases, workers, versions).flatMap(found -> found).distinct().toList();
+    }
+
+    private static boolean isOver(Map<String, Object> entry) {
+        return "wait".equals(text(entry, KIND)) && !entry.containsKey("open");
+    }
+
+    private static boolean composes(Map<String, Object> entry) {
+        return ENTERED.equals(text(entry, KIND)) && COMPOSING.contains(nameOf(entry));
+    }
+
+    /** Whether a line gives the plan a new version, at the same instant and in the unit of the state entered. */
+    private static boolean isVersionOf(Map<String, Object> entered, Map<String, Object> line) {
+        return "history.instance".equals(text(line, KIND)) && text(line, "at").equals(text(entered, "at"))
+                && text(line, NODE_ID).equals(parentOf(entered) + "/" + PLAN);
+    }
+
+    /** Whether the engine can wait in the state of a node: for a job, for a model or for the operator. */
+    static boolean canWait(Map<String, Object> node) {
+        return WAITING_KINDS.contains(stateOf(node).kind());
     }
 
     private static List<String> next(String name, @Nullable String outcome) {
@@ -245,6 +315,11 @@ class EngineCatalogue {
         return Objects.requireNonNull(STATES.get(nameOf(node)), nameOf(node));
     }
 
+    /** Whether the engine has a unit of this name. */
+    static boolean hasUnit(String unit) {
+        return ENTRIES.containsKey(unit);
+    }
+
     private static Stream<String> statesOf(String unit) {
         return STATES.entrySet().stream().filter(state -> unit.equals(state.getValue().unit())).map(Map.Entry::getKey);
     }
@@ -253,9 +328,9 @@ class EngineCatalogue {
     private static String kindOf(String name, State state) {
         return switch (state.kind()) {
             case CALL -> state.detail().startsWith("phase-") ? "phase" : "sub_workflow";
-            case "model" -> "tasks";
-            case "operator_wait" -> "waits";
-            case "job", "composite_job" -> onlyWaits(name.substring(name.indexOf('.') + 1)) ? "waits" : "job";
+            case MODEL -> "tasks";
+            case OPERATOR_WAIT -> "waits";
+            case JOB, COMPOSITE_JOB -> onlyWaits(name.substring(name.indexOf('.') + 1)) ? "waits" : JOB;
             default -> STATE;
         };
     }

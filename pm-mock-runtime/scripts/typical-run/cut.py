@@ -10,7 +10,6 @@
 """What the runtime answers about a run at one instant: its process, time, bounds, tokens and timeline."""
 import datetime
 import hashlib
-import re
 
 from catalogue import LEFT_OUT, STATES, UNITS, owner
 from simulation import START, exact
@@ -24,22 +23,23 @@ GROUP_OF = {
     "merge_mutex": "other_work", "prerequisite": "other_work", "model_job": "models", "git": "runtime",
     "server_retry": "runtime",
 }
-# The reasons nothing records yet: such a wait is known while it is open, and its time is unmeasured once it is over.
+# The reasons the runtime writes no record for yet: such a wait is known while it is open, and its time is unmeasured once it is over.
 UNRECORDED = frozenset(("ci", "merge_queue", "merge_mutex", "provider_rate_limit", "prerequisite", "review_bot_window"))
 # Two more ways into the landing, for a plan that is given up before it, and the phases of the other lane, which stand
 # in the process until the lane is chosen: nothing below them is served before one is entered.
 CLOSED = frozenset(("phases.finalize-hand-back", "phases.finalize-post-run", *LEFT_OUT["outline"]))
 
-# The budgets of the repairs: how often a class of failure is tried again and how often it is fixed in one plan.
+# The repairs by the class of the failure, with the name their unit has in its states, and how often a plan may try each
+# one again and fix it. The calls of `review-findings` differ in the first, which then has no cap for the whole plan.
 REPAIRS = (
-    ("ci-failure", "ci", "phases.finalize/finalize.remediate-ci", {"fix": 3, "retry": 2}),
-    ("analysis", "analysis", "phases.finalize/finalize.remediate-analysis", {"fix": 3, "retry": 1}),
-    ("review-findings", "review", "phases.finalize/finalize.remediate-review", {"fix": 3}),
-    ("build-failure", "build", "phases.execute/execute.remediate-build", {"fix": 3}),
-    ("merge-conflict", "merge", "phases.finalize/finalize.replan/replan.resolve-conflict", {"fix": 2}),
-    ("qgate-findings", "qgate", "phases.outline/outline.remediate-qgate", {"fix": 3}),
+    ("analysis", "analysis", {"retry": 1, "fix": 3}), ("build-failure", "build", {"retry": 1, "fix": 3}),
+    ("ci-failure", "ci", {"retry": 2, "fix": 3}), ("merge-conflict", "merge", {"retry": 0, "fix": 2}),
+    ("qgate-findings", "qgate", {"retry": 0, "fix": 3}), ("review-findings", "review", {"retry": None, "fix": 3}),
 )
-ONE_REPAIR = {"fix": ("fix-requested", "apply-fix"), "retry": ("rerun",)}
+ONE_REPAIR = {"retry": ("rerun",), "fix": ("fix-requested", "apply-fix")}
+# Why the engine names no cap, in its own words.
+NO_COMMON_CAP = "no single remediation.{} call in force binds {}_budget in the plan instance"
+NO_STORED_CAP = "the re-offer budget is a runtime call argument and is not stored in the plan's status"
 
 
 # The machine's own time of the day, an hour ahead of UTC in November.
@@ -57,12 +57,6 @@ def milliseconds(seconds):
 
 def local_time(seconds):
     return (START + datetime.timedelta(seconds=seconds)).astimezone(HERE).strftime("%H:%M")
-
-
-def phase_name(state):
-    """The phase a state of the plan runs, and none for the steps between two phases."""
-    found = re.fullmatch(r"phase-(?:\d-)?(.+)", STATES[state].detail)
-    return found and found[1]
 
 
 class Cut:
@@ -105,11 +99,11 @@ class Cut:
 
     @property
     def _phase(self):
-        return [v for v in self.visits if "/" not in v["node"] and phase_name(v["name"])][-1]
+        return [v for v in self.visits if "/" not in v["node"] and STATES[v["name"]].phase][-1]
 
     @property
     def phase(self):
-        return phase_name(self._phase["name"])
+        return STATES[self._phase["name"]].phase
 
     @property
     def phase_entered(self):
@@ -188,9 +182,9 @@ class Cut:
         """The time of each phase over all its runs. The steps between two phases belong to the phase that ended."""
         roots, phases = [v for v in self.visits if "/" not in v["node"]], {}
         for visit, following in zip(roots, [*roots[1:], None]):
-            name = phase_name(visit["name"]) or name
+            name = STATES[visit["name"]].phase or name
             phase = phases.setdefault(name, {"runs": 0, "spans": []})
-            phase["runs"] += phase_name(visit["name"]) is not None
+            phase["runs"] += STATES[visit["name"]].phase is not None
             phase["spans"].append((visit["start"], following["start"] if following else self.at))
         return [{"phase": name, "runs": phase["runs"],
                  "total_seconds": exact(sum(high - low for low, high in phase["spans"])),
@@ -242,7 +236,7 @@ class Cut:
         """One node. What a unit that has ended did not enter is not taken any more."""
         path = (*prefix, state.name)
         node_id, visits = "/".join(path), self.by_node.get("/".join(path), [])
-        node = {"node_id": node_id, "title": phase_name(state.name) if state.node_kind == "phase" else state.name,
+        node = {"node_id": node_id, "title": state.phase or state.name,
                 "kind": state.node_kind}
         node |= self._ran(state, visits) if visits else {"state": "not_taken" if over else "planned", "run_count": 0}
         tasks = self._leaf_tasks(node_id)
@@ -386,18 +380,33 @@ class Cut:
     def is_over(self, item):
         return not self.is_open(item)
 
+    def counters(self):
+        """The counters of the engine in its order, each at the node it counts; those of a repair once it was made."""
+        result = []
+        for name, unit, caps in REPAIRS:
+            made = {action: self._entered(*(f"remediation-{unit}.{state}" for state in states))
+                    for action, states in ONE_REPAIR.items()}
+            if any(made.values()):
+                call = max(sum(made.values(), []), key=lambda visit: visit["start"])["node"].rpartition("/")[0]
+                result += [_counter(f"policy.{name}.{action}_used", len(visits), caps[action], call,
+                                    NO_COMMON_CAP.format(name, action)) for action, visits in made.items()]
+        checks, outlines = self._entered("finalize.concurrent-wait"), [
+            v for v in self.visits if "/" not in v["node"] and STATES[v["name"]].phase == "outline"]
+        result.append(_counter("watch_restarts", 0, 2, checks[-1]["node"] if checks else None))
+        result += [_counter(f"re_offers.{attempt['id']}", attempt["re_offers"], None, attempt["node"], NO_STORED_CAP)
+                   for attempt in sorted(self.run.attempts, key=lambda each: each["id"])
+                   if attempt["offered"] <= self.at and self.is_open(attempt)]
+        # The plan went back to its outline: a second version its own check asked for is none.
+        back = sum(self.is_over(v) and v["outcome"] == "loop_back_outline" for v in self.visits)
+        return [*result, _counter("outline_loop_backs", back, 1, outlines[0]["node"] if outlines else None),
+                _counter("replan_budget", len(self._entered("replan.gather")), 3)]
+
+    def _entered(self, *names):
+        return [visit for visit in self.visits if visit["name"] in names]
+
     def bounds(self):
         """The counters with their caps, the running jobs with their budgets and the open checks with what is usual."""
-        def entered(names):
-            return sum(visit["name"] in names for visit in self.visits)
-        counters = [{"counter": f"remediation.{name}.{action}", "node_id": node, "cap": cap,
-                     "value": entered({f"remediation-{prefix}.{state}" for state in ONE_REPAIR[action]})}
-                    for name, prefix, node, caps in REPAIRS for action, cap in caps.items()]
-        back = sum(self.is_over(v) and v["outcome"] == "loop_back_outline" for v in self.visits if "/" not in v["node"])
-        counters += [{"counter": "outline_loop_back", "node_id": "phases.outline-rework", "cap": 1, "value": back},
-                     {"counter": "replan", "node_id": "phases.finalize/finalize.replan", "cap": 3,
-                      "value": entered({"replan.gather"})}]
-        result = {"counters": counters}
+        result = {"counters": self.counters()}
         jobs = [{"job_id": job["id"], "node_id": job["node"], "kind": job["kind"],
                  "elapsed_seconds": int(self.at - job["start"]), "budget_seconds": job["budget"]}
                 for job in self.running_jobs()]
@@ -425,7 +434,8 @@ class Cut:
     def _history(self):
         for number, line in enumerate(self.run.history):
             if line["at"] <= self.at:
-                facts = {"at": instant(line["at"]), "kind": f"history.{line['kind']}", "node_id": line["visit"]["node"]}
+                facts = {"at": instant(line["at"]), "kind": f"history.{line['kind']}", "node_id": line["node"],
+                         "detail": line["phase"]}
                 if line["outcome"]:
                     facts["outcome"] = line["outcome"]
                 if line["seconds"] is not None:
@@ -455,8 +465,10 @@ class Cut:
         offered = [attempt for attempt in self.run.attempts if attempt["offered"] <= self.at]
         for attempt in offered:
             again = max(other["re_offers"] for other in offered if other["id"] == attempt["id"])
+            worker = _worker(attempt)
             facts = {"at": instant(attempt["offered"]), "kind": "queue_attempt", "queue_task_id": attempt["id"],
-                     "outcome": "open", "re_offer_count": again, "detail": f"attempt={attempt['re_offers'] + 1}"}
+                     "job_id": worker, "generation_id": worker, "outcome": "open", "re_offer_count": again,
+                     "detail": f"attempt={attempt['re_offers'] + 1}"}
             if not self.is_open(attempt):
                 facts |= {"at": instant(attempt["end"]),
                           "duration_ms": milliseconds(attempt["end"] - attempt["offered"]),
@@ -471,7 +483,7 @@ class Cut:
         for number, row in enumerate(filter(self.is_recorded, self.rows())):
             if not row["open"]:
                 yield row["start"], 4, f"{row['id']}:{number:04d}", {
-                    "at": instant(row["start"]), "kind": "wait", "reason": row["reason"],
+                    "at": instant(row["start"]), "kind": "wait", "reason": row["reason"], "detail": row["phase"],
                     "duration_ms": milliseconds(row["end"] - row["start"])}
 
     def _holds(self):
@@ -483,6 +495,18 @@ class Cut:
                 yield hold["end"], 5, f"{hold['id']}#1closed", {
                     "at": instant(hold["end"]), "kind": "hold.closed", **facts,
                     "duration_ms": milliseconds(hold["end"] - hold["start"])}
+
+
+def _counter(name, value, cap, node=None, uncapped=None):
+    """A counter with its cap, or with the reason why it has none."""
+    return {"name": name, "value": value, **({"uncapped_reason": uncapped} if cap is None else {"cap": cap}),
+            **({"node_id": node} if node else {})}
+
+
+def _worker(attempt):
+    """The worker that took an attempt. The engine starts it as a job, whose id names the attempt as well."""
+    name = f"{attempt['id']}#{attempt['re_offers']}"
+    return f"l-{hashlib.sha256(name.encode()).hexdigest()[:16]}"
 
 
 def _seq(source, kind, key):

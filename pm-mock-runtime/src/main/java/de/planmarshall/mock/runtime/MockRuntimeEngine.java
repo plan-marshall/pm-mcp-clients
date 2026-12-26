@@ -891,13 +891,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Map<String, String> devicePairedBy = new LinkedHashMap<>();
     private final Object reportsLock = new Object();
     private final List<ReportItem> mockReports = new ArrayList<>();
-    private final Map<String, PlanCompletionReport> completionReports = new ConcurrentHashMap<>();
-    /**
-     * The {@code time} object of a fixture's completion report by plan. The contract of the local API has it and
-     * {@link PlanCompletionReport} does not read it yet, so it is kept beside the decoded report and served as the
-     * scenario declares it.
-     */
-    private final Map<String, Map<String, Object>> completionReportTimes = new ConcurrentHashMap<>();
+    private final Map<String, TimedReport> completionReports = new ConcurrentHashMap<>();
     private final Object planChangesLock = new Object();
     /** The answer of a plan's changes, guarded by {@link #planChangesLock}. */
     private final Map<String, PlanChangesAnswer> planChanges = new LinkedHashMap<>();
@@ -1043,7 +1037,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Map<String, Integer> controlSettingsRevisions = new LinkedHashMap<>();
     private final Map<String, Map<String, PlanSettingsValue>> controlSettings = new LinkedHashMap<>();
     private final Map<String, EpicResource> controlEpics = new LinkedHashMap<>();
-    /** The {@code time} object of an epic's resource by epic, kept beside it as {@link #completionReportTimes} are. */
+    /** The {@code time} object of an epic's resource by epic, served as declared: {@link EpicResource} has none yet. */
     private final Map<String, Map<String, Object>> controlEpicTimes = new LinkedHashMap<>();
     /** A row's status once an epic's act moved it, by epic and plan; the epic's row is the seed. */
     private final Map<String, Map<String, String>> controlEpicRowStates = new LinkedHashMap<>();
@@ -7791,7 +7785,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
 
         completionReports.clear();
-        completionReportTimes.clear();
         if (seedCompletionReportsFromFixture(fixture)) {
             return;
         }
@@ -7846,7 +7839,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 "their worker was terminated",
                 fixRelayPhase, fixRelayRole, fixRelayModel, fixRelayWaste, 52000, 13
         );
-        completionReports.put(CONST_FIX_RELAY, new PlanCompletionReport(
+        keepCompletionReport(null, new PlanCompletionReport(
                 CONST_FIX_RELAY,
                 CONST_FIX_RELAY,
                 new ReportFrom(CONST_PM_MCP_CLIENTS, CONST_RELAY_HARDENING, CONST_FIX_RELAY),
@@ -7871,7 +7864,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 new ChangeSize(12, 340, 27, 2)
         ));
 
-        completionReports.put(CONST_DOCS_TYPO, new PlanCompletionReport(
+        keepCompletionReport(null, new PlanCompletionReport(
                 CONST_DOCS_TYPO,
                 CONST_DOCS_TYPO,
                 new ReportFrom(CONST_PM_MCP_CLIENTS, null, CONST_DOCS_TYPO),
@@ -7906,14 +7899,32 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return false;
         }
         for (var entry : fixtureObjects(fixture, FIXTURE_COMPLETION_REPORTS)) {
-            var report = readFixture(() -> PlanCompletionReport.fromMap(entry), PATH_COMPLETION_REPORTS);
-            completionReports.put(report.planId(), report);
-            var time = fixtureObject(entry, FIXTURE_TIME, PATH_COMPLETION_REPORTS_TIME);
-            if (time != null) {
-                completionReportTimes.put(report.planId(), time);
-            }
+            keepCompletionReport(fixtureObject(entry, FIXTURE_TIME, PATH_COMPLETION_REPORTS_TIME),
+                    readFixture(() -> PlanCompletionReport.fromMap(entry), PATH_COMPLETION_REPORTS));
         }
         return true;
+    }
+
+    private void keepCompletionReport(@Nullable Map<String, Object> time, PlanCompletionReport report) {
+        completionReports.put(report.planId(), new TimedReport(report, time));
+    }
+
+    /**
+     * A completion report with its {@code time} object. The contract of the local API has the object and
+     * {@link PlanCompletionReport} does not read it yet, so it is served as the scenario declares it.
+     *
+     * @param report the report
+     * @param time   its time, or {@code null} when the fixture declares none
+     */
+    private record TimedReport(PlanCompletionReport report, @Nullable Map<String, Object> time) {
+
+        Map<String, Object> toMap() {
+            var body = new LinkedHashMap<>(report.toMap());
+            if (time != null) {
+                body.put(FIXTURE_TIME, time);
+            }
+            return body;
+        }
     }
 
     /**
@@ -8049,6 +8060,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if ("GET".equals(method) && path.startsWith(PATH_PLANS_PREFIX) && path.endsWith("/completion")) {
             var sub = path.substring(PATH_PLANS_PREFIX.length());
             var planId = sub.substring(0, sub.length() - "/completion".length());
+            if (!completionReports.containsKey(planId) && activeRoute(method, path) != null) {
+                // What a cleanup left of a plan is a route of the scenario, as every other answer about it is.
+                return false;
+            }
             handleGetPlanCompletion(response, planId);
             return true;
         }
@@ -8215,12 +8230,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var report = completionReports.get(planId);
         if (report != null) {
-            var body = new LinkedHashMap<>(report.toMap());
-            var time = completionReportTimes.get(planId);
-            if (time != null) {
-                body.put(FIXTURE_TIME, time);
-            }
-            response.json(200, body);
+            response.json(200, report.toMap());
             return;
         }
         response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, "Completion report not found for plan: " + planId));
@@ -8591,9 +8601,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /**
      * @param row a plan, an epic, or a project row
      * @return the row's {@code created_at}, the start it fell back to, or the far future when the
-     *         fixture measures neither, so an unmeasurable row never jumps ahead. The mock's fixtures
-     *         carry {@code running_since} only, so the fallback is the key they exercise; a fixture
-     *         that carries {@code created_at} keeps its row in place when the plan starts.
+     *         fixture measures neither, so an unmeasurable row never jumps ahead. The rows of
+     *         {@code typical-run} carry {@code created_at} and keep their place when the plan starts;
+     *         those of the other scenarios carry {@code running_since} only.
      */
     private static Instant createdAt(@Nullable Object row) {
         var map = JsonTree.asObject(row);

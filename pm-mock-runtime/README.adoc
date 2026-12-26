@@ -464,8 +464,8 @@ python3 -B pm-mock-runtime/scripts/typical-run/typical_run.py
 |merge.mutex |The merge waits behind another plan
 |ended.merged |The plan has landed, with its completion report
 |ended.handed-back |The plan ended with its pull request handed back
-|time.unmeasured |As `ended.merged`, with a small plan beside it, both as the runtime records them today: what they waited for outside the machine and behind another plan has no record
-|time.unmeasured-running |The eighth round of the landing waits for its checks, recorded as today, and the first plan of the epic was deleted
+|time.unmeasured |As `ended.merged`, with a small plan beside it, and without a record of the six kinds of waits the runtime writes none for yet: CI, the merge queue, the merge mutex, a provider's rate limit, a prerequisite and the window of a review bot
+|time.unmeasured-running |The eighth round of the landing waits for its checks, those before it have no record, and the first plan of the epic was deleted
 |===
 
 A round of the landing is one attempt to land: from the start of a run of `finalize`, or from the end of a repair in the branch, to the start of the next attempt. What a round found is repaired by tasks in `execute` or in the branch itself, so a run of `finalize` can hold more than one round.
@@ -474,26 +474,30 @@ The scenario serves members `pm-api` does not read yet. These stand in the contr
 
 * `time` of a plan, of its completion report and of an epic; in a plan's row the short form of it, `state_entered_at` and `wait`, and `created_at`. The row keeps `running_since` too, the name the clients read today;
 * of a decision that waits its `title`;
-* of a plan its `bounds`: the counters with their caps, the running jobs against their budgets and the open waits against the time they are expected to take. An ended plan has none;
 * of a node its first and last entry and exit times. Its `unit` stands at the parts the plan leaves out only, which keeps the file small;
-* the timeline. The mock serves its newest page only, in the order it happened. A `step.firing` ends with the states of its step, where the engine ends it at the next opening of the same step.
+* the timeline of the large plan. The mock serves its newest page only, in the order it happened. A `step.firing` ends with the states of its step, where the engine ends it at the next opening of the same step.
 
 The others are what the clients need for their design; where the engine answers otherwise, the scripts change with it:
 
+* the members of a plan's `bounds`. The contract says what stands there and names no member: the counters, the running jobs against their budgets and the open waits against the time they are expected to take. The counters are those the engine keeps, by its names (`PlanCounters` of `pm-mcp-core`): those of a repair once it was made, the restarts of the watch, the offers of each running task, the loop-backs of the outline and the re-plannings, each with its cap or with the engine's words why it has none. The `node_id` a client shows a counter at is an addition of the scenario. An ended plan has no `bounds`;
 * the `outcome` a node was left with; of a plan task its `title`, its `deliverable` and its `origin`; of a job its `job_id` and its `budget_seconds`;
 * an entry with `open` in the timeline for every open wait, also for one that began before the page.
+
+The plans beside the large one have a brief form of their process, with the states they have entered and those their tasks stand in, and no timeline. A build a worker started for itself, as in `decision.while-build-runs`, stands in the `bounds` and in the timeline, and at no node of the process.
 
 Where the time went is counted by the rules of the engine (plan `PLAN-CL-111` of `plan-marshall/pm-mcp-core`): an instant counts once, in the first group that covers it: asleep, operator, paused, external, build, other work, models, runtime. A wait that is open counts up to now. A time without a record is `unmeasured`, never the time of the runtime. The seconds of `reasons` can overlap, as those of checks and reviews that wait at once do, and are never added up. Where the contract leaves a choice, the scenario takes this one:
 
 * Several waits are open at once: the first of them, which the row carries, is one whose group counts the present second.
+* The plan is paused or held, or the machine sleeps: what ends outside meanwhile is open until the plan goes on, and its last change is one from before. The engine takes in no event of a plan that stands still.
+* Builds and Git have a record wherever they run. Today the runtime writes none for those inside a composite job, as the sweep at the end of `execute` is.
 * A figure has decimals only where an instant has them. The plan `conflict-rules` runs between the whole seconds, so its figures and those of the epic have three; all others are whole.
-* A plan of the epic was deleted: its tombstone is all that is left of it, when it ended and when it was deleted. It has no entry among the `plans` of the epic's `time`, and `at_least` says that `operator_seconds` is a minimum.
+* A plan of the epic was deleted: its tombstone is all that is left of it, when it ended and when it was deleted, and answers for its report too. The operator had it cleaned up on the day after its end; the engine itself offers a plan for it after 30 days. It has no entry among the `plans` of the epic's `time`, and `at_least` says that `operator_seconds` is a minimum.
 
 The event `plan.wait_changed` is not in the scenario, because the mock refuses an event whose name `pm-api` does not know.
 
 What the plan leaves out stands where the engine lists it: behind the root's own states, each part by its bare name, with the reason and the unit it belongs to.
 
-Three test classes hold the scenario to this. Each check of the first and the third is run against planted faults too:
+Three test classes hold the scenario to this. Every check of the first and the third that looks for contradictions is run against planted faults too:
 
 * `TypicalRunScenarioTest`: the parts of the time add up to the whole and to each phase, every open wait has its step in the process and its entry in the timeline, and every plan goes from state to state as the engine does. The states, outcomes and roles of the engine stand in `src/test/resources/engine-state-catalogue.txt`, with the commit they were read at.
 * `TypicalRunTimeTest`: the rules of the time.

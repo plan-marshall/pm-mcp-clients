@@ -56,7 +56,10 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.mock.TypicalRunAnswers.Answers;
 
 /**
@@ -66,15 +69,18 @@ import de.planmarshall.mock.TypicalRunAnswers.Answers;
  */
 @DisplayName("TypicalRunTime")
 @EnabledOnOs({OS.MAC, OS.LINUX})
+@EnableGeneratorController
 class TypicalRunTimeTest {
 
     private static final String BESIDE = "conflict-rules";
     private static final String DELETED = "seat-cache";
     private static final String BUILD_RUNS_BESIDE = "decision.while-build-runs";
+    private static final String CHECKS = "finalize.concurrent-wait";
     private static final String MERGED = "ended.merged";
     private static final String TODAY = "time.unmeasured";
     private static final String TODAY_RUNNING = "time.unmeasured-running";
 
+    private static final String AS_OF = "as_of";
     private static final String ASLEEP = "asleep";
     private static final String BUILD = "build";
     private static final String DELETED_AT = "deleted_at";
@@ -90,22 +96,44 @@ class TypicalRunTimeTest {
     private static final String REASON = "reason";
     private static final String REASONS = "reasons";
     private static final String SECONDS = "seconds";
+    private static final String STARTED_AT = "started_at";
+    private static final String SUBJECT = "subject";
+    private static final String TOTAL = "total_seconds";
 
     /** The members the specification gives each object of a time, by the name the object stands under. */
-    private static final Map<String, Set<String>> MEMBERS = Map.of(
-            TIME, Set.of("started_at", "ended_at", "as_of", "total_seconds", "now", SPLIT, UNMEASURED, REASONS, PHASES),
-            "now", Set.of("node_id", "entered_at", "waits"),
-            "waits", Set.of("group", REASON, "since", "expected_seconds", "last_change", "subject"),
-            "subject", Set.of("kind", "link"),
-            SPLIT, Set.of("group", SECONDS, QUEUED_SECONDS),
-            UNMEASURED, Set.of(SECONDS, REASONS),
-            REASONS, Set.of(REASON, SECONDS, "count"),
-            PHASES, Set.of("phase", "runs", "total_seconds", SPLIT, UNMEASURED));
-    private static final Map<String, Set<String>> MEMBERS_OF_AN_EPIC = Map.of(
-            TIME, Set.of("started_at", "ended_at", "as_of", "total_seconds", OPERATOR_SECONDS, "at_least", PLANS),
-            PLANS, Set.of(PLAN_ID, "total_seconds", SPLIT, UNMEASURED));
+    private static final Map<String, Members> MEMBERS = Map.of(
+            TIME, new Members(Set.of(STARTED_AT, AS_OF, TOTAL, SPLIT, REASONS, PHASES),
+                    Set.of("ended_at", "now", UNMEASURED)),
+            "now", new Members(Set.of("node_id", "entered_at", "waits"), Set.of()),
+            "waits", new Members(Set.of("group", REASON, "since"), Set.of("expected_seconds", "last_change", SUBJECT)),
+            SUBJECT, new Members(Set.of("kind", "link"), Set.of()),
+            SPLIT, new Members(Set.of("group", SECONDS), Set.of(QUEUED_SECONDS)),
+            UNMEASURED, new Members(Set.of(SECONDS, REASONS), Set.of()),
+            REASONS, new Members(Set.of(REASON, SECONDS, "count"), Set.of()),
+            PHASES, new Members(Set.of("phase", "runs", TOTAL, SPLIT), Set.of(UNMEASURED)));
+    private static final Map<String, Members> MEMBERS_OF_AN_EPIC = Map.of(
+            TIME, new Members(Set.of(STARTED_AT, AS_OF, TOTAL, OPERATOR_SECONDS, "at_least", PLANS),
+                    Set.of("ended_at")),
+            PLANS, new Members(Set.of(PLAN_ID, TOTAL, SPLIT), Set.of(UNMEASURED)));
 
     private static final Map<String, Answers> BY_STATE = new LinkedHashMap<>();
+
+    /**
+     * The members of an object.
+     *
+     * @param always    those it always has
+     * @param sometimes those that are absent where they would say nothing
+     */
+    private record Members(Set<String> always, Set<String> sometimes) {
+
+        Stream<String> missingIn(Map<?, ?> object) {
+            return always.stream().filter(name -> !object.containsKey(name));
+        }
+
+        boolean has(Object name) {
+            return always.contains(name) || sometimes.contains(name);
+        }
+    }
 
     @BeforeAll
     static void readEveryState() throws Exception {
@@ -123,42 +151,72 @@ class TypicalRunTimeTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("states")
-    @DisplayName("No answer has a member the specification does not name: a client would come to rely on it")
+    @DisplayName("Every answer has the members of the specification, and no other a client would come to rely on")
     void membersOfTheSpecification(String state) {
         var answers = served(state);
-        var strange = answers.plans().stream().flatMap(id -> Stream.of(plan(id), report(id))).map(answers::find)
+        var others = answers.plans().stream().flatMap(id -> Stream.of(plan(id), report(id))).map(answers::find)
                 .filter(answer -> answer.containsKey(TIME))
-                .flatMap(answer -> strangers(TIME, answer.get(TIME), MEMBERS));
+                .flatMap(answer -> otherMembers(TIME, answer.get(TIME), MEMBERS));
 
         assertAll(
-                () -> assertEquals(List.of(), strange.distinct().toList(), "of the plans"),
-                () -> assertEquals(List.of(),
-                        strangers(TIME, timeOfTheEpic(state), MEMBERS_OF_AN_EPIC).distinct().toList(), "of the epic"),
+                () -> assertEquals(List.of(), others.distinct().toList(), "of the plans"),
+                () -> assertEquals(List.of(), otherMembers(TIME, timeOfTheEpic(state), MEMBERS_OF_AN_EPIC).distinct()
+                        .toList(), "of the epic"),
                 () -> assertFalse(answers.get(EPIC_PROCESS).containsKey(TIME), "stands in the epic's resource alone"));
     }
 
     @Test
-    @DisplayName("The search for such members finds one at every depth")
-    void strangersAreFound() {
-        var wait = Map.of("group", BUILD, "subject", Map.of("kind", "job", "title", "a name"));
-        var time = Map.of("as_of", "now", "running", true, "now", Map.of("waits", List.of(wait)));
+    @DisplayName("The search for other members finds a strange one and a missing one at every depth")
+    void otherMembersAreFound() {
+        var invented = Generators.letterStrings(5, 12).next() + "_invented";
+        var time = served(BUILD_RUNS_BESIDE).with(plan(PLAN), plan -> {
+            var faulty = child(plan, TIME);
+            faulty.put(invented, invented);
+            faulty.remove(AS_OF);
+            child(openWaits(faulty).getFirst(), SUBJECT).put(invented, invented);
+            children(faulty, REASONS).getFirst().remove("count");
+        }).time(PLAN);
 
-        assertEquals(Set.of("time.running", "subject.title"),
-                strangers(TIME, time, MEMBERS).collect(Collectors.toSet()));
+        assertEquals(Set.of("time." + invented, "time without as_of", "subject." + invented, "reasons without count"),
+                otherMembers(TIME, time, MEMBERS).collect(Collectors.toSet()));
     }
 
-    /** The members of an object and of those below it that are not named for the place where it stands. */
-    private static Stream<String> strangers(String name, @Nullable Object value, Map<String, Set<String>> members) {
+    /** What an object and those below it have that is not named for their place, and what they lack. */
+    private static Stream<String> otherMembers(String name, @Nullable Object value, Map<String, Members> members) {
         if (value instanceof List<?> list) {
-            return list.stream().flatMap(item -> strangers(name, item, members));
+            return list.stream().flatMap(item -> otherMembers(name, item, members));
         }
         if (!(value instanceof Map<?, ?> object)) {
             return Stream.of();
         }
         var named = Objects.requireNonNull(members.getOrDefault(name, MEMBERS.get(name)), name);
-        return object.entrySet().stream().flatMap(member -> named.contains(member.getKey().toString())
-                ? strangers(member.getKey().toString(), member.getValue(), members)
+        var strange = object.entrySet().stream().flatMap(member -> named.has(member.getKey())
+                ? otherMembers(member.getKey().toString(), member.getValue(), members)
                 : Stream.of(name + "." + member.getKey()));
+        return Stream.concat(named.missingIn(object).map(member -> name + " without " + member), strange);
+    }
+
+    @Test
+    @DisplayName("An open check says how long it is expected to take, when it last changed and what it waits for")
+    void whatAnOpenCheckSays() {
+        var checks = openWaits(served(CHECKS).time(PLAN));
+
+        assertEquals(Collections.nCopies(4,
+                Set.of("group", REASON, "since", "expected_seconds", "last_change", SUBJECT)),
+                checks.stream().map(Map::keySet).toList());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"plan.paused", "plan.held"})
+    @DisplayName("No check changes while the plan stands still: what happened outside is taken in once it goes on")
+    void noCheckChangesMeanwhile(String state) {
+        var waits = openWaits(served(state).time(PLAN));
+        var stopped = Instant.parse(text(waits.getFirst(), "since"));
+        var changes = waits.stream().skip(1).map(wait -> Instant.parse(text(wait, "last_change"))).toList();
+
+        assertAll(
+                () -> assertEquals(4, changes.size()),
+                () -> assertEquals(List.of(), changes.stream().filter(stopped::isBefore).toList()));
     }
 
     @Nested
@@ -180,7 +238,7 @@ class TypicalRunTimeTest {
         }
 
         @Test
-        @DisplayName("A question comes before the pause: the plan waits for the operator")
+        @DisplayName("A question comes before the pause: the plan is paused, and what it waits for is the operator")
         void questionBeforePause() {
             var answers = served("plan.paused-with-question");
             var time = answers.time(PLAN);
@@ -188,7 +246,8 @@ class TypicalRunTimeTest {
 
             assertAll(
                     () -> assertEquals(List.of(OPERATOR_WAIT, PAUSED), reasons(openWaits(time))),
-                    () -> assertEquals("waiting_for_you", text(row, "phase_state")),
+                    () -> assertEquals(PAUSED, text(row, "phase_state"), "an open question is no activity"),
+                    () -> assertEquals("decision", row.get("needs_operator_kind")),
                     () -> assertEquals(OPERATOR_WAIT, child(row, "wait").get(REASON)),
                     () -> assertEquals(age(time, openWaits(time).getLast()), reason(time, PAUSED)),
                     () -> assertFalse(split(time).containsKey(PAUSED), "the pause has no share of its own"));
@@ -232,9 +291,21 @@ class TypicalRunTimeTest {
         }
 
         @Test
+        @DisplayName("The minute until a refused push is tried again is time of the runtime itself")
+        void waitForTheServer() {
+            var time = served(MERGED).time(BESIDE);
+            var retried = reason(time, "server_retry");
+
+            assertAll(
+                    () -> assertEquals(Duration.ofMinutes(1), retried),
+                    () -> assertTrue(split(phase(time, "finalize")).get("runtime").compareTo(retried) > 0,
+                            "it counts for no other group"));
+        }
+
+        @Test
         @DisplayName("Each reason keeps a sum of its own: checks and reviews that wait at once exceed their part")
         void reasonsOverlap() {
-            var time = served("finalize.concurrent-wait").time(PLAN);
+            var time = served(CHECKS).time(PLAN);
             var waited = age(time, openWaits(time).getFirst());
 
             assertAll(
@@ -309,7 +380,7 @@ class TypicalRunTimeTest {
     @Test
     @DisplayName("A figure in seconds has decimals where an instant has them, and its parts add up all the same")
     void decimals() {
-        var running = served("finalize.concurrent-wait");
+        var running = served(CHECKS);
         var ended = child(served(MERGED).get(report(BESIDE)), TIME);
 
         assertAll(
@@ -367,8 +438,7 @@ class TypicalRunTimeTest {
         void ownSpan(String state) {
             var time = timeOfTheEpic(state);
 
-            assertEquals(Duration.between(instant(time, "started_at"), instant(time, "as_of")),
-                    duration(time, "total_seconds"));
+            assertEquals(Duration.between(instant(time, STARTED_AT), instant(time, AS_OF)), duration(time, TOTAL));
         }
 
         @Test
@@ -408,6 +478,7 @@ class TypicalRunTimeTest {
                             left.keySet()),
                     () -> assertEquals("deleted", left.get("state")),
                     () -> assertEquals(left, withoutVersion(answers.find(process(DELETED)))),
+                    () -> assertEquals(left, answers.find(report(DELETED))),
                     () -> assertFalse(children(answers.get(ENDED_WORK), "items").stream()
                             .anyMatch(item -> DELETED.equals(text(item, "id"))), "its place in the ended work"));
         }
@@ -435,7 +506,7 @@ class TypicalRunTimeTest {
     }
 
     private static Map<String, Object> part(Map<String, Object> divided, String group) {
-        return children(divided, "split").stream().filter(part -> group.equals(text(part, "group"))).findFirst()
+        return children(divided, SPLIT).stream().filter(part -> group.equals(text(part, "group"))).findFirst()
                 .orElse(Map.of());
     }
 
@@ -450,7 +521,7 @@ class TypicalRunTimeTest {
 
     /** How long a wait has been open, by the clock. */
     private static Duration age(Map<String, Object> time, Map<String, Object> wait) {
-        return Duration.between(instant(wait, "since"), instant(time, "as_of"));
+        return Duration.between(instant(wait, "since"), instant(time, AS_OF));
     }
 
     private static Instant instant(Map<String, Object> object, String name) {

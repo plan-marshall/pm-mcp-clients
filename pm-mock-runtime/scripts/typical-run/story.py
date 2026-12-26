@@ -19,8 +19,8 @@ COMMIT = ("inspect-worktree[dirty] detect-artifacts[clean_or_safe_deleted] resol
           "compose-message[valid]:0.5 stage-and-commit[committed]:0.05")
 KEEP = "evaluate-push-policy[skip_push] done"
 UNPUSHED = "inspect-worktree[clean_needs_push_check]"
-PUSH = ("evaluate-push-policy[push_required] verify-freshness[fresh_or_exempt] check-branch-parity[{}] "
-        "execute-push[pushed]:0.1 done")
+MAY_PUSH = "evaluate-push-policy[push_required] verify-freshness[fresh_or_exempt]"
+PUSH = "check-branch-parity[{}] execute-push[pushed]:0.1 done"
 # How long CI, the analysis and a reviewer usually take, in minutes.
 USUAL = {"checks": 15, "analysis": 20, "review": 10, "queue": 20}
 
@@ -40,9 +40,10 @@ def route(run, lane=""):
 def init(run, minutes, lane="deep"):
     with run.call("phases.init"):
         run.play("init", "classify[options_open]")
-        with run.within("init.options"), run.wait("operator_wait", run.subject("plan", run.plan_id)):
-            run.tick(minutes * MINUTE)
-        run.event("override")
+        with run.within("init.options"):
+            with run.wait("operator_wait", run.subject("plan", run.plan_id)):
+                run.tick(minutes * MINUTE)
+            run.event("override")
         run.play("init", f"classify[-] ready[{lane}]")
     route(run, "" if lane == "deep" else f"-{lane}")
 
@@ -178,7 +179,14 @@ def next_step(run):
     run.state("finalize.next-step", "-")
 
 
-def settle(run, first=False, simplified=False, push="refire", audits=True):
+def refused_push(run):
+    """The server refuses a push, and the runtime waits a minute before it tries again."""
+    run.play("git", "check-branch-parity[refire] execute-push[push_failed]:0.1")
+    with run.within("git.push-retry-wait", "retry"), run.wait("server_retry"):
+        run.tick(MINUTE)
+
+
+def settle(run, first=False, simplified=False, refused=False, audits=True):
     """From the entry of the landing to the pull request: the change is reviewed, built, pushed and described."""
     next_step(run)
     with run.step("finalize-step-sync-baseline"):
@@ -213,8 +221,11 @@ def settle(run, first=False, simplified=False, push="refire", audits=True):
         run.play("finalize", f"pre-push-quality-gate[passed]:{11 if first else 7}")
     git(run, "finalize.settle-commit", CLEAN)
     next_step(run)
-    with run.step("push"):
-        git(run, "finalize.push-barrier", f"{UNPUSHED} {PUSH.format('first_push' if first else push)}")
+    with run.step("push"), run.call("finalize.push-barrier"):
+        run.play("git", f"{UNPUSHED} {MAY_PUSH}")
+        if refused:
+            refused_push(run)
+        run.play("git", PUSH.format("first_push" if first else "refire"))
     next_step(run)
     with run.step("create-pr"):
         run.play("finalize", f"create-pr[submitted]:{2 if first else 1.2} "
@@ -232,22 +243,30 @@ class Checks:
     def __init__(self, run, outcome, answers):
         self.run, link = run, PULL_REQUEST.format(PULLS[run.plan_id])
         # The step ends with the first class that fails: CI at once, the analysis after CI, and then the reviews.
-        needed = {"ci_failed": ("ci",), "analysis_failed": ("ci", "analysis")}.get(outcome, answers)
+        self.needed = {"ci_failed": ("ci",), "analysis_failed": ("ci", "analysis")}.get(outcome, tuple(answers))
         self.waits = {
             who: run.beside(reason, run.now, run.now + answers[who] * MINUTE,
                             run.subject(kind, link, title.format(PULLS[run.plan_id])), USUAL[kind] * MINUTE,
                             int(answers[who] * 0.4 * MINUTE))
             for who, reason, kind, title in self.WHO if who in answers}
-        self.ends = max(self.waits[who]["end"] for who in needed)
 
     def ci_until(self, seconds):
         """CI takes until this instant."""
         self.waits["ci"]["end"] = seconds
-        self.ends = max(self.ends, seconds)
+
+    def unseen(self, since, seconds=0):
+        """The plan stood still since an instant: what happened outside meanwhile is taken in when it goes on.
+
+        Until then such a check is open, and its last change is one from before.
+        """
+        for wait in self.waits.values():
+            if wait["end"] > since:
+                wait["end"] = max(wait["end"], self.run.now + seconds)
+                wait["last_change"] %= since - wait["start"]
 
     def settle(self):
         """The step goes on once it has its answer; what has not answered by then is given up."""
-        self.run.until(max(self.ends, self.run.now))
+        self.run.until(max(self.run.now, *(self.waits[who]["end"] for who in self.needed)))
         for wait in self.waits.values():
             wait["end"] = min(wait["end"], self.run.now)
 
@@ -267,7 +286,7 @@ def checks(run, outcome, meanwhile=None, state="finalize.concurrent-wait", **ans
 
 
 def pause(run, minutes, mark, after):
-    """The operator pauses the plan; what runs outside runs on."""
+    """The operator pauses the plan. What runs outside runs on, and nobody looks at it."""
     run.mark(mark, after)
     with run.wait("paused"):
         run.tick(minutes * MINUTE)
@@ -298,7 +317,7 @@ def send_back(run, cause, reason, made):
 def fix_in_the_branch(run, waits=12):
     """The findings of the analysis are repaired without leaving the landing: a fix, its push and a new analysis."""
     def commits(prefix):
-        git(run, f"{prefix}.commit-fix", f"{COMMIT} {PUSH.format('refire')}")
+        git(run, f"{prefix}.commit-fix", f"{COMMIT} {MAY_PUSH} {PUSH.format('refire')}")
         number = PULLS[run.plan_id]
         with run.within(f"{prefix}.await-analysis", "passed"), run.wait(
                 "ci", run.subject("analysis", PULL_REQUEST.format(number), f"analysis of #{number}"),
@@ -430,7 +449,7 @@ def land(run, handed_back):
     execute_again(run, tasks)
     with landing(run):
         settle(run)
-        checks(run, "findings_open", lambda _: paused(run), ci=18, analysis=20, aster=14, birch=21)
+        checks(run, "findings_open", lambda waiting: paused(run, waiting), ci=18, analysis=20, aster=14, birch=21)
         tasks = round_back(run, "review", 2)
     # The worker of the third task is lost, and the queue offers the task again.
     execute_again(run, tasks, lambda made: envelope(
@@ -455,7 +474,7 @@ def land(run, handed_back):
         checks(run, "analysis_failed", ci=18, analysis=23, aster=8, birch=9)
         fix_in_the_branch(run)
         settle(run, simplified=True)
-        checks(run, "findings_open", lambda _: held(run), ci=20, analysis=19, aster=11, birch=22)
+        checks(run, "findings_open", lambda waiting: held(run, waiting), ci=20, analysis=19, aster=11, birch=22)
         tasks = round_back(run, "review", 7)
     execute_again(run, tasks, asks="Q-047")
     with landing(run):
@@ -486,21 +505,26 @@ def round_back(run, cause, number, meanwhile=None):
     return send_back(run, cause, f"round {number}: {reason}", made)
 
 
-def paused(run):
+def paused(run, waiting):
     run.tick(5 * MINUTE)
+    since = run.now
     pause(run, 47, "plan.paused", 31)
+    waiting.unseen(since)
 
 
-def held(run):
+def held(run, waiting):
     run.tick(3 * MINUTE)
+    since = run.now
     hold(run, 38, "plan.held", 33)
+    waiting.unseen(since)
 
 
 def asleep(run, waiting):
     """The machine sleeps from the evening until the morning. CI failed meanwhile, which the runtime sees then."""
     run.tick(6 * MINUTE)
+    since = run.now
     run.sleep(6, 40)
-    waiting.ci_until(run.now + 5)
+    waiting.unseen(since, 5)
 
 
 def base_moved(run):

@@ -45,8 +45,11 @@ class TypicalRunAnswers {
     static final Set<String> ENDED = Set.of("ended.merged", "ended.handed-back", "time.unmeasured");
 
     static final String STATUS = "/api/v1/status";
-    static final String NEEDS_OPERATOR = "/api/v1/machine/needs-operator";
-    static final String PROJECT = "/api/v1/projects/ferry-booking";
+    static final String MACHINE = "/api/v1/machine";
+    static final String NEEDS_OPERATOR = MACHINE + "/needs-operator";
+    static final String REPORTS = "/api/v1/reports";
+    static final String PROJECTS = "/api/v1/projects";
+    static final String PROJECT = PROJECTS + "/ferry-booking";
     static final String ENDED_WORK = PROJECT + "/ended";
     static final String EPIC = "/api/v1/epics/offline-bookings";
     static final String EPIC_PROCESS = EPIC + "/process";
@@ -115,6 +118,10 @@ class TypicalRunAnswers {
         return plan(planId) + "/completion";
     }
 
+    static String actions(String planId) {
+        return plan(planId) + "/actions";
+    }
+
     /**
      * @return the answers of every state, in the order of {@link #STATES}
      * @throws Exception if the mock does not start or does not answer
@@ -132,36 +139,44 @@ class TypicalRunAnswers {
 
     private static Answers read(MockRuntime runtime) throws Exception {
         var answers = new Answers(new LinkedHashMap<>(), new ArrayList<>());
-        for (var path : List.of(STATUS, NEEDS_OPERATOR, PROJECT, ENDED_WORK, EPIC, EPIC_PROCESS, TIMELINE)) {
+        for (var path : List.of(STATUS, MACHINE, NEEDS_OPERATOR, REPORTS, PROJECTS, PROJECT, ENDED_WORK, EPIC,
+                EPIC_PROCESS, TIMELINE)) {
             ask(runtime, path, answers);
         }
         for (var id : planIds(answers.get(PROJECT), answers.get(ENDED_WORK), answers.get(EPIC))) {
             ask(runtime, plan(id), answers);
             ask(runtime, process(id), answers);
-            if (!answers.rows().containsKey(id)) {
-                ask(runtime, report(id), answers);
-            }
+            ask(runtime, answers.rows().containsKey(id) ? actions(id) : report(id), answers);
         }
-        for (var item : children(answers.get(NEEDS_OPERATOR), "items")) {
-            if ("decision".equals(text(item, "kind"))) {
-                ask(runtime, text(item, "link"), answers);
-            }
-        }
-        for (var node : nodes(answers.get(process(PLAN)))) {
-            for (var task : children(node, "leaf_tasks")) {
-                if (task.containsKey("activity_link")) {
-                    ask(runtime, text(task, "activity_link"), answers);
-                }
-            }
+        for (var link : links(answers)) {
+            ask(runtime, link, answers);
         }
         return answers;
     }
 
+    /** Where the answers lead besides: to what waits, to a report, to the work of a task and to what a wait awaits. */
+    static Set<String> links(Answers answers) {
+        var items = children(answers.get(NEEDS_OPERATOR), "items").stream().map(item -> item.get("link"));
+        var reports = children(answers.get(REPORTS), "items").stream().map(report -> report.get("detail_link"));
+        var tasks = answers.plans().stream().flatMap(id -> nodes(answers.get(process(id))).stream())
+                .flatMap(node -> children(node, "leaf_tasks").stream()).map(task -> task.get("activity_link"));
+        var awaited = answers.plans().stream().flatMap(id -> openWaits(answers.time(id)).stream())
+                .filter(wait -> wait.containsKey("subject")).map(wait -> child(wait, "subject").get("link"));
+        return Stream.of(items, reports, tasks, awaited).flatMap(links -> links).filter(Objects::nonNull)
+                .map(Object::toString).filter(link -> link.startsWith("/api/"))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
     private static void ask(MockRuntime runtime, String path, Answers answers) throws Exception {
+        if (answers.byPath().containsKey(path) || answers.unanswered().contains(path)) {
+            return;
+        }
         var response = new UnixSocketHttpClient(runtime.socketPath())
                 .send(HttpRequest.get(path).withHeader("Authorization", "Bearer " + runtime.token()));
         if (response.status() == 200) {
-            answers.byPath().put(path, object(JsonTree.parse(response.bodyText())));
+            var answer = JsonTree.parse(response.bodyText());
+            // The holds of a plan are answered as a list: it stands in the answers as the items of an object.
+            answers.byPath().put(path, answer instanceof List<?> ? Map.of("items", answer) : object(answer));
         } else {
             answers.unanswered().add(path);
         }

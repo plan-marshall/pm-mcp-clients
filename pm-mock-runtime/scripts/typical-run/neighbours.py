@@ -72,17 +72,16 @@ def conflict_rules(machine, mutex):
         story.ask(run, "execute.task-question", "Q-045", lambda: run.until(mutex[0] - 95 * MINUTE))
         story.envelope(run, "remediation_chain_tail", *made)
 
-    def slow_server():
-        """The provider asks to come back later; the merge is prepared again when the time is over."""
-        with run.wait("server_retry"):
-            run.until(mutex[1] - 2)
+    def slow_fetch():
+        """The state of `main` takes minutes to fetch. No step that holds the merge mutex waits: it is runtime."""
+        run.until(mutex[1] - 2)
 
     story.execute_again(run, tasks, over_the_night)
     with story.landing(run):
-        story.settle(run)
+        story.settle(run, refused=True)
         story.checks(run, "all_green", lambda waiting: waiting.ci_until(mutex[0] - 7 * MINUTE),
                      ci=15, analysis=19, aster=8, birch=9)
-        story.reach_the_queue(run, sync=slow_server)
+        story.reach_the_queue(run, sync=slow_fetch)
         story.merge_queue(run, 12, "merged")
         story.close(run)
     run.state("completed")

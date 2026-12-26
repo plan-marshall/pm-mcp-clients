@@ -2425,16 +2425,8 @@ class MockRuntimeEngineTest {
     void refusesAnEpicWithAMalformedTime() {
         var before = engine.currentScenario().name();
         var malformed = Generators.integers(1, 3600).next();
-        registry.register(withStartRuntimeFixture(StandardScenarios.TYPICAL_RUN + "#ended.merged", runtime -> {
-            var control = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(runtime.get("control"))));
-            var epics = Objects.requireNonNull(JsonTree.asArray(control.get("epics")));
-            var epic = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(epics.getFirst())));
-            var resource = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(epic.get("resource"))));
-            resource.put("time", malformed);
-            epic.put("resource", resource);
-            control.put("epics", List.of(epic));
-            runtime.put("control", control);
-        }));
+        registry.register(withStartRuntimeFixture(StandardScenarios.TYPICAL_RUN + "#ended.merged",
+                runtime -> changeFirstEpic(runtime, epic -> epic.put("time", malformed))));
 
         var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(brokenName));
 
@@ -2449,19 +2441,67 @@ class MockRuntimeEngineTest {
     void refusesACompletionReportWithAMalformedTime() {
         var before = engine.currentScenario().name();
         var malformed = Generators.integers(1, 3600).next();
-        registry.register(withStartRuntimeFixture(StandardScenarios.TYPICAL_RUN + "#ended.merged", runtime -> {
-            var reports = Objects.requireNonNull(JsonTree.asArray(runtime.get("completion_reports")));
-            var first = Objects.requireNonNull(JsonTree.asObject(reports.getFirst()));
-            var report = new LinkedHashMap<String, Object>(first);
-            report.put("time", malformed);
-            runtime.put("completion_reports", List.of(report));
-        }));
+        registry.register(withStartRuntimeFixture(StandardScenarios.TYPICAL_RUN + "#ended.merged",
+                runtime -> changeFirstReport(runtime, report -> report.put("time", malformed))));
 
         var failure = assertThrows(IllegalStateException.class, () -> engine.switchScenario(brokenName));
 
         assertAll(
                 () -> assertEquals("facts.runtime.completion_reports.time must be an object", failure.getMessage()),
                 () -> assertEquals(before, engine.currentScenario().name(), "the refused switch changes nothing"));
+    }
+
+    @Test
+    @DisplayName("a switch leaves no time of a plan or an epic behind for a scenario that has none")
+    void forgetsTheTimesOfTheLastScenario() throws IOException {
+        var ended = StandardScenarios.TYPICAL_RUN + "#ended.merged";
+        var paths = List.of("/api/v1/plans/offline-queue/completion", "/api/v1/epics/offline-bookings");
+        registry.register(withStartRuntimeFixture(ended, runtime -> {
+            changeFirstReport(runtime, report -> report.remove("time"));
+            changeFirstEpic(runtime, epic -> epic.remove("time"));
+        }));
+        engine.switchScenario(ended);
+        var before = timed(paths);
+
+        engine.switchScenario(brokenName);
+
+        var after = timed(paths);
+        assertAll(
+                () -> assertEquals(paths, before, "both have a time in the scenario before"),
+                () -> assertEquals(List.of(), after, "and none in the one that names none"));
+    }
+
+    /** The paths whose answer has a time. */
+    private List<String> timed(List<String> paths) throws IOException {
+        var timed = new ArrayList<String>();
+        for (var path : paths) {
+            var answer = send("GET", path, auth, new byte[0], false);
+            assertEquals(200, answer.status(), path);
+            if (answer.json().containsKey("time")) {
+                timed.add(path);
+            }
+        }
+        return timed;
+    }
+
+    /** Changes the resource of the first epic of a runtime fixture, which has that epic alone afterwards. */
+    private static void changeFirstEpic(Map<String, Object> runtime, Consumer<Map<String, Object>> change) {
+        var control = member(runtime, "control");
+        var epics = Objects.requireNonNull(JsonTree.asArray(control.get("epics")));
+        var epic = new LinkedHashMap<String, Object>(Objects.requireNonNull(JsonTree.asObject(epics.getFirst())));
+        var resource = member(epic, "resource");
+        change.accept(resource);
+        epic.put("resource", resource);
+        control.put("epics", List.of(epic));
+        runtime.put("control", control);
+    }
+
+    /** Changes the first completion report of a runtime fixture, which has that report alone afterwards. */
+    private static void changeFirstReport(Map<String, Object> runtime, Consumer<Map<String, Object>> change) {
+        var reports = Objects.requireNonNull(JsonTree.asArray(runtime.get("completion_reports")));
+        var report = new LinkedHashMap<String, Object>(Objects.requireNonNull(JsonTree.asObject(reports.getFirst())));
+        change.accept(report);
+        runtime.put("completion_reports", List.of(report));
     }
 
     @ParameterizedTest(name = "{0}")
