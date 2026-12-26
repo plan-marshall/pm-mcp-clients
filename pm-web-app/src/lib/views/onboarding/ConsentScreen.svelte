@@ -102,8 +102,9 @@
   );
 </script>
 
-<!-- One state asks the speech role's consents in turn: each kind starts with its own answer. -->
-{#key consentKind}
+<!-- One state asks the speech role's consents in turn: each kind, and a kind asked anew with another
+     address, starts with its own answer. -->
+{#key `${consentKind} ${answered.revision ?? ''}`}
   <ConsentBox
     title={heading.title}
     summary={sendsSpeech

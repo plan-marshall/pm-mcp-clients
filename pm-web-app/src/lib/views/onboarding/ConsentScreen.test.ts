@@ -18,12 +18,13 @@ describe('ConsentScreen', () => {
     links: Array<{ id: string; isPrimary: boolean }>,
     consentAction: () => string,
     consentKind: string,
+    revision = 4,
   ) {
     return {
       state: {
         state: 'roles.speech-consent',
         kind: consentKind,
-        revision: 4,
+        revision,
         summary: 'Allow dictation?',
       },
       links,
@@ -94,5 +95,29 @@ describe('ConsentScreen', () => {
     await fireEvent.click(getByTestId('consent-remember'));
     await fireEvent.click(getByRole('button', { name: 'Yes' }));
     expect(onLink).toHaveBeenCalledWith('yes_remember', { remember: true });
+  });
+
+  it('starts a consent that is asked anew with its own answer, never with the one ticked before', async () => {
+    const onLink = vi.fn();
+    const links = [
+      { id: 'yes', isPrimary: false },
+      { id: 'yes_remember', isPrimary: false },
+      { id: 'no', isPrimary: true },
+    ];
+    const view = (revision: number) =>
+      viewFor(onLink, links, () => 'Yes', 'scan_speech_model', revision);
+    const { getByRole, getByTestId, rerender } = render(ConsentScreen, {
+      props: { view: view(4) },
+    });
+    await fireEvent.click(getByTestId('consent-remember'));
+
+    await rerender({ view: view(5) });
+    await fireEvent.click(getByRole('button', { name: 'Yes' }));
+
+    expect(onLink).toHaveBeenCalledWith('yes', {
+      remember: false,
+      kind: 'scan_speech_model',
+      revision: 5,
+    });
   });
 });
