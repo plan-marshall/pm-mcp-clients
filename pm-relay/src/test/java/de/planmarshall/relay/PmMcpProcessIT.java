@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -292,6 +293,26 @@ class PmMcpProcessIT {
             assertEquals(0, process.awaitExit(WAIT));
             assertEquals(0, process.stdout().length, "nothing is written on stdout without a request");
             assertEquals("", process.stderr(), "no diagnostic without a request");
+        }
+    }
+
+    /**
+     * The start on demand belongs to {@code pm-operator}: it creates the machine root and takes its
+     * lock there before it starts the runtime, so a root that was never created excludes a start.
+     */
+    @Test
+    @DisplayName("without a runtime the worker relay answers runtime_unavailable and starts none")
+    void startsNoRuntime() throws Exception {
+        try (var process = relay(environment())) {
+            process.send(INITIALIZE);
+            var answer = process.nextLine(WAIT);
+            assertNotNull(answer, "no answer; stderr: " + process.stderr());
+            process.closeStdin();
+            assertEquals(0, process.awaitExit(WAIT));
+
+            assertEquals("{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32000,"
+                    + "\"message\":\"runtime_unavailable\"}}", answer.text());
+            assertTrue(Files.notExists(fixture.base()), "the relay created the machine root");
         }
     }
 

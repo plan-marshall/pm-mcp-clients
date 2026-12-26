@@ -336,7 +336,7 @@ final class SpeechDialogue {
     static boolean saysFact(StateDialogue.Frame frame, String fact) {
         return STATE_CONSENT.equals(StateDialogue.normalise(frame.stateId()))
                             && (SpeechProvider.Field.PROVIDER_ID.wireValue().equals(fact)
-                                                || SpeechProvider.Field.BASE_URL.wireValue().equals(fact));
+                            || SpeechProvider.Field.BASE_URL.wireValue().equals(fact));
     }
 
     private static String where(String locale, SpeechMethod method, @Nullable String provider) {

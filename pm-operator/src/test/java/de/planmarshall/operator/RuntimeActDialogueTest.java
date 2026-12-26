@@ -190,7 +190,7 @@ class RuntimeActDialogueTest {
             if ("/api/v1/system".equals(request.target())) {
                 try {
                     // The head is written and the body never starts: the client waits for a chunk.
-                    stream.set(response.events(200));
+                    stream.set(response.openEvents(200));
                     release.await(30, TimeUnit.SECONDS);
                 } catch (IOException | InterruptedException _) {
                     Thread.currentThread().interrupt();

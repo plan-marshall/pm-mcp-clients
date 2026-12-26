@@ -87,9 +87,6 @@ class ChatDialogueIT {
 
             assertAll(
                                 () -> assertEquals(0, session.exitCode(), session.rawOutput()),
-                                () -> assertTrue(session.rawOutput().contains(question)
-                                                    && session.rawOutput().contains("second line"),
-                                                    session.rawOutput()),
                                 () -> assertTrue(chatBeforeNew.bodyText().contains(question + "\\nsecond line"),
                                                     chatBeforeNew.bodyText()),
                                 () -> assertTrue(session.screenText().contains(

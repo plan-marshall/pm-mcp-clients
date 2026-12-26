@@ -345,8 +345,8 @@ class ConsoleNeedsNoticeTest {
 
     @ParameterizedTest(name = "{0} of a {1}")
     @CsvSource({"held,plan", "held,epic", "landing_failed,plan", "landing_failed,epic", "stalled,plan", "stalled,epic",
-            "condition,plan", "condition,epic", "integrity_hold,plan", "integrity_hold,epic", "overdue,plan",
-            "overdue,epic"})
+                        "condition,plan", "condition,epic", "integrity_hold,plan", "integrity_hold,epic", "overdue,plan",
+                        "overdue,epic"})
     @DisplayName("the notice of a hold prints the command needs prints: it opens the plan or the epic the hold is on")
     void noticeOpensWhatTheHoldIsOn(String kind, String subjectKind) throws Exception {
         var subject = Generators.letterStrings(4, 12).next();

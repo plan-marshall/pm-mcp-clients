@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -44,6 +46,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("PlanViewFullScreenTest (VirtualScreenTerminal)")
 @EnabledOnOs({OS.MAC, OS.LINUX})
+@EnableGeneratorController
 class PlanViewFullScreenTest {
 
     private static final String STATUS_JSON = "{\"status\":\"ready\",\"version\":\"0.9.1\","
@@ -158,6 +161,9 @@ class PlanViewFullScreenTest {
     private RuntimeFixture fixture;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private final AtomicReference<FakeRuntimeServer.EventStream> activeStream = new AtomicReference<>();
+    /** What the runtime serves for the plan and its worker; a test changes it before it sends an event. */
+    private final AtomicReference<String> fixRelayTree = new AtomicReference<>(FIX_RELAY_TREE);
+    private final AtomicReference<String> activity = new AtomicReference<>(ACTIVITY_JSON);
 
     @BeforeEach
     void setUp() throws IOException {
@@ -179,17 +185,17 @@ class PlanViewFullScreenTest {
             } else if (path.startsWith("/api/v1/projects/pm-mcp-clients/ended")) {
                 response.json(200, ENDED_JSON);
             } else if ("/api/v1/plans/fix-relay/process".equals(path)) {
-                response.json(200, FIX_RELAY_TREE);
+                response.json(200, fixRelayTree.get());
             } else if ("/api/v1/plans/docs-typo/process".equals(path)) {
                 response.json(200, DOCS_TYPO_TREE);
             } else if ("/api/v1/plans/fix-relay/tasks/TASK-003/activity".equals(path)) {
-                response.json(200, ACTIVITY_JSON);
+                response.json(200, activity.get());
             } else if ("/api/v1/plans/fix-relay/completion".equals(path)) {
                 response.json(200, COMPLETION_JSON);
             } else if ("/api/v1/reports".equals(path)) {
                 response.json(200, "{\"unread_count\":0,\"items\":[]}");
             } else if ("/api/v1/events".equals(path)) {
-                activeStream.set(response.events(200));
+                activeStream.set(response.openEvents(200));
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
             }
@@ -226,17 +232,13 @@ class PlanViewFullScreenTest {
         return thread;
     }
 
-    private static void delay(long millis) {
-        LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(millis));
-    }
-
     private static void await(BooleanSupplier condition) throws InterruptedException {
         var deadline = System.nanoTime() + 8_000_000_000L;
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > deadline) {
                 fail("the plan view did not reach the expected state in time");
             }
-            delay(20L);
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20L));
             if (Thread.interrupted()) {
                 throw new InterruptedException();
             }
@@ -276,7 +278,6 @@ class PlanViewFullScreenTest {
             assertTrue(virtual.screen().lines().stream().anyMatch(line -> line.startsWith("\u203a") && line.contains("TASK-003")),
                                 screen);
 
-            delay(200L);
             virtual.type("q");
             join(thread);
             assertEquals(1, virtual.alternation().entries());
@@ -302,7 +303,6 @@ class PlanViewFullScreenTest {
             assertEquals(2, phase.indexOf("\u2713"), phase);
             assertEquals(2, task.indexOf("\u2713"), task);
 
-            delay(200L);
             virtual.type("q");
             join(thread);
         }
@@ -353,31 +353,24 @@ class PlanViewFullScreenTest {
                 if (selected.contains("execute.envelope")) {
                     break;
                 }
-                virtual.type("k");
-                await(() -> virtual.screen().lines().stream()
+                virtual.typeUntil("k", () -> virtual.screen().lines().stream()
                                     .filter(line -> line.startsWith("\u203a")).findFirst()
                                     .map(line -> !line.equals(selected)).orElse(false));
             }
             await(() -> virtual.screen().lines().stream().filter(line -> line.startsWith("\u203a"))
                                 .anyMatch(line -> line.contains("execute.envelope")));
             // Space folds the selected node and unfolds it again; * opens every level below it.
-            virtual.type(" ");
-            await(() -> !shows(virtual, "TASK-001"));
-            virtual.type(" ");
-            await(() -> shows(virtual, "TASK-001"));
-            virtual.type(" ");
-            await(() -> !shows(virtual, "TASK-001"));
-            virtual.type("*");
-            await(() -> shows(virtual, "TASK-001"));
+            virtual.typeUntil(" ", () -> !shows(virtual, "TASK-001"));
+            virtual.typeUntil(" ", () -> shows(virtual, "TASK-001"));
+            virtual.typeUntil(" ", () -> !shows(virtual, "TASK-001"));
+            virtual.typeUntil("*", () -> shows(virtual, "TASK-001"));
 
             // Jump back to where the plan is.
-            virtual.type("G");
-            delay(50L);
-            virtual.type(".");
-            await(() -> virtual.screen().lines().stream()
+            virtual.typeUntil("G", () -> virtual.screen().lines().stream()
+                                .anyMatch(line -> line.startsWith("\u203a") && line.contains("phase finalize")));
+            virtual.typeUntil(".", () -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("TASK-003")));
 
-            delay(200L);
             virtual.type("q");
             join(thread);
         }
@@ -391,13 +384,9 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("docs-typo")), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "not in this plan:"));
 
-            virtual.type("n");
-            await(() -> !shows(virtual, "not in this plan:"));
-            delay(300L);
-            virtual.type("n");
-            await(() -> shows(virtual, "not in this plan:"));
+            virtual.typeUntil("n", () -> !shows(virtual, "not in this plan:"));
+            virtual.typeUntil("n", () -> shows(virtual, "not in this plan:"));
 
-            delay(200L);
             virtual.type("q");
             join(thread);
         }
@@ -412,15 +401,10 @@ class PlanViewFullScreenTest {
             await(() -> virtual.alternateScreenActive() && shows(virtual, "tokens so far"));
 
             assertFalse(shows(virtual, "by phase"));
-            virtual.type("t");
-            await(() -> shows(virtual, "by phase") && shows(virtual, "by role")
+            virtual.typeUntil("t", () -> shows(virtual, "by phase") && shows(virtual, "by role")
                                 && shows(virtual, "tasks not measured"));
-            delay(300L);
-            virtual.type("t");
-            delay(300L);
-            await(() -> !shows(virtual, "by phase"));
+            virtual.typeUntil("t", () -> !shows(virtual, "by phase"));
 
-            delay(200L);
             virtual.type("q");
             join(thread);
         }
@@ -434,8 +418,7 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-003"));
 
-            virtual.type("\r");
-            await(() -> shows(virtual, "attempt 1") && shows(virtual, "wrote"));
+            virtual.typeUntil("\r", () -> shows(virtual, "attempt 1") && shows(virtual, "wrote"));
 
             var screen = String.join("\n", virtual.screen().lines());
             assertTrue(screen.contains("Fix Relay Transport \u203a execute.envelope \u203a TASK-003"), screen);
@@ -447,20 +430,16 @@ class PlanViewFullScreenTest {
                                 "the stream must not carry the harness's control sequence");
 
             await(() -> activeStream.get() != null);
-            var stream = activeStream.get();
-            if (stream != null) {
-                try {
-                    stream.send("task.off_track", "{\"plan_id\":\"fix-relay\",\"task_id\":\"TASK-003\"}");
-                } catch (IOException _) {
-                    // the stream may close while the view is leaving
-                }
-            }
-            delay(300L);
+            // The entry the runtime serves only now proves that the event was followed by a read.
+            var added = "said " + Generators.letterStrings(8, 16).next();
+            activity.set(ACTIVITY_JSON.replaceFirst("\"entries\":\\[", "\"entries\":[{\"format_version\":1,\"seq\":0,"
+                                + "\"attempt\":1,\"source\":\"harness\",\"kind\":\"text\","
+                                + "\"at\":\"2026-10-20T14:02:10Z\",\"text\":\"" + added + "\"},"));
+            activeStream.get().send("task.off_track", "{\"plan_id\":\"fix-relay\",\"task_id\":\"TASK-003\"}");
+            await(() -> shows(virtual, added));
             assertTrue(shows(virtual, "Injected Reading the relay's transport"));
 
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
-            delay(200L);
+            virtual.typeUntil("\u001b", () -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
             virtual.type("q");
             join(thread);
         }
@@ -474,20 +453,12 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "p project"));
 
-            virtual.type("p");
-            await(() -> shows(virtual, "by plan"));
-            delay(200L);
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "p project"));
-            delay(200L);
+            virtual.typeUntil("p", () -> shows(virtual, "by plan"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "p project"));
 
-            virtual.type("e");
-            await(() -> shows(virtual, "by epic") && shows(virtual, "Relay Hardening"));
-            delay(200L);
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "p project"));
+            virtual.typeUntil("e", () -> shows(virtual, "by epic") && shows(virtual, "Relay Hardening"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "p project"));
 
-            delay(200L);
             virtual.type("q");
             join(thread);
         }
@@ -508,24 +479,17 @@ class PlanViewFullScreenTest {
                     break;
                 }
                 var before = selected;
-                virtual.type("j");
-                await(() -> virtual.screen().lines().stream()
+                virtual.typeUntil("j", () -> virtual.screen().lines().stream()
                                     .filter(line -> line.startsWith("\u203a")).findFirst()
                                     .map(line -> !line.equals(before)).orElse(false));
             }
             await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("Fix Relay Transport")));
-            virtual.type("\r");
-            await(() -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
+            virtual.typeUntil("\r", () -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
             // p from a plan opened in the overview opens its project
-            virtual.type("p");
-            await(() -> shows(virtual, "by plan"));
-            delay(200L);
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "p project"));
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "What needs you"));
-            delay(200L);
+            virtual.typeUntil("p", () -> shows(virtual, "by plan"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "p project"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "What needs you"));
             virtual.type("q");
             join(thread);
         }
@@ -540,14 +504,10 @@ class PlanViewFullScreenTest {
                                 new OverviewFullScreenApp.InitialSelection("pm-mcp-clients", "epic", false)),
                                 new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "by epic"));
-            virtual.type("j");
-            await(() -> virtual.screen().lines().stream()
+            virtual.typeUntil("j", () -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("Fix Relay Transport")));
-            virtual.type("\r");
-            await(() -> shows(virtual, "p project"));
-            virtual.type("e");
-            await(() -> shows(virtual, "by epic") && shows(virtual, "Relay Hardening"));
-            delay(200L);
+            virtual.typeUntil("\r", () -> shows(virtual, "p project"));
+            virtual.typeUntil("e", () -> shows(virtual, "by epic") && shows(virtual, "Relay Hardening"));
             virtual.type("q");
             join(thread);
         }
@@ -561,19 +521,14 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.DEFAULT), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
 
-            virtual.type("E");
-            await(() -> shows(virtual, "Fix Relay Transport") && shows(virtual, "merged"));
-            virtual.type("\r");
-            await(() -> shows(virtual, "completion report") && shows(virtual, "merged"));
+            virtual.typeUntil("E", () -> shows(virtual, "Fix Relay Transport") && shows(virtual, "merged"));
+            virtual.typeUntil("\r", () -> shows(virtual, "completion report") && shows(virtual, "merged"));
             assertTrue(shows(virtual, "c completion report"), String.join("\n", virtual.screen().lines()));
 
-            virtual.type("c");
-            await(() -> shows(virtual, "the relay transport is hardened"));
+            virtual.typeUntil("c", () -> shows(virtual, "the relay transport is hardened"));
             assertTrue(shows(virtual, "1 of 1 done"), String.join("\n", virtual.screen().lines()));
 
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "c completion report"));
-            delay(200L);
+            virtual.typeUntil("\u001b", () -> shows(virtual, "c completion report"));
             virtual.type("q");
             join(thread);
         }
@@ -588,20 +543,16 @@ class PlanViewFullScreenTest {
             await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-003"));
             await(() -> activeStream.get() != null);
 
-            var stream = activeStream.get();
-            if (stream != null) {
-                try {
-                    stream.send("phase.changed", "{\"plan_id\":\"fix-relay\",\"phase\":\"execute\"}");
-                } catch (IOException _) {
-                    // the stream may close while the view is leaving
-                }
-            }
-            delay(300L);
+            // A phase above the selected task moves the task's row, so a selection kept by its place would leave it.
+            var added = "phase " + Generators.letterStrings(8, 16).next();
+            fixRelayTree.set(FIX_RELAY_TREE.replaceFirst("\"nodes\":\\[", "\"nodes\":[{\"node_id\":\"added\",\"title\":\""
+                                + added + "\",\"kind\":\"phase\",\"state\":\"done\"},"));
+            activeStream.get().send("phase.changed", "{\"plan_id\":\"fix-relay\",\"phase\":\"execute\"}");
+            await(() -> shows(virtual, added));
             assertTrue(virtual.screen().lines().stream()
                                                     .anyMatch(line -> line.startsWith("\u203a") && line.contains("TASK-003")),
                                 String.join("\n", virtual.screen().lines()));
 
-            delay(200L);
             virtual.type("q");
             join(thread);
         }

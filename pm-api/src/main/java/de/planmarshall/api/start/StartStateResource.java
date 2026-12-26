@@ -188,35 +188,31 @@ public record StartStateResource(
     public static StartStateResource of(EntryResource entry, @Nullable StartReadyResource ready,
                                         @Nullable StartRefusal refusal, @Nullable AdoptionFailure failure,
                                         List<RecipeRef> recipes) {
-        return of(entry, ready, refusal, failure, recipes, null);
-    }
-
-    /**
-     * Derives the representation of an entry's state after a refused creation.
-     *
-     * @param entry         the entry
-     * @param ready         the ready step, required for {@code start.ready}
-     * @param refusal       the refusal, required for {@code start.refused}
-     * @param failure       the adoption failure, required for {@code start-epic.adopt-failed}
-     * @param recipes       the recipes offered in the project
-     * @param commitRefused why the creation was refused, or {@code null}
-     * @return the state representation
-     */
-    public static StartStateResource of(EntryResource entry, @Nullable StartReadyResource ready,
-                                        @Nullable StartRefusal refusal, @Nullable AdoptionFailure failure,
-                                        List<RecipeRef> recipes, @Nullable CommitRefusal commitRefused) {
         Objects.requireNonNull(entry, FIELD_ENTRY);
         var facts = factsOf(entry, ready, refusal, failure, recipes);
-        if (commitRefused != null) {
-            facts.put(FIELD_COMMIT_REFUSED, commitRefused.toMap());
-        }
         var items = itemsOf(entry);
         var links = linksOf(entry, recipes);
         var scope = new OperatorScope(OperatorScopeKind.ENTRY, entry.entryId(), entry.projectId(), null);
         var operator = new OperatorStateResource(scope, entry.state().wireValue(), null,
                 entry.state().committed() ? KIND_TERMINAL : KIND_OPERATOR_WAIT, null,
                 null, null, List.of(), facts, List.of(), items, null, links);
-        return new StartStateResource(operator, entry, ready, refusal, failure, recipes, commitRefused);
+        return new StartStateResource(operator, entry, ready, refusal, failure, recipes, null);
+    }
+
+    /**
+     * Derives the ready state after a refused creation.
+     *
+     * @param refused why the creation was refused
+     * @return this state with the refused creation, also among its facts
+     */
+    public StartStateResource withCommitRefused(CommitRefusal refused) {
+        Objects.requireNonNull(refused, FIELD_COMMIT_REFUSED);
+        var facts = new LinkedHashMap<>(operator.facts());
+        facts.put(FIELD_COMMIT_REFUSED, refused.toMap());
+        var after = new OperatorStateResource(operator.scope(), operator.stateId(), operator.nodeId(), operator.kind(),
+                operator.level(), operator.progress(), operator.title(), operator.texts(), facts, operator.proposal(),
+                operator.items(), operator.revision(), operator.links());
+        return new StartStateResource(after, entry, ready, refusal, adoptionFailure, recipes, refused);
     }
 
     /**

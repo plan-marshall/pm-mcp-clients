@@ -13,12 +13,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jline.terminal.Size;
@@ -40,6 +42,10 @@ import org.jline.terminal.impl.ExternalTerminal;
  * screen) and 25 (cursor), OSC, and the string introducers. Everything else is skipped.
  */
 public final class VirtualScreenTerminal implements AutoCloseable {
+
+    /** Generous, so that a redraw on a loaded runner is waited out and not read as a lost key. */
+    private static final Duration KEY_WAIT = Duration.ofSeconds(15);
+    private static final Duration KEY_POLL = Duration.ofMillis(10);
 
     private final ScriptedInput input = new ScriptedInput();
     private final NotifyingOutput output = new NotifyingOutput();
@@ -94,6 +100,37 @@ public final class VirtualScreenTerminal implements AutoCloseable {
             }
             type(keys);
         });
+    }
+
+    /**
+     * Types the keys and waits until the view shows what they bring.
+     *
+     * <p>The condition must not hold before the keys: a wait for something the view shows already ends
+     * before the view has read them, and an {@code Esc} typed then runs together with the next key
+     * into one binding, so both are lost. A frame that is still being drawn may show the old text, so
+     * the state before the keys is waited for as well.
+     *
+     * @param keys  the keys
+     * @param shown whether the view shows what the keys bring
+     * @throws InterruptedException if the wait is interrupted
+     */
+    public void typeUntil(String keys, BooleanSupplier shown) throws InterruptedException {
+        waitUntil(() -> !shown.getAsBoolean(), "the view shows the expected state before the keys are typed");
+        type(keys);
+        waitUntil(shown, "the keys did not bring the expected state in time");
+    }
+
+    private void waitUntil(BooleanSupplier condition, String failure) throws InterruptedException {
+        var deadline = System.nanoTime() + KEY_WAIT.toNanos();
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError(failure + ":\n" + String.join("\n", lines()));
+            }
+            LockSupport.parkNanos(KEY_POLL.toNanos());
+            if (Thread.interrupted()) {
+                throw new InterruptedException(failure);
+            }
+        }
     }
 
     /** Ends the script: a reader that looks for more keys sees an end of file. */

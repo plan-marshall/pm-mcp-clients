@@ -225,7 +225,13 @@ describe('Theme Component Readability Tests (Light & Dark)', () => {
 
         // The foreground is the design system's own token, read off the rendered act: a colour the
         // view had to declare itself would be a sign the act left the vocabulary.
-        expect(style.color).toBe('var(--color-text-primary)');
+        const token = document.createElement('span');
+        token.style.color = 'var(--color-text-primary)';
+        document.body.appendChild(token);
+        const primary = window.getComputedStyle(token).color;
+        token.remove();
+        expect(primary).toMatch(/^rgb/);
+        expect(style.color).toBe(primary);
 
         // Verify the watches review button as well
         const watchesBtn = screen.getByTestId('open-watches-review');

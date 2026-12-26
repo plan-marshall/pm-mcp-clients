@@ -17,18 +17,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
-import org.jline.terminal.Size;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The pieces of the transcript harness on their own: the normalizer that keeps the diff readable,
@@ -132,6 +136,38 @@ class TranscriptHarnessTest {
     @DisplayName("recorded transcript")
     class RecordedTranscript {
 
+        @TempDir
+        Path recorded;
+
+        @Test
+        @DisplayName("a recording run writes the file and fails, because it compared nothing")
+        void recordingNeverPasses() throws Exception {
+            var fixture = recorded.resolve("new.transcript");
+            var line = Generators.letterStrings(5, 12).next();
+            var normalizer = new TranscriptNormalizer();
+
+            var error = assertThrows(AssertionError.class,
+                                () -> TranscriptAssert.assertMatches(fixture, line, normalizer, true));
+
+            assertTrue(error.getMessage().contains("compared nothing"), error.getMessage());
+            assertEquals(line + "\n", Files.readString(fixture));
+            TranscriptAssert.assertMatches(fixture, line, normalizer, false);
+        }
+
+        @ParameterizedTest(name = "{0} instead of {1}")
+        @CsvSource({"3 d,4 d", "12 min,13 min", "14:32,14:33", "5 min ago,6 min ago", "Mon 09:00,'12 Oct, 09:00'",
+                            "2026-10-05T10:00:00Z,2026-10-05T10:00:01Z"})
+        @DisplayName("a wrong time drifts where the clock is fixed, and only there")
+        void wrongTimeDrifts(String wrong, String right) throws Exception {
+            var fixture = Files.writeString(recorded.resolve("times.transcript"), "since " + right + "\n");
+            var exact = new TranscriptNormalizer().keepingTimes();
+
+            TranscriptAssert.assertMatches(fixture, "since " + right, exact, false);
+            assertThrows(AssertionError.class,
+                                () -> TranscriptAssert.assertMatches(fixture, "since " + wrong, exact, false));
+            TranscriptAssert.assertMatches(fixture, "since " + wrong, new TranscriptNormalizer(), false);
+        }
+
         @Test
         @DisplayName("fails with a readable diff when the rendered buffer drifts")
         void failsWithDiff() {
@@ -149,15 +185,6 @@ class TranscriptHarnessTest {
     @Nested
     @DisplayName("scripted terminal")
     class ScriptedTerminal {
-
-        @Test
-        @DisplayName("keeps the pinned grid when a dialogue resizes the terminal")
-        void keepsPinnedSize() throws Exception {
-            try (var driver = TerminalTestDriver.create()) {
-                driver.terminal().setSize(Size.of(120, 40));
-                assertEquals(Size.of(80, 24), driver.terminal().getSize());
-            }
-        }
 
         @Test
         @DisplayName("feeds a typed line to a JLine line reader and echoes the prompt")

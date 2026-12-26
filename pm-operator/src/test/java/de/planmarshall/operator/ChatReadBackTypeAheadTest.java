@@ -41,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The read-back of a proposal takes an answer only from an operator who has seen it
@@ -56,14 +57,14 @@ class ChatReadBackTypeAheadTest {
     private static final String ACCEPT = "accept";
     private static final String REJECT = "reject";
     private static final String KEPT_EN =
-            "Nothing accepted: what you typed before the proposal is kept for your next message."
-                    + "   y) yes   r) reject   q) leave";
+                        "Nothing accepted: what you typed before the proposal is kept for your next message."
+                                            + "   y) yes   r) reject   q) leave";
     private static final String KEPT_DE =
-            "Nichts angenommen: Was du vor dem Vorschlag getippt hast, bleibt f\u00fcr deine n\u00e4chste Nachricht."
-                    + "   j) ja   l) lehne ab   v) verlassen";
+                        "Nichts angenommen: Was du vor dem Vorschlag getippt hast, bleibt f\u00fcr deine n\u00e4chste Nachricht."
+                                            + "   j) ja   l) lehne ab   v) verlassen";
     private static final String PROPOSAL = """
-            ,"proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"revision","summary":"Add a test",
-             "before":"one test","after":"two tests","state":"open"}""";
+                        ,"proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"revision","summary":"Add a test",
+                         "before":"one test","after":"two tests","state":"open"}""";
 
     private final CountDownLatch replyMayEnd = new CountDownLatch(1);
     private final CopyOnWriteArrayList<String> posted = new CopyOnWriteArrayList<>();
@@ -94,7 +95,7 @@ class ChatReadBackTypeAheadTest {
 
     @ParameterizedTest(name = "{0}, {1}")
     @CsvSource({"a part of a line,en,0", "a part of a line,de,0", "an entered line,en,1",
-            "an entered line and the empty line that sends it,en,2"})
+                        "an entered line and the empty line that sends it,en,2"})
     @DisplayName("Enter at the read-back accepts nothing while something typed before it is held, and names the keys")
     void enterAcceptsNothingWhileALineIsHeld(String what, String locale, int enters) throws Exception {
         var german = "de".equals(locale);
@@ -113,11 +114,11 @@ class ChatReadBackTypeAheadTest {
         var kept = awaitRow(german ? "du" : "you", before);
 
         assertAll(what,
-                () -> assertTrue(said, "one line says that nothing was accepted, with the keys: " + printed),
-                () -> assertEquals(List.of(), actsAfterEnter, "nothing is accepted"),
-                () -> assertTrue(kept, "the next first line shows what was typed: " + term.rawOutput()),
-                () -> assertEquals(List.of(REJECT), acts),
-                () -> assertEquals(1, posted.size(), posted.toString()));
+                            () -> assertTrue(said, "one line says that nothing was accepted, with the keys: " + printed),
+                            () -> assertEquals(List.of(), actsAfterEnter, "nothing is accepted"),
+                            () -> assertTrue(kept, "the next first line shows what was typed: " + term.rawOutput()),
+                            () -> assertEquals(List.of(REJECT), acts),
+                            () -> assertEquals(1, posted.size(), posted.toString()));
     }
 
     @ParameterizedTest(name = "{0}: {1}")
@@ -135,16 +136,16 @@ class ChatReadBackTypeAheadTest {
         var kept = awaitRow("de".equals(locale) ? "du" : "you", before);
 
         assertAll(
-                () -> assertTrue(kept, term.rawOutput()),
-                () -> assertEquals(List.of(ACCEPT), acts));
+                            () -> assertTrue(kept, term.rawOutput()),
+                            () -> assertEquals(List.of(ACCEPT), acts));
     }
 
     @ParameterizedTest(name = "{0}: {1}")
     @CsvSource(delimiter = '|', textBlock = """
-            en | y | Not sent, because the chat is over:
-            en | q | Not sent, because the chat is over:
-            de | j | Nicht gesendet, weil der Chat zu Ende ist:
-            """)
+                        en | y | Not sent, because the chat is over:
+                        en | q | Not sent, because the chat is over:
+                        de | j | Nicht gesendet, weil der Chat zu Ende ist:
+                        """)
     @DisplayName("an answer that ends the chat, and leaving it, print the held line that is not sent any more")
     void heldLineIsPrintedWhenTheChatEnds(String locale, String answer, String notSent) throws Exception {
         proposed = PROPOSAL.replace("\"revision\"", "\"answer\"");
@@ -161,7 +162,7 @@ class ChatReadBackTypeAheadTest {
     }
 
     @ParameterizedTest(name = "\"{0}\"")
-    @CsvSource({"''", "y"})
+    @ValueSource(strings = {"''", "y"})
     @DisplayName("without typed input Enter accepts as before, and so does y")
     void enterAcceptsWithoutTypedInput(String answer) throws Exception {
         start("en", "");
@@ -205,11 +206,11 @@ class ChatReadBackTypeAheadTest {
         var next = awaitRow("you", second);
 
         assertAll(
-                () -> assertTrue(first, "the finished line: " + term.rawOutput()),
-                () -> assertTrue(next, "the line after it: " + term.rawOutput()),
-                () -> assertEquals(List.of(REJECT), acts),
-                () -> assertEquals(2, posted.size(), posted.toString()),
-                () -> assertTrue(posted.getLast().contains(begun + rest), posted.getLast()));
+                            () -> assertTrue(first, "the finished line: " + term.rawOutput()),
+                            () -> assertTrue(next, "the line after it: " + term.rawOutput()),
+                            () -> assertEquals(List.of(REJECT), acts),
+                            () -> assertEquals(2, posted.size(), posted.toString()),
+                            () -> assertTrue(posted.getLast().contains(begun + rest), posted.getLast()));
     }
 
     /**
@@ -250,7 +251,7 @@ class ChatReadBackTypeAheadTest {
         environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
         environment.put("TERM", "dumb");
         var context = new OperatorContext(environment, fixture.base().getParent(), true,
-                ClientEnvironment.capture(environment), term::terminal, null);
+                            ClientEnvironment.capture(environment), term::terminal, null);
         runner = Thread.ofPlatform().start(() -> {
             try (var writer = new PrintWriter(printed)) {
                 WorkChatDialogue.run(context, writer, "plan", SUBJECT, false, false);
@@ -264,28 +265,28 @@ class ChatReadBackTypeAheadTest {
 
     private static String chat(String proposal) {
         return """
-                {"id":"C-1","subject":{"kind":"plan","id":"%s"},"role":{"name":"replan","model":"sonnet"},
-                 "scope":"plan","state":"chat.turn","context":{"knows":[{"key":"chat.knows.phase",
-                 "args":{"phase":"execute"}}],"as_of":"2026-10-16T10:00:00Z"},"turns":[]%s}"""
-                .formatted(SUBJECT, proposal);
+                            {"id":"C-1","subject":{"kind":"plan","id":"%s"},"role":{"name":"replan","model":"sonnet"},
+                             "scope":"plan","state":"chat.turn","context":{"knows":[{"key":"chat.knows.phase",
+                             "args":{"phase":"execute"}}],"as_of":"2026-10-16T10:00:00Z"},"turns":[]%s}"""
+                            .formatted(SUBJECT, proposal);
     }
 
     /** The chat once the second message has its reply: the stream has ended, so the chat is read. */
     private static String answered() {
         return chat("").replace("\"turns\":[]", """
-                "turns":[%s,%s]""".formatted(turn("T-1", "operator"), turn("T-4", "replan")));
+                            "turns":[%s,%s]""".formatted(turn("T-1", "operator"), turn("T-4", "replan")));
     }
 
     private static String turn(String id, String author) {
         return """
-                {"turn_id":"%s","kind":"message","author":"%s","status":"complete","format":"plain","untrusted":false,
-                 "text":"noted","steps":[],"refs":[],"at":"2026-10-16T10:00:01Z"}""".formatted(id, author);
+                            {"turn_id":"%s","kind":"message","author":"%s","status":"complete","format":"plain","untrusted":false,
+                             "text":"noted","steps":[],"refs":[],"at":"2026-10-16T10:00:01Z"}""".formatted(id, author);
     }
 
     /** The end of the reply as the stream carries it: the envelope's members beside those of the turn. */
     private static String completed() {
         var event = new LinkedHashMap<String, Object>(Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
-                "status", "complete", "untrusted", false, "text", "Answer", "refs", List.of(), "lines", List.of()));
+                            "status", "complete", "untrusted", false, "text", "Answer", "refs", List.of(), "lines", List.of()));
         event.put("event", "chat.turn.completed");
         event.put("at", "2026-10-16T10:00:20Z");
         event.put("scope", Map.of("kind", "plan", "id", SUBJECT));
@@ -294,7 +295,7 @@ class ChatReadBackTypeAheadTest {
 
     private void awaitWritingPrompt(String locale, int expected) throws InterruptedException {
         assertTrue(term.awaitOutput("de".equals(locale) ? "die Antwort l\u00e4uft weiter" : "the reply goes on",
-                expected, 5000), term.rawOutput());
+                            expected, 5000), term.rawOutput());
     }
 
     /** The question below the read-back: from here on the operator has seen the proposal. */
@@ -312,7 +313,7 @@ class ChatReadBackTypeAheadTest {
 
     private boolean awaitRow(String word, String text) throws InterruptedException {
         return await(() -> term.screen().lines().stream().map(String::strip)
-                .anyMatch(row -> row.startsWith(word) && row.endsWith(text)));
+                            .anyMatch(row -> row.startsWith(word) && row.endsWith(text)));
     }
 
     private static boolean await(BooleanSupplier condition) throws InterruptedException {

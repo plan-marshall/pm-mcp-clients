@@ -142,7 +142,7 @@ class ProjectsFullScreenTest {
         } else if ("/api/v1/reports".equals(path)) {
             response.json(200, "{\"unread_count\":0,\"items\":[]}");
         } else if ("/api/v1/events".equals(path)) {
-            activeStream.set(response.events(200));
+            activeStream.set(response.openEvents(200));
         } else {
             response.send(404, null, "{\"error\":\"not_found\"}");
         }
@@ -235,8 +235,7 @@ class ProjectsFullScreenTest {
 
     private static void selectPmMcpClients(VirtualScreenTerminal virtual) throws InterruptedException {
         // The first selectable row is the onboarding run; one move reaches the favourite project.
-        virtual.type("j");
-        await(() -> virtual.invertedRows().stream()
+        virtual.typeUntil("j", () -> virtual.invertedRows().stream()
                             .map(row -> virtual.screen().lines().get(row))
                             .anyMatch(line -> line.contains("pm-mcp-clients")));
     }
@@ -245,8 +244,7 @@ class ProjectsFullScreenTest {
         // The menu's keys stand in the footer, the last line drawn. Without waiting for them the wait
         // below could end before Esc is read, and the next key would be taken for an escape sequence.
         await(() -> shows(virtual, "choose"));
-        virtual.type("\u001b");
-        await(() -> !shows(virtual, "choose"));
+        virtual.typeUntil("\u001b", () -> !shows(virtual, "choose"));
     }
 
     @Test
@@ -379,14 +377,11 @@ class ProjectsFullScreenTest {
             await(() -> virtual.alternateScreenActive() && shows(virtual, "pm-mcp-clients"));
             selectPmMcpClients(virtual);
 
-            virtual.type("*");
-            await(() -> favouriteTarget.get() != null);
+            virtual.typeUntil("*", () -> favouriteTarget.get() != null);
             assertEquals("PUT /api/v1/projects/pm-mcp-clients/favourite", favouriteTarget.get());
 
-            virtual.type("s");
-            await(() -> shows(virtual, "All projects \u00b7 most used"));
-            virtual.type("s");
-            await(() -> shows(virtual, "All projects \u00b7 by name"));
+            virtual.typeUntil("s", () -> shows(virtual, "All projects \u00b7 most used"));
+            virtual.typeUntil("s", () -> shows(virtual, "All projects \u00b7 by name"));
 
             virtual.type("q");
             join(thread);
@@ -415,8 +410,7 @@ class ProjectsFullScreenTest {
             var thread = start(app(context, virtual), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "pm-mcp-clients"));
 
-            virtual.type("J");
-            await(() -> favouritesBody.get() != null);
+            virtual.typeUntil("J", () -> favouritesBody.get() != null);
             assertTrue(favouritesBody.get().contains("pm-mcp-core"), favouritesBody.get());
             assertTrue(favouritesBody.get().indexOf("pm-mcp-core")
                                 < favouritesBody.get().indexOf("pm-mcp-clients"), favouritesBody.get());
@@ -434,15 +428,12 @@ class ProjectsFullScreenTest {
             var thread = start(app(context, virtual), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "Favourites"));
 
-            virtual.type("/");
-            await(() -> shows(virtual, "/ "));
-            virtual.type("legacy\n");
+            virtual.type("/legacy\n");
             // The groups leave the screen one after the other while the frame is written.
             awaitScreen(virtual, screen -> screen.contains("legacy-portal")
                                 && !screen.contains("Favourites") && !screen.contains("Being added"));
 
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "Favourites"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "Favourites"));
             virtual.type("q");
             join(thread);
         }
@@ -461,8 +452,7 @@ class ProjectsFullScreenTest {
             awaitScreen(virtual, screen -> screen.contains("Fix the relay") && screen.contains("by plan")
                                 && !screen.contains("Favourites"));
 
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "Favourites"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "Favourites"));
             virtual.type("q");
             join(thread);
         }
@@ -476,10 +466,8 @@ class ProjectsFullScreenTest {
             var thread = start(app(context, virtual), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "cui-parent"));
 
-            virtual.type("x");
-            await(() -> shows(virtual, "Nothing was enrolled"));
-            virtual.type("y\n");
-            await(() -> abandonTarget.get() != null);
+            virtual.typeUntil("x", () -> shows(virtual, "Nothing was enrolled"));
+            virtual.typeUntil("y\n", () -> abandonTarget.get() != null);
             assertEquals("DELETE /api/v1/entries/ent-cui/abandon", abandonTarget.get());
 
             virtual.type("q");
@@ -516,7 +504,8 @@ class ProjectsFullScreenTest {
                                 new PrintWriter(new StringWriter()), "projects");
             assertEquals(0, code);
             assertEquals(1, virtual.screen().alternation().entries());
-            assertTrue(virtual.alternateScreenActive() || virtual.screen().alternation().exits() == 1);
+            assertEquals(1, virtual.screen().alternation().exits());
+            assertFalse(virtual.alternateScreenActive());
         }
     }
 
