@@ -33,6 +33,8 @@ harness-blocked-80x24-de | onboarding | harness.blocked |  | v\nexit\n | 80x24 |
 
 harness-check-80x24-en | onboarding | harness.probe-consent |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
 harness-check-80x24-de | onboarding | harness.probe-consent |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+harness-checking-80x24-en | onboarding | harness.verify-profile |  | exit\n | 80x24 | en_US.UTF-8 | - | h\n\c
+harness-checking-80x24-de | onboarding | harness.verify-profile |  | exit\n | 80x24 | de_DE.UTF-8 | - | h\n\c
 
 store-choose-80x24-en | onboarding | store.choose |  | q\nexit\n | 80x24 | en_US.UTF-8 | - | h\n
 store-choose-80x24-de | onboarding | store.choose |  | v\nexit\n | 80x24 | de_DE.UTF-8 | - | h\n
