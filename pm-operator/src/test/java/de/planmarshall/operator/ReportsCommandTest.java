@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
@@ -555,6 +556,49 @@ class ReportsCommandTest {
                                                 + " has a detail this client cannot read.")),
                             () -> assertFalse(out.toString().contains("Report Detail:"))
         );
+    }
+
+    @Test
+    @DisplayName("reports open shows the project a report's detail names, and marks the report read")
+    void reportsOpenShowsTheProject() throws Exception {
+        var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        var project = Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        var requests = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if (request.target().endsWith("/projects/" + project)) {
+                response.json(200, "{\"project_id\":\"%s\",\"display_name\":\"%s\"}".formatted(project, project));
+            } else {
+                response.json(200, "{\"id\":\"%s\",\"detail\":\"/api/v1/projects/%s\"}".formatted(reportId, project));
+            }
+        });
+
+        int code = execute("reports", "open", reportId);
+
+        assertAll(
+                            () -> assertEquals(0, code, out + err.toString()),
+                            () -> assertTrue(out.toString().contains(project), out.toString()),
+                            () -> assertEquals(List.of("GET /api/v1/reports/" + reportId,
+                                                "POST /api/v1/reports/" + reportId + "/read",
+                                                "GET /api/v1/projects/" + project), requests));
+    }
+
+    @ParameterizedTest(name = "project {0}")
+    @ValueSource(strings = {"add", "setup", "release", "unenrol", "favourite"})
+    @DisplayName("reports open runs no act of a project, whatever id the detail names")
+    void reportsOpenRunsNoActOfAProject(String act) throws Exception {
+        var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        var requests = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            response.json(200, "{\"id\":\"%s\",\"detail\":\"/api/v1/projects/%s\"}".formatted(reportId, act));
+        });
+
+        int code = execute("reports", "open", reportId);
+
+        assertAll(
+                            () -> assertEquals(1, code, out + err.toString()),
+                            () -> assertEquals(List.of("GET /api/v1/reports/" + reportId), requests));
     }
 
     @ParameterizedTest(name = "{0}")
