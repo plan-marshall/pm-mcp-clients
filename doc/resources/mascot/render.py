@@ -26,10 +26,11 @@ import traits  # noqa: E402
 FRAME = (14.02, 14.02)  # as high as the source picture, and wide enough for ears and elbows
 
 
-def poses() -> dict[str, rig.Pose]:
-    """Return every pose by its name."""
+def poses(more: Path | None = None) -> dict[str, rig.Pose]:
+    """Return every pose by its name; `more` is a second folder with poses that are only tried."""
     found = {'source': rig.SOURCE_POSE, 'plain': rig.PLAIN_POSE}
-    for file in sorted((Path(__file__).resolve().parent / 'poses').glob('*.py')):
+    tried = more.glob('*.py') if more else ()
+    for file in sorted([*(Path(__file__).resolve().parent / 'poses').glob('*.py'), *tried]):
         spec = importlib.util.spec_from_file_location(f'pose_{file.stem}', file)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -67,7 +68,8 @@ def scene(high: int) -> bpy.types.Scene:
     return s
 
 
-def draw(values: dict[str, float], pose: rig.Pose, out: Path, high: int, keep: Path | None = None) -> None:
+def draw(values: dict[str, float], pose: rig.Pose, out: Path, high: int, keep: Path | None = None,
+         room: float = 0.0) -> None:
     """Draw one picture.
 
     Args:
@@ -76,11 +78,12 @@ def draw(values: dict[str, float], pose: rig.Pose, out: Path, high: int, keep: P
         out: The PNG file written.
         high: Height of the picture in px.
         keep: A Blender file to save the figure in, to look at it there.
+        room: Free room added on every side, in shares of the height.
     """
     s = scene(high)
     look.Look(values).draw(figure.build(values, pose))
     share = height_of(values) / 13.62
-    s.camera.data.ortho_scale = FRAME[1] * share
+    s.camera.data.ortho_scale = FRAME[1] * share * (1 + 2 * room)
     s.camera.location = (0, -2500, (FRAME[1] / 2 - 0.22) * share)
     s.render.filepath = str(out)
     bpy.ops.render.render(write_still=True)
@@ -97,8 +100,9 @@ def main(arguments: list[str]) -> None:
     parser.add_argument('--high', type=int, default=1402)
     parser.add_argument('--jobs', type=Path)
     parser.add_argument('--blend', type=Path)
+    parser.add_argument('--poses', type=Path, help='a folder with further poses')
     options = parser.parse_args(arguments)
-    known = poses()
+    known = poses(options.poses)
     if options.jobs:
         jobs = json.loads(options.jobs.read_text(encoding='utf-8'))
     else:
@@ -106,7 +110,7 @@ def main(arguments: list[str]) -> None:
         jobs = [{'values': given.get('values', given), 'pose': options.pose, 'out': str(options.out.resolve())}]
     for job in jobs:
         draw(traits.complete(job['values']), known[job['pose']], Path(job['out']), job.get('high', options.high),
-             options.blend)
+             options.blend, job.get('room', 0.0))
 
 
 if __name__ == '__main__':
