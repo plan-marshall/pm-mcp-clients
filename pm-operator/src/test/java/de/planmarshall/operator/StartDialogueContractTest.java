@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -32,6 +33,7 @@ import de.planmarshall.api.source.git.ChangedFile;
 import de.planmarshall.api.source.git.LocalChangesPreview;
 import de.planmarshall.api.start.CommitRefusal;
 import de.planmarshall.api.start.CommitRefusalReason;
+import de.planmarshall.api.start.AdoptableEpic;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryResource;
 import de.planmarshall.api.start.RecipeRef;
@@ -340,6 +342,38 @@ class StartDialogueContractTest {
                             () -> assertEquals(1, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains(NOT_UNDERSTOOD), outcome.rendered()),
                             () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"EPIC_READY", "EPIC_SOURCES", "EPIC_ADOPT"})
+    @DisplayName("an answer to an adoption that is no end of one is not understood and creates nothing")
+    void anyOtherAnswerToAnAdoptionCreatesNothing(StartState answered) throws Exception {
+        var epic = lowerLetters();
+        var offered = new EntryResource(ENTRY, EntryKind.EPIC, "project", StartState.EPIC_ADOPT, null, null, List.of(),
+                            List.of(SourceKindOffer.available(SourceKind.DESCRIPTION)), false, false,
+                            "start.chat.waits", null, List.of(new AdoptableEpic(epic, lowerLetters())), null);
+        var ready = answered == StartState.EPIC_READY ? refused(EntryKind.EPIC, epic, null).ready() : null;
+        var other = state(entry(EntryKind.EPIC, answered, epic), ready, List.of());
+        var started = state(entry(EntryKind.EPIC, StartState.EPIC_COMMITTED, epic), null, List.of());
+        var acts = new CopyOnWriteArrayList<String>();
+
+        var outcome = run((request, response) -> {
+            var acted = request.target().startsWith(ENTRY_TARGET + "/links/");
+            if (acted) {
+                acts.add(request.target().substring((ENTRY_TARGET + "/links/").length()));
+            }
+            if (acts.size() > 1) {
+                // A client that goes on acting on the answer is stopped here, so that the test ends.
+                response.json(200, started.toJson());
+                return;
+            }
+            response.json(200, (acted ? other : state(offered, null, List.of())).toJson());
+        }, null, "epic", "add", "--project", project(), "--entry", ENTRY, "--adopt", epic, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains(NOT_UNDERSTOOD), outcome.rendered()),
+                            () -> assertEquals(List.of("adopt:" + epic), acts));
     }
 
     @ParameterizedTest(name = "{0} in {1}")

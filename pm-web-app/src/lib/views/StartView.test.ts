@@ -2043,6 +2043,88 @@ describe('the identity mark of an epic’s start', () => {
     expect(screen.queryByTestId('started-mark')).toBeNull();
   });
 
+  it('offers a mark no longer once its save ends while the entry stands open again', async () => {
+    const { setMark } = arrangeReady();
+    let written: (answer: { mark: { letters: string; colour: string } }) => void = () => {};
+    setMark
+      .mockReset()
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          written = resolve;
+        }),
+      );
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await fireEvent.click(await screen.findByTestId('started-mark-editor-save'));
+    arrangeStarted();
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+    );
+    await rendered.rerender({ entryId: 'ent-3f9a2c41', projectId: null, kind: 'epic' });
+    expect(await screen.findByText('The mark could not be saved.')).toBeInTheDocument();
+
+    written({ mark: { letters: 'RH', colour: 'tone:1' } });
+
+    await vi.waitFor(() => expect(screen.queryByTestId('started-mark')).toBeNull());
+    expect(screen.getByTestId('started-title')).toHaveTextContent('Relay Hardening');
+  });
+
+  it.each([
+    ['the runtime refused the start', true, 'relay-hardening'],
+    ['the answer was lost and the entry was started under another id', false, 'relay-health'],
+  ])('offers no mark where %s and the entry reads as started', async (_, refused, epicId) => {
+    const { act, setMark } = arrangeReady();
+    arrangeStarted().set(
+      'ent-3f9a2c41',
+      representation({
+        entry: entry({
+          kind: 'epic',
+          state: 'start-epic.committed',
+          title: 'Relay Hardening',
+          plan_id: epicId,
+        }),
+      }),
+    );
+    act
+      .mockReset()
+      .mockRejectedValue(
+        refused
+          ? Object.assign(new Error('act_not_available'), { status: 409 })
+          : new ClientError('timeout'),
+      );
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('Relay Hardening');
+    await vi.waitFor(() => expect(screen.getByTestId('started-back')).not.toBeDisabled());
+    expect(screen.queryByTestId('started-mark')).toBeNull();
+    expect(setMark).not.toHaveBeenCalled();
+  });
+
+  it('keeps the mark of a lost start when the start tried again is refused', async () => {
+    const { act } = arrangeReady();
+    act
+      .mockReset()
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockRejectedValueOnce(Object.assign(new Error('act_not_available'), { status: 409 }));
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(screen.getByTestId('ready-start')).not.toBeDisabled());
+    arrangeStarted();
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('started-mark')).toBeInTheDocument();
+    expect(lettersField('started-mark-editor-field')).toHaveValue('RH');
+  });
+
   it('offers the mark of a start whose answer was not understood, once the entry reads as started', async () => {
     const { act, setMark } = arrangeReady();
     act

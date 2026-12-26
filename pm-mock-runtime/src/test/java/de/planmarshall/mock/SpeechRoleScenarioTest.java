@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -105,6 +106,13 @@ class SpeechRoleScenarioTest {
         @Override
         public <V> ScheduledFuture<V> schedule(Callable<V> callable, long delay, TimeUnit unit) {
             return super.schedule(callable, 0, unit);
+        }
+
+        /** Keeps the moves queued from now on waiting until the latch that is returned is counted down. */
+        CountDownLatch hold() {
+            var release = new CountDownLatch(1);
+            submit(() -> release.await(10, TimeUnit.SECONDS));
+            return release;
         }
 
         /** Returns once every move queued so far, and the one each of them queued, has run. */
@@ -432,6 +440,24 @@ class SpeechRoleScenarioTest {
 
                 assertEquals(REVIEW, session.state().get("state"));
                 assertTrue(session.role().method(SpeechMethod.LOCAL).available());
+            }
+        }
+
+        @Test
+        @DisplayName("keeps a reason injected while the check runs: that check was made before it")
+        void shouldKeepAReasonInjectedDuringTheCheck() throws Exception {
+            try (var session = Session.onboarding()) {
+                session.choose("\"local\"", MODEL, "");
+                var asked = session.state();
+                var checking = session.scheduler.hold();
+                assertEquals(CHECK, session.step(consentAnswer(YES_REMEMBER, asked.get("kind"), asked.get("revision")))
+                        .get("state"));
+
+                session.inject("{\"speech_local\":\"model_check_failed\"}");
+                checking.countDown();
+
+                assertEquals(REVIEW, session.state().get("state"));
+                assertFalse(session.role().method(SpeechMethod.LOCAL).available());
             }
         }
 

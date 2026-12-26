@@ -74,6 +74,10 @@ class ChatReadBackTypeAheadTest {
                         ,"proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"revision","summary":"%s",
                          "before":"%s","after":"%s","state":"open"}""".formatted(Generators.letterStrings(4, 12).next(),
                         Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next());
+    /** The proposal the second message brings and what is typed before it is printed, where a test sets them. */
+    private volatile String secondProposal = "";
+    private volatile String secondGap = "";
+    private final AtomicBoolean typedInSecondGap = new AtomicBoolean();
     private final String replied = Generators.letterStrings(4, 12).next();
     private RuntimeFixture fixture;
     private VirtualScreenTerminal term;
@@ -92,8 +96,11 @@ class ChatReadBackTypeAheadTest {
         if (runner != null) {
             runner.join(TimeUnit.SECONDS.toMillis(10));
         }
-        term.close();
-        fixture.close();
+        try {
+            term.close();
+        } finally {
+            fixture.close();
+        }
     }
 
     @ParameterizedTest(name = "{0}, {1}")
@@ -287,6 +294,49 @@ class ChatReadBackTypeAheadTest {
         assertTrue(awaitRow("you", before + after), term.rawOutput());
     }
 
+    @Test
+    @DisplayName("a tab in what was typed or pasted is kept as a tab")
+    void tabIsKept() throws Exception {
+        var left = Generators.letterStrings(6, 12).next();
+        var right = Generators.letterStrings(6, 12).next();
+        start("en", left + "\t" + right);
+        replyMayEnd.countDown();
+        awaitReadBack("en");
+        term.type("r\n");
+        assertTrue(awaitRow("you", right), term.rawOutput());
+
+        term.type("\n\n");
+
+        assertTrue(await(() -> posted.size() == 2), posted.toString());
+        assertTrue(posted.getLast().contains(left + "\\t" + right), posted.getLast());
+    }
+
+    @Test
+    @DisplayName("a half-typed line still held after the message before it was sent goes on with what is typed next")
+    void heldPartGoesOnAfterTheMessageBeforeIt() throws Exception {
+        var entered = Generators.letterStrings(6, 12).next();
+        var begun = Generators.letterStrings(6, 12).next();
+        var rest = Generators.letterStrings(6, 12).next();
+        var second = Generators.letterStrings(13, 16).next();
+        secondProposal = proposed.replace("\"T-3\"", "\"T-6\"").replace("\"T-2\"", "\"T-4\"")
+                            .replaceAll("\"after\":\"[^\"]*\"", "\"after\":\"" + second + "\"");
+        secondGap = rest;
+        start("en", entered + "\n" + begun);
+        replyMayEnd.countDown();
+        awaitReadBack("en");
+        term.type("r\n");
+        assertTrue(awaitRow("you", entered), term.rawOutput());
+        term.type("\n\n");
+        assertTrue(await(() -> {
+            var shown = printed.toString();
+            return shown.contains(second) && shown.lastIndexOf("Accept?") > shown.indexOf(second);
+        }), printed.toString());
+
+        term.type("r\n");
+
+        assertTrue(awaitRow("you", begun + rest), printed + term.rawOutput());
+    }
+
     /**
      * Opens the chat, sends one message and waits until the role writes. The reply ends with an open
      * proposal once {@link #replyMayEnd} opens.
@@ -316,7 +366,14 @@ class ChatReadBackTypeAheadTest {
                 if (open && typedInGap.compareAndSet(false, true)) {
                     term.type(inTheGap);
                 }
-                response.json(200, posted.size() > 1 ? answered() : chat(open ? proposed : ""));
+                var proposal = open ? proposed : "";
+                if (posted.size() == 2 && acts.size() == 1) {
+                    proposal = secondProposal;
+                    if (!secondGap.isEmpty() && typedInSecondGap.compareAndSet(false, true)) {
+                        term.type(secondGap);
+                    }
+                }
+                response.json(200, posted.size() > 1 ? answered(proposal) : chat(proposal));
             } else {
                 response.send(404, null, "");
             }
@@ -346,8 +403,8 @@ class ChatReadBackTypeAheadTest {
     }
 
     /** The chat once the second message has its reply: the stream has ended, so the chat is read. */
-    private String answered() {
-        return chat("").replace("\"turns\":[]", """
+    private String answered(String proposal) {
+        return chat(proposal).replace("\"turns\":[]", """
                             "turns":[%s,%s]""".formatted(turn("T-1", "operator"), turn("T-4", "replan")));
     }
 

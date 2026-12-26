@@ -117,7 +117,7 @@ class TypedAhead {
                 skipSequence(input);
             } else if (key == BACKSPACE || key == DELETE) {
                 line.setLength(line.isEmpty() ? 0 : line.offsetByCodePoints(line.length(), -1));
-            } else if (key >= ' ') {
+            } else if (key >= ' ' || key == '\t') {
                 line.append((char) key);
             }
             afterReturn = key == '\r';

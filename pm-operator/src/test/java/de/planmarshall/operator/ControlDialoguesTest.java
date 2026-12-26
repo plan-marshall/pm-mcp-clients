@@ -263,8 +263,11 @@ class ControlDialoguesTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        virtual.close();
-        fixture.close();
+        try {
+            virtual.close();
+        } finally {
+            fixture.close();
+        }
     }
 
     private void serve(FakeRuntimeServer.Handler handler) throws IOException {

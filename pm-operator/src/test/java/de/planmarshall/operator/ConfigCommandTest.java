@@ -252,7 +252,7 @@ class ConfigCommandTest {
     @ParameterizedTest(name = "config {0}")
     @ValueSource(strings = {"show --machine --project ?", "show --machine --project=?", "show --machine --project",
                         "show --machine --project .", "show --machine --plan ?", "show --project ? --plan ?",
-                        "set --machine --project ? web.port 7430", "unset --machine --plan ? web.port"})
+                        "set --machine --project ? web.port PORT", "unset --machine --plan ? web.port"})
     @DisplayName("two levels are refused before the project or the plan is asked for, and nothing is read")
     void refusesTwoLevelsBeforeTheSelector(String line) throws Exception {
         var targets = new CopyOnWriteArrayList<String>();
@@ -261,7 +261,9 @@ class ConfigCommandTest {
             response.json(200, "[]");
         });
 
-        int code = execute(("config " + line).split(" "));
+        var port = String.valueOf(Generators.integers(1024, 65535).next());
+
+        int code = execute(("config " + line).replace("PORT", port).split(" "));
 
         assertAll(
                             () -> assertEquals(1, code, out.toString()),
