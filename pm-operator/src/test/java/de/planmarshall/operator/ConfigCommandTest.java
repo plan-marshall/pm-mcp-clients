@@ -271,6 +271,20 @@ class ConfigCommandTest {
     }
 
     @Test
+    @DisplayName("two levels typed at the console's prompt are refused before a project is asked for too")
+    void refusesTwoLevelsBeforeTheSelectorInTheConsole() throws Exception {
+        try (var session = ConsoleSession.start(StandardScenarios.FULLY_ONBOARDED)) {
+            session.run();
+            session.awaitPrompt();
+
+            session.virtual().type("config show --machine --project ?\n");
+
+            session.awaitRaw("Name one level: --machine, --project or --plan.");
+            assertFalse(session.virtual().rawOutput().contains("Project? 1-"), "a project was asked for");
+        }
+    }
+
+    @Test
     @DisplayName("config show aligns the values in one column")
     void configShowAlignsTheValues() throws Exception {
         fixture.start((request, response) -> {

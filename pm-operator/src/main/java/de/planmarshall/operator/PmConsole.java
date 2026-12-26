@@ -1063,7 +1063,11 @@ public final class PmConsole {
     }
 
     private void executeOperatorVerb(List<String> args, PrintWriter out, LineReader reader, Terminal terminal) {
-        var selection = ProjectSelector.rewrite(context, out, out, args.toArray(String[]::new), reader);
+        var typed = args.toArray(String[]::new);
+        if (PmOperator.refuseBeforeSelection(context, out, typed) != null) {
+            return;
+        }
+        var selection = ProjectSelector.rewrite(context, out, out, typed, reader);
         if (!selection.proceed()) {
             return;
         }
