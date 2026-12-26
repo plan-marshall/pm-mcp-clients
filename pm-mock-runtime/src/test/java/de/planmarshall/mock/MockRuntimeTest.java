@@ -151,7 +151,7 @@ class MockRuntimeTest {
             assertEquals(0L, openStreams(client));
 
             try (var exchange = client.open(HttpRequest.get("/api/v1/events")
-                    .withHeader("Authorization", "Bearer " + runtime.token()))) {
+                         .withHeader("Authorization", "Bearer " + runtime.token()))) {
                 assertTrue(exchange.isEventStream());
                 assertEquals(1L, openStreams(client));
             }

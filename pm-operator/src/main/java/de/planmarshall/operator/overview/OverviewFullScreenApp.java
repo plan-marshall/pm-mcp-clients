@@ -792,7 +792,7 @@ public final class OverviewFullScreenApp {
     private void keepExplorerRefusal(LoadRefusal refusal) {
         refuseExplorer(refusal);
         explorerLevel.updateAndGet(current -> new ProjectsExplorerLevel(current != null ? current.explorer()
-                            : new ProjectExplorer(List.of(), List.of(), List.of(), List.of()),
+                                                : new ProjectExplorer(List.of(), List.of(), List.of(), List.of()),
                             current != null && current.byMostUsed(), refusal));
     }
 
@@ -2010,7 +2010,8 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    @Nullable ProjectDetailResponse fetchTargetDetail(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
+    @Nullable
+    ProjectDetailResponse fetchTargetDetail(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
         if ((kind == TuiLevel.Kind.PROJECT_BY_PLAN || kind == TuiLevel.Kind.PROJECT_BY_EPIC) && projectId != null) {
             var response = read(runtime, HttpRequest.get(PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId)));
             if (response.status() == 200) {
@@ -2020,7 +2021,8 @@ public final class OverviewFullScreenApp {
         return null;
     }
 
-    @Nullable EndedWorkPage fetchTargetEnded(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
+    @Nullable
+    EndedWorkPage fetchTargetEnded(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
         if (kind == TuiLevel.Kind.ENDED && projectId != null) {
             var response = read(runtime, HttpRequest.get(PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId) + ENDED_FIRST_PAGE));
             if (response.status() == 200) {

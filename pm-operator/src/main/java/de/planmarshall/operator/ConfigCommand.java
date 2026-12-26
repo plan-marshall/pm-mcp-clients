@@ -1716,7 +1716,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                     "where", consent.channel() != null
                                                         ? TerminalSanitizer.sanitizeLine(consent.channel())
                                                         : MessageCatalogue.format(locale, "operator.consents.channel_terminal",
-                                                                            Map.of()))));
+                                                        Map.of()))));
             }
         }
 

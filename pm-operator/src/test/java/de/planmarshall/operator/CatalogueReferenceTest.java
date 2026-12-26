@@ -51,7 +51,7 @@ class CatalogueReferenceTest {
     @ParameterizedTest
     @ValueSource(strings = {"en", "de"})
     @DisplayName("each key is named by production code or composed by it")
-    void everyKeyIsUsed(String locale) throws IOException {
+    void everyKeyIsUsed(String locale) throws Exception {
         var used = composedKeys();
         used.addAll(literals());
 
@@ -64,7 +64,7 @@ class CatalogueReferenceTest {
     @ParameterizedTest
     @ValueSource(strings = {"en", "de"})
     @DisplayName("each key production code names or composes has its text")
-    void everyUsedKeyHasItsText(String locale) throws IOException {
+    void everyUsedKeyHasItsText(String locale) throws Exception {
         var missing = composedKeys();
         missing.addAll(literals());
 
@@ -75,7 +75,7 @@ class CatalogueReferenceTest {
 
     @Test
     @DisplayName("the test reads the packs and the sources it is about")
-    void readsPacksAndSources() throws IOException {
+    void readsPacksAndSources() throws Exception {
         assertFalse(keys("en").isEmpty());
         assertEquals(keys("en"), keys("de"));
         assertFalse(literals().isEmpty());

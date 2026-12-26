@@ -29,12 +29,12 @@ class SnapshotRecoveryTest {
 
     @Test
     @DisplayName("nothing is read before it is asked for")
-    void readsNothingUnasked() throws InterruptedException {
+    void readsNothingUnasked() throws Exception {
         var reads = new Semaphore(0);
         try (var recovery = new SnapshotRecovery(() -> {
-            reads.release();
-            return true;
-        })) {
+                 reads.release();
+                 return true;
+             })) {
             assertFalse(recovery.pending());
 
             recovery.request();
@@ -49,13 +49,13 @@ class SnapshotRecoveryTest {
 
     @Test
     @DisplayName("a reading that was not answered completely is pending and made again")
-    void repeatsUntilAnswered() throws InterruptedException {
+    void repeatsUntilAnswered() throws Exception {
         var answered = new AtomicBoolean();
         var reads = new Semaphore(0);
         try (var recovery = new SnapshotRecovery(() -> {
-            reads.release();
-            return answered.get();
-        })) {
+                 reads.release();
+                 return answered.get();
+             })) {
             recovery.start();
             recovery.request();
 
@@ -69,16 +69,16 @@ class SnapshotRecoveryTest {
 
     @Test
     @DisplayName("a reading that waits for its next try is made at once when it is woken")
-    void wakeEndsTheWait() throws InterruptedException {
+    void wakeEndsTheWait() throws Exception {
         var reads = new Semaphore(0);
         var reader = new AtomicReference<Thread>();
         var requested = new CountDownLatch(1);
         try (var recovery = new SnapshotRecovery(() -> {
-            awaitLatch(requested);
-            reader.set(Thread.currentThread());
-            reads.release();
-            return false;
-        })) {
+                 awaitLatch(requested);
+                 reader.set(Thread.currentThread());
+                 reads.release();
+                 return false;
+             })) {
             recovery.start();
             recovery.request();
             requested.countDown();
@@ -117,11 +117,11 @@ class SnapshotRecoveryTest {
         var release = new CountDownLatch(1);
         var reads = new AtomicInteger();
         try (var recovery = new SnapshotRecovery(() -> {
-            if (reads.incrementAndGet() > 1) {
-                awaitLatch(release);
-            }
-            return true;
-        })) {
+                 if (reads.incrementAndGet() > 1) {
+                     awaitLatch(release);
+                 }
+                 return true;
+             })) {
             recovery.start();
             recovery.request();
             awaitDone(recovery);
@@ -176,10 +176,10 @@ class SnapshotRecoveryTest {
         var started = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         try (var recovery = new SnapshotRecovery(() -> {
-            started.countDown();
-            awaitLatch(release);
-            return reads.incrementAndGet() > 0;
-        })) {
+                 started.countDown();
+                 awaitLatch(release);
+                 return reads.incrementAndGet() > 0;
+             })) {
             recovery.start();
             recovery.request();
             awaitLatch(started);
