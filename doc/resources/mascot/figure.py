@@ -99,7 +99,7 @@ class Figure:
         self.pen = v['line_in']
         self.sides = _curve([(-0.45, 0.72 * v['hip_w']), (-0.2, 0.95 * v['hip_w']), (0.0, v['hip_w']),
                              (max(v['belly_low'], 0.05), v['belly_w']), (0.80, v['shoulder_w']),
-                             (0.93, 0.82 * v['shoulder_w']), (1.03, 0.50 * v['shoulder_w'])])
+                             (0.92, 0.92 * v['shoulder_w']), (1.03, 0.56 * v['shoulder_w'])])
         self.dusk = -0.95 + 1.20 * v['shade']
 
     def group(self, name: str) -> Group:
@@ -868,13 +868,25 @@ class Figure:
         upper, lower = upper / max(np.linalg.norm(upper), 1e-6), lower / max(np.linalg.norm(lower), 1e-6)
         sharp = min(1.0, float(np.linalg.norm(upper + lower)))  # 0 for a straight arm, 1 for a well bent one
         line, share = self.sleeve_line(shoulder, elbow, hem, 1 - sharp)
-        thickness = thick * np.interp(share, [0, 0.35, 0.8, 1.2, 2], [0.88, 0.95, 0.94, 0.94, 0.76])
-        parts = [shapes.tube(line[k : k + 2], thickness[k : k + 2], flat=0.8, count=4, cols=48)
-                 for k in range(len(line) - 1)]
-        for mesh in parts:
-            mesh.tone = self.lower(mesh, line, thickness, 0.66) if v['core'] > 0.05 else self.plain(mesh)
+        thickness = thick * np.interp(share, [0, 0.35, 0.8, 1.2, 2], [0.92, 0.96, 1.04, 1.04, 0.80])
+        first = int(np.searchsorted(share, 0.62))
+        pit = shapes.apply(self.bones.body, (0, 0, self.bones.hip + 0.53 * v['torso_h']))
+        near = (share > 0.6) & (share < 1.2) & (line[:, 2] < pit[2] + 0.3)  # an upper arm close to the body draws the armpit in
+        inner = np.min(side * (line[near, 0] - pit[0]) - thickness[near], initial=9.0) / v['shoulder_w']
+        low = float(np.clip(inner + 0.05, 0.72, 0.90))
+        joint = self.build_shoulder(side, line[: first + 1], thickness[first], low)
+        parts = [joint] + [shapes.tube(line[k : k + 2], thickness[k : k + 2], flat=0.8, count=4, cols=48)
+                 for k in range(first, len(line) - 1)]
+        rings = joint.verts.reshape(-1, 48, 3)  # the shade follows the middle of the joint, not of the bone inside it
+        middle = np.vstack([rings.mean(axis=1), line[first + 1 :]])
+        around = np.concatenate([np.linalg.norm(rings[:, 0] - rings[:, 24], axis=1) / 2, thickness[first + 1 :]])
+        hangs = np.clip((line[0, 2] - line[first, 2]) / np.linalg.norm(line[first] - line[0]) / 0.4 - 1, 0, 1)
+        for k, mesh in enumerate(parts, first - 1):
+            cut = 0.66 + 0.7 * hangs * np.clip((1.05 - share[k]) / 0.3, 0, 1)  # no shade under the armpit of an arm that hangs
+            mesh.tone = self.lower(mesh, middle, around, cut) if v['core'] > 0.05 else self.plain(mesh)
             g.add(mesh, cloth, shell=False)
-        self.build_fold(g, shoulder, elbow, end, thick)
+        forms = [np.vstack([rings[:, 0], rings[::-1, 24]])[:, [0, 2]], *(shapes.hull(m.verts[:, [0, 2]]) for m in parts[1:])]
+        self.build_fold(g, shoulder, elbow, end, thick, forms)
         if sleeved:
             up = np.array([-fore[2], 0, fore[0]])
             b = np.linspace(-1, 1, 15)[:, None]
@@ -885,6 +897,14 @@ class Figure:
             cuff.verts[:, 1] += min(elbow[1], wrist[1]) - 0.10
             self.lay_flat(cuff, 0.30 * thick, 0, (0.10, -0.99))
             g.add(cuff, 'shirt', shell=False)
+            hole = self.armhole(side, 60, low) * [1, 0, 1]
+            step = np.gradient(hole, axis=0)
+            beside = np.column_stack([step[:, 2], np.zeros(60), -step[:, 0]]) * side  # toward the chest, as the outline lies
+            hole = hole + beside / np.linalg.norm(beside, axis=1)[:, None] * 0.5 * v['line_w'] * np.linspace(0, 1, 60)[:, None]
+            over = [shapes.outside(hole[:, [0, 2]], form) < -0.03 for form in (*forms[1:], shapes.rim_of(cuff))]
+            hidden = np.flatnonzero(np.any(over, axis=0)[10:])  # an arm across the body covers the rest of the armhole
+            hole = hole[: hidden[0] + 10] if len(hidden) else hole
+            g.line(shapes.stroke(hole - [0, 1.5, 0], self.pen * 1.5, (1, 0.8), 50))
             if v['detail'] >= 0.3:
                 ahead = [0, min(elbow[1], wrist[1]) - 1.3, 0]
                 self.seam(g, back * [1, 0, 1] + ahead, 'shirt_line')
@@ -900,6 +920,57 @@ class Figure:
         hand.add(mesh, 'dark' if side > 0 and v['patch'] > 0.7 else 'fur', shell=False)
         for line in wedges:
             hand.line(shapes.move(shapes.wedge(line, 1.10 * v['line_w']), frame))
+
+    def armhole(self, side: int, count: int = 25, low: float = 0.90) -> Array:
+        """The edge of the vest a sleeve comes out of, on the body, from the strap down to the armpit.
+
+        Args:
+            side: -1 for the left arm, 1 for the right one.
+            count: How many points.
+            low: How far out the armpit lies, in shares of the shoulder.
+        """
+        wide, tall = self.v['shoulder_w'], self.v['torso_h']
+        points = []
+        for across, share in ((None, 0.905), (0.85, 0.80), (min(0.80, low + 0.02), 0.68), (low, 0.53)):
+            edge = float(self.body_width(share)) + 0.07
+            x = edge if across is None else across * wide
+            points.append(shapes.apply(self.bones.body, (side * x, self.front(x, share), self.bones.hip + share * tall)))
+        return shapes.spline(points, count)
+
+    def build_shoulder(self, side: int, bone: Array, radius: float, low: float = 0.90) -> Mesh:
+        """The sleeve from the armhole to the upper arm, one surface that ends exactly in both.
+
+        Args:
+            side: -1 for the left arm, 1 for the right one.
+            bone: The middle of the upper arm, from the joint to where the round sleeve begins.
+            radius: Half the width of the sleeve there.
+            low: Where the armpit lies, as `armhole` takes it.
+        """
+        way = (bone[-1] - bone[-2]) * [1, 0, 1]
+        way /= np.linalg.norm(way)
+        up = np.array([-way[2], 0, way[0]]) * side
+        turn = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+        a = np.cos(turn)
+        hole = self.armhole(side, 41, low) * [1, 0, 1]
+        start = np.column_stack([np.interp(-a, np.linspace(-1, 1, 41), hole[:, k]) for k in range(3)])
+        stop = bone[-1] * [1, 0, 1] + a[:, None] * up * radius
+        lean = shapes.apply(self.bones.body, (0, 0, 1)) - shapes.apply(self.bones.body, (0, 0, 0))
+        out = np.array([lean[2], 0, -lean[0]]) * side
+        top, low = 0.9 * out - 0.35 * lean + 0.7 * way, 0.4 * out + 0.9 * way
+        top, low = top / np.linalg.norm(top), low / np.linalg.norm(low)
+        leave = (top * (1 + a[:, None]) + low * (1 - a[:, None])) / 2
+        far = np.linalg.norm(stop - start, axis=1)[:, None]
+        rows = []
+        for t in np.linspace(0, 1, 22):
+            flat = ((2 * t**3 - 3 * t**2 + 1) * start + (t**3 - 2 * t**2 + t) * leave * far
+                    + (3 * t**2 - 2 * t**3) * stop + (t**3 - t**2) * way * far)
+            depth = np.array([0, 1, 0]) * (bone[-1][1] * t - 0.8 * radius * np.sin(turn)[:, None])
+            rows.append(flat + depth)
+        mesh = shapes.grid(np.stack(rows))
+        middle = np.repeat(np.stack(rows).mean(axis=1), 48, 0)
+        if np.sum(mesh.normals * (mesh.verts - middle)) < 0:
+            mesh.normals, mesh.faces = -mesh.normals, mesh.faces[:, ::-1]
+        return mesh
 
     @staticmethod
     def sleeve_line(shoulder: Array, elbow: Array, hem: Array, soft: float) -> tuple[Array, Array]:
@@ -934,8 +1005,8 @@ class Figure:
         mesh.tone = self.crescent(spots, outline, reach, ticks, way)
         mesh.rim = 0.035 * self.v['rim'] + shapes.outside(spots, outline)
 
-    def build_fold(self, g: Group, shoulder: Array, elbow: Array, end: Array, thick: float) -> None:
-        """The crease on the inside of a bent arm."""
+    def build_fold(self, g: Group, shoulder: Array, elbow: Array, end: Array, thick: float, forms: list[Array]) -> None:
+        """The crease on the inside of a bent arm; `forms` are the outlines of the pieces of its sleeve."""
         a, b = (shoulder - elbow) * [1, 0, 1], (end - elbow) * [1, 0, 1]  # as the picture shows them
         if np.linalg.norm(b) < 0.36 * self.v['arm_len']:  # the forearm comes toward the viewer and hides the crease
             return
@@ -945,8 +1016,18 @@ class Figure:
             return
         inward = a + b
         inward /= max(np.linalg.norm(inward), 1e-6)
-        opening = np.sqrt(max((1 - a @ b) / 2, 0.05))
-        start = elbow + inward * min(0.96 * thick / opening, 2.3 * thick)
+        ways = np.linspace(0, 2.6 * thick, 80)  # from the elbow inward to where the sleeve ends in the picture
+        covered = np.any([shapes.outside((elbow + ways[:, None] * inward)[:, [0, 2]], form) < 0 for form in forms], axis=0)
+        start = elbow + inward * ways[len(ways) - 1 if covered.all() else max(int(np.argmin(covered)) - 1, 0)]
+        reach = float(np.linalg.norm((end - elbow) * [1, 0, 1])) - 0.46 * thick
+        if (start - elbow) @ b > 0.80 * reach:  # a folded arm: the crease is the upper edge of the forearm
+            aside = inward - b * (inward @ b)
+            aside /= max(float(np.linalg.norm(aside)), 1e-6)
+            path = [elbow + b * reach * t + aside * thick * w for t, w in ((1 + 0.74 * thick / reach, 0.90), (1.0, 0.86), (0.72, 0.86), (0.42, 0.72))]
+            g.line(shapes.stroke(np.array(path) - [0, 1.6, 0], self.pen * 1.3, (1, 0.3), 24))
+            if self.v['detail'] >= 0.3:
+                self.seam(g, np.array(path[2:]) - aside * 0.26 * thick - [0, 1.5, 0], 'shirt_line')
+            return
         across = np.array([-inward[2], 0, inward[0]])
         path = [start, start - inward * 0.32 * thick + across * 0.05, start - inward * 0.62 * thick + across * 0.14]
         g.line(shapes.stroke(np.array(path) - [0, 1.6, 0], self.pen * 1.2, (1, 0.3), 20))

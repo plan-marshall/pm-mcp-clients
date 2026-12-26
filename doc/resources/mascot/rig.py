@@ -131,8 +131,8 @@ class Skeleton:
 
     def shoulder(self, side: int, wrist: Array | None = None) -> Array:
         """The joint of an arm; `side` is -1 on the left and 1 on the right. A raised arm lifts it a little."""
-        x = side * (self.v['shoulder_w'] + 0.12 * self.v['arm_w'])
-        z = self.neck - 0.10 * self.v['torso_h'] - 0.55 * self.v['arm_w'] + self.pose.shoulders
+        x = side * (self.v['shoulder_w'] + 0.24 * self.v['arm_w'])
+        z = self.neck - 0.10 * self.v['torso_h'] - 0.75 * self.v['arm_w'] + self.pose.shoulders
         joint = shapes.apply(self.body, (x, 0, z))
         if wrist is not None:
             raised = float(np.clip((wrist[2] - joint[2]) / self.v['arm_len'], 0, 0.6))

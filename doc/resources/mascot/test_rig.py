@@ -8,6 +8,7 @@ from pathlib import Path
 try:
     import numpy as np
 
+    from figure import Figure
     from rig import PLAIN_POSE, Arm, Skeleton, poses
 except ModuleNotFoundError as missing:
     raise unittest.SkipTest(f'run with the Python of Blender: {missing}') from missing
@@ -46,6 +47,24 @@ class Arms(unittest.TestCase):
         upper, fore, skeleton = self.bones(pose, -1)
         self.assertAlmostEqual(upper, fore, places=6)
         self.assertGreater(skeleton.missing[-1], 0)
+
+
+class Shoulders(unittest.TestCase):
+    """A sleeve grows out of the armhole of the vest and has no loose end, in every pose."""
+
+    def test_joins_the_armhole_and_the_upper_arm(self) -> None:
+        for name, pose in poses().items():
+            for side, arm in ((-1, pose.left), (1, pose.right)):
+                if not arm.grip:
+                    with self.subTest(pose=name, side=side):
+                        figure = Figure(MARSHAL, pose)
+                        shoulder, elbow, _ = figure.bones.arm(side)
+                        bone = np.linspace(shoulder, shoulder + 0.6 * (elbow - shoulder), 6)
+                        rings = figure.build_shoulder(side, bone, 0.8).verts.reshape(-1, 48, 3)[:, :, [0, 2]]
+                        hole = figure.armhole(side)[:, [0, 2]]
+                        np.testing.assert_allclose(rings[0, 0], hole[0], atol=1e-6)
+                        np.testing.assert_allclose(rings[0, 24], hole[-1], atol=1e-6)
+                        np.testing.assert_allclose(rings[-1].mean(axis=0), bone[-1][[0, 2]], atol=1e-6)
 
 
 if __name__ == '__main__':
