@@ -165,8 +165,9 @@ final class SpeechDialogue {
             var check = checkOf(frame);
             var outcome = check != null
                                 ? SpeechCheckOutcome.fromWire(JsonTree.string(check, SpeechCheckOutcome.KEY_OUTCOME)) : null;
-            if (outcome != null && outcome.reasonKey() != null) {
-                return failed(MessageCatalogue.format(locale, outcome.reasonKey(), Map.of()));
+            var reasonKey = outcome != null ? outcome.reasonKey() : null;
+            if (reasonKey != null) {
+                return failed(MessageCatalogue.format(locale, reasonKey, Map.of()));
             }
         }
         for (var state : inUse(choiceRole(frame))) {

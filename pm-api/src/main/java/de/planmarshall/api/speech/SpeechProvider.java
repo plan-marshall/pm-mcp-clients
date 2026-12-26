@@ -86,6 +86,23 @@ public record SpeechProvider(String providerId, String baseUrl, String modelId, 
                 case CREDENTIAL_KEY -> SpeechProvider.CREDENTIAL_KEY.matcher(value).matches();
             };
         }
+
+        /**
+         * The address of a provider: {@code https}, a host and nothing after it, since the engine adds the
+         * path of the call itself.
+         */
+        private static boolean isAddress(String value) {
+            URI uri;
+            try {
+                uri = new URI(value);
+            } catch (URISyntaxException _) {
+                return false;
+            }
+            var path = uri.getRawPath();
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                    && uri.getRawUserInfo() == null && uri.getRawQuery() == null && uri.getRawFragment() == null
+                    && (path == null || path.isEmpty() || "/".equals(path));
+        }
     }
 
     public SpeechProvider {
@@ -130,22 +147,5 @@ public record SpeechProvider(String providerId, String baseUrl, String modelId, 
     public Map<String, Object> toMap() {
         return Map.of(Field.PROVIDER_ID.wireValue(), providerId, Field.BASE_URL.wireValue(), baseUrl,
                 Field.MODEL_ID.wireValue(), modelId, Field.CREDENTIAL_KEY.wireValue(), credentialKey);
-    }
-
-    /**
-     * The address of a provider: {@code https}, a host and nothing after it, since the engine adds the
-     * path of the call itself.
-     */
-    private static boolean isAddress(String value) {
-        URI uri;
-        try {
-            uri = new URI(value);
-        } catch (URISyntaxException _) {
-            return false;
-        }
-        var path = uri.getRawPath();
-        return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
-                && uri.getRawUserInfo() == null && uri.getRawQuery() == null && uri.getRawFragment() == null
-                && (path == null || path.isEmpty() || "/".equals(path));
     }
 }

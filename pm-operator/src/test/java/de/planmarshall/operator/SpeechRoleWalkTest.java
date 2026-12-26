@@ -233,8 +233,23 @@ class SpeechRoleWalkTest {
     @DisplayName("asks a value again that a provider cannot have, with what it must be, in German")
     void asksAnImpossibleProviderValueAgain() throws Exception {
         var outcome = StartTestSupport.runIn("de_DE.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "d\n\n3\nOpen AI\nopenai\nhttp://api.openai.example\nhttps://api.openai.example/v1\n"
-                                                + "https://api.openai.example\n\nwhisper-1\no\nopenai\nm\nz\nv\n",
+                            """
+                            d
+
+                            3
+                            Open AI
+                            openai
+                            http://api.openai.example
+                            https://api.openai.example/v1
+                            https://api.openai.example
+
+                            whisper-1
+                            o
+                            openai
+                            m
+                            z
+                            v
+                            """,
                             "config", "roles");
 
         assertAll(

@@ -68,9 +68,9 @@ class StartDialogueTest {
     private static final String SEEDED_PROPOSAL = "T-0103";
     /** The text of the role's second reply in the mock's scripted conversation, the first one sent here. */
     private static final String REPLY = "Here is what I would change.";
-    /** The changed text of the proposal that reply makes about the entry's description. */
     /** The end of the row that names the keys of a proposal read back, after which its answer is typed. */
     private static final String READ_BACK_KEYS = "r) reject   ?";
+    /** The changed text of the proposal that reply makes about the entry's description. */
     private static final String NEW_PROPOSAL = "Fix the relay's reconnect: keep the cursor across a restart.";
 
     @Test

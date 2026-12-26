@@ -68,6 +68,7 @@ final class StartRenderer {
     private static final String KEY_CAUSE = "cause";
     static final String KEY_REMOVE_ONE = "operator.start.key.remove_one";
     private static final String KEY_ORIGIN = "origin";
+    private static final String KEY_TITLE = "title";
     private static final String KEY_VALUE = "value";
     private static final String KEY_INDEX = "index";
     private static final String KEY_REASON = "reason";
@@ -193,9 +194,9 @@ final class StartRenderer {
             prompt.raw("  " + text("start.ready.recipe_parameters", Map.of("params", params.toString())));
         }
         if (typedTitle != null) {
-            prompt.raw("  " + text("start.ready.title_typed", Map.of("title", sanitize(typedTitle))));
+            prompt.raw("  " + text("start.ready.title_typed", Map.of(KEY_TITLE, sanitize(typedTitle))));
         } else if (ready.title() != null) {
-            prompt.raw("  " + text("start.ready.title_row", Map.of("title", sanitize(ready.title()),
+            prompt.raw("  " + text("start.ready.title_row", Map.of(KEY_TITLE, sanitize(ready.title()),
                                 KEY_ORIGIN, text("start.ready.title_origin", Map.of()))));
         }
         prompt.raw("  " + (typedId != null ? text("start.ready.id_typed", Map.of("id", sanitize(typedId)))
@@ -386,7 +387,7 @@ final class StartRenderer {
         var label = kindLabel(source.kind());
         var line = source.title() != null
                             ? text("start.source.line_title", Map.of("glyph", glyph,
-                            "kind", label, "title", sanitize(source.title())))
+                            "kind", label, KEY_TITLE, sanitize(source.title())))
                             : text("start.source.line", Map.of("glyph", glyph,
                             "kind", label, "reference", sanitize(source.reference())));
         var stateText = stateLabel(source.state());

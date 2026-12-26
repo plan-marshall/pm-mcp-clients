@@ -104,9 +104,9 @@ class TypedAhead {
         var end = attributes.getControlChar(Attributes.ControlChar.VEOF);
         var typed = false;
         var afterReturn = false;
-        var key = input.peek(WAIT_MILLIS);
-        while (key >= 0 && key != interrupt && key != end) {
-            input.read();
+        var waiting = input.peek(WAIT_MILLIS);
+        while (waiting >= 0 && waiting != interrupt && waiting != end) {
+            var key = input.read();
             typed = true;
             if (key == '\r' || key == '\n' && !afterReturn) {
                 lines.add(line.toString());
@@ -119,25 +119,21 @@ class TypedAhead {
                 line.append((char) key);
             }
             afterReturn = key == '\r';
-            key = input.peek(WAIT_MILLIS);
+            waiting = input.peek(WAIT_MILLIS);
         }
         return typed;
     }
 
     /** Drops the rest of a key that sends a sequence, such as an arrow key: it is no text. */
     private static void skipSequence(NonBlockingReader input) throws IOException {
-        var next = input.peek(WAIT_MILLIS);
-        if (next != '[' && next != 'O') {
+        var introducer = input.peek(WAIT_MILLIS);
+        if (introducer != '[' && introducer != 'O') {
             return;
         }
-        input.read();
-        next = input.peek(WAIT_MILLIS);
-        while (next >= ' ' && next < '@') {
-            input.read();
-            next = input.peek(WAIT_MILLIS);
-        }
-        if (next >= '@') {
-            input.read();
+        // The parameters lie below '@'; the first character from there on ends the sequence.
+        var open = input.read() == introducer;
+        while (open && input.peek(WAIT_MILLIS) >= ' ') {
+            open = input.read() < '@';
         }
     }
 }
