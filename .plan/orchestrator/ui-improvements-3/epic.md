@@ -38,10 +38,11 @@ The operator, 2026-12-26: "For each, web and CLI create a maximum of 5-10 plans:
 
 | Source | State on 2026-12-26 | Where |
 |---|---|---|
-| PLAN-41, web review | report written, 389 findings (1 blocker, 34 major), 13 proposed clusters, 7 questions; pull request not yet open | `ui-improvements-2/reviews/02-second-ui-review/` |
+| PLAN-41, web review | landed 2026-12-26 (#988): 389 findings (1 blocker, 34 major), 13 proposed clusters; what to correct while planning, and which of its 7 questions are still open, is in `ui-improvements-2/landings/PLAN-41.md` | `ui-improvements-2/reviews/02-second-ui-review/` |
 | PLAN-42, terminal review | running | `ui-improvements-2/reviews/02-second-cli-review/` |
 | PLAN-43, design review | running; the operator agreed to all ten recommendations and to the 7 proposed plans (A to G) on 2026-12-26; the design documents follow | `.plan/temp/03_design_review/`, then `doc/design/` |
-| Four defects the operator saw, 2026-12-25 | recorded | `ui-improvements-2/epic.md`, Open Defects |
+| Four defects the operator saw, 2026-12-25 | WR2-181, WR2-018, WR2-179, and WR2-039 in part: the overlapping titles need the general repair, 20 rules in 15 files | `ui-improvements-2/epic.md`, Open Defects |
+| PLAN-27, what it left in the terminal | landed 2026-12-26; list below | _From the landing of PLAN-27_ |
 | Answered wire questions, 2026-12-26 | free to be planned; list below | _Wire forms that are answered_ |
 | Document review, 2026-12-25 | drained 2026-12-26; list below | _From the document review_ |
 
@@ -67,6 +68,17 @@ From `doc-review-2026-12-25-001` to `-003`, read again at `cf39cd35b`.
 2. **Texts.** Missing in the packs: `control.hold.awaits*`, `control.hold.before`, `control.hold.overdue.changed`, `control.hold.rebaseline.*`, `control.hold.give_up_landing.explain`, `kit.*`, `overview.needs.bundle_drift`, `common.consent.kind.scan_toolchains`, `start.decomposition.claims`, `web.voice.recording_limit`. The message also names `control.hold.act.*`: thirteen of these keys exist, so compare them one by one. Different from the design: `project.adding.abandon`, `system.cleanup.residue.step`, `overview.epic.waits.held`, "Cancel the epic" for "End the epic"; two more come with item 1. `overview.epic.waits.unreadable` goes. A key is added with the screen that shows it, not alone.
 3. **An epic's review shows the planning role at work on its proposals** (`work-actions.adoc#review`): waits for the engine's kind `review-proposals`.
 4. **Five designs are missing** that the use cases ask for. Each is accepted by the operator before it is built; the order is the operator's, and `/ui-design add` (PLAN-UI3-1) is made for it: (a) the harness bundles in the first run of a machine, with their change plan (UC-ONB-4); (b) the escalation of a role and how well each role qualifies (UC-ONB-6); (c) a project's module without an ecosystem, a harness profile for one project, and five lines the terminal's project onboarding lacks (UC-PRJ-1); (d) the decisions of a plan in the plan's view (UC-PLN-1); (e) what each credential store protects against (UC-ONB-7; the sample says the same empty sentence for both). (a) and (b) are the largest. PLAN-43 touches the plan's view: check (d) against its result first.
+
+### From the landing of PLAN-27
+
+For the plans of the terminal client; evidence in `ui-improvements-2/landings/PLAN-27.md`.
+
+1. **Major: the overview can start a runtime the operator stopped.** The repeated reading after a lost connection reads an epic with start on demand (`WorkActionsClient.epic`, `runtime(true)`); it has to read without starting, with a test that fails today. This goes into the first plan that changes the terminal's overview.
+2. The same recovery: a malformed time ends it for good; a read that never answers is not repeated.
+3. `SecretReader` clears its buffer on two kinds of failure only.
+4. False or incomplete sentences: the exit codes of `q` (`01-commands.adoc:297`), the credential verbs (`02-operator-channel.adoc:16`), `web` alone (`01-cli-and-installer.adoc:61`), the Javadoc of `killedDuringStart`, the evidence of PM-DIST-1.
+5. `web qr` still counts as an operator act (`OperatorActs.java:86`).
+6. The new capture sets hold 80x24 nearly alone; 120x40 and 200x50 are asked for.
 
 ## Queue annotations
 
