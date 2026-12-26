@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-44",
-  "slug": "audit-and-design-skills",
+  "id": "PLAN-UI3-1",
+  "slug": "ui-audit-and-ui-design-skills",
   "workstream": "WS-01",
   "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 1
+  "seq": 2
 }
