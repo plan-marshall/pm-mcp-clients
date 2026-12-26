@@ -218,9 +218,8 @@ def epic_answers(plans, at):
     figure = {"total": tokens["total"], "input": tokens["input"], "output": tokens["output"], "measured": True,
               "floor": tokens["tasks_measured"] < tokens["tasks_total"], "measured_tasks": tokens["tasks_measured"],
               "not_measured_tasks": tokens["tasks_total"] - tokens["tasks_measured"]}
-    state = "waiting_for_you" if any(operator_waits(p) for p in running) else "running"
     process_answer = {
-        "epic_id": EPIC, "project": PROJECT, "title": EPIC_TITLE, "state": state,
+        "epic_id": EPIC, "project": PROJECT, "title": EPIC_TITLE, "state": "running",
         "running_plans": [{k: row(p)[k] for k in ("plan_id", "title", "current_phase", "phase_state", "tasks_done",
                                                   "tasks_total")} | {"running": True} for p in running],
         "staged_plans": [{"plan_id": "offline-docs", "title": TITLES["offline-docs"], "current_phase": "init",

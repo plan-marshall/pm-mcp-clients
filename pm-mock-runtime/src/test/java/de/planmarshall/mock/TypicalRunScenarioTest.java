@@ -56,6 +56,7 @@ class TypicalRunScenarioTest {
 
     private static final String PLAN = "offline-queue";
     private static final String PLAN_PATH = "/api/v1/plans/" + PLAN;
+    private static final String EPIC_PATH = "/api/v1/epics/offline-bookings";
     private static final List<String> STATES = List.of("execute.early", "execute.build-running",
             "decision.while-build-runs", "finalize.concurrent-wait", "plan.paused", "loop-back.third", "machine.slept",
             "plan.held", "merge.mutex", "ended.merged", "ended.handed-back", "time.unmeasured");
@@ -68,6 +69,8 @@ class TypicalRunScenarioTest {
             "no_code_delta", "no_production_delta");
 
     private static final Map<String, Answers> SERVED = new LinkedHashMap<>();
+    /** The state the epic's process and the epic itself answer, in this order. */
+    private static final Map<String, List<String>> EPIC_STATES = new LinkedHashMap<>();
 
     /** What the mock answers about the large plan in one state. */
     private record Answers(Map<String, Object> plan, Map<String, Object> process, Map<String, Object> timeline,
@@ -81,6 +84,7 @@ class TypicalRunScenarioTest {
     @BeforeAll
     static void readEveryState() throws Exception {
         SERVED.clear();
+        EPIC_STATES.clear();
         try (var runtime = MockRuntime.start("typical-run")) {
             for (var state : STATES) {
                 runtime.goToState(state);
@@ -88,6 +92,8 @@ class TypicalRunScenarioTest {
                         get(runtime, PLAN_PATH + "/timeline"), get(runtime, "/api/v1/machine/needs-operator"),
                         get(runtime, "/api/v1/projects/ferry-booking"),
                         ENDED.contains(state) ? get(runtime, PLAN_PATH + "/completion") : null));
+                EPIC_STATES.put(state, List.of(text(get(runtime, EPIC_PATH + "/process"), "state"),
+                        text(get(runtime, EPIC_PATH), "state")));
             }
         }
     }
@@ -137,6 +143,13 @@ class TypicalRunScenarioTest {
     @DisplayName("The figures of the plan, its process, its row, its bounds and what waits for the operator agree")
     void figuresAgree(String state) {
         assertEquals(List.of(), figuresThatDisagree(served(state)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("states")
+    @DisplayName("The epic answers one state in both places: it runs while a plan of it waits for the operator")
+    void epicHasOneState(String state) {
+        assertEquals(List.of("running", "running"), EPIC_STATES.get(state));
     }
 
     @ParameterizedTest(name = "{0}")
