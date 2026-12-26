@@ -8,6 +8,8 @@
 
 link:../README.adoc[Design] » link:README.adoc[Web App] » link:components.adoc[Components] » Identity Marks
 
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-1[UC-PRJ-1], link:../../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc#UC-STA-2[UC-STA-2], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4]_
+
 _Relies on: link:components.adoc#rules[Components, Rules Every Component Keeps], link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour], link:theme-readability.adoc[Theme Readability] (the contrast every colour pair owes), link:workflow-visual-language.adoc[Workflow Visual Language] (the icon contract), link:../terminal-client/15-overview.adoc[Terminal Client, The Overview], link:../terminal-client/17-projects.adoc[Terminal Client, Projects]_
 
 Status: `FINAL`. This part of link:components.adoc[Components] is the contract of the two identity marks: the project's mark and the epic's stacked mark. It states the marks, the letters, the glyph set, the ten identity colours with the six epic tones, the sizes and the forced-colour and print drawing, where the marks stand (<<place>>) and the components the operator chooses a mark with (<<choosing>>). The rules of the choice — the proposal, the uniqueness of the letters, the restore rule and the machine-local storage — are stated once, in link:../shared/project-onboarding.adoc#identity-mark[Project Onboarding, The Identity Mark] and, for what differs for an epic, in link:../shared/starting-work.adoc#identity-mark[Starting Work, The Identity Mark].

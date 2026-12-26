@@ -587,7 +587,7 @@ class ReportsCommandTest {
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/plans/p-relay")),
                             () -> assertEquals(List.of("epic", "e-1"),
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/epics/e-1")),
-                            () -> assertEquals(List.of("projects", "--filter", "pm-mcp-clients"),
+                            () -> assertEquals(List.of("project", "pm-mcp-clients"),
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/projects/pm-mcp-clients")),
                             () -> assertEquals(List.of("/api/v1/system/cleanup"),
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/system/cleanup")),

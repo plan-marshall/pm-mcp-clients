@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.speech.LocalSpeechModel;
@@ -212,12 +213,17 @@ final class SpeechDialogue {
     /**
      * @param frame a state
      * @return what an answer to the state sends beside its link: the kind of the consent a frame of
-     *         the walk asks, so that the answer is one to the consent the operator saw
+     *         the walk asks and the revision it carries, so that the answer is one to the consent the
+     *         operator saw, with the address it named
      */
     static Map<String, Object> consentBody(StateDialogue.Frame frame) {
-        return inWalk(frame.stateId()) && frame.facts().get(FACT_KIND) instanceof String kind
+        if (!inWalk(frame.stateId()) || !(frame.facts().get(FACT_KIND) instanceof String kind)) {
+            return Map.of();
+        }
+        var revision = frame.facts().get(OperatorStateResource.FIELD_REVISION);
+        return revision == null
                             ? Map.of(FACT_KIND, kind)
-                            : Map.of();
+                            : Map.of(FACT_KIND, kind, OperatorStateResource.FIELD_REVISION, revision);
     }
 
     /**

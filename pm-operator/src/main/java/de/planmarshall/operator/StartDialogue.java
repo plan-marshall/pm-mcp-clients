@@ -214,11 +214,20 @@ final class StartDialogue {
         state = answers.entryId != null ? api.fetch(answers.entryId) : openEntry();
         if (kind == EntryKind.PLAN) {
             recipeMode = answers.recipeCommand || (answers.recipeKey != null && !answers.recipeKey.isBlank());
-            if (!recipeMode && state.state() == StartState.RECIPE) {
+            if (!recipeMode && stateOf(state) == StartState.RECIPE) {
                 state = act("sources", Map.of());
             }
         }
         return loop();
+    }
+
+    /**
+     * @param answer the state the runtime answered
+     * @return the state it names, or {@code null} for one this client does not know, which is told as an
+     *         answer not understood
+     */
+    private static @Nullable StartState stateOf(StartStateResource answer) {
+        return StartState.fromWireOrNull(answer.operator().stateId());
     }
 
     private StartStateResource openEntry() throws IOException {
@@ -230,7 +239,11 @@ final class StartDialogue {
     private int loop() throws IOException {
         while (true) {
             var current = Objects.requireNonNull(state, KEY_STATE);
-            switch (current.state()) {
+            var reached = stateOf(current);
+            if (reached == null) {
+                return notUnderstood();
+            }
+            switch (reached) {
                 case CHOOSE, SOURCES, EPIC_SOURCES -> sources();
                 case READY, EPIC_READY -> {
                     var exit = ready();
@@ -259,7 +272,7 @@ final class StartDialogue {
                     renderer.refused(Objects.requireNonNull(current.refusal(), "refusal"));
                     return EXIT_FAILURE;
                 }
-                default -> throw new IllegalStateException("unknown start state: " + current.state());
+                default -> throw new IllegalStateException("unknown start state: " + reached);
             }
         }
     }
@@ -897,7 +910,7 @@ final class StartDialogue {
     private int committed(StartStateResource answer) throws IOException {
         var created = answer.entry();
         var name = created != null ? created.planId() : null;
-        if (answer.state() != StartState.committedOf(kind) || name == null || name.isBlank()) {
+        if (stateOf(answer) != StartState.committedOf(kind) || name == null || name.isBlank()) {
             return notUnderstood();
         }
         prompt.line(Style.Role.DONE, "start.started.console_title",
@@ -1186,7 +1199,7 @@ final class StartDialogue {
             state = api.fetch(entryId);
             return;
         }
-        if (state.state() != StartState.EPIC_COMMITTED) {
+        if (stateOf(state) != StartState.EPIC_COMMITTED) {
             // The runtime adopted nothing; the state it answered says why, and the loop shows it.
             answers.adopt = null;
             return;

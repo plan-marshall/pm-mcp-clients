@@ -16,11 +16,13 @@ What starting a plan or an epic shows is link:../shared/starting-work.adoc[Start
 == Commands
 
 ----
-  plan add [--project <project_id>|.] [<source>]... [--title <title>] [--id <plan_id>]
-  epic add [--project <project_id>|.] [<source>]... [--title <title>] [--id <epic_id>]
+  plan add [--project <project_id>|.] [<source>]... [--title <title>] [--id <plan_id>] [--entry <entry_id>]
+  epic add [--project <project_id>|.] [<source>]... [--title <title>] [--id <epic_id>] [--entry <entry_id>]
   epic add [--project <project_id>|.] --adopt <epic_id>
   recipe run [<recipe_key>] [--project <project_id>|.] [--param <name>=<value>]... [<source>]...
-             [--title <title>]
+             [--title <title>] [--entry <entry_id>]
+
+  --entry <entry_id>                            continue a start that is still open
 
   <source>:  --description <text>|-             a description; - reads it from standard input
              --document <path>                  a file or a directory; repeatable
@@ -113,7 +115,7 @@ pm ›
 * `h) chat` is offered once a source is stored and every source from outside the machine is screened, for a plan and an epic, never for a recipe (<<chat>>).
 * `l` lists the unclaimed lessons, numbered (<<lesson>>); `c` shows the local changes as files with their counts of lines before they are added (<<local-changes>>).
 * `b) back` is named and taken exactly where the entry's links carry `back`: in the sources of a plan with no source stored, never in an epic's and never in those of a follow-up, which starts with its description.
-* *Chat that is not offered* answers `h` with `Chat is not available yet: <reason>`. The reason is the start's own guard (`start.chat.waits`) or one of the specification's closed codes, each said in a sentence of the interface language (`start.chat.disabled.role_undefined`, `.role_unqualified`, `.no_planning_role`); a code the client does not know gets a neutral sentence (`start.chat.disabled.unknown`), and the raw code is never printed.
+* *Chat that is not offered* answers `h` with `Chat is not available yet: <reason>`. The reason is the start's own guard (`start.chat.waits`) or one of the specification's closed codes, each said in a sentence of the interface language (`start.chat.disabled.role_undefined`, `.role_unqualified`, `.no_planning_role`, `.tool_set_advisory`); a code the client does not know gets a neutral sentence (`start.chat.disabled.unknown`), and the raw code is never printed.
 * _Follow it_ (`f`) opens the plan's view (xref:16-plan-view.adoc[The Plan View]); _back to the project_ (`b`) opens the project's actions in the explorer. The plan has started, so `Enter`, `q`, `Ctrl+C` and the end of the input leave without another word, and with `--no-input` nothing is asked.
 * What the plan needs and has no value for (its posture, its base branch) is not asked here: where no level sets it, the plan's first phase asks it in one operator wait, `init.options`, before the base is stamped (link:../../../../pm-mcp-core/doc/specification/state-catalogue/02-plan-phases-1-3.adoc[State Catalogue, Phase 1]); the answer is the plan's own value.
 
@@ -349,11 +351,14 @@ pm › epic add
   Title  [Relay hardening] ← from the documents
   Id     [relay-hardening] ← from the title
   Starts its plans: by itself (from the project); switch it in the epic's actions
-Start the epic? [Enter]   e) edit   ?   › ⏎
+Start the epic? [Enter]   e) edit   k) kit   ?   › ⏎
 relay-hardening has started
 ----
 
 The decomposition follows at once, in the same dialogue (<<decomposition>>); after it, _Follow it_ opens the epic's view (link:../shared/epic-view.adoc[Epic View]; xref:19-actions.adoc#epic-view[An Epic's View]).
+
+* `k) kit` is optional: it narrows the project's kit for the epic and returns to ② (link:../shared/kit.adoc#epic-kit[The Kit, The Epic's Selection]).
+* While the checkout holds ledger changes that are not landed, the epic is not created: ② names the paths and the ways out (link:../shared/starting-work.adoc#ledger-stranded[Starting Work, Steps]).
 
 [#adopt]
 === Adopting an Epic from Elsewhere (`start-epic.adopt`, `start-epic.adopt-failed`)
@@ -412,7 +417,7 @@ pm ›
 
 * `h) chat` opens the chat with the epic's planning role about the whole draft (xref:19-actions.adoc#chat[A Chat]); an accepted change goes into the draft, and the checks run on it again.
 * *Edit* and *add a plan* ask for the operator's words (`decomposition.instruct`); the planning role rewrites (`decomposition.rewrite`), and the read-back (`decomposition.read-back`) shows old against new: `Enter` accepts and the checks run (`decomposition.check`), `i` asks for the words again, `x` discards the change and returns to the list (`decomposition.review`). What was typed before a cut is shown is dropped, so that no `Enter` agrees to a cut the operator has not seen.
-* *How many plans run at once* is never asked: the epic takes the project's `epic.parallelization_scope` (machine default 1); `epic next <epic_id>` offers to raise it by one when the scope is full (xref:19-actions.adoc#epic[An Epic]). Whether it starts them by itself is not asked either: the ready step prints the value in force with its origin (`start.ready.epic_auto`, `Starts its plans: by itself (from the project)`), and `epic auto <epic_id> on|off` switches it later (xref:19-actions.adoc#epic-auto[Automatic On or Off]).
+* *How many plans run at once* is never asked: the epic takes the project's `epic.parallelization_scope` (machine default 1); `epic auto <epic_id> --at-once <n>` changes it for the epic, and `epic next <epic_id>` offers to start one plan more over a full scope (xref:19-actions.adoc#epic[An Epic]). Whether it starts them by itself is not asked either: the ready step prints the value in force with its origin (`start.ready.epic_auto`, `Starts its plans: by itself (from the project)`), and `epic auto <epic_id> on|off` switches it later (xref:19-actions.adoc#epic-auto[Automatic On or Off]).
 * *After agreeing* the first decomposition, the mode decides (link:../shared/starting-work.adoc#decomposition[Starting Work, The Decomposition]): an automatic epic starts its plans that can start, up to the scope, and the line below the commit names them (`start.decomposition.then`, as in the transcript); a manual epic starts none, reports them (`epic.launchable`), and the line names what can start now (`can start now: relay-reconnect-backoff, relay-cursor-order; it starts none by itself`); `epic next <epic_id>` starts the next (xref:19-actions.adoc#epic[An Epic]).
 * *Leaving* (`q`, `Ctrl+C`) keeps the draft and the decisions made on it: `Left [3/3] Decomposition of relay-hardening. The draft is kept. epic decompose relay-hardening continues it.` The epic starts no plan before its first decomposition is agreed, and its row in Running Work shows `waiting for you` until then.
 
@@ -503,4 +508,4 @@ pm ›
 [#starting-texts]
 == Texts of the Terminal
 
-The texts this part adds are in xref:21-texts-starting.adoc#starting-texts[Texts: Projects, Starting Work, Actions].
+The texts this part adds are in xref:21-texts-starting.adoc#starting-texts[Texts: Starting Work].

@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import de.planmarshall.mock.StandardScenarios;
@@ -212,19 +213,22 @@ class SpeechRoleWalkTest {
     @Test
     @DisplayName("asks a provider's id, address, model and credential key, and says a missing token after the walk")
     void asksTheProviderAndSaysAMissingToken() throws Exception {
+        var id = lowerLetters();
+        var address = "https://" + lowerLetters() + ".example";
+        var model = lowerLetters();
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n3\ngroq\nhttps://api.groq.example\nwhisper-large-v3\ngroq\nr\nb\nq\n", "config", "roles");
+                            "v\n\n3\n%1$s\n%2$s\n%3$s\n%1$s\nr\nb\nq\n".formatted(id, address, model), "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
                                                 "  The token is not asked here: it is stored with the credentials.",
-                                                "Provider: › groq",
-                                                "Base URL: › https://api.groq.example",
-                                                "Model: › whisper-large-v3",
-                                                "Credential key: › groq",
+                                                "Provider: › " + id,
+                                                "Base URL: › " + address,
+                                                "Model: › " + model,
+                                                "Credential key: › " + id,
                                                 "  1/1 send dictation to a speech provider",
-                                                "  Sends: To groq (https://api.groq.example).",
+                                                "  Sends: To " + id + " (" + address + ").",
                                                 "  ✗  provider: token missing",
                                                 "✓ Dictation: provider"));
     }
@@ -232,24 +236,27 @@ class SpeechRoleWalkTest {
     @Test
     @DisplayName("asks a value again that a provider cannot have, with what it must be, in German")
     void asksAnImpossibleProviderValueAgain() throws Exception {
+        var id = lowerLetters();
+        var address = "https://" + lowerLetters() + ".example";
+        var model = lowerLetters();
         var outcome = StartTestSupport.runIn("de_DE.UTF-8", StandardScenarios.FULLY_ONBOARDED,
                             """
                                                 d
                                                 
                                                 3
                                                 Open AI
-                                                openai
-                                                http://api.openai.example
-                                                https://api.openai.example/v1
-                                                https://api.openai.example
+                                                %1$s
+                                                http://api.example
+                                                %2$s/v1
+                                                %2$s
                                                 
-                                                whisper-1
+                                                %3$s
                                                 o
-                                                openai
+                                                %1$s
                                                 m
                                                 z
                                                 v
-                                                """,
+                                                """.formatted(id, address, model),
                             "config", "roles");
 
         assertAll(
@@ -258,19 +265,19 @@ class SpeechRoleWalkTest {
                                                 "  Nach dem Token wird hier nicht gefragt: Es liegt bei den Zugangsdaten.",
                                                 "Provider: › Open AI",
                                                 "  Bis zu 32 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang ein Buchstabe.",
-                                                "Provider: › openai",
-                                                "Basis-URL: › http://api.openai.example",
+                                                "Provider: › " + id,
+                                                "Basis-URL: › http://api.example",
                                                 "  Eine Adresse mit https:// und ohne Pfad, etwa https://api.example.com.",
-                                                "Basis-URL: › https://api.openai.example/v1",
+                                                "Basis-URL: › " + address + "/v1",
                                                 "  Eine Adresse mit https:// und ohne Pfad, etwa https://api.example.com.",
-                                                "Basis-URL: › https://api.openai.example",
+                                                "Basis-URL: › " + address,
                                                 "Modell: ›",
                                                 "  Fülle dieses Feld aus.",
-                                                "Modell: › whisper-1",
+                                                "Modell: › " + model,
                                                 "Credential-Schlüssel: › o",
                                                 "  3 bis 64 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang und Ende kein Bindestrich.",
-                                                "Credential-Schlüssel: › openai",
-                                                "  Sendet: An openai (https://api.openai.example).",
+                                                "Credential-Schlüssel: › " + id,
+                                                "  Sendet: An " + id + " (" + address + ").",
                                                 "✓ Diktieren: Provider"));
     }
 
@@ -341,5 +348,9 @@ class SpeechRoleWalkTest {
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertTrue(lines(outcome.rendered()).stream().noneMatch(line -> line.contains("Dictation: ")),
                                                 outcome.rendered()));
+    }
+
+    private static String lowerLetters() {
+        return Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
     }
 }

@@ -224,7 +224,8 @@ public final class PmOperator implements Callable<Integer> {
     /**
      * The verb of an act checks the operator itself, but the selector in front of it already asks the
      * runtime, and may start it, or refuses the line for want of a terminal: a caller whose act is
-     * refused reaches neither (PM-SEC-3).
+     * refused reaches neither (PM-SEC-3). A line that names two levels is refused here as well: no
+     * project and no plan is asked for that the verb would refuse.
      *
      * @return the exit code of the refusal, which is printed, or {@code null} when the selector may run
      */
@@ -234,11 +235,11 @@ public final class PmOperator implements Callable<Integer> {
         }
         var parsed = readLine(context, List.of(args));
         if (!OperatorActs.isAct(parsed)) {
-            return null;
+            return ConfigCommand.refuseTwoLevels(context, err, parsed, args);
         }
         try {
             context.gate().verify();
-            return null;
+            return ConfigCommand.refuseTwoLevels(context, err, parsed, args);
         } catch (OperatorSecurityException refusal) {
             return renderOperatorChecks(refusal, parsed.asCommandLineList().getLast().getCommandName(), context, err,
                                 machineReadable(args));

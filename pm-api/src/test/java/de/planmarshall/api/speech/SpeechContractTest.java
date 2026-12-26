@@ -151,7 +151,9 @@ class SpeechContractTest {
                 "PROVIDER_ID, OpenAI", "PROVIDER_ID, 1ai",
                 "BASE_URL, http://api.example", "BASE_URL, https://api.example/v1", "BASE_URL, https://u@api.example",
                 "BASE_URL, https://api.example?x=1", "BASE_URL, https://api.example#x", "BASE_URL, https://a b",
-                "BASE_URL, api.example",
+                "BASE_URL, api.example", "BASE_URL, https://a..b.example", "BASE_URL, https://-a.example",
+                "BASE_URL, https://a-.example", "BASE_URL, https://api.1example", "BASE_URL, https://1.2.3",
+                "BASE_URL, https://256.1.1.1", "BASE_URL, https://.example",
                 "MODEL_ID, ' '",
                 "CREDENTIAL_KEY, ai", "CREDENTIAL_KEY, -openai", "CREDENTIAL_KEY, Open_AI"})
         @DisplayName("is none where a member has a value the engine does not record")
@@ -161,6 +163,14 @@ class SpeechContractTest {
             assertAll(
                     () -> assertFalse(field.accepts(value)),
                     () -> assertNull(SpeechProvider.fromMap(members)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"https://localhost", "https://127.0.0.1:8080", "https://[::1]", "https://a-b.example/",
+                "https://api.example."})
+        @DisplayName("takes each form of a host the web app takes too")
+        void shouldTakeEachFormOfAHost(String address) {
+            assertTrue(SpeechProvider.Field.BASE_URL.accepts(address));
         }
 
         @Test

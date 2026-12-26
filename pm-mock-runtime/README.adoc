@@ -151,9 +151,10 @@ The mock runtime exposes dedicated control endpoints on both listeners for test 
 ** `worker_replaced`: the next reply's worker is replaced after its first piece; the reply is announced again and restarts from the working line.
 ** `http_error` with `status` (400–599) and `code` (an API error code): the next request of a chat answers with that status and `{"error": <code>}`.
 ** `slow` with an optional `delay_ms` (default 2000): the next request of a chat answers after that delay.
-** `speech_local` in place of `failure`, with a reason a method of the speech role is unavailable for (`model_not_found`, `model_check_failed`, `local_transcription_unavailable`): the recorded local model cannot be used for that reason until a model is checked again.
 +
 A scenario state names the same failures under `chat_failures`, armed when the state is entered; an unknown name fails the scenario's load. A scenario switch or a reset disarms what was not played.
++
+The body `{"speech_local": <reason>}` names no failure of a chat: it makes the recorded local model of the speech role unavailable for the reason it names (`model_not_found`, `model_check_failed`, `local_transcription_unavailable`) until a check finds a model, a scenario switch or a reset. No scenario state names it under `chat_failures`; an unknown reason is refused `invalid_arguments`.
 
 [#chats]
 === Chats

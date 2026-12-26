@@ -65,13 +65,32 @@ export function failedCheckOf(value: unknown): FailedSpeechCheck | undefined {
 }
 
 /**
+ * @param host a host without its port
+ * @returns whether the engine reads it: a name of ASCII labels whose last one begins with a letter,
+ *   an IPv4 address, or an IPv6 address in brackets, which the address as a whole is parsed for
+ */
+function isProviderHost(host: string): boolean {
+  if (host.startsWith('[')) return true;
+  const labels = (host.endsWith('.') ? host.slice(0, -1) : host).split('.');
+  if (labels.some((label) => label === '' || label.startsWith('-') || label.endsWith('-'))) {
+    return false;
+  }
+  if (labels.length === 1 || /^[a-z]/i.test(labels[labels.length - 1])) return true;
+  return (
+    labels.length === 4 &&
+    !host.endsWith('.') &&
+    labels.every((label) => /^\d{1,3}$/.test(label) && Number(label) <= 255)
+  );
+}
+
+/**
  * @param value an address as it was typed
- * @returns whether it is `https` with a host the engine reads (ASCII letters, digits, dots and
- *   hyphens, or an IPv6 address) and nothing after it: the engine adds the path itself
+ * @returns whether it is `https` with a host the engine reads and nothing after it: the engine adds
+ *   the path itself
  */
 function isProviderAddress(value: string): boolean {
-  if (!/^https:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d{1,5})?\/?$/i.test(value)) return false;
-  return URL.canParse(value);
+  const host = /^https:\/\/([a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d{1,5})?\/?$/i.exec(value)?.[1];
+  return host !== undefined && isProviderHost(host) && URL.canParse(value);
 }
 
 /**

@@ -22,6 +22,7 @@ import java.io.UncheckedIOException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -53,7 +54,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("what is typed before a proposal is read back never answers it")
 class ChatReadBackTypeAheadTest {
 
-    private static final String SUBJECT = "fix-relay";
     private static final String ACCEPT = "accept";
     private static final String REJECT = "reject";
     private static final String KEPT_EN =
@@ -62,16 +62,19 @@ class ChatReadBackTypeAheadTest {
     private static final String KEPT_DE =
                         "Nichts angenommen: Was du vor dem Vorschlag getippt hast, bleibt f\u00fcr deine n\u00e4chste Nachricht."
                                             + "   j) ja   l) lehne ab   v) verlassen";
-    private static final String PROPOSAL = """
-                        ,"proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"revision","summary":"Add a test",
-                         "before":"one test","after":"two tests","state":"open"}""";
+    private static final String NOT_SENT_EN = "Not sent, because the chat is over:";
 
     private final CountDownLatch replyMayEnd = new CountDownLatch(1);
     private final CopyOnWriteArrayList<String> posted = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<String> acts = new CopyOnWriteArrayList<>();
     private final AtomicBoolean typedInGap = new AtomicBoolean();
     private final StringWriter printed = new StringWriter();
-    private String proposed = PROPOSAL;
+    private final String subject = Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+    private String proposed = """
+                        ,"proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"revision","summary":"%s",
+                         "before":"%s","after":"%s","state":"open"}""".formatted(Generators.letterStrings(4, 12).next(),
+                        Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next());
+    private final String replied = Generators.letterStrings(4, 12).next();
     private RuntimeFixture fixture;
     private VirtualScreenTerminal term;
     private Thread runner;
@@ -148,7 +151,7 @@ class ChatReadBackTypeAheadTest {
                         """)
     @DisplayName("an answer that ends the chat, and leaving it, print the held line that is not sent any more")
     void heldLineIsPrintedWhenTheChatEnds(String locale, String answer, String notSent) throws Exception {
-        proposed = PROPOSAL.replace("\"revision\"", "\"answer\"");
+        proposed = proposed.replace("\"revision\"", "\"answer\"");
         var before = Generators.letterStrings(6, 12).next();
         start(locale, "");
         term.type(before);
@@ -159,6 +162,62 @@ class ChatReadBackTypeAheadTest {
         term.type(answer + "\n");
 
         assertTrue(awaitPrinted(notSent + " " + before), printed.toString());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"Ctrl+D,'\u0004',open", "Ctrl+C,'\u0003',open", "q,'q\n',open", "Ctrl+D,'\u0004',refused",
+                        "q,'q\n',refused"})
+    @DisplayName("each way to leave the chat at the read-back prints the held line, at a proposal that can only be rejected too")
+    void heldLineIsPrintedHoweverTheReadBackIsLeft(String what, String keys, String state) throws Exception {
+        if ("refused".equals(state)) {
+            proposed = proposed.replace("\"open\"", "\"refused\",\"finding\":{\"key\":\"chat.finding.check_failed\","
+                                + "\"args\":{\"reason\":\"" + Generators.letterStrings(4, 12).next() + "\"}}");
+        }
+        var before = Generators.letterStrings(6, 12).next();
+        start("en", "");
+        term.type(before);
+        assertTrue(term.awaitOutput(before, 1, 5000), term.rawOutput());
+        replyMayEnd.countDown();
+        assertTrue(awaitPrinted("r) reject"), printed.toString());
+
+        term.type(keys);
+
+        assertTrue(awaitPrinted(NOT_SENT_EN + " " + before), what + ": " + printed);
+    }
+
+    @Test
+    @DisplayName("leaving at the first line prints the lines still held behind the one it offers")
+    void linesBehindTheOfferedOneArePrinted() throws Exception {
+        var offered = Generators.letterStrings(6, 12).next();
+        var behind = Generators.letterStrings(6, 12).next();
+        start("en", offered + "\n" + behind);
+        replyMayEnd.countDown();
+        awaitReadBack("en");
+        term.type("r\n");
+        assertTrue(awaitRow("you", offered), term.rawOutput());
+
+        // Ctrl+U empties the offered line, so that q stands alone in it.
+        term.type("\u0015q\n");
+
+        assertAll(
+                            () -> assertTrue(awaitPrinted(NOT_SENT_EN + " " + behind), printed.toString()),
+                            () -> assertEquals(1, posted.size(), posted.toString()));
+    }
+
+    @Test
+    @DisplayName("a line begun while the role writes is corrected behind the reply: Backspace reaches into it")
+    void backspaceReachesTheLineBegunBefore() throws Exception {
+        var begun = Generators.letterStrings(6, 12).next();
+        var rest = Generators.letterStrings(6, 12).next();
+        start("en", "\u007f\u007f" + rest);
+        term.type(begun);
+        assertTrue(term.awaitOutput(begun, 1, 5000), term.rawOutput());
+        replyMayEnd.countDown();
+        awaitReadBack("en");
+
+        term.type("r\n");
+
+        assertTrue(awaitRow("you", begun.substring(0, begun.length() - 2) + rest), term.rawOutput());
     }
 
     @ParameterizedTest(name = "\"{0}\"")
@@ -269,7 +328,7 @@ class ChatReadBackTypeAheadTest {
                             ClientEnvironment.capture(environment), term::terminal, null);
         runner = Thread.ofPlatform().start(() -> {
             try (var writer = new PrintWriter(printed)) {
-                WorkChatDialogue.run(context, writer, "plan", SUBJECT, false, false);
+                WorkChatDialogue.run(context, writer, "plan", subject, false, false);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -278,16 +337,16 @@ class ChatReadBackTypeAheadTest {
         awaitWritingPrompt(locale, 1);
     }
 
-    private static String chat(String proposal) {
+    private String chat(String proposal) {
         return """
                             {"id":"C-1","subject":{"kind":"plan","id":"%s"},"role":{"name":"replan","model":"sonnet"},
                              "scope":"plan","state":"chat.turn","context":{"knows":[{"key":"chat.knows.phase",
                              "args":{"phase":"execute"}}],"as_of":"2026-10-16T10:00:00Z"},"turns":[]%s}"""
-                            .formatted(SUBJECT, proposal);
+                            .formatted(subject, proposal);
     }
 
     /** The chat once the second message has its reply: the stream has ended, so the chat is read. */
-    private static String answered() {
+    private String answered() {
         return chat("").replace("\"turns\":[]", """
                             "turns":[%s,%s]""".formatted(turn("T-1", "operator"), turn("T-4", "replan")));
     }
@@ -295,16 +354,16 @@ class ChatReadBackTypeAheadTest {
     private static String turn(String id, String author) {
         return """
                             {"turn_id":"%s","kind":"message","author":"%s","status":"complete","format":"plain","untrusted":false,
-                             "text":"noted","steps":[],"refs":[],"at":"2026-10-16T10:00:01Z"}""".formatted(id, author);
+                             "text":"%s","steps":[],"refs":[],"at":"2026-10-16T10:00:01Z"}""".formatted(id, author, Generators.letterStrings(4, 12).next());
     }
 
     /** The end of the reply as the stream carries it: the envelope's members beside those of the turn. */
-    private static String completed() {
+    private String completed() {
         var event = new LinkedHashMap<String, Object>(Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
-                            "status", "complete", "untrusted", false, "text", "Answer", "refs", List.of(), "lines", List.of()));
+                            "status", "complete", "untrusted", false, "text", replied, "refs", List.of(), "lines", List.of()));
         event.put("event", "chat.turn.completed");
         event.put("at", "2026-10-16T10:00:20Z");
-        event.put("scope", Map.of("kind", "plan", "id", SUBJECT));
+        event.put("scope", Map.of("kind", "plan", "id", subject));
         return JsonTree.write(event);
     }
 

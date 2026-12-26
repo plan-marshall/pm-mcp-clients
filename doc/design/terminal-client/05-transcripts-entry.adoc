@@ -99,7 +99,7 @@ pm ›
 
 * Over SSH `entry.pairing` always issues a code, whatever browser of this machine is paired, since the browser is on the operator's own computer; a browser that holds a valid device secret does not redeem it (link:../../specification/cli-and-security/01-cli-and-installer.adoc#start[The Terminal Client as the Entry]).
 * The operator may forward to another local port (`ssh -L 8000:127.0.0.1:7420 oliver@build-box`, then `http://127.0.0.1:8000/pair#code=…`): the app works the same, since the loopback listener accepts its `Host` with any port (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#loopback-host[`Host` Validation]).
-* `web qr` prints the QR code of the open code with its URL again, for a phone at hand; it issues no new code. After a redemption the fresh code is reported above the prompt (`operator.console.new_code`), and `web qr` shows its QR code (link:../../specification/cli-and-security/01-cli-and-installer.adoc#fresh-code[A Fresh Code after a Redemption]). The code and its URL are shown only where the operator checks pass: `web` and every verb below it is an act, because the code it shows or copies is the way into the web app (xref:04-console.adoc#console-security[The Operator Checks]).
+* `web qr` prints the QR code of the open code with its URL again, for a phone at hand; it issues no new code. After a redemption the fresh code is reported above the prompt (`operator.console.new_code`), and `web qr` shows its QR code (link:../../specification/cli-and-security/01-cli-and-installer.adoc#fresh-code[A Fresh Code after a Redemption]). The code and its URL are shown only where the operator checks pass: `web` and every verb below it but `web devices list` is an act, because the code it shows or copies is the way into the web app (xref:04-console.adoc#console-security[The Operator Checks]).
 * The time behind `valid until` is the runtime's: it follows from the `expires_in_seconds` of the answer that issued the code and is fixed at that moment, so the entry, `web pair`, the fresh code after a pairing and every later `web qr` show the same time for the same code. Once it has passed, `web qr` and `web copy` show and copy nothing of the code: they say that it has expired and name `web pair` (the last `web qr` above, typed after 14:35).
 * `web copy` and `web copy ssh` print what they copy above their line, on every terminal; on a terminal that takes no clipboard sequence the line is `– Not copied: this terminal takes no clipboard sequence. The text is above; select it there.` (xref:03-dialogues.adoc[Dialogues], _Copying_).
 * `web pair` in the console takes `--label` as the verb does and prints the QR code of the new code; the code before it no longer works, which the line says.
@@ -171,27 +171,28 @@ $ pm-operator
 
 plan-marshall is running. This machine is not set up yet.
 
-  7 steps. Nothing on this machine is looked at, run, or changed until
+  8 steps. Nothing on this machine is looked at, run, or changed until
   you say so in that step. You can stop at any point; Enter at the prompt,
   or the web app, continues where you stopped.
 
     1  Language     the language of plan-marshall and of the models' texts
-    2  Harnesses    the coding agents the server works with, one of them the default
-    3  Models       the models plans may use on each coding agent
-    4  Roles        a coding agent and a model for every role
-    5  Credentials  where this machine keeps its tokens
-    6  Providers    the git hosts, CI and analysis services this machine uses
-    7  Plans        how plans run unless a project says otherwise
+    2  Ecosystems   the toolchain families this machine works in
+    3  Harnesses    the coding agents the server works with, one of them the default
+    4  Models       the models plans may use on each coding agent
+    5  Roles        a coding agent and a model for every role
+    6  Credentials  where this machine keeps its tokens
+    7  Providers    the git hosts, CI and analysis services this machine uses
+    8  Plans        how plans run unless a project says otherwise
 
 Where do you want to set it up?   h) here, in the terminal [Enter]   w) in the web app   ?   › ⏎
 
 Set up this machine for plan-marshall
-  7 steps. Nothing on this machine is looked at, run, or changed until you say
+  8 steps. Nothing on this machine is looked at, run, or changed until you say
   so in that step. You can stop at any point; Enter at the prompt, or the web
   app, continues where you stopped.
   1  Language: the language of plan-marshall and of the models' texts
   …
-  7  Plans: how plans run unless a project says otherwise
+  8  Plans: how plans run unless a project says otherwise
   1) Decide everything for me…
   2) Begin with step 1 ←
   ›
@@ -216,12 +217,12 @@ Where do you want to set it up?   h) here, in the terminal [Enter]   w) in the w
 pm ›
 ----
 
-* Left before it completes, the onboarding waits, the window title names its step (`setup 0/7`), and `Enter` on the empty prompt continues it; a new console asks again, naming where it stopped:
+* Left before it completes, the onboarding waits, the window title names its step (`setup 0/8`), and `Enter` on the empty prompt continues it; a new console asks again, naming where it stopped:
 
 [source,text]
 ----
 Set up this machine for plan-marshall
-  … the intro and the seven steps, then:
+  … the intro and the eight steps, then:
   1) Decide everything for me…
   2) Begin with step 1 ←
   › q
@@ -234,11 +235,11 @@ Set up this machine for plan-marshall
 $ pm-operator
 ✓ Runtime running (pm-mcpd 0.9.0)
 
-plan-marshall is running. This machine is set up up to step 2 of 7; it
-stopped at [3/7] Models.
+plan-marshall is running. This machine is set up up to step 3 of 8; it
+stopped at [4/8] Models.
 
 Where do you want to go on?   h) here, in the terminal [Enter]   w) in the web app   ?   › ⏎
-[3/7] Models · Choose the models plans may use
+[4/8] Models · Choose the models plans may use
 …
 ----
 
@@ -385,12 +386,14 @@ $
 [source,text]
 ----
 Set up this machine for plan-marshall
-  … the intro and the seven steps, then:
+  … the intro and the eight steps, then:
   1) Decide everything for me…
   2) Begin with step 1 ←
   › 1
 Decide everything for me?
   For this run only, without asking again, the server will:
+    look for toolchains            of the release's ecosystems, with their
+                                   version probes
     look for harnesses             claude, opencode, codex, agy in your PATH,
                                    ~/.local/bin, /Applications,
                                    /opt/homebrew/bin, with the version probe
@@ -405,6 +408,9 @@ Decide everything for me?
                                    of each supported harness found; for one
                                    without a login probe a short headless
                                    call, paid with tokens of its account
+    install the bundles of the harnesses
+                                   the shim skill and the permission rules of
+                                   each harness enrolled
     ask the harnesses for their models
                                    of each enrolled harness that can list them
     check the credential store with a test entry
@@ -425,7 +431,7 @@ Decide everything for me?
 y) yes   n) not now   ? lists every action   › n
   Nothing was done.
 Set up this machine for plan-marshall
-  … the intro and the seven steps, then:
+  … the intro and the eight steps, then:
   1) Decide everything for me…
   2) Begin with step 1 ←
   › 1
@@ -433,32 +439,34 @@ Decide everything for me?
   …
 y) yes   n) not now   ? lists every action   › y
 
-[1/7] Language     ✓ Deutsch, models too           from your system
-[2/7] Harnesses    ✓ Claude Code 2.4.1 (default), OpenCode 1.9.0
+[1/8] Language     ✓ Deutsch, models too           from your system
+[2/8] Ecosystems   ✓ Java, JavaScript, Documentation, General
+                                                   found here
+[3/8] Harnesses    ✓ Claude Code 2.4.1 (default), OpenCode 1.9.0
                                                    every supported one found;
                                                    the first the default
                      ✓ icons   ✓ versions   ✓ logged in
-[3/7] Models       ✓ 8 models on 2 harnesses       all found
-[4/7] Roles        ✓ default assignment, 31 roles  the default
-[5/7] Credentials  ✓ macOS Keychain                available here
+[4/8] Models       ✓ 8 models on 2 harnesses       all found
+[5/8] Roles        ✓ default assignment, 31 roles  the default
+[6/8] Credentials  ✓ macOS Keychain                available here
                      ✓ write   ✓ read   ✓ delete
-[6/7] Providers    GitHub via gh 2.71              gh logged in
+[7/8] Providers    GitHub via gh 2.71              gh logged in
 
-[6/7] Providers · GitHub needs a token
+[7/8] Providers · GitHub needs a token
   Stored in the macOS Keychain; it is never shown again and never reaches a
   model or a log.
 
 Token (not shown while you type): ›
 Store and check it? [Enter]   ?   › ⏎
-[6/7] Providers    ✓ GitHub via gh 2.71            you were asked
+[7/8] Providers    ✓ GitHub via gh 2.71            you were asked
                      ✓ reachable   ✓ oliver-wolff   ✓ permissions   ✓ gh same account
-[7/7] Plans        ✓ Pull Request · Test first · key points   the default
+[8/8] Plans        ✓ Pull Request · Test first · key points   the default
 
 Everything is decided.
   No model was asked; ask the steward to refine the roles: pm-operator config roles
-  Change any of it: pm-operator config <language|harnesses|models|roles|credentials|providers|plan-defaults>
+  Change any of it: pm-operator config <language|ecosystems|harnesses|models|roles|credentials|providers|plan-defaults>
 
-Finish? [Enter]   1-7) change that step   ?   › ⏎
+Finish? [Enter]   1-8) change that step   ?   › ⏎
 ✓ This machine is ready. Next: add a project: pm-operator project add, in its checkout.
 …
 pm ›
@@ -466,17 +474,17 @@ pm ›
 
 * The automatic run is the choice `auto` (`1`) of `onboard.mode`, after _here_ in `entry.where-to-onboard`; there is no option for it.
 * `auto.consent` has no `r`: the automatic run's consent is never remembered. `n` returns to `onboard.mode` with `Nothing was done.`; nothing of the run has happened.
-* `auto.consent` lists the consents the run needs, each by its kind's title (`common.consent.kind.<kind>`) with what it looks for and runs (link:../shared/consents.adoc#auto[Consents, The Automatic Run's One Consent]); `?` lists every check. It covers exactly these, for this run only, and remembers none of them. A kind remembered earlier is listed with `remembered` in place of its detail and is not part of this consent. The automatic run asks no model, so `model_advice` is not listed; `fetch_icons` is, since the runtime fetches the icons for the web app whichever client runs the onboarding.
+* `auto.consent` lists the consents the run needs, each by its kind's title (`common.consent.kind.<kind>`) with what it looks for and runs, and the bundles of the harnesses it enrols (link:../shared/consents.adoc#auto[Consents, The Automatic Run's One Consent]); `?` lists every check. It covers exactly these, for this run only, and remembers none of them. A kind remembered earlier is listed with `remembered` in place of its detail and is not part of this consent. The automatic run asks no model, so `model_advice` is not listed; `fetch_icons` is, since the runtime fetches the icons for the web app whichever client runs the onboarding.
 * The headless call is named because the consent is asked before the scan: whether a harness without a login probe is found is not known yet (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#login-probe[Login Probe]).
 * *A state that needs a token* stops the run there: `providers.credentials` is shown as in the guided run, and the run continues after it. It has no way to skip the provider; a provider can be left out after its check fails (`providers.failed`), or the operator leaves with `q` and the run waits at that state.
 * *A step that needs the operator* (`auto.run` stops in a state of a step): the state is shown as in the guided run, under its step line, and the run continues after it:
 
 [source,text]
 ----
-[2/7] Harnesses    Claude Code 2.4.1 (default), OpenCode 1.9.0
+[3/8] Harnesses    Claude Code 2.4.1 (default), OpenCode 1.9.0
                      ✓ icons   ✓ versions   ✗ Claude Code not logged in
 
-[2/7] Harnesses · Checking 2 harnesses
+[3/8] Harnesses · Checking 2 harnesses
   Claude Code
     ✓  version 2.4.1 is supported (2.0 – 2.x)
     ✗  not logged in
@@ -487,12 +495,12 @@ Check Claude Code again? [Enter]   x) leave it out   g) choose again   q) leave 
   Claude Code
     ✓  version 2.4.1 is supported (2.0 – 2.x)
     ✓  logged in
-[2/7] Harnesses    ✓ Claude Code 2.4.1 (default), OpenCode 1.9.0
-[3/7] Models       ✓ 8 models on 2 harnesses       all found
+[3/8] Harnesses    ✓ Claude Code 2.4.1 (default), OpenCode 1.9.0
+[4/8] Models       ✓ 8 models on 2 harnesses       all found
 …
 ----
 
-* *Models in the automatic run*: every model a harness lists is allowed. A harness that cannot list its models needs the operator: the run stops in `catalogue.select` for that harness alone, asks its model ids (`Model id for Aider › `, xref:06-transcripts-steps-1-3.adoc#t-models[3 Models]), and continues; the result names the ids with the reason `you were asked`.
+* *Models in the automatic run*: every model a harness lists is allowed. A harness that cannot list its models needs the operator: the run stops in `catalogue.select` for that harness alone, asks its model ids (`Model id for Aider › `, xref:06-transcripts-steps-1-3.adoc#t-models[4 Models]), and continues; the result names the ids with the reason `you were asked`.
 * `check_credential_store` is listed only where the run will choose an OS store; with the files it is not asked (link:../shared/consents.adoc#kinds[Consents, The Kinds]).
 * `auto.result`: a number runs that step again as a later run (`onboard.next`), its current value as the proposal, as `config <aspect>` would; once the step is done, the result is shown again (`onboard.auto-result`) with the changed value.
 
@@ -504,12 +512,12 @@ After _here_ in `entry.where-to-onboard` (<<t-entry-first>>), or in a console wh
 [source,text]
 ----
 Set up this machine for plan-marshall
-  7 steps. Nothing on this machine is looked at, run, or changed until you say
+  8 steps. Nothing on this machine is looked at, run, or changed until you say
   so in that step. You can stop at any point; Enter at the prompt, or the web
   app, continues where you stopped.
   1  Language: the language of plan-marshall and of the models' texts
   …
-  7  Plans: how plans run unless a project says otherwise
+  8  Plans: how plans run unless a project says otherwise
   1) Decide everything for me…
   2) Begin with step 1 ←
   › ⏎

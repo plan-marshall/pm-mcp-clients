@@ -8,43 +8,21 @@
 
 link:../README.adoc[Design] » link:README.adoc[Web App] » Keyboard Shortcuts
 
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-2[UC-PLN-2], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-7[UC-PLN-7]_
+
 _Relies on: link:README.adoc#shell[Web App, The App Shell], link:navigation.adoc#keys[Navigation, Keys and Focus], link:interaction-affordances.adoc[Interaction Affordances], link:view-density-and-filtering.adoc#filter-control[View Density and Filtering, The Control]_
 
-Status: `AGREED`. This document is the single design authority for keyboard shortcuts in the web app: the rules the shortcut registry enforces, the reserved browser and operating-system combinations, the four operator decisions, and the one table that assesses every act and lens before a binding is added. The product requirement for keyboard operation belongs to the documentation repository (`plan-marshall-documentation`) and is not restated here.
+Status: `AGREED`. This document is the single design authority for keyboard shortcuts in the web app: the rules the shortcut registry enforces, the reserved browser and operating-system combinations, and the one table that assesses every act and lens before a binding is added. The product requirement for keyboard operation belongs to the documentation repository (`plan-marshall-documentation`) and is not restated here.
 
 [#cross-client]
 == Shared Vocabulary with the Terminal Client
 
-A change of a shared key is made in both clients' design documents; the terminal client's key list lives in link:../terminal-client/02-levels.adoc[Terminal Client, Levels] (and the agreed key matrix in link:../../claude_review/ux/terminal-assessment-2026-12.adoc#keys[Terminal Assessment, The Key Matrix]).
+A change of a shared key is made in both clients' design documents; the terminal client's key list lives in link:../terminal-client/15-overview.adoc#full-screen-keys[Terminal Client, The Overview].
 
 `?` (help), `/` (filter) and one press of `Escape` (close / back) carry the same meaning in both clients. Two keys differ by design:
 
 * *`g`*: jumps to the first row of a list in the terminal client; starts the _go to a lens_ sequence (`g` then `1`–`9`) in the web app.
-* *Digits (`1`–`9`)*: act on a group (`1`–`4` below 120 columns) or a numbered row (`1`–`9` from 120 columns) in the terminal overview; name a lens by its position in the navigation rail after `g` in the web app (and pick an option in the decision detail, `UX-P-06`, where the decision detail has focus).
-
-[#decisions]
-== Operator Decisions
-
-All four decisions below are taken and binding:
-
-[cols="2,4",options="header"]
-|===
-|Question |Decision
-
-|The help key
-|`?`, switchable off by the single-key shortcuts setting; also reachable from the command palette.
-
-|Where the key-hints switch lives
-|One general setting _Single-key shortcuts_ (default on), browser-local, on the _This browser_ tab of Settings beside theme and language, stored in `preferences.ts`.
-
-|Go to a lens
-|`g`, then the item's position in the rail (`1`–`9`); the same keys in `en` and `de`, following the rail's configured items. Letters of lens names are rejected because they differ per language.
-
-|Closing the help with the keyboard
-|One `Escape` press, always. Two presses are never accepted. No tooltip component is added; the end-to-end suite guards that one `Escape` press closes the help dialog opened by keyboard.
-|===
-
-Save is `Ctrl+Enter` (`⌘Enter` on macOS), and nothing binds `Cmd/Ctrl+S`. This is the convention of the app's text areas (`handleTextAreaKeyDown` in `pm-web-app/src/lib/forms/index.ts`, which submits on `Enter` with `ctrlKey` or `metaKey`).
+* *Digits (`1`–`9`)*: act on a group (`1`–`4` below 120 columns) or a numbered row (`1`–`9` from 120 columns) in the terminal overview; name a lens by its position in the navigation rail after `g` in the web app (and pick an option in the decision detail, where the decision detail has focus).
 
 [#rules]
 == Rules of the Registry
@@ -53,12 +31,12 @@ The single registry lives in `pm-web-app/src/lib/components/shortcuts.ts`. It re
 
 . *No firing in text fields without `Cmd`/`Ctrl`.* A binding never fires while focus is inside an `<input>`, `<textarea>`, `<select>` or `contenteditable` element unless the binding carries `Ctrl` or `Meta` (`⌘`).
 . *No `Alt`-only binding in text fields.* On macOS `Option` composes characters (on a German Mac, `Option+L` is `@`, `Option+5` is `[`, `Option+8` is `{`), and editors such as the Process Designer need those characters. An `Alt`-only binding therefore never fires in a text field, whatever the key.
-. *Single-character shortcuts can be switched off (WCAG 2.1 SC 2.1.4).* Any binding whose trigger is a single printable character (including sequences starting with one, such as `g` then `1`–`9`, `?`, `/`, `[`, `]`, `c`, digits) respects the browser-local _Single-key shortcuts_ setting. When the setting is off, the binding does not fire and both its visible hint and its `aria-keyshortcuts` attribute disappear.
+. *Single-character shortcuts can be switched off (WCAG 2.1 SC 2.1.4).* Any binding whose trigger is a single printable character (including sequences starting with one, such as `g` then `1`–`9`, `?`, `/`, `[`, `]`, `c`, digits) respects the one browser-local setting _Single-key shortcuts_ (on by default, on the _This browser_ tab of the settings beside theme and language, stored in `preferences.ts`). When the setting is off, the binding does not fire and both its visible hint and its `aria-keyshortcuts` attribute disappear.
 . *No reserved browser or OS combination.* The registry refuses to register a combination reserved by browsers or operating systems (<<reserved>>).
-. *Sequences follow SC 2.1.4.* Multi-key sequences (only `g` followed by `1`–`9` today) have a bounded timeout, cancel on `Escape` or focus into a text field, and turn off with the single-key shortcuts setting.
+. *Sequences follow SC 2.1.4.* Multi-key sequences (only `g` followed by `1`–`9`) have a bounded timeout, cancel on `Escape` or focus into a text field, and turn off with the single-key shortcuts setting.
 . *Disabled acts move focus only.* When a bound act is currently disabled, pressing its shortcut does not run it; it moves focus to the control so the operator can read its disabled reason.
 . *Physical key matching for modified letters.* A binding that modifies a letter key (`Ctrl/Cmd+K`, `Alt+O`) matches `event.code` (`KeyK`, `KeyO`), not `event.key`, so non-Latin keyboard layouts still invoke the binding.
-. *One press of `Escape`.* A dialog closes on the first `Escape` press. Hover advisories remain native `title` attributes and never capture `Escape`.
+. *One press of `Escape`.* A dialog closes on the first `Escape` press, and the end-to-end suite guards it for the help dialog opened by keyboard. Hover advisories remain native `title` attributes and never capture `Escape`.
 
 [#reserved]
 == Reserved Browser and Operating-System Combinations
@@ -132,7 +110,7 @@ The table takes the keys of link:navigation.adoc#keys[Navigation, Keys and Focus
 |`/`
 |bound
 |`/`
-|From `navigation.adoc` and VA-48; focuses the view's `FilterInput` when one is mounted, otherwise opens the command palette. Switchable off under SC 2.1.4.
+|From `navigation.adoc`; focuses the view's `FilterInput` when one is mounted, otherwise opens the command palette. Switchable off under SC 2.1.4.
 
 |Open command palette (find)
 |Global
@@ -155,14 +133,14 @@ The table takes the keys of link:navigation.adoc#keys[Navigation, Keys and Focus
 |`↑` `↓` `←` `→`
 |From `navigation.adoc`; element-level ARIA widget pattern stays with its component.
 
-|Skip to main content (VA-50)
+|Skip to main content
 |Shell (`AppShell`)
 |`Tab` (first focusable link)
 |bound
 |—
 |First focusable element in `AppShell` before `NavRail`; moves focus to `<main id="main-content">` (WCAG 2.4.1).
 
-|Focus after palette navigation (VA-49)
+|Focus after palette navigation
 |Shell (`CommandPalette`)
 |automatic on `Enter`
 |bound
@@ -195,7 +173,7 @@ The table takes the keys of link:navigation.adoc#keys[Navigation, Keys and Focus
 |`g` then `1`–`9`
 |bound
 |`E`, `R`, `S` (different: `g` is top of list)
-|Follows the rail's configured order (`1` What waits, `2` Running work, `3` Projects, `4` Decisions, `5` Reports, `6` System, `7` Process Designer, `8` Settings). Switchable off under SC 2.1.4; same in `en` and `de`.
+|Follows the rail's configured order (`1` What waits, `2` Running work, `3` Projects, `4` Decisions, `5` Reports, `6` System, `7` Process Designer, `8` Settings). Switchable off under SC 2.1.4; same in `en` and `de`, because letters of lens names differ per language.
 
 |Add a project (opens the project setup)
 |Projects list (`ProjectExplorerView`)
@@ -211,12 +189,12 @@ The table takes the keys of link:navigation.adoc#keys[Navigation, Keys and Focus
 |`Enter` (in dialogue)
 |The convention of `handleTextAreaKeyDown`. Saves when the sheet is dirty; when Save is disabled, moves focus to the disabled Save button. Never bound to status transitions (submit for review, release) or `Cmd/Ctrl+S`.
 
-|Pick decision option (`UX-P-06`)
+|Pick decision option
 |Decision detail (`DecisionView`)
 |`1`–`9`
 |bound
 |`1`–`9` (numbered rows in overview; options in decision dialogue)
-|Resolves `UX-P-06`: selects the option matching the digit when focus is in the decision detail outside a text field. Switchable off under SC 2.1.4; differs by design from `g` + digit (lens jump).
+|Selects the option matching the digit when focus is in the decision detail outside a text field. Switchable off under SC 2.1.4; differs by design from `g` + digit (lens jump).
 
 |Previous / next page
 |Ended work in `OverviewView` (`Alt+PageUp` / `Alt+PageDown`); older reports in `ReportsView` (`Alt+PageDown`, forward-only pagination)
@@ -231,6 +209,13 @@ The table takes the keys of link:navigation.adoc#keys[Navigation, Keys and Focus
 |`none`
 |`o`
 |Every row in the web app is a link activated by `Enter`; a separate `o` shortcut would duplicate it.
+
+|Open one step down
+|A node of the `FlowRail` that has sub-workflows (the Process tab of a plan)
+|`O`
+|existing
+|—
+|The rail's own key while a node of it has the focus; `Escape` goes back one step (link:components.adoc#flow-rail[Components, FlowRail]).
 
 |Toggle Flow / Outline
 |Process Designer (`ProcessDesigner`), and the Process tab of a plan (`PlanView`)

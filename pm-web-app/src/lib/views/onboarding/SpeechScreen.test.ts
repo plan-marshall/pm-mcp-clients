@@ -9,13 +9,16 @@ import ConsentScreen from './ConsentScreen.svelte';
 import SpeechLine from './SpeechLine.svelte';
 import SpeechScreen from './SpeechScreen.svelte';
 import type { OfferedLink, OnboardingScreenContext } from './screens';
-import { SPEECH_METHODS } from './speech';
+import { acceptsProviderValue, PROVIDER_FIELDS as FIELDS, SPEECH_METHODS } from './speech';
 
 /**
  * The speech role's screens (PM-WF-24; onboarding-steps-4-7.adoc, The Speech Role): the choice of
  * methods, each method's consent with its own answer, and the line the overview draws from what
  * the runtime then names.
  */
+
+/** The revision of the consent state the runtime serves: an answer names it with the kind. */
+const REVISION = 7;
 
 /** A speech provider as the choice sends it, by the names of the machine's configuration. */
 const PROVIDER = {
@@ -319,6 +322,47 @@ describe('the choice of methods', () => {
   });
 });
 
+describe('the members of a speech provider', () => {
+  it('are those of the contract, in its order', () => {
+    const source = fs.readFileSync(
+      path.resolve(
+        __dirname,
+        '../../../../../pm-api/src/main/java/de/planmarshall/api/speech/SpeechProvider.java',
+      ),
+      'utf-8',
+    );
+    const wireNames = Array.from(
+      source.matchAll(/^[ \t]+[A-Z][A-Z_]*\("([^"]+)", "onboard\./gm),
+      (match) => match[1],
+    );
+
+    expect(FIELDS).toEqual(wireNames);
+  });
+
+  // The same addresses as SpeechContractTest of pm-api: both clients take what the engine takes.
+  it.each([
+    'https://localhost',
+    'https://127.0.0.1:8080',
+    'https://[::1]',
+    'https://a-b.example/',
+    'https://api.example.',
+  ])('take the address %s', (address) => {
+    expect(acceptsProviderValue('base_url', address)).toBe(true);
+  });
+
+  it.each([
+    'https://a..b.example',
+    'https://-a.example',
+    'https://a-.example',
+    'https://api.1example',
+    'https://1.2.3',
+    'https://256.1.1.1',
+    'https://.example',
+  ])('do not take the address %s', (address) => {
+    expect(acceptsProviderValue('base_url', address)).toBe(false);
+  });
+});
+
 /** What walking one method needs and leaves. */
 interface MethodWalk {
   method: 'browser' | 'local' | 'provider';
@@ -386,6 +430,7 @@ function consentState(walk: MethodWalk): Record<string, unknown> {
     state: 'roles.speech-consent',
     summary: 'Allow this method for dictation?',
     kind: walk.kind,
+    revision: REVISION,
     ...(walk.method === 'provider'
       ? { provider_id: PROVIDER.provider_id, base_url: PROVIDER.base_url }
       : {}),
@@ -414,7 +459,11 @@ describe.each(WALKS)('the walk of the method $method', (walk) => {
     ).toBeInTheDocument();
     await fireEvent.click(screen.getByTestId('consent-remember'));
     await fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
-    expect(onLink).toHaveBeenLastCalledWith('yes_remember', { remember: true, kind: walk.kind });
+    expect(onLink).toHaveBeenLastCalledWith('yes_remember', {
+      remember: true,
+      kind: walk.kind,
+      revision: REVISION,
+    });
     cleanup();
 
     render(SpeechLine, { props: { methods: roleWith(walk.allowed) } });
@@ -429,7 +478,11 @@ describe.each(WALKS)('the walk of the method $method', (walk) => {
       props: { view: viewOf(consentState(walk), linksOf(...walk.answers), onLink) },
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(onLink).toHaveBeenLastCalledWith('no', { remember: false, kind: walk.kind });
+    expect(onLink).toHaveBeenLastCalledWith('no', {
+      remember: false,
+      kind: walk.kind,
+      revision: REVISION,
+    });
     cleanup();
 
     render(SpeechLine, { props: { methods: OFF } });
@@ -491,7 +544,11 @@ describe('the consents of the speech role', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
 
-    expect(onLink).toHaveBeenCalledWith('yes', { remember: false, kind: 'scan_speech_model' });
+    expect(onLink).toHaveBeenCalledWith('yes', {
+      remember: false,
+      kind: 'scan_speech_model',
+      revision: REVISION,
+    });
   });
 
   it('starts each kind with its own answer when one state asks two consents in turn', async () => {
@@ -508,7 +565,11 @@ describe('the consents of the speech role', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
 
     // The browser's consent can only be remembered; the local model's starts as "this time".
-    expect(onLink).toHaveBeenCalledWith('yes', { remember: false, kind: 'scan_speech_model' });
+    expect(onLink).toHaveBeenCalledWith('yes', {
+      remember: false,
+      kind: 'scan_speech_model',
+      revision: REVISION,
+    });
   });
 });
 

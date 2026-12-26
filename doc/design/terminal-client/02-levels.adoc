@@ -8,7 +8,7 @@
 
 link:README.adoc[Terminal Client] » Levels
 
-_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-1[UC-ONB-1], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-3[UC-ONB-3] to link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10], link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-1[UC-CTL-1], link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-5[UC-CTL-5]_
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-1[UC-ONB-1], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-3[UC-ONB-3] to link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-11[UC-ONB-11], link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-1[UC-CTL-1], link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-5[UC-CTL-5]_
 
 [#levels]
 == Levels
@@ -16,7 +16,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 [#level-model]
 === Machine, Project, Plan
 
-The onboarding records machine values, and they are defaults, not final values: a project may set its own for every aspect but the three that are facts of the machine (the interface language, the enrolled harnesses, the credential store), and a plan overrides what its overrides allow (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#machine-defaults[Onboarding, The machine sets defaults]). The terminal addresses a level with one option and shows, for every value, the level it comes from.
+The onboarding records machine values, and they are defaults, not final values: a project may set its own for every aspect but the four that are facts of the machine (the interface language, the ecosystems, the enrolled harnesses, the credential store), and a plan overrides what its overrides allow (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#machine-defaults[Onboarding, The machine sets defaults]). The terminal addresses a level with one option and shows, for every value, the level it comes from.
 
 [cols="2,2,2,2",options="header"]
 |===
@@ -25,6 +25,11 @@ The onboarding records machine values, and they are defaults, not final values: 
 |`language`
 |interface and model language (`machine-config.json`)
 |model language (`user_language` of `local-config.json`)
+|—
+
+|`ecosystems`
+|the ecosystems the machine works in
+|—
 |—
 
 |`harnesses`

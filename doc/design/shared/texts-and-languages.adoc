@@ -23,7 +23,7 @@ How the texts of the web app and the command-line binaries are written, kept, an
 |Setting |Governs |Never governs
 
 |Interface language
-|every text shown to the operator: the web app, the prompts and messages of `pm-operator` and `pm-mcp`, the explanations and facts of a state
+|every text shown to the operator: the web app, the prompts and messages of `pm-operator`, the explanations and facts of a state
 |command names, options, identifiers, state ids, store keys, log messages
 
 |Model language
@@ -31,7 +31,7 @@ How the texts of the web app and the command-line binaries are written, kept, an
 |the instructions of the units and roles, which stay in English
 |===
 
-The few texts of `pm-mcp` (the relay's errors, which the harness and its model read) follow the interface language like those of `pm-operator` (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-3[UC-ONB-3]); they are the relay's own texts, not a pack of this catalogue.
+`pm-mcp` shows the operator no text: its diagnostics are log messages, in English (link:../../specification/cli-and-security/01-cli-and-installer.adoc[CLI, Coordination & Security Specification, CLI and Installer]).
 
 A question a model asks the operator is in the model language; the frame around it (buttons, what it blocks, the recommendation label) is in the interface language.
 
@@ -54,6 +54,8 @@ The domain vocabulary stays as it is in every language: it is what the operator 
 |Token |das |a credential's secret; and the unit a model's input and output are counted in (<<numbers>>)
 |Provider |der |a git host, CI, or analysis service
 |Harness |der |a coding agent that runs workers
+|Kit, Skill |das, der |the skills and MCP servers a worker may get, and one skill of them
+|Bundle |das |what `PM-MCP` installs into a harness: its shim skill and permission rules
 |Worker |der |a harness process serving a role
 |Plan, Epic |der, das |a plan, and an epic: the initiative of several plans that it coordinates (never called orchestrator)
 |Outline |das |the plan's outline phase and its result
@@ -113,7 +115,7 @@ A word not in the glossary is translated. A new domain word is added here before
 [#keys]
 == Keys and Packs
 
-* *Key*: `<area>.<use case or view>.<state or element>[.<part>]`, at least three parts, for example `onboard.harness.choose.title`, `onboard.harness.choose.action.check`, `common.consent.no`. The area is the pack the key lives in; a pack's file name is the area, and the keys it holds may keep a shorter prefix the contract fixes (the `onboarding` pack carries the `onboard.*` keys). Four families are exempt, because both clients read them everywhere and none belongs to one view: `state.<kind>.<value>`, the display word of a server value; `unit.<id>`, a workflow unit's plain name (<<titles>>); and `phase.name.<phase>` and `role.name.<role>`, the word of a phase and of a role (<<phases>>). They live in `common`, their leading parts name a kind and a value rather than a view, a display word carries no argument because it is a tag, and a unit id with no dot of its own keeps the two-part key (`unit.epic`). The packs are the source of the texts (ADR link:../../adr/002-tests-read-no-documentation.adoc[002 Tests Read No Documentation]): a design text section keeps its anchor and names and links its en/de files instead of restating the rows, a key the design names that no pack carries yet lives in that section's "Texts to add" table until the plan that implements it adds the key, and no test reads a design document.
+* *Key*: `<area>.<use case or view>.<state or element>[.<part>]`, at least three parts, for example `onboard.harness.choose.title`, `onboard.harness.choose.action.check`, `common.consent.no`. The area is the pack the key lives in; a pack's file name is the area, and the keys it holds may keep a shorter prefix the contract fixes (the `onboarding` pack carries the `onboard.*` keys). Four families are exempt, because both clients read them everywhere and none belongs to one view: `state.<kind>.<value>`, the display word of a server value; `unit.<id>`, a workflow unit's plain name (<<titles>>); and `phase.name.<phase>` and `role.name.<role>`, the word of a phase and of a role (<<phases>>). They live in `common`, their leading parts name a kind and a value rather than a view, a display word carries no argument because it is a tag, and a unit id with no dot of its own keeps the two-part key (`unit.epic`). The packs are the source of the texts (ADR link:../../adr/002-tests-read-no-documentation.adoc[002 Tests Read No Documentation]): a design text section keeps its anchor and names and links its en/de files instead of restating the rows, a key the design names that no pack carries yet, or that a pack carries with another text, lives in that section's "Texts to add" table until the plan that implements it brings the pack to it, and no test reads a design document.
 * *Areas*, each a pack; a client loads only the areas it shows, and the web app loads `common` at start and every other area when it first opens a view of it. The list below names the areas whose texts the sections here name:
 ** `common`: texts every view uses, among them the texts of the consent states (link:consents.adoc#texts[Consents, Texts]) and of a setting changed meanwhile (link:work-actions-texts.adoc#texts-conflict[Changed Meanwhile]);
 ** `error`: the texts of every error code of the local API, a title, a cause and a fix per code, and the unknown fallback both clients show for a code they do not know;
@@ -122,10 +124,12 @@ A word not in the glossary is translated. A new domain word is added here before
 ** `plan_view`: the plan view (link:plan-view.adoc#texts[Plan View]);
 ** `decisions`: what both clients show of a decision and a waiver request (link:decisions-texts.adoc#texts[Decisions, Texts]);
 ** `overview`: running work, ended work, and the epic view (link:plan-overview.adoc#texts[Plan Overview], link:epic-view.adoc#texts[Epic View]);
+** `epic_view`: the epic view's tabs, landings, findings, watches, events, sources, and tokens (link:epic-view.adoc#texts[Epic View]);
 ** `intent`: the plan's and the epic's intent, the builder check, and the outline (link:intent-and-outline-texts.adoc#texts[Intent and Outline, Texts]);
 ** `projects`: the projects, their onboarding, release, and unenrolment (link:project-explorer.adoc#texts[Project Explorer], link:project-onboarding.adoc#texts[Project Onboarding]);
 ** `start`: starting a plan or an epic (link:starting-work-texts.adoc#texts[Starting Work, Texts], link:starting-work-sources-texts.adoc#texts[Starting Work, Texts of the Sources]);
 ** `control`: the actions on plans and epics, the holds, and the reviews (link:work-actions-texts.adoc#texts[Actions on Plans and Epics, Texts], link:work-actions-review-texts.adoc#texts[Actions on Plans and Epics, Texts of the Reviews]);
+** `kit`: the ecosystems and the kit of skills and MCP servers (link:kit.adoc#texts[The Kit]);
 ** `devices`: the paired devices (link:paired-devices.adoc#texts[Paired Devices]);
 ** `reports`: the reports to the operator and a plan's completion report (link:reports.adoc#texts[Reports], link:completion-report.adoc#texts[Completion Report]);
 ** `system`: the system view, the acts on the runtime, and the cleanup (link:system-texts.adoc#texts[System, Texts], link:cleanup-texts.adoc#texts[Cleanup, Texts]);
@@ -135,8 +139,8 @@ A word not in the glossary is translated. A new domain word is added here before
 * *One word per value*: for a value the shared `state.*` family names, the shared key is the authority, and an area pack carries no word of its own for it — except a variant that gives the state a point the chip cannot carry (`overview.state.pausing` names the task or the phase it stops after), an area key beside the shared word. A value has one word in each language: _held_ is "aufgehalten" in German wherever it stands, a state or a reason.
 * *One key per concept*, in both clients (link:../web-app/components-tags.adoc#tag-words[Web App, Tags and Kinds, One Word per Value]), in English and in German alike, and no second key for one of these:
 ** *a state* through `state.*` only;
-** *a reason* (what needs the operator) through one `overview.needs.<reason>` key per reason. Where the contract accepts two spellings of one reason, `pm-api` normalises them to the spelling of the runtime's closed list, as `NeedsOperatorKind.fromValue` does (`waiver_request` to `waiver`, `operator_wait` to `waits_for_you`), and every reader of both clients takes the normalised value, so one key remains: `overview.needs.waiver` and `overview.needs.waits_for_you`. The kind name of the waiver is `waiver` everywhere a client names it — a badge, a notice, a notification, a row — and the parse alias `waiver_request` stands only where the contract is read;
-** *a kind* through `common.kind.<kind>` (`project`, `epic`, `plan`, `side_job`, `decision`, `report`, `machine`), the only kind word of both clients: the kind of a match and the path of a machine's item read it;
+** *a reason* (what needs the operator) through one `overview.needs.<reason>` key per reason. Where the contract accepts two spellings of one reason, `pm-api` normalises them to the clients' key names, as `NeedsOperatorKind.fromValue` does (`waiver_request` to `waiver`, `operator_wait` to `waits_for_you`), and every reader of both clients takes the normalised value, so one key remains: `overview.needs.waiver` and `overview.needs.waits_for_you`. The kind name of the waiver is `waiver` everywhere a client names it — a badge, a notice, a notification, a row — and the parse alias `waiver_request` stands only where the contract is read;
+** *a kind* through `common.kind.<kind>` (`project`, `epic`, `plan`, `task`, `side_job`, `decision`, `report`, `machine`), the only kind word of both clients: the kind of a match and the path of a machine's item read it;
 ** *what a decision or an item of the list of what waits blocks* through `decision.blocks.<value>` only (`nothing` through `decision.blocks.none`), in a decision and in the list of what waits alike, the chat's notice `control.chat.line.decision_opened` carrying the same words;
 ** *a shared act* through one key each, in `common`: `common.action.back`, `common.action.close`, `common.action.cancel`, `common.action.save`, `common.action.retry`, `common.action.later`; the link to a plan's completion report through `report.completion.link`; a filter's label through `common.filter.label` with the list's name as its argument;
 ** *one act of one view* through one family: the acts of the decomposition through `decomposition.*`, whichever view shows it.
@@ -146,20 +150,12 @@ A word not in the glossary is translated. A new domain word is added here before
 [#phases]
 == Phases and Roles
 
-The seven phases of a plan and the roles that ask are product terms: they keep their English word in both languages, as the glossary words do, and the catalogue owns them.
+The seven phases of a plan (`init`, `refine`, `outline`, `plan`, `execute`, `sanity-check`, `finalize`) and the roles that ask are product terms: they keep their English word in both languages, as the glossary words do, and the catalogue owns them.
 
-[cols="2,1,1",options="header"]
-|===
-|Key |English |German
-
-|`phase.name.init` |init |init
-|`phase.name.refine` |refine |refine
-|`phase.name.outline` |outline |outline
-|`phase.name.plan` |plan |plan
-|`phase.name.execute` |execute |execute
-|`phase.name.sanity-check` |sanity-check |sanity-check
-|`phase.name.finalize` |finalize |finalize
-|===
+The texts are in the packs
+link:../../../pm-api/src/main/resources/messages/common.en.properties[`common.en.properties`] and
+link:../../../pm-api/src/main/resources/messages/common.de.properties[`common.de.properties`]; the packs are the
+source of these texts, and this design does not repeat them.
 
 * *The word, not the token.* A client shows a phase through its `phase.name.<phase>` key, never the token the runtime sends, so the guard on texts finds no wire value on screen. A role the runtime names (the role that asks a decision) is shown through `role.name.<role>` the same way, its German value equal to its English one. `phase.<phase>` is the phase's icon id and is no text (link:../web-app/workflow-visual-language.adoc#mapping[Web App, Workflow Visual Language, Unit and Phase Map]).
 * *Lowercase in both languages*, as the runtime's own words are: `execute`, never "Execute" or "Ausführen".
@@ -168,21 +164,12 @@ The seven phases of a plan and the roles that ask are product terms: they keep t
 [#kinds]
 == Kinds
 
-Every object the operator sees has one kind, from a closed set, and one word for it in both clients (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]). The word is a noun: lowercase in English, capitalised in German.
+Every object the operator sees has one kind, from the closed set of `common.kind.<kind>` (<<keys>>), and one word for it in both clients (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]). The word is a noun: lowercase in English, capitalised in German.
 
-[cols="2,1,1",options="header"]
-|===
-|Key |English |German
-
-|`common.kind.project` |project |Projekt
-|`common.kind.epic` |epic |Epic
-|`common.kind.plan` |plan |Plan
-|`common.kind.task` |task |Aufgabe
-|`common.kind.side_job` |side job |Nebenarbeit
-|`common.kind.decision` |decision |Entscheidung
-|`common.kind.report` |report |Bericht
-|`common.kind.machine` |machine |Maschine
-|===
+The texts are in the packs
+link:../../../pm-api/src/main/resources/messages/common.en.properties[`common.en.properties`] and
+link:../../../pm-api/src/main/resources/messages/common.de.properties[`common.de.properties`]; the packs are the
+source of these texts, and this design does not repeat them.
 
 Every reader of both clients uses these words, the find list among them.
 
@@ -193,7 +180,7 @@ A value is named by its title; the id is what the operator types, not what the o
 
 * *The title first.* A plan, an epic, a project, a task, a step, and a workflow unit are named by their title in every view of both clients: a list, a detail, a report, a completion message, a prompt.
 * *The id beside it.* The id follows the title, dim in the terminal and as a chip in the web app (`Fix Relay Transport  fix-relay`), and only where the operator types it or matches on it: a search, a filter, a command line, the detail an action is taken from. A view that never needs the id shows none, and no view shows the id to fill space.
-* *Never the id alone.* A value without a title is a defect of the data, never a reason to fall back to the id. The display layer brings a build check that fails on a step id or a link name with no catalogue text, so a raw id cannot reach the operator once that layer lands.
+* *Never the id alone.* A value without a title is a defect of the data, never a reason to fall back to the id. A build check fails on a step id or a link name with no catalogue text, so a raw id cannot reach the operator.
 * *The browser tab.* The web app's tab follows the same rule: a plan, a task, an epic and its decomposition name the object on screen by its title once its read has landed, and the route's own loading text until then — never the id. The decomposition names the epic once its own read of the epic's process has landed, as the epic's page does: it keeps that loading text only until then.
 * *Ended work.* Ended work follows the rule as running work does, with the same words for the same state.
 * *A unit id.* A workflow unit id renders the plain name of its `unit.<id>` key: the id `landing.pull-request` reads "Pull request" through `unit.landing.pull-request`, with the id as a chip beside it where the operator needs it.
@@ -254,7 +241,7 @@ Every instant and every duration is shown in one format, defined here and nowher
 
 * *An age has no week and no yesterday.* An age under 30 days counts minutes, hours, or days, the largest unit that is at least one: three weeks is `21 d ago` and five weeks `last month`, never a count of weeks; a moment of yesterday is `1 d ago` or `20 h ago` as an age, never a bare `yesterday`. _Yesterday_ belongs to the moment (`yesterday 18:40`), not to the age. From 30 days a month is 30 days and a year 365, and their words come from the language's own relative-time data, as the weekday and the month do; the figure counts whole units, so 59 days is `last month`.
 
-* *No ISO string, ever.* No ISO-8601 instant (`2026-10-27T16:18:35Z`), date, or duration (`PT2H10M`) reaches a text, a title, a chip, a hover, or an error message. An ISO string is a transport value: it is read from the server, formatted once, and never shown. The few fields the cleanup contract already ships display-ready — `last_sweep_at`, `next_check_at`, `kept_at`, `ended_at` — are shown as they arrive until they move to an instant, and no new field adds another.
+* *No ISO string, ever.* No ISO-8601 instant (`2026-10-27T16:18:35Z`), date, or duration (`PT2H10M`) reaches a text, a title, a chip, a hover, or an error message. An ISO string is a transport value: it is read from the server, formatted once, and never shown. The few fields the cleanup contract already ships display-ready — `last_sweep_at`, `next_check_at`, `kept_at`, `ended_at` — are shown as they arrive, and no other field is served so.
 * *One clock.* The age of a plan comes from its start and the age in its phase from the phase start; both views show the same two values, and neither derives one from the other.
 * *Words are texts, figures are data.* The words that frame a figure — _today_, _since_, _yesterday_, _ago_, _just now_ — are catalogue texts, so both clients say the same word; the unit marks (`s`, `min`, `h`, and `d`, `T` for the day in German) are fixed in the packs as `k`, `M`, `Tsd.`, and `Mio.` are (<<numbers>>). The weekday, the month, the age in months and years, and the figure itself come from the language's own date and number data, never from a table written by hand.
 * *A duration under a minute.* A span shorter than a minute is shown in seconds (`30 s`); the three duration rows above cover every longer span.
@@ -284,7 +271,7 @@ A duration has one rendering in both clients — `Display.duration` in `pm-api` 
 [#numbers]
 == Numbers: Tokens
 
-Every count of tokens is shown in one format, defined here and nowhere else: the plan view, the epic view, the completion report, the system view, and the harness list use it (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#token-usage[Tokens, Not Money]). The runtime sends exact counts; the client only formats them, through the keys below, and never adds or derives a figure.
+Every count of tokens is shown in one format, defined here and nowhere else: the plan view, the epic view, the completion report, the system view, and the harness list use it (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#token-usage[Tokens, Not Money]). The runtime sends exact counts; the client only formats them, through the keys `common.tokens.*`, and never adds or derives a figure.
 
 [cols="2,1,1",options="header"]
 |===
@@ -313,37 +300,9 @@ Every count of tokens is shown in one format, defined here and nowhere else: the
 * *The first paint keeps the figure*: a client renders before it has read a pack (the offline first paint of <<keys>>), so a formatter can find no template for a unit mark or for a wrapper it would use. It then shows the figure itself and leaves the word out — `4200` where `4.2 k` would stand, `≥ 4200` for a floor, and a split whose own template is missing as `4200 (4000 · 200)` — never the word alone in place of the count. A count of tokens is never hidden for want of a word, and a figure is never replaced by the key's leaf word.
 * *Never money*: no price, cost, or currency is shown beside a count of tokens, in any language.
 
-[cols="3,3,3",options="header"]
-|===
-|Key |English |German
-
-|`common.tokens.thousands`
-|{value} k
-|{value} Tsd.
-
-|`common.tokens.millions`
-|{value} M
-|{value} Mio.
-
-|`common.tokens.split`
-|{total} ({in} in · {out} out)
-|{total} ({in} rein · {out} raus)
-
-|`common.tokens.total`
-|tokens {figure}
-|Tokens {figure}
-
-|`common.tokens.at_least`
-|≥ {value}
-|≥ {value}
-
-|`common.tokens.coverage`
-|{unmeasured} of {total, plural, one {# task} other {# tasks}} not measured{reason, select, none {} other {: {reason}}}
-|{unmeasured} von {total, plural, one {# Aufgabe} other {# Aufgaben}} nicht gemessen{reason, select, none {} other {: {reason}}}
-
-|`common.tokens.not_measured`
-|not measured
-|nicht gemessen
-|===
+The texts are in the packs
+link:../../../pm-api/src/main/resources/messages/common.en.properties[`common.en.properties`] and
+link:../../../pm-api/src/main/resources/messages/common.de.properties[`common.de.properties`]; the packs are the
+source of these texts, and this design does not repeat them.
 
 The client rounds the count as the table says and formats `{value}` with the decimal separator of the interface language (`1.24`, `1,24`); the unit comes from `common.tokens.thousands` or `common.tokens.millions`, never from a formatter's compact notation, so `k`, `M`, `Tsd.`, and `Mio.` are fixed in the packs. A test of `pm-api` formats the table's examples in both languages.

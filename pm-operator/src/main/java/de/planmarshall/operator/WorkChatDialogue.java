@@ -448,14 +448,22 @@ final class WorkChatDialogue {
             }
             showTranscript(chat, loop);
             seedAcceptedProposal(chat, loop.acceptedProposalTurnIds);
-            while (true) {
-                reportProposalStateUpdates(chat, loop);
-                var next = runSingleStep(chat, follower, loop);
-                if (next == null) {
-                    return 0;
-                }
-                chat = next;
+            try {
+                converse(chat, follower, loop);
+            } finally {
+                // However the chat ends or is left, no message follows that could carry what is still held.
+                tellHeldLinesNotSent(loop);
             }
+            return 0;
+        }
+    }
+
+    /** Goes on with the chat step by step until it ends. */
+    private void converse(ChatResource opened, ChatStreamFollower follower, ChatLoopState loop) throws IOException {
+        var chat = opened;
+        while (chat != null) {
+            reportProposalStateUpdates(chat, loop);
+            chat = runSingleStep(chat, follower, loop);
         }
     }
 
@@ -1393,12 +1401,13 @@ final class WorkChatDialogue {
      * not seen the proposal, so it is no answer to it. What follows a half-typed line belongs to it.
      */
     private void holdTypedAhead(ChatLoopState loop) {
-        var typed = new ArrayDeque<>(TypedAhead.take(prompt.reader().getTerminal()));
+        var begun = loop.halfTyped ? loop.heldLines.peekLast() : null;
+        var typed = TypedAhead.take(prompt.reader().getTerminal(), begun != null ? begun : "");
         if (typed.isEmpty()) {
             return;
         }
-        if (loop.halfTyped && !loop.heldLines.isEmpty()) {
-            typed.addFirst(loop.heldLines.removeLast() + typed.removeFirst());
+        if (begun != null) {
+            loop.heldLines.removeLast();
         }
         loop.halfTyped = !typed.getLast().isBlank();
         typed.stream().filter(line -> !line.isBlank()).forEach(loop.heldLines::add);
@@ -1495,7 +1504,6 @@ final class WorkChatDialogue {
         while (true) {
             var answer = prompt.askRaw(question + " " + keys, STATE_ID, question, subjectId);
             if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
-                tellHeldLinesNotSent(loop);
                 throw new StartPrompt.StartLeftException();
             }
             var decision = decisionOf(answer, yesKey, rejectKey, held);
@@ -1537,7 +1545,7 @@ final class WorkChatDialogue {
         return isNewCommand(answer.trim()) ? ProposalDecision.NEW : null;
     }
 
-    /** Prints the held lines where the chat ends with the answer given: no message follows to carry them. */
+    /** Prints the held lines where the chat ends or is left: no message follows to carry them. */
     private void tellHeldLinesNotSent(ChatLoopState loop) {
         loop.heldLines.forEach(line -> prompt.line(Style.Role.ATTENTION, "operator.actions.chat.held_not_sent",
                             Map.of("text", OutputSafety.stripControlSequences(line))));
