@@ -137,6 +137,15 @@ final class WorkChatDialogue {
             this.endedChat = endedChat;
         }
 
+        /**
+         * Holds what was typed while the role wrote. Where nothing was, a part begun earlier can still be
+         * the last line held.
+         */
+        private void hold(List<String> lines, boolean lastIsHalfTyped) {
+            heldLines.addAll(lines);
+            halfTyped = lines.isEmpty() ? halfTyped && !heldLines.isEmpty() : lastIsHalfTyped;
+        }
+
         private void reset(ChatResource chat) {
             printedTurnIds.clear();
             partialTurnIds.clear();
@@ -429,8 +438,8 @@ final class WorkChatDialogue {
         out.flush();
     }
 
-    private record TurnSubmission(@Nullable ChatResource updatedChat, List<String> heldLines, boolean halfTyped,
-    @Nullable ChatEndedEvent ended, List<TurnRef> completedRefs, @Nullable String replyTurnId) {
+    private record TurnSubmission(@Nullable ChatResource updatedChat, @Nullable ChatEndedEvent ended,
+    List<TurnRef> completedRefs, @Nullable String replyTurnId) {
     }
 
     private int execute() throws IOException {
@@ -503,23 +512,18 @@ final class WorkChatDialogue {
             var reset = confirmAndStartNew(null, loop);
             return reset != null ? reset : chat;
         }
-        var submission = sendTurn(message, follower, chat, loop.printedTurnIds);
+        var submission = sendTurn(message, follower, chat, loop);
         return submission == null ? chat : applySubmission(submission, chat, loop);
     }
 
     /**
-     * Takes what the runtime answered to a message: the held lines, the status lines, the turns the
-     * read-back did not carry, the chat's end if it ended meanwhile, and the no-proposal notice.
+     * Takes what the runtime answered to a message: the status lines, the turns the read-back did not
+     * carry, the chat's end if it ended meanwhile, and the no-proposal notice.
      *
      * @return the chat after the submission, or {@code null} when it ended
      */
     private @Nullable ChatResource applySubmission(TurnSubmission submission, ChatResource chat,
                         ChatLoopState loop) {
-        loop.heldLines.addAll(submission.heldLines());
-        // Where nothing was typed meanwhile, a part begun earlier can still be the last line held.
-        loop.halfTyped = submission.heldLines().isEmpty()
-                            ? loop.halfTyped && !loop.heldLines.isEmpty()
-                            : submission.halfTyped();
         var replyTurnId = submission.replyTurnId();
         if (replyTurnId != null && !submission.completedRefs().isEmpty() && loop.statusTurnIds.add(replyTurnId)) {
             // The completion carries the references; the read-back may not. Render them once, here.
@@ -550,20 +554,20 @@ final class WorkChatDialogue {
     }
 
     private @Nullable TurnSubmission sendTurn(String message, ChatStreamFollower follower, ChatResource currentChat,
-                        Set<String> printedTurnIds) throws IOException {
+                        ChatLoopState loop) throws IOException {
         var clientTurnId = UUID.randomUUID().toString();
         while (true) {
             var endedBeforePosting = idleEnd();
             if (endedBeforePosting != null) {
                 // The end arrived after the message was read, or while a retry was asked: post nothing.
-                return new TurnSubmission(currentChat, List.of(), false, endedBeforePosting, List.of(), null);
+                return new TurnSubmission(currentChat, endedBeforePosting, List.of(), null);
             }
             try {
                 if (follower.isActive()) {
-                    return followActiveTurn(message, follower, currentChat, printedTurnIds, clientTurnId);
+                    return followActiveTurn(message, follower, currentChat, loop, clientTurnId);
                 }
                 var updated = client.chatTurn(kind, subjectId, message, clientTurnId, currentChat);
-                return new TurnSubmission(updated, List.of(), false, null, List.of(), null);
+                return new TurnSubmission(updated, null, List.of(), null);
             } catch (IOException failure) {
                 prompt.raw(OperatorRefusedException.screenText(failure, prompt.locale()));
                 var retryTitle = MessageCatalogue.format(prompt.locale(), "common.action.retry", Map.of()) + "?";
@@ -575,7 +579,7 @@ final class WorkChatDialogue {
     }
 
     private TurnSubmission followActiveTurn(String message, ChatStreamFollower follower, ChatResource currentChat,
-                        Set<String> printedTurnIds, String clientTurnId) throws IOException {
+                        ChatLoopState loop, String clientTurnId) throws IOException {
         follower.drainQueuedEvents();
         var endedMeanwhile = follower.takePendingEnded(currentChat.id());
         if (endedMeanwhile == null) {
@@ -584,20 +588,24 @@ final class WorkChatDialogue {
         }
         if (endedMeanwhile != null && currentChat.id().equals(endedMeanwhile.chatId())) {
             // The chat ended while the message was typed: show the cause, post nothing.
-            return new TurnSubmission(currentChat, List.of(), false, endedMeanwhile, List.of(), null);
+            return new TurnSubmission(currentChat, endedMeanwhile, List.of(), null);
         }
         var accepted = client.postTurn(kind, subjectId, message, clientTurnId);
-        printedTurnIds.add(accepted.turnId());
+        loop.printedTurnIds.add(accepted.turnId());
         var outcome = follower.followReply(prompt.reader(), currentChat.id(), accepted.turnId(),
-                            currentChat.role().name(), printedTurnIds);
+                            currentChat.role().name(), loop.printedTurnIds);
+        // Held before anything else can end the step: a chat that is left still tells what it did not send.
+        loop.hold(outcome.heldLines(), outcome.halfTyped());
+        if (outcome.interrupted()) {
+            throw new StartPrompt.InterruptException();
+        }
         if (outcome.leftDialogue()) {
             throw new StartPrompt.StartLeftException();
         }
         var refreshed = outcome.completedViaStream() || outcome.endedEvent() != null
                             ? client.readChatQuietly(kind, subjectId, currentChat)
                             : client.awaitReply(kind, subjectId, accepted.turnId(), currentChat);
-        return new TurnSubmission(refreshed, outcome.heldLines(), outcome.halfTyped(), outcome.endedEvent(),
-                            outcome.completedRefs(), accepted.turnId());
+        return new TurnSubmission(refreshed, outcome.endedEvent(), outcome.completedRefs(), accepted.turnId());
     }
 
     private void showTranscript(ChatResource chat, ChatLoopState loop) {
@@ -1079,6 +1087,8 @@ final class WorkChatDialogue {
             var answer = prompt.askRaw(question, STATE_ID, title, subjectId);
             if (Answers.isYes(answer)) {
                 client.endChat(kind, subjectId);
+                // What was typed for the chat that is over is no message of the new one.
+                tellHeldLinesNotSent(loop);
                 var reopened = client.openChat(kind, subjectId);
                 synchronized (this) {
                     // The loop and the end state are reset before the id is published, so a notice or
@@ -1548,11 +1558,12 @@ final class WorkChatDialogue {
         return isNewCommand(answer.trim()) ? ProposalDecision.NEW : null;
     }
 
-    /** Prints the held lines where the chat ends or is left: no message follows to carry them. */
+    /** Prints the held lines where the chat ends, is left or gives way to a new one: no message carries them. */
     private void tellHeldLinesNotSent(ChatLoopState loop) {
         loop.heldLines.forEach(line -> prompt.line(Style.Role.ATTENTION, "operator.actions.chat.held_not_sent",
                             Map.of("text", OutputSafety.stripControlSequences(line))));
         loop.heldLines.clear();
+        loop.halfTyped = false;
     }
 
     private ProposalDecision askRejectOnly(boolean endedChat) {

@@ -1062,18 +1062,24 @@
     epicMarks = mark ? { ...others, [id]: mark } : others;
   }
 
+  /** The opening of each entry's started step in which its mark was sent last, by the entry. */
+  const epicMarkSentIn = new Map<string, number>();
+
   /**
    * @param id the entry the started step stands on
    * @returns takes the mark the runtime keeps after that step's retry, whichever entry is open then.
-   *   The step the retry was pressed on says that it is saved; one opened since offers no mark more
+   *   The step the retry was pressed on says that it is saved; one opened since offers no mark more,
+   *   unless a mark was sent from there too: that later save says itself how it ends
    */
   function epicMarkSavedOn(id: string): (mark: IdentityMarkRecord) => void {
     const generation = entryGeneration;
-    return (mark) =>
+    return (mark) => {
+      if (epicMarkSentIn.get(id) !== generation) return;
       noteEpicMark(
         id,
         generation === entryGeneration ? { mark, refusal: null, progress: 'saved' } : null,
       );
+    };
   }
 
   /**
@@ -1477,6 +1483,7 @@
                 current={epicMark.mark}
                 refused={epicMark.refusal}
                 failed={!epicMark.refusal && epicMark.progress === 'owed'}
+                onsaving={() => epicMarkSentIn.set(entry?.entry_id ?? '', entryGeneration)}
                 onsaved={epicMarkSavedOn(entry?.entry_id ?? '')}
                 testid="started-mark-editor"
               />

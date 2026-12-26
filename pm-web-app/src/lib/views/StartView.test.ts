@@ -2072,6 +2072,47 @@ describe('the identity mark of an epic’s start', () => {
     expect(screen.getByTestId('started-title')).toHaveTextContent('Relay Hardening');
   });
 
+  it('keeps the mark offered while a save pressed since is on its way, and shows how that one ends', async () => {
+    const { setMark } = arrangeReady();
+    let written: (answer: { mark: { letters: string; colour: string } }) => void = () => {};
+    let refuse: (failure: Error) => void = () => {};
+    setMark
+      .mockReset()
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          written = resolve;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+      );
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await fireEvent.click(await screen.findByTestId('started-mark-editor-save'));
+    arrangeStarted();
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+    );
+    await rendered.rerender({ entryId: 'ent-3f9a2c41', projectId: null, kind: 'epic' });
+    await screen.findByTestId('started-mark');
+    await fireEvent.input(lettersField('started-mark-editor-field'), { target: { value: 'RX' } });
+    await fireEvent.click(screen.getByTestId('started-mark-editor-save'));
+    expect(setMark).toHaveBeenCalledTimes(3);
+
+    written({ mark: { letters: 'RH', colour: 'tone:1' } });
+    await tick();
+    await tick();
+    refuse(new ClientError('timeout'));
+
+    expect(await screen.findByText('The mark could not be saved.')).toBeInTheDocument();
+    expect(lettersField('started-mark-editor-field')).toHaveValue('RX');
+  });
+
   it.each([
     ['the runtime refused the start', true, 'relay-hardening'],
     ['the answer was lost and the entry was started under another id', false, 'relay-health'],
