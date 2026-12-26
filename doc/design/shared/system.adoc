@@ -196,7 +196,7 @@ While the runtime is not simply running, the view states it on its first line, i
 [#channels]
 === Who May
 
-Stopping, restarting, and upgrading the runtime, with the check for a newer version and the withdraw of an upgrade, are operator acts: privileged endpoints of the runtime, reached from the terminal client's operator verbs and from a paired browser of the web app, the operator's two channels, never from a link of a state or a tool of a model (link:../../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation]). Each is audited with its channel and device. Starting is no privileged act: every verb of `pm-operator` that needs the runtime starts it on demand, and `pm-operator runtime start` starts it explicitly (link:../../specification/cli-and-security/01-cli-and-installer.adoc#cli-daemon-access[Runtime Access & On-Demand Start]). The verbs the specification names as working without it never start a stopped runtime: `status`, `system`, which say that the runtime is not running, the signal `drain`, `harness status`, and `runtime stop` (with `--withdraw` too), which has nothing to stop and exits without starting it (link:../terminal-client/25-system.adoc#t-not-running[Terminal Client, System, Not Running]); `runtime restart` without a runtime starts it. The web app is served by the runtime, so it cannot start a stopped one; it says how (<<stopped>>).
+Stopping, restarting, and upgrading the runtime, with the check for a newer version and the withdraw of an upgrade, are operator acts: privileged endpoints of the runtime, reached from the terminal client's operator verbs and from a paired browser of the web app, the operator's two channels, never from a link of a state or a tool of a model (link:../../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation]). Each is audited with its channel and device. Starting is no privileged act: every verb of `pm-operator` that needs the runtime starts it on demand, and `pm-operator runtime start` starts it explicitly (link:../../specification/cli-and-security/01-cli-and-installer.adoc#cli-daemon-access[Runtime Access & On-Demand Start]). The verbs the specification names as working without it never start a stopped runtime: `status`, `system`, which say that the runtime is not running, the signal `drain`, `client status`, and `runtime stop` (with `--withdraw` too), which has nothing to stop and exits without starting it (link:../terminal-client/25-system.adoc#t-not-running[Terminal Client, System, Not Running]); `runtime restart` without a runtime starts it. The web app is served by the runtime, so it cannot start a stopped one; it says how (<<stopped>>).
 
 The signal `pm-operator drain` of the specification stays as it is: it works whatever state the runtime is in, even when its API does not answer, and drains with the drain timeout; it asks nothing and offers no choice, and a drain it started (or the service manager, or the OS shutting down) cannot be withdrawn. The acts below are the operator's form, with what runs shown first and the choice of when; they are the states `runtime.actions`, `runtime.confirm-stop`, `runtime.draining`, `runtime.stopped`, `runtime.start`, and `runtime.running` of link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-1[UC-SYS-1].
 
@@ -292,12 +292,12 @@ While the runtime drains, every client shows one line at the top of every view, 
   runtime stops as you chose and starts on 0.10.0; running work goes on from its last
   committed state.
   If any step fails, 0.9.1 stays or is restored, and you are told why.
-  Afterwards: pm-operator harness update for 2 harnesses.
+  Afterwards: pm-operator client update for 2 harnesses.
                                             [Upgrade when done]  [Not now]
 ----
 
 * It is the state `runtime.confirm-upgrade` of the use case: the same choice of when as the stop, the same preselection; the buttons `Upgrade when done` and `Upgrade now`.
-* *Afterwards* names what the operator does after it: the harnesses' bundles that are installed for the old release (link:../../specification/cli-and-security/01-cli-and-installer.adoc#command-tree[Command Tree], `harness update`); the line is left out where there are none.
+* *Afterwards* names what the operator does after it: the harnesses' bundles that are installed for the old release (link:../../specification/cli-and-security/01-cli-and-installer.adoc#command-tree[Command Tree], `client update`); the line is left out where there are none.
 * Pre-1.0 there is no migration of the stores beyond what the specification defines; the confirmation says nothing about one.
 
 [#upgrade-progress]
@@ -344,7 +344,7 @@ _Try again_ is offered where the cause can pass (a download, a check of the sour
 
 * *The web app* is served by the runtime, so after an upgrade it is of the old release until it loads again. When it connects to a runtime of another release, it says `The runtime now runs 0.10.0; the web app loads again.` and loads again by itself, unless a field holds text not sent yet; then the line offers _Load again_ and waits for the operator.
 * *The console* of the terminal client is a process of the old release: it compares its version with the runtime's on its first request after the reconnect, prints `The runtime runs 0.10.0, this console 0.9.1. Leave it and open pm-operator again.`, and goes on working where the runtime accepts its requests; a verb run as one shell command starts the new binary through the switched link and is of the new release.
-* *A relay* of another release forwards normally (link:../../../../pm-mcp-core/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#_drain_stop_upgrade[Drain, Stop & Upgrade]); the system view counts the harness sessions on it (<<identity>>), and the harnesses' bundles are updated with `pm-operator harness update`.
+* *A relay* of another release forwards normally (link:../../../../pm-mcp-core/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#_drain_stop_upgrade[Drain, Stop & Upgrade]); the system view counts the harness sessions on it (<<identity>>), and the harnesses' bundles are updated with `pm-operator client update`.
 
 [#several]
 === Several Clients, One Runtime

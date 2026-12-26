@@ -20,6 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Instant;
@@ -72,6 +75,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("OverviewFullScreenAppTest")
 @EnableGeneratorController
@@ -185,10 +191,23 @@ class OverviewFullScreenAppTest {
                         }
                         """;
 
+    /** Three rows of what waits: a landing, a waiver and a stalled epic. */
+    private static final String THREE_NEEDS_JSON = """
+                        {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":3,"items":[
+                          {"kind":"landing_failed","plan":{"id":"pln-landing","title":"Landing of the relay"},
+                           "since":"2026-10-20T11:00:00Z","blocks":"plan"},
+                          {"kind":"waiver","link":"/api/v1/decisions/WR-2","plan":{"id":"pln-waiver","title":"Waiver plan"},
+                           "since":"2026-10-20T11:05:00Z","blocks":"plan"},
+                          {"kind":"stalled","epic":{"id":"epc-stalled","title":"Stalled epic"},
+                           "since":"2026-10-20T11:10:00Z","blocks":"epic"}]}
+                        """;
+
     private RuntimeFixture fixture;
     private final Map<String, Integer> requestCounts = new ConcurrentHashMap<>();
     /** The list of what waits the fixture serves, or {@code null} to leave it unserved. */
     private volatile @Nullable String needsJson;
+    /** Whether the runtime opens its event stream, or answers that there is none. */
+    private volatile boolean eventsServed;
     /** The routes of the plan whose task is live, or {@code null} to leave them unserved. */
     private volatile FakeRuntimeServer.@Nullable Handler liveRoutes;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
@@ -204,6 +223,8 @@ class OverviewFullScreenAppTest {
             var live = liveRoutes;
             if (live != null && path.startsWith("/api/v1/plans/pln-live/")) {
                 live.handle(request, response);
+            } else if (eventsServed && "/api/v1/events".equals(path)) {
+                response.openEvents(200);
             } else if ("/api/v1/status".equals(path)) {
                 response.json(200, STATUS_JSON);
             } else if ("/api/v1/projects".equals(path)) {
@@ -262,9 +283,26 @@ class OverviewFullScreenAppTest {
     }
 
     private OverviewFullScreenApp createApp(VirtualScreenTerminal virtual, OverviewFullScreenApp.InitialSelection sel) {
+        return createApp(virtual, sel, new ConsoleNoticeBuffer());
+    }
+
+    private OverviewFullScreenApp createApp(VirtualScreenTerminal virtual, OverviewFullScreenApp.InitialSelection sel,
+                        ConsoleNoticeBuffer notices) {
         var context = createContext(virtual);
         var store = new OverviewStateStore(context.stateDirectory());
-        return new OverviewFullScreenApp(context, virtual.terminal(), sel, clock, store, context.noticeBuffer());
+        return new OverviewFullScreenApp(context, virtual.terminal(), sel, clock, store, notices);
+    }
+
+    private static void await(String what, BooleanSupplier condition) {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+        }
+        assertTrue(condition.getAsBoolean(), () -> "timed out waiting for " + what);
+    }
+
+    private static String lines(OverviewFullScreenApp app) {
+        return String.join("\n", app.stack().rows().stream().map(TuiRow::line).toList());
     }
 
     @Test
@@ -373,15 +411,7 @@ class OverviewFullScreenAppTest {
     @Test
     @DisplayName("! on a row of what waits runs exactly the command that row prints")
     void bangOnANeedsRowRunsThePrintedCommand() throws Exception {
-        needsJson = """
-                            {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":3,"items":[
-                              {"kind":"landing_failed","plan":{"id":"pln-landing","title":"Landing of the relay"},
-                               "since":"2026-10-20T11:00:00Z","blocks":"plan"},
-                              {"kind":"waiver","link":"/api/v1/decisions/WR-2","plan":{"id":"pln-waiver","title":"Waiver plan"},
-                               "since":"2026-10-20T11:05:00Z","blocks":"plan"},
-                              {"kind":"stalled","epic":{"id":"epc-stalled","title":"Stalled epic"},
-                               "since":"2026-10-20T11:10:00Z","blocks":"epic"}]}
-                            """;
+        needsJson = THREE_NEEDS_JSON;
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
         app.loadInitialData(createContext(virtual).runtime(false));
@@ -426,39 +456,70 @@ class OverviewFullScreenAppTest {
         assertEquals(1, OverviewFullScreenApp.countOf(Map.of("count", 10), ConsoleNoticeBuffer.Category.DECISION));
     }
 
-    @Test
-    @DisplayName("handleLiveEvent handles empty data, malformed data, and notices")
-    void handleLiveEvent() throws Exception {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   ", "{not-valid-json", "[]"})
+    @DisplayName("an event without a readable frame holds no notice and reads nothing")
+    void unreadableLiveEvent(@Nullable String data) throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
-        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        var runtime = createContext(virtual).runtime(false);
-        app.loadInitialData(runtime);
+        var notices = new ConsoleNoticeBuffer();
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT, notices);
+        app.loadInitialData(createContext(virtual).runtime(false));
+        notices.activate();
+        requestCounts.clear();
 
-        // Blank and null data
-        app.handleLiveEvent("ping", null);
-        app.handleLiveEvent("ping", "");
-        app.handleLiveEvent("ping", "   ");
+        // The name alone would hold a notice and read the levels again.
+        app.handleLiveEvent("decision", data);
+        app.handleLiveEvent("project.updated", data);
 
-        // Malformed JSON
-        app.handleLiveEvent("event", "{not-valid-json");
-
-        // Notice buffering
-        var noticeData = "{\"type\":\"decision\",\"message\":\"Need approval\"}";
-        app.handleLiveEvent("decision", noticeData);
-
-        // Structural change event
-        app.handleLiveEvent("project.updated", "{\"type\":\"project.updated\",\"project_id\":\"pm-mcp-clients\"}");
-        assertNotNull(app.buildScreen());
+        assertFalse(notices.hasHeldNotices());
+        assertEquals(Map.of(), requestCounts);
     }
 
     @Test
-    @DisplayName("handleSseDisconnect marks connected false when stopped")
+    @DisplayName("a question's event is held as a notice, a structural one reads the levels again")
+    void handleLiveEvent() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var notices = new ConsoleNoticeBuffer();
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT, notices);
+        app.loadInitialData(createContext(virtual).runtime(false));
+        notices.activate();
+        assertFalse(notices.hasHeldNotices());
+
+        app.handleLiveEvent("decision", "{\"type\":\"decision\",\"message\":\"Need approval\"}");
+
+        assertTrue(notices.hasHeldNotices());
+
+        needsJson = THREE_NEEDS_JSON;
+        assertFalse(lines(app).contains("Stalled epic"), lines(app));
+
+        app.handleLiveEvent("project.updated", "{\"type\":\"project.updated\",\"project_id\":\"pm-mcp-clients\"}");
+
+        assertTrue(lines(app).contains("Stalled epic"), lines(app));
+    }
+
+    @Test
+    @DisplayName("the view is connected while the event stream is open and not after it broke")
     void handleSseDisconnect() throws Exception {
+        eventsServed = true;
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.stop();
-        app.handleSseDisconnect();
-        assertFalse(app.buildScreen().connected());
+        assertFalse(app.buildScreen().connected(), "nothing is connected before the view runs");
+        var view = Thread.ofPlatform().start(() -> {
+            try {
+                app.run(new PrintWriter(new StringWriter()));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        await("the open stream", () -> app.buildScreen().connected());
+
+        fixture.stop();
+
+        await("the broken stream", () -> !app.buildScreen().connected());
+        virtual.type("q");
+        view.join(TimeUnit.SECONDS.toMillis(5));
+        assertFalse(view.isAlive(), "q leaves the view");
     }
 
     @Test
@@ -537,33 +598,35 @@ class OverviewFullScreenAppTest {
     }
 
     @Test
-    @DisplayName("applyRefreshedData updates matching levels")
+    @DisplayName("applyRefreshedData puts what was read in the level it was read for, and in no other")
     void applyRefreshedData() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
         var runtime = createContext(virtual).runtime(false);
-
+        var renamed = "Renamed " + Generators.letterStrings(6, 12).next();
+        var detail = ProjectDetailResponse.fromJson(DETAIL_CLIENTS_JSON.replace("Console history of answers", renamed));
+        var ended = EndedWorkPage.fromJson(ENDED_CLIENTS_JSON.replace("Relay drops events on reconnect", renamed));
         app.loadInitialData(runtime);
 
-        // Apply to OVERVIEW
-        app.applyRefreshedData(TuiLevel.Kind.OVERVIEW, null, null, null);
-        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
-
-        // Mismatched kind does not crash
-        app.applyRefreshedData(TuiLevel.Kind.PROJECT_BY_PLAN, "pm-mcp-clients", null, null);
-        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
-
-        // Drill into project
-        app.openProject(runtime, "pm-mcp-clients", false, null);
-        var detail = OverviewFullScreenApp.fetchTargetDetail(runtime, TuiLevel.Kind.PROJECT_BY_PLAN, "pm-mcp-clients");
+        var overviewBefore = lines(app);
         app.applyRefreshedData(TuiLevel.Kind.PROJECT_BY_PLAN, "pm-mcp-clients", detail, null);
-        assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
+        assertEquals(overviewBefore, lines(app), "the overview takes no project's detail");
 
-        // Open ended
+        needsJson = THREE_NEEDS_JSON;
+        app.applyRefreshedData(TuiLevel.Kind.OVERVIEW, null, null, null);
+        assertTrue(lines(app).contains("Stalled epic"), lines(app));
+
+        app.openProject(runtime, "pm-mcp-clients", false, null);
+        assertFalse(lines(app).contains(renamed), lines(app));
+        app.applyRefreshedData(TuiLevel.Kind.PROJECT_BY_PLAN, "another-project", detail, null);
+        assertFalse(lines(app).contains(renamed), "another project's detail is not taken: " + lines(app));
+        app.applyRefreshedData(TuiLevel.Kind.PROJECT_BY_PLAN, "pm-mcp-clients", detail, null);
+        assertTrue(lines(app).contains(renamed), lines(app));
+
         app.openEnded(runtime, "pm-mcp-clients");
-        var ended = OverviewFullScreenApp.fetchTargetEnded(runtime, TuiLevel.Kind.ENDED, "pm-mcp-clients");
+        assertFalse(lines(app).contains(renamed), lines(app));
         app.applyRefreshedData(TuiLevel.Kind.ENDED, "pm-mcp-clients", null, ended);
-        assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
+        assertTrue(lines(app).contains(renamed), lines(app));
     }
 
     @Test
@@ -691,20 +754,26 @@ class OverviewFullScreenAppTest {
     @Test
     @DisplayName("keyHandler covers navigation, help, system views, and exit")
     void keyHandlerNavigationAndHelp() throws Exception {
+        needsJson = THREE_NEEDS_JSON;
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
         var runtime = createContext(virtual).runtime(false);
         app.loadInitialData(runtime);
+        var ran = new ArrayList<List<String>>();
+        app.verbRunner(args -> {
+            ran.add(List.of(args));
+            return 0;
+        });
 
         var handler = app.keyHandler();
 
-        // Navigation
-        assertTrue(handler.handle(TuiKeyAction.MOVE_DOWN));
-        assertTrue(handler.handle(TuiKeyAction.MOVE_UP));
-        assertTrue(handler.handle(TuiKeyAction.PAGE_DOWN));
-        assertTrue(handler.handle(TuiKeyAction.PAGE_UP));
-        assertTrue(handler.handle(TuiKeyAction.FIRST));
-        assertTrue(handler.handle(TuiKeyAction.LAST));
+        // Navigation: the headings of the groups are passed over
+        assertSelected(app, handler, TuiKeyAction.FIRST, "Waiver plan");
+        assertSelected(app, handler, TuiKeyAction.MOVE_DOWN, "Landing of the relay");
+        assertSelected(app, handler, TuiKeyAction.MOVE_UP, "Waiver plan");
+        assertSelected(app, handler, TuiKeyAction.PAGE_DOWN, "Overview resource of the runtime");
+        assertSelected(app, handler, TuiKeyAction.PAGE_UP, "Waiver plan");
+        assertSelected(app, handler, TuiKeyAction.LAST, "Overview resource of the runtime");
 
         // Help toggle on overview
         assertTrue(handler.handle(TuiKeyAction.HELP));
@@ -716,18 +785,33 @@ class OverviewFullScreenAppTest {
         assertTrue(handler.handle(TuiKeyAction.REPORTS));
         assertEquals(TuiLevel.Kind.REPORTS, app.stack().level().kind());
         assertTrue(handler.handle(TuiKeyAction.BACK));
+        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
 
         assertTrue(handler.handle(TuiKeyAction.SYSTEM));
         assertEquals(TuiLevel.Kind.SYSTEM, app.stack().level().kind());
         assertTrue(handler.handle(TuiKeyAction.BACK));
+        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
 
-        // Reload, Actions, Waits
+        // Reload reads the overview again
+        requestCounts.clear();
         assertTrue(handler.handle(TuiKeyAction.RELOAD));
-        assertTrue(handler.handle(TuiKeyAction.ACTIONS));
+        assertEquals(1, requestCounts.getOrDefault("/api/v1/projects", 0), requestCounts.toString());
+
+        // Waits runs the command of the selected row
+        app.stack().select(rowOf(app, "Stalled epic"));
         assertTrue(handler.handle(TuiKeyAction.WAITS));
+        assertEquals(List.of(List.of("epic", "epc-stalled")), ran);
 
         // Leave returns false
         assertFalse(handler.handle(TuiKeyAction.LEAVE));
+    }
+
+    private static void assertSelected(OverviewFullScreenApp app, TuiScreenDriver.KeyHandler handler,
+                        TuiKeyAction key, String expected) {
+        assertTrue(handler.handle(key), key + " keeps the view open");
+        var selected = app.stack().selected();
+        assertNotNull(selected, key.toString());
+        assertTrue(selected.line().contains(expected), key + " selected " + selected.line() + "\n" + lines(app));
     }
 
     @Test
@@ -994,15 +1078,6 @@ class OverviewFullScreenAppTest {
         private List<String> entryTexts() {
             return app.stack().rows().stream().map(TuiRow::line).filter(line -> line.contains("wrote"))
                                 .map(line -> line.substring(line.indexOf("wrote") + "wrote".length()).strip()).toList();
-        }
-
-        private void await(String what, BooleanSupplier condition) {
-            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
-                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
-            }
-            assertTrue(condition.getAsBoolean(), () -> "timed out waiting for " + what + ": "
-                                + app.stack().rows().stream().map(TuiRow::line).toList());
         }
 
         @Test

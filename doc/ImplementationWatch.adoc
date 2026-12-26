@@ -24,7 +24,7 @@ here moved here with it, and an item whose section stayed behind stays with it. 
 
 |link:implementation-watch/cli-and-security.adoc[CLI & Security]
 |`CLI`
-|11
+|10
 |link:specification/cli-and-security.adoc[CLI, Coordination & Security Specification] (the parts here)
 
 |link:implementation-watch/harness-integration.adoc[Harness Integration]
@@ -34,8 +34,8 @@ here moved here with it, and an item whose section stayed behind stays with it. 
 
 |link:implementation-watch/runtime-model.adoc[Runtime Model]
 |`RUN`
-|5
-|link:specification/runtime-model.adoc[Runtime & Interaction Model Specification] (the relay rules and the encoder of `pm-api`) and link:specification/cli-and-security.adoc[CLI, Coordination & Security Specification] (the on-demand start)
+|3
+|link:specification/runtime-model.adoc[Runtime & Interaction Model Specification] (the relay rules and the encoder of `pm-api`)
 
 |link:implementation-watch/job-runtime.adoc[Job Runtime]
 |`JOB`

@@ -291,6 +291,17 @@ class PmOperatorTest {
         }
 
         @Test
+        @DisplayName("reports not running for a dead process that left its record and its token")
+        void deadRecordWithStaleToken() throws Exception {
+            Files.createDirectories(fixture.paths().stateDir());
+            Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + (Integer.MAX_VALUE - 1) + "}");
+            fixture.writeToken(Generators.letterStrings(16, 32).next());
+
+            assertEquals(0, run("status"));
+            assertEquals("runtime   not running", out.toString().strip());
+        }
+
+        @Test
         @DisplayName("reports not running when the recorded runtime does not answer")
         void silentRecord() throws Exception {
             writeLiveRecord(fixture);

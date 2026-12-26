@@ -19,7 +19,7 @@ Every string is loaded from the message catalogue (English and German); no user-
 
 ## Prerequisites
 
-- **Node.js**: Version 22.17 or later (`node --version`). This is the SvelteKit 3 floor; 22.0–22.16 are rejected.
+- **Node.js**: Version 22.22.2 or later (`node --version`). jsdom 31, which the unit tests run in, requires it.
 - **npm**: Version 10.x or later (`npm --version`).
 - **Java 25 & Maven**: For running `pm-mock-runtime` during development.
 

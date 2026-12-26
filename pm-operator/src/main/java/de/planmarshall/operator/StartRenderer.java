@@ -200,7 +200,7 @@ final class StartRenderer {
         }
         prompt.raw("  " + (typedId != null ? text("start.ready.id_typed", Map.of("id", sanitize(typedId)))
                             : text("start.ready.id_row", Map.of("id", sanitize(ready.planId()),
-                                                KEY_ORIGIN, idOrigin(ready)))));
+                            KEY_ORIGIN, idOrigin(ready)))));
     }
 
     private String idOrigin(StartReadyResource ready) {
@@ -354,7 +354,7 @@ final class StartRenderer {
         var ready = state.ready();
         var entry = requireEntry(state);
         return sanitize(Stream.of(ready != null ? ready.title() : null, ready != null ? ready.planId() : null,
-                                                entry.title(), entry.planId())
+                            entry.title(), entry.planId())
                             .filter(name -> name != null && !name.isBlank())
                             .findFirst().orElseGet(entry::entryId));
     }

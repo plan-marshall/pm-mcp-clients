@@ -279,7 +279,7 @@ While the state is a server state, the client shows what the runtime reports on 
 [#resume]
 === Interruption and Resume
 
-The state lives in the runtime, never in the client. The operator stops anywhere with `q` or `Ctrl+C`; the console prints where the dialogue stopped and how to continue it, and returns to its prompt (a verb run as one shell command exits with `3` or `130` instead):
+The state lives in the runtime, never in the client. The operator stops anywhere with `q` or `Ctrl+C`; the console prints where the dialogue stopped and how to continue it, and returns to its prompt (a verb run as one shell command exits instead, with `130` after `Ctrl+C` and after `q` with the code of xref:01-commands.adoc#exit-codes[Exit Codes]):
 
 ----
 Left [3/7] Models. Nothing was sent. Enter continues the setup.

@@ -285,7 +285,7 @@ The exit codes are those of a verb run as one shell command; the console itself 
 |usage: an unknown verb, option, or option value (picocli).
 
 |`3`
-|not finished: the run stopped at a choice it was not given (`--no-input`), or the operator left it (`q`) before its done state; the state stays where it is.
+|not finished: the run stopped at a choice it was not given (`--no-input`), or the operator left the verb (`q`) before its done state where something is owed (the choice of `find`; the provider check of `credentials verify`; `credentials migrate`; the confirmation of `runtime stop`, `runtime restart`, `runtime upgrade` and `roles qualify`; the questions of `project add`); the state stays where it is. `credentials set` and `credentials rotate` end here too when the input ends at the kind, the secret or the confirmation, or after the third answer that names no kind; `q` leaves neither prompt: it names no kind, and at the secret it is read as part of the secret. `q` exits `0` at the confirmation before a secret is stored, in an aspect of `config`, in the start of `plan add` and `epic add`, at the confirmation of `plan cancel` and `plan pause`, in `cleanup` and in `project setup`, where leaving is an answer and nothing is owed, and `1` in `accept-edit`, where the edit stays unaccepted.
 
 |`4`
 |operator checks: no interactive terminal, or a coding-agent environment (link:../../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation], item 2).

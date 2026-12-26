@@ -412,6 +412,19 @@ class AnswerDirectFormTest {
         assertFalse(out.toString().contains("phase-9"), out.toString());
     }
 
+    @ParameterizedTest(name = "answer Q-31 {0}")
+    @ValueSource(strings = {"1", "later"})
+    @DisplayName("an answer names its channel, which the runtime's audit record carries (PM-SEC-6)")
+    void actNamesItsChannel(String argument) throws Exception {
+        serve("Q-31", decision("Q-31"));
+
+        var code = run("en", "", "answer", "Q-31", argument);
+
+        assertEquals(0, code, err.toString());
+        assertEquals(1, acts.size(), acts.toString());
+        assertTrue(acts.getFirst().contains("\"channel\":\"cli\""), acts.toString());
+    }
+
     private void serve(String id, String envelope) throws IOException {
         fixture.start((request, response) -> {
             var target = request.target();

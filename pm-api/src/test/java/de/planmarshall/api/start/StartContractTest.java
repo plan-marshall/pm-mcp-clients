@@ -614,7 +614,7 @@ class StartContractTest {
                     List.of(), List.of(), true, false, StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
 
             var state = StartStateResource.of(entry, StartReadyResource.ofPlan(null, id + "-2", null), null, null,
-                    List.of(), refused);
+                    List.of()).withCommitRefused(refused);
 
             var fact = Map.of("reason", "plan_id_taken", "detail",
                     Map.of("key", "start.commit_refused.plan_id_taken", "args", Map.of("id", id, "free", id + "-2")));
@@ -658,7 +658,7 @@ class StartContractTest {
             var ready = StartReadyResource.ofEpic(null, id + "-2", true, ConfigOrigin.PROJECT, 1, 0);
 
             var state = StartStateResource.fromJson(
-                    StartStateResource.of(entry, ready, null, null, List.of(), refused).toJson());
+                    StartStateResource.of(entry, ready, null, null, List.of()).withCommitRefused(refused).toJson());
 
             assertEquals("start-epic.ready", state.operator().stateId());
             assertEquals(ready, state.ready());

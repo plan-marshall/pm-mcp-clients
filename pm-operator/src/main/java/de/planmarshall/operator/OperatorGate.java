@@ -53,7 +53,7 @@ public final class OperatorGate {
     private static final String UNMAPPED_MARKER = "AI_AGENT";
 
     /** The prefix of every Codex variable: any of them marks the Codex CLI. */
-    private static final String CODEX_PREFIX = "CODEX_";
+    static final String CODEX_PREFIX = "CODEX_";
 
     /** The signals the gate knows beside the Harness Integration Table, per client id. */
     private static final Map<String, List<String>> EXTRA_SIGNALS = Map.of(
@@ -168,7 +168,11 @@ public final class OperatorGate {
         return null;
     }
 
-    private static List<HostDetection.Harness> harnessesFor(Map<String, String> environment) {
+    /**
+     * @param environment the environment that names the machine root
+     * @return the effective profile rows
+     */
+    static List<HostDetection.Harness> harnessesFor(Map<String, String> environment) {
         return HostDetection.fromProfiles(ProfileDocumentReader.readEffectiveProfiles(environment));
     }
 
@@ -197,7 +201,7 @@ public final class OperatorGate {
      * @param harnesses the effective profile rows
      * @return its signals, primary first, then the ones the table does not carry
      */
-    private static List<HostDetection.Signal> signalsOf(String harnessId, List<HostDetection.Harness> harnesses) {
+    static List<HostDetection.Signal> signalsOf(String harnessId, List<HostDetection.Harness> harnesses) {
         var signals = new ArrayList<HostDetection.Signal>();
         HostDetection.harness(harnessId, harnesses).ifPresent(harness -> {
             signals.addAll(harness.primarySignals());

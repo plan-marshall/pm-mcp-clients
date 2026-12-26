@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.transcript;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Checks the colour rule on the attribute lines of captures generated inside this test run
@@ -41,6 +43,11 @@ import org.junit.jupiter.api.condition.OS;
  * rule {@code ─}), and a selection drawn as plain reverse video. Screens that a later plan still
  * rebuilds carry a line in {@code screen-captures/colour-rule-allowlist.txt}; every other screen
  * must comply. The operator's own capture files are never read.
+ *
+ * <p>Only the set {@code colour-rule} is checked. It holds one capture of each kind of screen; the
+ * sets of the plans repeat those kinds in other states and languages, which use the same styles, and
+ * running them all here would add minutes to every build of the integration tests. A new kind of
+ * screen gets its line in {@code colour-rule.txt}.
  */
 @DisplayName("pm-operator colour rule on generated screen captures")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -72,31 +79,64 @@ class AttributeColourCheckIT {
         for (var capture : ScreenCaptureIT.readSet(CAPTURE_SET)) {
             captures.capture(capture, output);
         }
-        var allowlist = readAllowlist();
-        var failures = new ArrayList<String>();
-        try (Stream<Path> files = Files.list(output)) {
-            for (var attrs : files.filter(path -> path.getFileName().toString().endsWith(ATTRS_SUFFIX))
-                                .sorted()
-                                .toList()) {
-                var name = attrs.getFileName().toString();
-                var screen = name.substring(0, name.length() - ATTRS_SUFFIX.length());
-                var text = output.resolve(screen + ".txt");
-                assertTrue(Files.exists(text), "the screen text of " + screen + " was not written");
-                var violations = violations(Files.readString(text, StandardCharsets.UTF_8),
-                                    Files.readString(attrs, StandardCharsets.UTF_8));
-                if (violations.isEmpty()) {
-                    continue;
-                }
-                var entry = allowlist.get(screen);
-                if (entry == null) {
-                    failures.add(screen + ": " + String.join("; ", violations));
-                } else if (entry.ownerPlan().isBlank() || entry.justification().isBlank()) {
-                    failures.add(screen + ": allowlist entry carries no owner-plan or no justification");
-                }
-            }
+        for (var capture : ScreenCaptureIT.readSet(CAPTURE_SET)) {
+            assertTrue(Files.exists(output.resolve(capture.name() + ATTRS_SUFFIX)),
+                                "no attribute lines were written for " + capture.name());
         }
+
+        var failures = failures(output, readAllowlist());
+
         assertTrue(failures.isEmpty(), "the colour rule failed on captures generated in this run:\n"
                             + String.join("\n", failures));
+    }
+
+    @Test
+    @DisplayName("a planted capture with a role colour on a text cell fails the check, unless it is allowlisted")
+    void plantedCaptureFailsTheCheck(@TempDir Path planted) throws Exception {
+        Files.writeString(planted.resolve("clean.txt"), "  \u2713 done\n");
+        Files.writeString(planted.resolve("clean" + ATTRS_SUFFIX), "row 1: 0-1 - 2-2 c2 3-6 -\n");
+        assertEquals(List.of(), failures(planted, Map.of()));
+
+        Files.writeString(planted.resolve("planted.txt"), "  \u2713 done\n");
+        Files.writeString(planted.resolve("planted" + ATTRS_SUFFIX), "row 1: 0-3 - 4-7 c2\n");
+
+        assertEquals(List.of("planted: row 1 cols 4-7 carry role colour c2 on text, not one glyph"),
+                            failures(planted, Map.of()));
+        assertEquals(List.of(), failures(planted,
+                            Map.of("planted", new AllowEntry("planted", "PLAN-0", "a later plan rebuilds it"))));
+    }
+
+    private static List<Path> captures(Path output) throws IOException {
+        try (Stream<Path> files = Files.list(output)) {
+            return files.filter(path -> path.getFileName().toString().endsWith(ATTRS_SUFFIX)).sorted().toList();
+        }
+    }
+
+    /**
+     * @param output    the directory the captures were written to
+     * @param allowlist the screens allowed to fail
+     * @return one line per capture that breaks the colour rule and is not allowlisted
+     */
+    private static List<String> failures(Path output, Map<String, AllowEntry> allowlist) throws IOException {
+        var failures = new ArrayList<String>();
+        for (var attrs : captures(output)) {
+            var name = attrs.getFileName().toString();
+            var screen = name.substring(0, name.length() - ATTRS_SUFFIX.length());
+            var text = output.resolve(screen + ".txt");
+            assertTrue(Files.exists(text), "the screen text of " + screen + " was not written");
+            var violations = violations(Files.readString(text, StandardCharsets.UTF_8),
+                                Files.readString(attrs, StandardCharsets.UTF_8));
+            if (!violations.isEmpty() && !allowlist.containsKey(screen)) {
+                failures.add(screen + ": " + String.join("; ", violations));
+            }
+        }
+        return failures;
+    }
+
+    @Test
+    @DisplayName("the allowlist is empty: every screen has been rebuilt")
+    void allowlistIsEmpty() throws Exception {
+        assertEquals(Map.of(), readAllowlist());
     }
 
     @Test

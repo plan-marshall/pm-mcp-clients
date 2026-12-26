@@ -20,6 +20,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
@@ -30,6 +31,7 @@ import java.util.function.Consumer;
 
 import de.planmarshall.api.chat.ChatRoutes;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.mock.MockRuntime;
@@ -97,12 +99,14 @@ class StartDialogueTest {
     @Test
     @DisplayName("plan add asks for the source, continues, and starts")
     void planAddInteractively() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES,
-                            "d\nAdd a Codeberg provider\n\n\n\n",
+        var description = Generators.letterStrings(12, 24).next();
+        var outcome = runWithCode(StandardScenarios.START_SOURCES,
+                            "d\n" + description + "\n\n\n\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains("Add a Codeberg provider"), rendered),
-                            () -> assertTrue(rendered.contains("has started"), rendered));
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.sent("add_description", "text", description), outcome.requests().toString()),
+                            () -> assertTrue(outcome.rendered().contains("has started"), outcome.rendered()));
     }
 
     @Test
@@ -446,12 +450,15 @@ class StartDialogueTest {
     @Test
     @DisplayName("the list asks copy or move, removes one source, and starts")
     void documentsModeAndRemove() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES,
-                            "f\ndoc.md\n\n2\nx\n1\nd\nA change\n\n\n\n",
+        var description = Generators.letterStrings(12, 24).next();
+        var outcome = runWithCode(StandardScenarios.START_SOURCES,
+                            "f\ndoc.md\n\n2\nx\n1\nd\n" + description + "\n\n\n\n",
                             "plan", "add", "--project", PROJECT);
+        var rendered = outcome.rendered();
         assertAll(
+                            () -> assertEquals(0, outcome.code(), rendered),
                             () -> assertTrue(rendered.contains("moved"), rendered),
-                            () -> assertTrue(rendered.contains("A change"), rendered),
+                            () -> assertTrue(outcome.sent("add_description", "text", description), outcome.requests().toString()),
                             () -> assertTrue(rendered.contains("has started"), rendered));
     }
 
@@ -480,12 +487,14 @@ class StartDialogueTest {
     @Test
     @DisplayName("the ready step edits the title and the id before starting")
     void readyEdit() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES,
-                            "d\nA change\n\n\ne\nMy Title\nmy-id\n\n",
+        var title = Generators.letterStrings(12, 24).next();
+        var outcome = runWithCode(StandardScenarios.START_SOURCES,
+                            "d\nA change\n\n\ne\n" + title + "\nmy-id\n\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains("My Title"), rendered),
-                            () -> assertTrue(rendered.contains("my-id has started"), rendered));
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.sent("create", "title", title), outcome.requests().toString()),
+                            () -> assertTrue(outcome.rendered().contains("my-id has started"), outcome.rendered()));
     }
 
     @Test
@@ -974,6 +983,22 @@ class StartDialogueTest {
                                 .map(MockHttpRequest::bodyText)
                                 .findFirst()
                                 .orElseThrow(() -> new AssertionError("nothing was posted to " + path));
+        }
+
+        /**
+         * @param act   the act of the start the request belongs to, the last segment of its path
+         * @param field the field of the request's body
+         * @param value the value the operator typed
+         * @return whether the act was sent with the value in this field
+         */
+        boolean sent(String act, String field, String value) {
+            return requests.stream().filter(request -> request.path().endsWith("/" + act)).anyMatch(request -> {
+                try {
+                    return value.equals(JsonTree.string(JsonTree.asObject(JsonTree.parse(request.bodyText())), field));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
         }
 
         /** @return whether anything was posted to the path */

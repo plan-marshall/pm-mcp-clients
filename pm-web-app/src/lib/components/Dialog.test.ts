@@ -117,6 +117,8 @@ describe('Dialog', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog');
 
+    // A closed popover takes no focus. jsdom has no `showPopover()`, so the test opens it by hand.
+    screen.getByTestId('outside-popover').style.display = 'block';
     const outside = screen.getByTestId('outside-popover-action');
     outside.focus();
     expect(document.activeElement).toBe(outside);

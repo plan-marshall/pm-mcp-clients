@@ -192,35 +192,25 @@ class OperatorContextTerminalTest {
     }
 
     @Test
-    @DisplayName("a command that lends its owned terminal to nested commands closes it in finally")
-    @SuppressWarnings("java:S108")
-    void commandLendingOwnedTerminalClosesIt() throws Exception {
-        try (var owned = VirtualScreenTerminal.create(80, 24)) {
+    @DisplayName("a lease closes the terminal it created and leaves a lent one open for its owner")
+    void leaseClosesOnlyAnOwnedTerminal() throws Exception {
+        try (var lent = VirtualScreenTerminal.create(80, 24);
+             var owned = VirtualScreenTerminal.create(80, 24)) {
             var context = new OperatorContext(Map.of(), tempDir, true,
                                 ClientEnvironment.capture(Map.of()), owned::terminal, null);
 
-            var terminal = context.createTerminal();
-            var ownsTerminal = context.ownsTerminal(terminal);
-            assertTrue(ownsTerminal);
-
-            context.useTerminal(terminal);
-            assertFalse(context.ownsTerminal(terminal), "while lent, terminal is in scopedTerminals");
-
-            try {
-                // Command executes while terminal is lent
-                assertSame(terminal, context.createTerminal());
-            } finally {
-                try {
-                    context.clearTerminal(terminal);
-                } catch (IllegalStateException _) {
-                    // Scope already cleared
-                }
-                if (ownsTerminal) {
-                    terminal.close();
-                }
+            context.useTerminal(lent.terminal());
+            try (var lease = context.openTerminal()) {
+                assertSame(lent.terminal(), lease.terminal());
             }
+            context.clearTerminal(lent.terminal());
+            assertFalse(lent.isClosed(), "the lent terminal belongs to whoever lent it");
 
-            assertTrue(owned.isClosed(), "owned terminal is closed when lent scope is cleared");
+            try (var lease = context.openTerminal()) {
+                assertSame(owned.terminal(), lease.terminal());
+                assertFalse(owned.isClosed(), "the terminal is open while it is leased");
+            }
+            assertTrue(owned.isClosed(), "the lease closes the terminal it created");
         }
     }
 }

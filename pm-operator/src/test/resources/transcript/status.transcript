@@ -1,24 +1,24 @@
-Runtime pm-mcpd 0.9.1, running since <time> · 2 workers · 1 of 2 build slots in …
+Runtime pm-mcpd 0.9.1, running since 08:14 · 2 workers · 1 of 2 build slots in …
 
 Needs you · 18
- 1 Review          epic     Relay Hardening <duration> … epic findings relay-hardening
- 2 Retry           plan     Drop the legac… <duration> … epic relay-hardening
- 3 Release         plan     Fix Relay Tran… <duration> … epic relay-hardening
- 4 Fix             plan     Session log an… <duration> … plan session-log
- 5 Restart         plan     Profile loader  <duration> … plan profile-loader
- 6 Accept          plan     Relay metrics   <duration> … plan relay-metrics
- 7 Answer          plan     Session log an… <duration> … plan session-log
- 8 Waive           plan     Fix Relay Tran… <duration> … questions
- 9 Decide          plan     Drop the legac… <duration> … questions
-10 Decide   Q-009  plan     Drop the legac… <duration> … answer Q-009
-11 Decide   Q-012  plan     Storage v2      <duration> … answer Q-012
-12 Decide   Q-031  project  pm-mcp-clients  <duration> … answer Q-031
-13 Decide   Q-015  epic     Relay Hardening <duration> … answer Q-015
-14 Waive    WR-3   plan     Session log an… <duration> … answer WR-3
-15 Clean up        machine                  <duration> … cleanup
-16 Renew           machine                  <duration> … credentials
-17 Set up          project  plan-marshall   <duration> … project setup plan-marshall
-18 Decide   Q-016  machine  machine         <duration> … answer Q-016
+ 1 Review          epic     Relay Hardening 64 d … epic findings relay-hardening
+ 2 Retry           plan     Drop the legac… 64 d … epic relay-hardening
+ 3 Release         plan     Fix Relay Tran… 64 d … epic relay-hardening
+ 4 Fix             plan     Session log an… 64 d … plan session-log
+ 5 Restart         plan     Profile loader  64 d … plan profile-loader
+ 6 Accept          plan     Relay metrics   64 d … plan relay-metrics
+ 7 Answer          plan     Session log an… 64 d … plan session-log
+ 8 Waive           plan     Fix Relay Tran… 64 d … questions
+ 9 Decide          plan     Drop the legac… 64 d … questions
+10 Decide   Q-009  plan     Drop the legac… 64 d … answer Q-009
+11 Decide   Q-012  plan     Storage v2      64 d … answer Q-012
+12 Decide   Q-031  project  pm-mcp-clients  64 d … answer Q-031
+13 Decide   Q-015  epic     Relay Hardening 64 d … answer Q-015
+14 Waive    WR-3   plan     Session log an… 64 d … answer WR-3
+15 Clean up        machine                  65 d … cleanup
+16 Renew           machine                  64 d … credentials
+17 Set up          project  plan-marshall   64 d … project setup plan-marshall
+18 Decide   Q-016  machine  machine         64 d … answer Q-016
 
 ! 2  pm-mcp-clients · 3 plans · 1 epic
      ! decision plan  Drop the legacy endpoints       finalize · waiting for you

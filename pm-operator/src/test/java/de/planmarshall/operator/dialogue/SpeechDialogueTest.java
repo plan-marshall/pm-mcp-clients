@@ -112,11 +112,11 @@ class SpeechDialogueTest {
                                                 "den Browser Diktiertes in Text umwandeln lassen",
                                                 "Sendet: An den Sprachdienst des Browsers, den du benutzt: Chrome und Edge den Cloud-Dienst ihres Herstellers, Safari den Dienst von Apple oder dieses Gerät."),
                             Arguments.of("en", Map.of("kind", "transcribe_provider", "provider_id", "openai",
-                                                "base_url", "https://api.openai.example"),
+                                                                    "base_url", "https://api.openai.example"),
                                                 "send dictation to a speech provider",
                                                 "Sends: To openai (https://api.openai.example)."),
                             Arguments.of("de", Map.of("kind", "transcribe_provider", "provider_id", "openai",
-                                                "base_url", "https://api.openai.example"),
+                                                                    "base_url", "https://api.openai.example"),
                                                 "Diktiertes an einen Sprach-Provider senden",
                                                 "Sendet: An openai (https://api.openai.example)."));
     }

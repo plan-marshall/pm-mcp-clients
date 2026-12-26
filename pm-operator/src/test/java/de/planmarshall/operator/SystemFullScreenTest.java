@@ -26,8 +26,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -154,7 +152,7 @@ class SystemFullScreenTest {
     private RuntimeFixture fixture;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private final List<String> systemTargets = Collections.synchronizedList(new ArrayList<>());
-    private final BlockingQueue<String[]> pendingEvents = new LinkedBlockingQueue<>();
+    private final AtomicReference<FakeRuntimeServer.EventStream> activeStream = new AtomicReference<>();
     private final AtomicReference<String> statusBody = new AtomicReference<>(STATUS_JSON);
     private final AtomicInteger statusCode = new AtomicInteger(200);
     private final AtomicInteger systemCode = new AtomicInteger(200);
@@ -163,7 +161,7 @@ class SystemFullScreenTest {
     @BeforeEach
     void setUp() throws IOException {
         systemTargets.clear();
-        pendingEvents.clear();
+        activeStream.set(null);
         statusBody.set(STATUS_JSON);
         statusCode.set(200);
         systemCode.set(200);
@@ -184,35 +182,17 @@ class SystemFullScreenTest {
             } else if ("/api/v1/reports".equals(path)) {
                 response.json(200, "{\"items\":[],\"unread_count\":0,\"has_older\":false,\"older_count\":0}");
             } else if ("/api/v1/events".equals(path)) {
-                streamEvents(response.events(200));
+                activeStream.set(response.openEvents(200));
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
             }
         });
     }
 
-    /**
-     * Keeps the event stream open and forwards the events the test queued, one at a time.
-     *
-     * @param stream the open stream
-     */
-    private void streamEvents(FakeRuntimeServer.EventStream stream) {
-        try {
-            while (true) {
-                var event = pendingEvents.poll(200L, TimeUnit.MILLISECONDS);
-                if (event != null) {
-                    stream.send(event[0], event[1]);
-                }
-            }
-        } catch (IOException _) {
-            // The client closed the stream.
-        } catch (InterruptedException _) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    private void sendEvent(String name, String data) {
-        pendingEvents.add(new String[]{name, data});
+    /** Sends one event on the stream the view holds open, once it has opened it. */
+    private void sendEvent(String name, String data) throws IOException, InterruptedException {
+        await(() -> activeStream.get() != null);
+        activeStream.get().send(name, data);
     }
 
     @AfterEach
@@ -290,8 +270,7 @@ class SystemFullScreenTest {
         });
         thread.start();
         await(() -> virtual.alternateScreenActive() && shows(virtual, "What needs you"));
-        virtual.type("S");
-        await(() -> shows(virtual, "System \u00b7 pm-mcpd 0.9.1"));
+        virtual.typeUntil("S", () -> shows(virtual, "System \u00b7 pm-mcpd 0.9.1"));
         return thread;
     }
 
@@ -329,9 +308,8 @@ class SystemFullScreenTest {
             var thread = startAndOpenSystem(virtual, createApp(context, virtual));
 
             await(() -> selectedRow(virtual).contains("Runtime"));
-            virtual.type("jj");
-            await(() -> selectedRow(virtual).contains("Workers"));
-            virtual.type("\r");
+            virtual.typeUntil("jj", () -> selectedRow(virtual).contains("Workers"));
+            virtual.typeUntil("\r", () -> shows(virtual, "\u00b7 Workers"));
             await(() -> virtual.screen().lines().stream()
                                 .anyMatch(candidate -> candidate.contains("planner")
                                                     && candidate.contains("claude")
@@ -365,21 +343,17 @@ class SystemFullScreenTest {
             var context = createContext(virtual);
             var thread = startAndOpenSystem(virtual, createApp(context, virtual));
 
-            virtual.type("w");
-            await(() -> shows(virtual, "Models    Today"));
+            virtual.typeUntil("w", () -> shows(virtual, "Models    Today"));
             await(() -> systemTargets.stream().anyMatch(target -> target.contains("window=today")));
 
-            virtual.type("w");
-            await(() -> shows(virtual, "Models    7 days"));
+            virtual.typeUntil("w", () -> shows(virtual, "Models    7 days"));
             await(() -> systemTargets.stream().anyMatch(target -> target.contains("window=7d")));
 
-            virtual.type("b");
-            await(() -> shows(virtual, "b by model"));
+            virtual.typeUntil("b", () -> shows(virtual, "b by model"));
             await(() -> shows(virtual, "planner"));
 
             // Leaving from the overview, not from the system level, must keep the choice too.
-            virtual.type("\u001b");
-            await(() -> shows(virtual, "What needs you"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "What needs you"));
             virtual.type("q");
             join(thread);
         }
@@ -397,8 +371,7 @@ class SystemFullScreenTest {
             var context = createContext(virtual);
             var thread = startAndOpenSystem(virtual, createApp(context, virtual));
 
-            virtual.type("p");
-            await(() -> shows(virtual, "System \u00b7 pm-mcpd 0.9.1 \u00b7 pm-mcp-clients"));
+            virtual.typeUntil("p", () -> shows(virtual, "System \u00b7 pm-mcpd 0.9.1 \u00b7 pm-mcp-clients"));
             await(() -> shows(virtual, "p all projects"));
             await(() -> systemTargets.stream()
                                 .anyMatch(target -> target.contains("project=pm-mcp-clients")));
@@ -416,28 +389,21 @@ class SystemFullScreenTest {
             var thread = startAndOpenSystem(virtual, createApp(context, virtual));
 
             await(() -> selectedRow(virtual).contains("Runtime"));
-            virtual.type("jj");
-            await(() -> selectedRow(virtual).contains("Workers"));
-            virtual.type("\r");
-            await(() -> shows(virtual, "System \u00b7 pm-mcpd 0.9.1 \u00b7 Workers"));
+            virtual.typeUntil("jj", () -> selectedRow(virtual).contains("Workers"));
+            virtual.typeUntil("\r", () -> shows(virtual, "System \u00b7 pm-mcpd 0.9.1 \u00b7 Workers"));
             await(() -> shows(virtual, "planner"));
 
-            virtual.type("\u001b");
-            await(() -> !shows(virtual, "\u00b7 Workers"));
+            virtual.typeUntil("\u001b", () -> !shows(virtual, "\u00b7 Workers"));
 
             await(() -> selectedRow(virtual).contains("Workers"));
-            virtual.type("j");
-            await(() -> selectedRow(virtual).contains("Jobs"));
-            virtual.type("\r");
-            await(() -> shows(virtual, "\u00b7 Jobs"));
+            virtual.typeUntil("j", () -> selectedRow(virtual).contains("Jobs"));
+            virtual.typeUntil("\r", () -> shows(virtual, "\u00b7 Jobs"));
             await(() -> shows(virtual, "locks  3 held"));
             await(() -> shows(virtual, "build  1 of 2 slots \u00b7 1 queued"));
             await(() -> shows(virtual, "test  0 of 1 slot"));
 
-            virtual.type("jj");
-            await(() -> selectedRow(virtual).contains("locks"));
-            virtual.type("\r");
-            await(() -> shows(virtual, "\u00b7 Locks"));
+            virtual.typeUntil("jj", () -> selectedRow(virtual).contains("locks"));
+            virtual.typeUntil("\r", () -> shows(virtual, "\u00b7 Locks"));
 
             virtual.type("q");
             join(thread);
@@ -499,13 +465,11 @@ class SystemFullScreenTest {
             var context = createContext(virtual);
             var thread = startAndOpenSystem(virtual, createApp(context, virtual));
 
-            virtual.type("a");
-            await(() -> shows(virtual, "Stop\u2026"));
+            virtual.typeUntil("a", () -> shows(virtual, "Stop\u2026"));
             assertTrue(shows(virtual, "Restart\u2026"), virtual.screen().lines().toString());
             assertTrue(shows(virtual, "Upgrade\u2026"), virtual.screen().lines().toString());
 
-            virtual.type("\u001b");
-            await(() -> !shows(virtual, "Stop\u2026"));
+            virtual.typeUntil("\u001b", () -> !shows(virtual, "Stop\u2026"));
 
             virtual.type("q");
             join(thread);
@@ -532,8 +496,7 @@ class SystemFullScreenTest {
             await(() -> shows(virtual, "Runtime running since"));
             assertFalse(shows(virtual, "memory 412 MB"), virtual.screen().lines().toString());
 
-            virtual.type("?");
-            await(() -> shows(virtual, "memory 412 MB in use of 1 GB"));
+            virtual.typeUntil("?", () -> shows(virtual, "memory 412 MB in use of 1 GB"));
 
             virtual.type("q");
             join(thread);
@@ -627,10 +590,8 @@ class SystemFullScreenTest {
             thread.start();
             await(() -> virtual.alternateScreenActive()
                                 && shows(virtual, "System \u00b7 pm-mcpd 0.9.1"));
-            virtual.type("a");
-            await(() -> shows(virtual, "Stop\u2026"));
-            virtual.type("s");
-            await(() -> out.toString().contains("Stop the runtime?"));
+            virtual.typeUntil("a", () -> shows(virtual, "Stop\u2026"));
+            virtual.typeUntil("s", () -> out.toString().contains("Stop the runtime?"));
 
             var deadline = System.nanoTime() + 5_000_000_000L;
             while (thread.isAlive() && System.nanoTime() < deadline) {
@@ -665,8 +626,7 @@ class SystemFullScreenTest {
             systemCode.set(500);
             statusBody.set(STATUS_DRAINING_FIVE);
             var readsBefore = systemTargets.size();
-            virtual.type("r");
-            await(() -> systemTargets.size() > readsBefore);
+            virtual.typeUntil("r", () -> systemTargets.size() > readsBefore);
             await(() -> shows(virtual, "draining \u00b7 5 left"));
 
             assertEquals(500, systemCode.get(), "the view really read the failing snapshot");
@@ -689,8 +649,7 @@ class SystemFullScreenTest {
                 await(() -> shows(virtual, "draining \u00b7 3 left"));
 
                 statusBody.set(STATUS_DRAINING_FIVE);
-                virtual.type("r");
-                await(() -> shows(virtual, "draining \u00b7 5 left"));
+                virtual.typeUntil("r", () -> shows(virtual, "draining \u00b7 5 left"));
                 assertFalse(shows(virtual, "3 left"), virtual.screen().lines().toString());
 
                 virtual.type("q");
@@ -712,12 +671,10 @@ class SystemFullScreenTest {
                 statusBody.set(STATUS_DRAINING_FIVE);
                 var reads = statusReads.get();
                 var snapshots = systemTargets.size();
-                virtual.type("r");
-                await(() -> statusReads.get() > reads);
+                virtual.typeUntil("r", () -> statusReads.get() > reads);
                 await(() -> systemTargets.size() > snapshots);
-                // A move draws the next frame: the reload alone leaves the frame it replaced.
-                virtual.type("j");
-                await(() -> !selectedRow(virtual).contains("Runtime"));
+                // The move proves that a frame was drawn after the read, so the line below is not the old one.
+                virtual.typeUntil("j", () -> !selectedRow(virtual).contains("Runtime"));
                 assertTrue(shows(virtual, "2 left: build of fix-relay, task of relay-docs"),
                                     virtual.screen().lines().toString());
                 assertFalse(shows(virtual, "5 left"), virtual.screen().lines().toString());
@@ -737,14 +694,7 @@ class SystemFullScreenTest {
                 await(() -> shows(virtual, "draining \u00b7 3 left"));
 
                 statusBody.set(STATUS_RUNNING);
-                var reads = statusReads.get();
-                var snapshots = systemTargets.size();
-                virtual.type("r");
-                await(() -> statusReads.get() > reads);
-                await(() -> systemTargets.size() > snapshots);
-                // A move draws the next frame: the reload alone leaves the frame it replaced.
-                virtual.type("j");
-                await(() -> !shows(virtual, "draining \u00b7 3 left"));
+                virtual.typeUntil("r", () -> !shows(virtual, "draining \u00b7 3 left"));
 
                 virtual.type("q");
                 join(thread);
@@ -763,12 +713,10 @@ class SystemFullScreenTest {
                 statusCode.set(500);
                 var reads = statusReads.get();
                 var snapshots = systemTargets.size();
-                virtual.type("r");
-                await(() -> statusReads.get() > reads);
+                virtual.typeUntil("r", () -> statusReads.get() > reads);
                 await(() -> systemTargets.size() > snapshots);
-                // A move draws the next frame: the reload alone leaves the frame it replaced.
-                virtual.type("j");
-                await(() -> !selectedRow(virtual).contains("Runtime"));
+                // The move proves that a frame was drawn after the read, so the line below is not the old one.
+                virtual.typeUntil("j", () -> !selectedRow(virtual).contains("Runtime"));
                 assertTrue(shows(virtual, "draining \u00b7 3 left"), virtual.screen().lines().toString());
 
                 virtual.type("q");

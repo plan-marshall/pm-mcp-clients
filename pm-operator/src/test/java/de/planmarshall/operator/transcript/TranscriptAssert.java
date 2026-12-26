@@ -46,20 +46,31 @@ public final class TranscriptAssert {
      * @param normalizer the normalizer for the transient parts of the buffer
      */
     public static void assertMatches(String name, String rendered, TranscriptNormalizer normalizer) {
-        var actual = normalizer.normalize(rendered);
-        if (!actual.endsWith("\n")) {
-            actual = actual + "\n";
-        }
-        var fixture = fixture(name);
-        if (Boolean.getBoolean(UPDATE_PROPERTY)) {
+        assertMatches(fixture(name), rendered, normalizer, Boolean.getBoolean(UPDATE_PROPERTY));
+    }
+
+    /**
+     * Compares both sides after the same normalization: a transcript recorded with exact times is
+     * also what a run on the system clock is compared with, once both are without them.
+     *
+     * @param fixture    the recorded file
+     * @param rendered   the rendered terminal buffer
+     * @param normalizer the normalizer for the transient parts of the buffer
+     * @param recording  whether to record the buffer; a run that records never passes, because it
+     *                   compared nothing
+     */
+    static void assertMatches(Path fixture, String rendered, TranscriptNormalizer normalizer, boolean recording) {
+        var actual = terminated(normalizer.normalize(rendered));
+        if (recording) {
             write(fixture, actual);
-            return;
+            throw new AssertionError("recorded " + fixture.toAbsolutePath() + " and compared nothing; review the file"
+                                + " and run again without -D" + UPDATE_PROPERTY);
         }
         if (!Files.exists(fixture)) {
             throw new AssertionError("no transcript recorded at " + fixture.toAbsolutePath()
                                 + "; record it with -D" + UPDATE_PROPERTY + "=true and review the file");
         }
-        var expected = read(fixture);
+        var expected = terminated(normalizer.normalize(read(fixture)));
         if (!expected.equals(actual)) {
             var diff = UnifiedDiff.between(fixture.getFileName().toString(),
                                 TranscriptNormalizer.lines(expected),
@@ -67,6 +78,10 @@ public final class TranscriptAssert {
             throw new AssertionError("the rendered terminal no longer matches " + fixture.toAbsolutePath()
                                 + "; review the change and record it with -D" + UPDATE_PROPERTY + "=true:\n" + diff);
         }
+    }
+
+    private static String terminated(String text) {
+        return text.endsWith("\n") ? text : text + "\n";
     }
 
     /**
