@@ -45,7 +45,7 @@ class SnapshotRecoveryTest {
 
     @Test
     @DisplayName("a reading that was not answered completely is pending and made again")
-    void repeatsUntilAnswered() throws Exception {
+    void repeatsUntilAnswered() throws InterruptedException {
         var answered = new AtomicBoolean();
         var reads = new Semaphore(0);
         try (var recovery = new SnapshotRecovery(() -> {
@@ -65,7 +65,7 @@ class SnapshotRecoveryTest {
 
     @Test
     @DisplayName("a reading asked for during another one is made after it")
-    void requestDuringAReadingIsMadeAfterIt() throws Exception {
+    void requestDuringAReadingIsMadeAfterIt() {
         var reads = new AtomicInteger();
         var started = new CountDownLatch(1);
         var release = new CountDownLatch(1);
