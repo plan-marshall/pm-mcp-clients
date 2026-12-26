@@ -75,7 +75,7 @@ function isProviderHost(host: string): boolean {
   if (labels.some((label) => label === '' || label.startsWith('-') || label.endsWith('-'))) {
     return false;
   }
-  if (labels.length === 1 || /^[a-z]/i.test(labels[labels.length - 1])) return true;
+  if (labels.length === 1 || /^[a-z]/i.test(labels.at(-1) ?? '')) return true;
   return (
     labels.length === 4 &&
     !host.endsWith('.') &&

@@ -534,8 +534,8 @@ final class StartRegistry {
      * @return the state the registry walks
      */
     private static String walkedState(String declared) {
-        for (var shared : List.of(StartState.SOURCES, StartState.READY, StartState.REFUSED)) {
-            if (shared.in(EntryKind.EPIC).wireValue().equals(declared)) {
+        for (var shared : StartState.values()) {
+            if (!shared.committed() && shared.in(EntryKind.EPIC).wireValue().equals(declared)) {
                 return shared.wireValue();
             }
         }
