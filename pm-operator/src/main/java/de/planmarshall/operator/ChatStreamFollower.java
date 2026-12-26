@@ -92,6 +92,7 @@ final class ChatStreamFollower implements AutoCloseable {
     List<String> heldLines,
     boolean halfTyped,
     boolean leftDialogue,
+    boolean interrupted,
     @Nullable ChatEndedEvent endedEvent,
     List<TurnRef> completedRefs
     ) {
@@ -386,12 +387,9 @@ final class ChatStreamFollower implements AutoCloseable {
             joinInputThread(terminal, inputThread, previousInt);
         }
 
-        if (session.interruptedByUser.get()) {
-            throw new StartPrompt.InterruptException();
-        }
         return new Outcome(session.state.completed, session.heldLinesSnapshot(), session.halfTyped.get(),
-                            session.leftDuringReply.get(), session.state.endedEvent,
-                            session.state.completedRefs);
+                            session.leftDuringReply.get(), session.interruptedByUser.get(),
+                            session.state.endedEvent, session.state.completedRefs);
     }
 
     private void drainReplyEvents(FollowSession session) {

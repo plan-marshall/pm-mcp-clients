@@ -295,7 +295,6 @@ class ChatStreamFollowerTest {
         private final CountDownLatch typed = new CountDownLatch(1);
         private final AtomicBoolean closedByTheReply = new AtomicBoolean();
         private final AtomicReference<ChatStreamFollower.Outcome> outcome = new AtomicReference<>();
-        private final AtomicReference<StartPrompt.InterruptException> interrupt = new AtomicReference<>();
 
         /** Serves a reply that starts at once and ends when {@link #typed} is counted down. */
         private void serveAReply() throws IOException {
@@ -324,13 +323,8 @@ class ChatStreamFollowerTest {
         private Thread follow(ChatStreamFollower follower, UnaryOperator<LineReader> wrapped) {
             var reader = wrapped.apply(new StartPrompt(context, new PrintWriter(new StringWriter()), "en_US.UTF-8", false)
                                 .reader());
-            return Thread.ofPlatform().start(() -> {
-                try {
-                    outcome.set(follower.followReply(reader, "C-1", "T-1", "replan", new HashSet<>()));
-                } catch (StartPrompt.InterruptException e) {
-                    interrupt.set(e);
-                }
-            });
+            return Thread.ofPlatform().start(() -> outcome.set(
+                                follower.followReply(reader, "C-1", "T-1", "replan", new HashSet<>())));
         }
 
         /** Types the text and waits until the line editor drew it, which proves that it took it. */
@@ -378,18 +372,21 @@ class ChatStreamFollowerTest {
         @Test
         @DisplayName("is given up by Ctrl+C, which interrupts the chat as it did")
         void ctrlCStillInterrupts() throws Exception {
+            var entered = Generators.letterStrings(13, 20).next();
             serveAReply();
             try (var follower = open()) {
                 var following = follow(follower);
                 assertTrue(virtual.awaitOutput(WRITING, 1, 5000), virtual.rawOutput());
+                virtual.type(entered + "\n");
                 typeHalf(Generators.letterStrings(6, 12).next());
 
                 virtual.type(CTRL_C);
                 following.join(5000);
 
                 assertAll(
-                                    () -> assertNotNull(interrupt.get(), "Ctrl+C interrupts the chat"),
-                                    () -> assertNull(outcome.get(), "no outcome, so nothing is held or sent"));
+                                    () -> assertTrue(outcome.get().interrupted(), "Ctrl+C interrupts the chat"),
+                                    () -> assertEquals(List.of(entered), outcome.get().heldLines(),
+                                                        "the line entered before is told, the one given up is not"));
             } finally {
                 typed.countDown();
             }

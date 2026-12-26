@@ -339,6 +339,12 @@ although every step succeeded, and the command after it is then not run: read th
    - `plan-marshall:workflow-integration-sonar:sonar read_open_issues --project <key> --pr <N> --ce-wait-timeout
      <seconds>` answers `0` open (issues and hotspots). Fix every finding; you never dismiss one. `undecidable` or a
      failed read is `unknown`, never `0`, and blocks the merge.
+   - **A pull request without code has no Sonar result**: CI skips the analysis for a change of documents only, and
+     `read_open_issues` then answers `undecidable` for good. Record `n/a`, which blocks no merge, when both hold
+     at the final head: `ci checks wait` lists `build / sonar-build` as skipped while `build / check-changes` and
+     `build / conclusion` passed, and the pull request changes `.md` and `.adoc` files only
+     (`gh pr diff <N> --name-only`). In every other case a missing result stays `unknown`. One run had no such rule and
+     had to ask the user: `main` moved during the four hours until the answer, and the build had to run again.
    - **The Sonar quality gate can fail with 0 open findings**: new code must meet its conditions, coverage above all
      (`sonar_rest gate-status`; the check `build / sonar-build` fails with it). The ratings are conditions too: one
      open finding of the type bug fails `new_reliability_rating`, also at a coverage of 100 %. Meet a failing
@@ -419,6 +425,12 @@ although every step succeeded, and the command after it is then not run: read th
      reason from a decision of the plan.
    - Gate 1 after such a merge is the same as before it, with the builds the rules add: a green quality-gate run that
      rewrote nothing takes no plain `verify` on top.
+   - One case needs no new run of gate 1: the pull request holds only files below `.plan/orchestrator/`, as a report
+     does, and outside that directory `main` moved by `.md` and `.adoc` files only
+     (`git diff --name-only <head of the green run>...origin/main -- . ':!.plan/orchestrator'`). Merge `main`, let the
+     green run stand, name its commit in the pull request body, and pass gates 3 to 5 again. When the report cites a
+     document that moved, compare the two first. Any other file, a text catalogue or a version included, asks for the
+     build. In one run documents on `main` twice asked for another full build, each with its wait for a free machine.
    - `main` can move faster than a full round of local builds: it moved three times in one run, and each time the builds
      started again. So when the head before the merge had passed gate 1, push the merge as soon as the tests of the
      modules it touches are green, and run gate 1 beside the checks and the review. Enqueue only when gate 1, the checks
@@ -477,7 +489,7 @@ steps=setup:done,implement:done,build-gate:done,self-review:<clear|budget-exhaus
 unresolved_review_threads=<from review-gate>
 review_body_findings_total=<your own count>
 review_body_findings_handled=<your own count>
-sonar_open_new_issues=<measured count|unknown>
+sonar_open_new_issues=<measured count|n/a without code (gate 5)|unknown>
 ```
 
 4. Validate it: `plan-marshall:plan-orchestrator:orchestrator inbox landing-check --slug <slug> --message <name>`.

@@ -41,6 +41,8 @@
     failed?: boolean;
     /** Whether the fields and the act are disabled. */
     disabled?: boolean;
+    /** Reports that a save was started. */
+    onsaving?: () => void;
     /** Reports the mark the runtime keeps after a save. */
     onsaved?: (mark: IdentityMarkRecord) => void;
     /** The test id of the editor's root; its parts carry it as a prefix. */
@@ -56,6 +58,7 @@
     refused = null,
     failed = false,
     disabled = false,
+    onsaving,
     onsaved,
     testid = 'mark-editor',
   }: Props = $props();
@@ -117,6 +120,7 @@
     result = null;
     // The callback of the press: the owner can stand on another subject once the answer arrives.
     const report = onsaved;
+    onsaving?.();
     try {
       const answer =
         subject === 'epic' && epicId

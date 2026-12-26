@@ -145,7 +145,7 @@ class ReportsD4Test {
     }
 
     @Test
-    @DisplayName("reports open runs the project view detail and marks the report read (TE-212)")
+    @DisplayName("reports open shows the project of the path and marks the report read (TE-212)")
     void openRunsProjectsDetail() throws Exception {
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
@@ -154,8 +154,10 @@ class ReportsD4Test {
                                     + "\"detail\":\"/api/v1/projects/pm-mcp-core\"}");
             } else if ("POST".equals(request.method()) && request.target().endsWith("/read")) {
                 response.json(200, "{\"marked_count\":1}");
-            } else if ("GET".equals(request.method()) && "/api/v1/projects".equals(request.target())) {
-                response.json(200, "[]");
+            } else if ("GET".equals(request.method()) && "/api/v1/projects/pm-mcp-core".equals(request.target())) {
+                response.json(200, "{\"project_id\":\"pm-mcp-core\",\"display_name\":\"pm-mcp-core\","
+                                    + "\"readiness\":\"ready\",\"needs_operator_count\":0,\"active_plans_count\":0,"
+                                    + "\"active_epics_count\":0,\"is_favourite\":false,\"is_released\":true}");
             } else {
                 response.send(404, null, "");
             }
@@ -167,7 +169,7 @@ class ReportsD4Test {
         assertAll(
                             () -> assertEquals(0, code, text),
                             () -> assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString()),
-                            () -> assertTrue(requests.contains("GET /api/v1/projects"), requests.toString()));
+                            () -> assertTrue(requests.contains("GET /api/v1/projects/pm-mcp-core"), requests.toString()));
     }
 
     @Test

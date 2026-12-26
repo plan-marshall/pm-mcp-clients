@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -192,6 +193,43 @@ class ChatReadBackTypeAheadTest {
         assertTrue(awaitPrinted(NOT_SENT_EN + " " + before), what + ": " + printed);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"q,'q\n'", "Ctrl+D,'\u0004'", "Ctrl+C,'\u0003'"})
+    @DisplayName("leaving while the role still writes prints the line entered meanwhile")
+    void heldLineIsPrintedWhenLeftWhileTheRoleWrites(String what, String keys) throws Exception {
+        var before = Generators.letterStrings(6, 12).next();
+        start("en", "");
+        term.type(before + "\n");
+        awaitWritingPrompt("en", 2);
+
+        term.type(keys);
+
+        assertTrue(awaitPrinted(NOT_SENT_EN + " " + before), what + ": " + printed);
+    }
+
+    @Test
+    @DisplayName("a new chat takes over no line held for the old one: it is printed as not sent")
+    void heldLineDoesNotReachANewChat() throws Exception {
+        var before = Generators.letterStrings(6, 12).next();
+        var message = Generators.letterStrings(13, 16).next();
+        start("en", "");
+        term.type(before);
+        assertTrue(term.awaitOutput(before, 1, 5000), term.rawOutput());
+        replyMayEnd.countDown();
+        awaitReadBack("en");
+
+        term.type("new\ny\n");
+        assertTrue(await(() -> acts.contains("end")), printed.toString());
+        var told = awaitPrinted(NOT_SENT_EN + " " + before);
+        term.type(message + "\n\n");
+
+        assertTrue(await(() -> posted.size() == 2), printed + term.rawOutput());
+        assertAll(
+                            () -> assertTrue(told, printed.toString()),
+                            () -> assertTrue(posted.getLast().contains(message), posted.getLast()),
+                            () -> assertFalse(posted.getLast().contains(before), posted.getLast()));
+    }
+
     @Test
     @DisplayName("leaving at the first line prints the lines still held behind the one it offers")
     void linesBehindTheOfferedOneArePrinted() throws Exception {
@@ -358,7 +396,8 @@ class ChatReadBackTypeAheadTest {
             } else if (path.endsWith("/chat/turns")) {
                 posted.add(request.bodyText());
                 response.json(202, "{\"turn_id\":\"T-1\"}");
-            } else if (path.endsWith("/proposal/accept") || path.endsWith("/proposal/reject")) {
+            } else if (path.endsWith("/proposal/accept") || path.endsWith("/proposal/reject")
+                                || path.endsWith("/chat/end")) {
                 acts.add(path.substring(path.lastIndexOf('/') + 1));
                 response.json(200, chat(""));
             } else if (path.endsWith("/chat")) {
