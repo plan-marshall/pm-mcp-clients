@@ -10,7 +10,7 @@ link:../README.adoc[Design] » link:README.adoc[Web App] » link:process-designe
 
 _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-3[UC-PLN-3]_
 
-Status: `FINAL`. The texts of link:process-designer.adoc[Process Designer].
+Status: `AGREED`. The texts of link:process-designer.adoc[Process Designer].
 
 [#texts]
 == Texts
@@ -595,14 +595,6 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |`designer.path.back`
 |Back to {unit}
 |Zurück zu {unit}
-
-|`plan.process.view.flow`
-|Flow
-|Ablauf
-
-|`plan.process.view.outline`
-|Outline
-|Gliederung
 
 |`designer.panel.label`
 |Units, building blocks and about

@@ -1,0 +1,146 @@
+= Design: Web App, Navigation: One Way to a Destination
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Design] » link:README.adoc[Web App] » link:navigation.adoc[Navigation] » One Way to a Destination
+
+Status: `AGREED`. A part of link:navigation.adoc[Navigation]; its use cases and its rules apply here.
+
+[#rule]
+== The Rule
+
+A page offers a destination of the rail a second time only in three cases: the link carries something along that the rail cannot (this unit, this project, this kind of work); it is the one act of a page that has nothing else to offer; or it leads one level up.
+
+The words of such a link name what it carries along, and the link leads where its words say. A new link to a destination of the rail is held against this rule before it is built. A return that happens by itself, after an act, after a cancel or away from an object that was deleted, is no link and is not listed.
+
+[#ways]
+== Every Way
+
+[cols="1,3,1,3",options="header"]
+|===
+|Destination |The way |Verdict |Why
+
+|Every destination
+|The rail; on the phone the bar at the bottom and its sheet More
+|stays
+|Its place.
+
+|Every destination
+|The first part of the breadcrumb
+|stays
+|One level up.
+
+|Process Designer
+|Settings, head: _Process designer_, on every tab
+|goes
+|Carries nothing along; no design names it.
+
+|Process Designer
+|Settings, Workflow units: _Design a unit_
+|goes
+|Carries nothing along; the rail leads to the designer, and each unit has its own link.
+
+|Process Designer
+|Settings, Workflow units: _Open in the designer_ on each unit
+|stays
+|Carries the unit and its level.
+
+|Process Designer
+|Project, Process: _Open in the designer_ on each unit
+|stays
+|Carries the project, the unit and its level.
+
+|Process Designer
+|Project, Process: _Design a unit_
+|stays
+|Carries the project.
+
+|Process Designer
+|Plan, head: _Design process_
+|stays
+|Carries the plan's project.
+
+|Process Designer
+|Plan, Process: _Open in the designer_ on a phase or a sub-workflow
+|stays
+|Carries the unit and its level.
+
+|Projects
+|System: _2 projects with running work_
+|changes
+|Promises the projects with running work and opens the plain list: lead to Running work, as the counts of plans and epics do.
+
+|Projects
+|After starting work: _Back to the project_
+|changes
+|Promises the project and opens the list: open the project.
+
+|Projects
+|Starting work without a project: _Choose a project_
+|stays
+|The one act of the page.
+
+|Projects
+|A project that does not exist: _All projects_
+|stays
+|The one act of the page.
+
+|Projects
+|Project, on the phone only: _All projects_
+|stays
+|One level up.
+
+|Projects
+|Setup of the machine is done: _Add a project_
+|stays
+|The next step, and then the one act of the page.
+
+|Projects
+|Setup of a project is done: _Add a project_
+|changes
+|Offers once more what was just done, and opens the plain list: the acts of the new project stand there instead, which are to add an epic, to add a plan, and its running work.
+
+|Settings
+|Setup of the machine is done: _Machine settings_
+|changes
+|A second plain button: a link in the sentence that says where the answers are changed, to the tab Setup.
+
+|Settings
+|What waits: a credential, or a harness bundle of the machine
+|stays
+|Carries the tab and the entry that waits.
+
+|Settings
+|The first call: _Languages in the Settings_
+|stays
+|Carries the tab.
+
+|Running work
+|System: the counts of plans and of epics
+|stays
+|Carries which of the two is shown.
+
+|Running work
+|A plan that does not exist: _Back to the plans list_
+|stays
+|The one act of the page.
+
+|Running work
+|Decomposition without an epic: _Open the epics_
+|stays
+|The one act of the page, and carries the project.
+
+|Decisions
+|Reports: opening the report of a decision
+|changes
+|Opens the list: open the decision the report is about.
+
+|System
+|Cleanup: _System_ above the title
+|stays
+|One level up.
+|===

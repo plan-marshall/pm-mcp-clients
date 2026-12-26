@@ -1,0 +1,263 @@
+= Design: The Route of a Plan, Its Texts
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Design] » link:plan-route.adoc[The Route of a Plan] » Its Texts
+
+Status: `AGREED`. A part of link:plan-route.adoc[The Route of a Plan], where each of these texts is explained; its use cases apply here.
+
+Keys of the area `plan_view` and, for one unit, of the area `designer`, shared by both clients. The names of the phases, the steps, the units and the outcomes are never translated.
+
+[#texts]
+== Texts to Add
+
+[cols="3,5,5",options="header"]
+|===
+|Key |English |German
+
+|`plan.route.then`
+|Then {what}
+|Dann {what}
+
+|`plan.route.next.landing`
+|{phases, select, none {} other {{phases}, and }}finalize{merges, select, yes { up to the merge} other {}}
+|{phases, select, none {} other {{phases} und }}finalize{merges, select, yes { bis zum Merge} other {}}
+
+|`plan.route.next.round`
+|{phases, select, none {} other {{phases}, and }}round {n} with finalize
+|{phases, select, none {} other {{phases} und }}Runde {n} mit finalize
+
+|`plan.route.next.repair`
+|the repair, and round {n}
+|die Korrektur und Runde {n}
+
+|`plan.route.next.merge`
+|{merges, select, yes {the merge} other {the end of the plan}}, or one more round
+|{merges, select, yes {der Merge} other {das Ende des Plans}} oder eine weitere Runde
+
+|`plan.route.again`
+|runs again after this
+|läuft danach wieder
+
+|`plan.route.round`
+|Round {n}
+|Runde {n}
+
+|`plan.route.rounds`
+|Rounds {from} to {to}
+|Runden {from} bis {to}
+
+|`plan.route.nothing_yet`
+|nothing found so far
+|bisher nichts gefunden
+
+|`plan.route.handed_back`
+|handed back, {cause}
+|übergeben, {cause}
+
+|`plan.route.cause.ci`
+|{count, plural, one {# check} other {# checks}} failed: {names}
+|{count, plural, one {# Check} other {# Checks}} fehlgeschlagen: {names}
+
+|`plan.route.cause.review`
+|{count, plural, one {# comment} other {# comments}} of the reviewers
+|{count, plural, one {# Kommentar} other {# Kommentare}} der Reviewer
+
+|`plan.route.cause.analysis`
+|{count, plural, one {# finding} other {# findings}} of the analysis
+|{count, plural, one {# Befund} other {# Befunde}} der Analyse
+
+|`plan.route.cause.coverage`
+|coverage of new code below the limit
+|Testabdeckung des neuen Codes unter der Grenze
+
+|`plan.route.cause.queue`
+|the merge queue dropped the change, {count, plural, one {# check} other {# checks}} failed on the merged state
+|die Merge Queue warf die Änderung heraus, {count, plural, one {# Check} other {# Checks}} auf dem gemergten Stand fehlgeschlagen
+
+|`plan.route.sent_back`
+|sent back for {what, select, ci {CI} review {the reviewers} other {the analysis}}, {n} of {m}
+|zurückgeschickt wegen {what, select, ci {CI} review {der Reviewer} other {der Analyse}}, {n} von {m}
+
+|`plan.route.fixed`
+|fixed in the branch for {what, select, ci {CI} review {the reviewers} other {the analysis}}, {n} of {m}
+|im Branch behoben wegen {what, select, ci {CI} review {der Reviewer} other {der Analyse}}, {n} von {m}
+
+|`plan.route.way.sent_back`
+|sent back
+|zurückgeschickt
+
+|`plan.route.way.fixed`
+|fixed in the branch
+|im Branch behoben
+
+|`plan.route.steps`
+|{count, plural, one {# step} other {# steps}}, the longest {name}
+|{count, plural, one {# Schritt} other {# Schritte}}, am längsten {name}
+
+|`plan.route.steps_done`
+|{count, plural, one {# step} other {# steps}} done, the longest {name} {duration}
+|{count, plural, one {# Schritt} other {# Schritte}} fertig, am längsten {name} {duration}
+
+|`plan.route.steps_open`
+|{count, plural, one {# step} other {# steps}} not reached, many run only when something is found
+|{count, plural, one {# Schritt} other {# Schritte}} nicht erreicht, viele laufen nur, wenn etwas gefunden wird
+
+|`plan.route.tasks_done`
+|{count, plural, one {# task} other {# tasks}} done
+|{count, plural, one {# Aufgabe} other {# Aufgaben}} fertig
+
+|`plan.route.tasks_more`
+|{count, plural, one {# more task} other {# more tasks}}
+|{count, plural, one {# weitere Aufgabe} other {# weitere Aufgaben}}
+
+|`plan.route.asked`
+|{task}, asked the question
+|{task}, stellte die Frage
+
+|`plan.route.build_beside`
+|a build runs beside it{bounded, select, yes {, at most {budget}} other {}}
+|daneben läuft ein Build{bounded, select, yes {, höchstens {budget}} other {}}
+
+|`plan.route.all_steps`
+|All steps, in the order of the process
+|Alle Schritte, in der Reihenfolge des Prozesses
+
+|`plan.route.word.here`
+|here
+|hier
+
+|`plan.route.word.repaired`
+|repaired
+|behoben
+
+|`plan.route.word.waits`
+|waits
+|wartet
+
+|`plan.route.word.to_do`
+|to do
+|offen
+
+|`plan.route.word.to_come`
+|to come
+|kommt noch
+
+|`designer.flow.outcomes`
+|{count, plural, one {# outcome} other {# outcomes}}
+|{count, plural, one {# Ergebnis} other {# Ergebnisse}}
+
+|`designer.flow.otherwise`
+|otherwise {names}
+|sonst {names}
+
+|`designer.flow.otherwise_more`
+|otherwise {names} and {count} more
+|sonst {names} und {count} weitere
+
+|`designer.flow.on`
+|on {outcome}
+|bei {outcome}
+
+|`designer.flow.after`
+|after {step}
+|nach {step}
+
+|`designer.flow.from`
+|from {steps}
+|von {steps}
+
+|`plan.node.runs_last`
+|{count} runs, the last one {outcome}
+|{count} Läufe, zuletzt {outcome}
+|===
+
+These keys change their text:
+
+[cols="3,5,5",options="header"]
+|===
+|Key |English |German
+
+|`plan.node.state.waiting`
+|waits for you
+|wartet auf dich
+
+|`plan.node.state.planned`
+|not reached
+|nicht erreicht
+
+|`plan.node.state.not_taken`
+|not needed
+|nicht gebraucht
+
+|`plan.node.state.running_run`
+|run {run}
+|Lauf {run}
+
+|`plan.node.run`
+|{count, plural, one {# run} other {# runs}}
+|{count, plural, one {# Lauf} other {# Läufe}}
+|===
+
+Why a part is not in a plan is said with one phrase for each of the thirteen prune reasons of the plan instance. They replace `plan.prune.lane_choice`, `plan.prune.unneeded_step` and `plan.prune.not_in_plan`:
+
+[cols="3,5,5",options="header"]
+|===
+|Key |English |German
+
+|`plan.prune.other_lane`
+|the planning lane this plan did not take
+|die Lane, die dieser Plan nicht nahm
+
+|`plan.prune.land_lane`
+|landing finished work
+|das Landen fertiger Arbeit
+
+|`plan.prune.adopt`
+|taking over an existing pull request
+|die Übernahme eines vorhandenen Pull Requests
+
+|`plan.prune.plan_default`
+|a way of working this plan did not choose
+|eine Arbeitsweise, die dieser Plan nicht wählte
+
+|`plan.prune.posture`
+|only in plans with more checks and documents
+|nur in Plänen mit mehr Prüfungen und Dokumenten
+
+|`plan.prune.provider_unconfigured`
+|no code analysis is connected
+|keine Code-Analyse ist verbunden
+
+|`plan.prune.local_only`
+|this project has no remote repository
+|dieses Projekt hat kein entferntes Repository
+
+|`plan.prune.merge_by_operator`
+|you merge this plan yourself
+|du mergst diesen Plan selbst
+
+|`plan.prune.returned`
+|the plan was given back
+|der Plan wurde zurückgegeben
+
+|`plan.prune.handed_back`
+|the plan was handed back to you
+|der Plan wurde an dich übergeben
+
+|`plan.prune.empty_harvest`
+|nothing was found to change
+|es wurde nichts zu ändern gefunden
+
+|`plan.prune.no_code_delta`
+|the plan changed no code
+|der Plan änderte keinen Code
+
+|`plan.prune.no_production_delta`
+|the plan changed no production code
+|der Plan änderte keinen Produktivcode
+|===

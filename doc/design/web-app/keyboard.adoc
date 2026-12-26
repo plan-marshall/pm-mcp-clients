@@ -211,18 +211,18 @@ The table takes the keys of link:navigation.adoc#keys[Navigation, Keys and Focus
 |Every row in the web app is a link activated by `Enter`; a separate `o` shortcut would duplicate it.
 
 |Open one step down
-|A node of the `FlowRail` that has sub-workflows (the Process tab of a plan)
+|A node of the `FlowRail` that calls a unit (the Process Designer, and the details of a part in the Process tab of a plan)
 |`O`
 |existing
 |—
 |The rail's own key while a node of it has the focus; `Escape` goes back one step (link:components.adoc#flow-rail[Components, FlowRail]).
 
-|Toggle Flow / Outline
-|Process Designer (`ProcessDesigner`), and the Process tab of a plan (`PlanView`)
+|Toggle the form of a process
+|Process Designer (`ProcessDesigner`): Flow / Outline; the Process tab of a plan (`PlanView`): the route / _All steps_
 |`Alt+O`
 |bound
 |—
-|One key for the one switch both views draw: each view registers it for its own lens, the plan only while a plan is loaded and its Process tab is shown, where the focus then stays inside the process panel. Matches physical `KeyO` and never fires in text fields (Alt-only rule).
+|One key for the one toggle each of the two views has: each registers it for its own lens, the plan only while a plan is loaded and its Process tab is shown, where the focus then stays inside the process panel. Matches physical `KeyO` and never fires in text fields (Alt-only rule).
 
 |Reload view
 |All views

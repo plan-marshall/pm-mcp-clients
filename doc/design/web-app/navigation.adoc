@@ -12,7 +12,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.
 
 _Relies on: link:README.adoc#shell[Web App, The App Shell] (the rail, the top bar, the bottom bar), link:components.adoc#templates[Components, Page Templates] (the column templates), link:components-tags.adoc#kind-mark[Tags and Kinds, KindMark] (the kinds and their tints), link:components.adoc#breadcrumb[Components, Breadcrumb], link:../shared/plan-overview.adoc[Plan Overview], link:../shared/plan-view.adoc[Plan View]_
 
-Status: `FINAL`. This document is the authority for how the operator moves through the web app: the lenses of the rail, the levels of an object as columns, the window of columns a screen shows, going up, the breadcrumb and the browser's back, the address of every selection, the keys and the focus, the phone, and the side column of the chat. The components a column is built from are link:components.adoc[Components]; which rows, heads and acts an object shows is its own shared design.
+Status: `AGREED`. This document is the authority for how the operator moves through the web app: the lenses of the rail, the levels of an object as columns, the window of columns a screen shows, going up, the breadcrumb and the browser's back, the address of every selection, the keys and the focus, the phone, and the side column of the chat. The components a column is built from are link:components.adoc[Components]; which rows, heads and acts an object shows is its own shared design.
 
 The rail chooses a lens, selecting an item shows its content to the right, and selecting in that content shows the next level further right. Every kind follows the same path, so an epic, a plan, a decision and a report are reached the same way.
 
@@ -48,8 +48,13 @@ The rail entries of the groups *Work* and *Records* are *lenses*: What waits, Ru
 
 * *Selecting in a lens's own list scopes the lens.* A project selected in Running work narrows the work list to that project; it is not the project page, and the rail stays on Running work.
 * *Opening an object from another lens goes to its canonical route*, and the rail moves with it. Every project link outside the chain (a match of find, a report's path, a project named in another view) opens the one project page; every plan link opens the plan in Running work. The breadcrumb and Up are inside the chain and stay in the lens (<<up>>).
-* *In place instead of a jump*, in exactly three cases: a plan opened from the cleanup job (link:../shared/cleanup.adoc#details[Cleanup, Details]), the decision of a waiting plan (the plan head's link to it, link:components.adoc#fixed-places[Components, Fixed Places]), and the completion report of an ended plan (link:../shared/completion-report.adoc#reached[Completion Report, Where It Is Reached]). The object opens as a content column inside its caller, the caller keeps its state (the cleanup's checks, the plan's selection), and the rail does not move.
+* *In place instead of a jump*, in exactly three cases: a plan opened from the cleanup job (link:../shared/cleanup.adoc#details[Cleanup, Details]), the decision of a waiting plan (_Decide_ in the plan's section _Now_, link:plan-view-interaction.adoc#layout[Plan View Interaction, The Plan in the Column Model]), and the completion report of an ended plan (link:../shared/completion-report.adoc#reached[Completion Report, Where It Is Reached]). The object opens as a content column inside its caller, the caller keeps its state (the cleanup's checks, the plan's selection), and the rail does not move.
 * *What waits* (`/`) is a launcher: its list column has no object column of its own, and each item opens at its canonical route or in place (link:needs-and-find.adoc[What Waits and Find]).
+
+[#ways-in]
+=== One Way to a Destination
+
+A page offers a destination of the rail a second time only where the link does something the rail cannot. The rule and every way are link:navigation-ways-in.adoc[Navigation, One Way to a Destination].
 
 [#levels]
 == Levels as Columns
@@ -63,7 +68,7 @@ lens list › project › epic › plan › task
 
 * *By plan* and *by epic* only group the rows inside a column; they never change the chain. A plan opened from the flat list of its project still shows its epic as a level.
 * *Each column lists the children of the item selected in the column to its left.* Opening a child therefore shows its siblings, with the child selected, in the column to its left.
-* *A workstream groups rows* inside an epic's column and is no level; *a phase and a task belong to the plan*: the phase tree is the plan's list of children, and a task is the level after it.
+* *A workstream groups rows* inside an epic's column and is no level; *a phase and a task belong to the plan*: the route is the plan's list of children, and a task is the level after it.
 
 [#column-types]
 === Two Column Types
@@ -201,8 +206,8 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 |An object opened in place
 |`open={kind}:{id}` on the caller's address (`/system/cleanup?open=plan:fix-relay`, `/plans/fix-relay?open=decision:Q-007`, `/plans/fix-relay?open=completion-report:fix-relay`); the completion report takes the kind `completion-report` and the id of its plan
 
-|A node of the plan's phase tree
-|`node={path}`, the node ids from the plan down, joined by `/` (`/plans/fix-relay?node=execute/land`): a phase or a sub-workflow selected in the plan's tree; the tree opens with the path to it expanded and the node selected. It is written only with the tab _Process_. A task is a level of its own and takes the path (`/plans/{id}/tasks/{task}`); the follow mode writes no node
+|A part of the plan's process
+|`node={path}`, the node ids from the plan down, joined by `/` (`/plans/fix-relay?node=execute/land`), and `round={n}` for a round or a part of one: a part selected in the plan's route or in all its steps; the list opens with the path to it expanded and the row selected (link:plan-view-interaction.adoc#addresses[Plan View Interaction, Addresses]). It is written only with the tab _Process_. A task is a level of its own and takes the path (`/plans/{id}/tasks/{task}`); the follow mode writes no node
 
 |A file of the plan's changes
 |`file={path}` with `tab=changes` (`/plans/fix-relay?tab=changes&file=pm-relay/pom.xml`), written only with that tab; switching the tab replaces the address without it (link:plan-view-interaction.adoc#addresses[Plan View Interaction, Addresses])
@@ -212,7 +217,7 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 |===
 
 * *Push* only for a change of depth — opening a child, Up, a breadcrumb segment, opening in place — or of lens.
-* *Replace* for a change to a sibling in the same column, for a node selected in the phase tree, for a tab, a mode or a scope switched inside the lens, for opening or hiding a side column, and for every selection the app makes on its own (a fallback to the parent, the follow mode moving to the next task, the next decision after one is decided, filling a bare lens).
+* *Replace* for a change to a sibling in the same column, for a part selected in the plan's route, for a tab, a mode or a scope switched inside the lens, for opening or hiding a side column, and for every selection the app makes on its own (a fallback to the parent, the follow mode moving to the next task, the next decision after one is decided, filling a bare lens).
 * *An object in place* is opened by a push and closed by the history's back, so _Back to the job_ is a history back. An address loaded with `open=` has nothing to go back to: its close replaces the address with the caller's.
 * *The follow mode*: following the running task is a mode in the address (`follow=on`), not a task id, until the operator selects a task or a part of the tree; selecting one ends it: the push drops `follow=on` and writes the task's path or the part's `node=`.
 * *The address wins over the remembered place* (link:../shared/plan-overview.adoc#persistence[Plan Overview, Where the Operator Left It]): a full address opens what it names, and an explicit click on a lens opens that lens, so the app's links to What waits (the rail's, the bottom bar's) address it as `/?lens=waits`, an address that names the lens and so wins in any tab, a new one included; a bare `/` is the start the remembered place may fill. The remembered place fills an address at two entry points only:
@@ -254,7 +259,7 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 |Keeps its meaning per widget: it opens a row, and in Decisions it decides a decision with a chosen option.
 
 |Plain `←`, `→`, `↑`, `↓`
-|Stay with the widget that has the focus: the phase tree, `Tabs`, a `SegmentedControl`, a text field.
+|Stay with the widget that has the focus: the plan's route, `Tabs`, a `SegmentedControl`, a text field.
 |===
 
 * *After every window shift* the focus moves to the heading of the column that is now in view, and the move is announced in the frame's polite live region (`Fix Relay Transport, plan`).

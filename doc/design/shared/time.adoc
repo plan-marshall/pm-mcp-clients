@@ -1,0 +1,400 @@
+= Design: The Time of a Plan
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Design] » The Time of a Plan
+
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-5[UC-PLN-5], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-6[UC-PLN-6], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-7[UC-PLN-7]_
+
+_Relies on: link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#plan-time[Processes & Transport, Where the Time Went] (the object `time` of a plan, a report and an epic, and the short form of a row), link:../../specification/runtime-model/06-event-catalogue.adoc#event-catalogue[Event Catalogue] (`plan.wait_changed`), link:../../../../pm-mcp-core/doc/specification/job-runtime/01-pipeline-and-subprocesses.adoc#_bounded_long_poll_progress_reset_waiting_primitives_pm_wf_8_pm_impl_4[Job Runtime, Wait Attribution] (the reasons of a wait), link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#timeline-resource[The Plan's Timeline], link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#needs-operator-list[Everything That Waits]_
+
+Status: `AGREED`. Shared by both clients: link:../terminal-client/16-plan-view.adoc[Terminal Client, The Plan View], link:../web-app/plan-view-interaction.adoc[Web App, Plan View Interaction]. This document is the authority for every time a client shows of a plan, an epic or a report; the other designs link here and repeat no rule.
+
+A person who looks at a plan asks two things of its time. While it runs: is it stuck, on what, for how long, and is it my turn? When it has ended: why did it take so long? A duration alone answers neither. So a running plan leads with what it does or waits for and how long that has lasted, and an ended one with where its time went. The screens below are those of the mock scenario `typical-run` (link:../../../pm-mock-runtime/README.adoc[Mock Runtime]).
+
+[#parts]
+== The Parts
+
+The runtime counts every second of a plan once, in one of eight groups (`split[]`), and gives what nobody recorded a time of its own (`unmeasured`), so that together they are the whole duration (`total_seconds`). Each of these nine parts has one word while it lasts and one looking back, one sign, one plain sign where UTF-8 is missing, and in the web app one icon and one colour of the bar. The icons are of the UI icon set (link:../web-app/workflow-visual-language.adoc[Web App, Workflow Visual Language]); the triangle, the terminal window, the two bars and the dot are there already (`state-alert`, `kind-harness`, `act-pause`, `state-dot`), the others are drawn for it.
+
+[cols="1,1,1,2,2,3,2",options="header"]
+|===
+|Part |Sign, plain |Icon in the web app |While it lasts |Looking back |What is counted |Colour of the bar: light / dark
+
+|`operator`
+|`!` `!`
+|a triangle with `!`
+|waits for you +
+_wartet auf dich_
+|waited for you +
+_wartete auf dich_
+|The plan could not go on until you answered a question, or resolved a hold because its files had been changed from outside. +
+_Der Plan kam erst weiter, als du eine Frage beantwortet oder ein Hemmnis gelöst hattest, weil seine Dateien von außen geändert waren._
+|`--color-time-operator` +
+`#b86e00 / #cc8720`
+
+|`build`
+|`≡` `=`
+|a hammer
+|a build runs +
+_ein Build läuft_
+|builds by plan-marshall +
+_Builds durch plan-marshall_
+|A build or a test run that plan-marshall itself had started was running, or waited for a free build slot. One that a model runs within its task counts as that model’s work. +
+_Ein Build oder Testlauf, den plan-marshall selbst gestartet hatte, lief oder wartete auf einen freien Build-Slot. Einer, den ein Modell in seiner Aufgabe laufen lässt, zählt als Arbeit dieses Modells._
+|`--color-time-build` +
+`#4f9bd6 / #50a2d4`
+
+|`models`
+|`▶` `\|`
+|a terminal window
+|a model works +
+_ein Modell arbeitet_
+|models worked +
+_Modelle arbeiteten_
+|A model worked on a task of the plan, with the builds and tests it ran itself. How long tasks waited for a free model slot is a figure inside this part. +
+_Ein Modell arbeitete an einer Aufgabe des Plans, samt den Builds und Tests, die es selbst laufen ließ. Wie lange Aufgaben auf einen freien Modell-Slot warteten, steht als Zahl in diesem Teil._
+|`--color-time-models` +
+`#1f5fbf / #2c66c8`
+
+|`external`
+|`↗` `@`
+|a cloud
+|waits for CI and reviews +
+_wartet auf CI und Reviews_
+|CI and reviews +
+_CI und Reviews_
+|The plan waited for something outside this machine: the checks, the analysis, a reviewer, the merge queue or a provider. +
+_Der Plan wartete auf etwas außerhalb dieser Maschine: die Checks, die Analyse, einen Reviewer, die Merge Queue oder einen Provider._
+|`--color-time-external` +
+`#b77fd0 / #b985d4`
+
+|`other_work`
+|`»` `&`
+|two branches that join
+|waits for another plan +
+_wartet auf einen anderen Plan_
+|waited for another plan +
+_wartete auf einen anderen Plan_
+|Another plan had to merge or end first. +
+_Ein anderer Plan musste erst mergen oder enden._
+|`--color-time-other-work` +
+`#80307f / #a54a9c`
+
+|`paused`
+|`‖` `\|\|`
+|two bars
+|paused by you +
+_von dir angehalten_
+|paused +
+_angehalten_
+|The plan was paused and nothing waited for you. In older records the sleep of the machine is counted here too. +
+_Der Plan war angehalten, und nichts wartete auf dich. In älteren Aufzeichnungen zählt auch der Schlaf der Maschine hierher._
+|`--color-time-paused` +
+`#5f6672 / #aeb6c4`
+
+|`asleep`
+|`z` `z`
+|a moon
+|the machine sleeps +
+_die Maschine schläft_
+|the machine slept +
+_die Maschine schlief_
+|The machine was asleep or off, so nothing could run. A question that was open meanwhile does not count as waiting for you. +
+_Die Maschine schlief oder war aus, also konnte nichts laufen. Eine Frage, die dabei offen war, zählt nicht als Warten auf dich._
+|`--color-time-asleep` +
+`#5f6672 / #8b95a7`, hatched
+
+|`runtime`
+|`·` `-`
+|a dot
+|plan-marshall works +
+_plan-marshall arbeitet_
+|plan-marshall itself +
+_plan-marshall selbst_
+|What plan-marshall did itself between two steps, such as commits. +
+_Was plan-marshall selbst zwischen zwei Schritten tat, etwa Commits._
+|`--color-time-runtime` +
+`#8b919c / #65718b`
+
+|`unmeasured`
+|`?` `?`
+|a dashed circle
+|no word: an open wait always has its time
+|not measured +
+_nicht gemessen_
+|The plan waited for something nobody recorded. The part has its own time and names what it was; it is never counted as plan-marshall itself. +
+_Der Plan wartete auf etwas, das niemand aufgezeichnet hat. Der Teil hat seine eigene Zeit und nennt, worauf; er zählt nie als plan-marshall selbst._
+|`--color-time-unmeasured` +
+`#5f6672 / #8b95a7`, outline only
+|===
+
+* *One order in every place*: the bar and the list keep the order of the table. What the operator can change stands first, what was not measured last. The order in which a second is counted is another one (<<rules>>).
+* *The colour is never alone*: in the web app each line of the list starts with a swatch of its colour and its icon, in the terminal with its sign. A bar carries no text and is hidden from a screen reader, because the list beside it says the same.
+* *A thin bar* stands where no list has room: beside a round, a phase, or a plan of an epic, and in the head of a plan. Its length is the time, and all bars of one list share one scale. Its largest part is part of the row's accessible name (`common.time.most`), so that nobody needs the colours to know it, and all its parts open as a list one step deeper.
+* *The ground of a bar* is `--color-bg-surface`, in the gaps between its parts and `1px` around it, on every page: against it each colour keeps at least 3:1 in both themes, which it does not against the ground of the page (link:../web-app/theme-readability.adoc#token-contract[Web App, Theme Readability, The Design Token Contract]).
+* *Which reason belongs to which part*: `operator_wait` and `integrity_hold` to `operator`; `paused` and `asleep` to the parts of their names; `model_job` to `models`; `build` to `build`; `ci`, `merge_queue`, `review_bot_window` and `provider_rate_limit` to `external`; `merge_mutex` and `prerequisite` to `other_work`; `git` and `server_retry` to `runtime`, with every second in which nothing waited. The runtime does this (`group`); a client never maps a reason itself.
+* *What was not measured* is drawn hollow, with an outline and no fill, in the terminal as `░` (plain `.`): it is time, but no statement about what filled it.
+* *The terminal* colours the sign alone: `!` in the role `attention`, `≡` and `▶` in the role `running`, every other sign in the default foreground (link:../terminal-client/03-dialogues.adoc#terminal[The Terminal Itself]).
+* *Blocked* is said of the first part only: it is the time in which nothing could go on without the operator.
+* *Shares* are whole numbers: each is cut to the whole number below it, and what is left to 100 goes, one each, to the parts with the largest remainders. A part below one per cent reads `under 1 %` and takes no number, so the others then add up to a little less than 100. On a phone the shares are left out, because the bar shows them.
+
+[#sentence]
+== The State in One Sentence
+
+The first line of a running plan is what it does or waits for, how long that has lasted, and, on the plan's own page and where the runtime serves it, how long it may take: `<what> · <time>[ · expected <time>]`. A build of plan-marshall's own has a budget and no expected time, so it reads `at most <time>`.
+
+----
+  ! Waits for your decision  2 h 30 min                            answer Q-041
+    Q-041 Which booking wins when two devices took the last seat?
+    ≡ a build runs beside it, 2 h 31 min of at most 3 h
+    execute 7/16 · started 08:05 · 6 h 10 min in all
+----
+
+----
+  ↗ Waits for CI and reviews  7 min · expected 20 min
+    CI, the analysis, reviewer Aster, reviewer Birch
+    finalize, round 1 · started 08:05 · 10 h in all · #412
+----
+
+* *Which wait speaks*: the one whose part counts the present second (<<rules>>), so the sentence and the parts never disagree. What is open beside it is named after it, a build beside a decision for example.
+* *Several waits of one part*: the time is that of the oldest, the expected time that of the one that may take longest. One step deeper each stands on a line of its own with its time, its expected time and its last change.
+* *A row of a list* says the same sentence with its time and no more. It is drawn from what its row carries: `wait` with its `group`, its `reason` and its `since`; `state_entered_at` where nothing waits; and the plan's activity, which alone says `also paused`. So it names no expected time and nothing that runs beside a question, an external wait is always `waits for CI and reviews`, and a build is known only as a wait (`waits for a build`). The plan's own page says the rest.
+* *Whose decision*: `waits for your decision` stands on the plan's own page and in the web app's Running Work, whose rows say what kind of item waits (`needs_operator`). Every other row, in an epic, in the list beside a page and in the terminal, says `waits for you`.
+* *Nothing waits*: then the plan does something itself, `plan-marshall works`, since `state_entered_at`, on its own page since `now.entered_at`. A wait that was over within that state is part of this time.
+* *A new state* reaches a list with the event `plan.wait_changed`, which carries the same short form; the client reads nothing again for it. A time that runs needs no event, because the client computes it from its instant.
+* *Then, on the plan's own page*, come the phase, with its tasks while it is `execute` and with its round from `finalize` on, the start, the whole duration (`6 h 34 min in all`), and the pull request. When it is narrow, they give way in this order: the pull request, the start, the whole duration.
+* *Then, in a row*, come the phase with its tasks, that the plan is also paused, the pull request, the whole duration, and the epic. When it is narrow, they give way from the end: the epic, the whole duration, the pull request, that it is also paused, the tasks, the phase.
+* *Whole or not at all*: such a fact is never cut in the middle. The sentence and its time stay in every place, and the whole duration never stands where the state's own time is expected.
+* *The closed list of states* (link:plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]) stays as it is; each state has its sentence:
+
+[cols="1,3",options="header"]
+|===
+|State |Sentence
+
+|`running`
+|the word of the part: `a model works`, `a build runs`, `waits for CI and reviews`, `waits for another plan`, `plan-marshall works`
+
+|`pausing`
+|its point first, then what still runs: `pausing after the task · a model works 6 min`
+
+|`paused`
+|`paused by you`
+
+|`waiting for you`
+|`waits for your decision` where the place knows that it is one (see above), else `waits for you`
+
+|`held`
+|`held, waits for you`. A wait that takes longer than it may (`overdue`) is the one hold that stops nothing: the plan keeps the sentence of that wait, with `! overdue` beside it
+|===
+
+A more exact word is used where the place knows the case:
+
+[cols="2,3,3",options="header"]
+|===
+|Where |English |German
+
+|A decision: on the plan’s own page, and in the app’s Running work, whose rows know the kind
+|waits for your decision
+|wartet auf deine Entscheidung
+
+|Anything else you are asked: a waiver, a choice, a consent; and every wait for you in a terminal row, in an epic’s row and in the list beside a page
+|waits for you
+|wartet auf dich
+
+|A decision, and the plan is paused as well
+|waits for your decision; beside it “also paused”
+|wartet auf deine Entscheidung; daneben „auch angehalten“
+
+|A hold that stops the plan; in the narrow list beside a page only “waits for you”
+|held, waits for you
+|aufgehalten, wartet auf dich
+
+|A wait that takes longer than it may: it goes on
+|waits for CI and reviews; beside it “! overdue”
+|wartet auf CI und Reviews; daneben „! überfällig“
+
+|One external wait alone, on the plan’s own page
+|waits for CI · waits for the analysis · waits for reviewer Aster · waits for the merge queue
+|wartet auf CI · wartet auf die Analyse · wartet auf Reviewer Aster · wartet auf die Merge Queue
+
+|Another plan, on the plan’s own page
+|waits until “Two devices, one seat” has merged
+|wartet, bis „Two devices, one seat“ gemergt ist
+
+|A task that no model has taken yet, on the plan’s own page
+|waits for a free model slot
+|wartet auf einen freien Modell-Slot
+
+|A build that has no slot yet, on the plan’s own page
+|waits for a build slot
+|wartet auf einen Build-Slot
+
+|A build in the row of a list, which does not know whether it runs already
+|waits for a build
+|wartet auf einen Build
+
+|A step that is tried again, because a server did not answer; on the plan’s own page
+|tries a step again
+|versucht einen Schritt noch einmal
+
+|A build beside a wait for you
+|a build runs beside it
+|daneben läuft ein Build
+
+|Less than a minute
+|under 1 min; in the terminal < 1 min
+|unter 1 min; im Terminal < 1 min
+
+|What an unmeasured part lacks, in its second line
+|no record of the wait for CI and reviewers
+|keine Aufzeichnung vom Warten auf CI und Reviewer
+
+|Nothing at all was recorded
+|where the time went was not recorded
+|wo die Zeit blieb, wurde nicht aufgezeichnet
+
+|An epic with a deleted plan
+|in at least 16 h 40 min of it a plan waited for you
+|in mindestens 16 h 40 min davon wartete ein Plan auf dich
+|===
+
+A plan that is paused and also waits for an answer says that it waits. The pause stands on a line of its own, because the answer alone does not start the plan, and the acts offer _Start_ and not _Pause_:
+
+----
+  ! Waits for your decision  38 min                                answer Q-036
+    Q-036 How long may a booking wait for the line?
+    ‖ Also paused for 18 min. Your answer alone does not start it.
+    outline · started 08:05 · 1 h 16 min in all
+----
+
+[#rules]
+== How the Figures Behave
+
+* *One second, one part*: When several things go on at once, a second counts for the first of these that applies: the machine slept, waited for you, paused, CI and reviews, builds by plan-marshall, another plan, models worked, plan-marshall itself. So the parts add up to the whole duration. The list has another order: what you can change stands first.
+* *“Blocked” is you*: Only the first part is time in which nothing could go on without you. No other part is called blocked.
+* *An open wait counts*: It is counted from its start up to now, in the state, in the parts and in the whole. It has its time even where nobody records it once it is over.
+* *A row and the plan’s own page*: A row of a list says what the plan does or waits for, and since when. How long that may take, what runs beside it and which round it is stand on the plan’s own page.
+* *Not measured is a part*: What nobody recorded has a time of its own and names what is missing. It is never 0, and never counted as plan-marshall itself. Today there is no record of the waits for CI, reviewers, the merge queue, another plan and the limit of a provider, nor of a hold that is not about changed files, so it can be the largest part of a small plan (<<not-measured>>).
+* *Nothing waits*: Then the plan does something itself: _plan-marshall works_, with the time it has been in its state. A wait that was over within that state is part of this time.
+* *Nothing was recorded*: The whole duration stays, and one line says _where the time went was not recorded_. No bar is drawn.
+* *Builds*: Only a build or test run that plan-marshall starts itself is a part of its own, with its wait for a free build slot. What a model builds or tests within its task is that model’s work, because the runtime sees no more of it.
+* *Waiting for a model*: The time a task waited for a free model slot is a figure inside “models worked”, from one minute on: _35 min of it waited for a free model slot_.
+* *The clock and the night*: An age counts by the clock: a question of yesterday afternoon has waited _14 h 2 min_ this morning. The parts count the 7 h 3 min in which the machine slept as sleep, not as waiting for you.
+* *Paused, and a question is open*: The plan waits for you: the question leads, and the pause stands beside it, because the answer alone does not start the plan.
+* *A hold*: A hold because files were changed from outside counts as waiting for you. Any other hold is shown with its age while it lasts; once it is over nothing records it, so its time stands in “not measured”. Only one kind stops nothing: when a wait takes too long, it goes on, and “! overdue” stands beside it.
+* *An epic*: Its plans run side by side, so nothing is added up. It has its own duration, and the time in which at least one plan waited for you. After a plan was deleted that time says “at least”, because a deletion leaves no times.
+* *When a figure moves*: When a wait begins or ends, with every other event of the plan, and once a minute at the latest. Nothing counts by the second. What the terminal has printed does not move.
+* *A thin bar*: Beside a round, a phase or a plan of an epic a thin bar says by its length how long it took, and by its colours what the time went to. Its largest part is part of what a screen reader hears of the row, and all parts stand as a list one step deeper.
+* *Reasons are never added*: CI, the analysis and two reviewers wait at the same time. Each has its own time, and there is no sum of them.
+* *The expected time*: _expected 15 min_ is what this check took before, and for its first run the time it is given. Which of the two it is, the runtime does not say yet. It is not a forecast of the end, and no remaining time is computed from it.
+* *What a screen reader hears*: The state and its time as one sentence when the row is read. A new state is announced once, politely. A moving figure is never announced. A bar is hidden from it, because the list beside it says the same.
+
+[#places]
+== Every Place
+
+Which time stands in which row, head, report, notice and command of the two clients, in which order, and what gives way when the place is narrow, is link:time-places.adoc[The Time of a Plan, Every Place]. One rule holds in all of them: the sentence of the state and its time never give way. A long name wraps in the web app and is cut in the terminal; a time is neither.
+
+[#where]
+== Where the Time Went
+
+From the head of a plan one step opens its parts up to now: in the web app the thin bar beside the whole duration, in the terminal the key `w`.
+
+----
+  ! Waits for your decision  2 h 30 min                            answer Q-041
+    Q-041 Which booking wins when two devices took the last seat?
+    ≡ a build runs beside it, 2 h 31 min of at most 3 h
+    execute 7/16 · started 08:05 · 6 h 10 min in all
+    ! waited for you            3 h 44 min       60 %  ████████████████████████
+    ≡ builds by plan-marshall       19 min        5 %  ██
+    ▶ models worked              2 h 6 min       34 %  ██████████████
+      8 min of it waited for a free model slot
+    · plan-marshall itself           1 min  under 1 %
+----
+
+* A part without any time is left out.
+* The parts are drawn from the `split[]` and the `unmeasured` the runtime serves. A client never adds up the timeline: it is served a page at a time, waits overlap, and the open wait is in no closed entry.
+
+[#report]
+== Why It Took So Long
+
+The completion report's section _Time_ (link:completion-report.adoc#time[Completion Report, Time]) has four parts, in this order: the whole duration with its first and last day and hour; one bar with its parts as a list; the longest single waits, five of them, each with what it waited for and a way into the timeline at that moment; and, one step deeper, each phase with its runs, its time and what most of it was.
+
+----
+  Ran            31 h 54 min, Mon 08:05 to Tue 15:59
+    ! waited for you            4 h 54 min       15 %  ███████████
+    ≡ builds by plan-marshall   3 h 34 min       11 %  ████████
+    ▶ models worked            10 h 38 min       33 %  ████████████████████████
+      35 min of it waited for a free model slot
+    ↗ CI and reviews            4 h 19 min       14 %  ██████████
+    » waited for another plan        7 min  under 1 %
+    ‖ paused                        47 min        2 %  ██
+    z the machine slept          7 h 3 min       22 %  ████████████████
+    · plan-marshall itself          31 min        2 %  █
+  Longest waits
+    z the machine slept                                    7 h 3 min  Tue 00:36
+    ! Q-041 Which booking wins when two devices took t…   2 h 56 min  Mon 11:45
+    ! Q-036 How long may a booking wait for the line?         58 min  Mon 08:43
+    ‖ paused                                                  47 min  Mon 19:29
+    ! references.json changed outside plan-marshall           38 min  Tue 09:54
+  By phase       runs         time  most of it
+    init            1        2 min  ! waited for you 2 min
+    refine          1       26 min  ! waited for you 14 min
+    outline         2   1 h 35 min  ! waited for you 58 min
+    plan            1       11 min  ▶ models worked 11 min
+    execute         7   9 h 44 min  ▶ models worked 4 h 57 min
+    sanity-check    7       30 min  ≡ builds by plan-marshall 24 min
+    finalize        7  19 h 24 min  z the machine slept 7 h 3 min
+----
+
+* *The longest waits* lead into the timeline, opened at the wait's start (link:plan-view.adoc#timeline[Plan View, The Timeline]): the report says how long, the timeline says what happened around it. A wait the night cut in two is one wait, without the time the machine slept. Until the runtime serves them (link:time-places.adoc#served[Every Place, What the Runtime Does Not Serve Yet]) this list is left out: a client derives neither a wait nor a part from the timeline.
+* *The phases* are one step deeper, because seven phases with nine parts each are more figures than the question needs, and the first list answers it.
+
+[#not-measured]
+=== As It Is Recorded Today
+
+The runtime does not record every wait yet: CI, reviewers, the merge queue, another plan and the limit of a provider leave no entry once they are over, and neither does a hold that is not about changed files. The same plan then looks like this, and in a small plan the part that was not measured can be the largest:
+
+----
+  Ran            31 h 54 min, Mon 08:05 to Tue 15:59
+    ! waited for you            4 h 54 min       15 %  ███████████
+    ≡ builds by plan-marshall   3 h 34 min       11 %  ████████
+    ▶ models worked            10 h 38 min       33 %  ████████████████████████
+      35 min of it waited for a free model slot
+    ‖ paused                        47 min        3 %  ██
+    z the machine slept          7 h 3 min       22 %  ████████████████
+    · plan-marshall itself          31 min        2 %  █
+    ? not measured              4 h 26 min       14 %  ░░░░░░░░░░
+      no record of the wait for CI, reviewers, the merge queue and another plan
+----
+
+* The line below the part names what is missing (`unmeasured.reasons[]`). The list of the longest waits says so too: `Only waits with a record can stand here.`
+* A wait that is still open has its time all the same. Once it is over, its time moves to the part that was not measured.
+* Where nothing at all was recorded, the whole duration stands alone with the line `where the time went was not recorded`, without a bar.
+
+[#epic]
+== An Epic
+
+An epic's plans run side by side, so their times are never added. Its head says how many of its plans wait for the operator and since when, its own start and whole duration, and in how much of that at least one plan waited for the operator (`operator_seconds`). In its list each plan has its own state with its own time; in the web app the bars of its plans share one scale, so a longer bar is a longer plan.
+
+----
+  ! 2 of 3 plans wait for you  2 h 30 min
+    manual · 3 of 3 at once · started yesterday 21:05 · 17 h 10 min in all
+    in 6 h 20 min of it a plan waited for you
+  ▾ WS-1  Queue   1 shipped · 1 waiting for you
+    ✓ Keep the seat map on the device             merged 01:27 · ran 4 h 22 min
+    ! Bookings survive a lost connection       waits for you         2 h 30 min
+  ▾ WS-2  Harbour   1 waiting for you · 1 running · 1 staged
+    ≡ Two devices, one seat                    waits for a build     2 h 26 min
+    ! See what is not sent yet                 waits for you         1 h 28 min
+    ○ Handbook of the offline mode  staged · after “Bookings survive a lost co…
+  ▸ Sources   1 document
+----
+
+A plan that was deleted leaves no times (link:cleanup.adoc[Cleanup]), so it has no entry among the epic's `plans[]`. Its row keeps the status it has in the epic (`shipped`) and says when it was deleted, the date its own address still answers with; it says neither when it ended nor how long it ran, and has no bar. The head's figure then says the least it can be (`at_least`): `in at least 16 h 40 min of it a plan waited for you · 1 plan deleted`.
+
+The words of the parts, of the sentence and of the lines around a bar are link:time-texts.adoc[The Time of a Plan, Its Texts].

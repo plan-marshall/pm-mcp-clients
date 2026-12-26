@@ -94,7 +94,7 @@ pm › config roles --pro
 `R` in the overview (xref:15-overview.adoc#full-screen-keys[The Overview, Keys]) opens the unread reports as a level of the same view; the footer of the overview's level of projects carries the count while there are unread reports (`R 5 reports`, `operator.overview.keys.reports`).
 
 ----
- plan-marshall  Reports · 5 unread                                !18 ▶3 ‖2
+ plan-marshall  Reports · 5 unread                      !18 3 d 4 h  ▶3  ‖2
  ─────────────────────────────────────────────────────────────────────────────
   pm-mcp-clients
     ◇ relay-hardening
@@ -140,31 +140,73 @@ The keys are keys of navigation, the same in every language, like those of the o
 
 [source,text]
 ----
-pm › plan report fix-relay
-fix-relay · completion report · merged · #214 · today 11:20
-  in pm-mcp-clients › relay-hardening                    plan fix-relay
-  outcome        merged: the pull request #214 was merged into main
-                 https://github.com/plan-marshall/pm-mcp-clients/pull/214
-  reason         —
-  ran            2 h 40 min, 08:40 to 11:20 · paused 20 min by you
-  deliverables   3 of 3 done
-                   done  cursor write order
-                   done  a test per transport, websocket and SSE
-                   done  fsync of the cursor file
-  re-planning    1 · after the base moved (09:55): TASK-5 added
-  decisions      2 · Q-003 Rebase onto main (you, the web app) · Q-005 (the plan)
-  own calls      3
-                   shortcut            reuse the existing SSE adapter for the websocket path
-                                       limit the single-subscriber path only · ends when a second subscriber connects · conflicts with a test per transport, websocket and SSE
-                   design call         the relay writes the cursor, the client never does · consistent
-                   replaced dependency  a file-backed cursor replaces the in-memory one · consistent
-  change map     partial · cause: the vendored tree is not tracked
-                   relay ──> cursor ──> fsync
-                     └────> sse ──────> websocket (not traced)
-  tokens         ≥ 412 k (≥ 380 k in · ≥ 32 k out) · 2 h 40 min
-                 6 workers · 3 models · 3 of 41 tasks not measured
-                 plan report fix-relay --tokens
+pm › plan report offline-queue
+offline-queue · completion report · merged · #412 · today 15:59
+  Outcome        the pull request #412 was merged into main
+                 https://github.com/example/ferry-booking/pull/412
+  Reason         —
+  Ran            31 h 54 min, Mon 08:05 to Tue 15:59
+    ! waited for you            4 h 54 min       15 %  ███████████
+    ≡ builds by plan-marshall   3 h 34 min       11 %  ████████
+    ▶ models worked            10 h 38 min       33 %  ████████████████████████
+      35 min of it waited for a free model slot
+    ↗ CI and reviews            4 h 19 min       14 %  ██████████
+    » waited for another plan        7 min  under 1 %
+    ‖ paused                        47 min        2 %  ██
+    z the machine slept          7 h 3 min       22 %  ████████████████
+    · plan-marshall itself          31 min        2 %  █
+  Longest waits
+    z the machine slept                                    7 h 3 min  Tue 00:36
+    ! Q-041 Which booking wins when two devices took t…   2 h 56 min  Mon 11:45
+    ! Q-036 How long may a booking wait for the line?         58 min  Mon 08:43
+    ‖ paused                                                  47 min  Mon 19:29
+    ! references.json changed outside plan-marshall           38 min  Tue 09:54
+  by phase: plan report offline-queue --time
+  Deliverables   8 of 8 done
+                   done  Store a booking on the device
+                   done  Send waiting bookings when the line is back
+                   done  Show that a booking is waiting
+                   done  Refuse a sailing that is full
+                   done  Keep payments out of the waiting list
+                   done  Expire what waits too long
+                   done  Report the waiting bookings to the harbour
+                   done  Describe the offline mode
+  Re-planning    1 · after the base moved (22:54): no task changed; the change
+                 was rebased and is checked again
+  Decisions      5
+                   Q-033 Which sailings can be booked without a connection?
+                     (you, cli)
+                   Q-036 How long may a booking wait for the line? (you, web)
+                   Q-041 Which booking wins when two devices took the last
+                     seat? (you, cli)
+                   Q-043 Does the harbour's report count a refused booking? (a
+                     quorum)
+                   Q-047 A test file holds what looks like a real phone number.
+                     What shall happen to it? (you, cli)
+  Own calls      2
+                   design call         a waiting booking has no number until
+                                       the harbour gives one · consistent
+                   shortcut            the report to the harbour is sent once a
+                                       minute
+                                       limit a minute of delay · ends when the
+                                       harbour can be told at once · consistent
+  Tokens         ≥ 3.96 M (≥ 3.60 M in · ≥ 0.35 M out)
+                 plan report offline-queue --tokens
 pm ›
+----
+
+* `--time` adds below the longest waits each phase with its runs, its time and what most of it was (link:../shared/time.adoc#report[The Time of a Plan, Why It Took So Long]):
++
+[source,text]
+----
+  By phase       runs         time  most of it
+    init            1        2 min  ! waited for you 2 min
+    refine          1       26 min  ! waited for you 14 min
+    outline         2   1 h 35 min  ! waited for you 58 min
+    plan            1       11 min  ▶ models worked 11 min
+    execute         7   9 h 44 min  ▶ models worked 4 h 57 min
+    sanity-check    7       30 min  ≡ builds by plan-marshall 24 min
+    finalize        7  19 h 24 min  z the machine slept 7 h 3 min
 ----
 
 * The states of the deliverables are words (`done`, `not done`, `dropped`), never a glyph alone. Tokens are counted in the number format of link:../shared/texts-and-languages.adoc#numbers[Texts and Languages, Numbers], never in money.

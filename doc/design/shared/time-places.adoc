@@ -1,0 +1,355 @@
+= Design: The Time of a Plan, Every Place
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Design] » link:time.adoc[The Time of a Plan] » Every Place
+
+Status: `AGREED`. A part of link:time.adoc[The Time of a Plan]; its use cases and its rules apply here.
+
+Which time stands in which place, in which order, and what gives way when the place is narrow. The sentence of the state and its time never give way: a long name wraps in the web app and is cut in the terminal, a time is neither.
+
+[#web-app]
+== The Web App
+
+[cols="2,3,3,3,2",options="header"]
+|===
+|Place |First |Then |Gives way when it is narrow, in this order |Members of `time`
+
+|Running work, a row
+|What it does or waits for, and since when: _waits for your decision 2 h 30 min_, _waits for CI and reviews 7 min_
+|_execute, 25 of 30 tasks_ _#412_ _14 h 4 min in all_, and that it is also paused
+|the epic, the whole duration, the pull request, that it is also paused, the tasks, then the phase
+|in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; the kind of its `needs_operator`; `created_at`
+
+|Running work, the row of an epic
+|How many of its plans wait for you and since when: _2 of 3 plans wait for you 2 h 30 min_; else how many run
+|its whole duration
+|the whole duration
+|the rows of its plans in the same answer; `created_at`
+
+|What waits, a row
+|The question of a decision, and its age: _2 h 30 min_; for a hold what it is about, once that is served, until then the plan’s title
+|the plan, the epic, what it blocks
+|the epic, what it blocks; the question wraps
+|`since` and `title` of the item
+
+|The list beside a plan or an epic
+|The state in its short form with its time; an epic: _2 of 3 plans wait for you 2 h 30 min_
+|the phase
+|there is no such list on the phone
+|in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity
+
+|A project’s page, running work
+|As a row of running work
+|—
+|as a row of running work
+|in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; `created_at`
+
+|Plan, head
+|The state with its own time, _Waits for CI and reviews 7 min · expected 20 min_; for a decision the question with its button; what runs beside it
+|_execute, 7 of 16 tasks_ _started 08:05_, then _6 h 10 min in all_ with a thin bar that opens the parts, and its pull request
+|the change and the tokens fold into buttons, then the bar, the pull request, the start and the whole duration; the state wraps and is never cut
+|`now.node_id` `now.entered_at`; `now.waits[]` with `group` `reason` `since` `expected_seconds` `last_change` `subject`; `started_at` `total_seconds` `split[]` `unmeasured`; the running job with its budget
+
+|Plan, process: a folded phase, round or step
+|State, name, and the time of what the row names: _run 3_ has the time of that run, _7 runs_ the time of all of them, 9 h 44 min
+|tasks, or what the round found
+|tasks, then the cause is cut; the time never
+|the node’s number of runs, its first and last entry and exit; `phases[]`
+
+|Plan, process: the step that is chosen
+|Each wait on a line of its own: _CI 7 min · expected 15 min · last change 18:05_
+|its earlier runs, each with its cause and its time
+|the last change, then the expected time
+|`now.node_id` `now.entered_at`; `now.waits[]` with `group` `reason` `since` `expected_seconds` `last_change` `subject`
+
+|Plan, timeline
+|The instant of each entry, then its own duration
+|a line per day; steps of five seconds or less folded
+|the node
+|the timeline (served)
+
+|A hold
+|Since when it holds the plan
+|per thing awaited _48 min · expected 15 min · last change 09:21_
+|the last change
+|the hold (served)
+
+|A decision, its page
+|_waits 2 h 30 min, since 11:45_
+|_a build runs beside it_
+|what runs beside it
+|`since` of the decision (served); the running job of its plan with its budget
+
+|Epic, head
+|_2 of 3 plans wait for you 2 h 30 min_; else _3 plans run, none waits for you_
+|_started yesterday 21:05_ _17 h 10 min in all_, and in how much of it a plan waited for you, “at least” once a plan was deleted
+|the last figure, then the start
+|the epic’s `time`: `started_at` `total_seconds` `operator_seconds` `at_least`; its plans’ rows
+
+|Epic, the row of a plan
+|The state with its own time; a shipped plan: how and when it ended, and how long it ran; a deleted plan: that it was shipped, when it was deleted, and no time
+|phase and tasks, and a thin bar of its parts; all bars have one scale
+|the bar, then the phase
+|in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; `plans[]` of the epic’s `time`: `total_seconds` `split[]` `unmeasured`; for a deleted plan its own address
+
+|Report, section _Time_
+|The whole duration with its first and last day and hour
+|the bar with its parts as text, what was not measured among them, the longest single waits with a link into the timeline, the parts of each phase one step deeper
+|the bar keeps the width and the list stays; on the phone the shares are left out, the bar shows them
+|`started_at` `ended_at` `total_seconds` `split[]` `unmeasured` `phases[]`
+
+|Reports, a row
+|When the report was written. No duration: the row is about the report
+|—
+|—
+|the report (served)
+
+|Ended work, a row
+|How and when it ended
+|how long it ran: _31 h 54 min_
+|on the phone the row becomes a block: title, outcome, how long, when
+|`ended_at` (served)
+
+|System, running work
+|Counts only
+|—
+|—
+|—
+
+|Search, a hit
+|The state’s word. No time: a hit is there to be opened
+|—
+|—
+|—
+
+|A notice
+|What has happened: _Q-041 waits for you_. No time: it is shown in that moment
+|—
+|—
+|—
+|===
+
+[#terminal]
+== The Terminal
+
+[cols="2,3,3,3,2",options="header"]
+|===
+|Place |First |Then |Gives way when it is narrow, in this order |Members of `time`
+
+|The header, on every level
+|How many wait for you and the longest wait: _!2 2 h 30 min  ▶1_
+|how many run, how many are paused
+|the path, from its left
+|`since` of what needs you; the plans’ rows: `wait`, and their activity
+
+|The footer
+|Keys only. The header has the longest wait on every level
+|—
+|keys, from the right
+|—
+
+|Overview, _Needs you_
+|The act, the question, its age at the right end
+|the plan, its phase, and the command that answers
+|the question is cut; the age never
+|`since` and `title` of the item
+
+|Overview, _Runs now_
+|The title, the state with its sign, its time at the right end
+|a second line: _finalize · #412 · 10 h in all_, then its epic
+|the second line from its end, then the title is cut; the time never
+|in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; `created_at`
+
+|Overview, _Waits_
+|A paused plan that waits for no answer: _paused by you 31 min_. One that does stands above, in _Needs you_
+|as in _Runs now_
+|as in _Runs now_
+|in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; `created_at`
+
+|Overview, _Ended today_
+|_merged 15:59 · #412_
+|_ran 31 h 54 min_
+|the title is cut
+|`ended_at` (served)
+
+|Project, its rows
+|As in the overview
+|—
+|as in the overview
+|in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; `created_at`
+
+|Epic, head and rows
+|As in the app, without the bar
+|—
+|the second line of a row
+|as in the app
+
+|Plan, head
+|As in the app, fixed above the tree; the command that answers stands at the right end
+|_execute 7/16 · started 08:05 · 6 h 10 min in all_
+|tokens and change below 100 columns, then the pull request, the start and the whole duration
+|as the head in the app
+
+|Plan, the tree
+|The time in a column of its own at the right end, that of what the line names
+|tasks, or what the round found
+|the cause is cut; the time never
+|the node (served)
+
+|Plan, key `w`; printed `plan <id> --time`
+|The parts below the head: sign, word, time, share, and a bar whose length is the time
+|—
+|the bar, then the share
+|`split[]` `unmeasured`
+
+|A task’s activity
+|The time of the attempt
+|—
+|—
+|the activity (served)
+
+|`needs`
+|The question and its age
+|the plan, and the command that answers
+|the question is cut; the age never
+|`since` and `title` of the item
+
+|`status`
+|As `needs`, then each running plan with its state and time
+|a second line: _finalize · #412 · 10 h in all_
+|the second line from its end
+|in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; `created_at`
+
+|`plan <id>`
+|The head of the plan’s view, then the tree
+|—
+|as the view
+|as the view
+
+|`plan <id> --time --json`
+|The `time` of the plan, exactly as the runtime serves it; the client computes nothing
+|—
+|—
+|the whole `time` of the plan’s resource
+
+|`plan report <id>`
+|_Ran 31 h 54 min, Mon 08:05 to Tue 15:59_
+|the parts, the five longest waits; `--time` adds the phases
+|the bar gets shorter
+|as the report in the app
+
+|Ended work
+|How and when it ended
+|how long it ran, in a column of its own
+|the title is cut
+|`ended_at` (served)
+
+|Console, the status block
+|_! 2 need you, the longest for 2 h 30 min_
+|how many run
+|—
+|`since` of the item (served)
+
+|Console, a notice
+|What has happened. No age: the line is printed once and stays
+|—
+|—
+|—
+
+|A hold
+|As in the app
+|—
+|—
+|the hold (served)
+|===
+
+[#served]
+== What the Runtime Does Not Serve Yet
+
+The form of the time is specified (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#plan-time[Processes & Transport, Where the Time Went]). What the designs need beyond it stands here. Until a figure is served, a client shows what the last column says and never computes one of its own.
+
+[cols="2,4,3,3",options="header"]
+|===
+|What is missing |What a client needs |Which place needs it |What a client shows until then
+
+|Six waits have no record
+|CI, reviewers, the merge queue, the turn to merge, a plan that must end first, the limit of a provider. The engine counts them once the runtime writes them down. A hold that is not about changed files leaves none either.
+|The report, the parts
+|They are the part “not measured”
+
+|The cause of a hold
+|What a hold in What waits is about: the files that were changed, the step that did not move. A decision has its `title`.
+|What waits, `needs`, the overview
+|The plan’s title leads, as today
+
+|The part of an open hold
+|Which `group` and `reason` `now.waits[]` has for a hold that is not about changed files.
+|Every state of a held plan
+|The hold itself says it: “held, waits for you”
+
+|The name of what is awaited
+|A wait has a `subject` with its kind and its address. The kinds are listed nowhere, and a reviewer has no name.
+|The state of a plan, the step that is chosen
+|“waits for a review”, without the name
+
+|The rounds
+|Every repair of the landing: what was found, with the names of the checks, the number of comments or findings; whether it was repaired in the branch or went back to execute; which repair of its kind it was and how many the plan may take; when it began and ended; its parts; its phases and their steps; its tasks. The report of an ended plan has a balance of its fixes: the kind and the number of each, its commit, the findings it cleared and introduced, its size. The cause, the way, the instants and the tasks are not in it, and a running plan serves none of it.
+|The process in all three forms, the report by phase
+|The phases in the order they first ran, each with the number of its runs; no round, no cause
+
+|A task’s origin
+|Its title, its deliverable, and whether it came from the plan or from which round.
+|The process, the tasks
+|Tasks stand by number and role, as today
+
+|The ways out of a step
+|Which outcome of a step leads to which step, and which of them goes on when nothing is found.
+|One unit as a diagram or a list, in the designer and in a plan
+|The steps in the order of the template, each with the number of its outcomes
+
+|The time of a step over all its runs
+|Served are how often it ran and when it was first and last entered and left. That gives the time of its last run and not the sum.
+|The process, all steps
+|The number of runs, and the time of the last one
+
+|The longest single waits
+|Reason, start, end, what it waited for, the node. A wait the night cut in two is one wait, without the sleep.
+|The report
+|The report shows the parts only
+
+|Ended work
+|`total_seconds` of an ended item.
+|Ended work, the overview
+|The column is left out
+
+|The row of a plan in its epic
+|Whether it has `state_entered_at` and `wait`, as the row in the answer of the project has.
+|The epic
+|The client reads the project’s plans beside it and joins the two by the plan’s id
+
+|Which open wait is the first
+|A row names one open wait. Where several are open, it has to be the one whose part counts now, and not the one that began first: a question and not the build that still runs beside it.
+|Every row of a list
+|The client shows the wait it is served
+
+|Where an expected time comes from
+|Learned from earlier runs, the budget, or a built-in value.
+|Every “expected”
+|Only a learned figure deserves the word; without the source it is shown for all
+
+|The first page of the timeline
+|Which end of the timeline it holds, whether a wait that is still open has an entry, and a number of an entry that a browser can read: 63 bits are too many for it.
+|The timeline, the link from a longest wait
+|The client asks for page after page until it finds the moment
+
+|The votes of several models
+|Whether the time in which models vote on a question counts as their work or as waiting for you: the specification says the one, the code of the engine the other.
+|The parts, the state of the plan
+|The client shows the group it is served
+|===
+

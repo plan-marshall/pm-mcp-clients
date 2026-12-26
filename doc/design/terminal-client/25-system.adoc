@@ -85,7 +85,7 @@ pm ›
 `system` in the console opens the view on the alternate screen, built as the overview is (xref:15-overview.adoc#full-screen-build[The Overview, How It Is Built]); `S` in the overview of running work opens it as a level of that view, and `Esc` goes back there.
 
 ----
-plan-marshall  System · pm-mcpd 0.9.1                                                                       !18 ▶3 ‖2
+plan-marshall  System · pm-mcpd 0.9.1                                                             !18 3 d 4 h  ▶3  ‖2
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 › Runtime   running since today 08:14 · 6 h 12 min · 0.10.0 available
           memory 412 MB in use of 1 GB · 680 MB resident · CPU 4 %

@@ -12,7 +12,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.
 
 _Relies on: link:README.adoc#frame[Web App, The Frame] (where the icon sits), link:workflow-visual-language.adoc[Workflow Visual Language] (the SVG contract the monochrome icon follows, and the colour exception), link:components-tags.adoc#kind-tints[Tags and Kinds, The Three Kind Tints] (the kind tints stay clear of the mascot's colours), link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App] (the content security policy every image obeys)_
 
-Status: `FINAL`. This document is the authority for the brand of the web app: the brand icon (how it is drawn, its colours, where it is used), the waiting mark, and the provenance of both. Its part link:brand-mark-mascot.adoc[The Mascot] is the authority for the mascot as illustration: the surfaces it appears on, the asset rules, the rail-foot bear, and the closed set of six poses with their briefs.
+Status: `AGREED`. This document is the authority for the brand of the web app: the brand icon (how it is drawn, its colours, where it is used), the waiting mark, and the provenance of both. Its part link:brand-mark-mascot.adoc[The Mascot] is the authority for the mascot as illustration: the surfaces it appears on, the asset rules, the bear of the rail, and the closed set of eight poses with their briefs.
 
 [#purpose]
 == What the Brand Is
@@ -28,8 +28,8 @@ plan-marshall has a mascot: the marshal bear, a bear in a brown cowboy hat with 
 |Says "this is plan-marshall": in the rail head, on the pairing page, in the browser tab. It never changes with state.
 
 |*The mascot figure* (link:brand-mark-mascot.adoc[The Mascot])
-|The raster illustration of the bear, whole or as a bust, in one of six poses
-|Decoration on calm surfaces only: pairing, onboarding welcome and done, empty states, terminal states, the rail foot.
+|The raster illustration of the bear, whole or as a bust, in one of eight poses
+|Decoration on calm surfaces only: pairing, onboarding welcome and done, empty states, terminal states, the end of the rail.
 
 |*The waiting mark* (<<waiting-mark>>)
 |The mascot's clipboard as a line icon whose lines are ticked one after another
@@ -302,4 +302,4 @@ The component specifications are in link:components-brand.adoc[Components, Brand
 * Use the delivered drawings; do not redraw, recolour, rotate, add a shadow, or put the colour icon on a plate.
 * Keep the delivered sizes of <<uses>>. Any other size or a new surface is recorded in this document before it ships.
 * Keep the visible wordmark beside the icon. The icon never stands alone as the only identifier of the project, except in the collapsed rail and the browser tab, where an accessible name or the tab title carries the word.
-* The icon and the rail-foot bear never change with state. State is said by the state's own words, colours and icons.
+* The icon and the bear of the rail never change with state. State is said by the state's own words, colours and icons.

@@ -27,33 +27,28 @@ What the overview of running work shows and in which order is link:../shared/pla
 === Layout
 
 ----
- plan-marshall  What needs you · what runs                         !18 ▶3 ‖2
- ─────────────────────────────────────────────────────────────────────────────
-  ! Needs you  18
-›   1 Decide        9 Q-009 Drop the legacy endpoints                   53 d
-    2 Review        2 Relay Hardening                                    2 h
-    3 Unblock       4 Fix Session log and generations                    1 d
-    4 This machine  3 Clean up                                           3 d
-  ▶ Runs now  3
-    Fix Relay Transport                            execute 2/3    2 h 10 min
-    …
-  ‖ Waits  2
-    Relay metrics                                  paused at execute · paused
-    …
-  ✓ Ended today  2
-    Relay drops events on reconnect                shipped 14:05 #211
-    …
- ─────────────────────────────────────────────────────────────────────────────
- ↑↓ move   Enter open   ? help   q leave   E ended work   R 5 reports   / filter
+plan-marshall  What needs you · what runs                     !2 2 h 30 min  ▶1
+───────────────────────────────────────────────────────────────────────────────
+› ! Needs you 2
+    1 Decide       2 Q-041 Which booking wins when two devices too…  2 h 30 min
+                     Bookings survive a lost connection
+  ▶ Runs now 1
+    Two devices, one seat                      ≡ waits for a build   2 h 26 min
+  ✓ Ended today 1
+    Keep the seat map on the device        merged 01:27 · #398 · ran 4 h 22 min
+───────────────────────────────────────────────────────────────────────────────
+↑↓ move   Enter open   ? help   q leave   E ended work   R 1 report   / filter
 ----
 
-* *Header*: the full-screen header starts with the product name in bold (`plan-marshall`), then the place (`What needs you · what runs` at the overview root, or the project and its view). At its right end stand the counts on every level, `!18 ▶3 ‖2`: what needs the operator, what runs, what is paused. A count of 0 is left out, and the counts are shown only where the place and three spaces fit beside them. While the runtime cannot be reached, `✗ reconnecting` takes their place (<<full-screen-connection>>).
+* *Header*: the full-screen header starts with the product name in bold (`plan-marshall`), then the place (`What needs you · what runs` at the overview root, or the project and its view). At its right end stand the counts on every level, `!1 2 h 32 min  ▶2  ‖1`: what needs the operator with the longest of these waits (from the `since` of the items), what runs, what is paused; the three figures are those of the bands of the overview. A count of 0 is left out, and the counts are shown only where the place and three spaces fit beside them. While the runtime cannot be reached, `✗ reconnecting` takes their place (<<full-screen-connection>>).
 
-* *The overview root*: the root is titled `operator.overview.title` and has four bands in this order: `!` *Needs you*, `▶` *Runs now*, `‖` *Waits* and `✓` *Ended today*. Each band has a heading with its glyph, its name in bold and its count. Needs are grouped by the kinds of `NeedsOperatorKind` into Decide (`decision`, `waiver`), Review (`findings`, `landing_failed`), Unblock (`held`, `condition`, `stalled`, `overdue`, `integrity_hold`, `waits_for_you`, `other`) and This machine (`setup`, `credential`, `bundle_drift`, `cleanup_due`). Below 120 columns a non-empty group is one numbered row showing its oldest item and its age; an unfolded group shows its need rows in place. From 120 columns every need is a row under a plain sub-heading per group, the first nine numbered. A need row carries its number, its act verb (`operator.overview.act.<kind>`), the decision or waiver id where it has one, its subject, its scope, its age and its command (`OverviewFormatting.needsItemCommand`); the command is never cut, and at 80 columns the title keeps at least 12 columns (`RowLayout.COMPACT_TITLE_MIN_COLUMNS`) while the title and the kind are cut before the command.
+* *The overview root*: the root is titled `operator.overview.title` and has four bands in this order: `!` *Needs you*, `▶` *Runs now*, `‖` *Waits* and `✓` *Ended today*. Each band has a heading with its glyph, its name in bold and its count. Needs are grouped by the kinds of `NeedsOperatorKind` into Decide (`decision`, `waiver`), Review (`findings`, `landing_failed`), Unblock (`held`, `condition`, `stalled`, `overdue`, `integrity_hold`, `waits_for_you`, `other`) and This machine (`setup`, `credential`, `bundle_drift`, `cleanup_due`). Below 120 columns a non-empty group is one numbered row showing its oldest item and its age; an unfolded group shows its need rows in place. From 120 columns every need is a row under a plain sub-heading per group, the first nine numbered. A need row carries its number, its act verb (`operator.overview.act.<kind>`), the decision or waiver id where it has one, its question or what it is about, its age at the right end of the row, below it the plan, and its command (`OverviewFormatting.needsItemCommand`); the age is never cut; the command is never cut, and at 80 columns the title keeps at least 12 columns (`RowLayout.COMPACT_TITLE_MIN_COLUMNS`) while the title and the kind are cut before the command.
 * *Bands longer than the screen*: each band has a row budget, its share of the body height and at least three item rows. A band with more items than its budget shows a single `N more` row at the end of its share; `Enter` on that row opens the band as a full-screen list level and `Esc` returns to the overview. The band's heading and count stay visible. When four bands plus the folded needs rows do not fit the body height, the needs band folds to its heading and the other bands keep three rows each.
 * *Folding and the acts of a need*: `Space` is the only fold toggle: it unfolds a folded group and folds an unfolded one. `Enter` and `→` on a group row only unfold it and never fold an unfolded group. `Esc` never folds a group: on the overview root it does nothing (the filter and the help overlay still consume their own first `Esc`), and `q` leaves the view. `Enter` on a need runs the command `OverviewFormatting.needsItemCommand` derives and returns to the overview when the act ends; `o` opens the row's object (its plan, its epic or its project); `1`–`9` from 120 columns run the act of that numbered need row, and `1`–`4` below 120 columns select that group; `Tab` moves to the first row of the next band.
-* *Paused glyph*: `‖` (`Glyphs.PAUSED`, U+2016) is the single-cell glyph of the paused, pausing and held states in every layout; `⏸` is not drawn.
-* *Ended today*: plans that ended today from the ended-work API read `shipped HH:mm #N` or `failed HH:mm`; Waiting plans read `paused at <phase> · <reason>`.
+* *Paused glyph*: `‖` (`Glyphs.PAUSED`, U+2016) is the single-cell glyph of the paused and the pausing state in every layout; `⏸` is not drawn. A held plan carries `!`, because it waits for the operator.
+* *What stands in which band*: _Needs you_ holds every item with the plan it belongs to; a plan that waits for the operator as a whole is not repeated below it. _Runs now_ holds the plans that go on, one that waits for CI and one in which a decision blocks a single task among them. _Waits_ holds the plans the operator paused that wait for no answer.
+* *Runs now and Waits*: a row is the plan's title, its state with its sign, and at the right end the time this state has lasted (link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence]). From 100 columns a second line follows: the phase with its tasks, the pull request, the whole duration, the epic.
+* *Ended today*: plans that ended today, from the ended-work API, read their outcome, when they ended, their pull request and how long they ran: `merged 00:39 · #398 · ran 3 h 34 min` (how long is left out until the runtime serves it, link:../shared/time-places.adoc#served[The Time of a Plan, Every Place]).
 * *Minimum height*: the full-screen view needs at least 20 rows (`TuiLayout.MIN_ROWS`); below 20 rows it does not draw and names the reason `operator.tui.unavailable.too_small`.
 * *Status row*: a refusal, a disabled reason or a dropped-mnemonic note is drawn in the frame's status row — the last line of the body area, above the footer rule, reserved from the scrolling list so the selection and scroll position never hide it. The row belongs to the frame, never to the list's rows, and the next key the view handles clears it; typing at the filter bar and moving inside an open menu leave it standing until then.
 * *List*: one row per project, plan, or epic, the selected one marked `›` (`Glyphs.SELECTION`; ASCII `>`) and drawn inverted; the selection marker is no state glyph, so a selected running row reads `› ▶ running`; it scrolls when it is longer than the screen, with `3 more above` and `5 more below` at its edges, and below the width that fits the words with `↑ 3 more` and `↓ 5 more` (ASCII `^ 3 more`, `v 5 more`). Rows follow a single column grid (<<full-screen-grid>>).
@@ -68,7 +63,7 @@ What the overview of running work shows and in which order is link:../shared/pla
 === The Brand Line
 
 * *Header*: the full-screen header starts with the product name in bold, then the place:
-  `plan-marshall  Running work · pm-mcp-clients · by plan                !18 ▶3 ‖2`.
+  `plan-marshall  Running work · pm-mcp-clients · by plan      !18 3 d 4 h  ▶3  ‖2`.
 
 * *Greeting*: the console greets with the ways into the web app and its status block (xref:04-console.adoc#prompt[The Prompt]); the brand line is the full-screen header's, not the greeting's.
 * *Prompt*: the prompt is `pm ›`, which is short and typed often.
@@ -77,7 +72,7 @@ What the overview of running work shows and in which order is link:../shared/pla
 [#full-screen-grid]
 === One Column Grid for Rows
 
-Every row of the overview, the plan view, the reports, the system view, the epic view, and the projects explorer follows one shared column grid at 100 columns or more. Which cells a row carries is the view's: the overview and the plan view carry the need cell and the state cell; the system view carries the label cell, the sub-label cell, and the state cell; a report carries a role on its subject cell; the epic view carries its status in the state cell; the explorer names its need in words, first among its facts. A cell a view does not have is blank, never a new column.
+Every row of the overview, the epic view, ended work, the reports, the system view, and the projects explorer follows one shared column grid at 100 columns or more. Which cells a row carries is the view's; a cell a view does not have is blank, never a new column. A row of work (a plan, an epic, an item of what waits, ended work) begins with its name and ends with its time, so that the longest wait is found by looking down one column. The plan view shows a route and not rows of work; its lines have a form of their own (link:../shared/plan-route.adoc#route[The Route of a Plan, What Happened, in Its Order]).
 
 [cols="1,1,4",options="header"]
 |===
@@ -87,46 +82,32 @@ Every row of the overview, the plan view, the reports, the system view, the epic
 |2
 |`›` for the selection, else blank; the ASCII form is `>`
 
-|need
-|12
-|`! decision`, `! landing` (the kind cut to fit the column, the `…` marking the cut), else blank
+|sign
+|2
+|`◇` on an epic. In the epic view and in ended work the sign of the state (`✓`, `▶`, `!`, `‖`, `○`), because those lists also hold what is done and what is to come. In running work `!` where something waits for the operator that the state does not say. Else blank
+
+|title
+|what the other columns leave
+|`Fix Relay Transport`; an item of what waits has its number and its act in front of its subject
 
 |state
-|12
-|the short closed word with its state glyph: `▶ running`, `✓ done`, `○ planned`, `‖ paused`, `✗ failed`, `! waiting`
+|as wide as the longest of the list, 46 at most
+|the sign and the words of the state (`! waits for you`, `▶ a model works`, `‖ paused by you`); for ended work its outcome, when it ended, and its pull request
 
-|kind and title
-|flexible, 40 at least
-|`▸ Fix Relay Transport`, `phase execute`, `TASK-003 implement`
+|time
+|13, right-aligned
+|how long this state has lasted (`2 h 32 min`); for ended work how long it ran
 
-|facts
-|rest
-|`execute · 2 of 3 tasks · 25 min · #214`, in the default foreground without faint text; the number that matters keeps bold
+|details
+|the line below
+|`execute 2/3 · #214 · 25 min in all`, in the default foreground without faint text; first in it the marker with its reason (`! decision`), where the row carries one
 |===
 
-* *Task rows* use the same state column as phase rows, so a phase's and its task's state start in
-  one column.
+* *Other rows*: the reports, the system view and the projects explorer list other things than work, and their rows keep the cells they carry: a report has a role on its subject cell; the system view has a label column (10, including its separator), a sub-label column (12) and a state cell (12) for one short closed word (`busy`); the explorer names its need in words, first among its facts. No view invents a column for a cell it lacks.
 
-* *Longer state wording* (`waiting for you`, `pausing after the task`, `run 3`) moves to the facts:
-  the state column holds only the short closed word. German words are chosen to fit the column
-  (for example `Fehler` in the state and `Abschluss` in the need).
+* *Below 100 columns* a row of work keeps its columns, the state 29 wide at most, and leaves its details out. A row of the other views is one line there: its cells are joined with one space each, and the facts give way first. A view that reserves room for its leading facts takes that room off the title before the title is offered the rest, so the facts it reserved are never cut (the explorer's need words, `17-projects.adoc#explorer`).
 
-* *System view*: the system view gets a label column (10, including its separator) and a sub-label
-  column (12).
-
-* *A cell a view does not have is blank*: a report carries no state cell of its own but a role on
-  its subject cell, the explorer names its need in words among its facts, and no view invents a column
-  for a cell it lacks.
-
-* *Below 100 columns the shared grid is not applied*: the row stays one line, the cells are joined
-  with one space each, and the facts give way first; 80 columns is defined as "no grid". A view that
-  reserves room for its leading facts takes that room off the title before the title is offered the
-  rest, so the facts it reserved are never cut (the explorer's need words, `17-projects.adoc#explorer`).
-
-* *Truncation*: truncation cuts the title last and the facts first; ids are never cut — with one
-  exception, a row that reserves room for its need words: the title may take only what the need
-  leaves, and an id that alone exceeds that is shortened with the cut suffix rather than dropping
-  the need.
+* *Truncation*: in a row of work the title gives way, never the time or the state. In the other rows truncation cuts the title last and the facts first. Ids are never cut, with one exception, a row that reserves room for its need words: the title may take only what the need leaves, and an id that alone exceeds that is shortened with the cut suffix rather than dropping the need.
 * *Segments*: a row's first line is an ordered list of segments, each a visible text and an
   optional colour role, and the layout draws it — a row never carries an escape sequence. Width is
   counted on the segments' visible text; a line that would pass the right edge is cut at the cells
@@ -139,17 +120,14 @@ Every row of the overview, the plan view, the reports, the system view, the epic
 By plan:
 
 ----
-plan-marshall  Running work · pm-mcp-clients · by plan                                                       !18 ▶3 ‖2
+plan-marshall  Running work · ferry-booking · by plan                                                 !2 2 h 30 min  ▶1
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-› ! decision   ! waiting    ▸ plan  Drop the legacy endpoints        finalize · waiting for you
-    53 d 8 h · 53 d 5 h in this phase · 4 of 4 tasks
-               ▶ running    ▸ plan  Fix Relay Transport              execute
-    53 d 7 h · 53 d 5 h in this phase · 2 of 3 tasks · in ◇ Relay Hardening · off track: repeating · #214
-               ‖ paused     ▸ plan  Relay metrics                    execute
-    53 d 11 h · 53 d 6 h in this phase · 8 of 8 tasks · in ◇ Relay Hardening
-  alongside
-  ! landing    landing CI failure · failed
-               removing 2 moved documents from git · running
+›   Bookings survive a lost connection                                                 ! waits for you       2 h 30 min
+      execute 7/16 · 6 h 10 min in all · in Bookings without a connection
+    See what is not sent yet                                                           ! waits for you       1 h 28 min
+      outline · 1 h 45 min in all · in Bookings without a connection
+    Two devices, one seat                                                              ≡ waits for a build   2 h 26 min
+      execute 2/4 · 5 h 20 min in all · in Bookings without a connection
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ↑↓ move   Enter open   Esc back   a actions   ? help   q leave   e epic   ! what waits   Tab by epic   E ended work
 ----
@@ -157,25 +135,22 @@ plan-marshall  Running work · pm-mcp-clients · by plan                        
 By epic:
 
 ----
-plan-marshall  Running work · pm-mcp-clients · by epic                                                       !18 ▶3 ‖2
+plan-marshall  Running work · ferry-booking · by epic                                                 !2 2 h 30 min  ▶1
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-›                      [RH] ◇ epic  Relay Hardening                  1 running · 3 staged
-    56 d 23 h · 4 of 9 plans
-               ▶ running        └─ ▸ plan  Fix Relay Transport       execute
-    54 d 1 h · 53 d 23 h in this phase · 2 of 3 tasks · off track: repeating · #214
-  without epic
-  ! decision   ! waiting    ▸ plan  Drop the legacy endpoints        finalize · waiting for you
-    54 d 2 h · 54 d in this phase · 4 of 4 tasks
-  alongside
-  ! landing    landing CI failure · failed
-               removing 2 moved documents from git · running
+› ◇ Bookings without a connection                                              ! 2 of 3 plans wait for you   2 h 30 min
+      Bookings survive a lost connection                                               ! waits for you       2 h 30 min
+        execute 7/16 · 6 h 10 min in all
+      See what is not sent yet                                                         ! waits for you       1 h 28 min
+        outline · 1 h 45 min in all
+      Two devices, one seat                                                            ≡ waits for a build   2 h 26 min
+        execute 2/4 · 5 h 20 min in all
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-↑↓ move   Enter open   Esc back   a actions   ? help   q leave   ! what waits   Tab by plan   E ended work
+↑↓ move   Enter open   Esc back   a actions   ? help   q leave   e epic   ! what waits   Tab by plan   E ended work
 ----
 
-* Each row is the plan's or epic's first line (kind, title, phase and state) and below it its details (times, progress, the epic it belongs to). On a terminal narrower than 100 columns the details line is left out and `?` on the row shows it; below 60 columns the view does not open and `status` prints instead.
-* *The state* of a plan is one of a closed list, the texts `overview.state.*` of link:../shared/plan-overview.adoc#texts[Plan Overview, Texts]: `running`, `pausing` (with its point: `after the task`, `after the phase`), `paused`, `waiting for you`, `held`. A plan's own pull request, where it has one, is shown in its details by its number (`#214`), a terminal hyperlink (OSC 8) to the pull request where the terminal shows one; `?` on the row prints its URL.
-* *The marker* `!` names the kind of the first item that needs the operator, the texts `overview.needs.*`: `decision`, `waiver`, `waiting` (an operator wait), the holds `stalled`, `overdue`, `fix needed` (a condition), `integrity`, `held`, `landing`, and `findings`, `setup`. Where the catalogue carries a short key (`overview.needs.short.*`), the need cell draws it, so the word fits the twelve-cell column; where no short word fits, the cut with `…` stands. A paused plan carries no marker for being paused: its state says it.
+* Each row is the plan's or epic's first line (title, state, the time this state has lasted) and below it its details (the phase with its progress, the pull request, the whole duration, the epic it belongs to). On a terminal narrower than 100 columns the details line is left out and `?` on the row shows it; below 60 columns the view does not open and `status` prints instead.
+* *The state* of a plan is the sentence of link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence] with its sign, and in the last column how long it has lasted (`! waits for you  2 h 32 min`, `▶ a model works  4 min`, `‖ pausing after the task`). A plan's own pull request, where it has one, is shown in its details by its number (`#214`), a terminal hyperlink (OSC 8) to the pull request where the terminal shows one; `?` on the row prints its URL.
+* *The marker* `!` names what waits for the operator where the state does not say it (link:../shared/plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]): `!` in front of the title, and first in the details the reason of the first item, the texts `overview.needs.*`: `! decision` for one that blocks a single task while the plan goes on, `! overdue` for a wait that takes too long, `! findings`. A plan whose state says `waits for you` or `held, waits for you` carries none for that wait, and a paused plan none for being paused.
 * *Off track*: a plan one of whose workers the server judges off track shows `off track: <signal>` in its details (`overview.plan.off_track`); it is no marker of what needs the operator and is never counted in one; `Enter` on the row opens the plan view at that task's activity (xref:16-plan-view.adoc#activity[The Plan View, A Worker at Work]).
 * *Alongside* (`overview.group.alongside`): below the plans and epics of a project, its running and failed short landings, each with its state, a failed one with the marker `! landing` (`overview.needs.short.landing_failed`; the printed tree of `status` uses the long word, `landing failed`) and the acts of its hold (xref:19-actions.adoc#holds[What Holds a Plan]), and a running onboarding or setup run of the project, which `Enter` continues (xref:17-projects.adoc#onboarding[Onboarding a Project]); the tree of `status` prints the same group as words (link:../shared/plan-overview.adoc[Plan Overview]).
 * `e` on a plan moves to its epic in the view by epic; `Tab` switches between the two views and keeps the selection.
@@ -458,22 +433,22 @@ level.
 |`↑↓ bewege   Enter öffne   ? Hilfe   q verlasse   E beendete Arbeit   R 7 Berichte   / filtere`
 
 |plan |80 (`en`)
-|`↑↓ move   Enter open   Esc back   a actions   q leave   e epic   ? more`
+|`↑↓ move   Enter open   Esc back   a actions   q leave   w time   ? more`
 
 |plan |120 (`en`)
-|`↑↓ move   Enter open   Esc back   a actions   q leave   e epic   p project   Space fold   . where it is   ? more`
+|`↑↓ move   Enter open   Esc back   a actions   q leave   w time   e epic   p project   Space fold   ? more`
 
 |plan |200 (`en`)
-|`↑↓ move   Enter open   Esc back   a actions   ? help   q leave   e epic   p project   Space fold   . where it is   * open all   n not in this plan   t tokens   d changes`
+|`↑↓ move   Enter open   Esc back   a actions   ? help   q leave   w time   e epic   p project   Space fold   . where it is   * open all   t tokens   d changes`
 
 |plan |80 (`de`)
 |`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   ? mehr`
 
 |plan |120 (`de`)
-|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   e Epic   p Projekt   Space klappen   ? mehr`
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   w Zeit   e Epic   p Projekt   Space klappen   ? mehr`
 
 |plan |200 (`de`)
-|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   e Epic   p Projekt   Space klappen   . wo er steht   * öffne alle   n nicht in diesem Plan   t Token   d Änderungen`
+|`↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   ? Hilfe   q verlasse   w Zeit   e Epic   p Projekt   Space klappen   . wo er steht   * öffne alle   t Token   d Änderungen`
 
 |epic |80 (`en`)
 |`↑↓ move   Enter open   Esc back   a actions   q leave   p project   ? more`
@@ -527,7 +502,7 @@ The same thresholds hold in every view of the terminal:
 |row line only; the details line is left out, and `?` on the row prints it
 
 |`>= 60` and `< 80`
-|row line only, truncated to the width; the footer keeps the keys that apply, by priority, and ends
+|row line only; the title gives way, the state and its time never do; the footer keeps the keys that apply, by priority, and ends
 with `? more` when it does not hold them all (<<full-screen-footer>>)
 
 |`< 60` columns
@@ -702,31 +677,28 @@ The view stores the project, the view of the project, and the id of the selected
 
 [source,text]
 ----
-pm › status
-Runtime pm-mcpd 0.9.1, running since 08:14 · 2 workers · 1 of 2 build slots in use
+pm !2 › status
+Runtime pm-mcpd 0.9.1, running since 06:58 · 0 workers
+  1 of 1 build slots in use
 
-Needs you · 3
- 1 Set up          project  plan-marshall         2 h  project setup plan-marshall
- 2 Decide  Q-007   plan     Console history…   40 min  answer Q-007
- 3 Fix             plan     Message catalog…   15 min  plan message-catalogue
+Needs you · 2
+ 1 Decide  Q-041 Which booking wins when two devices took the last…  2 h 30 min
+           Bookings survive a lost connection                      answer Q-041
+ 2 Decide  Q-042 Where does the list of unsent bookings stand?       1 h 28 min
+           See what is not sent yet                                answer Q-042
 
-! 2  [CL] pm-mcp-clients · 3 plans · 1 epic
-     ! decision    plan  Console history of answers      refine   · waiting for you · 40 min
-                   plan  Overview resource of the ru…    execute  · running · 2 h 10 min
-                             in epic client work · 7 of 12 tasks
-     ! needs a fix plan  Message catalogue               outline  · pausing after the task
-                             in epic client work
-     [CR] pm-mcp-core · 2 plans
-                   plan  Session log and generations     execute  · running · 4 h
-                             pull request #198
-             https://github.com/plan-marshall/pm-mcp-core/pull/198
-                   plan  Profile loader                  finalize · paused · 6 h
-! 1  [PM] plan-marshall · setup needs you
-pm !3 ›
+! 2  ferry-booking · 3 plans · 1 epic
+     Bookings survive a lost connection        ! waits for you      2 h 30 min
+       execute 7/16 · 6 h 10 min in all
+     Two devices, one seat                     ≡ waits for a build  2 h 26 min
+       execute 2/4 · 5 h 20 min in all
+     See what is not sent yet                  ! waits for you      1 h 28 min
+       outline · 1 h 45 min in all
+       all in epic Bookings without a connection
 ----
 
 * The list of what needs the operator stands first, every item as a numbered row of `needs` with its command (xref:04-console.adoc#pushed[What the Runtime Pushes]); the running work follows as a tree.
-* The same rows, in the same order, as words: the kind is a word (`plan`, `epic`), the state is a word of the closed list (`running`, `pausing`, `paused`, `waiting for you`, `held`), the marker `!` is followed by its kind, and no meaning is in a colour or a glyph alone.
+* The same rows, in the same order, as words: the state is its sentence with its time (link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence]), and no meaning is in a colour or a glyph alone.
 * A project's and an epic's mark stands first in its row as its letters in brackets (`[CL]`, `[RH]`); colour is optional and never needed to tell two apart.
 * A plan's own pull request is printed by its number and its URL, the URL on a line of its own, so that it can be opened from the scrollback.
 * By default the tree is the view by plan: plans flat, each naming its epic. `status --by epic` prints the view by epic: the epics with their running and staged plans, and their plans below them; `status --project <id>` prints one project; `status --ended` prints the ended work (<<ended>>).
@@ -741,33 +713,32 @@ What ended work lists is link:../shared/plan-overview.adoc#ended[Plan Overview, 
 * *`status --ended [--project <project_id>]`* prints it into the scrollback; without `--project`, the project of the working directory, else every project with ended work, newest first.
 
 ----
- plan-marshall  Ended work · pm-mcp-clients                        !18 ▶3 ‖2
- ─────────────────────────────────────────────────────────────────────────────
-› merged      ▸ plan  Relay drops events on reconnect   #211 · Mon 18:40
-  cancelled   ▸ plan  Fix the relay's event loss        yesterday 18:40
-              the approach is replaced by plan relay-v2
-  completed   ◇ epic  client bootstrap                  12 Sep, 09:10
-  abandoned   ▸ plan  Message catalogue v0              5 Sep, 11:20
-              superseded by the shared texts
- ─────────────────────────────────────────────────────────────────────────────
- ↑↓ move   Enter open   Esc back   a actions   ? help   q leave   / filter
+plan-marshall  Ended work › ferry-booking                                    ▶1
+───────────────────────────────────────────────────────────────────────────────
+    Title                                  Outcome                          ran
+› ✓ Bookings survive a lost connection         merged 15:59 · #412  31 h 54 min
+  ✓ Name the harbour on the ticket             merged 15:29 · #421    3 h 4 min
+  ✓ Two devices, one seat                      merged 13:50 · #409  28 h 55 min
+  ✓ Keep the seat map on the device  merged yesterday 01:27 · #398   4 h 22 min
+───────────────────────────────────────────────────────────────────────────────
+↑↓ move   Enter open   Esc back   a actions   ? help   q leave   / filter
 ----
 
 [source,text]
 ----
 pm › status --ended --project pm-mcp-clients
 pm-mcp-clients · ended work
-  plan  Relay drops events on reconnect   merged · 2 d ago
+  plan  Relay drops events on reconnect   merged · 2 d ago · ran 6 h 20 min
         pull request #211 https://github.com/plan-marshall/pm-mcp-clients/pull/211
-  plan  Fix the relay's event loss   cancelled · 2 d ago
+  plan  Fix the relay's event loss   cancelled · 2 d ago · ran 1 h 5 min
         reason: the approach is replaced by plan relay-v2
-  epic  client bootstrap   completed · 14 d ago
-  plan  Message catalogue v0   abandoned · 21 d ago
+  epic  client bootstrap   completed · 14 d ago · ran 9 d 6 h
+  plan  Message catalogue v0   abandoned · 21 d ago · ran 40 min
         reason: superseded by the shared texts
 pm ›
 ----
 
-* Each row is the plan or epic with its outcome (a plan: `merged`, `no change`, `handed back`, `returned`, `cancelled`, `abandoned`, `released`, `aborted`; an epic: `completed`, `cancelled`, `released`; link:../shared/work-actions.adoc#outcomes[How a Plan Ends]), its reason where it has one, and when it ended; newest first; the client reads the runtime's pages as the operator scrolls (full screen) or as it prints (`status --ended`).
+* Each row is the plan or epic with its outcome (a plan: `merged`, `no change`, `handed back`, `returned`, `cancelled`, `abandoned`, `released`, `aborted`; an epic: `completed`, `cancelled`, `released`; link:../shared/work-actions.adoc#outcomes[How a Plan Ends]), its reason where it has one, when it ended, and how long it ran (left out until the runtime serves it); newest first; the client reads the runtime's pages as the operator scrolls (full screen) or as it prints (`status --ended`).
 * `Enter` on an ended plan opens its plan view as it ended (xref:16-plan-view.adoc#ended[An Ended Plan]), on an ended epic its epic view as it ended (link:../shared/epic-view.adoc[Epic View]); both are read-only: no live updates, and no action but _Chat…_, which `a` offers with `fix-relay has ended: its view, and a chat about it` (xref:19-actions.adoc#chat-ended[A Chat About Ended Work]). `a` on a row of ended work opens the same menu. `plan <plan_id>` and `epic <epic_id>` print an ended plan or epic the same way, with `ended` in its first line.
 
 [#overview-texts]

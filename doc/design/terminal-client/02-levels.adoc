@@ -81,7 +81,7 @@ $ pm-operator config roles --plan ?
 Which plan?
   1) pm-mcp-clients   cli-onboarding        execute · 3 of 9 tasks
   2) pm-mcp-clients   message-catalogue     outline
-  3) pm-mcp-core      session-log           finalize · waiting for review
+  3) pm-mcp-core      session-log           finalize · waits for CI and reviews
 Plan? 1-3   q) leave   › 1
 ----
 

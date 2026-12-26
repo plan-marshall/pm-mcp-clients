@@ -9,7 +9,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#token-usage[Tokens, Not Money], link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#reports[Reports to the Operator], link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#ended-work[Ended Work], link:../../../../pm-mcp-core/doc/specification/store-schemas/02-workflow-state-store.adoc#plan-history[The Plan's History]_
 
-Status: `FINAL`. Shared by both clients: link:../terminal-client/24-reports.adoc#completion[Terminal Client, Reports], link:../web-app/README.adoc#structure[Web App].
+Status: `AGREED`. Shared by both clients: link:../terminal-client/24-reports.adoc#completion[Terminal Client, Reports], link:../web-app/README.adoc#structure[Web App].
 
 How a plan went, on one page: the detail of the report of its end (link:reports.adoc#detail[Reports, The Detail]) and one step from the plan as it ended (link:plan-view.adoc#ended[Plan View, An Ended Plan]). The plan view shows the process node by node; the completion report says what came of it. It is a view of its own, read from the archive and the plan's records (its completion record, its re-planning records, its decisions, its usage records); the client computes nothing in it. It is the resource `GET /api/v1/plans/{plan_id}/completion`.
 
@@ -22,14 +22,23 @@ How a plan went, on one page: the detail of the report of its end (link:reports.
   ─────────────────────────────────────────────────────────────────────────────
   Outcome        merged: the pull request #214 was merged into main
   Reason         —
-  Ran            2 h 40 min, 08:40 to 11:20 · paused 20 min by you
+  Ran            2 h 40 min, 08:40 to 11:20
+                   waited for you            18 min   11 %
+                   builds by plan-marshall   26 min   16 %
+                   models worked             54 min   34 %
+                   CI and reviews            38 min   24 %
+                   paused                    16 min   10 %
+                   plan-marshall itself       8 min    5 %
+                 longest: CI of #214 21 min · Q-003 18 min · paused 16 min
   Change         12 files · +340 −27 · 2 unplanned
   Deliverables   3 of 3 done
                    ✓ cursor write order
                    ✓ a test per transport, websocket and SSE
                    ✓ fsync of the cursor file
   Re-planning    1 · after the base moved (09:55): TASK-5 added
-  Decisions      2 · Q-003 Rebase onto main (you, web app) · Q-005 (left to the plan)
+  Decisions      2
+                   Q-003 Rebase onto main (you, web app)
+                   Q-005 (left to the plan)
   Own calls      3 · shortcuts first
                    shortcut     reuse the existing SSE adapter for the websocket path
                                 limit the single-subscriber path only · ends when a second subscriber connects · conflicts with a test per transport, websocket and SSE
@@ -48,15 +57,25 @@ How a plan went, on one page: the detail of the report of its end (link:reports.
 +
 In the web app the completion report is an object column (link:../web-app/navigation.adoc#column-types[Web App, Navigation, Two Column Types]). While a list column stands beside it in the window (the reports list, or the ended plan it was opened from), that column's heading is the screen's single `h1`, the completion report's title an `h2`, and its sections `h3`; when the window shows the report alone, its title is the `h1` and its sections `h2`. The heading outline is hierarchical at every width.
 * *Outcome and reason*: the outcome in words, with what it means for this plan (merged into which branch; handed back as a pull request, a branch, or changes in the working tree, with what is missing; returned with its planning result); the reason where the operator or the plan gave one, else `—`.
-* *Ran*: from its start to its end, and how long it was paused by the operator, where it was.
+* *Ran*: from its start to its end, with the days where they differ, and where that time went (<<time>>).
 * *Deliverables*: how many of all are done, each with its state (done `✓`, not done `○`, dropped by a re-planning `–`); a plan that ended before its outline has none and says so (`no deliverables yet: it ended in refine`).
 * *Change*: the size of the plan's change at its last capture, with the count of its unplanned changes (`plan.change.size`, link:plan-view.adoc#change-size[Plan View, Change So Far]); a plan with no measured size leaves the line out.
 * *Re-planning*: how often the plan was revised, each with its trigger (the base moved, a failed gate, a chat of the operator) and what changed in one line; opening one leads to it in the plan's history.
-* *Decisions*: how many were asked, each with its id, the answer, and how it was taken, as its record in the decision log names it (link:../../../../pm-mcp-core/doc/specification/model-work/06-envelopes-questions-deadlines.adoc#own-words[Answers in the Operator's Own Words]): by you, with the channel and device, chosen, interpreted from your words, your own option, or left to the plan, which took the part's recommendation (`delegated`); by a quorum; or withdrawn; opening one shows it as recorded (link:decisions.adoc#outcomes[Decisions, When It Ends Elsewhere]).
+* *Decisions*: how many were asked, each on a line of its own with its id, the answer, and how it was taken, as its record in the decision log names it (link:../../../../pm-mcp-core/doc/specification/model-work/06-envelopes-questions-deadlines.adoc#own-words[Answers in the Operator's Own Words]): by you, with the channel and device, chosen, interpreted from your words, your own option, or left to the plan, which took the part's recommendation (`delegated`); by a quorum; or withdrawn; opening one shows it as recorded (link:decisions.adoc#outcomes[Decisions, When It Ends Elsewhere]).
 * *Own calls*: the calls the plan made on its own, apart from _Decisions_ and never mixed with them: shortcuts first, each with the limit it accepts and the condition that ends it, and each with the self-review's judgment (`consistent`, or `conflicts` with the item it names). A design call and a replaced dependency follow. The report shows the calls in the order the runtime recorded them and adds none.
 * *Change map*: the fixed-width text diagram the runtime rendered, shown as delivered in a fixed-width font, never redrawn or re-wrapped; `partial` or `indeterminate` with its cause, and its lists one step away. The client computes no part of the map.
 * *Tokens*: the tokens the plan used, with the split and the wall time, the workers, the models, and the coverage; _Tokens_ opens the section of its own, one step away (<<tokens>>). No money is shown.
 * *Actions*: _Its plan view_ opens the plan as it ended; _Chat_ opens the read-only chat about it (link:work-actions.adoc#chat-ended[A Chat About Ended Work]). The report has no other action: the archive never changes.
+
+[#time]
+== Time
+
+Where the plan's time went, the second section of the page, directly below the outcome. What it holds and in which order is link:time.adoc#report[The Time of a Plan, Why It Took So Long]: the whole duration, one bar with its parts as a list, the longest single waits, and the phases one step deeper. What stands here belongs to this page only.
+
+* *In the web app* the bar takes the width of the section, and the list stands below it. A longest wait is a link into the timeline (link:plan-view.adoc#timeline[Plan View, The Timeline]), and _By phase_ opens in place.
+* *In the terminal* the parts and the longest waits are lines below _Ran_; `--time` adds the phases (link:../terminal-client/24-reports.adoc#completion[Terminal Client, Reports]).
+* *What was not measured* is a part of the list with its own time and with what it lacks (link:time.adoc#not-measured[As It Is Recorded Today]).
+* *Until the runtime serves the longest single waits* (link:time-places.adoc#served[The Time of a Plan, Every Place]) that list is left out, and _Ran_ shows the parts alone. The client never derives a part or a wait from the timeline.
 
 [#tokens]
 == Tokens
@@ -114,4 +133,18 @@ link:../../../pm-api/src/main/resources/messages/reports.en.properties[`reports.
 link:../../../pm-api/src/main/resources/messages/reports.de.properties[`reports.de.properties`]; the packs are the
 source of these texts, and this design does not repeat them.
 
-The reasons a task was not measured and the cause classes are texts of their closed lists, keys `report.tokens.unmeasured_reason.<reason>` and `report.tokens.cause.<cause_class>`; the figures use `common.tokens.*` (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]).
+The reasons a task was not measured and the cause classes are texts of their closed lists, keys `report.tokens.unmeasured_reason.<reason>` and `report.tokens.cause.<cause_class>`; the figures use `common.tokens.*` (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]). The parts of the time and the longest waits use `common.time.*` (link:time-texts.adoc#texts[The Time of a Plan, Its Texts]).
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`report.completion.ran_value`
+|{duration}, {start} to {end}
+|{duration}, {start} bis {end}
+
+|`report.completion.time`
+|Time
+|Zeit
+|===

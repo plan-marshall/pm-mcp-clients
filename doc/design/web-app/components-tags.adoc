@@ -12,7 +12,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.
 
 _Relies on: link:components.adoc#rules[Components, Rules Every Component Keeps], link:README.adoc#colour[Web App, Semantic Colour Tokens], link:theme-readability.adoc[Theme Readability] (the contrast every colour pair owes), link:../shared/texts-and-languages.adoc#keys[Texts and Languages, Keys and Packs], link:../shared/needs-and-find.adoc#waits[What Waits] (the closed list of what needs the operator), link:../shared/plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]_
 
-Status: `FINAL`. A part of link:components.adoc[Components]: every tag-like element of the web app — state, reason, count, id, pull request, kind, phase, marker — as one closed set, where each stands, what colour it may take, and where its word comes from; and the kind of an object with its mark and its three tints. Its rules speak of _the object shown_ and _the selected row_; the columns that show them are the navigation design's.
+Status: `AGREED`. A part of link:components.adoc[Components]: every tag-like element of the web app — state, reason, count, id, pull request, kind, phase, marker — as one closed set, where each stands, what colour it may take, and where its word comes from; and the kind of an object with its mark and its three tints. Its rules speak of _the object shown_ and _the selected row_; the columns that show them are the navigation design's.
 
 [#tag-set]
 == One Closed Set of Tags
@@ -94,12 +94,12 @@ An 8 px dot in the tone of the state, followed by the state word in `--color-tex
 
 |`neutral`
 |`--color-neutral`
-|staged, paused, ended, cancelled, released, not taken; a criterion not verified or not reviewed yet, a done-when check pending
+|staged, paused, ended, cancelled, released, not needed; a criterion not verified or not reviewed yet, a done-when check pending
 |===
 
 *Verdicts* are states too: a criterion of a plan's intent (`state.criterion.*`) and a done-when check of an epic (`state.check.*`) take a `StatusLabel` (link:../shared/intent-and-outline.adoc#web[Intent and Outline, The Web App]). `not verified` is neutral, never attention: it is evidence for the operator, not something that waits for them.
 
-The word is the shared display word of the state (`state.<kind>.<value>`, through the display layer's `displayState`), never a wire value and never an area's own word for the same state (link:../shared/texts-and-languages.adoc#keys[Texts and Languages, One Word per Value]). In a list the state takes a slot of fixed width (`--state-slot-width`, `8.5rem`), so the dots of the rows stand one under the other.
+The word is the shared display word of the state (`state.<kind>.<value>`, through the display layer's `displayState`), never a wire value and never an area's own word for the same state (link:../shared/texts-and-languages.adoc#keys[Texts and Languages, One Word per Value]). In a list the state takes a slot of fixed width (`--state-slot-width`, `8.5rem`), so the dots of the rows stand one under the other. The state of a plan and of an epic is no single word but a sentence with its time, and has a form of its own (<<state-time>>).
 
 Source and surface: `pm-web-app/src/lib/components/StatusLabel.svelte`, tests in `StatusLabel.test.ts`; the props are `tone` (`running`, `attention`, `neutral`, `danger`, `success`), `label` and `fixed`, the fixed state slot a list asks for.
 
@@ -108,14 +108,14 @@ Source and surface: `pm-web-app/src/lib/components/StatusLabel.svelte`, tests in
 
 image::../../resources/diagrams/web-component-reason-badge.svg[Three reason badges: a decision, a decision counted twice, and a failed landing in the danger tone,360,align=center]
 
-A pill (`--radius-full`) that starts with `!` and names why the object needs the operator: `! decision`, or `! 2 · decision` when the object needs the operator more than once. It is the reason layer of the list of what waits and of every row of work.
+A pill (`--radius-full`) that starts with `!` and names why the object needs the operator: `! decision`, or `! 2 · decision` when the object needs the operator more than once. It is the reason layer of the list of what waits, and in a row of work it names what the state of that row does not say (link:../shared/plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]).
 
 * *The reasons* are the closed list of the runtime, as link:../shared/needs-and-find.adoc#reasons[What Waits, The Kinds of an Item Are Reasons] names it and in its order, and `completion_review` for an epic whose completion review waits for the operator. Each has one word, its key `overview.needs.<reason>`; this part repeats none of them, so a reason the runtime adds needs no edit here.
 * *Its text* is one key, `overview.needs.badge`, with the count and the reason's word as arguments; the `!` comes from the catalogue, never from the view.
 * *Its tone*: `--color-attention-subtle` with `--color-attention-text` for every reason, and `--color-danger-subtle` with `--color-danger` for the two that mean the work cannot go on as it is: `landing_failed` and `integrity_hold`.
 * *The first reason* stands in the badge, in the order the runtime serves the reasons; the count says how many there are.
-* *A row that is itself the decision* (a row of kind Decision) carries no `! decision`: its kind already says what it is. A waiver request is a Decision row too and carries `! waiver`, so it is told from a decision on the row, without opening it. A plan or an epic that waits for a decision carries `! decision`.
-* *A failed, stalled, or overdue object* carries its `ReasonBadge` beside its `StatusLabel` wherever the runtime lists a reason, so it stands out although its state is only a dot.
+* *A row that is itself the decision* (a row of kind Decision) carries no `! decision`: its kind already says what it is. A waiver request is a Decision row too and carries `! waiver`, so it is told from a decision on the row, without opening it. A plan or an epic whose state says that it waits for the operator carries no badge for that wait; one that goes on although a decision is open carries `! decision`.
+* *A failed or overdue object* carries its `ReasonBadge` before its state wherever the runtime lists a reason that the state does not say, so it stands out.
 
 Source and surface: `pm-web-app/src/lib/components/ReasonBadge.svelte`, tests beside it; the props are `reason`, `count` and `tone` (`attention`, `danger`).
 
@@ -266,7 +266,7 @@ The phase the object is in: the phase's icon (link:workflow-visual-language.adoc
 
 * *The words are product terms*, the same in both languages, as link:../shared/texts-and-languages.adoc#phases[Texts and Languages, Phases and Roles] lists them. They come from the keys `phase.name.<phase>`, whose German value equals the English one, so the catalogue owns them and no wire token reaches the screen. The role's word comes from `role.name.<role>` the same way; an unknown asking role uses `state.unknown` so no wire token reaches the screen and the gap stays visible. `phase.<phase>` stays the icon id and is no text.
 * *`sanity-check`* has no drawing of its own: its word stands beside the neutral workflow icon (`workflow.default`).
-* *Never twice*: the kind of a node is not repeated before its name (the phase tree shows `init` with the phase icon, never `Phase phase init`), and a row that shows the phase in its `PhaseLabel` does not repeat it in its time (`2 h 10 min`, not `in execute 25 min`).
+* *Never twice*: the kind of a node is not repeated before its name (the steps of a plan show `init` with the phase icon, never `Phase phase init`), and a row that shows the phase in its `PhaseLabel` does not repeat it in its time (`2 h 10 min`, not `in execute 25 min`).
 * *The decision's phase* is shown in its row and in its detail alike.
 
 Source and surface: `pm-web-app/src/lib/components/PhaseLabel.svelte`, tests beside it; the props are `phase` and `role`.
@@ -285,29 +285,30 @@ Source and surface: `pm-web-app/src/lib/components/Marker.svelte`, tests beside 
 
 Each tag has one place, so the eye finds it at the same spot on every screen.
 
-image::../../resources/diagrams/web-component-row-slots.svg[A row with its slots: kind mark, title and id on the left; reason, phase, time, state and the row menu on the right,360,align=center]
+image::../../resources/diagrams/web-component-row-slots.svg[A row with its slots: kind mark, title and id on the left; reason, state, time and the row menu on the right; the epic, the phase and the whole duration in the second line,360,align=center]
 
 *A row* (one shape for every kind):
 
 ----
-KindMark · title · Chip(id)                 ReasonBadge · PhaseLabel · time · StatusLabel · ⋯
+KindMark · title · Chip(id)                                     ReasonBadge · state · time · ⋯
 ----
 
-* The right group ends with the state (`StatusLabel`, in the fixed state slot) and then the row's acts (its `RowMenu`, link:components.adoc#row-menu[Components, RowMenu]), which are always the last element. The row's other tags stand before the state; where a row carries a reason badge, it names what the operator acts on (in a project row the counts and age stand before it).
+* The right group ends with the state and its time and then the row's acts (its `RowMenu`, link:components.adoc#row-menu[Components, RowMenu]), which are always the last element. The phase, the tasks and the whole duration stand in the row's second line. The row's other tags stand before the state; where a row carries a reason badge, it names what the operator acts on (in a project row the counts and age stand before it).
+* [[state-time]]*The state of a plan or an epic* is the sentence of link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence] with its time: the icon of the part it is in, in place of the dot (link:../shared/time.adoc#parts[The Parts]), and the sentence, both in `--color-text-secondary`, then the time, semibold in `--color-text-primary`. Where it waits for the operator the whole label is a pill on `--color-attention-subtle` with `--color-attention-text`, so that in a calm list only these rows stand out. The times stand right-aligned below each other; in a narrow list column a time may take a second line, and it is never cut. Every other object keeps the dot and the word in the fixed state slot.
 * At most one tag of each type per row.
 * The row's detail line never repeats a fact one of its tags shows: a side job that failed says `failed` once, in its `StatusLabel`, and `! landing failed` once, in its `ReasonBadge`.
-* `time` is an age in a list, in the `relative` style (link:../shared/texts-and-languages.adoc#time[Texts and Languages, Time and Duration]: minutes, hours, days, then months and years from the language's relative-time data, never weeks).
+* `time` is how long the state of a plan has lasted (link:../shared/time.adoc[The Time of a Plan]); in a list of anything else it is an age in the `relative` style (link:../shared/texts-and-languages.adoc#time[Texts and Languages, Time and Duration]: minutes, hours, days, then months and years from the language's relative-time data, never weeks).
 * The id stands only where the operator types it or matches on it (link:../shared/texts-and-languages.adoc#titles[Titles and Ids]).
 
 *The head of the object shown*:
 
 ----
 KindMark · title                                              ActionBar
-Chip(id) · PrChip · head links · PhaseLabel · StatusLabel · state sentence
+Chip(id) · PrChip · head links
 ----
 
-* Phase before state, as in a row. The pull request is in the id line, never among the acts.
-* What the object waits for besides its state stands as a `ReasonBadge` in the same line; an epic whose completion review is ready shows `! completion review` there, not a label at the far right.
+* The state and its time stand in the section _Now_ below the head, the phase, the start and the whole duration in a line below it (link:../shared/time.adoc#places[The Time of a Plan, Every Place]). The pull request is in the id line, never among the acts.
+* What the object waits for besides its state stands as a `ReasonBadge` beside that state; an epic whose completion review is ready shows `! completion review` there, not a label at the far right.
 * The head links are the related places (link:components.adoc#fixed-places[Components, Fixed Places]).
 
 *A group head* (a workstream, a list column's head, a rail entry, a tab): the group's name and its `CountBadge`, right-aligned.
@@ -317,12 +318,13 @@ Chip(id) · PrChip · head links · PhaseLabel · StatusLabel · state sentence
 [#tag-colour]
 == One Meaning per Colour
 
-* *State tones* are the dot of `StatusLabel` (<<status-label>>): running blue, waiting for you and held amber, failed red, done green, the rest neutral. A state is never drawn in another component's colour.
+* *State tones* are the dot of `StatusLabel` (<<status-label>>): running blue, waiting for you and held amber, failed red, done green, the rest neutral. A state is never drawn in another component's colour. The icon before the state of a plan or an epic has the colour of its sentence, amber while it waits for the operator and green once it has merged (<<state-time>>).
 * *Reasons* are amber, and red only for `landing_failed` and `integrity_hold` (<<reason-badge>>).
 * *An attention count* is amber wherever it stands; a plain count is neutral (<<count-badge>>).
 * *The brand violet* marks the one primary act of a screen, the focus ring, and the selected item. It is never an id, a count, a marker, a tag or a kind.
 * *A kind's tint* is on its icon only (<<kind-tints>>).
-* *The identity colours* fill an identity mark's tile and nothing else (link:components-identity.adoc[Identity Marks]): never a dot, an edge, a word or a ground. Ten hues cannot keep a safe distance from the state colours (ΔE~00~ 4 to 13 from the nearest), so the form keeps the registers apart: state is a dot and a word, reason a tinted box starting with `!`, kind a line icon and a word, identity a filled tile with letters or a glyph. Forced colours and print draw the tile in outline and the stack with its second edge.
+* *The colours of the time* (`--color-time-*`) fill the segments of a bar of a plan's time and the swatches of its list and nothing else (link:../shared/time.adoc#parts[The Time of a Plan, The Parts]): never a dot, an icon, an edge, a word or a ground.
+* *The identity colours* fill an identity mark's tile and nothing else (link:components-identity.adoc[Identity Marks]): never a dot, an edge, a word or a ground. Ten hues cannot keep a safe distance from the state colours (ΔE~00~ 4 to 13 from the nearest), so the form keeps the registers apart: state is a dot or the icon of a part of the time, and words, reason a tinted box starting with `!`, kind a line icon and a word, identity a filled tile with letters or a glyph, time a segment of a bar. Forced colours and print draw the tile in outline and the stack with its second edge.
 * *`--color-success-subtle`* has a value of its own in both themes and is no alias of `--color-bg-subtle`.
 * *Danger and attention* never colour a reversibility, an untrusted source or a retry: those are detail text with an icon.
 * *The one exception* is a diff — of a chat's proposal and of a plan's changes: `--color-diff-removed` and `--color-diff-added` tint its removed and added lines red and green there and nowhere else, and the signs `−` and `+` carry the meaning without the colour (link:chat.adoc#proposal[Chat and Voice, The Change Proposal], link:plan-view-interaction.adoc#changes[Plan View, The Changes Tab]; values and contrast in link:theme-readability.adoc#token-contract[Theme Readability, The Design Token Contract]).
@@ -338,17 +340,19 @@ Chip(id) · PrChip · head links · PhaseLabel · StatusLabel · state sentence
 [#tag-examples]
 == Examples
 
-`[…]` is a box (`ReasonBadge`, `CountBadge`), `●` the dot of a `StatusLabel` in its tone, `fix-relay` a `Chip`, `PR #214` a `PrChip`, `▤ Plan` and `⇄ Nebenarbeit` a `KindMark`, `▶ execute` and `⚑ finalize` a `PhaseLabel`.
+`[…]` is a box (`ReasonBadge`, `CountBadge`), `●` the dot of a `StatusLabel` in its tone, `fix-relay` a `Chip`, `PR #214` a `PrChip`, `▤ Plan` and `⇄ Nebenarbeit` a `KindMark`, `▶ execute` and `⚑ finalize` a `PhaseLabel`, `(! …)` the pill of a plan that waits for the operator, and a sign in front of a sentence the icon of its part.
 
 ----
-Running work, a plan row
-   ▤ Plan  Drop the legacy endpoints    [! Entscheidung]  ⚑ finalize  ● wartet auf dich  ⋯
+Running work, a plan that waits for the operator
+   ▤ Plan  Drop the legacy endpoints           (! wartet auf deine Entscheidung 2 h 32 min)  ⋯
+     Relay Hardening                                       finalize · insgesamt 6 h 34 min
 
 Running work, a side job (one fact once)
    ⇄ Nebenarbeit  lande CI-Fehler                [! Landen fehlgeschlagen]  ● fehlgeschlagen  ⋯
 
 Running work, a calm row
-   └ ▤ Plan  Fix Relay Transport                        ▶ execute  ● läuft  ⋯
+   ▤ Plan  Fix Relay Transport                                 ▶ ein Modell arbeitet 4 min  ⋯
+     Relay Hardening                       execute · 2 von 3 Aufgaben · insgesamt 2 h 10 min
 
 Projects, two rows
    ▣ Projekt  pm-mcp-clients   3 Pläne · 1 Epic   [! 2 · Entscheidung]  ● bereit  ⋯
@@ -356,7 +360,7 @@ Projects, two rows
 
 The head of a plan
    ▤ Plan  Fix Relay Transport
-   fix-relay  PR #214  Abschlussbericht  ▶ execute  ● läuft · seit 2 h 10 min
+   fix-relay  PR #214  Zeitleiste
 
 A decision
    ◇ Entscheidung  Drop the legacy endpoints   fix-relay   ▶ execute · implement
