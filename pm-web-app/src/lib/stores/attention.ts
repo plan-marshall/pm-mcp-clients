@@ -14,6 +14,7 @@
  */
 
 import { get, writable } from 'svelte/store';
+import { decisionPathIn, MACHINE_ID } from '../api/decisionAddress';
 import {
   apiClient,
   type NeedsOperatorItem,
@@ -140,7 +141,9 @@ function kindOf(wire: string | null | undefined): AttentionKind | null {
   if (value === 'waiver_request') return 'waiver';
   if (value === 'operator_wait') return 'waits_for_you';
   if (value === 'integrity_pause') return 'integrity_hold';
-  return (ATTENTION_KINDS as readonly string[]).includes(value) ? (value as AttentionKind) : 'other';
+  return (ATTENTION_KINDS as readonly string[]).includes(value)
+    ? (value as AttentionKind)
+    : 'other';
 }
 
 /**
@@ -244,7 +247,12 @@ function targetOfLink(link: string | null): string | null {
   const decision = idIn(link, '/decisions/');
   if (decision) {
     // Another scope can ask a question of the same id, so the address names the scope as well.
-    const scope = plan ?? epic ?? idIn(link, '/entries/');
+    const scope =
+      plan ??
+      epic ??
+      idIn(link, '/entries/') ??
+      idIn(link, '/projects/') ??
+      (link.includes('/machine/') ? MACHINE_ID : null);
     return `/decisions/${encodeURIComponent(scope === null ? decision : `${scope}/${decision}`)}`;
   }
   if (plan) return `/plans/${encodeURIComponent(plan)}`;
@@ -540,7 +548,7 @@ function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | 
       remaining.set(identity, count - 1);
       continue;
     }
-    const decision = attentionDecisionOf(item);
+    const decision = decisionPathIn(item.link);
     if (decision !== null && apiClient.takeLocalAnswer(decision)) {
       continue;
     }
@@ -645,4 +653,3 @@ export async function handleNeedsOperatorChanged(): Promise<void> {
     }));
   }
 }
-

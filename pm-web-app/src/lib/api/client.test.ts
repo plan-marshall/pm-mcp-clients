@@ -220,7 +220,7 @@ describe('ApiClient', () => {
       }
 
       expect(sent).toEqual([]);
-      expect(client.takeLocalAnswer('Q-7')).toBe(false);
+      expect(client.takeLocalAnswer('/api/v1/epics/g-1/decisions/Q-7')).toBe(false);
     });
   });
 

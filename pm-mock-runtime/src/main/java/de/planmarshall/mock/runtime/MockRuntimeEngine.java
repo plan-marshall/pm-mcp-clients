@@ -517,6 +517,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final int DEFAULT_LAN_PORT = 7421;
     private static final String KEY_LANDING = "landing";
     private static final String KEY_METHOD = "method";
+    private static final String KEY_ADDRESS = "address";
     private static final String KEY_LINKS = "links";
     private static final String KEY_HREF = "href";
     private static final String KEY_PARAMS = "params";
@@ -2352,7 +2353,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         StartRegistry.validateEndedWork(scenario, stateId);
         validateStateFacts(scenario, stateId);
         DesignerRegistry.validateSeed(scenario, stateId);
-        var operatorDecisions = openOperatorCreatedDecisionIds();
+        var operatorDecisions = openOperatorCreatedDecisions();
         catalogueRoutes.clear();
         var previousStateId = this.fixtureStateId.get();
         this.fixtureStateId.set(stateId);
@@ -2403,28 +2404,27 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * @return the ids of the open decisions an act created, in the order they were created
+     * @return the open decisions an act created, in the order they were created
      */
-    private List<String> openOperatorCreatedDecisionIds() {
+    private List<DecisionEnvelope> openOperatorCreatedDecisions() {
         synchronized (decisionsLock) {
-            return operatorCreatedDecisionIds.stream().filter(openDecisions::containsKey).toList();
+            return operatorCreatedDecisionIds.stream().map(openDecisions::get).filter(Objects::nonNull).toList();
         }
     }
 
     /**
      * Closes, for the live clients, every decision of the list the engine no longer holds open.
      *
-     * @param decisionIds the decisions an act created that were open before a re-seed
+     * @param decisions the decisions an act created that were open before a re-seed
      */
-    private void broadcastRemovedDecisions(List<String> decisionIds) {
-        for (var decisionId : decisionIds) {
+    private void broadcastRemovedDecisions(List<DecisionEnvelope> decisions) {
+        for (var decision : decisions) {
             boolean removed;
             synchronized (decisionsLock) {
-                removed = !openDecisions.containsKey(decisionId);
+                removed = !openDecisions.containsKey(decision.id());
             }
             if (removed) {
-                broadcastEvent(DECISION_CLOSED, Map.of(
-                        "id", decisionId,
+                broadcastDecision(DECISION_CLOSED, decision, Map.of(
                         CONST_OUTCOME, OUTCOME_WITHDRAWN,
                         KEY_REASON, "state_left"));
             }
@@ -8962,9 +8962,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (!matchesText(text, decision.id(), decision.title(), null)) {
                     continue;
                 }
-                var planId = extractPlan(decision);
-                matches.add(new FindMatch(FindKind.DECISION, decision.id(), decision.title(), null, null,
-                        location(planId != null ? planId : decision.subject(), null), false, null));
+                var asked = scopeIdOf(decision);
+                var scope = decision.scope();
+                matches.add(new FindMatch(FindKind.DECISION, decision.id(), decision.title(),
+                        scope == DecisionScope.MACHINE ? null : location(extractProject(decision), null),
+                        scope == DecisionScope.EPIC ? location(asked, null) : null,
+                        scope == DecisionScope.PLAN ? location(asked, null) : null, false, null));
             }
         }
     }
@@ -13514,13 +13517,35 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             operatorCreatedDecisionIds.add(decision.id());
         }
         var opened = new LinkedHashMap<String, Object>();
-        opened.put(KEY_ID, decision.id());
         var planId = extractPlan(decision);
         if (planId != null) {
             opened.put(KEY_PLAN_ID, planId);
         }
         opened.put(CONST_DECISION, served(decision));
-        broadcastEvent(DECISION_OPENED, opened);
+        broadcastDecision(DECISION_OPENED, decision, opened);
+    }
+
+    /** Broadcasts an event of a decision with its id, its address and the scope that asked it. */
+    private void broadcastDecision(String event, DecisionEnvelope decision, Map<String, Object> members) {
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put(KEY_ID, decision.id());
+        var scopeId = scopeIdOf(decision);
+        if (scopeId != null) {
+            payload.put(KEY_ADDRESS, scopeId + "/" + decision.id());
+            payload.put(EventEnvelope.FIELD_SCOPE, eventScopeOf(decision, scopeId).toMap());
+        }
+        payload.putAll(members);
+        broadcastEvent(event, payload);
+    }
+
+    private static EventScope eventScopeOf(DecisionEnvelope decision, String scopeId) {
+        return switch (decision.scope()) {
+            case PLAN -> new EventScope(EventScopeKind.PLAN, scopeId, decision.project());
+            case EPIC -> new EventScope(EventScopeKind.EPIC, scopeId, decision.project());
+            case ENTRY -> new EventScope(EventScopeKind.ENTRY, scopeId, decision.project());
+            case PROJECT_SETUP -> new EventScope(EventScopeKind.WORKSPACE, null, scopeId);
+            case MACHINE -> new EventScope(EventScopeKind.MACHINE, null, null);
+        };
     }
 
     /** The decision as the list, its own read and {@code decision.opened} serve it. */
@@ -13533,7 +13558,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         map.put(KEY_PROJECT, extractProject(decision));
         var scopeId = scopeIdOf(decision);
         if (scopeId != null) {
-            map.put("address", scopeId + "/" + decision.id());
+            map.put(KEY_ADDRESS, scopeId + "/" + decision.id());
         }
         return map;
     }
@@ -13756,10 +13781,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     "Decision " + decisionId + " is no longer open"));
             return;
         }
-        broadcastEvent(DECISION_ANSWERED, answeredPayload(decisionId, outcome + " (" + reason + ")",
+        broadcastDecision(DECISION_ANSWERED, answered, answeredPayload(outcome + " (" + reason + ")",
                 answerReq.channel(), answerReq.device(), extractPlan(answered), answerReq.requestId()));
-        broadcastEvent(DECISION_CLOSED, Map.of(
-                "id", decisionId,
+        broadcastDecision(DECISION_CLOSED, answered, Map.of(
                 CONST_OUTCOME, outcome,
                 KEY_REASON, reason
         ));
@@ -13796,10 +13820,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
 
-        broadcastEvent(DECISION_ANSWERED, answeredPayload(decisionId, chosen, answerReq.channel(),
+        broadcastDecision(DECISION_ANSWERED, answered, answeredPayload(chosen, answerReq.channel(),
                 answerReq.device(), extractPlan(answered), answerReq.requestId()));
-        broadcastEvent(DECISION_CLOSED, Map.of(
-                "id", decisionId,
+        broadcastDecision(DECISION_CLOSED, answered, Map.of(
                 CONST_OUTCOME, "answered",
                 KEY_ANSWER, chosen
         ));
@@ -13813,10 +13836,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * The client's own {@code request_id} is echoed when it sent one, so the answering client attributes
      * the event to its request and every other client reads the answer as one from another channel.
      */
-    private static Map<String, Object> answeredPayload(String decisionId, String answer, @Nullable String channel,
+    private static Map<String, Object> answeredPayload(String answer, @Nullable String channel,
             @Nullable String device, @Nullable String planId, @Nullable String requestId) {
         var payload = new LinkedHashMap<String, Object>();
-        payload.put("id", decisionId);
         payload.put(KEY_ANSWER, answer);
         if (planId != null) {
             payload.put(KEY_PLAN_ID, planId);
@@ -13905,8 +13927,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
 
-        broadcastEvent(DECISION_CLOSED, Map.of(
-                "id", decisionId,
+        broadcastDecision(DECISION_CLOSED, removed, Map.of(
                 CONST_OUTCOME, OUTCOME_WITHDRAWN,
                 KEY_REASON, "none_fits"
         ));
@@ -13924,7 +13945,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             openDecisions.put(DECISION_ASKED_ANEW, replacement);
             operatorCreatedDecisionIds.add(DECISION_ASKED_ANEW);
         }
-        broadcastEvent(DECISION_OPENED, Map.of(CONST_DECISION, served(replacement)));
+        broadcastDecision(DECISION_OPENED, replacement, Map.of(CONST_DECISION, served(replacement)));
 
         response.json(200, Map.of(KEY_STATUS, OUTCOME_WITHDRAWN, "id", decisionId));
     }

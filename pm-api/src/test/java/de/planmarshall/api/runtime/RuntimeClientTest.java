@@ -158,13 +158,15 @@ class RuntimeClientTest {
         }
 
         @Test
-        @DisplayName("reports the runtime unavailable, and so nothing as sent, when the token cannot be read")
+        @DisplayName("says that the token cannot be read, and not that no runtime is running")
         void unreadableToken() throws Exception {
-            // A file where the base directory is expected: the token below it is neither absent nor insecure.
-            var paths = new MachinePaths(fixture.paths().runtimeToken(), fixture.paths().os());
+            // A name the file system refuses: the token below it is neither absent nor insecure.
+            var base = fixture.paths().runtimeToken().resolveSibling("t".repeat(300));
+            var paths = new MachinePaths(base, fixture.paths().os());
             var client = RuntimeClient.local(fixture.paths(), new RuntimeTokenFile(paths, uid), null, Map.of());
+            var request = HttpRequest.get("/a");
 
-            assertThrows(RuntimeUnavailableException.class, () -> client.send(HttpRequest.get("/a")));
+            assertThrows(RuntimeClient.CredentialUnreadableException.class, () -> client.send(request));
         }
 
         @Test

@@ -217,6 +217,26 @@ describe('the command palette listbox', () => {
     expect(window.location.pathname).toBe('/decisions/storage-v2%2FQ-001');
   });
 
+  it.each([
+    ['an epic', { epic: { id: 'relay-hardening', title: 'Relay' } }, 'relay-hardening%2FQ-001'],
+    ['a setup', { project: { id: 'pm-mcp-clients', title: null } }, 'pm-mcp-clients%2FQ-001'],
+    ['the machine', {}, 'Q-001'],
+  ])('opens a decision of %s by the scope its match names', async (_name, scope, address) => {
+    const decision = { ...PLAN_MATCH, kind: 'decision' as const, id: 'Q-001' };
+    openPalette({
+      text: 'which',
+      matches: [
+        { ...decision, title: 'Which cut?', project: null, epic: null, plan: null, ...scope },
+      ],
+      status: 'done',
+    });
+    render(CommandPalette);
+
+    await fireEvent.click(screen.getByText('Which cut?'));
+
+    expect(window.location.pathname).toBe(`/decisions/${address}`);
+  });
+
   describe('the identity marks of the matches', () => {
     const CR = { letters: 'CR', colour: 'ocean' };
     const CL = { letters: 'CL', colour: 'indigo' };

@@ -5,6 +5,9 @@ import type { DecisionEnvelope } from './client';
 export type AddressedDecision = Pick<DecisionEnvelope, 'id'> &
   Partial<Pick<DecisionEnvelope, 'scope' | 'address' | 'plan' | 'project'>>;
 
+/** The scope id a link names the machine by. */
+export const MACHINE_ID = 'machine';
+
 /** The scope that asked a decision; the machine is one, although it has no chat. */
 export type DecisionScope = DecisionScopeTarget | { kind: 'machine' };
 
@@ -68,6 +71,63 @@ export function scopedDecisionId(decision: AddressedDecision): string {
   if (decision.address?.includes('/')) return decision.address;
   const scope = decisionScopeOf(decision);
   return scope !== null && 'id' in scope ? `${scope.id}/${decision.id}` : decision.id;
+}
+
+/**
+ * The ids a link can name a decision by. A link that knows only the project of a decision names it by
+ * that one, and a link of the machine's by `machine`.
+ *
+ * @param decision the decision as the runtime served it
+ * @returns its id, its address, and the address its project or the machine gives it
+ */
+export function decisionNamesOf(decision: AddressedDecision): string[] {
+  const names = [decision.id, scopedDecisionId(decision)];
+  if (decision.scope === 'machine') {
+    names.push(`${MACHINE_ID}/${decision.id}`);
+  } else if (decision.project && decision.scope !== 'plan' && decision.scope !== 'epic') {
+    names.push(`${decision.project}/${decision.id}`);
+  }
+  return names;
+}
+
+/**
+ * The decision an event means. Every event of the runtime names the scope it happened in, and one of a
+ * decision its address (`06-event-catalogue.adoc`).
+ *
+ * @param data the event's data
+ * @returns the decision with the scope the event names, or `null` when it names no decision
+ */
+export function decisionOfEvent(data: unknown): AddressedDecision | null {
+  const event = (data ?? {}) as {
+    id?: string;
+    address?: string;
+    plan_id?: string;
+    scope?: { kind?: string; id?: string | null; project_id?: string | null };
+  };
+  const address = event.address?.includes('/') ? event.address : undefined;
+  const id = event.id ?? address?.slice(address.lastIndexOf('/') + 1);
+  if (!id) return null;
+  const { kind, id: scopeId, project_id: projectId } = event.scope ?? {};
+  switch (kind) {
+    case 'plan':
+    case 'epic':
+    case 'entry':
+      return { id, scope: kind, address: scopeId ? `${scopeId}/${id}` : address };
+    case 'workspace':
+      return { id, scope: 'setup', address, project: projectId ?? undefined };
+    case 'machine':
+      return { id, scope: 'machine', address };
+    default:
+      return event.plan_id ? { id, scope: 'plan', plan: event.plan_id } : { id };
+  }
+}
+
+/**
+ * @param link a local-API path
+ * @returns the path of the decision it names, as {@link decisionPathOf} writes it, or `null`
+ */
+export function decisionPathIn(link: string | null): string | null {
+  return /^\/api\/v1\/.+?\/decisions\/[^/?#]+/.exec(link ?? '')?.[0] ?? null;
 }
 
 /**

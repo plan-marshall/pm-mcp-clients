@@ -14,7 +14,13 @@ import {
   type EpicResource,
   type IdentityMarkRecord,
 } from '../api/client';
-import { decisionKeyOf, scopedDecisionId } from '../api/decisionAddress';
+import {
+  decisionKeyOf,
+  decisionOfEvent,
+  decisionPathOf,
+  scopedDecisionId,
+  type AddressedDecision,
+} from '../api/decisionAddress';
 import { forgetProjectMethods, readProjectMethodsAgain } from './projectSpeech';
 import {
   matchPath,
@@ -1269,7 +1275,7 @@ export interface DecisionAnnouncer {
   /** A decision arrived; it is announced once, inside its burst. */
   decisionOpened: (decision: AnnouncedDecision) => void;
   /** A decision closed; it is dropped from a burst that has not shown yet. */
-  decisionClosed: (id: string) => void;
+  decisionClosed: (closed: AddressedDecision) => void;
 }
 
 /**
@@ -1340,8 +1346,11 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
       timer ??= deps.setTimer(flush, DECISION_BURST_MS);
     },
 
-    decisionClosed(id: string): void {
-      burst = burst.filter((decision) => decision.id !== id);
+    decisionClosed(closed: AddressedDecision): void {
+      const path = decisionPathOf(closed);
+      burst = burst.filter((decision) =>
+        path === null ? decision.id !== closed.id : decisionKeyOf(decision) !== path,
+      );
     },
   };
 }
@@ -1452,9 +1461,9 @@ function handleDecisionEvent(event: string, data: unknown): void {
       quietDecisionNotice: notice,
     }));
   } else {
-    const closed = announcedDecisionOf(data);
+    const closed = decisionOfEvent(data);
     if (closed) {
-      decisionAnnouncer.decisionClosed(closed.id);
+      decisionAnnouncer.decisionClosed(closed);
     }
   }
   // The count comes from the read, never from ±1: `decision.answered` and `decision.closed` both

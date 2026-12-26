@@ -98,7 +98,7 @@
    * @returns its address across scopes: another scope can ask a question of the same id
    */
   function decisionIdOf(match: FindMatch): string {
-    const scope = match.plan?.id ?? match.epic?.id;
+    const scope = match.plan?.id ?? match.epic?.id ?? match.project?.id;
     return scope && !match.id.includes('/') ? `${scope}/${match.id}` : match.id;
   }
 

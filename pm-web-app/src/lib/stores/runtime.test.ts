@@ -2136,6 +2136,17 @@ describe('the decision announcer', () => {
     expect(opened).toEqual(['two/Q-001']);
   });
 
+  it('keeps a decision in the burst when one of its id closes in another scope', () => {
+    const view = announcer();
+    view.decisionOpened({ id: 'Q-001', scope: 'plan', address: 'one/Q-001', subject: 'plan one' });
+    view.decisionOpened({ id: 'Q-001', scope: 'plan', address: 'two/Q-001', subject: 'plan two' });
+
+    view.decisionClosed({ id: 'Q-001', scope: 'plan', address: 'one/Q-001' });
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['two asks a decision']);
+  });
+
   it('makes one notification for three decisions within one second, which opens the list', () => {
     // Arrange
     const view = announcer();
@@ -2190,7 +2201,7 @@ describe('the decision announcer', () => {
 
     // Act: the decision closes inside the window it opened.
     view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
-    view.decisionClosed('dec-1');
+    view.decisionClosed({ id: 'dec-1' });
     vi.advanceTimersByTime(DECISION_BURST_MS);
 
     // Assert

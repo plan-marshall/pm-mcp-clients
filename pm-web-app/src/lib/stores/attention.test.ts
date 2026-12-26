@@ -134,6 +134,18 @@ describe('the attention store', () => {
     expect(attentionActLabelOf(item)).toEqual({ key: 'overview.needs.act.decision' });
   });
 
+  it.each([
+    ['/api/v1/epics/relay-hardening/decisions/Q-016', '/decisions/relay-hardening%2FQ-016'],
+    ['/api/v1/entries/e-7/decisions/Q-016', '/decisions/e-7%2FQ-016'],
+    [
+      '/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-016',
+      '/decisions/pm-mcp-clients%2FQ-016',
+    ],
+    ['/api/v1/machine/decisions/Q-016', '/decisions/machine%2FQ-016'],
+  ])('opens the decision of %s in its scope', (link, target) => {
+    expect(attentionTargetOf(itemOf('decision', { link }))).toBe(target);
+  });
+
   it('gives every kind the runtime serves its act word', () => {
     const shared: Partial<Record<AttentionKind, string>> = {
       stalled: 'check',
@@ -445,6 +457,29 @@ describe('the attention store', () => {
     // The departure is this client's own answer, never another client's resolution.
     expect(get(attentionStore).leftNotice).toBeNull();
     expect(get(attentionStore).leftSeq).toBe(0);
+  });
+
+  it('announces the departure of a decision answered elsewhere when this client answered its namesake', async () => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/plans/storage-v2/decisions/Q-7',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/answer')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ status: 'answered' }) });
+      }
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    await apiClient.answerDecision(openDecision('Q-7'), { option: '1' });
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).leftSeq).toBe(1);
   });
 
   it('announces no departure for the decision this client withdrew', async () => {

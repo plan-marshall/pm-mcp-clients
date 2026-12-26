@@ -257,6 +257,92 @@ class AnswerLosesNothingTest {
             }
         }
 
+        @ParameterizedTest(name = "found by the key {0}")
+        @ValueSource(strings = {"", "?\n"})
+        @DisplayName("a chat that cannot be read holds on: no answer is offered while the reply can go on")
+        void unreadableChatHoldsOn(String key) throws Exception {
+            var readable = new AtomicBoolean(true);
+            var refused = new AtomicInteger();
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    response.json(503, "{\"error\":\"internal_error\"}");
+                } else if (request.target().equals(chatPath()) && !readable.get()) {
+                    refused.incrementAndGet();
+                    response.json(503, "{\"error\":\"internal_error\"}");
+                } else {
+                    answer(request, response, decision(1, null));
+                }
+            }, decisionPath(QUESTION)));
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = answering(terminal);
+                await(terminal, "Answer once the reply has finished.");
+                readable.set(false);
+                terminal.type(key);
+                assertTrue(waitFor(() -> refused.get() >= 4), "the chat was not read again");
+                var answers = count(out + terminal.rawOutput(), "m) add a note");
+                readable.set(true);
+                writing.set(false);
+
+                await(terminal, "m) add a note", 2);
+                terminal.type("l\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertEquals(1, answers, "every answer was offered while the chat could not be read");
+            }
+        }
+
+        @Test
+        @DisplayName("an Enter typed before the first part stands there again after a refusal accepts nothing")
+        void typedBeforeARefusedAnswerIsAskedAgain() throws Exception {
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                fixture.start(OpenDecisions.listing((request, response) -> {
+                    if (request.target().endsWith("/answer")) {
+                        posted.add(request.bodyText());
+                        terminal.type("\n");
+                        response.json(422, "{\"error\":\"invalid_answer\"}");
+                    } else {
+                        answer(request, response, decision(1, "unanimous"));
+                    }
+                }, decisionPath(QUESTION)));
+                var code = dialogue(terminal, QUESTION);
+                await(terminal, "m) add a note");
+                terminal.type("1\n");
+
+                await(terminal, "m) add a note", 2);
+                terminal.type("l\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertEquals(1, posted.size(), posted.toString());
+            }
+        }
+
+        @Test
+        @DisplayName("what was typed before a changed waiver request stands there waives nothing")
+        void typedBeforeAChangedWaiver() throws Exception {
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                fixture.start(OpenDecisions.listing((request, response) -> {
+                    if (request.target().endsWith("/answer")) {
+                        posted.add(request.bodyText());
+                        terminal.type("y\n\n");
+                        response.json(409, CONFLICT);
+                    } else {
+                        answer(request, response, waiver(1 + posted.size(), lower()));
+                    }
+                }, decisionPath(WAIVER)));
+                var code = dialogue(terminal, WAIVER);
+                await(terminal, "y) waive");
+                terminal.type("y\n");
+                await(terminal, "eason", 2);
+                terminal.type(lower() + "\n");
+
+                await(terminal, "y) waive", 2);
+                terminal.type("l\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertEquals(1, posted.size(), posted.toString());
+            }
+        }
+
         @Test
         @DisplayName("Ctrl+C leaves the dialogue and sends nothing")
         void interruptLeaves() throws Exception {
@@ -363,15 +449,20 @@ class AnswerLosesNothingTest {
 
         /** Runs the dialogue, opens the chat and leaves it while the role writes. */
         private AtomicInteger answering(VirtualScreenTerminal terminal) {
-            var code = new AtomicInteger(-1);
-            var context = context("en", terminal::terminal);
-            dialogue = Thread.ofPlatform().daemon(true).start(() -> code.set(PmOperator.execute(context,
-                                new PrintWriter(out, true), new PrintWriter(err, true), new String[]{"answer", QUESTION, "-i"})));
+            var code = dialogue(terminal, QUESTION);
             await(terminal, "h) chat");
             terminal.type("h\n");
             // The chat prints the operator's earlier message and then its own prompt.
             await(terminal, "you", 2);
             terminal.type("\n");
+            return code;
+        }
+
+        private AtomicInteger dialogue(VirtualScreenTerminal terminal, String id) {
+            var code = new AtomicInteger(-1);
+            var context = context("en", terminal::terminal);
+            dialogue = Thread.ofPlatform().daemon(true).start(() -> code.set(PmOperator.execute(context,
+                                new PrintWriter(out, true), new PrintWriter(err, true), new String[]{"answer", id, "-i"})));
             return code;
         }
 

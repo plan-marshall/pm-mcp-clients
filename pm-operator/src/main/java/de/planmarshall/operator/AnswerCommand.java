@@ -94,6 +94,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private static final String CHAT_OPTION_KEY = "operator.decision.prompt.chat";
     private static final String CHAT_KEY_KEY = "operator.actions.key.chat";
     private static final String REASON_PROPOSAL = "proposal";
+    private static final int SERVER_ERROR = 500;
     private static final String CLOSED_MEANWHILE_KEY = "operator.decision.closed_meanwhile";
     private static final String CHAT_CLOSED_KEY = "operator.decision.chat_closed";
     private static final String BLOCKS_KEY = "blocks";
@@ -152,11 +153,11 @@ public final class AnswerCommand implements Callable<Integer> {
     private int columns = PromptWrap.DEFAULT_WIDTH;
 
     /**
-     * Whether the operator left the chat while it still wrote or held a proposal: the decision's
-     * answers are held until the reply finished or the proposal was decided
+     * Why the decision's answers are held since the operator left the chat while it still wrote or held a
+     * proposal, or {@code null}: they wait until the reply finished or the proposal was decided
      * ({@code 14-transcripts-decisions.adoc#t-decision-chat}).
      */
-    private boolean chatAnswersHeld;
+    private @Nullable String chatHold;
 
     /** What stood at the held prompt when it ended without a key: it stands at the next prompt. */
     private String halfTyped = "";
@@ -247,7 +248,8 @@ public final class AnswerCommand implements Callable<Integer> {
     private HttpResponse sendAct(RuntimeClient runtime, String path, String body) throws IOException {
         try {
             return runtime.send(HttpRequest.json("POST", decisionPath + path, body));
-        } catch (RuntimeUnavailableException | UnauthorizedException | InsecureRuntimeFileException notTaken) {
+        } catch (RuntimeUnavailableException | RuntimeClient.CredentialUnreadableException | UnauthorizedException
+                            | InsecureRuntimeFileException notTaken) {
             throw notTaken;
         } catch (IOException broken) {
             throw new ActUnknownException(broken);
@@ -994,7 +996,7 @@ public final class AnswerCommand implements Callable<Integer> {
             printLeftDialogue(out, envelope.id(), locale);
             return 0;
         } catch (OperatorRefusedException | ActUnknownException | RuntimeUnavailableException
-                            | UnauthorizedException | InsecureRuntimeFileException noInputError) {
+                            | RuntimeClient.CredentialUnreadableException | UnauthorizedException | InsecureRuntimeFileException noInputError) {
             // An act that was refused, not taken, or whose answer did not arrive is no input error.
             throw noInputError;
         } catch (IOException e) {
@@ -1200,6 +1202,9 @@ public final class AnswerCommand implements Callable<Integer> {
             }
             waiver.envelope = current;
             showWaiver(session, current);
+            session.out().flush();
+            // What was typed for the request as it was is no act on the one that is shown now.
+            TypedAhead.discard(session.reader().getTerminal());
             return OptionalInt.empty();
         } catch (IOException _) {
             // The runtime said that the request shown is outdated: it is not asked again.
@@ -1418,6 +1423,9 @@ public final class AnswerCommand implements Callable<Integer> {
                 // The refusal names no part the client can point at, so every answer is asked again
                 // from the first: without this the loop re-sends the same answers and never asks.
                 walk.restart();
+                // What was typed meanwhile was meant for no part that is asked again.
+                session.out().flush();
+                TypedAhead.discard(session.reader().getTerminal());
             }
         }
     }
@@ -1651,13 +1659,12 @@ public final class AnswerCommand implements Callable<Integer> {
      */
     private @Nullable PartOutcome askPartOnce(DialogueSession session, DecisionEnvelope envelope,
                         PartContext context, @Nullable DecisionChatTarget target) throws IOException {
-        if (chatAnswersHeld) {
-            var held = target == null ? null : heldChatReason(target);
-            if (held != null) {
-                return askHeld(session, envelope, context, target, held);
+        if (chatHold != null) {
+            chatHold = target == null ? null : heldChatReason(target);
+            if (chatHold != null) {
+                return askHeld(session, envelope, context, target, chatHold);
             }
             // The hold ended: the decision is read again and printed with every answer, or told as closed.
-            chatAnswersHeld = false;
             return new PartOutcome(PartSignal.REFRESH, null, context.currentNote(), 0);
         }
         var chatOption = MessageCatalogue.format(session.locale(), CHAT_OPTION_KEY, Map.of());
@@ -1711,7 +1718,7 @@ public final class AnswerCommand implements Callable<Integer> {
                             + getMessage(locale, "operator.decision.prompt.help") + "   " + Glyphs.CHEVRON + " ";
         var line = readHeld(session, target, reason, prompt);
         if (line == null) {
-            chatAnswersHeld = heldChatReason(target) != null;
+            chatHold = heldChatReason(target);
             // What was typed at the held prompt is no answer to the prompt that follows it.
             TypedAhead.discard(session.reader().getTerminal());
             return new PartOutcome(PartSignal.REFRESH, null, context.currentNote(), 0);
@@ -1794,7 +1801,7 @@ public final class AnswerCommand implements Callable<Integer> {
             if (outcome.decisionClosed()) {
                 return done(part.currentNote());
             }
-            chatAnswersHeld = heldChatReason(target) != null;
+            chatHold = heldChatReason(target);
             var proposed = outcome.proposedAnswer();
             var answer = proposed == null ? null : readOwnWords(session, envelope, part.part(), proposed);
             return answer == null
@@ -1844,7 +1851,8 @@ public final class AnswerCommand implements Callable<Integer> {
 
     /**
      * @return why the decision's answers are held right now: {@code proposal} while the chat holds an
-     *         open proposal, {@code reply} while the role writes, or {@code null} when neither does
+     *         open proposal, {@code reply} while the role writes, or {@code null} when neither does. A chat
+     *         that cannot be read holds what it held before: its reply can go on
      */
     private @Nullable String heldChatReason(DecisionChatTarget target) {
         try {
@@ -1856,8 +1864,11 @@ public final class AnswerCommand implements Callable<Integer> {
                                 || chat.turns().stream().anyMatch(turn -> turn.status() == TurnStatus.STREAMING)) {
                 return "reply";
             }
+        } catch (OperatorRefusedException refused) {
+            // Only a failure of the runtime leaves the chat unknown; a chat that is refused is gone.
+            return refused.status() >= SERVER_ERROR ? chatHold : null;
         } catch (IOException _) {
-            // A chat that cannot be read holds nothing: the decision's answers stay offered.
+            return chatHold;
         }
         return null;
     }

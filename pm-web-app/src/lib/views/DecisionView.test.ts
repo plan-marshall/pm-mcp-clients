@@ -1570,6 +1570,146 @@ describe('DecisionView component', () => {
         expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
       });
 
+      const rows = () => document.querySelectorAll('.decisions-tree [data-decision-id="dec-101"]');
+      const scopeOf = (id: string) => ({ kind: 'plan', id, project_id: 'pm-mcp-clients' });
+
+      it('drops the one of the scope an event names, whichever is shown', async () => {
+        const emit = captureEvents();
+        render(DecisionView);
+        await openTitled('Select merge strategy');
+        const reads = vi.mocked(apiClient.getDecisions).mock.calls.length;
+
+        await emit('decision.answered', {
+          id: 'dec-101',
+          answer: 'merge',
+          channel: 'cli',
+          scope: scopeOf('storage-v2'),
+        });
+        await emit('decision.closed', { id: 'dec-101', scope: scopeOf('storage-v2') });
+
+        expect(rows()).toHaveLength(1);
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+        expect(apiClient.getDecisions).toHaveBeenCalledTimes(reads);
+      });
+
+      it('keeps the open one when the close of the other names no scope and comes after the reload', async () => {
+        const emit = captureEvents();
+        render(DecisionView);
+        await openTitled('Select merge strategy');
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([here]);
+        await emit('decision.answered', { id: 'dec-101', answer: 'merge', channel: 'cli' });
+        await waitFor(() => expect(rows()).toHaveLength(1));
+
+        await emit('decision.closed', { id: 'dec-101', outcome: 'answered' });
+
+        expect(rows()).toHaveLength(1);
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+      });
+
+      it('never takes a decision of an epic for the one of the plan an event names', async () => {
+        const emit = captureEvents();
+        const epic = {
+          ...mockDecision,
+          scope: 'epic',
+          title: 'Select the cut',
+          plan: undefined,
+          address: 'relay-hardening/dec-101',
+        };
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([epic]);
+        render(DecisionView);
+        await openTitled('Select the cut');
+
+        await emit('decision.closed', { id: 'dec-101', plan_id: 'storage-v2' });
+
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the cut');
+      });
+
+      it('goes back to the list, never to the other one, when the one shown by its id leaves', async () => {
+        const emit = captureEvents();
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'dec-101',
+        }));
+        render(DecisionView);
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
+        );
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([there]);
+
+        await emit('decision.changed', {});
+
+        await waitFor(() => expect(window.location.pathname).toBe('/decisions'));
+        expect(screen.queryByTestId('decision-detail')).not.toBeInTheDocument();
+      });
+
+      it('says that the one an address names is not open, although another has its id', async () => {
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([here]);
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'storage-v2/dec-101',
+        }));
+
+        render(DecisionView);
+
+        expect(await screen.findByTestId('decision-not-found')).toBeInTheDocument();
+      });
+
+      it('stays at the one shown while the filter hides it and the other one is closed', async () => {
+        const emit = captureEvents();
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'dec-101',
+        }));
+        render(DecisionView);
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
+        );
+        await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'store' } });
+
+        await emit('decision.closed', { id: 'dec-101', scope: scopeOf('storage-v2') });
+
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+      });
+
+      it.each([
+        ['setup', { scope: 'setup', project: 'pm-mcp-clients' }, 'pm-mcp-clients/dec-101'],
+        [
+          'an entry, by its project',
+          { scope: 'entry', project: 'pm-mcp-clients', address: 'e-7/dec-101' },
+          'pm-mcp-clients/dec-101',
+        ],
+        ['the machine', { scope: 'machine', address: 'mac-1/dec-101' }, 'machine/dec-101'],
+      ])('opens the decision of %s a link names', async (_name, scope, id) => {
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          here,
+          { ...there, plan: undefined, project: undefined, address: undefined, ...scope },
+        ]);
+        runtimeStore.update((s) => ({ ...s, currentRoute: 'decision', selectedDecisionId: id }));
+
+        render(DecisionView);
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
+        );
+      });
+
+      it('shows in place the one of the plan, not that of an epic served before it', async () => {
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          { ...here, scope: 'epic', plan: undefined, address: 'relay-hardening/dec-101' },
+          there,
+        ]);
+        render(DecisionView, {
+          inPlace: { id: 'dec-101', planId: 'storage-v2', onClose: vi.fn() },
+        });
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
+        );
+      });
+
       it('shows in place the one of the plan', async () => {
         render(DecisionView, {
           inPlace: { id: 'dec-101', planId: 'storage-v2', onClose: vi.fn() },

@@ -4468,16 +4468,19 @@ export class ApiClient {
     decision: ShownDecision,
     payload: DecisionAnswerPayload,
   ): Promise<Record<string, unknown>> {
-    const { id, revision } = decision;
-    const path = `${this.decisionPath(decision)}/answer`;
+    const { revision } = decision;
+    const path = this.decisionPath(decision);
     // The mark is taken before the request is sent: the runtime may report the departure while the
     // answer is still in flight, and the list must know that departure is this client's own.
-    this.rememberLocalAnswer(id);
+    this.rememberLocalAnswer(path);
     try {
-      return await this.request<Record<string, unknown>>('POST', path, { ...payload, revision });
+      return await this.request<Record<string, unknown>>('POST', `${path}/answer`, {
+        ...payload,
+        revision,
+      });
     } catch (error) {
       // A failed answer changed nothing, so its mark must not hide another client's resolution.
-      this.answeredDecisions.delete(id);
+      this.answeredDecisions.delete(path);
       throw error;
     }
   }
@@ -4485,11 +4488,11 @@ export class ApiClient {
   /**
    * Consumes the mark of a decision this client answered or withdrew.
    *
-   * @param id the decision's id
+   * @param path the decision's path: another scope can ask a question of the same id
    * @returns whether this client made it leave and the mark was still unread
    */
-  public takeLocalAnswer(id: string): boolean {
-    return this.answeredDecisions.delete(id);
+  public takeLocalAnswer(path: string): boolean {
+    return this.answeredDecisions.delete(path);
   }
 
   /**
@@ -4497,10 +4500,10 @@ export class ApiClient {
    * departure is its own. The set is capped: an answer for a decision the list never shows would
    * otherwise be kept for the whole session.
    *
-   * @param id the decision's id
+   * @param path the decision's path
    */
-  private rememberLocalAnswer(id: string): void {
-    this.answeredDecisions.add(id);
+  private rememberLocalAnswer(path: string): void {
+    this.answeredDecisions.add(path);
     while (this.answeredDecisions.size > LOCAL_ANSWER_LIMIT) {
       const oldest = this.answeredDecisions.values().next().value;
       if (oldest === undefined) break;
@@ -4534,14 +4537,14 @@ export class ApiClient {
    * @returns the runtime's answer
    */
   public async withdrawDecision(decision: ShownDecision): Promise<Record<string, unknown>> {
-    const { id, revision } = decision;
-    const path = `${this.decisionPath(decision)}/withdraw`;
+    const { revision } = decision;
+    const path = this.decisionPath(decision);
     // As with an answer, the mark exists before the request: the departure may be reported first.
-    this.rememberLocalAnswer(id);
+    this.rememberLocalAnswer(path);
     try {
-      return await this.request<Record<string, unknown>>('POST', path, { revision });
+      return await this.request<Record<string, unknown>>('POST', `${path}/withdraw`, { revision });
     } catch (error) {
-      this.answeredDecisions.delete(id);
+      this.answeredDecisions.delete(path);
       throw error;
     }
   }

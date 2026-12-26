@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -351,6 +352,47 @@ class DecisionsScenarioTest {
     }
 
     @Nested
+    @DisplayName("The place of a decision")
+    class Place {
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"/api/v1/epics/relay-hardening/decisions/Q-015, epic, relay-hardening, pm-mcp-clients",
+                "/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-031, workspace, , pm-mcp-clients",
+                "/api/v1/machine/decisions/Q-016, machine, , "})
+        @DisplayName("every event of a decision names the scope that asked it")
+        void eventsNameTheScope(String path, String kind, @Nullable String id, @Nullable String project)
+                throws Exception {
+            for (var name : List.of("decision.answered", "decision.closed")) {
+                var data = eventData(name, path, "{\"revision\":1,\"option\":\"1\"}");
+                var scope = JsonTree.asObject(data.get("scope"));
+
+                assertAll(name + " " + scope,
+                        () -> assertEquals(kind, scope.get("kind")),
+                        () -> assertEquals(id, scope.get("id")),
+                        () -> assertEquals(project, scope.get("project_id")),
+                        () -> assertTrue(String.valueOf(data.get("address")).endsWith("/" + data.get("id")),
+                                data.toString()));
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"Q-007, plan, fix-relay", "Q-015, epic, relay-hardening", "Q-031, project, pm-mcp-clients"})
+        @DisplayName("a search names what asked it, never its subject as a plan")
+        void foundWhereItIsAsked(String id, String member, String place) throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var matches = JsonTree.asArray(
+                        JsonTree.asObject(JsonTree.parse(get(runtime, "/api/v1/find?q=" + id).body())).get("matches"));
+                var match = matches.stream().map(JsonTree::asObject)
+                        .filter(found -> id.equals(found.get("id"))).findFirst().orElseThrow();
+
+                assertAll(match.toString(),
+                        () -> assertEquals(place, JsonTree.asObject(match.get(member)).get("id")),
+                        () -> assertEquals("plan".equals(member), match.get("plan") != null));
+            }
+        }
+    }
+
+    @Nested
     @DisplayName("The decision.answered payload")
     class AnsweredPayload {
 
@@ -378,29 +420,7 @@ class DecisionsScenarioTest {
         }
 
         private static Map<String, Object> answeredData(String answer) throws Exception {
-            try (var runtime = MockRuntime.start(STATE)) {
-                var client = new UnixSocketHttpClient(runtime.socketPath());
-                var auth = "Bearer " + runtime.token();
-                try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader(AUTH_HEADER, auth))) {
-                    assertTrue(exchange.isEventStream());
-                    var sse = exchange.events();
-
-                    assertEquals(200, post(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/answer", answer).status());
-
-                    // The stream stays open, so a missing event would block the read: the wait is bounded, and
-                    // leaving the try closes the exchange, which ends a read still waiting.
-                    return assertTimeoutPreemptively(ANSWERED_WAIT, () -> {
-                        for (var i = 0; i < 20; i++) {
-                            var event = sse.next();
-                            assertNotNull(event, "the stream ended before decision.answered");
-                            if ("decision.answered".equals(event.event())) {
-                                return JsonTree.asObject(JsonTree.parse(event.data()));
-                            }
-                        }
-                        return fail("no decision.answered among the first 20 events");
-                    }, () -> "no decision.answered within " + ANSWERED_WAIT.toSeconds() + " s of the answer");
-                }
-            }
+            return eventData("decision.answered", "/api/v1/plans/fix-relay/decisions/Q-007", answer);
         }
     }
 
@@ -656,5 +676,32 @@ class DecisionsScenarioTest {
     private static HttpResponse post(MockRuntime runtime, String path, String body) throws Exception {
         return new UnixSocketHttpClient(runtime.socketPath())
                 .send(HttpRequest.json("POST", path, body).withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
+    }
+
+    /** @return the data of the first event of that name after the decision at the path was answered */
+    private static Map<String, Object> eventData(String name, String path, String answer) throws Exception {
+        try (var runtime = MockRuntime.start(STATE)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader(AUTH_HEADER, auth))) {
+                assertTrue(exchange.isEventStream());
+                var sse = exchange.events();
+
+                assertEquals(200, post(runtime, path + "/answer", answer).status());
+
+                // The stream stays open, so a missing event would block the read: the wait is bounded, and
+                // leaving the try closes the exchange, which ends a read still waiting.
+                return assertTimeoutPreemptively(ANSWERED_WAIT, () -> {
+                    for (var i = 0; i < 20; i++) {
+                        var event = sse.next();
+                        assertNotNull(event, "the stream ended before " + name);
+                        if (name.equals(event.event())) {
+                            return JsonTree.asObject(JsonTree.parse(event.data()));
+                        }
+                    }
+                    return fail("no " + name + " among the first 20 events");
+                }, () -> "no " + name + " within " + ANSWERED_WAIT.toSeconds() + " s of the answer");
+            }
+        }
     }
 }
