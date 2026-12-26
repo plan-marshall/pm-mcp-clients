@@ -9712,7 +9712,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 KEY_SCENARIO, scenarioName,
                 KEY_STATE, stateId,
                 "pairing_code", pairingCode,
-                "offered_links", offered
+                "offered_links", offered,
+                "streams", activeStreams.size()
         ));
     }
 

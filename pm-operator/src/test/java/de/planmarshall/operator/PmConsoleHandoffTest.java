@@ -89,7 +89,9 @@ class PmConsoleHandoffTest {
 
             console.noticeBuffer().hold(ConsoleNoticeBuffer.Category.REPORT);
             virtual.type("q");
-            await(() -> !virtual.alternateScreenActive() && shows(virtual, PROMPT));
+            // Leaving the view brings the old prompt back: only the one below the summary is the console's.
+            await(() -> !virtual.alternateScreenActive() && shows(virtual, "While the overview was open")
+                                && lastLine(virtual).contains(PROMPT));
 
             assertFalse(console.noticeBuffer().isActive(), "the buffer closes when the view leaves");
             assertTrue(virtual.rawOutput().contains("While the overview was open: 1 new report."),
@@ -200,6 +202,10 @@ class PmConsoleHandoffTest {
 
     private static boolean shows(VirtualScreenTerminal virtual, String text) {
         return virtual.screen().lines().stream().anyMatch(line -> line.contains(text));
+    }
+
+    private static String lastLine(VirtualScreenTerminal virtual) {
+        return virtual.screen().lines().stream().filter(line -> !line.isBlank()).reduce("", (_, line) -> line);
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {

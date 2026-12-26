@@ -1637,7 +1637,8 @@ public final class StateDialogue {
         var prefix = prefix(stateId);
         var shortId = normalise(stateId);
         var own = prefix + shortId + "." + field;
-        if (MessageCatalogue.hasKey(locale, own)) {
+        // A text with a parameter is a sentence of the state's screen, not the label of its fact.
+        if (MessageCatalogue.hasKey(locale, own) && MessageCatalogue.get(locale, own).indexOf('{') < 0) {
             return MessageCatalogue.format(locale, own, Map.of());
         }
         var shared = ONBOARD_FIELD + field;

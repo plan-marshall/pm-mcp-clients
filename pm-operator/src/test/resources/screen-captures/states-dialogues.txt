@@ -1,0 +1,50 @@
+# Screen captures of the dialogues of running work: the holds, the findings review, the start and the
+# chat (14-transcripts-decisions.adoc, 19-actions.adoc, 13-starting-work.adoc). PLAN-24.txt holds the
+# decision, the waiver, the overdue hold, the settings and the findings review at 80x24.
+#
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | timing | after-broadcast | before-broadcast
+
+hold-stalled-80x24-en | running-work | control.holds | plan fix-relay | aq | 80x24 | en_US.UTF-8 | - | a
+hold-stalled-80x24-de | running-work | control.holds | plan fix-relay | aq | 80x24 | de_DE.UTF-8 | - | a
+
+hold-actions-80x24-en | running-work | control.holds | plan relay-cursor-order | aq | 80x24 | en_US.UTF-8 | - | a
+hold-actions-80x24-de | running-work | control.holds | plan relay-cursor-order | aq | 80x24 | de_DE.UTF-8 | - | a
+hold-actions-80x24-nocolor | running-work | control.holds | plan relay-cursor-order | aq | 80x24 | en_US.UTF-8 | NO_COLOR=1 | a
+hold-actions-80x24-ascii | running-work | control.holds | plan relay-cursor-order | aq | 80x24 | C | - | a
+
+review-first-80x24-nocolor | running-work | control.review | epic findings relay-hardening | q\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+review-first-80x24-ascii | running-work | control.review | epic findings relay-hardening | q\n | 80x24 | C | -
+review-first-80x24-dumb | running-work | control.review | epic findings relay-hardening | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
+
+pause-80x24-en | running-work | control.ready | plan pause fix-relay | q\n | 80x24 | en_US.UTF-8 | -
+pause-80x24-de | running-work | control.ready | plan pause fix-relay | v\n | 80x24 | de_DE.UTF-8 | -
+pause-80x24-nocolor | running-work | control.ready | plan pause fix-relay | q\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+pause-80x24-ascii | running-work | control.ready | plan pause fix-relay | q\n | 80x24 | C | -
+pause-80x24-dumb | running-work | control.ready | plan pause fix-relay | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
+
+cancel-80x24-en | running-work | control.ready | plan cancel fix-relay | q\n | 80x24 | en_US.UTF-8 | -
+cancel-80x24-de | running-work | control.ready | plan cancel fix-relay | v\n | 80x24 | de_DE.UTF-8 | -
+
+chat-80x24-en | running-work | control.chat | plan chat fix-relay | q\n | 80x24 | en_US.UTF-8 | -
+chat-80x24-de | running-work | control.chat | plan chat fix-relay | v\n | 80x24 | de_DE.UTF-8 | -
+chat-80x24-nocolor | running-work | control.chat | plan chat fix-relay | q\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+chat-80x24-ascii | running-work | control.chat | plan chat fix-relay | q\n | 80x24 | C | -
+chat-80x24-dumb | running-work | control.chat | plan chat fix-relay | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
+
+start-sources-80x24-en | projects-and-start | start.sources | plan add --project pm-mcp-clients | q\n | 80x24 | en_US.UTF-8 | -
+start-sources-80x24-de | projects-and-start | start.sources | plan add --project pm-mcp-clients | v\n | 80x24 | de_DE.UTF-8 | -
+start-sources-80x24-ascii | projects-and-start | start.sources | plan add --project pm-mcp-clients | q\n | 80x24 | C | -
+
+start-refused-80x24-en | projects-and-start | start.refused | plan add --project pm-mcp-clients --entry ent-3f9a2c41 | - | 80x24 | en_US.UTF-8 | - |  | - | 1
+start-refused-80x24-de | projects-and-start | start.refused | plan add --project pm-mcp-clients --entry ent-3f9a2c41 | - | 80x24 | de_DE.UTF-8 | - |  | - | 1
+
+project-add-80x24-en | projects-and-start | projects.being-added | project setup cui-parent | q\n | 80x24 | en_US.UTF-8 | -
+project-add-80x24-de | projects-and-start | projects.being-added | project setup cui-parent | v\n | 80x24 | de_DE.UTF-8 | -
+
+explorer-80x24-en | projects-and-start | projects.explorer | projects | q | 80x24 | en_US.UTF-8 | -
+explorer-80x24-de | projects-and-start | projects.explorer | projects | q | 80x24 | de_DE.UTF-8 | -
+explorer-80x24-nocolor | projects-and-start | projects.explorer | projects | q | 80x24 | en_US.UTF-8 | NO_COLOR=1
+explorer-80x24-ascii | projects-and-start | projects.explorer | projects | q | 80x24 | C | -
+
+explorer-attention-80x24-en | projects-and-start | projects.attention | projects | q | 80x24 | en_US.UTF-8 | -
+explorer-attention-80x24-de | projects-and-start | projects.attention | projects | q | 80x24 | de_DE.UTF-8 | -

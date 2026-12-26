@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "name": "onboarding-held",
+  "description": "The onboarding states the screen captures need and the shared scenario does not hold still: a working state that waits until the operator leaves it, and the store that is not available now",
+  "start": "harness.probe",
+  "pairing_code": "KXQB-MRTN",
+  "routes": {
+    "GET /api/v1/status": {
+      "representation": {
+        "status": "onboarding",
+        "machine": "mock-machine",
+        "onboarded": false,
+        "onboard": {
+          "state": "onboard.mode",
+          "step": 0,
+          "steps": 7,
+          "completed_steps": 0,
+          "completed": false
+        },
+        "web": {
+          "enabled": true,
+          "lan": true,
+          "port": 7420,
+          "lan_port": 7421,
+          "open": true
+        }
+      }
+    },
+    "GET /api/v1/plans": {
+      "representation": {
+        "plans": []
+      }
+    }
+  },
+  "states": {
+    "harness.probe": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "harness.probe",
+          "kind": "working",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Checking 2 harnesses"
+        },
+        "links": []
+      },
+      "events": [
+        {
+          "after_ms": 100,
+          "event": "check.result",
+          "data": {
+            "event": "check.result",
+            "at": "2026-10-18T10:00:00Z",
+            "scope": {
+              "kind": "machine"
+            },
+            "check_id": "version",
+            "result": "pass",
+            "harness": "Claude Code"
+          }
+        }
+      ]
+    },
+    "store.check": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "store.check",
+          "kind": "working",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Tokens are kept in the macOS Keychain",
+          "store": "macOS Keychain"
+        },
+        "links": []
+      }
+    },
+    "store.unavailable": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "store.unavailable",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "The macOS Keychain is not available now",
+          "store": "macOS Keychain",
+          "cause": "the keychain is locked",
+          "fix": "unlock it (for example by logging in at the desktop), then check again"
+        },
+        "links": [
+          {
+            "id": "recheck",
+            "rel": "retry",
+            "method": "POST",
+            "href": "/api/v1/onboarding/store/recheck",
+            "preselected": true
+          },
+          {
+            "id": "choose_another",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/store/choose-another"
+          }
+        ]
+      },
+      "links": {
+        "recheck": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/store/recheck",
+          "next": "store.check"
+        },
+        "choose_another": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/store/choose-another",
+          "next": "store.unavailable"
+        }
+      }
+    }
+  }
+}

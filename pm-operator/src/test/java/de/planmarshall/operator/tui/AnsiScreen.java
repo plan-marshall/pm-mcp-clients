@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
  * and the console hand-off use: cursor addressing and movement, erase in line and display, the
  * insertion and deletion of lines and cells, with which JLine moves what a frame keeps, SGR
  * (inverse, bold, dim, foreground and background colour indices), the private modes 1049/47/1047 (alternate
- * screen) and 25 (cursor), OSC, and the string introducers. Everything else is skipped.
+ * screen, whose end brings the main screen back) and 25 (cursor), OSC, and the string introducers. Everything else is skipped.
  *
  * <p>The same parser serves the in-memory {@link VirtualScreenTerminal} and the real
  * {@code PtySession}: both feed it the bytes the process wrote and assert the visible result the
@@ -129,6 +129,8 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
         private boolean alternateCharacterSet;
         private boolean cursorVisible = true;
         private boolean alternate;
+        /** Brings back what the main screen showed when the alternate one was entered. */
+        private Runnable restoreMainScreen = this::clearAll;
         private int entries;
         private int exits;
 
@@ -515,13 +517,19 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             for (var part : raw.split(";")) {
                 switch (part) {
                     case "1049", "1047", "47" -> {
-                        alternate = enabled;
                         if (enabled) {
                             entries++;
+                            if (!alternate) {
+                                restoreMainScreen = mainScreen();
+                            }
                             clearAll();
                         } else {
                             exits++;
+                            if (alternate) {
+                                restoreMainScreen.run();
+                            }
                         }
+                        alternate = enabled;
                     }
                     case "25" -> cursorVisible = enabled;
                     default -> {
@@ -529,6 +537,30 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                     }
                 }
             }
+        }
+
+        /** @return what puts the cells and the cursor back as they are now */
+        private Runnable mainScreen() {
+            var savedCells = cells.clone();
+            var savedInverse = inverse.clone();
+            var savedBold = bold.clone();
+            var savedDim = dim.clone();
+            var savedColour = colour.clone();
+            var savedBackground = background.clone();
+            var savedContinuation = continuation.clone();
+            var savedRow = row;
+            var savedColumn = column;
+            return () -> {
+                System.arraycopy(savedCells, 0, cells, 0, cells.length);
+                System.arraycopy(savedInverse, 0, inverse, 0, inverse.length);
+                System.arraycopy(savedBold, 0, bold, 0, bold.length);
+                System.arraycopy(savedDim, 0, dim, 0, dim.length);
+                System.arraycopy(savedColour, 0, colour, 0, colour.length);
+                System.arraycopy(savedBackground, 0, background, 0, background.length);
+                System.arraycopy(savedContinuation, 0, continuation, 0, continuation.length);
+                row = savedRow;
+                column = savedColumn;
+            };
         }
 
         private void eraseDisplay(int mode) {
