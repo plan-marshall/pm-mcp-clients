@@ -27,7 +27,6 @@ import java.util.OptionalInt;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
-import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.source.git.LocalChangesPreview;
@@ -211,14 +210,18 @@ final class StartDialogue {
 
     private int start() throws IOException {
         prepareAnswers();
-        state = answers.entryId != null ? api.fetch(answers.entryId) : openEntry();
-        if (kind == EntryKind.PLAN) {
-            recipeMode = answers.recipeCommand || (answers.recipeKey != null && !answers.recipeKey.isBlank());
-            if (!recipeMode && stateOf(state) == StartState.RECIPE) {
-                state = act("sources", Map.of());
+        try {
+            state = answers.entryId != null ? api.fetch(answers.entryId) : openEntry();
+            if (kind == EntryKind.PLAN) {
+                recipeMode = answers.recipeCommand || (answers.recipeKey != null && !answers.recipeKey.isBlank());
+                if (!recipeMode && stateOf(state) == StartState.RECIPE) {
+                    state = act("sources", Map.of());
+                }
             }
+            return loop();
+        } catch (StartApi.AnswerNotUnderstoodException _) {
+            return notUnderstood();
         }
-        return loop();
     }
 
     /**
@@ -875,12 +878,7 @@ final class StartDialogue {
         if (id != null) {
             body.put(kind.epic() ? StartStateResource.ARG_EPIC_SLUG : StartStateResource.ARG_PLAN_SLUG, id);
         }
-        StartStateResource answer;
-        try {
-            answer = api.act(entry().entryId(), "create", body);
-        } catch (JsonFormatException _) {
-            return OptionalInt.of(notUnderstood());
-        }
+        var answer = api.act(entry().entryId(), "create", body);
         var refusal = answer.commitRefused();
         if (refusal == null) {
             return OptionalInt.of(committed(answer));

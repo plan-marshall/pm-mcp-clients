@@ -736,7 +736,8 @@ class SpeechRoleScenarioTest {
         @DisplayName("refuses an answer that does not name the consent it is given to")
         @ValueSource(strings = {"{\"link\":\"yes_remember\"}", "{\"link\":\"yes_remember\",\"kind\":7}",
                 "{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\"}",
-                "{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\",\"revision\":\"first\"}"})
+                "{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\",\"revision\":\"first\"}",
+                "{\"link\":\"yes_remember\",\"kind\":\"transcribe_browser\",\"revision\":1.5}"})
         void shouldRefuseAnAnswerWithoutItsConsent(String unnamed) throws Exception {
             try (var session = Session.onboarding()) {
                 session.choose("\"browser\"", "", "");

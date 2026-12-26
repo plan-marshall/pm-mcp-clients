@@ -702,11 +702,11 @@ final class SpeechRegistry {
             return Step.refused(ApiErrorCode.ACT_NOT_AVAILABLE,
                     THE_CONSENT + answeredKind + " is no longer asked");
         }
-        var revision = JsonTree.number(body, OperatorStateResource.FIELD_REVISION);
+        var revision = JsonTree.positiveInteger(body, OperatorStateResource.FIELD_REVISION);
         if (revision == null) {
             return Step.refused(ApiErrorCode.INVALID_ARGUMENTS, "the answer names no revision of the consent: revision");
         }
-        if (revision.longValue() != consentRevision) {
+        if (revision != consentRevision) {
             return Step.refused(ApiErrorCode.CONFLICT,
                     THE_CONSENT + answeredKind + " is asked anew: read it before you answer it");
         }

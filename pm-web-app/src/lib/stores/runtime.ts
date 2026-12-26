@@ -2393,8 +2393,10 @@ export async function stepOnboarding(
     // A refused step leaves the state as it is; the refusal is shown, so the operator sees why the
     // act did nothing instead of a screen that silently ignores the click. A newer outcome that
     // already landed supersedes this refusal; an older one does not.
-    if (seq >= onboardingAppliedSeq) {
-      onboardingRefusalSeq = seq;
+    if (seq < onboardingAppliedSeq) return;
+    const refusedAt = errorCodeOf(err) === 'conflict' ? await rereadOnboardingState() : seq;
+    if (refusedAt >= onboardingAppliedSeq) {
+      onboardingRefusalSeq = refusedAt;
       const fallback = get(t)('onboard.error.step_refused');
       runtimeStore.update((s) => ({
         ...s,
@@ -2402,6 +2404,23 @@ export async function stepOnboarding(
       }));
     }
   }
+}
+
+/**
+ * Reads the state again after a step made against an older revision of it (`conflict`): the screen
+ * would otherwise keep what the runtime no longer asks, and every further answer would be refused.
+ * A read that fails leaves the state as it is; the refusal is shown either way.
+ *
+ * @returns the sequence number the read was asked under, which the refusal is noted for
+ */
+async function rereadOnboardingState(): Promise<number> {
+  const seq = beginOnboardingRequest();
+  try {
+    applyOnboardingState(await apiClient.getOnboardingState(), seq);
+  } catch {
+    // The refusal the caller shows says what to do.
+  }
+  return seq;
 }
 
 /** A caught value as the reason a wrapper shows: its code's sentence without its own full stop. */

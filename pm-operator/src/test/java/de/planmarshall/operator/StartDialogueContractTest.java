@@ -342,14 +342,16 @@ class StartDialogueContractTest {
                             () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()));
     }
 
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"answered to create", "answered to the opening"})
+    @ParameterizedTest(name = "{0} in {1}")
+    @CsvSource({"answered to create, state_id", "answered to the opening, state_id",
+                        "answered to create, state", "answered to the opening, state"})
     @DisplayName("a state this client does not know is told as not understood, never as a start and never as a crash")
-    void unknownStateIsNoStart(String when) throws Exception {
+    void unknownStateIsNoStart(String when, String member) throws Exception {
         var id = lowerLetters();
         var ready = refused(EntryKind.PLAN, id, null).toJson();
         var unknown = state(entry(EntryKind.PLAN, StartState.COMMITTED, id), null, List.of()).toJson()
-                            .replace("\"state_id\":\"start.committed\"", "\"state_id\":\"start." + lowerLetters() + "\"");
+                            .replace("\"" + member + "\":\"start.committed\"",
+                                                "\"" + member + "\":\"start." + lowerLetters() + "\"");
         var opening = when.endsWith("create") ? ready : unknown;
 
         var outcome = run((request, response) -> response.json(200,

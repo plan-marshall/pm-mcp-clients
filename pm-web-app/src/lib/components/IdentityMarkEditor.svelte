@@ -115,6 +115,8 @@
     }
     saving = true;
     result = null;
+    // The callback of the press: the owner can stand on another subject once the answer arrives.
+    const report = onsaved;
     try {
       const answer =
         subject === 'epic' && epicId
@@ -126,7 +128,7 @@
       // The fields follow the mark the runtime keeps: its announcement then replaces no later change.
       choice?.kept(keptMark);
       result = 'saved';
-      onsaved?.(keptMark);
+      report?.(keptMark);
     } catch (failure: unknown) {
       refusal = identityMarkRefusalOf(failure);
       // A pair in use is said in its field, with the free pairs; any other failure by the form.
