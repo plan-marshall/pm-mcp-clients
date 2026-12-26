@@ -34,10 +34,10 @@ Every icon is one drawing on the same grid, so the set reads as a family even wh
 * *No decoration*: no gradients, shadows, duplicate strokes, or ornamental detail that disappears at `16` px.
 * *Light and dark*: one drawing serves both themes; `currentColor` makes it follow the surrounding text.
 
-The *UI icon set* of VD-P-06 (`link:../../claude_review/visual-design/proposals.adoc#VD-P-06[VD-P-06]`)
+The *UI icon set*, the project's own,
 draws on this contract in the interface: the same grid, caps, joins, `currentColor` rule and fill rule, at
-the `1.5` px stroke that proposal sets, delivered under `pm-web-app/src/lib/icons/ui/` and mirrored by
-`uiIcons.ts`. It is not part of the workflow catalogue: no unit carries a UI icon id, and no view resolves
+a `1.5` px stroke, delivered under `pm-web-app/src/lib/icons/ui/` and mirrored by
+`uiIcons.ts`; no open icon library enters the build. It is not part of the workflow catalogue: no unit carries a UI icon id, and no view resolves
 one from the runtime.
 
 The *identity glyph set* of link:components-identity.adoc#glyphs[Identity Marks, The Glyph Set] is a third

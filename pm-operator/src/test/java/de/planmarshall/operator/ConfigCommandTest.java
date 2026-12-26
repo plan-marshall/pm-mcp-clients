@@ -249,6 +249,27 @@ class ConfigCommandTest {
                                                 targets.toString()));
     }
 
+    @ParameterizedTest(name = "config {0}")
+    @ValueSource(strings = {"show --machine --project ?", "show --machine --project=?", "show --machine --project",
+                        "show --machine --project .", "show --machine --plan ?", "show --project ? --plan ?",
+                        "set --machine --project ? web.port 7430", "unset --machine --plan ? web.port"})
+    @DisplayName("two levels are refused before the project or the plan is asked for, and nothing is read")
+    void refusesTwoLevelsBeforeTheSelector(String line) throws Exception {
+        var targets = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            targets.add(request.target());
+            response.json(200, "[]");
+        });
+
+        int code = execute(("config " + line).split(" "));
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("Name one level: --machine, --project or --plan."),
+                                                err.toString()),
+                            () -> assertEquals(List.of(), targets));
+    }
+
     @Test
     @DisplayName("config show aligns the values in one column")
     void configShowAlignsTheValues() throws Exception {

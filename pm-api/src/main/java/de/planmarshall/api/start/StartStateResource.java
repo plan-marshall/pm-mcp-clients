@@ -36,11 +36,7 @@ import de.planmarshall.api.source.git.ChangedFile;
  * operator-interaction contract: the scope (the entry), the state, its facts, its items, and the
  * operator links an act follows.
  * <p>
- * The states are {@code start.choose}, {@code start.sources}, {@code start.ready},
- * {@code start.recipe}, {@code start.recipe-create}, {@code start.refused},
- * {@code start.committed}, {@code start-epic.adopt}, {@code start-epic.adopt-failed},
- * {@code start-epic.committed}, {@code recipe.choose}, {@code recipe.parameters}, and
- * {@code recipe.create}. The derivation is the contract:
+ * The states are those of {@link StartState}. The derivation is the contract:
  * <ul>
  *   <li>{@code start.choose} offers <em>a plan from sources</em>, <em>a recipe</em> (disabled with
  *       {@code start.choose.no_recipe} where the project offers none), and <em>abandon</em>;</li>

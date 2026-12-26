@@ -106,11 +106,12 @@ test.describe('The speech role (PM-WF-24)', () => {
     await consent.getByTestId('consent-remember').check();
     await consent.locator('button.btn--primary').click();
 
-    // The check did not pass: the methods stand again, with the reason, and none is allowed.
+    // The check did not pass: the methods stand again with the reason, the tried one still chosen,
+    // and none is allowed.
     await expect(page.getByTestId('speech-local-status')).toHaveText(
       '✗ the model did not understand the sample',
     );
-    await expect(page.getByTestId('speech-method-local-check')).not.toBeChecked();
+    await expect(page.getByTestId('speech-method-local-check')).toBeChecked();
     await expectNoA11yFindings(page, 'a failed check', '[data-testid="speech-screen"]');
     await page.getByTestId('speech-back').click();
     await expect(page.getByTestId('speech-line-status')).toHaveText('Off');

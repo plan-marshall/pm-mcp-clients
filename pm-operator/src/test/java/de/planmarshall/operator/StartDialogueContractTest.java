@@ -342,6 +342,26 @@ class StartDialogueContractTest {
                             () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"answered to create", "answered to the opening"})
+    @DisplayName("a state this client does not know is told as not understood, never as a start and never as a crash")
+    void unknownStateIsNoStart(String when) throws Exception {
+        var id = lowerLetters();
+        var ready = refused(EntryKind.PLAN, id, null).toJson();
+        var unknown = state(entry(EntryKind.PLAN, StartState.COMMITTED, id), null, List.of()).toJson()
+                            .replace("\"state_id\":\"start.committed\"", "\"state_id\":\"start." + lowerLetters() + "\"");
+        var opening = when.endsWith("create") ? ready : unknown;
+
+        var outcome = run((request, response) -> response.json(200,
+                                                CREATE_TARGET.equals(request.target()) ? unknown : opening),
+                            null, "plan", "add", "--project", project(), "--entry", ENTRY, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains(NOT_UNDERSTOOD), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()));
+    }
+
     @ParameterizedTest(name = "in {0} the reason {1} reads \"{2}\"")
     @CsvSource(delimiter = '|', textBlock = """
                         en_US.UTF-8 | role_undefined   | Chat is not available yet: the role the chat goes to does not exist or is invalid; check the roles in the setup

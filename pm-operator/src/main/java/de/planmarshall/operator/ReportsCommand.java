@@ -480,7 +480,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 return switch (segments.get(2)) {
                     case "plans" -> List.of("plan", id);
                     case "epics" -> List.of("epic", id);
-                    case "projects" -> List.of("projects", "--filter", id);
+                    case "projects" -> List.of("project", id);
                     default -> List.of(path);
                 };
             }

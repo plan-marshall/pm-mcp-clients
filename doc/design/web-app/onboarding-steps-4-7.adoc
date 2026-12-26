@@ -1,4 +1,4 @@
-= Design: Web App, Onboarding Steps ④ to ⑦
+= Design: Web App, Onboarding Steps ⑤ to ⑧
 :toc: left
 :toclevels: 3
 :toc-title: Table of Contents
@@ -6,16 +6,16 @@
 :source-highlighter: highlight.js
 :nofooter:
 
-link:../README.adoc[Design] » link:README.adoc[Web App] » Onboarding, Steps ④ to ⑦
+link:../README.adoc[Design] » link:README.adoc[Web App] » Onboarding, Steps ⑤ to ⑧
 
 _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-1[UC-ONB-1], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-2[UC-ONB-2], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-3[UC-ONB-3], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-7[UC-ONB-7], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-8[UC-ONB-8], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-9[UC-ONB-9]_
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc[State Catalogue, Machine Onboarding], link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc[Onboarding Aspects, Part 2], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[CLI, Coordination & Security, Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App]_
 
-Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here. `AGREED` because the speech role it designs is built in the clients and the mock runtime and is not proven against a daemon. The engine carries the role, its states, its methods and its transcription, and the daemon does not: it does not serve `POST /api/v1/transcriptions`. The rest of the document, steps ④ to ⑦, is built.
+Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here. `AGREED` because the speech role it designs is built in the clients and the mock runtime and is not proven against a daemon. The engine carries the role, its states, its methods and its transcription, and the daemon does not: it does not serve `POST /api/v1/transcriptions`. The rest of the document, steps ⑤ to ⑧, is built.
 
 [#roles]
-== ④ Roles (`roles.review`)
+== ⑤ Roles (`roles.review`)
 
 The step opens with the default assignment applied, the roles grouped by the phase they serve; accepting it is one click.
 
@@ -115,14 +115,14 @@ Below the overview, apart from the roles that plan and work, the speech role `tr
 ** `found` goes on to `roles.speech-write`, which records the methods; the overview shows the check line `✓ whisper-small found`, with `English only` where the model knows no other language (`onboard.roles.speech.english_only`; link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-english-only[Speech Transcription, a model that knows English only]). A model too slow for the longest recording says how long a recording it turns into text in time (`✓ whisper-small found · recordings up to 0:48`, `onboard.roles.speech.limit`; link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-speed[Speech Transcription, real-time factor]).
 ** `not_found`, `check_failed` and `cancelled` return to the methods, `roles.speech`, with the reason at the local model: `✗ No local speech model found. Install one and look again.` (`onboard.roles.speech.model_missing`), `✗ the model did not understand the sample` (`onboard.roles.speech.sample_failed`) or `✗ the check was cancelled` (`onboard.roles.speech.check_cancelled`). Nothing of the choice is recorded, what was allowed before stays, and the local model stays chosen, with the file that was named in its field, for the next try.
 * A model file checked already is not checked again. A model the engine does not run yet, because the machine cannot refuse it a connection to the network (`local_transcription_unavailable`), says so in place of its check line (`onboard.roles.speech.local_unavailable`).
-* The token of a provider is asked with the other tokens: in the first run in ⑥ (<<providers-credentials,⑥ Providers, Credentials>>), after the credential store exists, and in a later run with the machine's credentials. Until it is stored the method shows `token missing` (`onboard.roles.speech.token_missing`) and is not offered.
+* The token of a provider is asked with the other tokens: in the first run in ⑦ (<<providers-credentials,⑦ Providers, Credentials>>), after the credential store exists, and in a later run with the machine's credentials. Until it is stored the method shows `token missing` (`onboard.roles.speech.token_missing`) and is not offered.
 * No engine specification names the wire form of two things the clients read here: the check that returned (`check` with its `outcome` and `model_path`) and the flat members of the provider in the step `allow`. The mock runtime serves them under the names of the state catalogue's exits and of the machine's configuration.
 * The line in the overview then names the allowed methods by their short names (`browser, local model`, `common.transcribe.method_short`), and repeats under it where the audio of each goes (`common.transcribe.where`; a provider by the line that names none, because the role names it by its id only).
 
 Terminal: link:../terminal-client/07-transcripts-steps-4-7.adoc#t-roles[Terminal Client, transcript], with link:../terminal-client/07-transcripts-steps-4-7.adoc#t-roles-speech[The Speech Role].
 
 [#credential-store]
-== ⑤ Credentials
+== ⑥ Credentials
 
 [#store-choose]
 === Choose (`store.detect`, `store.choose`)
@@ -229,7 +229,7 @@ A later run of this step from the settings (link:machine-settings.adoc#aspects[M
 Terminal: link:../terminal-client/07-transcripts-steps-4-7.adoc#t-credentials[Terminal Client, transcript].
 
 [#providers]
-== ⑥ Providers
+== ⑦ Providers
 
 The consent `providers.consent` comes first, as in xref:onboarding.adoc#consent[consent] (`Look for CLI tools and stored tokens?`); with _yes_ the scan shows one line per tool and the count of stored tokens.
 
@@ -304,7 +304,7 @@ Before the providers are called, the consent kind `verify_providers` (the patter
 Terminal: link:../terminal-client/07-transcripts-steps-4-7.adoc#t-providers[Terminal Client, transcript].
 
 [#plan-defaults]
-== ⑦ Plans (`defaults.review`, `defaults.validate`)
+== ⑧ Plans (`defaults.review`, `defaults.validate`)
 
 [source,text]
 ----
@@ -366,14 +366,17 @@ The consent lists everything the run does, in the form of xref:onboarding.adoc#c
 ----
   Decide everything for me?
 
-    looks for   the harnesses claude, opencode, codex, agy in your PATH,
+    looks for   the toolchains of the release's ecosystems in your PATH;
+                the harnesses claude, opencode, codex, agy in your PATH,
                 ~/.local/bin, /Applications, /opt/homebrew/bin;
                 the tools git, gh, glab and the tokens already stored
-    runs        the version and login probe of each harness found, the
-                model probe of each harness that can list its models, one
-                test entry in the OS credential store, the version probe of
-                each tool found, a call of each provider found with its
-                token
+    runs        the version probe of each toolchain found, the version and
+                login probe of each harness found, the model probe of each
+                harness that can list its models, one test entry in the OS
+                credential store, the version probe of each tool found, a
+                call of each provider found with its token
+    installs    the bundle of each harness it enrols, for your user; not one
+                that removes or weakens an enforcement rule
     fetches     the icons of the supported harnesses found, once, by the
                 runtime (through the proxy, if one is set); the maker's
                 server sees only a download request from this machine's
@@ -403,14 +406,16 @@ The run shows the step bar moving and each step's check lines as they report:
   Deciding everything
 
   ① Language     ✓ Deutsch, models too              from your system
-  ② Harnesses    ✓ Claude Code 2.4.1 (default),     every supported one,
+  ② Ecosystems   ✓ Java, JavaScript,                toolchains found,
+                   Documentation, General           the last two by default
+  ③ Harnesses    ✓ Claude Code 2.4.1 (default),     every supported one,
                    OpenCode 1.9.0                   the first the default
                    ✓ version   ✓ logged in   (each)
-  ③ Models       ✓ 8 models on 2 harnesses          all listed
-  ④ Roles        ✓ default assignment, 31 roles     the default
-  ⑤ Credentials  ✓ macOS Keychain                   available here
+  ④ Models       ✓ 8 models on 2 harnesses          all listed
+  ⑤ Roles        ✓ default assignment, 31 roles     the default
+  ⑥ Credentials  ✓ macOS Keychain                   available here
                    ✓ write   ✓ read   ✓ delete
-  ⑥ Providers    ⠦ GitHub via gh 2.71, SonarCloud
+  ⑦ Providers    ⠦ GitHub via gh 2.71, SonarCloud
 ----
 
 * *A step that needs the operator* (a login, a token, no harness found, the model ids of a harness that cannot list its models, a check that fails): the run stops in that step's own state, shown as in the guided run under the step bar, with the line `The automatic run waits for you here.` above it; when the state passes, the run continues on its own. Here SonarCloud is selected because a stored token was found for it, and that token is refused:
@@ -440,15 +445,17 @@ The run shows the step bar moving and each step's check lines as they report:
 ----
   Everything is decided.
 
-  ① Language     Deutsch, models too           from your system      [ Change ]
-  ② Harnesses    Claude Code 2.4.1 (default),  every supported one,   [ Change ]
+  ① Language     Deutsch, models too           from your system       [ Change ]
+  ② Ecosystems   Java, JavaScript,             toolchains found,      [ Change ]
+                 Documentation, General        the last two by default
+  ③ Harnesses    Claude Code 2.4.1 (default),  every supported one,   [ Change ]
                  OpenCode 1.9.0  ✓             the first the default
-  ③ Models       8 models on 2 harnesses  ✓    all listed             [ Change ]
-  ④ Roles        default assignment, 31 roles  the default            [ Change ]
-  ⑤ Credentials  macOS Keychain  ✓             available here         [ Change ]
-  ⑥ Providers    GitHub (gh)  ✓                gh logged in           [ Change ]
+  ④ Models       8 models on 2 harnesses  ✓    all listed             [ Change ]
+  ⑤ Roles        default assignment, 31 roles  the default            [ Change ]
+  ⑥ Credentials  macOS Keychain  ✓             available here         [ Change ]
+  ⑦ Providers    GitHub (gh)  ✓                gh logged in           [ Change ]
                  SonarCloud  ✓                 you were asked
-  ⑦ Plans        Pull Request · Test first · key points   the default [ Change ]
+  ⑧ Plans        Pull Request · Test first · key points   the default [ Change ]
 
   No model was asked; you can ask the steward to refine the roles in the
   machine settings.
@@ -458,7 +465,7 @@ The run shows the step bar moving and each step's check lines as they report:
 
 * *Change* runs that step again as a later run (`onboard.next`), its current value as the proposal, as the machine's settings would; once the step is done, the result is shown again (`onboard.auto-result`) with the changed value. The state offers the `change` link per line and this client sends `change:<aspect>`, one id per row, because the catalogue names the change as a later run of that aspect but leaves the spelling after the colon unspecified; a bare `change` keeps its own button below the table, and a refused step shows its refusal. A line the state carries no link for stands without a *Change*.
 * A value the operator gave during the run has the reason `you were asked`.
-* ② enrols every supported harness found that can run workers, the first of them in the order of the harness id the default (`onboard.auto.reason.all_supported`); a harness whose check fails stops the run in `harness.blocked` (xref:onboarding.adoc#harness-probe[harness-probe]), where the operator may leave it out. ③ allows every model the probes listed; for a harness that cannot list its models the run stops in `catalogue.select` for that harness alone, where the operator types its model ids, and the result shows them with `you were asked`.
+* ② takes the proposal of link:../shared/kit.adoc#ecosystems[The Kit, The Ecosystems]. ③ enrols every supported harness found that can run workers, the first of them in the order of the harness id the default (`onboard.auto.reason.all_supported`); a harness whose check fails stops the run in `harness.blocked` (xref:onboarding.adoc#harness-probe[harness-probe]), where the operator may leave it out. ④ allows every model the probes listed; for a harness that cannot list its models the run stops in `catalogue.select` for that harness alone, where the operator types its model ids, and the result shows them with `you were asked`.
 
 Terminal: link:../terminal-client/05-transcripts-entry.adoc#t-auto[Terminal Client, transcript].
 
@@ -470,6 +477,7 @@ Terminal: link:../terminal-client/05-transcripts-entry.adoc#t-auto[Terminal Clie
   This machine is ready
 
     ✓ Language    Deutsch, models too
+    ✓ Ecosystems  Java, JavaScript, Documentation, General
     ✓ Harnesses   Claude Code 2.4.1 (default), OpenCode 1.9.0
     ✓ Models      3 models allowed on 2 harnesses
     ✓ Roles       31 roles assigned

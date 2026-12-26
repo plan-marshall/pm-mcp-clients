@@ -1,4 +1,4 @@
-= Terminal Client: Transcripts: Steps 4 to 7
+= Terminal Client: Transcripts: Steps 5 to 8
 :toc: left
 :toclevels: 3
 :toc-title: Table of Contents
@@ -6,7 +6,7 @@
 :source-highlighter: highlight.js
 :nofooter:
 
-link:README.adoc[Terminal Client] » Transcripts: Steps 4 to 7
+link:README.adoc[Terminal Client] » Transcripts: Steps 5 to 8
 
 _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6] to link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-9[UC-ONB-9]_
 
@@ -15,14 +15,14 @@ Status: `AGREED`.
 The conventions of the transcripts are those of xref:05-transcripts-entry.adoc#transcripts[Transcripts].
 
 [#t-roles]
-== Roles — step 4
+== Roles — step 5
 
 [#t-roles-review]
 === The Overview (`roles.load`, `roles.default`, `roles.review`, `roles.validate`, `roles.write`, `roles.done`)
 
 [source,text]
 ----
-[4/7] Roles · Give every role a harness and a model
+[5/8] Roles · Give every role a harness and a model
   The default assignment is applied to all 31 roles.
 
     1) Claude Code · opus-5.5      7 roles   planning and decisions
@@ -42,7 +42,7 @@ Assign the 2 open roles first: 4) or e) adjust roles   s) ask the steward to ref
 [source,text]
 ----
 › 4
-[4/7] Roles · 2 roles to look at
+[5/8] Roles · 2 roles to look at
   Review
     12) screener    zero_tool   —            —           —        ⚠ no model of tier fast
   Decisions
@@ -55,7 +55,7 @@ Select roles to assign: numbers or ranges, a) all shown   ?n advisory   b) back 
     12) screener    zero_tool   OpenCode     qwen-coder  —        ✎ changed
     27) tie-break   zero_tool   OpenCode     qwen-coder  —        ✎ changed
 
-Save 31 roles? [Enter]   e) adjust more   d) reset to default   b) back   ?   › ⏎
+Save 31 roles? [Enter]   e) adjust more   r) reset to default   b) back   ?   › ⏎
   ✓  31 roles valid
 ✓ 31 roles assigned
 ----
@@ -82,7 +82,7 @@ Save 31 roles? [Enter]   e) adjust more   d) reset to default   b) back   ?   �
 [source,text]
 ----
 › s
-[4/7] Roles · Ask the steward to refine the defaults?
+[5/8] Roles · Ask the steward to refine the defaults?
   runs        a steward task on the default harness, Claude Code · sonnet-5.5 (tier standard):
               it reads the roles, the catalogue, and the qualification
               records of your projects
@@ -92,7 +92,7 @@ Save 31 roles? [Enter]   e) adjust more   d) reset to default   b) back   ?   �
 y) yes   r) yes, and don't ask again   n) not now   ?   › y
   ⠦  steward is working on Claude Code · sonnet-5.5      1:04   about 60 k tokens
 
-[4/7] Roles · The steward proposes 2 departures
+[5/8] Roles · The steward proposes 2 departures
     1) qgate       read_only   OpenCode · qwen-coder   ← Claude Code · sonnet-5.5
        Reason: the qualification records of 2 projects show qwen-coder at
        the level of sonnet-5.5 for this role, as a smaller model.
@@ -102,20 +102,20 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › y
 Accept both? [Enter]   toggle: 1-2 to reject   b) back   ?   › 2
     2) refine      … rejected
 Accept 1, reject 1? [Enter]   toggle: 1-2   b) back   ?   › ⏎
-[4/7] Roles · Give every role a harness and a model
+[5/8] Roles · Give every role a harness and a model
     …
     1 role ✎ steward
-Use these roles? [Enter]   e) adjust roles   d) reset to default   ?   ›
+Use these roles? [Enter]   e) adjust roles   r) reset to default   ?   ›
 ----
 
-* The steward runs on the default harness of step 2 with the model its profile maps to the tier `standard`, outside the model catalogue and exempt from qualification; it is not among the 31 roles this step assigns (link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#steward-role[Steward Role]); `config harnesses --default` changes where it runs. The consent is `model_advice` (link:../shared/consents.adoc#kinds[Consents, The Kinds]).
+* The steward runs on the default harness of step 3 with the model its profile maps to the tier `standard`, outside the model catalogue and exempt from qualification; it is not among the 31 roles this step assigns (link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#steward-role[Steward Role]); `config harnesses --default` changes where it runs. The consent is `model_advice` (link:../shared/consents.adoc#kinds[Consents, The Kinds]).
 * A failed or left model task returns to `roles.review` as it was, with one line: `– The steward gave no proposal: <reason>.`
 * `roles.validate` that finds an invalid role returns to the list with the role marked `⚠ <reason>` and the prompt naming it.
 
 [#t-roles-speech]
 === The Speech Role (`roles.review`, `roles.reconfigure`, `roles.speech`, `roles.speech-consent`, `roles.speech-check`, `roles.speech-write`)
 
-The transcript is the walk of a later run (`pm-operator config roles`), whose lines `SpeechRoleWalkTest` holds literally and in their order in English and German (the progress lines of the two working states and the toggle prompt's full width apart); in the first run the same lines stand under `[4/7] Roles ·` and the overview is `roles.review` with its own prompt.
+The transcript is the walk of a later run (`pm-operator config roles`), whose lines `SpeechRoleWalkTest` holds literally and in their order in English and German (the progress lines of the two working states and the toggle prompt's full width apart); in the first run the same lines stand under `[5/8] Roles ·` and the overview is `roles.review` with its own prompt.
 
 [source,text]
 ----
@@ -160,19 +160,19 @@ Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?  ›
 * `v) Dictation` (the link `speech`, `operator.key.speech`, German `d`) stands in every prompt of the overview, also while roles are still open, and in the roles step of a later run (`roles.reconfigure`). The overview says the role in one line, the methods in use or `Off` (`onboard.roles.speech.title`, `onboard.roles.speech.allowed`). The speech role is the web app's microphone; the terminal chooses its methods and asks their consents like the web app's roles step (link:../web-app/onboarding-steps-4-7.adoc#speech[Web App, Onboarding, The Speech Role]) and records no audio, which the first line of the choice says (`onboard.roles.speech.terminal_note`).
 * The choice uses the dialogue's own forms and no second one: Enter takes `allow`, then the methods are toggled by their numbers in the toggle prompt of every list value (the methods the machine allows already are marked `[x]` and Enter keeps them), then each chosen method is asked what it needs. A local model asks its model file by its path (`onboard.roles.speech.model_file`) before the consents; an empty answer keeps the recorded file, and is asked again (`web.form.required`) where none is recorded. A speech provider asks its id, base URL, model and credential key, one line each (`onboard.roles.speech.provider_id`, `.base_url`, `.model_id`, `.credential_key`), after the line that the token itself is stored with the credentials (`onboard.roles.speech.credential_hint`); an empty answer keeps the recorded value, and a value the engine does not record is asked again under the line that says what it must be (`onboard.roles.speech.provider_invalid`).
 * Each kind not remembered yet is answered in turn, in a frame of its own that counts it (`1/2`); a kind remembered already is not asked again, so a walk whose kinds are all remembered asks none and goes on to the check and the record. An answer names the kind it answers, so it is never taken for another frame. `transcribe_browser` and `transcribe_provider` are only remembered, so their prompt offers no `y` and answers it with `y is not offered here: r, n, q`; their frame says from the kind alone what is sent and where (`common.consent.field.sends`, `common.transcribe.where`), for a provider with its address (`Sends: To openai (https://api.openai.com).`), and what never happens (`common.transcribe.never`). `scan_speech_model` offers all three answers and shows the lines of every scan consent. A method whose consent is not given is not allowed, and the next consent follows without the line `Nothing was done.` of a consent that stays.
-* After the last consent the working states draw their progress line, and the return to the overview prints the check of each method in use that has one, then the methods now allowed: `✓  {model} found` (`onboard.roles.speech.model_found`), with `· English only` (`onboard.roles.speech.english_only`) where the model knows no other language; `✗  not available yet: …` (`onboard.roles.speech.local_unavailable`) for a model the engine does not run yet; `✗  provider: token missing` for a provider without its token, which is asked in step 6 in the first run and in the credentials of a later run. With no method allowed the line is `Dictation: Off`, without the check mark. Leaving the choice with `b` prints no such line.
+* After the last consent the working states draw their progress line, and the return to the overview prints the check of each method in use that has one, then the methods now allowed: `✓  {model} found` (`onboard.roles.speech.model_found`), with `· English only` (`onboard.roles.speech.english_only`) where the model knows no other language; `✗  not available yet: …` (`onboard.roles.speech.local_unavailable`) for a model the engine does not run yet; `✗  provider: token missing` for a provider without its token, which is asked in step 7 in the first run and in the credentials of a later run. With no method allowed the line is `Dictation: Off`, without the check mark. Leaving the choice with `b` prints no such line.
 * A check that did not pass returns to the choice, not to the overview: under the local model stands `✗  No local speech model found. Install one and look again.`, `✗  the model did not understand the sample` or `✗  the check was cancelled` (`onboard.roles.speech.model_missing`, `.sample_failed`, `.check_cancelled`), nothing is recorded, and the model file prompt offers the file just named.
-* The texts are those of link:../web-app/onboarding-texts.adoc#texts-speech[Onboarding, Texts, The Speech Role] and link:../shared/consents.adoc#texts[Consents, Texts]; the consents are link:../shared/consents.adoc#speech[The Speech Consents]. `pm-operator config consents` lists the three kinds once remembered and withdraws each by its kind; the withdrawal names the roles step (`[4/7] Roles`) as the place it is asked again.
+* The texts are those of link:../web-app/onboarding-texts.adoc#texts-speech[Onboarding, Texts, The Speech Role] and link:../shared/consents.adoc#texts[Consents, Texts]; the consents are link:../shared/consents.adoc#speech[The Speech Consents]. `pm-operator config consents` lists the three kinds once remembered and withdraws each by its kind; the withdrawal names the roles step (`[5/8] Roles`) as the place it is asked again.
 
 [#t-credentials]
-== Credentials — step 5
+== Credentials — step 6
 
 [#t-store-choose]
 === Choose (`store.detect`, `store.choose`, `store.consent`, `store.check`, `store.record`, `store.done`)
 
 [source,text]
 ----
-[5/7] Credentials · Where should this machine keep its tokens?
+[6/8] Credentials · Where should this machine keep its tokens?
   1) macOS Keychain                                    ★ recommended ←
      Only plan-marshall's runtime reads them without asking you; any other
      program that tries makes macOS ask first.
@@ -184,7 +184,7 @@ Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?  ›
   leaves a copy behind.
 
 Use the macOS Keychain? [Enter]   other: 2   b) back   ?   › ⏎
-[5/7] Credentials · Check the macOS Keychain with a test entry?
+[6/8] Credentials · Check the macOS Keychain with a test entry?
   runs        one test entry written to the Keychain, read back, and deleted
   never       reads or changes any other entry
   tokens      none
@@ -204,7 +204,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › y
 
 [source,text]
 ----
-[5/7] Credentials · Where should this machine keep its tokens?
+[6/8] Credentials · Where should this machine keep its tokens?
   1) Linux Secret Service                              not available now
      Every program you run can read it while it is unlocked.
      ✗ no session bus: this is an SSH session
@@ -220,7 +220,7 @@ Use the files? [Enter]   l) check again   b) back   ?   ›
 
 [source,text]
 ----
-[5/7] Credentials · Where should this machine keep its tokens?
+[6/8] Credentials · Where should this machine keep its tokens?
   1) Linux Secret Service                              ★ recommended ←
   …
 Use the Secret Service? [Enter]   other: 2   b) back   ?   › ⏎
@@ -229,7 +229,7 @@ Use the Secret Service? [Enter]   other: 2   b) back   ?   › ⏎
        → unlock it (for example by logging in at the desktop), then check again
     ·  delete it   not run
 
-[5/7] Credentials · The Secret Service is not available now
+[6/8] Credentials · The Secret Service is not available now
   ✗ the collection is locked
   → unlock it (for example by logging in at the desktop), then check again
 
@@ -268,14 +268,14 @@ Move 7 tokens? [Enter]   b) back   ?   › ⏎
 * The new store is checked first (`store.check`); `store.confirm-move` asks for the move with the count, and `store.move` writes each token to the new store and reads it back. The enrolment integrity key moves last of all, once the enrolments verify under it in the new store (`onboard.store.move.key_moved`); only then is the new store recorded (`store.record`), and only after that are the tokens deleted from the old store. A copy that fails or a token that does not read back from the new store stops the move: that token is marked ✗ with its cause, every entry this move wrote to the new store is deleted, a partly written one included, and every token stays in the old one, which stays the recorded store (`onboard.store.move.failed`); the state is then `store.unavailable` with its cause, `l) check again` and `o) choose another store` (<<t-store-unavailable>>).
 
 [#t-providers]
-== Providers — step 6
+== Providers — step 7
 
 [#t-providers-select]
 === Consent, Scan, Select (`providers.consent`, `providers.scan`, `providers.select`)
 
 [source,text]
 ----
-[6/7] Providers · Look for CLI tools and stored tokens?
+[7/8] Providers · Look for CLI tools and stored tokens?
   looks for   git, gh, glab in your PATH; the tokens stored in the macOS Keychain
   runs        <tool> --version, gh auth status, glab auth status
   never       reads a token's value, uses the network
@@ -284,7 +284,7 @@ Move 7 tokens? [Enter]   b) back   ?   › ⏎
 y) yes   r) yes, and don't ask again   n) not now   ?   › r
   ✓  git 2.47   ✓  gh 2.71   –  glab not found   ✓  1 token stored
 
-[6/7] Providers · Choose what this machine works with
+[7/8] Providers · Choose what this machine works with
   GitHub        1) [x] available    variant 2) native  3) gh 2.71 ←   token ✓ stored
   GitLab        4) [ ] available
   SonarCloud    5) [x] available    native only                       token ✗ missing
@@ -301,14 +301,14 @@ Continue with 2 providers? [Enter]   toggle: 1-8   b) back   ?   › ⏎
 
 [source,text]
 ----
-[6/7] Providers · SonarCloud needs a token
+[7/8] Providers · SonarCloud needs a token
   Stored in the macOS Keychain; it is never shown again and never reaches a
   model or a log.
 
 Token (not shown while you type): ›
 Store and check it? [Enter]   b) back   ?   › ⏎
 ✓ Token stored in the macOS Keychain
-[6/7] Providers · Check the providers with their tokens?
+[7/8] Providers · Check the providers with their tokens?
   runs        a call of github.com and of sonarcloud.io with each token;
               gh auth status
   never       changes anything at the provider; sends the token anywhere else
@@ -327,7 +327,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › r
 
 [source,text]
 ----
-[6/7] Providers · Checking the providers
+[7/8] Providers · Checking the providers
   GitHub                                                     ✓ ready
     ✓  github.com reachable
     ✓  token authenticates as oliver-wolff (fine-grained, expires in 41 days)
@@ -338,7 +338,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › r
     ✗  token refused: 401 "Invalid token"
        → enter the token again
 
-Enter the token again? [Enter]   l) check again   k) continue without SonarCloud   ?   › k
+Enter the token again? [Enter]   l) check again   w) continue without SonarCloud   ?   › w
   SonarCloud will be recorded as not available. Projects can still set it up
   on their own.
 Continue without SonarCloud? [Enter]   b) back   › ⏎
@@ -346,14 +346,14 @@ Continue without SonarCloud? [Enter]   b) back   › ⏎
 ----
 
 * With every provider `✓`, the state passes on its own to `providers.record`; the client prints the result line.
-* `providers.failed` is the operator's choice: `Enter` (_fix credential_) returns to `providers.credentials`, `l` runs `providers.verify` again, `k` records the provider as not available after its confirmation.
+* `providers.failed` is the operator's choice: `Enter` (_fix credential_) returns to `providers.credentials`, `l` runs `providers.verify` again, `w` records the provider as not available after its confirmation.
 
 [#t-defaults]
-== Plans — step 7 (`defaults.load`, `defaults.review`, `defaults.validate`, `defaults.record`, `defaults.done`)
+== Plans — step 8 (`defaults.load`, `defaults.review`, `defaults.validate`, `defaults.record`, `defaults.done`)
 
 [source,text]
 ----
-[7/7] Plans · How should plans run on this machine?
+[8/8] Plans · How should plans run on this machine?
   A project's setup and a single plan can choose otherwise.
 
   Landing   1) Branch and Pull Request ←   review and merge on the provider
@@ -377,7 +377,7 @@ Save these choices? [Enter]   change: 1-8   b) back   ?   › ⏎
 
 * The three lines of the landing are the variants `landing.pull-request`, `landing.main`, and `landing.files` (link:../../../../pm-mcp-core/doc/specification/workflow-dsl/09-plan-instance.adoc#plan-axes[Plan Behaviour Axes]); `?1` to `?3` name the variant with what it lands: the branch, the pull request, its reviews and the merge; a commit pushed on the base branch; no commit, the changes left in the working tree and the plan handed back.
 * A variant that cannot run on this machine is listed without a number and with its reason (`Branch and Pull Request   needs a provider: none is available`).
-* *A later run* (`config plan-defaults`, or `7` of `config`) adds a fourth line the first run never shows: the posture of a plan (`plan_defaults.posture`), unset by default, so that a plan asks its posture at its start (`init.options`) while no level sets it (link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc#state-defaults.review[State Catalogue, `defaults.review`]):
+* *A later run* (`config plan-defaults`, or `8` of `config`) adds a fourth line the first run never shows: the posture of a plan (`plan_defaults.posture`), unset by default, so that a plan asks its posture at its start (`init.options`) while no level sets it (link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc#state-defaults.review[State Catalogue, `defaults.review`]):
 +
 [source,text]
 ----
@@ -394,6 +394,7 @@ Save these choices? [Enter]   change: 1-8   b) back   ?   › ⏎
 ----
 ✓ This machine is ready
     ✓ Language     Deutsch, models English
+    ✓ Ecosystems   Java, JavaScript, Documentation, General
     ✓ Harnesses    Claude Code 2.4.1 (default), OpenCode 1.9.0
     ✓ Models       5 models allowed
     ✓ Roles        31 roles assigned

@@ -8,11 +8,11 @@
 
 link:../README.adoc[Design] » link:README.adoc[Web App] » Machine Settings
 
-_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10] (the machine settings: one aspect again, a remembered consent withdrawn, the documents mode, the cleanup's durations, a token rotated or replaced, the paired devices), link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-1[UC-ONB-1] (a later run of one aspect), link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4] (the harnesses again), link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-8[UC-ONB-8] (providers verified again), link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.adoc#UC-ENT-2[UC-ENT-2] (the paired devices), link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-3[UC-SYS-3] (the cleanup's durations)_
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10] (the machine settings: one aspect again, a remembered consent withdrawn, the documents mode, the cleanup's durations, a token rotated or replaced, the paired devices), link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-1[UC-ONB-1] (a later run of one aspect), link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4] (the harnesses again), link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-8[UC-ONB-8] (providers verified again), link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.adoc#UC-ENT-2[UC-ENT-2] (the paired devices), link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-3[UC-SYS-3] (the cleanup's durations), link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-11[UC-ONB-11] (the ecosystems), link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-4[UC-PRJ-4] (the machine's kit)_
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc#state-catalogue-settings[State Catalogue, The Machine's Settings], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../../../pm-mcp-core/doc/specification/credentials-and-enrolment/01-provider-credentials.adoc#provider-verification[CLI, Coordination & Security, Provider Verification], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/01-cli-and-installer.adoc#concurrent-changes[Concurrent Changes of a Setting]_
 
-Status: `AGREED`. The settings of the machine, behind ⚙ in the header of every page and _Machine settings_ at the end of the onboarding: the page is the state `settings.choose`, reached from `onboard.completed` (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]). They show what the onboarding recorded and change it by running one aspect again, or through the settings' own states (a consent withdrawn, the documents mode, the cleanup's durations, a token rotated or replaced); every change is audited. `AGREED` because the speech role's part, the line under ④ and the withdrawal of a speech consent, is built in the clients and the mock runtime and is not proven against a daemon. The engine carries the role, its states, its methods and its transcription, and the daemon does not: it does not serve `POST /api/v1/transcriptions`. The principles are those of the link:README.adoc#principles[Web App]. Names, times and figures in the sketches are examples.
+Status: `AGREED`. The settings of the machine, behind _Settings_ in the rail and _Machine settings_ at the end of the onboarding: the page is the state `settings.choose`, reached from `onboard.completed` (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]). They show what the onboarding recorded and change it by running one aspect again, or through the settings' own states (a consent withdrawn, the documents mode, the diagram format, the cleanup's durations, a token rotated or replaced, an item of the kit); every change is audited. `AGREED` because the speech role's part, the line under ⑤ and the withdrawal of a speech consent, is built in the clients and the mock runtime and is not proven against a daemon. The engine carries the role, its states, its methods and its transcription, and the daemon does not: it does not serve `POST /api/v1/transcriptions`. The principles are those of the link:README.adoc#principles[Web App]. Names, times and figures in the sketches are examples.
 
 [#layout]
 == Layout
@@ -20,19 +20,20 @@ Status: `AGREED`. The settings of the machine, behind ⚙ in the header of every
 [source,text]
 ----
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ plan-marshall                                   Machine: mbp-oliver   ⚙  ?   │
+│ plan-marshall                                   Machine: mbp-oliver      ?   │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │  Machine settings                                                            │
 │                                                                              │
 │  How this machine is set up                                                  │
 │    ① Language     Deutsch, models English                        [ Change ]  │
-│    ② Harnesses    Claude Code 2.4.1 (default), OpenCode 1.9.0    [ Change ]  │
-│    ③ Models       4 models on 2 harnesses                        [ Change ]  │
-│    ④ Roles        31 roles · 1 ✎ steward    [ Ask the steward… ] [ Change ]  │
+│    ② Ecosystems   Java, JavaScript, Documentation, General       [ Change ]  │
+│    ③ Harnesses    Claude Code 2.4.1 (default), OpenCode 1.9.0    [ Change ]  │
+│    ④ Models       4 models on 2 harnesses                        [ Change ]  │
+│    ⑤ Roles        31 roles · 1 ✎ steward    [ Ask the steward… ] [ Change ]  │
 │                   Dictation: browser, local model                            │
-│    ⑤ Credentials  macOS Keychain                                 [ Change ]  │
-│    ⑥ Providers    GitHub (gh); SonarCloud not available          [ Change ]  │
-│    ⑦ Plans        Pull Request · Test first · key points         [ Change ]  │
+│    ⑥ Credentials  macOS Keychain                                 [ Change ]  │
+│    ⑦ Providers    GitHub (gh); SonarCloud not available          [ Change ]  │
+│    ⑧ Plans        Pull Request · Test first · key points         [ Change ]  │
 │                                                                              │
 │  Providers                                                   [ Check all ]   │
 │    GitHub (gh)    ✓ ready        checked today 09:12            [ Check ]    │
@@ -44,6 +45,10 @@ Status: `AGREED`. The settings of the machine, behind ⚙ in the header of every
 │    sonar    SonarCloud · user token · no expiry known    [ Rotate ][Replace] │
 │                                                                              │
 │  Documents   Ask each time                                      [ Change ]   │
+│                                                                              │
+│  Diagrams    Text                                               [ Change ]   │
+│                                                                              │
+│  Kit         12 skills · 2 servers                              [ Manage ]   │
 │                                                                              │
 │  Cleanup     30 days, reminder 3 days · 1 project its own       [ Change ]   │
 │                                                                              │
@@ -60,23 +65,24 @@ Status: `AGREED`. The settings of the machine, behind ⚙ in the header of every
 └──────────────────────────────────────────────────────────────────────────────┘
 ----
 
-The page is one view with a tab per part (`/settings?tab=…`, UX-S-12): *Setup* carries ① Language, ② Harnesses, ③ Models, ④ Roles, ⑦ Plans and the documents mode; *Access* the paired devices and the network listener; *Credentials* ⑤ the credential store, ⑥ Providers and the tokens; *Consents* the remembered consents; *Retention* the cleanup's durations; *This browser* the theme and the language that belong to the browser alone (applied at once, kept in this browser, never sent to the machine). The first tab is `/settings?tab=setup`, the addresses `/settings/machine` and `/settings/browser` are replaced by `?tab=setup` and `?tab=browser`, and the page maps the aspects onto these tabs rather than onto a column chain.
+The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries ① Language, ② Ecosystems, ③ Harnesses, ④ Models, ⑤ Roles, ⑧ Plans, the documents mode and the diagram format (`settings.diagrams-format`: `text`, the default, or `mermaid`); *Access* the paired devices and the network listener; *Credentials* ⑥ the credential store, ⑦ Providers and the tokens; *Consents* the remembered consents; *Retention* the cleanup's durations; *Kit* the machine's skills and MCP servers (link:../shared/kit.adoc#machine-kit[The Kit, The Machine's Kit]); *This browser* the theme and the language that belong to the browser alone (applied at once, kept in this browser, never sent to the machine). The first tab is `/settings?tab=setup`, the addresses `/settings/machine` and `/settings/browser` are replaced by `?tab=setup` and `?tab=browser`, and the page maps the aspects onto these tabs rather than onto a column chain.
 
 [#aspects]
 == A Later Run of One Aspect
 
 * *Change* runs the aspect's sub-workflow again as a later run (the link `reconfigure:<aspect>` of `settings.choose`, `onboard_run: reconfigure`): it opens in the frame of the onboarding (link:onboarding.adoc#frame[Onboarding, Frame]), the step bar showing only that aspect, the current values as the proposal. The screens are those of the first run, with the consents that are not remembered asked again; at its end, or when the operator leaves it (`stepped_out`, _Back to the settings_), the server returns to `settings.choose` and the app with it.
+* A later run of ② Ecosystems is designed in link:../shared/kit.adoc#ecosystems[The Kit, The Ecosystems].
 * A later run of the harnesses offers the new ones and removes the missing ones (<<harnesses>>).
 * A later change of the credential store moves the tokens (link:onboarding-steps-4-7.adoc#store-move[Onboarding, A Later Change Moves the Tokens]).
 * *Ask the steward…* is the later run of the roles opened directly at the steward's consent (`roles.consent`); after the automatic run, it is where the operator asks a model for the first time.
 * A changed interface language is the language of every text from then on, as in the first run.
-* *⑦ Plans* in a later run also shows the optional posture of a plan (`plan_defaults.posture`: minimal, standard, full), which the first run never asks: unset by default, so that a plan asks it in its start while no level sets it (link:onboarding-steps-4-7.adoc#plan-defaults[Onboarding, ⑦ Plans]).
+* *⑧ Plans* in a later run also shows the optional posture of a plan (`plan_defaults.posture`: minimal, standard, full), which the first run never asks: unset by default, so that a plan asks it in its start while no level sets it (link:onboarding-steps-4-7.adoc#plan-defaults[Onboarding, ⑧ Plans]).
 * An aspect a project sets for itself is changed in that project's setup, never here; the line says only what the machine provides.
 
 [#speech]
 === The Speech Role
 
-* *Its line* under ④ names the methods of the speech role the machine allows, or `Off` (`onboard.roles.speech.allowed`); _Change_ of ④ opens the roles step, where its methods are allowed again through their consents (link:onboarding-steps-4-7.adoc#speech[Onboarding, The Speech Role]).
+* *Its line* under ⑤ names the methods of the speech role the machine allows, or `Off` (`onboard.roles.speech.allowed`); _Change_ of ⑤ opens the roles step, where its methods are allowed again through their consents (link:onboarding-steps-4-7.adoc#speech[Onboarding, The Speech Role]).
 * *Withdrawing a speech consent* in _Remembered consents_ takes its method out of use at once where the consent lets the method send what is dictated (`transcribe_browser`, `transcribe_provider`); no browser offers it until it is allowed again. The line follows at once, also when the role cannot be read again. Withdrawing `scan_speech_model` only asks again before a local model is next looked for: a model checked already stays in use (link:../shared/consents.adoc#speech[Consents, The Speech Consents]).
 * *This browser's choice* among the allowed methods is not a machine setting: it is kept in the browser's own settings (_Dictation in this browser_, `web.voice.browser_choice`, with the language dictated in, `web.voice.language`), beside its theme and language, and offers the browser's recognition only where the machine allows it and the browser has it (link:chat.adoc#methods[Chat and Voice, The Speech Role]).
 
@@ -85,7 +91,7 @@ Terminal: `pm-operator config <aspect>` (link:../terminal-client/08-transcripts-
 [#harnesses]
 == The Harnesses Again
 
-*Change* on ② runs the harnesses' sub-workflow as a later run (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4], variations): the scan runs again under its consent, and the icons' consent follows as in the first run (link:onboarding.adoc#harness[Onboarding, ② Harnesses]). The choice then starts from what is enrolled:
+*Change* on ③ runs the harnesses' sub-workflow as a later run (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4], variations): the scan runs again under its consent, and the icons' consent follows as in the first run (link:onboarding.adoc#harness[Onboarding, ③ Harnesses]). The choice then starts from what is enrolled:
 
 [source,text]
 ----
@@ -111,13 +117,13 @@ Terminal: `pm-operator config <aspect>` (link:../terminal-client/08-transcripts-
 
 * *The proposal is the current state*: every enrolled harness that is found is ticked, the default as recorded. A harness found that is not enrolled is offered, marked `new since the last run` and not ticked; ticking it adds it.
 * *Missing*: an enrolled harness no longer found is shown with the path it was enrolled at, `missing: not found any more`, and unticked: it is offered for removal. Ticking it keeps it only once it is found again (*Look again*, or its path under _Advanced_).
-* *Used by roles*: a harness that roles use cannot be removed, neither by unticking it nor as missing. Its row stays ticked and locked, with `used by 6 roles; reassign them first:` and the link _Reassign them_ that opens the later run of the roles (link:onboarding-steps-4-7.adoc#roles[Onboarding, ④ Roles]) filtered to them; the harness keeps its roles until then. Its default mark can still move.
+* *Used by roles*: a harness that roles use cannot be removed, neither by unticking it nor as missing. Its row stays ticked and locked, with `used by 6 roles; reassign them first:` and the link _Reassign them_ that opens the later run of the roles (link:onboarding-steps-4-7.adoc#roles[Onboarding, ⑤ Roles]) filtered to them; the harness keeps its roles until then. Its default mark can still move.
 * *Default*: any ticked harness can be made the default; the change is shown in the confirmation. The default itself cannot be removed, neither by unticking it nor as missing, before another ticked harness is made the default: its row stays ticked and locked with `the default; choose another default first` (`web.settings.harnesses.default_locked`).
 * *Tokens*: what each harness and version reports of its usage, as in the first run (link:onboarding.adoc#harness-tokens[Onboarding, What a Harness Reports]); a new version is shown with what its profile and verification say for that version, so a change of what a harness reports is seen here.
 * *Back to the settings* (`web.settings.back`) leaves the later run without a change.
 * *A changed program* (a new version or digest at the same path) is checked and enrolled again with the others; the line says what it was.
 * The check (link:onboarding.adoc#harness-probe[Onboarding, Check]) runs for every ticked harness, the consent `probe_harness_login` asked unless remembered. The confirmation (link:onboarding.adoc#harness-confirm[Onboarding, Confirm]) lists what changes: each harness to enrol with its path, version and digest, the new ones marked `new since the last run`, each one to remove as `Remove OpenCode: its enrolment is deleted`, and the default in the button; with nothing changed its button reads *Keep as it is*.
-* A harness added or removed changes what ③ Models can allow: the allowed models of a removed harness are removed with it, and a new one has none until ③ is run again, which the result says (`Codex has no model allowed yet: run ③ Models.`).
+* A harness added or removed changes what ④ Models can allow: the allowed models of a removed harness are removed with it, and a new one has none until ④ is run again, which the result says (`Codex has no model allowed yet: run ④ Models.`).
 
 The texts are those of the onboarding (link:onboarding-texts.adoc#texts-shared[Onboarding, Texts]).
 
@@ -212,7 +218,7 @@ Terminal: `pm-operator config cleanup` (link:../terminal-client/26-cleanup.adoc#
 A value changed in another client (the terminal, another device) after this page showed it is not overwritten: the change made here is refused with `conflict`, nothing of it applied, and the line shows the current value beside the operator's choice with _Keep the current value_ and _Apply yours again_ (`common.conflict.*`). This holds for every aspect, the documents mode, and the cleanup's durations (link:../shared/work-actions.adoc#conflict[Changed in Two Clients at Once]; link:../../specification/cli-and-security/01-cli-and-installer.adoc#concurrent-changes[Concurrent Changes of a Setting]). For the cleanup's durations the two records are shown in the catalogue's words, one category each (`system.cleanup.durations.kind` and `system.cleanup.durations.value`), never as JSON; _Apply yours again_ sends the categories the operator changed over the record the other client left, so a category the operator did not touch keeps the other client's value.
 
 * *The 409's `current_value`* is a string carrying the setting's wire value: for `cleanup_durations` the JSON record of days (`{"plans_after_days":30,…}`), for the documents mode the bare word (`copy`, `move`, `ask`), for a consent `withdrawn` and for a credential its kind. Both lines are built from the one record the page read last: the current line renders `current_value` in the catalogue's words, and the _Your value_ line renders what the resend will send — the record the other client left with the operator's changed categories over it — never the record the page held before the other client changed it. A `current_value` the page cannot read as a record (an older client's bare number of days) is replaced by the record the page last read, so the categories the operator did not touch are never reset to the defaults; with no such record the page refuses the resend with `web.settings.conflict.no_record` and sends nothing.
-* *The changed categories* are measured against the record the page read into its fields, not against the store: a `machine.settings_changed` event that refreshes the store without a figure the page shows does not turn that figure into the operator's change.
+* *The changed categories* are measured against the record the page read into its fields, not against the store: a `settings.changed` event (`level: machine`) that refreshes the store without a figure the page shows does not turn that figure into the operator's change.
 * *The record the page writes* is the stored record with the edited figures over it (`{...stored, plans_after_days, remind_after_days}`), so a category the record gains survives a save. `CLEANUP_CATEGORY_ORDER` is a presentation order, not a mirror of `CleanupDurations` in `pm-api`: a category the record adds is shown after the known ones, and the list never decides which keys are sent.
 * *The minimum*: the page's pre-check names it before anything is sent (at least `7` days or never; the reminder at least `1` day). A runtime refusal of the record (`invalid_value` on a `400`, read as its wire code by the client) shows the same retention sentence, and any other failure shows the generic one. Nothing outside the contract is written.
 
