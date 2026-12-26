@@ -46,8 +46,8 @@ public final class StandardScenarios {
 
     /**
      * A plan run of the size that work with the product really has: an epic whose plans run side by side, one of
-     * them with 45 tasks, ten runs of {@code finalize} and about 32 hours from its start to its merge, seen at twelve
-     * points of that time (UC-PLN-1, UC-PLN-4, UC-PLN-6, UC-CTL-2).
+     * them with 45 tasks, ten runs of {@code finalize} and about 32 hours from its start to its merge, seen at the
+     * points of that time a design needs (UC-PLN-1, UC-PLN-4, UC-PLN-6, UC-CTL-2).
      */
     public static final String TYPICAL_RUN = "typical-run";
 

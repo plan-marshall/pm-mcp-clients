@@ -20,17 +20,21 @@ import json
 import pathlib
 
 import story
-from simulation import GROUP_OF, Cut, instant
+from simulation import GROUP_OF, UNRECORDED, Cut, _covered, instant, phase_name
 
 SCENARIO = pathlib.Path(__file__).resolve().parents[2] / "src/main/resources/scenarios/typical-run.json"
 PROJECT, EPIC, PLAN = "ferry-booking", "offline-bookings", "offline-queue"
+# A small plan of the project that belongs to no epic.
+SMALL = "ticket-text"
 EPIC_TITLE = "Bookings without a connection"
 TITLES = {PLAN: "Bookings survive a lost connection", "conflict-rules": "Two devices, one seat",
           "sync-status-view": "See what is not sent yet", "seat-cache": "Keep the seat map on the device",
-          "offline-docs": "Handbook of the offline mode"}
-PULLS = {PLAN: 412, "conflict-rules": 409, "sync-status-view": 415, "seat-cache": 398}
+          "offline-docs": "Handbook of the offline mode", SMALL: "Name the harbour on the ticket"}
+PULLS = {PLAN: 412, "conflict-rules": 409, "sync-status-view": 415, "seat-cache": 398, SMALL: 421}
 EPIC_START = -11 * 3600
 QUESTIONS = {
+    "Q-036": ("Is the outline of “Bookings survive a lost connection” right?", "Outline",
+              [("Accept it", "The plan goes on"), ("Rework it", "The outline is written again with your note")], "1"),
     "Q-041": ("Which booking wins when two devices took the last seat?", "Seat conflict",
               [("The first one the harbour received", "Fair by the harbour's clock; a traveller may lose a seat already shown"),
                ("The first one a traveller made", "Follows the traveller; needs the clocks of the devices to agree"),
@@ -51,14 +55,18 @@ STATES = {
     "decision.while-build-runs": "A question waits for hours while a build of the same plan runs",
     "finalize.concurrent-wait": "CI, the analysis and two reviewers are open at once",
     "plan.paused": "Paused by the operator while the checks ran",
+    "plan.paused-with-question": "Paused by the operator, and a question of the plan is open",
     "loop-back.third": "In execute again, sent back for the third time",
     "machine.slept": "The machine slept over night and woke four minutes ago",
     "plan.held": "Held: a file of the plan's store was changed outside the runtime",
     "merge.mutex": "Waits for the merge mutex that another plan holds",
     "ended.merged": "Ended after nine loop-backs, merged",
     "ended.handed-back": "Ended: the budget of the repairs is spent and the operator took the change over",
-    "time.unmeasured": "The merged plan again, on a machine that cannot tell when it slept",
+    "time.unmeasured": "The merged plan and a small one as the runtime records them today, without what they waited for outside",
+    "time.unmeasured-running": "The eighth round waits for its checks, recorded as today; the epic's first plan was deleted",
 }
+# What the cleanup deleted before a state, and when.
+DELETED = {"time.unmeasured-running": {"seat-cache": 26 * 3600}}
 
 
 def cut(run, at, **facts):
@@ -86,6 +94,8 @@ def pull_request(plan):
 
 
 def change(plan):
+    if plan.run.plan_id == SMALL:
+        return {"files": 2, "insertions": 9, "deletions": 4, "unplanned": 0}
     done, _ = plan.task_counts()
     return {"files": 4 + 2 * done, "insertions": 180 + 71 * done, "deletions": 12 + 9 * done, "unplanned": done // 15}
 
@@ -120,12 +130,12 @@ def process(plan):
     current = plan.current
     result = {"plan_id": plan.run.plan_id, "title": TITLES[plan.run.plan_id],
               "project": {"project_id": PROJECT, "display_name": PROJECT, "link": f"/api/v1/projects/{PROJECT}"},
-              "epic": {"epic_id": EPIC, "title": EPIC_TITLE, "link": f"/api/v1/epics/{EPIC}/process"},
+              **({"epic": {"epic_id": EPIC, "title": EPIC_TITLE, "link": f"/api/v1/epics/{EPIC}/process"}} if in_epic(plan) else {}),
               "current_phase": plan.phase, "phase_state": activity(plan), "needs_operator": bool(operator_waits(plan)),
               "instance_version": 1, "tokens_so_far": plan.tokens(), "change": change(plan), **pull_request(plan),
               "duration_seconds": plan.at - plan.run.start, "current_position_path": plan.path}
     if plan.ended:
-        result["ended"] = {"outcome": plan.ended, "reason": END[plan.ended], "ended_at": instant(plan.at)}
+        result["ended"] = {"outcome": plan.ended, "reason": end_of(plan), "ended_at": instant(plan.at)}
     else:
         result["activity"] = current["name"]
     nodes = plan.nodes(brief=not big)
@@ -134,8 +144,12 @@ def process(plan):
     return result
 
 
-END = {"merged": "the pull request #412 was merged into main",
+END = {"merged": "the pull request #{} was merged into main",
        "handed_back": "the checks failed on the merged state for the third time and the repairs are used up; you took the change over"}
+
+
+def end_of(plan):
+    return END[plan.ended].format(PULLS[plan.run.plan_id])
 
 
 def link_running_tasks(nodes, plan_id):
@@ -146,8 +160,12 @@ def link_running_tasks(nodes, plan_id):
         link_running_tasks(node.get("sub_nodes", []), plan_id)
 
 
+def in_epic(plan):
+    return {} if plan.run.plan_id == SMALL else {"epic_id": EPIC}
+
+
 def plan_resource(plan):
-    result = {"plan_id": plan.run.plan_id, "title": TITLES[plan.run.plan_id], "project_id": PROJECT, "epic_id": EPIC,
+    result = {"plan_id": plan.run.plan_id, "title": TITLES[plan.run.plan_id], "project_id": PROJECT, **in_epic(plan),
               "current_phase": plan.phase, "phase_state": activity(plan), "created_at": instant(plan.run.start),
               "phase_entered_at": instant(plan.phase_entered), "time": plan.time()}
     return result if plan.ended else result | {"bounds": plan.bounds()}
@@ -187,18 +205,17 @@ def decisions(plans):
     return result
 
 
-def epic_time(plans, at):
-    """What T-1 proposes for an epic: its own duration, when somebody waited for the operator, each plan's split."""
-    marks = []
-    for plan in plans:
-        for wait in plan.started(plan.run.waits):
-            if GROUP_OF[wait["reason"]] == "operator":
-                marks.append((wait["start"], plan._end(wait)))
-    from simulation import _covered
+def epic_time(plans, at, deleted):
+    """The time of an epic: its own span, when a plan of it waited for the operator, and the split of each plan.
+
+    Nothing is added up over the plans. A deleted plan has left no waits, so what waited for the operator is a minimum.
+    """
+    marks = [(row["start"], row["end"]) for plan in plans for row in plan.rows() if GROUP_OF[row["reason"]] == "operator"]
     return {"started_at": instant(EPIC_START), "as_of": instant(at), "total_seconds": at - EPIC_START,
-            "operator_seconds": _covered(marks),
+            "operator_seconds": _covered(marks), **({"operator_is_floor": True} if deleted else {}),
             "plans": [{"plan_id": p.run.plan_id, "total_seconds": p.at - p.run.start, "split": p.time()["split"]}
-                      for p in plans]}
+                      for p in plans]
+            + [{"plan_id": plan_id, "deleted_at": instant(when)} for plan_id, when in deleted.items()]}
 
 
 def archive_check(ended):
@@ -211,7 +228,7 @@ def archive_check(ended):
         "carried_findings": 0, "carried_watches": 0, "completion_review_first": False, "passed": False}
 
 
-def epic_answers(plans, at):
+def epic_answers(plans, at, deleted):
     running, ended = [p for p in plans if not p.ended], [p for p in plans if p.ended]
     total = [p.tokens() for p in plans]
     tokens = {k: sum(t[k] for t in total) for k in ("total", "input", "output", "tasks_total", "tasks_measured")}
@@ -225,7 +242,7 @@ def epic_answers(plans, at):
         "staged_plans": [{"plan_id": "offline-docs", "title": TITLES["offline-docs"], "current_phase": "init",
                           "phase_state": "staged", "tasks_done": 0, "tasks_total": 0, "running": False}],
         "tokens_so_far": tokens | {"floor": figure["floor"], "none_yet": False, "not_measured": False},
-        "review_ready": False, "time": epic_time(plans, at)}
+        "review_ready": False, "time": epic_time(plans, at, deleted)}
     status = {"running": "running", "waiting_for_you": "waiting for you", "paused": "paused", "held": "held"}
 
     def line(plan):
@@ -233,6 +250,8 @@ def epic_answers(plans, at):
         return {"plan_id": plan.run.plan_id, "title": TITLES[plan.run.plan_id],
                 **(done if plan.ended else {"status": status[activity(plan)]}), **pull_request(plan)}
     lines = {p.run.plan_id: line(p) for p in plans}
+    lines |= {name: {"plan_id": name, "title": TITLES[name], "status": "shipped", "pull_request_number": PULLS[name],
+                     "pull_request_url": story.PULL_REQUEST.format(PULLS[name])} for name in deleted}
     waiting = {"plan_id": "offline-docs", "title": TITLES["offline-docs"], "status": "staged", "wait_reason": "dependency",
                "wait_plan_id": PLAN, "wait_since": instant(EPIC_START), "objective": "describe the offline mode",
                "deliverables": ["the handbook"], "surface": ["doc/handbook"]}
@@ -243,13 +262,26 @@ def epic_answers(plans, at):
             {"id": "WS-1", "name": "Queue", "open": True, "rows": [lines[n] for n in ("seat-cache", PLAN) if n in lines]},
             {"id": "WS-2", "name": "Harbour", "open": True,
              "rows": [*(lines[n] for n in ("conflict-rules", "sync-status-view") if n in lines), waiting]}],
-        "sources": ["1 document"], "landings": len(ended), "findings": {"new": 0, "open": 0, "kept": 0},
+        "sources": ["1 document"], "landings": len(ended) + len(deleted), "findings": {"new": 0, "open": 0, "kept": 0},
         "watches": {"new": 0, "open": 0, "kept": 0},
         "tokens": {"total": figure, "own": {**figure, "total": 0, "input": 0, "output": 0, "measured_tasks": 0,
                                             "not_measured_tasks": 0, "floor": False},
                    "plans": [], "not_measured": False, "not_measured_count": figure["not_measured_tasks"]},
         "events": []}
     return process_answer, resource
+
+
+OUTLINE_ACCEPTED = {"question": "The outline", "answer": "accepted", "by": "operator", "channel": "web", "device": "laptop"}
+DELIVERED = {PLAN: [name for name, _ in story.DELIVERABLES], SMALL: ["Name the harbour on the ticket"]}
+REPORTED = {
+    PLAN: {
+        "replanning_records": [{"trigger": "the base moved", "time": "10:52", "change": "TASK-007 follows the new list"}],
+        "decision_records": [{"id": "Q-036", **OUTLINE_ACCEPTED},
+                             {"id": "Q-041", "question": QUESTIONS["Q-041"][0], "answer": QUESTIONS["Q-041"][2][0][0],
+                              "by": "operator", "channel": "cli", "device": "laptop"}],
+        "own_calls": [{"kind": "design", "description": "a waiting booking has no number until the harbour gives one",
+                       "judgment": "consistent"}]},
+    SMALL: {"replanning_records": [], "decision_records": [{"id": "Q-049", **OUTLINE_ACCEPTED}], "own_calls": []}}
 
 
 def completion(plan):
@@ -265,28 +297,22 @@ def completion(plan):
         for task in plan.run.tasks:
             groups.setdefault(key(task), []).append(task)
         return [usage(label, chosen) for label, chosen in groups.items()]
-    from simulation import phase_name
+    name = plan.run.plan_id
     done, total = plan.task_counts()
     tokens, time = plan.tokens(), plan.time(report=True)
-    paused = sum(p.get("seconds", 0) for p in time["split"] if p["group"] == "paused")
+    paused = sum(p["seconds"] for p in time["split"] if p["group"] == "paused")
     merged = plan.ended == "merged"
     result = {
-        "plan_id": PLAN, "title": TITLES[PLAN], "from": {"project_id": PROJECT, "epic_id": EPIC, "plan_id": PLAN},
-        "outcome": plan.ended, "terminal_reason": END[plan.ended], **pull_request(plan), "reason": "—",
+        "plan_id": name, "title": TITLES[name], "from": {"project_id": PROJECT, **in_epic(plan), "plan_id": name},
+        "outcome": plan.ended, "terminal_reason": end_of(plan), **pull_request(plan), "reason": "—",
         "started_at": time["started_at"], "ended_at": time["ended_at"], "duration_seconds": time["total_seconds"],
-        "paused_seconds": paused, "paused_by": "you", "change": change(plan),
-        "deliverables": [{"name": name, "state": "done" if merged or i != 4 else "open"}
-                         for i, (name, _) in enumerate(story.DELIVERABLES, 1)],
-        "replanning_records": [{"trigger": "the base moved", "time": "10:52", "change": "TASK-007 follows the new list"}],
-        "decision_records": [
-            {"id": "Q-036", "question": "The outline", "answer": "accepted", "by": "operator", "channel": "web", "device": "laptop"},
-            {"id": "Q-041", "question": QUESTIONS["Q-041"][0], "answer": QUESTIONS["Q-041"][2][0][0], "by": "operator",
-             "channel": "cli", "device": "laptop"}],
-        "own_calls": [{"kind": "design", "description": "a waiting booking has no number until the harbour gives one",
-                       "judgment": "consistent"}],
+        "paused_seconds": paused, "paused_by": "you", "change": change(plan), **REPORTED[name],
+        "deliverables": [{"name": title, "state": "done" if merged or i != 4 else "open"}
+                         for i, title in enumerate(DELIVERED[name], 1)],
         "token_usage": {
             "total_tokens": tokens["total"], "input_tokens": tokens["input"], "output_tokens": tokens["output"],
-            "duration_seconds": time["total_seconds"], "workers_count": len(plan.run.tasks), "models_count": 4,
+            "duration_seconds": time["total_seconds"], "workers_count": len(plan.run.tasks),
+            "models_count": len({t["model"] for t in plan.run.tasks}),
             "tasks_measured": tokens["tasks_measured"], "tasks_total": tokens["tasks_total"], "is_floor": tokens["floor"],
             "unmeasured_reason": "the harness reports no usage",
             "by_phase": by(lambda t: phase_name(t["node"].split("/")[0])), "by_role": by(lambda t: t["role"]),
@@ -316,22 +342,35 @@ def running_task_routes(plan):
     return routes
 
 
-def state(name, large, beside, unmeasured=()):
+ENDS = {"ended.merged": "merged", "ended.handed-back": "handed_back", "time.unmeasured": "merged"}
+
+
+def cuts(name, large, beside):
+    """The plans at the instant of a state: those of the epic, the large one first, and the small one where it has a part."""
+    at, deleted = large.now if name in ENDS else large.marks[name], DELETED.get(name, {})
+    facts = {"unrecorded": UNRECORDED} if name.startswith("time.unmeasured") else {}
+    plans = [cut(large, at, **facts, **({"ended": ENDS[name]} if name in ENDS else {}))]
+    plans += [p for p in (cut(run, at, **facts) for run in beside if run.plan_id not in deleted) if p]
+    alone = [cut(story.small_plan(at - 17 * 60), at, **facts)] if name == "time.unmeasured" else []
+    return at, plans, alone, deleted
+
+
+def state(name, large, beside):
     """One state of the scenario: every answer about the project, the epic and its plans at one instant."""
-    ended = {"ended.merged": "merged", "ended.handed-back": "handed_back", "time.unmeasured": "merged"}.get(name)
-    at = large.now if ended else large.marks[name]
-    big = cut(large, at, ended=ended, unmeasured=unmeasured) if ended else cut(large, at)
-    plans = [big, *(p for p in (cut(run, at) for run in beside) if p)]
+    at, plans, alone, deleted = cuts(name, large, beside)
+    big = plans[0]
     running, over = [p for p in plans if not p.ended], [p for p in plans if p.ended]
     items = needs_operator(running)
-    epic_process, epic_resource = epic_answers(plans, at)
+    epic_process, epic_resource = epic_answers(plans, at, deleted)
     summary = {"project_id": PROJECT, "display_name": PROJECT, "active_plans_count": len(running), "active_epics_count": 1,
                "needs_operator_count": len(items), "needs_operator_summary": items[0]["kind"] if items else None,
                "setup_needs_operator": False, "last_activity_at": instant(at)}
     epic = {"epic_id": EPIC, "title": EPIC_TITLE, "running_since": instant(EPIC_START), "running_plans_count": len(running),
-            "staged_plans_count": 1, "plans_done": len(over), "plans_total": 5, "plans": [row(p) for p in running]}
+            "staged_plans_count": 1, "plans_done": len(over) + len(deleted), "plans_total": 5,
+            "plans": [row(p) for p in running]}
+    everywhere = sorted(over + alone, key=lambda p: -p.at)
     history = [{"id": p.run.plan_id, "kind": "plan", "title": TITLES[p.run.plan_id], "outcome": p.ended,
-                **pull_request(p), "ended_at": instant(p.at)} for p in sorted(over, key=lambda p: -p.at)]
+                **pull_request(p), "ended_at": instant(p.at)} for p in everywhere]
     machine = {"name": "harbour-laptop", "onboarded": True, "needs_operator": {"count": len(items), "items": items}}
     routes = {
         "GET /api/v1/overview": {"projects": [summary]}, "GET /api/v1/projects": {"projects": [summary]},
@@ -346,7 +385,7 @@ def state(name, large, beside, unmeasured=()):
                                                   "has_older": False, "items": history},
         f"GET /api/v1/epics/{EPIC}/process": epic_process,
         f"GET /api/v1/plans/{PLAN}/timeline": big.timeline()}
-    for plan in plans:
+    for plan in plans + alone:
         routes[f"GET /api/v1/plans/{plan.run.plan_id}"] = plan_resource(plan)
         routes[f"GET /api/v1/plans/{plan.run.plan_id}/process"] = process(plan)
         routes |= running_task_routes(plan)
@@ -356,16 +395,16 @@ def state(name, large, beside, unmeasured=()):
               "current_digest": "b70d41aa9a44", "acts": ["retry", "accept", "abort"]}
              for h in big.started(big.run.holds) if big._is_open(h)]
     listed = {"running": "running", "waiting_for_you": "waiting", "paused": "paused", "held": "held", "ended": "ended"}
-    control = {"plans": [{"plan_id": p.run.plan_id, "state": listed[activity(p)], "epic_id": EPIC} for p in plans],
+    control = {"plans": [{"plan_id": p.run.plan_id, "state": listed[activity(p)], **in_epic(p)} for p in plans + alone],
                "epics": [{"epic_id": EPIC, "state": "running", "auto_start": True, "scope": 3, "running": len(running),
                           "overlap_max_files": 0, "resource": epic_resource, "archive_check": archive_check(over)}],
                "holds": holds}
-    reports = [{"id": f"rep-{PULLS[p.run.plan_id]:04d}", "from": {"project_id": PROJECT, "epic_id": EPIC, "plan_id": p.run.plan_id},
+    reports = [{"id": f"rep-{PULLS[p.run.plan_id]:04d}", "from": {"project_id": PROJECT, **in_epic(p), "plan_id": p.run.plan_id},
                 "kind": "plan.ended", "subject": f"ended: {p.ended.replace('_', ' ')}",
                 "subject_params": {"plan": p.run.plan_id, "outcome": p.ended}, "created_at": instant(p.at),
-                "sent_at": instant(p.at), "detail_link": f"/api/v1/plans/{p.run.plan_id}/completion"} for p in over]
+                "sent_at": instant(p.at), "detail_link": f"/api/v1/plans/{p.run.plan_id}/completion"} for p in everywhere]
     runtime = {"routes": routes, "control": control, "decisions": decisions(running), "reports": reports,
-               "completion_reports": [completion(big)] if ended else []}
+               "completion_reports": [completion(p) for p in (big, *alone) if p.ended]}
     return {"representation": {"scope": {"kind": "workspace", "project_id": PROJECT}, "state": {"state_id": name},
                                "facts": {"summary": STATES[name], "runtime": runtime}, "links": []},
             "links": {}, "events": []}
@@ -402,10 +441,7 @@ def scenario():
     merged, handed_back = story.large_plan(), story.large_plan(handed_back=True)
     spans = {w["reason"]: (w["start"], w["end"]) for w in reversed(merged.waits)}
     beside = story.neighbours(spans["merge_mutex"], spans["asleep"])
-    states = {}
-    for name in STATES:
-        large = handed_back if name == "ended.handed-back" else merged
-        states[name] = state(name, large, beside, ("asleep",) if name == "time.unmeasured" else ())
+    states = {name: state(name, handed_back if name == "ended.handed-back" else merged, beside) for name in STATES}
     return {"format_version": 1, "name": "typical-run",
             "description": "One epic with a plan of the size, depth and length of a real one. Written by scripts/typical-run.",
             "start": "execute.early", "pairing_code": "482913", "routes": fixed_routes(), "states": states}

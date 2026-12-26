@@ -19,14 +19,17 @@ import random
 
 START = datetime.datetime(2026, 11, 2, 7, 5, tzinfo=datetime.UTC)
 
-# The group of each wait reason, in the order of precedence where several apply at one instant (entry T-1).
-GROUPS = ["operator", "paused", "asleep", "models", "build", "external", "other_work", "runtime"]
+# The groups in the order the engine counts them: an instant belongs to the first one that covers it (pm-mcp-core,
+# PLAN-CL-111). The runtime's own time is what is left where nothing waits.
+GROUPS = ["asleep", "operator", "paused", "external", "build", "other_work", "models", "runtime"]
 GROUP_OF = {
     "operator_wait": "operator", "integrity_hold": "operator", "paused": "paused", "asleep": "asleep",
     "model_job": "models", "build": "build", "ci": "external", "merge_queue": "external",
     "review_bot_window": "external", "provider_rate_limit": "external", "merge_mutex": "other_work",
     "prerequisite": "other_work", "git": "runtime", "server_retry": "runtime",
 }
+# The reasons nothing records yet: such a wait is known while it is open, and its time is unmeasured once it is over.
+UNRECORDED = frozenset(("ci", "merge_queue", "merge_mutex", "provider_rate_limit", "prerequisite", "review_bot_window"))
 
 GIT = """inspect-worktree detect-artifacts artifact-escalate artifact-review:tasks resolve-message compose-message:tasks
 template-message stage-and-commit commit-fix:tasks evaluate-push-policy verify-freshness freshness-blocked
@@ -143,7 +146,8 @@ class Run:
 
     def __init__(self, plan_id, start=0, seed=43):
         self.plan_id = plan_id
-        self.random = random.Random(seed)
+        # The queue has a sequence of its own, so that a wait for a slot moves nothing else of the run.
+        self.random, self.slots = random.Random(seed), random.Random(seed + 1)
         self.start = self.now = start
         self.path = []
         self.visits, self.tasks, self.jobs, self.waits, self.steps = [], [], [], [], []
@@ -179,11 +183,12 @@ class Run:
         yield wait
         wait["end"] = self.now
 
-    def open_wait(self, reason, minutes, subject=None, expected=None, last_change=None):
-        """A wait that starts now and ends later, beside what follows."""
+    def open_wait(self, reason, minutes, subject=None, expected=None, last_change=None, after=0):
+        """A wait beside what follows: it starts `after` minutes from now and ends later."""
         with self.wait(reason, subject, expected, last_change) as wait:
             pass
-        wait["end"] = self.now + int(minutes * 60)
+        wait["start"] += after * 60
+        wait["end"] = wait["start"] + int(minutes * 60)
         return wait
 
     def subject(self, kind, ident, title=None):
@@ -220,9 +225,11 @@ class Run:
         minutes = max(0.3, minutes * self.random.uniform(0.85, 1.15))
         length = int(minutes * 60)
         used = tokens if tokens is not None else int(minutes * self.random.uniform(5200, 8800))
+        # The plans beside it hold the slots now and then: the task then stands in the queue before a worker takes it.
+        queued = min(150, int(length * self.slots.uniform(0.1, 0.4))) if self.slots.random() < 0.4 else 0
         task = {"id": task_id or f"QT-{self._queue:04d}", "node": "/".join(self.path), "role": role, "model": model,
-                "harness": harness, "start": self.now, "end": self.now + length, "attempts": attempts, "tokens": used,
-                "measured": harness != "codex", **facts}
+                "harness": harness, "start": self.now, "end": self.now + length, "queued": self.now + queued,
+                "attempts": attempts, "tokens": used, "measured": harness != "codex", **facts}
         self.tasks.append(task)
         with self.wait("model_job", self.subject("task", task["id"])):
             self.tick(length)
@@ -241,10 +248,10 @@ class Run:
 
 
 class Cut:
-    """What the runtime answers about a run at an instant."""
+    """What the runtime answers about a run at an instant; `unrecorded` names the reasons it writes no record for."""
 
-    def __init__(self, run, at, ended=None, unmeasured=()):
-        self.run, self.at, self.ended, self.unmeasured = run, at, ended, set(unmeasured)
+    def __init__(self, run, at, ended=None, unrecorded=frozenset()):
+        self.run, self.at, self.ended, self.unrecorded = run, at, ended, unrecorded
         self.visits = [v for v in run.visits if v["start"] <= at]
         self.open = [v for v in self.visits if v["end"] > at and "beside" not in v] if ended is None else []
         self.path = [v["node"] for v in self.open]
@@ -282,21 +289,41 @@ class Cut:
         return max(v["start"] for v in self.visits if "/" not in v["node"]
                    and v["name"].startswith("phases.") and phase_name(v["name"]) == self.phase)
 
-    # --- the time of the plan (entry T-1)
+    # --- the time of the plan (entry T-1; its form on the wire is still open)
+
+    def rows(self):
+        """The waits as they are recorded: the sleep of the machine stands in place of the wait it interrupts."""
+        waits = self.started(self.run.waits)
+        nights = [(w["start"], self._end(w)) for w in waits if w["reason"] == "asleep"]
+        return [w | {"start": start, "end": end, "open": self._is_open(w)} for w in waits
+                for start, end in _without((w["start"], self._end(w)), nights if w["reason"] != "asleep" else [])]
+
+    def is_recorded(self, row):
+        """A wait that is open is read from the state the plan stands in, whether or not a record will follow."""
+        return row["open"] or row["reason"] not in self.unrecorded
 
     def split(self, spans):
-        """Cuts the spans into the groups, each second counted once, the first group of the precedence winning."""
-        waits = [(GROUPS.index(GROUP_OF[w["reason"]]), w["start"], self._end(w)) for w in self.started(self.run.waits)
-                 if GROUP_OF[w["reason"]] not in self.unmeasured]
-        seconds = dict.fromkeys(GROUPS, 0)
+        """Cuts the spans into their parts: each second counted once, in the first group that covers it.
+
+        What only a wait without a record covers is `unmeasured` and names the reasons, never the runtime's own time.
+        """
+        queues = [(t["start"], min(t["queued"], self.at)) for t in self.started(self.run.tasks)]
+        rows, seconds, queued, missing = self.rows(), dict.fromkeys([*GROUPS, "unmeasured"], 0), 0, set()
         for low, high in spans:
-            inside = [(g, max(s, low), min(e, high)) for g, s, e in waits if s < high and e > low]
-            edges = sorted({low, high, *(s for _, s, _ in inside), *(e for _, _, e in inside)})
+            inside = [r for r in rows if r["start"] < high and r["end"] > low]
+            edges = {e for r in inside for e in (r["start"], r["end"])} | {e for queue in queues for e in queue}
+            edges = sorted({low, high, *(e for e in edges if low < e < high)})
             for left, right in zip(edges, edges[1:]):
-                group = min((g for g, s, e in inside if s <= left and e >= right), default=len(GROUPS) - 1)
-                seconds[GROUPS[group]] += right - left
-        return [{"group": g, "unmeasured": True} if g in self.unmeasured else {"group": g, "seconds": seconds[g]}
-                for g in GROUPS if g in self.unmeasured or seconds[g]]
+                over = [r for r in inside if r["start"] <= left and r["end"] >= right]
+                known = [GROUPS.index(GROUP_OF[r["reason"]]) for r in over if self.is_recorded(r)]
+                group = GROUPS[min(known)] if known else "unmeasured" if over else "runtime"
+                seconds[group] += right - left
+                if group == "unmeasured":
+                    missing |= {r["reason"] for r in over}
+                if group == "models" and any(start <= left and end >= right for start, end in queues):
+                    queued += right - left
+        more = {"models": {"queued_seconds": queued}, "unmeasured": {"reasons": sorted(missing)}}
+        return [{"group": g, "seconds": s} | more.get(g, {}) for g, s in seconds.items() if s]
 
     def time(self, report=False):
         result = {"started_at": instant(self.run.start)}
@@ -308,10 +335,10 @@ class Cut:
                              "waits": [self._wait(w) for w in self.open_waits()]}
         result["split"] = self.split([(self.run.start, self.at)])
         reasons = {}
-        for wait in self.started(self.run.waits):
-            if GROUP_OF[wait["reason"]] not in self.unmeasured:
-                reasons.setdefault(wait["reason"], []).append((wait["start"], self._end(wait)))
-        result["reasons"] = [{"reason": r, "seconds": _covered(s), "count": len(s)} for r, s in reasons.items()]
+        for row in filter(self.is_recorded, self.rows()):
+            reasons.setdefault(row["reason"], []).append(row)
+        result["reasons"] = [{"reason": reason, "seconds": _covered((r["start"], r["end"]) for r in rows),
+                              "count": len({r["id"] for r in rows})} for reason, rows in reasons.items()]
         phases, spans = {}, []
         roots = [v for v in self.visits if "/" not in v["node"]]
         for index, visit in enumerate(roots):
@@ -531,14 +558,11 @@ class Cut:
             else:
                 add(task["end"], "task", task["node"], outcome="lost" if task.get("lost") else "submitted",
                     duration_seconds=task["end"] - task["start"], **facts)
-        for wait in self.started(self.run.waits):
-            facts = {"wait_id": wait["id"], "reason": wait["reason"]}
-            if wait["expected"]:
-                facts["expected_seconds"] = wait["expected"]
-            if self._is_open(wait):
-                add(wait["start"], "wait", wait["node"], open=True, **facts)
-            else:
-                add(wait["end"], "wait", wait["node"], duration_seconds=wait["end"] - wait["start"], **facts)
+        for wait in self.open_waits():
+            add(wait["start"], "wait", wait["node"], open=True, **_wait_facts(wait))
+        for row in filter(self.is_recorded, self.rows()):
+            if not row["open"]:
+                add(row["end"], "wait", row["node"], duration_seconds=row["end"] - row["start"], **_wait_facts(row))
         for hold in self.started(self.run.holds):
             add(hold["start"], "hold", hold["node"], hold_id=hold["id"], hold=hold["kind"], change="opened", tried=hold["tried"])
             if not self._is_open(hold):
@@ -555,11 +579,27 @@ class Cut:
         return result
 
 
+def _wait_facts(wait):
+    expected = {"expected_seconds": wait["expected"]} if wait["expected"] else {}
+    return {"wait_id": wait["id"], "reason": wait["reason"], **expected}
+
+
 def _covered(spans):
-    total, reach = 0, min((start for start, _ in spans), default=0)
+    """The seconds at least one of the spans covers."""
+    total, reach = 0, float("-inf")
     for start, end in sorted(spans):
         start = max(start, reach)
         if end > start:
             total += end - start
             reach = end
     return total
+
+
+def _without(span, holes):
+    """The parts of a span that lie outside the holes."""
+    parts, (low, high) = [], span
+    for start, end in sorted(holes):
+        if start < high and end > low:
+            parts.append((low, start))
+            low = end
+    return [(start, end) for start, end in [*parts, (low, high)] if end > start]

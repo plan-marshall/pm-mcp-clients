@@ -430,7 +430,7 @@ A case is a state of one of these files. `<scenario>#<state>` starts in it, and 
 [#typical-run]
 === The Typical Run
 
-`typical-run.json` is generated and never edited by hand. The scripts in link:scripts/typical-run[`scripts/typical-run`] play one run of the plan on a clock of their own and cut it at twelve instants, so the process, the timeline, the bounds, the open items and the time of a state all come from the same history and agree with each other:
+`typical-run.json` is generated and never edited by hand. The scripts in link:scripts/typical-run[`scripts/typical-run`] play one run of the plan on a clock of their own and cut it at the instant of each state, so the process, the timeline, the bounds, the open items and the time of a state all come from the same history and agree with each other:
 
 * `simulation.py`: the units with their states, the clock, the tasks and jobs, the waits with their reasons, and what a cut of the run serves.
 * `story.py`: what happens in the run: the deliverables, the tasks, the loop-backs and the plans beside it.
@@ -450,16 +450,26 @@ python3 -B pm-mock-runtime/scripts/typical-run/typical_run.py
 |execute.build-running |A build on this machine runs
 |finalize.concurrent-wait |CI, the analysis and two review bots are waited for at once
 |plan.paused |The operator paused the plan
+|plan.paused-with-question |The operator paused the plan, and a question of it is still open
 |loop-back.third |The third loop-back is being worked on
 |machine.slept |The machine woke up after a night asleep
 |plan.held |The plan is held until the operator acts
 |merge.mutex |The merge waits behind another plan
 |ended.merged |The plan has landed, with its completion report
 |ended.handed-back |The plan ended with its pull request handed back
-|time.unmeasured |As `ended.merged`, and the time asleep was not measured
+|time.unmeasured |As `ended.merged`, with a small plan beside it, both as the runtime records them today: what they waited for outside the machine and behind another plan has no record
+|time.unmeasured-running |The eighth `finalize` waits for its checks, recorded as today, and the first plan of the epic was deleted
 |===
 
-The scenario serves members the contract does not have yet: `time` of a plan and of its completion report, the short `time` of a row, `bounds`, the timeline, and per node its entry and exit times and the origin of its tasks. They follow what the clients have asked the engine for (entry `T-1` of `doc/input_from_clients.adoc` in `plan-marshall/plan-marshall-documentation`); where the engine answers otherwise, the scripts change with it. What the plan leaves out stands where the engine lists it: behind the root's own states, each part by its bare name, with the reason and the unit it belongs to. `TypicalRunScenarioTest` checks for every state that the parts of the time add up, that every open wait has its step and its entry in the timeline, and that every state is one of the engine's catalogue, whose names `src/test/resources/engine-state-catalogue.txt` lists with the commit they were read at.
+The scenario serves members the contract does not have yet: `time` of a plan and of its completion report, the short `time` of a row, `bounds`, the timeline, and per node its entry and exit times and the origin of its tasks. They follow what the clients have asked the engine for (entry `T-1` of `doc/input_from_clients.adoc` in `plan-marshall/plan-marshall-documentation`); where the engine answers otherwise, the scripts change with it.
+
+Where the time went follows the rules the engine has answered (plan `PLAN-CL-111` of `plan-marshall/pm-mcp-core`). An instant counts once, in the first group that covers it: asleep, operator, paused, external, build, other work, models, runtime. A wait that is open counts up to now. A time without a record is `unmeasured`, never the time of the runtime, and the groups and the unmeasured part add up to the whole. The form on the wire is still open; the scenario assumes these members until it is decided:
+
+* `unmeasured` as one more entry of `split`, with its `seconds` and the `reasons` that have no record;
+* `queued_seconds` in the entry of `models`: how much of it was the wait for a model slot;
+* in the answer of an epic `operator_seconds`, with `operator_is_floor` once a plan of it was deleted, and the deleted plan with `plan_id` and `deleted_at` alone.
+
+What the plan leaves out stands where the engine lists it: behind the root's own states, each part by its bare name, with the reason and the unit it belongs to. `TypicalRunTimeTest` holds the rules of the time, and `TypicalRunScenarioTest` checks for every state that the parts of the time add up, that every open wait has its step and its entry in the timeline, and that every state is one of the engine's catalogue, whose names `src/test/resources/engine-state-catalogue.txt` lists with the commit they were read at.
 
 == Extending the Mock Runtime
 

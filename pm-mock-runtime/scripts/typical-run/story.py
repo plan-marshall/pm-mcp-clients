@@ -79,14 +79,19 @@ def commit(run, call, push=False):
         run.auto("git.done")
 
 
-def ask(run, call, question, minutes, marks=()):
-    """A question that goes to the operator, because its kind is declared `ask`; `minutes` is how long it waited."""
+def ask(run, call, question, minutes, marks=(), paused=None):
+    """A question that goes to the operator, because its kind is declared `ask`; `minutes` is how long it waited.
+
+    The operator may have paused the plan meanwhile: `paused` holds after how many minutes, and for how many.
+    """
     with run.state(call, "answered"):
         run.auto("adjudicate.check", "adjudicate.escalated", "decision.open", "decision.announce")
         with run.state("decision.answer", "complete"):
             for name, after in marks:
                 run.mark(name, after * MINUTE)
             with run.wait("operator_wait", run.subject("decision", question)):
+                if paused:
+                    run.open_wait("paused", paused[1], after=paused[0])
                 run.tick(minutes * MINUTE)
         run.auto("decision.record", "decision.closed")
 
@@ -367,7 +372,7 @@ def large_plan(handed_back=False):
         run.model("outline.deep", "planner", 6, model="opus-5.6")
         run.model("outline.qgate", "review", 4, model="opus-5.6")
         run.auto("outline.gate")
-        ask(run, "outline.review", "Q-036", 58)
+        ask(run, "outline.review", "Q-036", 58, [("plan.paused-with-question", 38)], paused=(20, 30))
         run.auto("outline.route-review")
     route(run)
     with run.state("phases.plan", "ready"):
@@ -386,13 +391,13 @@ def large_plan(handed_back=False):
     number = 412
     rounds = [(27, (9, 12), 19), (18, (14, 21), 20), (21, (8, 11), 26), (19, (12, 24), 20), (28, (9, 10), 18),
               (18, (8, 9), 23), (20, (11, 22), 19), (19, (7, 9), 24), (21, (8, 12), 20), (20, (9, 9), 19)]
+    marks = {1: ("finalize.concurrent-wait", 7), 8: ("time.unmeasured-running", 6)}
     for round_number, (ci, reviews, analysis) in enumerate(rounds, 1):
         cause, reason, _ = LOOP_BACKS[round_number - 1] if round_number <= len(LOOP_BACKS) else ("merged", "", [])
         with run.state("phases.finalize", "merged" if cause == "merged" else "reenter_execute"):
             finalize_until_waits(run, round_number)
             concurrent_wait(run, number, ci, reviews, analysis, {"ci": "ci_failed", "queue": "green"}.get(cause, "findings")
-                            if cause != "merged" else "green", ("finalize.concurrent-wait", 7) if round_number == 1 else None,
-                            interruption(round_number))
+                            if cause != "merged" else "green", marks.get(round_number), interruption(round_number))
             if cause == "queue":
                 merge(run, number, 44, 17, True, {"merge.mutex": 29})
                 if handed_back:
@@ -460,6 +465,23 @@ def neighbour(plan_id, start, segments, seed, night=(0, 0)):
                             advance(minutes)
     run.auto("completed", seconds=0)
     return run
+
+
+def small_plan(end):
+    """A plan of one task beside the epic: most of its time it waits for what stands outside the machine."""
+    link = PULL_REQUEST.format(421)
+    steps = [
+        ("init", [("init.options", "operator_wait", 1, ("decision", "Q-048"))]),
+        ("refine", [("refine.analyze", "model_job", 3, "analyst")]),
+        ("outline", [("outline.deep", "model_job", 5, "planner"), ("outline.review", "operator_wait", 6, ("decision", "Q-049"))]),
+        ("plan", [("plan.describe-tasks", "model_job", 3, "planner")]),
+        ("execute", [("execute.envelope-ready", "model_job", 9, "implement"), ("execute.verify-sweep", "build", 6, None)]),
+        ("sanity-check", [("sanity.check", "build", 3, None)]),
+        ("finalize", [("finalize.concurrent-wait", "ci", 31, ("checks", link, "CI of #421")),
+                      ("finalize.review-window-wait", "review_bot_window", 44, ("review", link, "reviewer Birch")),
+                      ("finalize.merge-queue-wait", "merge_queue", 23, ("queue", link, "merge queue, #421"))])]
+    minutes = sum(minutes for _, inside in steps for _, _, minutes, _ in inside)
+    return neighbour("ticket-text", end - minutes * MINUTE, steps, 17)
 
 
 def neighbours(mutex, night):

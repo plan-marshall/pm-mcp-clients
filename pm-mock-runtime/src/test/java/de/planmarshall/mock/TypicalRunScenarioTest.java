@@ -9,9 +9,19 @@
  */
 package de.planmarshall.mock;
 
+import static de.planmarshall.mock.TypicalRunAnswers.ENDED;
+import static de.planmarshall.mock.TypicalRunAnswers.PLAN;
+import static de.planmarshall.mock.TypicalRunAnswers.STATES;
+import static de.planmarshall.mock.TypicalRunAnswers.child;
+import static de.planmarshall.mock.TypicalRunAnswers.children;
+import static de.planmarshall.mock.TypicalRunAnswers.copy;
+import static de.planmarshall.mock.TypicalRunAnswers.nodes;
+import static de.planmarshall.mock.TypicalRunAnswers.openWaits;
+import static de.planmarshall.mock.TypicalRunAnswers.seconds;
+import static de.planmarshall.mock.TypicalRunAnswers.split;
+import static de.planmarshall.mock.TypicalRunAnswers.text;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -27,7 +37,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -39,10 +48,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-import de.planmarshall.api.http.HttpRequest;
-import de.planmarshall.api.http.UnixSocketHttpClient;
-import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.process.ProcessTree;
+import de.planmarshall.mock.TypicalRunAnswers.Answers;
 
 /**
  * The scenario {@code typical-run}: one large plan at the depth and the length of a real one, in the states a design is
@@ -54,48 +61,20 @@ import de.planmarshall.api.process.ProcessTree;
 @EnableGeneratorController
 class TypicalRunScenarioTest {
 
-    private static final String PLAN = "offline-queue";
-    private static final String PLAN_PATH = "/api/v1/plans/" + PLAN;
-    private static final String EPIC_PATH = "/api/v1/epics/offline-bookings";
-    private static final List<String> STATES = List.of("execute.early", "execute.build-running",
-            "decision.while-build-runs", "finalize.concurrent-wait", "plan.paused", "loop-back.third", "machine.slept",
-            "plan.held", "merge.mutex", "ended.merged", "ended.handed-back", "time.unmeasured");
-    private static final Set<String> ENDED = Set.of("ended.merged", "ended.handed-back", "time.unmeasured");
-    private static final Set<String> GROUPS = Set.of("operator", "paused", "asleep", "models", "build", "external",
-            "other_work", "runtime");
+    /** The parts a time is divided into: the groups of the engine, and what was not measured. */
+    private static final Set<String> PARTS = Set.of("asleep", "operator", "paused", "external", "build", "other_work",
+            "models", "runtime", "unmeasured");
     /** Why a composition leaves a part of its template out, in the engine's words. */
     private static final Set<String> PRUNE_REASONS = Set.of("posture", "provider_unconfigured", "local_only", "land_lane",
             "adopt", "other_lane", "merge_by_operator", "plan_default", "returned", "handed_back", "empty_harvest",
             "no_code_delta", "no_production_delta");
 
     private static final Map<String, Answers> SERVED = new LinkedHashMap<>();
-    /** The state the epic's process and the epic itself answer, in this order. */
-    private static final Map<String, List<String>> EPIC_STATES = new LinkedHashMap<>();
-
-    /** What the mock answers about the large plan in one state. */
-    private record Answers(Map<String, Object> plan, Map<String, Object> process, Map<String, Object> timeline,
-    Map<String, Object> needsOperator, Map<String, Object> project, @Nullable Map<String, Object> completion) {
-
-        Map<String, Object> time() {
-            return child(plan, "time");
-        }
-    }
 
     @BeforeAll
     static void readEveryState() throws Exception {
         SERVED.clear();
-        EPIC_STATES.clear();
-        try (var runtime = MockRuntime.start("typical-run")) {
-            for (var state : STATES) {
-                runtime.goToState(state);
-                SERVED.put(state, new Answers(get(runtime, PLAN_PATH), get(runtime, PLAN_PATH + "/process"),
-                        get(runtime, PLAN_PATH + "/timeline"), get(runtime, "/api/v1/machine/needs-operator"),
-                        get(runtime, "/api/v1/projects/ferry-booking"),
-                        ENDED.contains(state) ? get(runtime, PLAN_PATH + "/completion") : null));
-                EPIC_STATES.put(state, List.of(text(get(runtime, EPIC_PATH + "/process"), "state"),
-                        text(get(runtime, EPIC_PATH), "state")));
-            }
-        }
+        SERVED.putAll(TypicalRunAnswers.readEveryState());
     }
 
     static Stream<String> states() {
@@ -149,7 +128,8 @@ class TypicalRunScenarioTest {
     @MethodSource("states")
     @DisplayName("The epic answers one state in both places: it runs while a plan of it waits for the operator")
     void epicHasOneState(String state) {
-        assertEquals(List.of("running", "running"), EPIC_STATES.get(state));
+        assertEquals(List.of("running", "running"),
+                List.of(text(served(state).epicProcess(), "state"), text(served(state).epic(), "state")));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -191,16 +171,17 @@ class TypicalRunScenarioTest {
                 () -> assertEquals(List.of("external", "external", "external", "external"),
                         openGroups("finalize.concurrent-wait")),
                 () -> assertEquals("paused", openGroups("plan.paused").getFirst()),
+                () -> assertEquals(List.of("operator", "paused"), openGroups("plan.paused-with-question")),
                 () -> assertEquals(3, seconds(node(served("loop-back.third").process(), "phases.execute-reentry"),
                         "current_run")),
-                () -> assertTrue(split(served("machine.slept").time()).get("asleep") > 6 * 3600L),
+                () -> assertTrue(split(served("machine.slept").time()).getOrDefault("asleep", 0L) > 6 * 3600L),
                 () -> assertEquals(List.of("operator"), openGroups("plan.held")),
                 () -> assertEquals(List.of("other_work"), openGroups("merge.mutex")),
                 () -> assertEquals("merged", text(child(served("ended.merged").process(), "ended"), "outcome")),
                 () -> assertEquals("handed_back", text(child(served("ended.handed-back").process(), "ended"), "outcome")),
-                () -> assertFalse(split(served("time.unmeasured").time()).containsKey("asleep")),
-                () -> assertTrue(children(served("time.unmeasured").time(), "split").stream()
-                        .anyMatch(part -> Boolean.TRUE.equals(part.get("unmeasured")))));
+                () -> assertTrue(split(served("time.unmeasured").time()).getOrDefault("unmeasured", 0L) > 4 * 3600L),
+                () -> assertEquals(List.of("external", "external", "external", "external"),
+                        openGroups("time.unmeasured-running")));
     }
 
     /** A check that never fails proves nothing: each one is shown a fault planted into the served answers. */
@@ -237,8 +218,7 @@ class TypicalRunScenarioTest {
                     .filter(entry -> !"wait".equals(text(entry, "kind"))).toList());
 
             assertEquals(List.of("merge_mutex has no open entry in the timeline"),
-                    openWaitsNotShown(new Answers(answers.plan(), answers.process(), timeline, answers.needsOperator(),
-                            answers.project(), null)));
+                    openWaitsNotShown(answers.withTimeline(timeline)));
         }
 
         @Test
@@ -249,8 +229,7 @@ class TypicalRunScenarioTest {
             process.put("nodes", List.of());
 
             assertEquals(List.of("merge_mutex has no node phases.finalize/finalize.merge-lease"),
-                    openWaitsNotShown(new Answers(answers.plan(), process, answers.timeline(), answers.needsOperator(),
-                            answers.project(), null)));
+                    openWaitsNotShown(answers.withProcess(process)));
         }
 
         @Test
@@ -281,8 +260,7 @@ class TypicalRunScenarioTest {
             process.put("duration_seconds", seconds(process, "duration_seconds") + fault);
 
             assertEquals(List.of("the process and the plan differ in the duration"),
-                    figuresThatDisagree(new Answers(answers.plan(), process, answers.timeline(), answers.needsOperator(),
-                            answers.project(), null)));
+                    figuresThatDisagree(answers.withProcess(process)));
         }
 
         @Test
@@ -295,8 +273,7 @@ class TypicalRunScenarioTest {
             row.put("tasks_done", 2 + fault);
 
             assertEquals(List.of("the row counts %d of 15 tasks, the process 2 of 15".formatted(2 + fault)),
-                    figuresThatDisagree(new Answers(answers.plan(), answers.process(), answers.timeline(),
-                            answers.needsOperator(), project, null)));
+                    figuresThatDisagree(answers.withProject(project)));
         }
 
         @Test
@@ -310,8 +287,7 @@ class TypicalRunScenarioTest {
             counter.put("value", 1 + fault);
 
             assertEquals(List.of("the counters hold %d loop-backs, the process 1".formatted(1 + fault)),
-                    figuresThatDisagree(new Answers(plan, answers.process(), answers.timeline(),
-                            answers.needsOperator(), answers.project(), null)));
+                    figuresThatDisagree(answers.withPlans(Map.of(PLAN, plan))));
         }
 
         private void lengthen(Map<String, Object> part) {
@@ -326,7 +302,7 @@ class TypicalRunScenarioTest {
             found.add("split is " + off + " s off");
         }
         var groups = children(time, "split").stream().map(part -> text(part, "group")).toList();
-        if (!GROUPS.containsAll(groups) || new HashSet<>(groups).size() != groups.size()) {
+        if (!PARTS.containsAll(groups) || new HashSet<>(groups).size() != groups.size()) {
             found.add("groups " + groups);
         }
         return found;
@@ -399,7 +375,7 @@ class TypicalRunScenarioTest {
         if (!jobsOfProcess.equals(jobsOfBounds)) {
             found.add("running jobs " + jobsOfProcess + " and " + jobsOfBounds);
         }
-        var completion = answers.completion();
+        var completion = answers.completions().get(PLAN);
         if (completion != null) {
             if (!completion.containsKey("time")) {
                 found.add("the completion report carries no time");
@@ -411,8 +387,7 @@ class TypicalRunScenarioTest {
             }
             return found;
         }
-        var row = children(answers.project(), "plans").stream()
-                .filter(plan -> PLAN.equals(text(plan, "plan_id"))).findFirst().orElseThrow();
+        var row = answers.row();
         var now = child(time, "now");
         if (!text(row, "running_since").equals(text(time, "started_at"))
                 || !text(child(row, "time"), "state_entered_at").equals(text(now, "entered_at"))) {
@@ -459,30 +434,8 @@ class TypicalRunScenarioTest {
         return openWaits(served(state).time()).stream().map(wait -> text(wait, "group")).toList();
     }
 
-    private static List<Map<String, Object>> openWaits(Map<String, Object> time) {
-        return time.containsKey("now") ? children(child(time, "now"), "waits") : List.of();
-    }
-
-    private static Map<String, Long> split(Map<String, Object> time) {
-        return children(time, "split").stream().filter(part -> part.containsKey("seconds"))
-                .collect(Collectors.toMap(part -> text(part, "group"), part -> seconds(part, "seconds")));
-    }
-
     private static long sum(Map<String, Object> divided) {
         return split(divided).values().stream().mapToLong(Long::longValue).sum();
-    }
-
-    private static List<Map<String, Object>> nodes(Map<String, Object> process) {
-        var found = new ArrayList<Map<String, Object>>();
-        collect(children(process, "nodes"), found);
-        return found;
-    }
-
-    private static void collect(List<Map<String, Object>> level, List<Map<String, Object>> found) {
-        for (var node : level) {
-            found.add(node);
-            collect(children(node, "sub_nodes"), found);
-        }
     }
 
     private static Map<String, Object> node(Map<String, Object> process, String id) {
@@ -495,43 +448,5 @@ class TypicalRunScenarioTest {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8).lines()
                     .filter(line -> !line.startsWith("#")).collect(Collectors.toSet());
         }
-    }
-
-    private static Map<String, Object> copy(Map<String, Object> tree) {
-        try {
-            return object(JsonTree.parse(JsonTree.write(tree)));
-        } catch (IOException e) {
-            throw new AssertionError("a served answer is no JSON", e);
-        }
-    }
-
-    private static Map<String, Object> child(Map<String, Object> parent, String name) {
-        return object(parent.get(name));
-    }
-
-    private static List<Map<String, Object>> children(Map<String, Object> parent, String name) {
-        return parent.get(name) instanceof List<?> list
-                ? list.stream().map(TypicalRunScenarioTest::object).toList()
-                : List.of();
-    }
-
-    @SuppressWarnings("unchecked") // a JSON object has text keys, and the tests change the copy in place
-    private static Map<String, Object> object(@Nullable Object tree) {
-        return (Map<String, Object>) Objects.requireNonNull(tree, "a JSON object");
-    }
-
-    private static String text(Map<String, Object> object, String name) {
-        return Objects.requireNonNull(JsonTree.string(object, name), name);
-    }
-
-    private static long seconds(Map<String, Object> object, String name) {
-        return Objects.requireNonNull(JsonTree.number(object, name), name).longValue();
-    }
-
-    private static Map<String, Object> get(MockRuntime runtime, String path) throws Exception {
-        var response = new UnixSocketHttpClient(runtime.socketPath())
-                .send(HttpRequest.get(path).withHeader("Authorization", "Bearer " + runtime.token()));
-        assertEquals(200, response.status(), path + " in " + runtime.currentStateName() + ": " + response.bodyText());
-        return object(JsonTree.parse(response.bodyText()));
     }
 }
