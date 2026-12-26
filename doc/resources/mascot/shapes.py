@@ -291,6 +291,11 @@ def matrix(shift: Sequence[float] = (0, 0, 0), yaw: float = 0, roll: float = 0, 
     return m
 
 
+def apply_all(m: Array, points: Array) -> Array:
+    """Move many points."""
+    return points @ m[:3, :3].T + m[:3, 3]
+
+
 def apply(m: Array, point: Sequence[float]) -> Array:
     """Move one point."""
     return m[:3, :3] @ np.asarray(point, float) + m[:3, 3]
