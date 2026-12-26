@@ -38,16 +38,23 @@ A consent state is `<sub-workflow>.consent`, or `<sub-workflow>.<action>-consent
 [#auto]
 === The Automatic Run's One Consent
 
-The automatic run (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-2[UC-ONB-2]) asks once, in `auto.consent` (kind `auto_run`), for everything it does: the consents of the steps it runs, each listed by its kind's title (<<texts>>) with what it looks for and runs, and that the run asks no model for advice. Its only tokens are those of the login probe of a harness whose profile has no login probe of its own (`auth_probe: null`): one minimal headless call, paid with tokens of the harness's account, listed with its expected tokens (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#login-probe[Login Probe]). The consent is asked before the scan, so it lists that cost for every harness the profiles know without a login probe; only where there is none does its tokens field say `none` (`common.consent.tokens.none`), and never otherwise. The consent covers exactly those actions, for this run only: it is never remembered, it has no remember choice (`common.consent.once_only` stands in its place), and it does not remember the kinds it lists. _No_ goes back to `onboard.mode`, nothing done. A kind the operator remembered earlier is listed as remembered and not asked again.
+The automatic run (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-2[UC-ONB-2]) asks once, in `auto.consent` (kind `auto_run`), for everything it does: the consents of the steps it runs, each listed by its kind's title (<<texts>>) with what it looks for and runs, the bundles of the harnesses it enrols, applied at the user scope except one that removes or weakens an enforcement rule, and that the run asks no model for advice. Its only tokens are those of the login probe of a harness whose profile has no login probe of its own (`auth_probe: null`): one minimal headless call, paid with tokens of the harness's account, listed with its expected tokens (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#login-probe[Login Probe]). The consent is asked before the scan, so it lists that cost for every harness the profiles know without a login probe; only where there is none does its tokens field say `none` (`common.consent.tokens.none`), and never otherwise. The consent covers exactly those actions, for this run only: it is never remembered, it has no remember choice (`common.consent.once_only` stands in its place), and it does not remember the kinds it lists. _No_ goes back to `onboard.mode`, nothing done. A kind the operator remembered earlier is listed as remembered and not asked again.
 
 [#kinds]
 == The Kinds
 
-Every kind of consent of the use cases (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#consents[Consents]), the state that asks it, whether it can be remembered and for what, and what _no_ does; `scan_toolchains`, asked in `ecosystems.consent`, is described with link:kit.adoc#ecosystems[The Kit, The Ecosystems]. The title of a kind is the name of the action in lists and remembered lines (<<texts>>); the state's own title is the action as a question, defined with the step's texts.
+Every kind of consent of the use cases (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#consents[Consents]), the state that asks it, whether it can be remembered and for what, and what _no_ does. The title of a kind is the name of the action in lists and remembered lines (<<texts>>); the state's own title is the action as a question, defined with the step's texts.
 
 [cols="2,3,3,2,2,3",options="header"]
 |===
 |Kind |What it allows |Asked in |Remembered |With _no_ |Title key
+
+|`scan_toolchains`
+|look for the toolchains of the release's ecosystems, and run their version probes (link:kit.adoc#ecosystems[The Kit, The Ecosystems])
+|`ecosystems.consent`
+|machine
+|goes on to the choice with nothing proposed
+|`common.consent.kind.scan_toolchains`
 
 |`scan_harnesses`
 |look for the executables of the harnesses the profiles know, and run their version probe
@@ -120,7 +127,7 @@ Every kind of consent of the use cases (link:../../../../plan-marshall-documenta
 |`common.consent.kind.inspect_checkout`
 
 |`run_checkout_scripts`
-|run the named scripts of a project's checkout, each with its arguments, confined like a job
+|run the named scripts of a project's checkout, each with its arguments, confined like a job, and one build of the base branch that records the hosts it reaches, which runs with every host reachable and can read the build tools' credential files found on this machine
 |`project.run-consent`
 |project and the digest of each script, in `consents.json`, never in the enrolment
 |goes on, what needs the scripts unknown; not asked again in this run
@@ -137,7 +144,7 @@ Every kind of consent of the use cases (link:../../../../plan-marshall-documenta
 |ask the organisation's registry for the newest release of this machine's platform, through the runtime (and the proxy, if one is set); nothing about the machine is sent beyond the request itself
 |`runtime.update-consent`, on the system view's _Check now_ (link:system.adoc#version-check[System, Is There a Newer Version?])
 |machine; remembered, the runtime checks at most once a day and on the operator's request
-|goes on: no newer version is known (`newer version not checked`); an upgrade is offered only for a version installed by hand
+|goes on: no newer version is known (`newer version not checked`), and no upgrade is offered
 |`common.consent.kind.check_updates`
 
 |`scan_speech_model`
@@ -206,109 +213,19 @@ The consent texts both clients show are keys of the area `common` (link:texts-an
 
 *Defined in link:../terminal-client/09-texts-common.adoc#texts-common[Terminal Client, Texts: Common], used by both*: `common.consent.yes`, `.yes_remember`, `.no`, `.nothing_done`, `.remembered`, `.withdraw_hint` (the terminal only), `.once_only`; the fields `common.consent.field.looks_for`, `.in`, `.runs`, `.never`, `.tokens`; the estimates `common.consent.tokens.none`, `.estimate`, `.estimate_runs`, `.unknown`. The title of each consent state is defined with its step's texts.
 
-*Defined here*: the title of each kind, a lowercase action that reads in a list and as the `{action}` of `common.consent.remembered`, the texts of `settings.withdraw` (`{where}` the step and the state that asks the kind, for example `[5/7] Credentials`), and the line of changed scripts.
+*Named here*: the title of each kind (`common.consent.kind.<kind>`), a lowercase action that reads in a list and as the `{action}` of `common.consent.remembered`, the texts of the transcription consents (`common.transcribe.*`), the texts of `settings.withdraw` (`common.consent.withdraw.*`, `{where}` the step and the state that asks the kind, for example `[6/8] Credentials`), and the line of changed scripts (`common.consent.changed_scripts`).
 
+The texts are in the packs
+link:../../../pm-api/src/main/resources/messages/common.en.properties[`common.en.properties`] and
+link:../../../pm-api/src/main/resources/messages/common.de.properties[`common.de.properties`]; the packs are the
+source of these texts, and this design does not repeat them.
+
+.Texts to add
 [cols="3,3,3",options="header"]
 |===
 |Key |English |German
 
-|`common.consent.kind.scan_harnesses`
-|look for harnesses
-|nach Harnesses suchen
-
-|`common.consent.kind.fetch_icons`
-|fetch the icons of the harnesses
-|die Icons der Harnesses laden
-
-|`common.consent.kind.probe_harness_login`
-|check whether a harness is logged in
-|prüfen, ob ein Harness angemeldet ist
-
-|`common.consent.kind.verify_harness_profile`
-|run an unknown harness to verify its profile
-|einen unbekannten Harness ausführen, um sein Profil zu prüfen
-
-|`common.consent.kind.probe_harness_models`
-|ask the harnesses for their models
-|die Harnesses nach ihren Modellen fragen
-
-|`common.consent.kind.model_advice`
-|ask the steward for advice
-|den steward um Rat fragen
-
-|`common.consent.kind.check_credential_store`
-|check the credential store with a test entry
-|den Speicher für Zugangsdaten mit einem Testeintrag prüfen
-
-|`common.consent.kind.scan_providers`
-|look for CLI tools and stored tokens
-|nach CLI-Werkzeugen und gespeicherten Tokens suchen
-
-|`common.consent.kind.verify_providers`
-|check the providers with their tokens
-|die Provider mit ihren Tokens prüfen
-
-|`common.consent.kind.inspect_checkout`
-|look at a project's checkout
-|den Checkout eines Projekts ansehen
-
-|`common.consent.kind.run_checkout_scripts`
-|run scripts of a project's checkout
-|Skripte aus dem Checkout eines Projekts ausführen
-
-|`common.consent.kind.model_cost`
-|approve the tokens of a role task
-|die Tokens einer Aufgabe einer Rolle freigeben
-
-|`common.consent.kind.check_updates`
-|check for a newer version
-|nach einer neueren Version suchen
-
-|`common.consent.kind.scan_speech_model`
-|look for a local speech model
-|nach einem lokalen Sprachmodell suchen
-
-|`common.consent.kind.transcribe_browser`
-|let the browser turn dictation into text
-|den Browser Diktiertes in Text umwandeln lassen
-
-|`common.consent.kind.transcribe_provider`
-|send dictation to a speech provider
-|Diktiertes an einen Sprach-Provider senden
-
-|`common.transcribe.method`
-|{method, select, off {Off} browser {The browser's recognition} local {A local model on this machine} other {A speech provider}}
-|{method, select, off {Aus} browser {Die Spracherkennung des Browsers} local {Ein lokales Modell auf dieser Maschine} other {Ein Sprach-Provider}}
-
-|`common.transcribe.where`
-|{method, select, off {Not through the app; your system's own dictation sends it where its settings say.} browser {To the speech service of the browser you use: Chrome and Edge their maker's cloud service, Safari Apple's service or this device.} local {From this browser over the paired connection to this machine, and it stays there.} other {{provider, select, none {To the provider you choose, with its token.} other {To {provider}.}}}}
-|{method, select, off {Nicht über die App; das Diktieren deines Systems sendet sie, wohin seine Einstellungen sagen.} browser {An den Sprachdienst des Browsers, den du benutzt: Chrome und Edge den Cloud-Dienst ihres Herstellers, Safari den Dienst von Apple oder dieses Gerät.} local {Von diesem Browser über die gekoppelte Verbindung zu dieser Maschine, und sie bleibt dort.} other {{provider, select, none {An den Provider, den du wählst, mit seinem Token.} other {An {provider}.}}}}
-
-|`common.transcribe.method_short`
-|{method, select, browser {browser} local {local model} other {provider}}
-|{method, select, browser {Browser} local {lokales Modell} other {Provider}}
-
-|`common.transcribe.never`
-|keeps a recording on this machine or in this browser, or uses the models that work your plans; what the chosen service keeps is that service's decision
-|eine Aufnahme auf dieser Maschine oder in diesem Browser behalten oder die Modelle nutzen, die deine Pläne bearbeiten; was der gewählte Dienst behält, ist Sache dieses Dienstes
-
-|`common.consent.withdraw.title`
-|Withdraw "{action}"?
-|„{action}" zurücknehmen?
-
-|`common.consent.withdraw.asked_again`
-|Asked again in {where}, the next time its action runs. Nothing recorded with it changes.
-|Wieder gefragt in {where}, beim nächsten Lauf ihrer Aktion. Nichts, was damit gespeichert wurde, ändert sich.
-
-|`common.consent.withdraw.keep`
-|Keep it
-|Behalte sie
-
-|`common.consent.withdraw.action`
-|Withdraw
-|Nimm sie zurück
-
-|`common.consent.changed_scripts`
-|{count, plural, one {# script has} other {# scripts have}} changed since you agreed; asked again for {count, plural, one {it} other {them}} only.
-|{count, plural, one {# Skript hat} other {# Skripte haben}} sich seit deiner Zustimmung geändert; wieder gefragt wird nur nach {count, plural, one {diesem} other {diesen}}.
+|`common.consent.kind.scan_toolchains`
+|look for toolchains
+|nach Toolchains suchen
 |===

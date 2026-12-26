@@ -542,7 +542,7 @@ Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
 
 [#PM-EXT-7]
-=== PM-EXT-7: Team Configuration Validation
+=== PM-EXT-7: Configuration Versioning, Validation & Zero-CoT Upgrades
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-7[PM-EXT-7]
 

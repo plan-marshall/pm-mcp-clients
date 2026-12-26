@@ -8,7 +8,7 @@
 
 link:../README.adoc[Design] » Terminal Client
 
-_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-1[UC-ONB-1] to link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10], link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.adoc#UC-ENT-1[UC-ENT-1], link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.adoc#UC-ENT-2[UC-ENT-2], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1] to link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-6[UC-PLN-6] (without UC-PLN-3), link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-1[UC-PRJ-1] to link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-3[UC-PRJ-3], link:../../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc#UC-STA-1[UC-STA-1] to link:../../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc#UC-STA-9[UC-STA-9], link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-1[UC-CTL-1] to link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-5[UC-CTL-5], link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-1[UC-SYS-1], link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-2[UC-SYS-2], link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-3[UC-SYS-3]_
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-1[UC-ONB-1] to link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-11[UC-ONB-11], link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.adoc#UC-ENT-1[UC-ENT-1], link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.adoc#UC-ENT-2[UC-ENT-2], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1] to link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-8[UC-PLN-8] (without UC-PLN-3), link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-1[UC-PRJ-1] to link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-4[UC-PRJ-4], link:../../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc#UC-STA-1[UC-STA-1] to link:../../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc#UC-STA-9[UC-STA-9], link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-1[UC-CTL-1] to link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-5[UC-CTL-5], link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-1[UC-SYS-1], link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-2[UC-SYS-2], link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-3[UC-SYS-3], link:../../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-4[UC-SYS-4]_
 
 _Relies on: link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/01-cli-and-installer.adoc#start[The Terminal Client as the Entry], link:../../../../pm-mcp-core/doc/specification/workflow-dsl/01-grammar.adoc#machine-scope[Machine Scope], link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#two-listeners[Loopback and LAN Listeners Side by Side], link:../../specification/cli-and-security/01-cli-and-installer.adoc#command-tree[CLI & Installer, Command Tree], link:../../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation & Privileged CLI], link:../web-app/onboarding.adoc[Web App, Onboarding], link:../shared/texts-and-languages.adoc[Texts and Languages], link:../shared/consents.adoc[Consents]_
 
@@ -32,9 +32,9 @@ The client holds no step order and no rule of its own: it renders the state the 
 * xref:17-projects.adoc[Projects]: the explorer of the machine's projects (favourites, recent, all), a project's actions, and the onboarding of a project; `projects`, `project add`, `project setup`.
 * xref:16-plan-view.adoc[The Plan View]: a plan's process level by level, its phases and sub-workflows down to the leaves, each with its state; its project and epic one key away; in the full-screen view and as a tree (`plan`).
 * xref:18-starting.adoc[Starting Work]: starting a plan or an epic from its sources, with a chat about the request, and running a recipe; `plan add`, `epic add`, `recipe run`.
-* xref:19-actions.adoc[Actions on Plans and Epics]: pause, start, cancel, abandon a plan; an epic's next plan, decompose again, archive, cancel, and its reviews; the chat with the planning role of a plan or an epic, also about ended work; `plan pause|start|cancel|abandon|chat`, `epic next|auto|decompose|archive|cancel|findings|watches|chat`.
+* xref:19-actions.adoc[Actions on Plans and Epics]: pause, start, cancel, abandon a plan; an epic's next plan, decompose again, archive, cancel, and its reviews; the chat with the planning role of a plan or an epic, also about ended work; `plan pause|start|cancel|abandon|chat`, `epic next|auto|decompose|review|instruct|archive|cancel|findings|watches|chat`.
 * xref:28-chat.adoc[The Chat, What It Knows and Shows]: what the role knows, the starters and older turns, the status lines with `o) open it`, an act the role names printed as its command, the subject's notices while the chat stays; with its texts.
-* xref:20-texts-projects.adoc[Texts: Projects], xref:21-texts-starting.adoc[Texts: Starting Work], xref:22-texts-actions.adoc[Texts: Actions] and xref:22-texts-actions-keys.adoc[its keys]: the terminal's own texts of parts 17 to 19, in English and German.
+* xref:20-texts-projects.adoc[Texts: Projects], xref:21-texts-starting.adoc[Texts: Starting Work], xref:22-texts-actions.adoc[Texts: Actions on Plans and Epics] and xref:22-texts-actions-keys.adoc[its keys]: the terminal's own texts of parts 17 to 19, in English and German.
 * xref:15-overview.adoc[The Overview]: the overview of running work across projects, as a full-screen view (`plans`) and as a tree (`status`); keys, live updates, where the operator left it.
 * xref:24-reports.adoc[Reports]: the unread reports on start, while the console is open, and in the full-screen view (`R`), reading them, a report's detail, and a plan's completion report; `reports`, `reports read`, `reports open`, `plan report`; with its texts.
 * xref:25-system.adoc[System]: the system view of the runtime and its work, printed and full screen (`S` from the overview), and stopping, restarting, and upgrading the runtime with their transcripts; `system`, `runtime stop|restart|upgrade`; with its texts.
@@ -48,8 +48,8 @@ The client holds no step order and no rule of its own: it renders the state the 
 A transcript of every state of the onboarding and of the entry, and of the console at work.
 
 * xref:05-transcripts-entry.adoc[The Entry and the Automatic Run]: the conventions of the transcripts, the entry onboarded and not, the console at work, the guided start, the automatic run.
-* xref:06-transcripts-steps-1-3.adoc[Steps 1 to 3]: language; the harnesses, from one scan, with the icons consent and the default; the models of the enrolled harnesses.
-* xref:07-transcripts-steps-4-7.adoc[Steps 4 to 7]: roles, credentials, providers, plans, done.
+* xref:06-transcripts-steps-1-3.adoc[Steps 1 to 4]: language; the ecosystems, by a link to their shared design; the harnesses, from one scan, with the icons consent and the default; the models of the enrolled harnesses.
+* xref:07-transcripts-steps-4-7.adoc[Steps 5 to 8]: roles, credentials, providers, plans, done.
 * xref:08-transcripts-later.adoc[Later Changes, and Every State]: `config` with arguments, `--no-input`, the harnesses again, a project's own values; the machine settings (`config`), the remembered consents and withdrawing one, the documents mode, a token rotated or replaced, the providers checked again, the paired devices; the table of every state and its transcript.
 * xref:14-transcripts-decisions.adoc[Decisions]: every variant of a decision a plan asks: a clear majority, not reversible, in parts, in own words with read-back and clarification, not voted on, later, none fits, changed, a chat before answering, and a waiver request (link:../shared/decisions.adoc[Decisions] is what both clients show).
 
@@ -59,9 +59,9 @@ A transcript of every state of the onboarding and of the entry, and of the conso
 Every text of the onboarding, the entry, and the console as keys of the message catalogue, English and German.
 
 * xref:09-texts-common.adoc[Common, Frame, Automatic Run]: the conventions of the texts, the area `common`, the frame of the onboarding, the automatic run.
-* xref:10-texts-steps-1-2.adoc[Steps 1 and 2]
-* xref:11-texts-steps-3-5.adoc[Steps 3 to 5]
-* xref:12-texts-steps-6-7.adoc[Steps 6 and 7]
+* xref:10-texts-steps-1-2.adoc[Steps 1 to 3]
+* xref:11-texts-steps-3-5.adoc[Steps 4 to 6]
+* xref:12-texts-steps-6-7.adoc[Steps 7 and 8]
 * xref:13-texts-operator.adoc[Only the Terminal]: the prompt line, the keys, the entry.
 * xref:23-texts-settings.adoc[Machine Settings and Paired Devices]: the shared texts of the machine settings, and the terminal's own of `config`, `config consents`, `config documents`, `credentials rotate|set`, `config providers --verify`, and `web devices`.
 * The terminal's own texts of the console (the window title's badges, the notices), and of decisions in the console stand with their part: xref:04-console.adoc#texts-operator-console[The Console], xref:14-transcripts-decisions.adoc#texts-operator-decisions[Decisions].
@@ -73,14 +73,5 @@ Each part stays below 500 lines; a part that grows beyond is split.
 
 Each open point names who decides it.
 
-* *The model probes and the advice in one consent state* (with link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5]). `catalogue.consent` asks two consents in one state; the terminal answers both or the probes alone (xref:06-transcripts-steps-1-3.adoc#t-models[3 Models]). The web design shows the same as two choices of one screen.
+* *The model probes and the advice in one consent state* (with link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5]). `catalogue.consent` asks two consents in one state; the terminal answers both or the probes alone (xref:06-transcripts-steps-1-3.adoc#t-models[4 Models]). The web design shows the same as two choices of one screen.
 * *The line editor and its native verification*. `pm-operator` uses JLine 4 (`jline-reader`, `jline-terminal`, `jline-terminal-ffm`) and no JNI provider; the native image bundles the message catalogue and ships no library of `jline-native`. The transcript tests drive the JVM through the `OperatorContext` test seam (a terminal provider and the interactivity flag, set by a test alone) and the native binary through `script(1)` as its pseudo terminal, both at the fixed 80x24 grid and against the same `.transcript` files. To be measured by `plan-marshall/pm-mcp-clients`: the size and time to the first prompt with and without the line editor, `Ctrl+C` during a running verb, and the FFM provider's signal handler under the macOS hardened runtime.
-
-[#closed-idle-lock]
-== Closed: The Idle Lock of the Console
-
-*The idle lock of the console* follows from ADR 003
-(link:../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]), not from a decision of its own: a console left open on
-an unattended screen answers questions for anyone at the keyboard, and a lock after an idle time would need a way to
-unlock that a coding agent cannot produce — a local proof of presence. The
-product has none, so there is no idle lock and the bystander risk stays the accepted risk of the operator channel.

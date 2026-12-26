@@ -59,6 +59,10 @@ The mnemonics of starting work, one letter per link relation, in the catalogue l
 |i
 |i
 
+|`operator.start.key.kit`
+|k
+|k
+
 |`operator.start.key.follow`
 |f
 |f

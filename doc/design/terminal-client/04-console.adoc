@@ -8,7 +8,7 @@
 
 link:README.adoc[Terminal Client] » The Console
 
-_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-2[UC-PLN-2], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-6[UC-PLN-6]_
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-2[UC-PLN-2], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-8[UC-PLN-8]_
 
 Status: `AGREED`.
 
@@ -30,7 +30,7 @@ pm-mcpd 0.9.1 running · web paired · 7 unread reports
 ! 18 need you   ▶ 3 run   ‖ 2 paused   : 9 decide · 1 review · 5 unblock · 3 machine
 ----
 * `Enter` on the empty prompt continues an unfinished onboarding where it stopped, the first one in runtime order when several are open (the machine's first while it is not complete, it gates the others); `project setup --entry -- <entry_id>` continues a specific being-added run's (<<being-added-address>>). Without an open onboarding it prints the status block. A question is never taken by `Enter` alone (<<answering>>).
-* *The window title* carries the badges: `pm-operator [setup 3/7 · setup cui-parent 5/9 · 2 questions]`, the open onboardings first, the machine's (`setup 3/7`) and each project's that has not completed, then one badge with its count per kind of the runtime's `needs_operator` summary that is not zero. Only whole badges are shown, as many as fit the terminal's width.
+* *The window title* carries the badges: `pm-operator [setup 4/8 · setup cui-parent 5/10 · 2 questions]`, the open onboardings first, the machine's (`setup 4/8`) and each project's that has not completed, then one badge with its count per kind of the runtime's `needs_operator` summary that is not zero. Only whole badges are shown, as many as fit the terminal's width.
 * `/` at the prompt opens the find field (`shared/needs-and-find.adoc#terminal`): text typed after it searches straight away — `/relay` finds the work whose id or title carries `relay` — and a bare `/` opens the field, where `Enter` lists the matches (xref:01-commands.adoc#commands[the verb `find`]). `Esc` leaves the field with nothing sent, and an empty text is refused with the catalogue's own text, never with a usage line. `/` is free at this prompt and is no verb of its own; `/find relay` searches for the text `find relay`, and inside the overview `/` stays the list filter (xref:15-overview.adoc#full-screen[The Overview]).
 * The count changes while the operator types: the console reads what waits again on every event that can change it, the runtime's `needs_operator` summary and the open onboardings, and the prompt is redrawn with the typed text and the cursor where they were. The prompt of a line that is being read keeps the count it was drawn with; the refreshed one appears at its next draw, and the window title changes at once.
 
@@ -108,6 +108,11 @@ A notice is one line: `!`, the act verb the kind asks for, the id of a decision 
 |`1 credential` (`operator.console.badge.credential`)
 |`credentials`
 
+|`bundle_drift`
+|`! Update  claude · bundle outdated  →  harness update claude`
+|`1 harness bundle` (`operator.console.badge.bundle_drift`)
+|`harness update <harness_id>`
+
 |`cleanup_due`
 |`! Clean up  →  cleanup`
 |`1 cleanup due` (`operator.console.badge.cleanup_due`)
@@ -123,7 +128,7 @@ The command in the last column is one derivation: the pushed notice prints it, `
 
 A notice is raised for an item a change adds. What the console's status read at start showed is no addition; an item beyond it — the first credential that arrives after a start whose status read showed none — raises its notice like any later one.
 
-The holds among the kinds are exactly `stalled`, `overdue`, `condition`, `integrity_hold`, `held`, and `landing_failed`; the command of each opens the hold with its acts (xref:19-actions.adoc#holds[What Holds a Plan]). The open onboardings are badges of the window title, not notices: `setup 3/7` for the machine (`operator.console.badge.setup`) and `setup cui-parent 5/9` for each project's (`operator.console.badge.setup_project`), whose name is the checkout's directory because a being-added run has no project id (`<<being-added-address>>`).
+The holds among the kinds are exactly `stalled`, `overdue`, `condition`, `integrity_hold`, `held`, and `landing_failed`; the command of each opens the hold with its acts (xref:19-actions.adoc#holds[What Holds a Plan]). The open onboardings are badges of the window title, not notices: `setup 4/8` for the machine (`operator.console.badge.setup`) and `setup cui-parent 5/10` for each project's (`operator.console.badge.setup_project`), whose name is the checkout's directory because a being-added run has no project id (`<<being-added-address>>`).
 
 A notice is printed *above* the prompt: the line the operator is typing is taken off, the notice is printed, and the prompt is drawn again with the typed text and the cursor where they were. Nothing typed is lost, and nothing typed becomes an answer.
 
@@ -235,15 +240,8 @@ view hands off), the view:
 
 An error in the dialogue leaves the terminal in the normal screen; the view re-enters its alternate
 screen on the next turn and shows the error in its status row, so the console keeps the view open
-rather than reporting the error at its prompt. `Ctrl+C` is the interrupt of
-the exit-code table where the dialogue maps it: an action, a hold and a review that the view opens
-leave it with `130` and send nothing, and so do the runtime acts (stop, restart, upgrade, check),
-project add and setup, and the decision the view opens with `!`, whose confirmations are dialogues of
-the view as well. The verb that opened
-the view ends the program with that status, so the operator's interrupt reaches the shell; a view
-the console opened returns to the console's prompt with it, as every other verb does, and the view's
-other dialogues — the chat, a start, the settings and the confirmation — still leave back to the
-view as `q` does. The view's
+rather than reporting the error at its prompt. Which dialogues `Ctrl+C` leaves back to the view, and
+which with the interrupt status, is xref:03-dialogues.adoc#keys[Links as Keys and Numbers]. The view's
 `finally` always restores the terminal state, so a terminal is never left in the alternate screen,
 with the cursor hidden, or in keypad application mode.
 
@@ -257,7 +255,7 @@ with the cursor hidden, or in keypad application mode.
 |`Ctrl+C`
 |clears the line; `↑` brings it back
 |prints `exit or Ctrl+D leaves the console`
-|leaves the dialogue to the prompt, as `q`; in an action, a hold, a review, the runtime acts, project add and setup, or the decision the view opens (`!`), it leaves the view with `130`, which ends the program when a verb opened the view and returns to the prompt when the console did
+|leaves the dialogue to the prompt, as `q`; in a dialogue the full-screen view opened, as xref:03-dialogues.adoc#keys[Links as Keys and Numbers] says
 
 |`Ctrl+D`
 |deletes the character under the cursor
@@ -278,11 +276,6 @@ with the cursor hidden, or in keypad application mode.
 * `exit` leaves the console as `Ctrl+D` does, and the two count together: while questions are open the first of them, whichever it is, names the open questions and stays, and the second leaves (xref:05-transcripts-entry.adoc#t-console-exit[Leaving with Open Questions]). A line entered in between, an empty one included, starts the count again, so the next `exit` or `Ctrl+D` names the open questions once more. Without an open question either leaves at once. The exit code is `0` in every case.
 * One `Ctrl+C` is taken by one reader. It ends the read it was typed at and nothing behind it: the chat of a decision is left and the decision's prompt reads on, a dialogue is left and the console's prompt prints no hint of its own, and at the empty prompt the hint is printed once. On the system terminal the key itself can stay in the input after the interrupt has ended the read; whoever reads on takes it out first (`InterruptKey`).
 * The history holds typed commands only, in `$XDG_STATE_HOME/pm-operator/history` (default `~/.local/state/pm-operator/history`, mode `0600`), outside `<PM_MCP_BASE>`, whose only writer is the runtime; answers of dialogues and questions, and every secret, are never written to it.
-
-[#console-raw-mode-decision]
-=== Decision: Terminal Raw-Mode Switch and Reader-Ready Condition
-
-Where JLine falls back to the `exec` provider, the prompt a dialogue draws is followed by JLine's `stty` child that switches the terminal to raw mode. Ctrl+C typed in that window can kill the child (`java.io.IOError: Error executing '/bin/stty ...'`) rather than reaching the reader. No output marks the end of that switch, and a probe key would change the dialogue's own state; the drawn prompt is therefore the last condition the harness can read.
 
 [#notifications]
 === Notifications
@@ -316,7 +309,7 @@ Every text that comes from the runtime and may come from a model or a repository
 [#console-security]
 === The Operator Checks
 
-The console is entered without the operator checks: reading questions, reports, projects, roles, the settings views and a plan or epic view is not an operator act, nor is the help of any verb (`--help`, that of an act too) or `web` alone, which prints the ways in, and the terminal that a coding agent drives may read them (link:../../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation], item 2). The checks run on every act: the dispatcher checks the line the operator typed before it runs it, and each act verb checks again before it sends anything, so an act is refused with exit code `4` and the catalogue text whether it was typed in the console or run as one shell command. The exception is the signal `drain`, which keeps its own rules as xref:01-commands.adoc#command-tree[the verb list] says. The entry flow's offer of the web app is an act too — enabling the loopback listener and issuing a pairing code — so in a refused environment the console opens without it. The checks are a speed bump, not a boundary: an agent that drives a real terminal (through `tmux` or `expect`) passes them, which is the accepted risk of the operator channel and stays so. Every answer and every change is audited with channel `cli`.
+The console is entered without the operator checks: reading questions, reports, projects, roles, the settings views and a plan or epic view is not an operator act, nor is the help of any verb (`--help`, that of an act too) or `web` alone, which prints the ways in, and the terminal that a coding agent drives may read them (link:../../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation], item 2). The checks run on every act: the dispatcher checks the line the operator typed before it runs it, and each act verb checks again before it sends anything, so an act is refused with exit code `4` and the catalogue text whether it was typed in the console or run as one shell command. The exception is the signal `drain`, which keeps its own rules as xref:01-commands.adoc#command-tree[the verb list] says. The entry flow's offer of the web app is an act too — enabling the loopback listener and issuing a pairing code — so in a refused environment the console opens without it. The checks are a speed bump, not a boundary: an agent that drives a real terminal (through `tmux` or `expect`) passes them, which is the accepted risk of the operator channel and stays so. The console has no idle lock: one left open on an unattended screen answers for anyone at the keyboard, because an unlock that a coding agent cannot produce needs a local proof of presence, which the product does not have; that is the same accepted risk (link:../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]). Every answer and every change is audited with channel `cli`.
 
 [#line-editor]
 === Line Editor
@@ -428,6 +421,10 @@ The texts of the status block (`operator.console.status.*`), of the numbered lis
 |`operator.console.badge.credential`
 |{count, plural, one {# credential} other {# credentials}}
 |{count, plural, one {# Zugangsdaten} other {# Zugangsdaten}}
+
+|`operator.console.badge.bundle_drift`
+|{count, plural, one {# harness bundle} other {# harness bundles}}
+|{count, plural, one {# Harness-Bundle} other {# Harness-Bundles}}
 
 |`operator.console.badge.cleanup_due`
 |{count, plural, one {# cleanup due} other {# cleanup due}}

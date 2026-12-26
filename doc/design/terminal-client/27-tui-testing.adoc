@@ -294,6 +294,11 @@ it is test code only.
   harness, where each capture starts a mock runtime and a process; 15 to 20 seconds in the
   capability suite), never a fixed sleep for the main assertion.
 
+* The drawn prompt is the last condition a test can wait for before it types. Where JLine falls back
+  to its `exec` provider, a `stty` child switches the terminal to raw mode after the prompt is drawn;
+  no output marks the end of that switch, and a probe key would change the dialogue's state, so a
+  `Ctrl+C` typed in that window can end the child instead of reaching the reader.
+
 * What a wait looks at is what the test is about: a line on the screen, a request the fake runtime
   received (`FakeRuntimeServer.requests()`), a latch the code under test releases, the end of a
   process. A test that must show that nothing happens waits for the next thing that does happen, and

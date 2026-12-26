@@ -14,8 +14,6 @@ _Relies on: link:README.adoc#visual-language[Web App, Visual Language] (the toke
 
 Status: `AGREED`. This document is the authority for the components of the web app: the closed vocabulary every view is built from, the specification of each component with its picture, the rules for using them, and the surface the implementation delivers. The source of a component is `pm-web-app/src/lib/components/<Name>.svelte`, with a test beside it and a fixture on the development page `/dev/components` (built only in development). It has five parts: link:components-tags.adoc[Tags and Kinds] (state, reason, count, id, pull request, kind with its tints, phase, markers), link:components-identity.adoc[Identity Marks] (the project and epic marks, letters, glyph set, ten colours and six tones), link:components-fields.adoc[Fields and Forms], link:components-brand.adoc[Brand Pieces] (`BrandMark`, `MascotFigure`, `WaitingMark`), and link:components-chat.adoc[Chat Pieces] (`Chat`, `ChatTurn`, `ProposalCard`, `ChatStatusCard`, `ChatMarkdown`, `VoiceInput`). Its rules speak of _the object shown_ and _the selected row_; which columns show them is the navigation design's (link:navigation.adoc[Navigation]): the object shown is the object column, and the selected row is the row of a list column that opened the column to its right.
 
-The proposal (`doc/claude_review/visual-design/proposals.adoc#VD-P-05`) is the proposal behind the first components; this document is the authority, and every component is specified here.
-
 [#rules]
 == Rules Every Component Keeps
 
@@ -195,7 +193,7 @@ The WAI-ARIA menu button pattern, one implementation for `RowMenu` and the `Acti
 * Activating an entry closes the menu, returns the focus to the trigger and runs the act; a destructive entry opens its `ConfirmDialog`.
 * Every entry has a visible focus ring with at least 3:1 against its surface in both themes, and the 44 px target on a phone.
 
-So a `RowMenu` entry is `id`, `label`, `destructive`, `disabled`, `disabledReason` and `advisory`: `RowMenu` hands its items unchanged to the same `ActMenu` the `ActionBar`'s overflow opens (`RowMenu.svelte`, `ActMenu.svelte`), so a disabled entry stays in the menu and its reason is drawn beside it, and a view passes a reason with every disabled entry it offers. Open: `StartView.svelte` disables _Abandon_ whenever any act is busy (`disabled: busy`, true for a Sources request and for every other busy act) with no `disabledReason`, so the entry shows no reason.
+So a `RowMenu` entry is `id`, `label`, `destructive`, `disabled`, `disabledReason` and `advisory`: `RowMenu` hands its items unchanged to the same `ActMenu` the `ActionBar`'s overflow opens (`RowMenu.svelte`, `ActMenu.svelte`), so a disabled entry stays in the menu and its reason is drawn beside it, and a view passes a reason with every disabled entry it offers.
 
 [#row-menu-placement]
 ==== Where the Menu Opens
@@ -286,7 +284,7 @@ A control whose act has a key names the key itself. `Button`, `Link` and `NavLin
 |The same as `Button`, with its `advisory` in the place of the title; only on the anchor, not on the text a link without a known address becomes.
 
 |`NavLink`, the rail's destination (`pm-web-app/src/lib/components/NavLink.svelte`; its props are `href`, `current`, `title`, `testId`, `shortcut`, `class`, `onActivate` and the `children` snippet)
-|`aria-keyshortcuts` only, and none for a sequence: the rail's own bindings are sequences (`g` then the destination's number), so a destination of the rail carries none today. Its `title` stays the destination's name on the collapsed rail.
+|`aria-keyshortcuts` only, and none for a sequence: the rail's own bindings are sequences (`g` then the destination's number), so a destination of the rail carries none. Its `title` stays the destination's name on the collapsed rail.
 
 |An option of `RadioGroup`
 |`aria-keyshortcuts` on the option's radio, and the key as the `title` of the option's row or card.
@@ -384,7 +382,7 @@ Every component draws these itself, so every use has them:
 * *Focus*: the `--focus-ring` on everything that takes the focus, menu entries, a `RowLink`'s row and the options of a `SegmentedControl` included.
 * *Disabled*: always with its reason (`disabledReason`), never only greyed out.
 * *Busy*: `Button` `loading`, never a changed label.
-* *Pressed, chosen, current, selected*: `aria-pressed` for a `Toggle`, `aria-checked` for an option of a `SegmentedControl`, `aria-current="page"` on the title link of a selected `RowLink`, `aria-current="true"` on the selected row of any other list, `aria-selected` for a tab. *Selection (OP-7a)*: the selected row carries the brand-subtle ground and a 3 px `--color-brand` bar at its inline start; the selected node of the `FlowRail` carries the focus ring (`--focus-ring`), never the ground alone.
+* *Pressed, chosen, current, selected*: `aria-pressed` for a `Toggle`, `aria-checked` for an option of a `SegmentedControl`, `aria-current="page"` on the title link of a selected `RowLink`, `aria-current="true"` on the selected row of any other list, `aria-selected` for a tab. *Selection*: the selected row carries the brand-subtle ground and a 3 px `--color-brand` bar at its inline start; the selected node of the `FlowRail` carries the focus ring (`--focus-ring`), never the ground alone.
 * *Targets*: at least `24 × 24 px`, and `44 × 44 px` below `768 px`, for every control — icon buttons, a favourite star and the row menu included. Every look of a `Link` and of an `ExternalLink` is such a control; the one exception is the text look in running text (directly inside a paragraph, a list item, a definition, a table cell, a figure caption or a block quote), which takes the size of its line and is exempt from the target size (the inline-link exception of WCAG 2.5.8).
 
 [#clickable]
@@ -410,7 +408,7 @@ The template of every lens: it draws the chain of levels as columns and owns the
 * *The focus*: after a shift of the window it moves the focus to the heading of the column now in view and announces it in the frame's live region; a column out of the window is not rendered.
 * *The template owns the columns, never the items*: the view gives each level and fills its column; it keeps its rows, its filter, its matches, its selection and its `j`/`k`/`Enter`.
 
-Source and surface: `pm-web-app/src/lib/templates/TriagePage.svelte`, tests in `TriagePage.test.ts`; the props are `levels` (`key`, `kind`, `title`, `href`, `state`), `label`, `side` (the snippet of the side column, the chat), `sideOpen` (whether it is shown, from `chat=open`) and `onHideSide` (called by _Hide the chat_ and `Escape`, which replace the address), with one snippet per level for its column's body and one for the object column. The template computes the side column's width from its container; the view gives only its content. `WizardPage` takes the same three props, and the package that builds the column engine builds them on both (the operator, 2026-11-10, D6). Its footer (`WizardFooter.svelte`: _Back_ at the start, the secondary acts and the primary act at the end) is drawn by the template or, where a screen is a component of its own as in the onboarding, by the screen.
+Source and surface: `pm-web-app/src/lib/templates/TriagePage.svelte`, tests in `TriagePage.test.ts`; the props are `levels` (`key`, `kind`, `title`, `href`, `state`), `label`, `side` (the snippet of the side column, the chat), `sideOpen` (whether it is shown, from `chat=open`) and `onHideSide` (called by _Hide the chat_ and `Escape`, which replace the address), with one snippet per level for its column's body and one for the object column. The template computes the side column's width from its container; the view gives only its content. `WizardPage` takes the same three props. Its footer (`WizardFooter.svelte`: _Back_ at the start, the secondary acts and the primary act at the end) is drawn by the template or, where a screen is a component of its own as in the onboarding, by the screen.
 
 [#object-page]
 === ObjectPage: the Object Column

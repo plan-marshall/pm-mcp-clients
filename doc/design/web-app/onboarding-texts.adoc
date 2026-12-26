@@ -8,7 +8,7 @@
 
 link:../README.adoc[Design] » link:README.adoc[Web App] » Onboarding, Texts
 
-_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-1[UC-ONB-1], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-2[UC-ONB-2], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-3[UC-ONB-3], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-7[UC-ONB-7], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-8[UC-ONB-8], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-9[UC-ONB-9]_
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-1[UC-ONB-1], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-2[UC-ONB-2], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-3[UC-ONB-3], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-7[UC-ONB-7], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-8[UC-ONB-8], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-9[UC-ONB-9], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-11[UC-ONB-11]_
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc[State Catalogue, Machine Onboarding], link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc[Onboarding Aspects, Part 2], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[CLI, Coordination & Security, Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App]_
 
@@ -17,7 +17,7 @@ Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction a
 [#texts]
 == Texts
 
-Every text of the screens above is a key of the message catalogue (link:../shared/texts-and-languages.adoc#keys[Texts and Languages, Keys and Packs]). The keys of the areas `common` and `onboard` are shared with the terminal client; their texts are in the packs, which the terminal's text documents link (link:../terminal-client/09-texts-common.adoc#texts[Common, Frame, Automatic Run], link:../terminal-client/10-texts-steps-1-2.adoc[Steps 1 and 2] and link:../terminal-client/11-texts-steps-3-5.adoc[Steps 3 to 5], link:../terminal-client/12-texts-steps-6-7.adoc[Steps 6 and 7]); the web app adds the keys of the area `web` below for what only it shows. A shared label written in lower case (a link label of the terminal, `look again`) is shown on a button with its first letter capitalised (_Look again_, _Suche erneut_); the text is the same.
+Every text of the screens above is a key of the message catalogue (link:../shared/texts-and-languages.adoc#keys[Texts and Languages, Keys and Packs]). The keys of the areas `common` and `onboard` are shared with the terminal client; their texts are in the packs, which the terminal's text documents link (link:../terminal-client/09-texts-common.adoc#texts[Common, Frame, Automatic Run], link:../terminal-client/10-texts-steps-1-2.adoc[Steps 1 to 3] and link:../terminal-client/11-texts-steps-3-5.adoc[Steps 4 to 6], link:../terminal-client/12-texts-steps-6-7.adoc[Steps 7 and 8]); the web app adds the keys of the area `web` below for what only it shows. A shared label written in lower case (a link label of the terminal, `look again`) is shown on a button with its first letter capitalised (_Look again_, _Suche erneut_); the text is the same.
 
 [#texts-shared]
 === Shared Keys Used Here
@@ -27,7 +27,7 @@ Every text of the screens above is a key of the message catalogue (link:../share
 |Screen |Keys
 
 |xref:onboarding.adoc#frame[frame]
-|the steps `onboard.step.language`, `.harnesses`, `.models`, `.roles`, `.credentials`, `.providers`, `.plans`; answered elsewhere `common.error.state_moved`; the fallback of a state without a web screen `onboard.missing_screen.title`, `.body` (with `{command}`), `.command`, `.back`, and the field labels `onboard.state.cause`, `.fix`
+|the steps `onboard.step.language`, `.ecosystems`, `.harnesses`, `.models`, `.roles`, `.credentials`, `.providers`, `.plans`; answered elsewhere `common.error.state_moved`; the fallback of a state without a web screen `onboard.missing_screen.title`, `.body` (with `{command}`), `.command`, `.back`, and the field labels `onboard.state.cause`, `.fix`
 
 |xref:onboarding.adoc#model-at-work[model-at-work]
 |`common.model.working`, `common.consent.tokens.estimate`, `common.model.no_result`
@@ -40,6 +40,9 @@ Every text of the screens above is a key of the message catalogue (link:../share
 
 |xref:onboarding-step-1.adoc#language[language]
 |`onboard.language.choose.title`, `.interface`, `.model`, `.model_same`, `.glossary_note`, `.why`, `.action_both`, `.action_split`; `onboard.language.name.<locale>`; `common.from.system_locale`
+
+|xref:onboarding.adoc#ecosystems[ecosystems]
+|the keys of link:../shared/kit.adoc#texts[The Kit, Texts]
 
 |xref:onboarding.adoc#harness-icons-consent[harness-icons-consent]
 |`onboard.harness.icons-consent.title`, `onboard.harness.fetch-icons.title`, `onboard.harness.fetch_icons.failed`, `onboard.harness.scan.title`; `common.consent.withdraw_hint` (link:../shared/consents.adoc#texts[Consents, Texts])
@@ -78,7 +81,7 @@ Every text of the screens above is a key of the message catalogue (link:../share
 |`onboard.completed.title`; `project.explorer.add` (link:../shared/project-explorer.adoc#texts[Project Explorer])
 |===
 
-Every `onboard` key named above has its texts in the pack link:https://github.com/plan-marshall/pm-mcp-clients/blob/main/pm-api/src/main/resources/messages/onboarding.en.properties[`onboarding.en.properties`] with its German twin, shared with the terminal client, since its dialogues say the same (link:../terminal-client/09-texts-common.adoc#texts[Common], link:../terminal-client/10-texts-steps-1-2.adoc[Steps 1 and 2], link:../terminal-client/11-texts-steps-3-5.adoc[Steps 3 to 5], link:../terminal-client/12-texts-steps-6-7.adoc[Steps 6 and 7]).
+Every `onboard` key named above has its texts in the pack link:https://github.com/plan-marshall/pm-mcp-clients/blob/main/pm-api/src/main/resources/messages/onboarding.en.properties[`onboarding.en.properties`] with its German twin, shared with the terminal client, since its dialogues say the same (link:../terminal-client/09-texts-common.adoc#texts[Common], link:../terminal-client/10-texts-steps-1-2.adoc[Steps 1 to 3], link:../terminal-client/11-texts-steps-3-5.adoc[Steps 4 to 6], link:../terminal-client/12-texts-steps-6-7.adoc[Steps 7 and 8]).
 
 [#texts-speech]
 === The Speech Role

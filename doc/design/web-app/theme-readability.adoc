@@ -19,14 +19,14 @@ Status: `AGREED`. This document is the design authority for theme readability, s
 
 The web app supports both light and dark themes, chosen at the rail foot on a desktop, on the entry pages a phone shows and in the settings' tab _This browser_, as light, dark, or system, and remembered per browser. `system` follows the browser's `prefers-color-scheme`; an explicit choice overrides it, and the choice is applied before the first paint. Three rules keep every view readable in both themes, each with its check (<<verification-matrix>>):
 
-. **A control inherits its text colour (F1):** the reset in `base.css` gives every button and field `color: inherit`, so no control falls back to the browser's default black text on a dark ground.
-. **Every token reference resolves (F2):** a colour token a view or a component names is declared in `tokens.css`.
-. **No colour literal outside the tokens (F3):** no hex or rgba literal and no fallback literal (`var(--token, #hex)`) stands in a component or a scoped style; the exceptions are named in <<audit-allowlist>>.
+. **A control inherits its text colour:** the reset in `base.css` gives every button and field `color: inherit`, so no control falls back to the browser's default black text on a dark ground.
+. **Every token reference resolves:** a colour token a view or a component names is declared in `tokens.css`.
+. **No colour literal outside the tokens:** no hex or rgba literal and no fallback literal (`var(--token, #hex)`) stands in a component or a scoped style; the exceptions are named in <<audit-allowlist>>.
 
 [#token-contract]
 == The Design Token Contract
 
-The tokens of design system v2 are declared in `pm-web-app/src/styles/tokens.css`, following link:../../claude_review/visual-design/proposals.adoc#VD-P-02[VD-P-02] to link:../../claude_review/visual-design/proposals.adoc#VD-P-04[VD-P-04]. `:root` carries the scale every theme shares and the light palette as the default; `@media (prefers-color-scheme: dark) :root`, `[data-theme="light"]` and `[data-theme="dark"]` override the palette. The three theme blocks declare the same set of theme-varying keys and `:root` holds every one of them, and `pm-web-app/src/styles/tokens.test.ts` asserts both directions.
+The tokens of design system v2 are declared in `pm-web-app/src/styles/tokens.css`. `:root` carries the scale every theme shares and the light palette as the default; `@media (prefers-color-scheme: dark) :root`, `[data-theme="light"]` and `[data-theme="dark"]` override the palette. The three theme blocks declare the same set of theme-varying keys and `:root` holds every one of them, and `pm-web-app/src/styles/tokens.test.ts` asserts both directions.
 
 === Colour Tokens
 
@@ -57,7 +57,7 @@ The tokens of design system v2 are declared in `pm-web-app/src/styles/tokens.css
 |`--color-success-subtle` |`#15271D` |`#E9F6EE` |The done block: a success tone on a ground of its own.
 |`--color-neutral` |`#8B95A7` |`#7A808B` |Dot for planned, paused, staged.
 |`--color-kind-project` |`#ADCD4A` |`#606700` |The project kind icon only (never a fill or a word).
-|`--color-kind-epic` |`#EF8BC5` |`#BB2D8C` |The epic kind icon, and the word of the epic badge on `--color-bg-subtle`.
+|`--color-kind-epic` |`#EF8BC5` |`#BB2D8C` |The epic kind icon only (never a fill or a word).
 |`--color-kind-plan` |`#3BCDDC` |`#007785` |The plan kind icon only (never a fill or a word).
 |`--color-on-brand` |`#0E1116` |`#FFFFFF` |The label on a brand-coloured fill.
 |`--color-overlay` |`rgb(0 0 0 / 0.7)` |`rgb(15 23 42 / 0.5)` |The scrim behind a dialog.
@@ -144,15 +144,15 @@ The tokens of design system v2 are declared in `pm-web-app/src/styles/tokens.css
 
 The identity tokens are the ten `--color-id-<hue>` fills and the sixty `--color-id-<hue>-tone-<1..6>` epic tones, with their letter colours `--color-on-id` and `--color-on-id-tone-<1..6>`. A tone is derived from its hue's chroma and hue and the tone's OKLCH lightness, its chroma reduced at fixed lightness and hue until it is inside sRGB; link:components-identity.adoc#tones[Identity Marks, Epic Tones] states the derivation rule and the tone order. `identityTokens.test.ts` computes the letter contrast of every fill and every tone from these tokens and asserts at least 4.71:1 on the ten fills and at least 5.66:1 on every tone of all ten hues in both themes, and recomputes every tone hex from the derivation rule (within one 8-bit step per channel); `tokens.test.ts` keeps every identity token identical in `:root` and the light block, and in the system-dark and dark blocks.
 
-Every value above is the proposal of VD-P-02 except the tuned brand and strong-border values and the tokens the proposal does not name:
+What decides some of these values:
 
-* `--color-brand`, dark, is `#8B7EF9`: the proposed `#7C6CF6` reaches only 4.39:1 as link text on `--color-bg-surface` and 3.94:1 on `--color-bg-subtle`, below the 4.5:1 normal-text threshold.
-* `--color-brand-hover`, dark, is `#A093FB` (proposed: `#8F82F8`), which keeps the hover a visible step above the tuned brand.
-* `--color-border-strong` is `#888880` in light and `#65718B` in dark: at the proposed values (`#CFCFC8` and `#3A4356`) interactive control borders (`--control-border`, aliasing `--color-border-strong`) reach only 1.57:1 in light and 1.74:1 in dark against `--control-bg`, below the WCAG 1.4.11 3:1 non-text contrast threshold; the tuned values clear 3:1 against `--control-bg` and every app/surface/subtle ground in both themes (`FilterInput`, `BlockPalette`, `CredentialEntry`, `WorkControlPanel`, `ProcessDesigner`, `ProjectExplorerView`, `ProjectOnboardingView`, and `SettingsView` inputs and selects use `--control-border` accordingly). Light-theme surfaces, hairline borders, and shadows (`--color-bg-app`, `--color-bg-surface`, `--color-bg-subtle`, `--shadow-1`, `--shadow-2`, `--shadow-overlay`) keep a clear separation and have their VD-P-02 values.
-* `--color-on-brand`, which the proposal does not name, is the ink on a brand-coloured fill: white in light, the app background in dark.
-* `--color-overlay`, which the proposal does not name, is the scrim behind a dialog: a faint dark veil in light, a deeper one in dark.
-* `--color-success-subtle`, which the proposal does not name, has a value of its own in both themes and is no alias of `--color-bg-subtle` (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]). It keeps `--color-text-primary`, `--color-text-secondary`, and `--color-success` at or above 4.5:1 on it in both themes, and `tokens.test.ts` measures all three pairs.
-* `--color-diff-removed` and `--color-diff-added`, which the proposal does not name, are the grounds of a diff's lines in a chat proposal (link:chat.adoc#proposal[Chat and Voice, The Change Proposal]), the one exception to one meaning per colour (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]). The text on them meets 4.5:1 in both themes: `--color-text-primary` 12.3:1 and 12.1:1 in dark, 14.5:1 and 15.1:1 in light; `--color-text-secondary` 7.3:1 and 7.1:1 in dark, 8.0:1 and 8.3:1 in light; `--color-text-muted` 4.9:1 and 4.8:1 in dark, 4.7:1 and 4.9:1 in light (removed, then added). Against the card's `--color-bg-surface` they differ by 1.1:1 to 1.3:1 only, which is enough because the signs `−` and `+` carry the meaning.
+* `--color-brand`, dark, is `#8B7EF9`: a darker `#7C6CF6` reaches only 4.39:1 as link text on `--color-bg-surface` and 3.94:1 on `--color-bg-subtle`, below the 4.5:1 normal-text threshold.
+* `--color-brand-hover`, dark, is `#A093FB`, which keeps the hover a visible step above the brand.
+* `--color-border-strong` is `#888880` in light and `#65718B` in dark: with `#CFCFC8` and `#3A4356` interactive control borders (`--control-border`, aliasing `--color-border-strong`) reach only 1.57:1 in light and 1.74:1 in dark against `--control-bg`, below the WCAG 1.4.11 3:1 non-text contrast threshold; the values taken clear 3:1 against `--control-bg` and every app/surface/subtle ground in both themes (`FilterInput`, `BlockPalette`, `CredentialEntry`, `WorkControlPanel`, `ProcessDesigner`, `ProjectExplorerView`, `ProjectOnboardingView`, and `SettingsView` inputs and selects use `--control-border` accordingly). Light-theme surfaces, hairline borders, and shadows (`--color-bg-app`, `--color-bg-surface`, `--color-bg-subtle`, `--shadow-1`, `--shadow-2`, `--shadow-overlay`) keep a clear separation.
+* `--color-on-brand` is the ink on a brand-coloured fill: white in light, the app background in dark.
+* `--color-overlay` is the scrim behind a dialog: a faint dark veil in light, a deeper one in dark.
+* `--color-success-subtle` has a value of its own in both themes and is no alias of `--color-bg-subtle` (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]). It keeps `--color-text-primary`, `--color-text-secondary`, and `--color-success` at or above 4.5:1 on it in both themes, and `tokens.test.ts` measures all three pairs.
+* `--color-diff-removed` and `--color-diff-added` are the grounds of a diff's lines in a chat's proposal (link:chat.adoc#proposal[Chat and Voice, The Change Proposal]) and in a plan's changes (link:plan-view-interaction.adoc#changes[Plan View Interaction, The Changes Tab]), the one exception to one meaning per colour (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]). The text on them meets 4.5:1 in both themes: `--color-text-primary` 12.3:1 and 12.1:1 in dark, 14.5:1 and 15.1:1 in light; `--color-text-secondary` 7.3:1 and 7.1:1 in dark, 8.0:1 and 8.3:1 in light; `--color-text-muted` 4.9:1 and 4.8:1 in dark, 4.7:1 and 4.9:1 in light (removed, then added). Against the card's `--color-bg-surface` they differ by 1.1:1 to 1.3:1 only, which is enough because the signs `−` and `+` carry the meaning.
 
 === Mascot Palette Tokens
 
@@ -171,7 +171,7 @@ The five colours of the brand icon, `--color-mascot-*`, are the same in both the
 
 === Type Scale
 
-The scale of VD-P-03 is declared as size, line height and weight. The sizes are the px of the proposal as rem equivalents at the 16 px root, so a larger browser font size scales the interface.
+The scale is declared as size, line height and weight. The sizes are the px of the table as rem equivalents at the 16 px root, so a larger browser font size scales the interface.
 
 [cols="1,1,1,1,3",options="header"]
 |===
@@ -191,11 +191,11 @@ Each size carries its line height as `--line-height-xs` to `--line-height-3xl`; 
 
 === Spacing, Radius, Elevation, Motion and Breakpoints
 
-* *Spacing*: `--space-1` to `--space-16` on the 4 px scale of VD-P-04, including 48 px (`--space-12`) and 64 px (`--space-16`).
+* *Spacing*: `--space-1` to `--space-16` on a 4 px scale, including 48 px (`--space-12`) and 64 px (`--space-16`).
 * *Radius*: `--radius-sm` 6 px, `--radius-md` 8 px, `--radius-lg` 12 px, `--radius-full`.
 * *Elevation*: `--shadow-1` (cards in light), `--shadow-2` (popovers), `--shadow-overlay` (dialogs). In dark, elevation is the surface step and the shadows stay faint; each of the three is declared per theme.
 * *Motion*: `--duration-fast` 120 ms, `--duration-base` 200 ms and `--ease-standard` `cubic-bezier(0.2, 0, 0, 1)`; `prefers-reduced-motion: reduce` sets both durations to `0ms`, so everything that takes its duration from a token stops, and `base.css` turns off smooth scrolling. Stylelint refuses a literal duration in a transition (<<verification-matrix>>).
-* *Breakpoints*: `--breakpoint-tablet` 768 px and `--breakpoint-desktop` 1280 px name the three widths of the proposal: phone below 768 px, tablet 768–1279 px, desktop from 1280 px.
+* *Breakpoints*: `--breakpoint-tablet` 768 px and `--breakpoint-desktop` 1280 px name the three widths: phone below 768 px, tablet 768–1279 px, desktop from 1280 px.
 
 === Base Reset Invariant
 
@@ -273,13 +273,13 @@ The test pyramid enforces theme readability across four automated tiers:
 
 . **Stylelint in the Build (`pm-web-app/stylelint.config.js`):**
   * Lints every `.css` file and every Svelte `<style>` block under `pm-web-app/src` — the latter through `postcss-html` — with `src/styles/tokens.css` as the one ignored file, the single place the colour literals are defined. A component may still carry a literal where the design fixes one — the QR card's white and its caption ink — and it declares that exception on the line, with its reason (<<audit-allowlist>>).
-  * Enforces the token rules of VD-S-08 where a style is written: `color-no-hex` and `color-named: never` for raw colour literals; `function-disallowed-list` for `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()`, while `color-mix()` stays available on token arguments; `declaration-property-value-disallowed-list` for the 26 v1 token names on every property (custom properties included), for `var(--color-attention)` and `var(--color-neutral)` in a `color:` declaration, and for a literal time in `transition`, `transition-duration` or `transition-delay` other than `0s` and `0ms`.
+  * Enforces the token rules where a style is written: `color-no-hex` and `color-named: never` for raw colour literals; `function-disallowed-list` for `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()`, while `color-mix()` stays available on token arguments; `declaration-property-value-disallowed-list` for the 26 v1 token names on every property (custom properties included), for `var(--color-attention)` and `var(--color-neutral)` in a `color:` declaration, and for a literal time in `transition`, `transition-duration` or `transition-delay` other than `0s` and `0ms`.
   * Runs from `npm run lint`, and therefore from the Maven `verify` phase (`npm-lint`), beside the ESLint and vocabulary passes.
   * Makes the described per-line disable the only exception path: `reportDescriptionlessDisables` and `reportNeedlessDisables` are on, so a disable that carries no reason, and a disable that suppresses nothing, are findings too.
 
 . **Static & Token Unit Tests (`pm-web-app/src/styles/tokens.test.ts`):**
-  * Verifies exact key parity between `:root`, `[data-theme="light"]`, `@media (prefers-color-scheme: dark)`, and `[data-theme="dark"]` for every token of VD-P-02.
-  * Asserts the type scale of VD-P-03, and the spacing, radius, elevation, motion and breakpoint tokens of VD-P-04.
+  * Verifies exact key parity between `:root`, `[data-theme="light"]`, `@media (prefers-color-scheme: dark)`, and `[data-theme="dark"]` for every token.
+  * Asserts the type scale, and the spacing, radius, elevation, motion and breakpoint tokens.
   * Audits the WCAG 2.1 AA contrast of the declared pairs in light, dark, and system-dark: every text pair at 4.5:1 or above, every state dot at 3:1 or above, and `--control-border` at 3:1 or above against `--control-bg` and `--color-bg-app`/`--color-bg-surface`/`--color-bg-raised`/`--color-bg-subtle`.
   * Parses all `.svelte` and `.css` files to ensure every `var(--...)` reference exists in the token catalogue.
   * Static regex scanner asserting zero hard-coded `#hex`, `rgb()`, or `hsl()` literals outside the documented colour-literal exceptions.
@@ -295,5 +295,7 @@ The test pyramid enforces theme readability across four automated tiers:
   * Audits every visible element's computed contrast ratio across all 23 `DECLARED_VIEWS`: `OverviewView`, `InboxView`, `PlanView`, `EpicView`, `ReportsView`, `CompletionReportView`, `DecisionView`, `SystemView`, `CleanupView`, `SettingsView`, `ProcessDesigner`, `ProjectExplorerView`, `StartView`, `OnboardingView`, `ProjectOnboardingView`, `PairingView`, `RevokedView`, `ListenerOffView`, `UnreachableView`, `EpicDecompositionView`, `DecompositionReviewView`, `EpicAdoptView`, and `RecipeReadyView`.
   * Captures passing visual evidence and screenshots for both themes.
   * Runs on pushes to `main` via link:../../../.github/workflows/theme-readability.yml[.github/workflows/theme-readability.yml] (non-blocking) and locally with `npm run test:theme` in link:../../../pm-web-e2e/package.json[pm-web-e2e].
+
+The automated accessibility audit of the built app runs with axe-core in the same end-to-end suite.
 
 The self-hosted face has its own tier in `pm-web-e2e/tests/fonts.spec.js`: the browser fetches Inter from the app's own origin, requests no font service, and reads the SIL Open Font License beside the file.

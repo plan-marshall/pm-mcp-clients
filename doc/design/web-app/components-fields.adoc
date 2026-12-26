@@ -77,7 +77,7 @@ Every input is one of these components. No view draws a raw `<input>`, `<textare
 * *`Compose` is owned here.* The chat of the web app uses it and adds what a chat needs (stop, the draft, the counter, references, the microphone); those additions are the chat's design. The instruct fields of the decomposition and the review add the microphone only.
 * *A mode of a view is no field*: switching between views of the same data is a link:components.adoc#segmented-control[`SegmentedControl`], and a setting is never a segmented control.
 
-Source and surface: `pm-web-app/src/lib/components/` (`Field.svelte`, `TextField.svelte`, `TextArea.svelte`, `NumberField.svelte`, `SecretField.svelte`, `CodeField.svelte`, `SelectField.svelte`, `RadioGroup.svelte`, `CheckField.svelte`, `CheckGroup.svelte`, `Compose.svelte`, `FieldError.svelte`, `FormStatus.svelte`; all new), each with its test beside it; `FilterInput.svelte` as it is. `CredentialEntry` and the hand-written rotate dialog of the machine settings become `SecretField`.
+Source and surface: `pm-web-app/src/lib/components/` (`Field.svelte`, `TextField.svelte`, `TextArea.svelte`, `NumberField.svelte`, `SecretField.svelte`, `CodeField.svelte`, `SelectField.svelte`, `RadioGroup.svelte`, `CheckField.svelte`, `CheckGroup.svelte`, `Compose.svelte`, `FieldError.svelte`, `FormStatus.svelte`), each with its test beside it; `FilterInput.svelte` stands beside them.
 
 [#form-shape]
 == One Form Shape

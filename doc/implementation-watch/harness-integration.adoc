@@ -74,7 +74,7 @@ Hazard:: plan-marshall's hooks lived only in git-ignored machine-local configura
 sessions ran with zero mechanical enforcement while documents claimed the rules were enforced.
 Guard:: Server gates are the only enforcement claimed as universal. Every harness-side enforcer (`permission_rule`
 elements) is declared in a scope section of the bundle manifest and recorded with its scope in
-`install-records.json`; `pm-operator client status` reports which enforcers are installed and in which scope; documents
+`install-records.json`; `pm-operator harness status` reports which enforcers are installed and in which scope; documents
 never call a harness-side enforcer universal.
 Fixture:: plan-marshall's checked-in `.claude/settings.json` has no `hooks` key; all 6 hook events live in the
 git-ignored `settings.local.json`.
