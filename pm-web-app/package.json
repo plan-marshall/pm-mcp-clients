@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Web client for plan-marshall operator access",
   "engines": {
-    "node": ">=22.17",
+    "node": ">=22.22.2",
     "npm": ">=10"
   },
   "scripts": {
@@ -44,7 +44,7 @@
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-security": "^3.0.1",
     "globals": "^15.14.0",
-    "jsdom": "^26.0.0",
+    "jsdom": "^31.3.0",
     "postcss-html": "^2.0.1",
     "prettier": "^3.5.0",
     "prettier-plugin-svelte": "^3.3.3",

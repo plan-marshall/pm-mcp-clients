@@ -1032,12 +1032,12 @@ final class StatusCommand implements Callable<Integer> {
         line(text, locale, "pid", status.get("pid"));
         line(text, locale, "listener", status.get("listener"));
         line(text, locale, "socket", status.get("socket_path"));
-        line(text, locale, "started", formatStartedAt(locale, status.get("started_at"), clock));
+        line(text, locale, "started", formatMoment(locale, status.get("started_at"), clock));
         line(text, locale, "web", WebCommand.describe(locale, JsonTree.object(status, "web")));
         return text.toString();
     }
 
-    private static @Nullable String formatStartedAt(String locale, @Nullable Object raw, Clock clock) {
+    static @Nullable String formatMoment(String locale, @Nullable Object raw, Clock clock) {
         if (raw == null) {
             return null;
         }

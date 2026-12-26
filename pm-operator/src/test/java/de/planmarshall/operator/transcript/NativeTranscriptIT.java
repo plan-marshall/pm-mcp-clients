@@ -65,8 +65,8 @@ class NativeTranscriptIT {
             var rendered = PseudoTerminal.run(binary.with("status"), environment(runtime),
                                 Path.of("").toAbsolutePath());
 
-            TranscriptAssert.assertMatches("status", rendered,
-                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"));
+            TranscriptAssert.assertMatches(TranscriptAssert.fixture("status"), rendered,
+                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"), false);
         }
     }
 
@@ -81,8 +81,8 @@ class NativeTranscriptIT {
             var rendered = PseudoTerminal.run(binary.with("plan", "fix-relay", "--all"),
                                 environment(runtime), Path.of("").toAbsolutePath());
 
-            TranscriptAssert.assertMatches("plan-view", rendered,
-                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"));
+            TranscriptAssert.assertMatches(TranscriptAssert.fixture("plan-view"), rendered,
+                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"), false);
         }
     }
 
@@ -97,8 +97,8 @@ class NativeTranscriptIT {
             var rendered = PseudoTerminal.run(binary.with("web", "pair"), environment(runtime),
                                 Path.of("").toAbsolutePath());
 
-            TranscriptAssert.assertMatches("web-pair", rendered,
-                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"));
+            TranscriptAssert.assertMatches(TranscriptAssert.fixture("web-pair"), rendered,
+                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"), false);
         }
     }
 
@@ -113,8 +113,8 @@ class NativeTranscriptIT {
             var rendered = PseudoTerminal.run(binary.with("epic", "relay-hardening"),
                                 environment(runtime), Path.of("").toAbsolutePath());
 
-            TranscriptAssert.assertMatches("control-epic", rendered,
-                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"));
+            TranscriptAssert.assertMatches(TranscriptAssert.fixture("control-epic"), rendered,
+                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"), false);
         }
     }
 
@@ -130,8 +130,8 @@ class NativeTranscriptIT {
                                                     "--description", "Add a Codeberg provider", "--no-input"),
                                 environment(runtime), Path.of("").toAbsolutePath());
 
-            TranscriptAssert.assertMatches("start-plan-no-input", rendered,
-                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"));
+            TranscriptAssert.assertMatches(TranscriptAssert.fixture("start-plan-no-input"), rendered,
+                                new TranscriptNormalizer().replacing(runtime.base(), "<machine-root>"), false);
         }
     }
 

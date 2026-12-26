@@ -119,6 +119,14 @@ public final class PtySession implements AutoCloseable {
     }
 
     /**
+     * @return the executables the operating system reports for the processes that run on the
+     *         pseudo-terminal, {@code script} itself left out
+     */
+    public List<String> runningExecutables() {
+        return process.toHandle().descendants().flatMap(child -> child.info().command().stream()).toList();
+    }
+
+    /**
      * Types the given keys into the running process and flushes them.
      *
      * @param keys the keys to type verbatim

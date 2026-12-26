@@ -1122,9 +1122,10 @@ class WorkChatDialogueTest {
             });
             assertTrue(eventsReady.await(5, TimeUnit.SECONDS));
             virtual.type("go\n\n");
-            awaitScreenContains(virtual, "s) stop the reply");
+            NoticesAndEndedCauses.awaitWritingPrompt(virtual, 1);
             virtual.type("s\n");
-            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(120));
+            // The prompt is drawn again once the line was read, which is before the reply has started.
+            NoticesAndEndedCauses.awaitWritingPrompt(virtual, 2);
             allowStarted.countDown();
             assertTrue(stopCalled.await(5, TimeUnit.SECONDS));
             runner.join(5000);
@@ -3051,16 +3052,13 @@ class WorkChatDialogueTest {
         private Result runIdleNotice(int lines, boolean changes, boolean cursorControl) throws Exception {
             var eventsSent = new CountDownLatch(1);
             var turnPosted = new CountDownLatch(1);
+            var dialogueLeft = new CountDownLatch(1);
             fixture.start((request, response) -> {
                 var path = request.target();
                 if (path.endsWith("/events")) {
                     try (var stream = response.events(200)) {
                         if (!cursorControl) {
-                            try {
-                                assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
-                            } catch (InterruptedException _) {
-                                Thread.currentThread().interrupt();
-                            }
+                            assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
                         }
                         stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
                                             noticePayload(lines)));
@@ -3069,7 +3067,10 @@ class WorkChatDialogueTest {
                             stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
                                                 replyPayload()));
                         }
-                        pump();
+                        // The stream stays open, as the runtime's does, until the dialogue has left it.
+                        assertTrue(dialogueLeft.await(20, TimeUnit.SECONDS));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
                     }
                 } else if (path.endsWith("/chat/turns")) {
                     response.json(202, "{\"turn_id\":\"T-1\"}");
@@ -3101,17 +3102,15 @@ class WorkChatDialogueTest {
                 if (!cursorControl) {
                     term.type("hi\n\n");
                 }
-                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!seenNotice(term, out) && System.nanoTime() < deadline) {
-                    pump();
-                }
+                awaitPrinted(term, out, "\u2013");
                 if (changes) {
                     term.type("changes\n");
-                    pump();
+                    awaitPrinted(term, out, "TASK-4 done");
                 }
                 term.type("q\n");
                 term.endOfInput();
                 awaitEnd(runner);
+                dialogueLeft.countDown();
                 screen = String.join("\n", term.screen().lines());
             }
             return new Result(out.toString(), screen);
@@ -3149,6 +3148,7 @@ class WorkChatDialogueTest {
 
         private String runEnded(String kind, String subject, String endedBy) throws Exception {
             var turnPosted = new CountDownLatch(1);
+            var dialogueLeft = new CountDownLatch(1);
             var chat = emptyChat();
             fixture.start((request, response) -> {
                 var path = request.target();
@@ -3159,7 +3159,7 @@ class WorkChatDialogueTest {
                         ended.put("chat_id", "C-1");
                         ended.put("ended_by", endedBy);
                         stream.send("chat.ended", eventData("chat.ended", subject, ended));
-                        pump();
+                        assertTrue(dialogueLeft.await(20, TimeUnit.SECONDS));
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
@@ -3184,6 +3184,7 @@ class WorkChatDialogueTest {
                 });
                 term.type("hi\n\n");
                 awaitEnd(runner);
+                dialogueLeft.countDown();
             }
             return out.toString();
         }
@@ -3363,13 +3364,17 @@ class WorkChatDialogueTest {
             }
         }
 
-        private static void pump() {
-            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(150));
-        }
-
-        private static boolean seenNotice(VirtualScreenTerminal term, StringWriter out) {
-            return String.join("\n", term.screen().lines()).contains("\u2013")
-                                || out.toString().contains("\u2013");
+        /** Waits until the text stands on the screen or in the output. */
+        private static void awaitPrinted(VirtualScreenTerminal term, StringWriter out, String text)
+                            throws InterruptedException {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!String.join("\n", term.screen().lines()).contains(text) && !out.toString().contains(text)) {
+                assertTrue(System.nanoTime() < deadline, text + " was not printed: " + term.rawOutput());
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+            }
         }
 
         private Map<String, Object> replyPayload() {
