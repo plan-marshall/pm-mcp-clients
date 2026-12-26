@@ -43,6 +43,9 @@ def palette(v: Mapping[str, float]) -> dict[str, tuple[float, float, float]]:
     dark = 0.44 - 0.27 * v['patch_dark']
     colours['dark'] = colorsys.hls_to_rgb((v['fur_hue'] - 6) / 360, dark, 0.62)
     colours['light'] = _rgb('FBE6C2')
+    colours['gold_line'] = _shift(colours['gold'], 0.82)
+    colours['vest_line'] = _shift(colours['vest'], 0.60)
+    colours['shirt_line'] = _shift(colours['shirt'], 0.66, -0.008, 0.62)
     return colours
 
 
@@ -60,9 +63,10 @@ class Look:
         if colour in ('ink', 'white', 'tooth', 'paper'):
             return [(-9.0, base)]
         deep = 1 - 0.34 * v['shade_deep']
-        result = [(-9.0, _shift(base, deep, -0.010)), (-0.95 + 1.20 * v['shade'], base)]
+        dusk = -0.95 + 1.20 * v['shade']
+        result = [(-9.0, _shift(base, deep, -0.010)), (0.0, base)]
         if v['light'] > 0.03 and colour not in ('cream', 'steel', 'band', 'ear_in', 'ear_dark', 'light'):
-            result.append((1.02 - 0.22 * v['light'], _shift(base, 1.10, 0.006)))
+            result.append((1.02 - 0.22 * v['light'] - dusk, _shift(base, 1.10, 0.006)))
         return result
 
     def material(self, colour: str, marks: tuple[str, ...]) -> bpy.types.Material:
@@ -90,6 +94,8 @@ class Look:
             links.new(result, mix.inputs[6])
             links.new(self.ramp(nodes, links, tone, mark), mix.inputs[7])
             result = mix.outputs[2]
+        if colour not in ('ink', 'white', 'tooth'):
+            result = self.body(nodes, links, result, colour)
         glow = nodes.new('ShaderNodeEmission')
         links.new(result, glow.inputs['Color'])
         out = nodes.new('ShaderNodeOutputMaterial')
@@ -97,20 +103,68 @@ class Look:
         self.materials[key] = material
         return material
 
+    def body(self, nodes, links, result, colour: str):
+        """The rim of light, the swell of the form and the grain of the paper, each as strong as its trait."""
+        v = self.v
+
+        def math(kind: str, *inputs):
+            node = nodes.new('ShaderNodeMath')
+            node.operation = kind
+            for slot, value in zip(node.inputs, inputs):
+                if isinstance(value, (int, float)):
+                    slot.default_value = value
+                else:
+                    links.new(value, slot)
+            return node.outputs[0]
+
+        def number(name: str):
+            node = nodes.new('ShaderNodeAttribute')
+            node.attribute_name = name
+            return node.outputs['Fac']
+
+        if v['rim'] > 0.05 and colour != 'paper':
+            mix = nodes.new('ShaderNodeMix')
+            mix.data_type = 'RGBA'
+            links.new(math('MULTIPLY', math('GREATER_THAN', number('rim'), 0.0), 0.30 + 0.35 * v['rim']),
+                      mix.inputs['Factor'])
+            links.new(result, mix.inputs[6])
+            mix.inputs[7].default_value = _linear(_shift(self.colours[colour], 1.22, 0.012))
+            result = mix.outputs[2]
+        swell = math('MULTIPLY_ADD', number('form'), 0.42 * v['volume'], 1 - 0.20 * v['volume'])
+        place = nodes.new('ShaderNodeNewGeometry')
+        for size, strong in ((1.1, 0.26), (16.0, 0.20)):
+            noise = nodes.new('ShaderNodeTexNoise')
+            noise.inputs['Scale'].default_value = size
+            noise.inputs['Detail'].default_value = 3.0
+            links.new(place.outputs['Position'], noise.inputs['Vector'])
+            swell = math('MULTIPLY', swell, math('MULTIPLY_ADD', noise.outputs[0], strong * v['grain'],
+                                                 1 - 0.5 * strong * v['grain']))
+        tint = nodes.new('ShaderNodeVectorMath')
+        tint.operation = 'SCALE'
+        links.new(result, tint.inputs[0])
+        links.new(swell, tint.inputs['Scale'])
+        return tint.outputs[0]
+
     def ramp(self, nodes, links, tone, colour: str):
         """Hard steps between the colours of a part."""
         steps = self.steps(colour)
         ramp = nodes.new('ShaderNodeValToRGB')
-        ramp.color_ramp.interpolation = 'CONSTANT'
+        ramp.color_ramp.interpolation = 'LINEAR' if self.v['soft'] > 0.04 else 'CONSTANT'
         elements = ramp.color_ramp.elements
         while len(elements) > 1:
             elements.remove(elements[-1])
         elements[0].position, elements[0].color = 0.0, _linear(steps[0][1])
+        before = steps[0][1]
+        blur = 0.05 * self.v['soft']
         for begin, rgb in steps[1:]:
-            elements.new(min(1.0, max(0.0, (begin + 1) / 2))).color = _linear(rgb)
+            at = (begin + 2) / 4
+            if blur > 0.002:
+                elements.new(min(1.0, max(0.0, at - blur))).color = _linear(before)
+            elements.new(min(1.0, max(0.0, at + blur))).color = _linear(rgb)
+            before = rgb
         scale = nodes.new('ShaderNodeMath')
         scale.operation = 'MULTIPLY_ADD'
-        scale.inputs[1].default_value = scale.inputs[2].default_value = 0.5
+        scale.inputs[1].default_value, scale.inputs[2].default_value = 0.25, 0.5  # tones from -2 to 2
         links.new(tone.outputs['Fac'], scale.inputs[0])
         links.new(scale.outputs[0], ramp.inputs['Fac'])
         return ramp.outputs['Color']
@@ -173,7 +227,7 @@ def _object(name: str, verts: Array, faces: Array, material: bpy.types.Material,
     data.polygons.add(len(faces))
     data.polygons.foreach_set('loop_start', np.arange(0, faces.size, 4, dtype=np.int32))
     if mesh is not None:
-        for key, numbers in {'tone': mesh.tone, **{f'mark_{k}': m for k, m in mesh.marks.items()}}.items():
+        for key, numbers in {'tone': mesh.tone, 'form': mesh.form, 'rim': mesh.rim, **{f'mark_{k}': m for k, m in mesh.marks.items()}}.items():
             data.attributes.new(key, 'FLOAT', 'POINT').data.foreach_set('value', numbers.astype(np.float32))
     data.update(calc_edges=True)
     data.materials.append(material)

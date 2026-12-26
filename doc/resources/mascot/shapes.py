@@ -23,6 +23,9 @@ class Mesh:
     marks: dict[str, Array] = field(default_factory=dict)
     swell: Array | None = None  # how much of the line each point takes; None is all of it
     flat: bool = False  # a flat piece without a back
+    form: Array | None = None  # how much a point faces the light, for the swell of a form
+    rim: Array | None = None  # positive close inside the outline
+    inside: Array | None = None  # flat pieces: 0 in the middle, 1 at the rim
 
 
 def spline(points: Sequence[Sequence[float]] | Array, count: int, closed: bool = False) -> Array:
@@ -140,7 +143,16 @@ def _outward(mesh: Mesh, line: Array) -> Mesh:
     return mesh
 
 
-def puff(outline: Array, height: float = 0.0, thick: float = 0.05, rings: int = 14) -> Mesh:
+def _dense(outline: Array, step: float = 0.14) -> Array:
+    """Add points on long edges, so that a shade across a flat piece keeps a clean edge."""
+    out = []
+    for here, ahead in zip(outline, np.roll(outline, -1, 0)):
+        count = max(1, int(np.ceil(np.linalg.norm(ahead - here) / step)))
+        out.extend(here + (ahead - here) * k / count for k in range(count))
+    return np.array(out)
+
+
+def puff(outline: Array, height: float = 0.0, thick: float = 0.05, rings: int = 26) -> Mesh:
     """A cushion over a closed outline in the picture plane, the outline exactly kept.
 
     Args:
@@ -149,7 +161,7 @@ def puff(outline: Array, height: float = 0.0, thick: float = 0.05, rings: int = 
         thick: Depth of the rim.
         rings: Steps from the middle to the rim.
     """
-    o = np.asarray(outline, float)
+    o = _dense(np.asarray(outline, float))
     area = np.roll(o, -1, 0)
     if np.sum(o[:, 0] * area[:, 1] - area[:, 0] * o[:, 1]) < 0:
         o = o[::-1]
@@ -173,7 +185,8 @@ def puff(outline: Array, height: float = 0.0, thick: float = 0.05, rings: int = 
     if height <= 0:
         n[-2] = out
     mesh.normals = n.reshape(-1, 3)
-    mesh.swell = np.repeat(share.tolist() + [1.0], len(o)) ** 4
+    mesh.inside = np.repeat([*share.tolist(), 1.0], len(o))
+    mesh.swell = mesh.inside**4
     mesh.flat = True
     return mesh
 
@@ -202,11 +215,42 @@ def rounded(corners: Sequence[Sequence[float]], radius: float | Sequence[float],
     return np.array(out)
 
 
+def hull(points: Array) -> Array:
+    """The rubber band round points of the picture, counter-clockwise."""
+    p = np.unique(np.round(points, 3), axis=0)
+    if len(p) > 900:
+        p = p[:: len(p) // 900]
+    rows = [tuple(q) for q in p]
+
+    def half(run: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        band: list[tuple[float, float]] = []
+        for x, z in run:
+            while len(band) > 1:
+                (ax, az), (bx, bz) = band[-2:]
+                if (bx - ax) * (z - az) - (bz - az) * (x - ax) > 0:
+                    break
+                band.pop()
+            band.append((x, z))
+        return band[:-1]
+
+    return np.array(half(rows) + half(rows[::-1]))
+
+
+def outside(points: Array, band: Array) -> Array:
+    """How far points lie outside a convex outline; negative inside."""
+    start, along = band, np.roll(band, -1, 0) - band
+    away = points[:, None, :] - start[None]
+    share = np.clip((away * along).sum(-1) / np.maximum((along**2).sum(-1), 1e-12), 0, 1)
+    far = np.linalg.norm(away - share[..., None] * along, axis=-1).min(axis=1)
+    left = along[:, 0] * away[..., 1] - along[:, 1] * away[..., 0]
+    return np.where((left > 0).all(axis=1), -far, far)
+
+
 def move(mesh: Mesh, matrix: Array) -> Mesh:
     """Place a mesh with a `4 x 4` matrix of turns and shifts."""
     turn = matrix[:3, :3]
     return Mesh(mesh.verts @ turn.T + matrix[:3, 3], _unit(mesh.normals @ turn.T), mesh.faces, mesh.tone, mesh.marks, mesh.swell,
-                mesh.flat)
+                mesh.flat, mesh.form, mesh.rim, mesh.inside)
 
 
 def matrix(shift: Sequence[float] = (0, 0, 0), yaw: float = 0, roll: float = 0, pitch: float = 0,

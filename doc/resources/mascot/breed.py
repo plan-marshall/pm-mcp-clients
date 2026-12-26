@@ -245,7 +245,10 @@ class Family:
         if not file.exists():
             return cls(folder)
         data = json.loads(file.read_text(encoding='utf-8'))
-        people = [Candidate(**{**entry, 'parents': tuple(entry['parents'])}) for entry in data['candidates']]
+        # a trait that is younger than a candidate had no effect on it, which is its lowest value
+        young = {name: trait.low for name, trait in TRAITS.items()}
+        people = [Candidate(**{**entry, 'parents': tuple(entry['parents']), 'values': {**young, **entry['values']}})
+                  for entry in data['candidates']]
         return cls(folder, people, data['choices'], data['frozen'])
 
     def save(self) -> None:
@@ -304,7 +307,8 @@ def _next(family: Family, options: argparse.Namespace) -> int:
         for place, change in json.loads(options.hand.read_text(encoding='utf-8')).items():
             old = children[int(place)]
             children[int(place)] = replace(old, values=traits.complete({**old.values, **change.get('values', {})}),
-                                           note=change.get('note', old.note), line=change.get('line', old.line))
+                                           note=change.get('note', old.note), line=change.get('line', old.line),
+                                           parents=tuple(change.get('parents', old.parents)))
     family.choices.append({'generation': choice.generation, 'text': text, 'seed': options.seed})
     family.candidates.extend(children)
     return children[0].generation
