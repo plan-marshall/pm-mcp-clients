@@ -605,7 +605,7 @@ final class ReviewDialogue {
             prompt.line(Style.Role.DANGER, "operator.actions.review.dropped", Map.of("item", itemId));
         } else {
             prompt.line(Style.Role.DONE, disposition == keptValue() ? "operator.actions.review.kept"
-                                : "operator.actions.review.moved",
+                                                    : "operator.actions.review.moved",
                                 Map.of("item", itemId, REGISTER_FIELD, disposition == ReviewDisposition.KEPT
                                                     ? REGISTER_FINDINGS : REGISTER_WATCHES));
         }
@@ -684,7 +684,7 @@ final class ReviewDialogue {
         prompt.raw("      " + proposalWord(item)
                             + (item.isDecidedByItsProposal() ? "" : Glyphs.SEP + text("control.review.stays_open"))
                             + (proposal != null && proposal.knownKind() != null
-                                                ? Glyphs.SEP + rationale(proposal) : ""));
+                            ? Glyphs.SEP + rationale(proposal) : ""));
     }
 
     private void sayStillOpen(int leftOpen, int withoutProposal) {

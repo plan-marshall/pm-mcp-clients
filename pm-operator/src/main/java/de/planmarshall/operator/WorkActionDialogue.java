@@ -463,7 +463,7 @@ final class WorkActionDialogue {
 
     private int commonFiles() throws IOException {
         var answer = prompt.askRaw(MessageCatalogue.format(prompt.locale(), "operator.actions.common_files.ask",
-                            Map.of("epic", id)), STATE_ID,
+                                                Map.of("epic", id)), STATE_ID,
                             MessageCatalogue.format(prompt.locale(), "control.epic.overlap", Map.of(COUNT, 0)),
                             id);
         int count;
