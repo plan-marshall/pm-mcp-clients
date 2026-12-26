@@ -1738,7 +1738,7 @@ Every screen, state and message the documents describe, with the row that shows 
 | a dialogue opened, then the view again | terminal-client/15-overview.adoc, Handing Off to a Dialogue | row | T4-from-overview, T7-from-view |
 | rows change while the view is open | terminal-client/15-overview.adoc, Live, and Leaving | row | u-state-view, u-notice-view |
 | q leaves to the prompt or the shell | terminal-client/15-overview.adoc, Live, and Leaving | row | S58, k-overview80-q |
-| the view after a new size | terminal-client/15-overview.adoc, How It Is Built | row | rs-plan-first, rs-help, rs-small; after a key not settled, see tasks.md, What could not be tried |
+| the view after a new size | terminal-client/15-overview.adoc, How It Is Built | row | rs-plan-first, rs-help, rs-small; after a key the overview, a plan and the project list on the native binary (tasks.md, The native binary); the epic, the reports and the system view not tried |
 | the view opens where it was left | terminal-client/15-overview.adoc, Where the Operator Left It | row | D062 |
 | the running work as a printed tree | terminal-client/15-overview.adoc, The Tree | row | S49, V-status~project |
 | the printed tree by epic | terminal-client/15-overview.adoc, The Tree | row | V-status~by-epic |

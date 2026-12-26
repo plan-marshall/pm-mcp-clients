@@ -2736,7 +2736,7 @@ Evidence: `seen` was read on a picture; `concluded` follows from what was seen a
 - **Picture:** `D147__80x24__en__dark.png`
 - **Proposed change:** Show the given id in the ready step and refuse one of a wrong form before the start.
 - **Old id:** none
-- **Evidence:** seen, reproduced twice; lowered from major at the second look: the plan gets the id the person typed and the last line names it; with --no-input nobody decides anything on the wrong line.. On `main` since: settled by #980: the ready step shows the id that was typed, `[Not_An_Id]`, without "from the title"; the mock still accepts an id of a wrong form
+- **Evidence:** seen, reproduced twice; lowered from major at the second look: the plan gets the id the person typed and the last line names it; with --no-input nobody decides anything on the wrong line. On `main` since: settled by #980: the ready step shows the id that was typed, `[Not_An_Id]`, without "from the title"; the mock still accepts an id of a wrong form
 
 ### CR2-183 — A recipe that asks for a request does not say so
 
@@ -3126,7 +3126,7 @@ Evidence: `seen` was read on a picture; `concluded` follows from what was seen a
 - **Picture:** `V-credentials-remove__80x24__en__dark__good.png`
 - **Proposed change:** Name the entry and the providers and plans that use it, and ask before the request.
 - **Old id:** none
-- **Evidence:** seen, reproduced twice; lowered from major at the second look: the command names exactly the entry it removes, and a token can be entered again; what is missing is a word on what uses it.. On `main` since: settled by #979: the client asks "Remove the token github? This cannot be undone." and removes nothing without `y`
+- **Evidence:** seen, reproduced twice; lowered from major at the second look: the command names exactly the entry it removes, and a token can be entered again; what is missing is a word on what uses it. On `main` since: settled by #979: the client asks "Remove the token github? This cannot be undone." and removes nothing without `y`
 
 ### CR2-209 — Results of models, roles and providers do not say what was set
 
@@ -4637,7 +4637,7 @@ Evidence: `seen` was read on a picture; `concluded` follows from what was seen a
 - **How to reach it:** the native binary under de_DE.UTF-8: system; epic relay-hardening; plan report relay-aborted; the console with unread reports
 - **Size, language, mode:** 80x24 de, native binary
 - **What a person sees:** "5 ungelesene Berichte seit 15. Oct", "Tokens ≥ 3.86 Mio. (≥ 3.52 Mio. rein", "gibt 1.9 GB frei"; the same client on a JVM writes "15. Okt.", "3,86 Mio.", "1,9 GB"
-- **Why it is wrong:** doc/design/shared/texts-and-languages.adoc:349: a count is written "with the decimal separator of the interface language (`1.24`, `1,24`)", and :273 gives the date as "`16. Okt., 11:25`". The point stands for thousands in German, and "Oct" is no German month. It is the native binary that people get.
+- **Why it is wrong:** doc/design/shared/texts-and-languages.adoc:349: a count is written "with the decimal separator of the interface language (`1.24`, `1,24`)", and :272 gives the date as "`16. Okt., 11:25`". The point stands for thousands in German, and "Oct" is no German month. It is the native binary that people get.
 - **Picture:** `V-system__80x24__de__dark__native__good.png`
 - **Proposed change:** Give the native binary the formats of every interface language, and look at a German date and a German number of the binary in a test.
 - **Old id:** none
@@ -4907,7 +4907,7 @@ Evidence: `seen` was read on a picture; `concluded` follows from what was seen a
 - **How to reach it:** plans, j, then make the window narrower than 120 columns (or wider and narrower again)
 - **Size, language, mode:** 120x40 to 80x24, en, native binary
 - **What a person sees:** at 120x40 the bar stands on "1 Waive … Fix Relay Transport", under "Decide · 8"; at 80x24 it stands on "2 Review        2 Relay Hardening"
-- **Why it is wrong:** Plain reading: a person who only drags the window finds another entry selected, and Enter then opens the reviews instead of the decision. The bar keeps the number of its line, not the entry; the design says nothing about it. Seen in both recordings that pass from 120 to 80 columns. From 80 to 60 columns, where the lines are the same, the bar stays right.
+- **Why it is wrong:** doc/design/terminal-client/15-overview.adoc:328 and :683 keep the selection by the id of its row, and :658 keeps it "on the selected item, wherever its row moves". The bar keeps the number of its line instead: a person who only drags the window finds another entry selected, and Enter then opens the reviews and not the decision. Seen in both recordings that pass from 120 to 80 columns. From 80 to 60 columns, where the lines are the same, the bar stays right.
 - **Picture:** `rs-shrink__80x24__en__dark__native__step-02.png`
 - **Proposed change:** Keep the entry selected, or the group that holds it when the narrow form shows groups only.
 - **Old id:** none

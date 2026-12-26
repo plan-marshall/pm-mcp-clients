@@ -87,7 +87,7 @@ The counts are those of the reviewed commit. While the review ran, #968, #979 an
 - **States the mock cannot bring about.** Named one by one in coverage.md (`limit`), among them a pausing plan in the overview, and a cleanup under way.
 - **The runtime coming back** after it was lost: only the loss and the return of the stream were tried. **Suspending** with `Ctrl+Z` and `fg`: the harness has no shell with job control.
 - **The nine states of the scenario `designer`.** The process designer belongs to the web app alone.
-- **A resize after the first key in the epic, the reports and the system view.** Under Java the harness's way of changing the size, opening the terminal from outside, already ended the view in the control runs without any change of size. On the native binary the overview, a plan and the project list were resized after a key: each stayed and drew itself anew, larger and smaller (CR2-327 and CR2-345 are what was found). The other full-screen views were not tried there. Before the first key, in the help box, at the prompt and in a dialogue of the console, everything draws itself anew.
+- **A resize after the first key in the epic, the reports and the system view.** Under Java the harness's way of changing the size, opening the terminal from outside, already ended the view in the control runs without any change of size. On the native binary the overview, a plan and the project list were resized after a key: each stayed and drew itself anew, the overview and the plan larger and smaller, the project list larger (CR2-327 and CR2-345 are what was found). The other full-screen views were not tried there. Before the first key, in the help box, at the prompt and in a dialogue of the console, everything draws itself anew.
 - **Speed.** The machine was under heavy load, so no time was judged.
 - **Screen readers.** The order of what is printed, and that no state is told by colour alone, were checked; not how a screen reader speaks it.
 
@@ -98,7 +98,7 @@ Every picture of a row was opened in full size or looked at on a contact sheet; 
 What a picture cannot show: the font, the width of the signs, the blink of the cursor, what stays when a view closes.
 
 1. `pm-operator plans` at 80 columns: the signs `▶ ‖ ⚠ ◇ ▸` and whether each takes one cell.
-2. The epic, the reports and the system view while the window is dragged smaller and larger after a key was pressed: do they stay and draw themselves anew, as the overview, the plan and the project list do on the native binary? The harness changed the size in single steps, never by dragging.
+2. The epic, the reports and the system view while the window is dragged smaller and larger after a key was pressed: do they stay and draw themselves anew, as the overview and the plan do on the native binary? The harness changed the size in single steps, never by dragging.
 3. `pm-operator plan <id>` on a running plan: the tree, and the reversed row.
 4. `pm-operator web pair`: scan the code with a phone, at 80 and at 120 columns (CR2-039).
 5. `pm-operator answer <id>` on a decision with three options: the length of the lines, `←` and the prompt.
