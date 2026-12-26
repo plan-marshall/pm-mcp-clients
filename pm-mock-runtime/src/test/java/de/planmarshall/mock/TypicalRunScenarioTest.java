@@ -62,6 +62,10 @@ class TypicalRunScenarioTest {
     private static final Set<String> ENDED = Set.of("ended.merged", "ended.handed-back", "time.unmeasured");
     private static final Set<String> GROUPS = Set.of("operator", "paused", "asleep", "models", "build", "external",
             "other_work", "runtime");
+    /** Why a composition leaves a part of its template out, in the engine's words. */
+    private static final Set<String> PRUNE_REASONS = Set.of("posture", "provider_unconfigured", "local_only", "land_lane",
+            "adopt", "other_lane", "merge_by_operator", "plan_default", "returned", "handed_back", "empty_harvest",
+            "no_code_delta", "no_production_delta");
 
     private static final Map<String, Answers> SERVED = new LinkedHashMap<>();
 
@@ -119,6 +123,13 @@ class TypicalRunScenarioTest {
     @DisplayName("Every state name of the process is one of the engine's catalogue")
     void statesAreOfTheCatalogue(String state) throws Exception {
         assertEquals(List.of(), statesOutsideTheCatalogue(served(state).process()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("states")
+    @DisplayName("What the plan leaves out stands after its process, with the reason and the unit it belongs to")
+    void leftOutPartsStandLast(String state) {
+        assertEquals(List.of(), leftOutPartsThatStandWrong(served(state).process()));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -241,6 +252,16 @@ class TypicalRunScenarioTest {
         }
 
         @Test
+        @DisplayName("a part left out for a reason the engine does not have")
+        void unknownReason() {
+            var process = copy(served("execute.early").process());
+            var part = children(process, "nodes").getLast();
+            part.put("prune_reason", Generators.letterStrings(5, 12).next() + "-invented");
+
+            assertEquals(List.of(text(part, "node_id")), leftOutPartsThatStandWrong(process));
+        }
+
+        @Test
         @DisplayName("a duration of the process that is not the plan's")
         void disagreement() {
             var answers = served("execute.early");
@@ -307,6 +328,18 @@ class TypicalRunScenarioTest {
                 .filter(name -> !catalogue.contains(name)
                         && !catalogue.contains(name.replaceFirst("^remediation-[a-z]+\\.", "remediation.")))
                 .toList();
+    }
+
+    /** The engine lists what it left out behind the root's own states and by the bare name of each part. */
+    private static List<String> leftOutPartsThatStandWrong(Map<String, Object> process) {
+        var leftOut = nodes(process).stream().filter(node -> "not_in_plan".equals(text(node, "state"))).toList();
+        var roots = children(process, "nodes");
+        if (leftOut.isEmpty() || !leftOut.equals(roots.subList(Math.max(0, roots.size() - leftOut.size()), roots.size()))) {
+            return List.of("the parts left out are not the last ones of the root");
+        }
+        return leftOut.stream()
+                .filter(node -> !PRUNE_REASONS.contains(text(node, "prune_reason")) || !node.containsKey("unit"))
+                .map(node -> text(node, "node_id")).toList();
     }
 
     private static List<String> figuresThatDisagree(Answers answers) {

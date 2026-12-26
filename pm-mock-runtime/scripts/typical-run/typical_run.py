@@ -201,6 +201,16 @@ def epic_time(plans, at):
                       for p in plans]}
 
 
+def archive_check(ended):
+    """Why the epic cannot be archived yet: its plans still run."""
+    def line(label, passed, **facts):
+        return {"label": f"control.archive.{label}", "passed": passed, **facts}
+    return {"epic_id": EPIC, "lines": [
+        line("no_plan_active", False), line("rows_ended", False, note=f"{len(ended)} shipped"), line("open_findings", True),
+        line("ledger_landed", False), line("completion_reviewed", False), line("carried", True)],
+        "carried_findings": 0, "carried_watches": 0, "completion_review_first": False, "passed": False}
+
+
 def epic_answers(plans, at):
     running, ended = [p for p in plans if not p.ended], [p for p in plans if p.ended]
     total = [p.tokens() for p in plans]
@@ -349,7 +359,8 @@ def state(name, large, beside, unmeasured=()):
     listed = {"running": "running", "waiting_for_you": "waiting", "paused": "paused", "held": "held", "ended": "ended"}
     control = {"plans": [{"plan_id": p.run.plan_id, "state": listed[activity(p)], "epic_id": EPIC} for p in plans],
                "epics": [{"epic_id": EPIC, "state": "running", "auto_start": True, "scope": 3, "running": len(running),
-                          "overlap_max_files": 0, "resource": epic_resource}], "holds": holds}
+                          "overlap_max_files": 0, "resource": epic_resource, "archive_check": archive_check(over)}],
+               "holds": holds}
     reports = [{"id": f"rep-{PULLS[p.run.plan_id]:04d}", "from": {"project_id": PROJECT, "epic_id": EPIC, "plan_id": p.run.plan_id},
                 "kind": "plan.ended", "subject": f"ended: {p.ended.replace('_', ' ')}",
                 "subject_params": {"plan": p.run.plan_id, "outcome": p.ended}, "created_at": instant(p.at),

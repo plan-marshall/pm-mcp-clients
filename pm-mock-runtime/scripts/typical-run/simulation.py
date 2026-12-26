@@ -351,9 +351,18 @@ class Cut:
 
     def nodes(self, brief=False):
         """The process; the brief form of a neighbour holds only what the plan has entered."""
-        states = [s for s in ROOT if s[1] == "phase" and s[0] not in PRUNED and s[0] not in NEVER_CALLED] if brief else ROOT
+        kept = [s for s in ROOT if s[0] not in PRUNED]
+        states = [s for s in kept if s[1] == "phase" and s[0] not in NEVER_CALLED] if brief else kept
         self.brief = brief
-        return [self._node((), state, root=True) for state in states]
+        nodes = [self._node((), state, root=True) for state in states]
+        return nodes if brief else nodes + self._left_out()
+
+    @staticmethod
+    def _left_out():
+        """What the composition left out. The engine lists it behind the root's own states, each part by its bare name."""
+        owners = {state[0]: unit for unit, states in [("plan", ROOT), *UNITS.items()] for state in states}
+        return [{"node_id": name, "title": name, "kind": "state", "unit": owners[name], "state": "not_in_plan",
+                 "run_count": 0, "prune_reason": reason} for name, reason in PRUNED.items()]
 
     def _left_terminal(self, unit_path):
         """Whether the called unit ended, so that what it did not enter is not taken any more."""
@@ -365,7 +374,7 @@ class Cut:
     def _children(self, unit):
         if unit == "question":
             return UNITS["adjudicate.decisions"] + UNITS["decision"]
-        return UNITS.get(unit, [])
+        return [state for state in UNITS.get(unit, []) if state[0] not in PRUNED]
 
     def _node(self, prefix, state, root=False, ended=False):
         name, kind, unit = state
@@ -374,8 +383,6 @@ class Cut:
         visits = self.by_node.get(node_id, [])
         shown = {"call": "sub_workflow"}.get(kind, kind)
         node = {"node_id": node_id, "title": phase_name(name) if kind == "phase" else name, "kind": shown}
-        if name in PRUNED and not visits:
-            return node | {"state": "not_in_plan", "run_count": 0, "prune_reason": PRUNED[name]}
         if visits:
             node |= self._ran(name, visits)
         else:
