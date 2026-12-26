@@ -70,6 +70,7 @@ class Pose:
     lids: float = 0.0
     brow_left: tuple[float, float] = (0.0, 0.0)  # raised by, tipped by
     brow_right: tuple[float, float] = (0.0, 0.0)
+    brow_len: float = 1.0
     smile: float = 1.0
     mouth_width: float = 1.0
     mouth_open: float = 0.0

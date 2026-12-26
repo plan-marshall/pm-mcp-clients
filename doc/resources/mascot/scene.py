@@ -7,23 +7,24 @@ from rig import Pose
 
 @dataclass(frozen=True, slots=True)
 class Paw:
-    """Where a paw is and how it is held."""
+    """Where an arm bends, where its paw is and which shape the paw has; places are `(x, z)` in the picture."""
 
-    at: tuple[float, float, float] | None = None  # the wrist; without it the arm hangs
-    aim: tuple[float, float, float] = (0, 0, -1)  # where the fingers point
-    back: tuple[float, float, float] = (0, -1, 0)  # where the back of the paw faces; -y is the viewer
-    curl: str = 'relax'
-    space: str = 'chest'  # `at` moves with 'chest', 'head' or 'board', or stands in the 'world'
-    elbow: tuple[float, float, float] | None = None  # where the elbow points
-    over: float = 2.4  # how far the paw is drawn in front of where it is, so that its line stays whole
+    elbow: tuple[float, float]
+    at: tuple[float, float]  # the wrist
+    shape: str = 'hold'  # a name of `limbs.PAWS`
+    turn: float = -90  # where the fingers point: 0 is right, 90 is up
+    flip: bool = False  # the thumb on the other side
+    size: float = 1.0
+    front: bool = False  # before the head and a clipboard held up; otherwise only before the body
+    paw_front: bool = False  # only the paw is before them
 
 
 @dataclass(frozen=True, slots=True)
 class Scene:
     """One pose of the skeleton; angles are (yaw, roll, pitch): to the right, tipped to the right, bowed forward."""
 
-    left: Paw = field(default_factory=Paw)
-    right: Paw = field(default_factory=Paw)
+    left: Paw
+    right: Paw
     face: Pose = field(default_factory=Pose)
     board: tuple[tuple[float, float, float], tuple[float, float, float], float] | None = None  # place, turn, size
     board_over: float = 0  # the same for the clipboard

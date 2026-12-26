@@ -22,15 +22,6 @@ SIDES = {-1: 'L', 1: 'R'}  # left and right in the picture
 FAR = 60.0  # how far behind the figure its outline lies
 Weights = dict[str, Array]
 
-# a finger: where it begins on the palm (along the paw, toward the thumb), its direction, its length, its thickness
-FINGERS = {
-    'index': ((0.92, 0.40), (1.0, 0.22), 1.10, (0.235, 0.205)),
-    'middle': ((1.00, 0.00), (1.0, 0.00), 1.16, (0.245, 0.210)),
-    'small': ((0.90, -0.40), (1.0, -0.24), 0.98, (0.230, 0.200)),
-    'thumb': ((0.42, 0.40), (0.55, 0.83), 1.00, (0.250, 0.210)),
-}
-
-
 def smooth(low: float, high: float, at: Array | float) -> Array:
     """0 below `low`, 1 above `high`, a soft step between."""
     t = np.clip((np.asarray(at, float) - low) / (high - low), 0, 1)
@@ -69,7 +60,7 @@ class Marshal:
     def __init__(self, v: Mapping[str, float], pose: Pose) -> None:
         self.v = v
         still = Pose(board=Board(at=(0.0, 0.5), roll=0, ticks=pose.board.ticks if pose.board else 4),
-                     look=pose.look, lids=pose.lids, brow_left=pose.brow_left, brow_right=pose.brow_right,
+                     look=pose.look, lids=pose.lids, brow_len=pose.brow_len, brow_left=pose.brow_left, brow_right=pose.brow_right,
                      smile=pose.smile, mouth_width=pose.mouth_width, mouth_open=pose.mouth_open, mouth_tip=pose.mouth_tip)
         self.figure = Figure(v, still)
         self.hip, self.neck = self.figure.bones.hip, self.figure.bones.neck
@@ -116,13 +107,6 @@ class Marshal:
             self.axes[side] = (fore, thumb, back)
             size = v['paw']
             bone[f'hand.{name}'] = (wrist, wrist + fore * 0.8 * size, f'forearm.{name}')
-            for finger, (start, aim, long, _) in FINGERS.items():
-                a = wrist + (fore * start[0] + thumb * start[1]) * size
-                way = fore * aim[0] + thumb * aim[1]
-                way /= np.linalg.norm(way)
-                b, c = a + way * 0.5 * long * size, a + way * long * size
-                bone[f'{finger}.1.{name}'] = (a, b, f'hand.{name}')
-                bone[f'{finger}.2.{name}'] = (b, c, f'{finger}.1.{name}')
             leg = max(0.97 * v['hip_w'] - v['leg_w'], v['leg_w'] + 0.12) * side
             bone[f'leg.{name}'] = (np.array([leg, 0, hip]), np.array([leg, -0.05, 0.55 * hip]), 'root')
             bone[f'shin.{name}'] = (bone[f'leg.{name}'][1], np.array([leg, 0, 0.6 * v['foot_h']]), f'leg.{name}')
@@ -193,7 +177,16 @@ class Marshal:
             mesh.verts[:, 1] *= 1 - 0.30 * smooth(0.70, 1.0, (mesh.verts[:, 2] - self.hip) / v['torso_h'])
         f.build_board()
         parts = f.groups['head'].parts
-        self.drape(parts, [p.mesh for p in parts if p.colour in ('fur', 'cream')])
+        self.drape(parts, [p.mesh for p in parts if p.colour in ('fur', 'cream') and not p.mesh.flat])
+        for part in parts:
+            mesh = part.mesh
+            if part.colour == 'fur' and mesh.flat:  # the fur of the cheeks lies before the line round the head
+                mesh.verts[:, 1] = -0.55
+            if part.colour in ('fur', 'cream'):
+                mesh.form, mesh.rim = np.full(len(mesh.verts), 0.40), np.full(len(mesh.verts), -1.0)
+        for part in (*parts, *f.groups['ears'].parts):  # broad cheeks, less wide under the hat
+            mesh = part.mesh
+            mesh.verts[:, 0] *= 1.02 - 0.09 * smooth(0.40, 0.90, (mesh.verts[:, 2] - f.bones.chin) / v['head_h'])
         parts = f.groups['ears'].parts
         self.drape(parts, [p.mesh for p in parts if p.colour == 'fur'])
         parts = f.groups['body'].parts
@@ -217,9 +210,6 @@ class Marshal:
         self.build_holster()
         self.build_legs()
         self.build_board()
-        for side in SIDES:
-            self.build_sleeve(side)
-            self.build_paw(side)
         return self.parts
 
     def build_holster(self) -> None:
@@ -336,97 +326,6 @@ class Marshal:
         wide = f.body_width(share) + 0.07
         x = wide * np.maximum(0, 1 - np.abs(y / (0.8 * wide)) ** 2.2) ** (1 / 2.2)
         return np.column_stack([side * x, y, self.hip + share * v['torso_h']])
-
-    def build_sleeve(self, side: int) -> None:
-        """The sleeve, one skin from the armhole over the elbow to the hem, and its cuff."""
-        v, name, thick = self.v, SIDES[side], self.v['arm_w']
-        shoulder, elbow, _ = self.bones[f'arm.{name}']
-        elbow, wrist = self.bones[f'forearm.{name}'][:2]
-        down, fore = elbow - shoulder, wrist - elbow
-        half = float(np.linalg.norm(fore))
-        count = 48
-        turn = np.linspace(0, 2 * np.pi, count, endpoint=False)
-
-        def ring(at: Array, way: Array, radius: float) -> Array:
-            way = way / np.linalg.norm(way)
-            up = np.array([side * 1.0, 0, 1.0])
-            up = up - way * (up @ way)
-            up /= np.linalg.norm(up)
-            front = np.cross(way, up)
-            front *= -np.sign(front[1])
-            return at + radius * (np.cos(turn)[:, None] * up + 0.94 * np.sin(turn)[:, None] * front)
-
-        start = self.armhole(side, count)
-        first = 0.60
-        stop = ring(shoulder + down * first, down, 0.96 * thick)
-        leave = np.array([side * 0.75, 0, 0]) + 0.55 * down / half
-        leave = leave + np.cos(turn)[:, None] * np.array([side * 0.10, 0, -0.10])
-        far = np.linalg.norm(stop - start, axis=1)[:, None]
-        rows, along = [], []
-        for t in np.linspace(0, 1, 16):
-            rows.append((2 * t**3 - 3 * t**2 + 1) * start + (t**3 - 2 * t**2 + t) * leave * far
-                        + (3 * t**2 - 2 * t**3) * stop + (t**3 - t**2) * down / half * far)
-            along.append(t * first)
-        for s in np.linspace(first, 1.90, 40)[1:]:
-            at = shoulder + down * min(s, 1) + fore * max(s - 1, 0)
-            way = down * (1 - float(smooth(0.8, 1.2, s))) + fore * float(smooth(0.8, 1.2, s))
-            rows.append(ring(at, way, thick * float(np.interp(s, [first, 0.95, 1.2, 1.9], [0.96, 1.03, 1.02, 0.80]))))
-            along.append(s)
-        mesh = shapes._outward(shapes.grid(np.stack(rows)), np.stack(rows).mean(axis=1))
-        s = np.repeat(along, count)
-        lower, free = smooth(0.62, 1.38, s), smooth(0.0, 0.62, s)
-        weights = {'chest': 1 - free, f'arm.{name}': free * (1 - lower), f'forearm.{name}': free * lower}
-        self.add(f'sleeve.{name}', Part(mesh, 'shirt'), weights, live=True)
-        edge = np.vstack([start, start[:1]]) + [side * 0.02, 0, 0]
-        line = shapes.tube(edge, np.full(count + 1, 0.075), count=110, cols=12)
-        self.add(f'sleeve.{name}', self.ink(line), self.rigid(line, 'chest'))
-
-        rows = [ring(elbow + fore * (s - 1), fore, r * thick) for s, r in
-                ((1.76, 0.70), (1.77, 0.90), (1.80, 0.93), (1.92, 0.92), (2.05, 0.92), (2.09, 0.89), (2.09, 0.60), (2.00, 0.35))]
-        cuff = shapes._outward(shapes.grid(np.stack(rows)), np.repeat(np.mean(rows[3], axis=0)[None], len(rows), 0))
-        self.add(f'sleeve.{name}', Part(cuff, 'shirt'), self.rigid(cuff, f'forearm.{name}'), live=True)
-
-    def build_paw(self, side: int) -> None:
-        """A paw of a palm, three fingers and a thumb; its heel lies over the cuff."""
-        v, name, size = self.v, SIDES[side], self.v['paw']
-        fore, thumb, back = self.axes[side]
-        wrist = self.bones[f'hand.{name}'][0]
-        place = np.eye(4)
-        place[:3, :3] = np.column_stack([fore, -back, thumb])
-        place[:3, 3] = wrist
-        group = f'paw.{name}'
-
-        def put(mesh: Mesh, weights: Weights) -> None:
-            turn = place[:3, :3]
-            verts = mesh.verts * size @ turn.T + wrist
-            normals = mesh.normals @ turn.T
-            faces = mesh.faces[:, ::-1] if np.linalg.det(turn) < 0 else mesh.faces
-            self.add(group, Part(Mesh(verts, normals, faces), 'fur'), weights, live=True)
-
-        palm = shapes.ellipsoid((0.58, 0.0, -0.02), (0.68, 0.42, 0.60), 2.15, rows=40, cols=64)
-        put(palm, self.rigid(palm, f'hand.{name}'))
-        ground = [palm]
-        for finger, (start, aim, long, (thick, thin)) in FINGERS.items():
-            way = np.array([aim[0], 0, aim[1]]) / np.hypot(*aim)
-            root = np.array([start[0], 0, start[1]])
-            along = np.linspace(-0.35, long - 0.8 * thin, 5)  # even steps: uneven ones fold the skin near the tip
-            wide = np.interp(along, [-0.35, 0.5 * long, long - 0.8 * thin], [0.95 * thick, thick, thin])
-            mesh = shapes.tube(root + along[:, None] * way, wide, flat=0.95, count=44, cols=36)
-            t = (mesh.verts - root) @ way / long
-            tip = smooth(0.32, 0.68, t)
-            base = smooth(-0.25, 0.10, t)
-            ground.append(mesh)
-            put(mesh, {f'hand.{name}': 1 - base, f'{finger}.1.{name}': base * (1 - tip), f'{finger}.2.{name}': base * tip})
-        for path in ([(1.24, 0.24), (1.08, 0.23), (0.86, 0.13)], [(1.24, -0.23), (1.08, -0.23), (0.86, -0.15)],
-                     [(0.92, 0.74), (0.74, 0.54), (0.48, 0.50)]):
-            for way in (1, -1):  # on the back of the paw and on its inside
-                stroke = shapes.wedge([(a, -3.0, b) for a, b in path], 1.15 * v['line_w'])
-                under = [Mesh(mesh.verts * [1, way, 1], mesh.normals, mesh.faces) for mesh in ground]
-                self.drape([self.ink(stroke)], under)
-                stroke.verts = (stroke.verts + [0, 0.05, 0]) * [1, way, 1]
-                turn = place[:3, :3]
-                stroke = Mesh(stroke.verts * size @ turn.T + wrist, stroke.normals @ turn.T, stroke.faces)
-                self.add(group, self.ink(stroke), self.rigid(stroke, f'hand.{name}'))
 
 
 def armature(marshal: Marshal) -> bpy.types.Object:

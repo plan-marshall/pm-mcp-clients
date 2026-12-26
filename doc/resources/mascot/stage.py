@@ -17,6 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
+import limbs  # noqa: E402
 import look  # noqa: E402
 import marks  # noqa: E402
 import model  # noqa: E402
@@ -27,17 +28,9 @@ from scene import Scene  # noqa: E402
 from shapes import Array  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-CURLS = {  # how far a finger bends at its two joints: index, middle, small, thumb; then how far the fingers spread
-    'relax': ((22, 30), (26, 34), (32, 38), (12, 18), 0),
-    'open': ((2, 4), (0, 2), (2, 6), (-6, 2), 8),
-    'flat': ((4, 4), (4, 4), (6, 6), (4, 6), 0),
-    'fist': ((82, 88), (84, 88), (84, 88), (38, 48), 0),
-    'point': ((2, 4), (84, 88), (86, 88), (42, 50), 0),
-    'grip': ((58, 62), (62, 64), (66, 66), (14, 30), 0),
-    'chin': ((8, 16), (84, 88), (86, 88), (-34, 0), 0),
-    'thumb': ((84, 88), (86, 88), (88, 88), (-16, -10), 0),
-    'cup': ((16, 22), (18, 24), (20, 28), (4, 14), 0),
-}
+HEAD = 4.0  # how far the head is drawn before where it is
+ELBOW_OUT, WRIST_OUT = 0.6, 1.6  # how far before the shoulder both joints are, seen when the figure turns
+ARM, ARM_FRONT = 3.2, 11.0  # how far before the body an arm is drawn, and one that lies over the head
 
 
 class Skin(look.Look):
@@ -131,42 +124,52 @@ def dress(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene: Sc
     """Hang all parts on the skeleton, each with its line.
 
     The camera looks along `y` without perspective, so a part can be moved toward it unseen. A drawing puts the head over
-    the collar and a paw over the sleeve; here they come forward by that much, and their lines stay whole.
+    the collar; here it comes forward by that much, and its line stays whole.
     """
     v = marshal.v
-    near = {'head': 1.2, 'hat': 1.2, 'star': 1.2, 'board': scene.board_over, 'paw.L': scene.left.over, 'paw.R': scene.right.over}
+    near = {'head': HEAD, 'hat': HEAD, 'star': HEAD, 'board': scene.board_over}
     for group, parts in marshal.build().items():
-        lower = f'forearm.{group[-1]}' if group.startswith('sleeve') else ''
+        front = -near.get(group, 0.0) if ink else 0.0
         for number, (part, weights, live) in enumerate(parts):
             mesh, name = part.mesh, f'{group} {number}'
-            front = 0.0 if not ink else -near.get(group, 0.0)
-            if lower and lower in weights and ink:
-                front = -1.4
-            most = lower if lower in weights else ''
 
             def hang(title: str, verts: Array, faces: Array, material: bpy.types.Material, kept: shapes.Mesh | None,
                      away: float, soft: bool = False) -> None:
-                _thing(title, verts, faces, material, kept, weights, bones, soft, away, most if away == front else '')
+                _thing(title, verts, faces, material, kept, weights, bones, soft, away)
 
-            skin.alive = 'paw' if group.startswith('paw') else 'yes' if live else ''
+            skin.alive = 'yes' if live else ''
             hang(name, mesh.verts, mesh.faces, skin.material(part.colour, tuple(mesh.marks)), mesh, front, True)
             skin.alive = ''
             if not ink or part.colour == 'cream':
                 continue
-            if group.startswith('paw'):
-                if part.outer:  # one line round the whole paw, and a fine one where its fingers lie over each other
-                    hang(f'{name} round', skin.swollen(mesh, v['line_w'], whole=True), mesh.faces, skin.material('ink', ()), None, front + 1.3)
-                    hang(f'{name} line', skin.swollen(mesh, 0.6 * v['line_in']), mesh.faces[:, ::-1], skin.shell(), None, front + 0.10)
-            elif (part.shell or part.outer) and not any(mesh is one for one in marshal.quiet):
+            if (part.shell or part.outer) and not any(mesh is one for one in marshal.quiet):
                 width = 0.88 * v['line_w'] if part.outer else v['line_in']
-                if mesh.flat:
+                if group == 'head' and part.outer:  # the line round the head lies over ears and collar
+                    whole = skin.swollen(mesh, v['line_w'], whole=True)
+                    hang(f'{name} round', whole, mesh.faces, skin.material('ink', ()), None, front + (0.45 if mesh.flat else 0.75))
+                if mesh.flat and group != 'head':
                     hang(f'{name} line', skin.swollen(mesh, width) + [0, 1.6 * v['line_in'], 0], mesh.faces, skin.material('ink', ()), None, front)
-                else:
-                    if group == 'head' and part.outer:  # the line round the head lies over ears and collar
-                        hang(f'{name} round', skin.swollen(mesh, v['line_w'], whole=True), mesh.faces, skin.material('ink', ()), None, front + 0.75)
+                elif not mesh.flat:
                     hang(f'{name} line', skin.swollen(mesh, width), mesh.faces[:, ::-1], skin.shell(), None, front)
             if part.outer:
                 hang(f'{name} outline', skin.swollen(mesh, v['line_w'], whole=True), mesh.faces, skin.material('ink', ()), None, model.FAR)
+
+
+def draw_arms(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene: Scene, spin: float = 0.0) -> None:
+    """Draw both arms over the joints of the skeleton, as they lie in the picture once the figure is turned by `spin`."""
+    v, around = marshal.v, shapes.matrix(yaw=spin)
+    chest = around @ _space(bones, 'chest')
+    for side, arm in ((-1, scene.left), (1, scene.right)):
+        hole = marshal.armhole(side)
+        hole = shapes.apply_all(chest, hole[hole[:, 1] <= 0.01])[:, [0, 2]]
+        shoulder = shapes.apply(chest, marshal.bones[f'arm.{model.SIDES[side]}'][0])[[0, 2]]
+        elbow, wrist = (shapes.apply(around, np.array([x, -out, z]))[[0, 2]] for (x, z), out in ((arm.elbow, ELBOW_OUT), (arm.at, WRIST_OUT)))
+        drawn = limbs.sleeve(shoulder, elbow, wrist, hole, side, v['arm_w'], v['line_w'])
+        drawn += limbs.paw(arm.shape, wrist, arm.turn, arm.flip, 1.1 * arm.size * v['paw'], v['line_w'])
+        for one in drawn:
+            before = arm.front or arm.paw_front and one.name.startswith(('paw', 'cuff'))
+            one.part.mesh.verts = one.part.mesh.verts + [0, -(ARM_FRONT if before else ARM) - 0.12 * one.layer, 0]
+            skin.part(f'arm {side} {one.name}', one.part, 0.0)
 
 
 def _spin(turn: tuple[float, float, float]) -> Array:
@@ -184,62 +187,12 @@ def pose(marshal: model.Marshal, bones: bpy.types.Object, scene: Scene) -> None:
     for name in ('root', 'spine', 'chest', 'head'):
         model.turn(bones, name, _spin(getattr(scene, name)))
     model.turn(bones, 'hat', _spin(scene.hat), scene.hat_shift)
-    for side, name, up in ((-1, 'L', scene.shoulders[0]), (1, 'R', scene.shoulders[1])):
-        model.turn(bones, f'shoulder.{name}', shapes.matrix(roll=-side * up))
     bpy.context.view_layer.update()
-    board = np.eye(4)
     if scene.board:
         spot, turn, size = scene.board
         rest = np.array(bones.data.bones['board'].matrix_local)
-        board = shapes.matrix(shift=spot, yaw=turn[0], roll=turn[1], pitch=turn[2], scale=size)
         home = shapes.matrix(shift=-marshal.bones['board'][0])
-        model.place(bones, 'board', board @ home @ rest)
-    for side, name in model.SIDES.items():
-        paw = scene.left if side < 0 else scene.right
-        moved = {'chest': _space(bones, 'chest'), 'head': _space(bones, 'head'), 'board': board, 'world': np.eye(4)}[
-            paw.space if paw.at else 'chest']
-        chest = moved if not paw.at else _space(bones, 'chest')
-        at = paw.at or (side * 3.05, -0.75, marshal.hip + 0.55)
-        aim = np.array(paw.aim if paw.at else (-side * 0.10, -0.12, -1.0), float)
-        back = np.array(paw.back if paw.at else (side * 0.80, -0.60, 0.0), float)
-        if paw.space != 'world':
-            aim, back = (moved[:3, :3] @ way for way in (aim, back))
-        aim /= np.linalg.norm(aim)
-        back -= aim * (back @ aim)
-        back /= np.linalg.norm(back)
-        fore0, thumb0, back0 = marshal.axes[side]
-        hand = np.sign(np.linalg.det(np.column_stack([fore0, thumb0, back0])))
-        turned = np.column_stack([aim, hand * np.cross(back, aim), back]) @ np.column_stack([fore0, thumb0, back0]).T
-        rest = np.array(bones.data.bones[f'paw_handle.{name}'].matrix_local)
-        whole = np.eye(4)
-        whole[:3, :3] = turned @ rest[:3, :3]
-        whole[:3, 3] = shapes.apply(moved, at)
-        model.place(bones, f'paw_handle.{name}', whole)
-        away = np.array(paw.elbow or (side * 0.75, 0.45, -0.8), float)
-        middle = shapes.apply(chest, marshal.bones[f'arm.{name}'][0])
-        pole = np.array(bones.data.bones[f'elbow_handle.{name}'].matrix_local)
-        pole[:3, 3] = (middle + whole[:3, 3]) / 2 + 6 * away / np.linalg.norm(away)
-        model.place(bones, f'elbow_handle.{name}', pole)
-        *fingers, spread = CURLS[paw.curl]
-        for finger, bends in zip(('index', 'middle', 'small', 'thumb'), fingers):
-            for joint, bend in enumerate(bends, 1):
-                axis = thumb0 if finger != 'thumb' else fore0 * 0.45 + thumb0 * 0.2 + back0 * 0.35 * hand
-                axis = axis / np.linalg.norm(axis)
-                way = np.cross(axis, fore0) @ back0  # bend toward the inside of the paw
-                turn = _about(axis, -np.sign(way or 1) * bend)
-                if joint == 1 and spread and finger in ('index', 'small'):
-                    turn = _about(back0, (1 if finger == 'index' else -1) * spread * hand) @ turn
-                model.turn(bones, f'{finger}.{joint}.{name}', turn)
-            if finger in {'point': ('index',), 'chin': ('index',), 'thumb': ('thumb',)}.get(paw.curl, ()):  # what shows is drawn longer
-                bones.pose.bones[f'{finger}.1.{name}'].scale = (1.0, 1.15, 1.0)
-    bpy.context.view_layer.update()
-
-
-def _about(axis: Array, degrees: float) -> Array:
-    x, y, z = axis
-    a = np.radians(degrees)
-    k = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
-    return np.eye(3) + np.sin(a) * k + (1 - np.cos(a)) * k @ k
+        model.place(bones, 'board', shapes.matrix(shift=spot, yaw=turn[0], roll=turn[1], pitch=turn[2], scale=size) @ home @ rest)
 
 
 def clay(bones: bool) -> None:
@@ -292,7 +245,7 @@ def clay(bones: bool) -> None:
 
 def scenes(folders: list[Path]) -> dict[str, Scene]:
     """Read every scene by its name."""
-    found = {'stand': Scene()}
+    found = {}
     for folder in folders:
         for file in sorted(folder.glob('*.py')):
             spec = importlib.util.spec_from_file_location(f'scene_{file.stem}', file)
@@ -314,6 +267,7 @@ def draw(values: dict[str, float], scene: Scene, job: dict) -> None:
     for thing in [t for t in bpy.data.objects if t.name.startswith(tuple(away))]:
         bpy.data.objects.remove(thing)
     pose(marshal, bones, scene)
+    draw_arms(marshal, bones, skin, scene, job.get('spin', 0))
     bones.rotation_euler = (0, 0, np.radians(job.get('spin', 0)))
     if view == 'drawing':
         for number, part in enumerate(marks.build(scene.marks)):

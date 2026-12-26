@@ -329,15 +329,20 @@ class Figure:
                 bow = join - v['cleft'] * 0.20 * v['muz_h'] * np.sin(np.pi * b) + 0.55 * rise * b**3 + side * tip * b
                 g.line(shapes.stroke(self.on_face(np.column_stack([side * half * b, bow]), lift), self.pen * 1.15,
                                      (1, 0.7)))
-        else:
-            g.line(shapes.stroke(self.on_face(points, lift), self.pen * 1.25, (0.8, 0.8)))
+        elif pose.mouth_open <= 0:
+            g.line(shapes.stroke(self.on_face(points, lift), self.pen * (1.25 if pose.smile >= 0.3 else 1.5), (0.8, 0.8)))
+        if pose.mouth_open > 0:  # a small round mouth
+            round_ = np.column_stack([0.19 * c, 0.27 * s]) * pose.mouth_open
+            hole = self.decal(round_, 0, join - 0.16 * pose.mouth_open, lift + 0.05)
+            hole.tone = np.zeros(len(hole.verts))
+            g.add(hole, 'ink', shell=False, outer=False)
         for side in (-1, 1):  # the small creases that end the smile
-            if v['cleft'] > 0.15:
+            if v['cleft'] > 0.15 or pose.smile < 0.3:
                 break
             x, z = side * half, low + rise + side * tip
             g.line(shapes.stroke(self.on_face([(x - side * 0.10, z + 0.07), (x + side * 0.02, z + 0.06),
                                                (x + side * 0.07, z - 0.05)], lift, 10), self.pen, (0.6, 0.6)))
-        if v['cleft'] < 0.6:
+        if v['cleft'] < 0.6 and pose.smile >= 0.3:
             chin = low - 0.24 * v['muz_h']
             g.line(shapes.stroke(self.on_face([(-0.20, chin + 0.03), (0, chin), (0.20, chin + 0.03)], lift, 10),
                                  self.pen * 0.8, (0.4, 0.4)))
@@ -375,12 +380,12 @@ class Figure:
             g.add(light, 'white', shell=False, outer=False)
             if v['brow_len'] > 0.05:
                 bz = z + v['eye_h'] + v['brow_gap'] * 0.85 + up
-                half = v['brow_len'] / 2
+                half = v['brow_len'] * pose.brow_len / 2
                 bx = x * 1.12
                 rise = 0.32 * v['brow_len']
                 arch = [(bx - side * half, bz - 0.10 * rise + tip), (bx - side * 0.1 * half, bz + 0.18 * rise),
                         (bx + side * half, bz - 0.95 * rise - tip)]
-                g.line(shapes.stroke(self.on_face(arch, 0.24), v['brow_w'], (0.5, 0.5), 28))
+                g.line(shapes.stroke(self.on_face(arch, 0.24), v['brow_w'] * (1 + 0.7 * (pose.brow_len - 1)), (0.6, 0.6), 28))
 
     # --- the hat --------------------------------------------------------------------------------------------------
 
