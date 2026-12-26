@@ -407,7 +407,7 @@
   const otherLinks = $derived(
     view.links.filter(
       (link) =>
-        link.id !== recordLink()?.id && link.id !== 'ask_steward' && link.id !== 'dictation',
+        link.id !== recordLink()?.id && link.id !== 'ask_steward' && link.id !== 'speech',
     ),
   );
 
@@ -609,11 +609,11 @@
     {/each}
   </div>
 
-  {#if view.linkBy('dictation')}
+  {#if view.linkBy('speech')}
     <SpeechLine
       methods={speechRoleOf(view.state?.speech)}
       busy={view.busy}
-      onChoose={() => view.onLink('dictation')}
+      onChoose={() => view.onLink('speech')}
     />
   {/if}
 

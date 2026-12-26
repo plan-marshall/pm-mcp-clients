@@ -184,11 +184,12 @@ class StartRendererTest {
         var prompt = new StartPrompt(CONTEXT, new PrintWriter(buffer), "en", true);
         var renderer = new StartRenderer(prompt);
         switch (state.state()) {
-            case SOURCES -> renderer.sources(state, 1, 2, "pm-mcp-clients", false);
-            case READY -> renderer.ready(state, 2, state.entry() != null && state.entry().kind().epic() ? 3 : 2);
+            case SOURCES, EPIC_SOURCES -> renderer.sources(state, 1, 2, "pm-mcp-clients", false);
+            case READY, EPIC_READY -> renderer.ready(state, 2,
+                                state.entry() != null && state.entry().kind().epic() ? 3 : 2, null, null);
             case EPIC_ADOPT -> renderer.adoption(state.entry());
             case EPIC_ADOPT_FAILED -> renderer.adoptionFailure(state.adoptionFailure());
-            case REFUSED -> renderer.refused(state.refusal());
+            case REFUSED, EPIC_REFUSED -> renderer.refused(state.refusal());
             default -> {
                 // the test renders only these states
             }

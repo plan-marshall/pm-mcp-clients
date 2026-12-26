@@ -21,12 +21,17 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.chat.MessageText;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.source.git.ChangedFile;
 import de.planmarshall.api.source.git.LocalChangesPreview;
+import de.planmarshall.api.start.CommitRefusal;
+import de.planmarshall.api.start.CommitRefusalReason;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryResource;
 import de.planmarshall.api.start.RecipeRef;
@@ -66,6 +71,8 @@ class StartDialogueContractTest {
 
     private static final String ENTRY = "ent-1";
     private static final String ENTRY_TARGET = "/api/v1/entries/" + ENTRY;
+    private static final String CREATE_TARGET = ENTRY_TARGET + "/links/create";
+    private static final String NOT_UNDERSTOOD = "The runtime's answer to the start was not understood";
     private static final String ISSUE = "https://github.com/plan-marshall/pm-mcp-clients/issues/212";
 
     static Stream<Arguments> pendingSources() {
@@ -150,7 +157,7 @@ class StartDialogueContractTest {
         var title = Generators.letterStrings(4, 12).next();
         var ready = state(entry(StartState.READY, requested, List.of(described())),
                             StartReadyResource.ofPlan(title, requested, null), List.of());
-        var nameless = state(entry(StartState.READY, answeredId, List.of(described())), null, List.of());
+        var nameless = state(entry(StartState.COMMITTED, answeredId, List.of(described())), null, List.of());
         var outcome = run((request, response) -> response.json(200,
                                                 (ENTRY_TARGET + "/links/create").equals(request.target())
                                                                     ? nameless.toJson() : ready.toJson()),
@@ -158,7 +165,200 @@ class StartDialogueContractTest {
                             "--no-input");
         assertAll(
                             () -> assertNotEquals(0, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.rendered().contains("names no plan id"), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains(NOT_UNDERSTOOD), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()));
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        en_US.UTF-8 | the id %s was taken meanwhile; %s-2 is free | has started
+                        de_DE.UTF-8 | die Id %s wurde inzwischen vergeben; %s-2 ist frei | ist gestartet
+                        """)
+    @DisplayName("a plan whose edited id is taken is told as refused at the ready step, and starts under the free id")
+    void takenIdReturnsToTheReadyStep(String lang, String cause, String started) throws Exception {
+        var proposed = lowerLetters();
+        var edited = lowerLetters();
+        var creations = new ArrayList<Map<String, Object>>();
+
+        var outcome = run(lang, refusingOnce(EntryKind.PLAN, proposed, edited, creations),
+                            "e\n\n" + edited + "\n\n\n", "plan", "add", "--project", project(), "--entry", ENTRY);
+
+        var rendered = outcome.rendered();
+        var said = "✗  " + cause.replace("%s", edited);
+        assertAll(
+                            () -> assertTrue(rendered.contains(said), rendered),
+                            () -> assertTrue(rendered.indexOf("[2/2]", rendered.indexOf(said)) > 0,
+                                                "the ready step is shown again: " + rendered),
+                            () -> assertFalse(rendered.contains(edited + " " + started), rendered),
+                            () -> assertTrue(rendered.contains(edited + "-2 " + started), rendered),
+                            () -> assertEquals(List.of(Map.of("plan_slug", edited), Map.of()), creations,
+                                                "the refused id is not sent again"),
+                            () -> assertEquals(0, outcome.code(), rendered));
+    }
+
+    @Test
+    @DisplayName("an epic whose creation is refused is not announced and opens no decomposition")
+    void refusedEpicOpensNoDecomposition() throws Exception {
+        var proposed = lowerLetters();
+        var creations = new ArrayList<Map<String, Object>>();
+        var asked = new ArrayList<String>();
+        var answers = refusingOnce(EntryKind.EPIC, proposed, proposed, creations);
+
+        var outcome = run((request, response) -> {
+            asked.add(request.target());
+            answers.handle(request, response);
+        }, "\nq\n", "epic", "add", "--project", project(), "--entry", ENTRY, "--id", proposed);
+
+        var rendered = outcome.rendered();
+        assertAll(
+                            () -> assertTrue(rendered.contains("the id " + proposed + " was taken meanwhile"), rendered),
+                            () -> assertFalse(rendered.contains("has started"), rendered),
+                            () -> assertEquals(List.of(Map.of("epic_slug", proposed)), creations),
+                            () -> assertTrue(asked.stream().noneMatch(target -> target.contains("decomposition")),
+                                                "no decomposition is asked: " + asked));
+    }
+
+    @Test
+    @DisplayName("a refused creation without a dialogue prints the cause, fails, and is not sent again")
+    void refusedCreationWithoutInputFails() throws Exception {
+        var proposed = lowerLetters();
+        var creations = new ArrayList<Map<String, Object>>();
+
+        var outcome = run(refusingOnce(EntryKind.PLAN, proposed, proposed, creations), null,
+                            "plan", "add", "--project", project(), "--entry", ENTRY, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("the id " + proposed + " was taken meanwhile"),
+                                                outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()),
+                            () -> assertEquals(1, creations.size()));
+    }
+
+    @Test
+    @DisplayName("a refusal for a reason that is not of the closed list is told as a refusal, without the reason")
+    void unknownReasonIsToldAsRefused() throws Exception {
+        var id = lowerLetters();
+        var reason = "zq_" + lowerLetters();
+        var refused = refused(EntryKind.PLAN, id, CommitRefusal.of(CommitRefusalReason.CONFIG_DIRTY, Map.of()))
+                            .toJson().replace("config_dirty", reason);
+        var ready = refused(EntryKind.PLAN, id, null);
+
+        var outcome = run((request, response) -> response.json(200,
+                                                CREATE_TARGET.equals(request.target()) ? refused : ready.toJson()),
+                            null, "plan", "add", "--project", project(), "--entry", ENTRY, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("what the start needs has changed meanwhile"),
+                                                outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains(reason), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains(NOT_UNDERSTOOD), outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("a refusal that carries no ready step still names its cause")
+    void refusalWithoutAReadyStepNamesItsCause() throws Exception {
+        var id = lowerLetters();
+        var bare = StartStateResource.of(entry(EntryKind.PLAN, StartState.READY, id), null, null, null, List.of())
+                            .withCommitRefused(CommitRefusal.idTaken(id, id + "-2"));
+        var ready = refused(EntryKind.PLAN, id, null);
+
+        var outcome = run((request, response) -> response.json(200,
+                                                (CREATE_TARGET.equals(request.target()) ? bare : ready).toJson()),
+                            null, "plan", "add", "--project", project(), "--entry", ENTRY, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains(
+                                                                    id + " could not be created: the id " + id + " was taken meanwhile"),
+                                                outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("a refusal that is not about the id keeps what was typed: the ready step shows it and sends it again")
+    void otherRefusalKeepsTheTypedValues() throws Exception {
+        var proposed = lowerLetters();
+        var title = lowerLetters();
+        var id = lowerLetters();
+        var creations = new ArrayList<Map<String, Object>>();
+        var ready = refused(EntryKind.PLAN, proposed, null);
+        var refused = refused(EntryKind.PLAN, proposed,
+                            CommitRefusal.of(CommitRefusalReason.CONFIG_DIRTY, Map.of()));
+        var committed = state(entry(EntryKind.PLAN, StartState.COMMITTED, id), null, List.of());
+
+        var outcome = run((request, response) -> {
+            if (!CREATE_TARGET.equals(request.target())) {
+                response.json(200, ready.toJson());
+                return;
+            }
+            creations.add(JsonTree.asObject(JsonTree.parse(request.bodyText())));
+            response.json(200, (creations.size() == 1 ? refused : committed).toJson());
+        }, "e\n" + title + "\n" + id + "\n\n\n", "plan", "add", "--project", project(), "--entry", ENTRY);
+
+        var rendered = outcome.rendered();
+        var step = rendered.substring(rendered.lastIndexOf("[2/2]"));
+        var typed = Map.<String, Object>of("title", title, "plan_slug", id);
+        assertAll(
+                            () -> assertEquals(List.of(typed, typed), creations),
+                            () -> assertTrue(step.contains("[" + title + "]"), step),
+                            () -> assertTrue(step.contains("[" + id + "]"), step),
+                            () -> assertFalse(step.contains("[" + proposed + "]"), step));
+    }
+
+    @ParameterizedTest(name = "{0} with the detail {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        plan_id_taken | start.commit_refused.plan_id_taken | what the start needs has changed meanwhile
+                        config_dirty  | start.zq.unknown                   | a file of the project's configuration (.marshall/config/) is changed and not committed; commit or restore it
+                        """)
+    @DisplayName("a detail that cannot be rendered is replaced by a sentence, never by a key or a gap")
+    void unrenderableDetailIsReplaced(String reason, String key, String sentence) throws Exception {
+        var ready = refused(EntryKind.PLAN, lowerLetters(),
+                            new CommitRefusal(CommitRefusalReason.fromWire(reason), MessageText.of(key)));
+
+        var outcome = run((request, response) -> response.json(200, ready.toJson()), null,
+                            "plan", "add", "--project", project(), "--entry", ENTRY, "--no-input");
+
+        assertAll(
+                            () -> assertTrue(outcome.rendered().contains(sentence), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains(key), outcome.rendered()));
+    }
+
+    @ParameterizedTest(name = "a {0} answered with {1}")
+    @CsvSource({"PLAN,READY", "PLAN,SOURCES", "PLAN,EPIC_COMMITTED", "EPIC,COMMITTED", "EPIC,READY"})
+    @DisplayName("an answer to create in any other state is told as not understood, never as a start")
+    void anyOtherStateIsNoStart(EntryKind entryKind, StartState answered) throws Exception {
+        var id = lowerLetters();
+        var ready = refused(entryKind, id, null);
+        var other = state(entry(entryKind, answered, id), null, List.of());
+
+        var outcome = run((request, response) -> response.json(200,
+                                                (CREATE_TARGET.equals(request.target()) ? other : ready).toJson()),
+                            null, entryKind.wireValue(), "add", "--project", project(), "--entry", ENTRY, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains(NOT_UNDERSTOOD), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"answered to create", "answered to the opening"})
+    @DisplayName("a state this client does not know is told as not understood, never as a start and never as a crash")
+    void unknownStateIsNoStart(String when) throws Exception {
+        var id = lowerLetters();
+        var ready = refused(EntryKind.PLAN, id, null).toJson();
+        var unknown = state(entry(EntryKind.PLAN, StartState.COMMITTED, id), null, List.of()).toJson()
+                            .replace("\"state_id\":\"start.committed\"", "\"state_id\":\"start." + lowerLetters() + "\"");
+        var opening = when.endsWith("create") ? ready : unknown;
+
+        var outcome = run((request, response) -> response.json(200,
+                                                CREATE_TARGET.equals(request.target()) ? unknown : opening),
+                            null, "plan", "add", "--project", project(), "--entry", ENTRY, "--no-input");
+
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains(NOT_UNDERSTOOD), outcome.rendered()),
                             () -> assertFalse(outcome.rendered().contains("has started"), outcome.rendered()));
     }
 
@@ -332,6 +532,43 @@ class StartDialogueContractTest {
         return new LocalChangesPreview(LocalChangesPreview.STATUS_PREVIEWED, "p-1", Generators.letterStrings(4, 8).next(),
                             List.of(new ChangedFile(Generators.letterStrings(4, 8).next(), 1, 0, false, true)),
                             "landing.main", true, true, null).toJson();
+    }
+
+    /**
+     * The runtime of an entry at its ready step that refuses the first creation, because the id is
+     * taken, and creates under the free id after it.
+     */
+    private static FakeRuntimeServer.Handler refusingOnce(EntryKind entryKind, String proposed, String taken,
+                        List<Map<String, Object>> creations) {
+        var free = taken + "-2";
+        var ready = refused(entryKind, proposed, null);
+        var refused = refused(entryKind, free, CommitRefusal.idTaken(taken, free));
+        var committed = state(entry(entryKind, StartState.committedOf(entryKind), free), null, List.of());
+        return (request, response) -> {
+            if (!CREATE_TARGET.equals(request.target())) {
+                response.json(200, ready.toJson());
+                return;
+            }
+            creations.add(JsonTree.asObject(JsonTree.parse(request.bodyText())));
+            response.json(200, (creations.size() == 1 ? refused : committed).toJson());
+        };
+    }
+
+    private static StartStateResource refused(EntryKind entryKind, String id, @Nullable CommitRefusal refusal) {
+        var ready = new StartReadyResource(null, id, true, false, null, List.of(), null, false, null, null, null, null);
+        var readyState = StartState.fromWire(entryKind.epic() ? "start-epic.ready" : "start.ready");
+        var state = StartStateResource.of(entry(entryKind, readyState, id), ready, null, null, List.of());
+        return refusal == null ? state : state.withCommitRefused(refusal);
+    }
+
+    private static EntryResource entry(EntryKind entryKind, StartState state, String id) {
+        return new EntryResource(ENTRY, entryKind, "project", state, null, id, List.of(described()),
+                            List.of(SourceKindOffer.available(SourceKind.DESCRIPTION)), true, false,
+                            "start.chat.waits", null, List.of(), null);
+    }
+
+    private static String lowerLetters() {
+        return Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
     }
 
     private static String project() {

@@ -439,7 +439,7 @@ class IdentityMarkScenarioTest {
             var entryId = StartStateResource.fromJson(opened.bodyText()).entryId();
 
             var created = mock.send("POST", "/api/v1/entries/" + entryId + "/links/create",
-                    Map.of("plan_id", named, "title", Generators.letterStrings(8, 20).next()));
+                    Map.of("epic_slug", named, "title", Generators.letterStrings(8, 20).next()));
 
             assertEquals(200, created.status(), created.bodyText());
             var listedAfter = JsonTree.asArray(body(mock.get("/api/v1/projects/pm-mcp-clients")).get("epics")).size();

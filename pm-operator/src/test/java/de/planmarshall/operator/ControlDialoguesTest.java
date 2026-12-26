@@ -73,6 +73,9 @@ class ControlDialoguesTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"),
                         ZoneId.of("Pacific/Auckland"));
 
+    /** The end of the row that names the keys of a proposal read back, after which its answer is typed. */
+    private static final String READ_BACK_KEYS = "r) reject   ?";
+
     private static final String PLAN_ACTIONS = """
                         {"subject_id":"p","subject_kind":"plan","state":"running","epic_id":"e",
                          "actions":[{"action":"pause","available":true},{"action":"cancel","available":true},
@@ -417,7 +420,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("\n\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false));
         var text = out.toString();
         assertTrue(text.contains("Proposed change"), text);
@@ -443,7 +446,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "docs-typo", true, false));
         // The accept reaches the runtime, which opens the start without inventing a project name when lookup fails.
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");
@@ -465,7 +468,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("\n\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false));
         var text = out.toString();
         // The read-back is drawn once, and the answered proposal is not offered a second time.
@@ -1208,7 +1211,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("r\n\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "r\n\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false));
         assertTrue(out.toString().contains("Left the chat; it stays with p."), out.toString());
     }
@@ -2015,12 +2018,17 @@ class ControlDialoguesTest {
     @EnableGeneratorController
     class DecompositionBehaviour {
 
+        /** Types each line once its prompt is shown: the dialogue drops what is typed before a cut is shown. */
+        private void answerEach(String keys) {
+            virtual.typeEachOncePrompted(out::toString, StartPrompt.SUFFIX, keys);
+        }
+
         @Test
         @DisplayName("an input the cut does not offer is answered with one line, and q leaves keeping the draft")
         void notOffered() throws Exception {
             var server = serveDecomposition(CUT);
             var input = Generators.letterStrings(8, 12).next();
-            script(input + "\nq\n");
+            answerEach(input + "\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2034,7 +2042,7 @@ class ControlDialoguesTest {
         @DisplayName("? says that nothing more is explained")
         void questionMark() throws Exception {
             serveDecomposition(CUT);
-            script("?\nq\n");
+            answerEach("?\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2046,7 +2054,7 @@ class ControlDialoguesTest {
         @DisplayName("German v leaves and keeps the draft")
         void germanLeave() throws Exception {
             var server = serveDecomposition(CUT);
-            script("v\n");
+            answerEach("v\n");
 
             assertEquals(0, decompose(german()));
 
@@ -2059,7 +2067,7 @@ class ControlDialoguesTest {
         void openAndEdit() throws Exception {
             var server = serveDecomposition(CUT);
             var words = Generators.letterStrings(8, 30).next();
-            script("2\ne\n" + words + "\n\nq\n");
+            answerEach("2\ne\n" + words + "\n\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2076,7 +2084,7 @@ class ControlDialoguesTest {
         @DisplayName("Enter agrees: a cut whose checks pass is committed")
         void agreeCommits() throws Exception {
             var server = serveDecomposition(CUT_PASSING);
-            script("\n");
+            answerEach("\n");
 
             assertEquals(0, decompose(context));
 
@@ -2087,7 +2095,7 @@ class ControlDialoguesTest {
         @DisplayName("Enter over a cut whose checks fail commits nothing and shows the cut again")
         void agreeRefusedByChecks() throws Exception {
             var server = serveDecomposition(CUT);
-            script("\nq\n");
+            answerEach("\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2099,7 +2107,7 @@ class ControlDialoguesTest {
         @DisplayName("an open plan offers no drop: d is answered and the same prompt asked again")
         void dropNotOffered() throws Exception {
             var server = serveDecomposition(CUT);
-            script("1\nd\nb\nq\n");
+            answerEach("1\nd\nb\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2114,7 +2122,7 @@ class ControlDialoguesTest {
         @DisplayName("? at an open plan says that nothing more is explained and asks again")
         void planQuestionMark() throws Exception {
             serveDecomposition(CUT);
-            script("1\n?\nb\nq\n");
+            answerEach("1\n?\nb\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2128,7 +2136,7 @@ class ControlDialoguesTest {
         @DisplayName("keep, back, Enter and q at an open plan return to the cut and send nothing")
         void planBackToCut(String answer) throws Exception {
             var server = serveDecomposition(CUT);
-            script("1\n" + answer + "\nq\n");
+            answerEach("1\n" + answer + "\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2144,7 +2152,7 @@ class ControlDialoguesTest {
         void germanPlanPrompt() throws Exception {
             var server = serveDecomposition(CUT);
             var input = Generators.letterStrings(8, 12).next();
-            script("1\n" + input + "\nv\nv\n");
+            answerEach("1\n" + input + "\nv\nv\n");
 
             assertEquals(0, decompose(german()));
 
@@ -2162,7 +2170,7 @@ class ControlDialoguesTest {
             var server = serveDecomposition(CUT);
             var words = Generators.letterStrings(8, 30).next();
             var input = Generators.letterStrings(8, 12).next();
-            script("2\ne\n" + words + "\n?\n" + input + "\n\nq\n");
+            answerEach("2\ne\n" + words + "\n?\n" + input + "\n\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2178,7 +2186,7 @@ class ControlDialoguesTest {
         @DisplayName("empty words send no instruction, read nothing back and keep the cut")
         void emptyWordsSendNothing(String keys) throws Exception {
             var server = serveDecomposition(CUT);
-            script(keys.replace(' ', '\n') + "\n\nq\n");
+            answerEach(keys.replace(' ', '\n') + "\n\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2192,7 +2200,7 @@ class ControlDialoguesTest {
         void numberBeyondPlans() throws Exception {
             serveDecomposition(CUT);
             var number = Generators.integers(3, 999).next();
-            script(number + "\nq\n");
+            answerEach(number + "\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2206,7 +2214,7 @@ class ControlDialoguesTest {
         void onePlanCut() throws Exception {
             serveDecomposition(CUT_PASSING, CUT_PASSING);
             var input = Generators.letterStrings(8, 12).next();
-            script(input + "\n1\nb\nq\n");
+            answerEach(input + "\n1\nb\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2220,7 +2228,7 @@ class ControlDialoguesTest {
         @DisplayName("an epic without a drafted decomposition says so and asks nothing")
         void noDecomposition() throws Exception {
             var server = serveDecomposition(null, CUT);
-            script("");
+            answerEach("");
 
             assertEquals(0, decompose(context));
 

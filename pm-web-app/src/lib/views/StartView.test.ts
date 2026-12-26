@@ -160,7 +160,9 @@ describe('StartView', () => {
     expect(pattern.querySelector('.error-state')).toBeNull();
     const card = pattern.querySelector<HTMLElement>('.empty-state');
     expect(card).not.toBeNull();
-    await fireEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Choose a project' }));
+    await fireEvent.click(
+      within(card as HTMLElement).getByRole('button', { name: 'Choose a project' }),
+    );
 
     expect(get(runtimeStore).currentRoute).toBe('projects');
   });
@@ -725,7 +727,7 @@ describe('StartView', () => {
         representation({
           entry: entry({
             kind: 'epic',
-            state: 'start.ready',
+            state: 'start-epic.committed',
             title: 'Relay hardening',
             plan_id: 'relay-hardening',
           }),
@@ -1393,7 +1395,9 @@ describe('StartView Back follows the offered link', () => {
   });
 
   it('offers Back at the recipe choice and sends back rather than sources', async () => {
-    const repr = withBack(representation({ entry: entry({ state: 'start.recipe' }), recipes: RECIPES }));
+    const repr = withBack(
+      representation({ entry: entry({ state: 'start.recipe' }), recipes: RECIPES }),
+    );
     arrangeOpen(repr);
     const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(repr);
 
@@ -1420,6 +1424,246 @@ describe('StartView Back follows the offered link', () => {
 
     expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'back', {});
   });
+});
+
+describe('the answer to a creation', () => {
+  const READY = {
+    title: 'Relay Hardening',
+    plan_id: 'relay-hardening',
+    id_editable: true,
+    id_from_title: true,
+    parameters: [],
+    landing: 'landing.pull-request',
+    landing_asked: false,
+  };
+
+  /** The ready state of each kind, as the state catalogue names it. */
+  const READY_STATE = { plan: 'start.ready', epic: 'start-epic.ready' } as const;
+
+  /**
+   * @param kind the kind of work the entry starts
+   * @param reason the closed reason of the refusal
+   * @param detail the cause as the runtime sends it
+   * @returns the ready step after a refused creation, which proposes the id that is free
+   */
+  function refusedAnswer(
+    kind: 'plan' | 'epic',
+    reason = 'plan_id_taken',
+    detail: { key: string; args?: Record<string, string> } = {
+      key: 'start.commit_refused.plan_id_taken',
+      args: { id: 'relay-auth', free: 'relay-auth-2' },
+    },
+  ): ReturnType<typeof representation> {
+    return representation({
+      entry: entry({ kind, state: READY_STATE[kind], plan_id: 'relay-auth-2' }),
+      ready: { ...READY, plan_id: 'relay-auth-2' },
+      commit_refused: { reason, detail },
+    });
+  }
+
+  /**
+   * Opens ② Ready of an entry and answers its acts in order.
+   *
+   * @param kind the kind of work the entry starts
+   * @param answers what the runtime answers, the last one repeated
+   * @returns the spy of the acts
+   */
+  function arrange(
+    kind: 'plan' | 'epic',
+    ...answers: ReturnType<typeof representation>[]
+  ): ReturnType<typeof vi.spyOn> {
+    messagesStore.set(loadMessages('en'));
+    arrangeOpen(representation({ entry: entry({ kind, state: READY_STATE[kind] }), ready: READY }));
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: PROJECT,
+      display_name: PROJECT,
+      mark: { letters: 'CL', colour: 'indigo' },
+      epics: [],
+    } as never);
+    vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+      letters: 'RH',
+      colour: 'tone:1',
+    });
+    const act = vi.spyOn(apiClient, 'actEntry');
+    answers.forEach((answer) => act.mockResolvedValueOnce(answer));
+    return act;
+  }
+
+  it('tells a plan whose edited id is taken as refused, on ② Ready with the free id, then starts it', async () => {
+    const act = arrange(
+      'plan',
+      refusedAnswer('plan'),
+      representation({
+        entry: entry({
+          state: 'start.committed',
+          title: 'Relay Hardening',
+          plan_id: 'relay-auth-2',
+        }),
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.input(await screen.findByTestId('ready-id'), {
+      target: { value: 'relay-auth' },
+    });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('start-create-refused')).toHaveTextContent(
+      'Relay Hardening could not be created: the id relay-auth was taken meanwhile; relay-auth-2 is free. Nothing was created.',
+    );
+    expect(screen.queryByTestId('start-started')).toBeNull();
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
+    expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
+      title: 'Relay Hardening',
+      plan_slug: 'relay-auth',
+    });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('Relay Hardening');
+    expect(screen.queryByTestId('start-create-refused')).toBeNull();
+    expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
+      title: 'Relay Hardening',
+      plan_slug: 'relay-auth-2',
+    });
+  });
+
+  it('keeps an epic whose creation is refused from its decomposition and sets no mark', async () => {
+    const act = arrange('epic', refusedAnswer('epic'));
+    const setMark = vi.spyOn(apiClient, 'setEpicMark');
+    const decomposition = vi.spyOn(apiClient, 'getDecomposition');
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await screen.findByRole('radio', { name: 'Tone 1 (proposed)' });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('start-create-refused')).toHaveTextContent(
+      'the id relay-auth was taken meanwhile',
+    );
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'create', {
+      title: 'Relay Hardening',
+      epic_slug: 'relay-hardening',
+    });
+    expect(screen.queryByTestId('started-decompose')).toBeNull();
+    expect(setMark).not.toHaveBeenCalled();
+    expect(decomposition).not.toHaveBeenCalled();
+  });
+
+  it('keeps the title and the id typed when the refusal is not about the id', async () => {
+    arrange(
+      'plan',
+      refusedAnswer('plan', 'config_dirty', { key: 'start.commit_refused.config_dirty' }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.input(await screen.findByTestId('ready-title'), {
+      target: { value: 'Relay, once more' },
+    });
+    await fireEvent.input(screen.getByTestId('ready-id'), { target: { value: 'relay-once-more' } });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    await screen.findByTestId('start-create-refused');
+    expect(screen.getByTestId('ready-title')).toHaveValue('Relay, once more');
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-once-more');
+  });
+
+  it('keeps the title typed when the id is taken', async () => {
+    arrange('plan', refusedAnswer('plan'));
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.input(await screen.findByTestId('ready-title'), {
+      target: { value: 'Relay, once more' },
+    });
+
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    await screen.findByTestId('start-create-refused');
+    expect(screen.getByTestId('ready-title')).toHaveValue('Relay, once more');
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
+  });
+
+  it('drops the answer it did not understand once the entry reads as started', async () => {
+    const started = representation({
+      entry: entry({ state: 'start.committed', title: 'Relay Hardening', plan_id: 'relay-auth' }),
+    });
+    arrange('plan', representation({ entry: entry({ state: 'start.sources', plan_id: 'x' }) }));
+    let announce: (event: string, data: unknown) => void = () => {};
+    vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+      announce = callback as typeof announce;
+      return () => {};
+    });
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.click(await screen.findByTestId('ready-start'));
+    await screen.findByTestId('start-create-unknown');
+    vi.mocked(apiClient.getEntry).mockResolvedValue(started);
+
+    announce(ENTRY_REFRESH_EVENTS[0], {});
+
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('Relay Hardening');
+    expect(screen.queryByTestId('start-create-unknown')).toBeNull();
+  });
+
+  it('never shows the answer it did not understand on another entry', async () => {
+    arrange('plan', representation({ entry: entry({ state: 'start.sources', plan_id: 'x' }) }));
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await fireEvent.click(await screen.findByTestId('ready-start'));
+    await screen.findByTestId('start-create-unknown');
+    vi.mocked(apiClient.getEntry).mockResolvedValue(
+      representation({
+        entry: entry({ entry_id: 'ent-other', state: 'start.ready' }),
+        ready: READY,
+      }),
+    );
+
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'plan' });
+
+    await screen.findByTestId('ready-start');
+    expect(screen.queryByTestId('start-create-unknown')).toBeNull();
+  });
+
+  it.each([
+    [
+      'config_dirty',
+      'zq.unknown',
+      "a file of the project's configuration (.marshall/config/) is changed",
+    ],
+    [
+      'plan_id_taken',
+      'start.commit_refused.plan_id_taken',
+      'what the start needs has changed meanwhile',
+    ],
+    ['zq_unknown', 'zq.unknown', 'what the start needs has changed meanwhile'],
+  ])('replaces a detail it cannot render: %s with %s', async (reason, key, sentence) => {
+    arrange('plan', refusedAnswer('plan', reason, { key }));
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+
+    await fireEvent.click(await screen.findByTestId('ready-start'));
+
+    const told = await screen.findByTestId('start-create-refused');
+    expect(told).toHaveTextContent(sentence);
+    expect(told).not.toHaveTextContent('zq');
+    expect(told).not.toHaveTextContent('{');
+  });
+
+  it.each([
+    ['plan', 'start.ready'],
+    ['plan', 'start.sources'],
+    ['plan', 'start-epic.committed'],
+    ['epic', 'start.committed'],
+  ] as const)(
+    'tells a %s answered with %s as not understood, never as a start',
+    async (kind, state) => {
+      arrange(kind, representation({ entry: entry({ kind, state, plan_id: 'x' }), ready: READY }));
+      render(StartView, { projectId: PROJECT, kind });
+      if (kind === 'epic') await screen.findByRole('radio', { name: 'Tone 1 (proposed)' });
+
+      await fireEvent.click(await screen.findByTestId('ready-start'));
+
+      expect(await screen.findByTestId('start-create-unknown')).toHaveTextContent(
+        "The runtime's answer to the start was not understood.",
+      );
+      expect(screen.queryByTestId('start-started')).toBeNull();
+    },
+  );
 });
 
 describe('the identity mark of an epic’s start', () => {
@@ -1460,8 +1704,12 @@ describe('the identity mark of an epic’s start', () => {
         .mockResolvedValue({ letters: 'RH', colour: 'tone:1' }),
       act: vi.spyOn(apiClient, 'actEntry').mockResolvedValue(
         representation({
-          entry: entry({ kind, state: 'start.ready', created: true } as never),
-          ready: READY,
+          entry: entry({
+            kind,
+            state: kind === 'epic' ? 'start-epic.committed' : 'start.committed',
+            title: 'Relay Hardening',
+            plan_id: 'relay-hardening',
+          }),
         }),
       ),
       setMark: vi
@@ -1663,6 +1911,127 @@ describe('the identity mark of an epic’s start', () => {
       }),
     );
     expect(await within(owed).findByText('The mark is saved.')).toBeInTheDocument();
+  });
+
+  /**
+   * Serves another epic's entry, already started, beside the one the view stands on.
+   *
+   * @returns the answers by entry id, which a test may change
+   */
+  function arrangeStarted(): Map<string, ReturnType<typeof representation>> {
+    const started = (entryId: string, title: string, epicId: string) =>
+      representation({
+        entry: entry({
+          entry_id: entryId,
+          kind: 'epic',
+          state: 'start-epic.committed',
+          title,
+          plan_id: epicId,
+        }),
+      });
+    const entries = new Map([
+      ['ent-3f9a2c41', started('ent-3f9a2c41', 'Relay Hardening', 'relay-hardening')],
+      ['ent-other', started('ent-other', 'Web Pairing', 'web-pairing')],
+    ]);
+    vi.mocked(apiClient.getEntry).mockImplementation(async (id: string) => entries.get(id)!);
+    return entries;
+  }
+
+  it('offers a mark that is owed on the entry it was chosen for only, also after a return', async () => {
+    const { setMark } = arrangeReady();
+    setMark.mockReset().mockRejectedValue(new ClientError('timeout'));
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('started-mark');
+    arrangeStarted();
+
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+    );
+    expect(screen.queryByTestId('started-mark')).toBeNull();
+
+    await rendered.rerender({ entryId: 'ent-3f9a2c41', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Relay Hardening'),
+    );
+    expect(await screen.findByTestId('started-mark')).toBeInTheDocument();
+  });
+
+  it('offers a mark no longer once it was saved and the entry is opened again', async () => {
+    const { setMark } = arrangeReady();
+    setMark
+      .mockReset()
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValue({ mark: { letters: 'RH', colour: 'tone:1' } });
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    const owed = await screen.findByTestId('started-mark');
+    await fireEvent.click(screen.getByTestId('started-mark-editor-save'));
+    expect(await within(owed).findByText('The mark is saved.')).toBeInTheDocument();
+    arrangeStarted();
+
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+    );
+    await rendered.rerender({ entryId: 'ent-3f9a2c41', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Relay Hardening'),
+    );
+
+    expect(screen.queryByTestId('started-mark')).toBeNull();
+  });
+
+  it('offers the mark of a start whose answer was lost, once the entry reads as started', async () => {
+    const { act, setMark } = arrangeReady();
+    act.mockReset().mockRejectedValue(new ClientError('timeout'));
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(screen.getByTestId('ready-start')).not.toBeDisabled());
+    arrangeStarted();
+
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+    );
+    expect(screen.queryByTestId('started-mark')).toBeNull();
+    await rendered.rerender({ entryId: 'ent-3f9a2c41', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Relay Hardening'),
+    );
+
+    expect(await screen.findByTestId('started-mark')).toBeInTheDocument();
+    expect(lettersField('started-mark-editor-field')).toHaveValue('RH');
+    expect(setMark).not.toHaveBeenCalled();
+  });
+
+  it('keeps the acts of the started step disabled while the mark is written', async () => {
+    const { setMark } = arrangeReady();
+    let written: (answer: { mark: { letters: string; colour: string } }) => void = () => {};
+    setMark.mockReset().mockReturnValue(
+      new Promise((resolve) => {
+        written = resolve;
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('started-title');
+    await vi.waitFor(() => expect(setMark).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByTestId('started-decompose')).toBeDisabled();
+    expect(screen.getByTestId('started-back')).toBeDisabled();
+    expect(screen.queryByTestId('started-mark')).toBeNull();
+
+    written({ mark: { letters: 'RH', colour: 'tone:1' } });
+
+    await vi.waitFor(() => expect(screen.getByTestId('started-back')).not.toBeDisabled());
+    expect(screen.getByTestId('started-decompose')).not.toBeDisabled();
   });
 
   it('says on the started step that the mark could not be saved when the act fails otherwise', async () => {

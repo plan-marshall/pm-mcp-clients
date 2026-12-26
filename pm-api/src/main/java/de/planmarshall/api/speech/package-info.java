@@ -10,7 +10,7 @@
 /**
  * The contract of the speech role {@code transcribe} (PM-WF-24): its methods and their availability
  * as the machine's answer reports them, the local model with its file and whether it knows English
- * only, and the transcription of a recording with its request, its answer and its failure.
+ * only, how the check of that model ended, the provider the operator names, and the transcription of a recording with its request, its answer and its failure.
  */
 @NullMarked
 package de.planmarshall.api.speech;

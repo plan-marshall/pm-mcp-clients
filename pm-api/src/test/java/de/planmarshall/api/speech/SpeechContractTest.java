@@ -18,13 +18,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -37,7 +40,7 @@ import de.planmarshall.api.resource.ApiErrorCode;
 
 /**
  * The contract of the speech role (PM-WF-24): the methods of the machine's answer in every
- * availability, the transcription's request and answer, and its two error codes, each with the
+ * availability, the exits of its check and its provider, the transcription's request and answer, and its two error codes, each with the
  * literal names of the wire.
  */
 @DisplayName("Speech role contract")
@@ -77,6 +80,104 @@ class SpeechContractTest {
             assertNull(SpeechMethod.fromWire(Generators.letterStrings(12, 20).next()));
             assertNull(SpeechMethod.fromWire(null));
         }
+
+        @ParameterizedTest
+        @CsvSource({"transcribe_browser, BROWSER", "scan_speech_model, LOCAL", "transcribe_provider, PROVIDER"})
+        @DisplayName("is found by the kind of its consent, which names no method beside it")
+        void shouldBeFoundByItsConsent(String kind, SpeechMethod method) {
+            assertEquals(method, SpeechMethod.ofConsent(kind));
+        }
+
+        @Test
+        @DisplayName("is none for the kind of another consent")
+        void shouldFindNoMethodForAnotherConsent() {
+            assertNull(SpeechMethod.ofConsent(Generators.letterStrings(12, 20).next()));
+            assertNull(SpeechMethod.ofConsent(null));
+        }
+    }
+
+    @Nested
+    @DisplayName("SpeechCheckOutcome")
+    class CheckOutcomeTests {
+
+        @ParameterizedTest
+        @CsvSource({
+                "FOUND, found,",
+                "NOT_FOUND, not_found, onboard.roles.speech.model_missing",
+                "CHECK_FAILED, check_failed, onboard.roles.speech.sample_failed",
+                "CANCELLED, cancelled, onboard.roles.speech.check_cancelled"})
+        @DisplayName("carries the name of its exit and, but for a check that passed, the text of its reason")
+        void shouldCarryWireNameAndReason(SpeechCheckOutcome outcome, String wire, String reasonKey) {
+            assertAll(
+                    () -> assertEquals(wire, outcome.wireValue()),
+                    () -> assertEquals(outcome, SpeechCheckOutcome.fromWire(wire)),
+                    () -> assertEquals(reasonKey, outcome.reasonKey()));
+        }
+
+        @Test
+        @DisplayName("reads an exit it does not know as none")
+        void shouldReadUnknownAsNull() {
+            assertNull(SpeechCheckOutcome.fromWire(Generators.letterStrings(12, 20).next()));
+        }
+    }
+
+    @Nested
+    @DisplayName("SpeechProvider")
+    class ProviderTests {
+
+        private final Map<String, Object> members = new HashMap<>(Map.of(
+                "provider_id", Generators.letterStrings(3, 12).next().toLowerCase(Locale.ROOT),
+                "base_url", "https://" + Generators.letterStrings(3, 12).next().toLowerCase(Locale.ROOT) + ".example",
+                "model_id", Generators.letterStrings(3, 12).next(),
+                "credential_key", Generators.letterStrings(3, 12).next().toLowerCase(Locale.ROOT)));
+
+        @Test
+        @DisplayName("carries the four members of the machine's configuration by their names")
+        void shouldRoundTrip() {
+            assertEquals(members, SpeechProvider.fromMap(members).toMap());
+        }
+
+        @ParameterizedTest
+        @EnumSource(SpeechProvider.Field.class)
+        @DisplayName("is none where a member is missing")
+        void shouldBeNoneWithoutAMember(SpeechProvider.Field field) {
+            members.remove(field.wireValue());
+
+            assertNull(SpeechProvider.fromMap(members));
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "PROVIDER_ID, OpenAI", "PROVIDER_ID, 1ai",
+                "BASE_URL, http://api.example", "BASE_URL, https://api.example/v1", "BASE_URL, https://u@api.example",
+                "BASE_URL, https://api.example?x=1", "BASE_URL, https://api.example#x", "BASE_URL, https://a b",
+                "BASE_URL, api.example", "BASE_URL, https://a..b.example", "BASE_URL, https://-a.example",
+                "BASE_URL, https://a-.example", "BASE_URL, https://api.1example", "BASE_URL, https://1.2.3",
+                "BASE_URL, https://256.1.1.1", "BASE_URL, https://.example",
+                "MODEL_ID, ' '",
+                "CREDENTIAL_KEY, ai", "CREDENTIAL_KEY, -openai", "CREDENTIAL_KEY, Open_AI"})
+        @DisplayName("is none where a member has a value the engine does not record")
+        void shouldRefuseAValueTheEngineRefuses(SpeechProvider.Field field, String value) {
+            members.put(field.wireValue(), value);
+
+            assertAll(
+                    () -> assertFalse(field.accepts(value)),
+                    () -> assertNull(SpeechProvider.fromMap(members)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"https://localhost", "https://127.0.0.1:8080", "https://[::1]", "https://a-b.example/",
+                "https://api.example."})
+        @DisplayName("takes each form of a host the web app takes too")
+        void shouldTakeEachFormOfAHost(String address) {
+            assertTrue(SpeechProvider.Field.BASE_URL.accepts(address));
+        }
+
+        @Test
+        @DisplayName("takes an address with a closing slash")
+        void shouldTakeAClosingSlash() {
+            assertTrue(SpeechProvider.Field.BASE_URL.accepts(members.get("base_url") + "/"));
+        }
     }
 
     @Nested
@@ -88,7 +189,8 @@ class SpeechContractTest {
                 "CONSENT_MISSING, consent_missing",
                 "MODEL_NOT_FOUND, model_not_found",
                 "MODEL_CHECK_FAILED, model_check_failed",
-                "CREDENTIAL_MISSING, credential_missing"})
+                "CREDENTIAL_MISSING, credential_missing",
+                "LOCAL_TRANSCRIPTION_UNAVAILABLE, local_transcription_unavailable"})
         @DisplayName("carries its wire name")
         void shouldCarryWireName(SpeechUnavailableReason reason, String wire) {
             assertEquals(wire, reason.wireValue());

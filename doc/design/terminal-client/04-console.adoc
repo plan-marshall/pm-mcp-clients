@@ -66,7 +66,7 @@ A notice is one line: `!`, the act verb the kind asks for, the id of a decision 
 |`integrity_hold`
 |`! Accept  fix-relay · <reason>  →  plan fix-relay`
 |`1 integrity hold` (`operator.console.badge.integrity_holds`)
-|`plan <id>`
+|`plan <id>`; `epic <id>` for an epic's
 
 |`stalled`
 |`! Restart  fix-relay · worker died  →  plan fix-relay`
@@ -124,7 +124,7 @@ A notice is one line: `!`, the act verb the kind asks for, the id of a decision 
 |`plans`
 |===
 
-The command in the last column is one derivation: `needs` prints it beside each item, and `!` in the overview runs exactly the command the row prints, never a second reading of the item. `needs` prints every item as a numbered row fitted to 80 columns: the number in reserved width, the act verb, the decision or waiver id where it has one, the subject, the scope, the age and the command; `--all` prints every page of the list (`operator.needs.option.all`). `status` and the printed epic carry the same rows and commands for the needs they show. `answer <n>`, `plan <n>` and `plan resolve <n>` take the number of a row in place of its id; a bare number is no command. A number refers only to the list this console printed last: where no list was printed, or the list has changed, nothing is sent, the refusal says so (`operator.needs.stale.*`), and the list is printed again. The runtime's `needs_operator` summaries name the waiver by the contract's kind `waiver`; the specification's spelling `waiver_request` is read as `waiver` where a runtime still sends it, and no client renders it under a name of its own.
+The command in the last column is one derivation: the pushed notice prints it, `needs` prints it beside each item, and `!` in the overview runs exactly the command the row prints, never a second reading of the item. A hold's event names what it is on (`subject_kind`, or the scope of the envelope), so the notice of a plan's held item prints `plan <id>` and that of an epic's `epic <id>`. `needs` prints every item as a numbered row fitted to 80 columns: the number in reserved width, the act verb, the decision or waiver id where it has one, the subject, the scope, the age and the command; `--all` prints every page of the list (`operator.needs.option.all`). `status` and the printed epic carry the same rows and commands for the needs they show. `answer <n>`, `plan <n>` and `plan resolve <n>` take the number of a row in place of its id; a bare number is no command. A number refers only to the list this console printed last: where no list was printed, or the list has changed, nothing is sent, the refusal says so (`operator.needs.stale.*`), and the list is printed again. The runtime's `needs_operator` summaries name the waiver by the contract's kind `waiver`; the specification's spelling `waiver_request` is read as `waiver` where a runtime still sends it, and no client renders it under a name of its own.
 
 A notice is raised for an item a change adds. What the console's status read at start showed is no addition; an item beyond it — the first credential that arrives after a start whose status read showed none — raises its notice like any later one.
 

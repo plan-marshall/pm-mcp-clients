@@ -60,6 +60,19 @@ public enum SpeechMethod {
     }
 
     /**
+     * @param kind the wire value of a consent kind
+     * @return the method the consent allows, or {@code null} where the kind is none of the speech role
+     */
+    public static @Nullable SpeechMethod ofConsent(@Nullable String kind) {
+        for (var method : values()) {
+            if (method.consentKind.wireValue().equals(kind)) {
+                return method;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Resolves a method from its wire value.
      *
      * @param value the wire value

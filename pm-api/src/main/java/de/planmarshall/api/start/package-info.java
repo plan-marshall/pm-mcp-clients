@@ -23,10 +23,10 @@
  * {@code writeTo}/{@code readFrom} pair; no {@code jackson-databind} is involved.
  * <p>
  * The states of the entry are represented on the operator-interaction scheme: the scope is the entry,
- * the state ids are {@code start.choose}, {@code start.sources}, {@code start.ready},
- * {@code start.recipe}, {@code start.recipe-create}, {@code start.refused}, {@code start-epic.adopt},
- * {@code start-epic.adopt-failed}, {@code recipe.choose}, {@code recipe.parameters}, and
- * {@code recipe.create}, and the acts are operator links.
+ * the state ids are those of {@link de.planmarshall.api.start.StartState}, and the acts are operator
+ * links. Only a committed state is a start: a creation the runtime refused is answered with the
+ * ready state, whose fact {@code commit_refused} names the closed reason and its text
+ * ({@link de.planmarshall.api.start.CommitRefusal}).
  * <p>
  * Specification: {@code pm-mcp-core/doc/specification/state-catalogue/09-bootstrap-and-lessons.adoc}
  * (Starting from the Clients, Recipe Choice, Source Units),

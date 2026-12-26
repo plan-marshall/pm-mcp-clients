@@ -395,7 +395,7 @@ describe('OnboardingView against the mock runtime states', () => {
   });
 
   it('asks a remembered-only speech consent with the remembered label and sends remember true', async () => {
-    arrange(scenarioState('roles.speech-consent'));
+    arrange({ ...scenarioState('roles.speech-consent'), revision: 3 });
     const stepSpy = vi
       .spyOn(apiClient, 'stepOnboarding')
       .mockResolvedValue(onboardingState({ state: 'roles.review' }));
@@ -409,6 +409,7 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(stepSpy).toHaveBeenCalledWith('yes_remember', {
         remember: true,
         kind: 'transcribe_browser',
+        revision: 3,
       }),
     );
   });

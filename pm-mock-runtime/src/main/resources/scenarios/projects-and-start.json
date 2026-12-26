@@ -1638,6 +1638,152 @@
         }
       }
     },
+    "start.create-refused": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "start.create-refused",
+          "kind": "operator_wait"
+        },
+        "facts": {
+          "runtime": {
+            "start": {
+              "project_id": "pm-mcp-clients",
+              "kind": "plan",
+              "state": "start.ready",
+              "create_refusal": {
+                "reason": "plan_id_taken"
+              },
+              "entry_id": "ent-3f9a2c41",
+              "landing": "landing.pull-request",
+              "documents_mode": "ask",
+              "lessons_available": true,
+              "local_changes": true,
+              "epic_auto_start": true,
+              "epic_auto_start_origin": "machine",
+              "parallelization_scope": 1,
+              "overlap_max_files": 0,
+              "title": "Add a Codeberg provider for issues",
+              "sources": [
+                {
+                  "source_id": "src-desc-1",
+                  "kind": "description",
+                  "reference": "Add a Codeberg provider for issues",
+                  "state": "stored",
+                  "trust": "trusted"
+                }
+              ]
+            }
+          }
+        },
+        "links": [
+          {
+            "id": "add_description",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/add_description",
+            "preselected": false
+          },
+          {
+            "id": "pick",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
+            "preselected": false
+          },
+          {
+            "id": "add_issue",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/add_issue",
+            "preselected": false
+          },
+          {
+            "id": "add_lesson",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/add_lesson",
+            "preselected": false
+          },
+          {
+            "id": "add_local_changes",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/add_local_changes",
+            "preselected": false
+          },
+          {
+            "id": "add_pull_request",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/add_pull_request",
+            "preselected": false
+          },
+          {
+            "id": "remove:src-desc-1",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/remove:src-desc-1",
+            "preselected": false
+          },
+          {
+            "id": "start",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/start",
+            "preselected": false
+          },
+          {
+            "id": "abandon",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/abandon",
+            "preselected": false
+          }
+        ]
+      },
+      "links": {
+        "add_description": {
+          "method": "POST",
+          "next": "start.create-refused"
+        },
+        "pick": {
+          "method": "POST",
+          "next": "start.create-refused"
+        },
+        "add_issue": {
+          "method": "POST",
+          "next": "start.create-refused"
+        },
+        "add_lesson": {
+          "method": "POST",
+          "next": "start.create-refused"
+        },
+        "add_local_changes": {
+          "method": "POST",
+          "next": "start.create-refused"
+        },
+        "add_pull_request": {
+          "method": "POST",
+          "next": "start.create-refused"
+        },
+        "remove:src-desc-1": {
+          "method": "POST",
+          "next": "start.create-refused"
+        },
+        "start": {
+          "method": "POST",
+          "next": "start.create-refused"
+        },
+        "abandon": {
+          "method": "POST",
+          "next": "start.create-refused"
+        }
+      }
+    },
     "start.entry-continue": {
       "representation": {
         "scope": {

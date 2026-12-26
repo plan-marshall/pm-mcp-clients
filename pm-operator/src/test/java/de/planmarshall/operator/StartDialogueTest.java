@@ -68,6 +68,8 @@ class StartDialogueTest {
     private static final String SEEDED_PROPOSAL = "T-0103";
     /** The text of the role's second reply in the mock's scripted conversation, the first one sent here. */
     private static final String REPLY = "Here is what I would change.";
+    /** The end of the row that names the keys of a proposal read back, after which its answer is typed. */
+    private static final String READ_BACK_KEYS = "r) reject   ?";
     /** The changed text of the proposal that reply makes about the entry's description. */
     private static final String NEW_PROPOSAL = "Fix the relay's reconnect: keep the cursor across a restart.";
 
@@ -390,6 +392,7 @@ class StartDialogueTest {
                             "--adopt", "storage-migration");
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains("adopted from the ledger"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("cannot be adopted"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("Abandoned"), outcome.rendered()));
     }
@@ -633,8 +636,11 @@ class StartDialogueTest {
     void chatSendsAMessage() throws Exception {
         var message = Generators.letterStrings(8, 16).next();
         var rendered = runChatWithMockTiming(MockTiming.ORDERED, virtual -> {
-            virtual.type("h\nr\n" + message + "\n\n");
+            virtual.type("h\n");
+            awaitOutput(virtual, READ_BACK_KEYS);
+            virtual.type("r\n" + message + "\n\n");
             awaitOutput(virtual, NEW_PROPOSAL);
+            awaitOutput(virtual, READ_BACK_KEYS, 2);
             virtual.type("q\nq\n");
             virtual.endOfInput();
         }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
@@ -651,8 +657,11 @@ class StartDialogueTest {
     void chatWaitsForTheWrittenReply() throws Exception {
         var message = Generators.letterStrings(8, 16).next();
         var rendered = runChatWithMockTiming(MockTiming.REALISTIC, virtual -> {
-            virtual.type("h\nr\n" + message + "\n\n");
+            virtual.type("h\n");
+            awaitOutput(virtual, READ_BACK_KEYS);
+            virtual.type("r\n" + message + "\n\n");
             awaitOutput(virtual, NEW_PROPOSAL);
+            awaitOutput(virtual, READ_BACK_KEYS, 2);
             virtual.type("q\nq\n");
             virtual.endOfInput();
         }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
@@ -739,8 +748,11 @@ class StartDialogueTest {
                             "r\nu\nread as data\nr\nq\n",
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var chatRendered = runChatWithMockTiming(MockTiming.ORDERED, virtual -> {
-            virtual.type("h\nr\n" + firstMsg + "\n\n");
+            virtual.type("h\n");
+            awaitOutput(virtual, READ_BACK_KEYS);
+            virtual.type("r\n" + firstMsg + "\n\n");
             awaitOutput(virtual, NEW_PROPOSAL);
+            awaitOutput(virtual, READ_BACK_KEYS, 2);
             virtual.type("r\n" + secondMsg + "\n\n");
             awaitOutput(virtual, "untrusted");
             virtual.type("q\nq\n");
@@ -819,7 +831,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT, "--entry", "ent-3f9a2c41");
         assertAll(
                             () -> assertTrue(rendered.contains("Comments are read with the issue"), rendered),
-                            () -> assertTrue(rendered.contains("z is not offered here: r, q, ?"), rendered),
+                            () -> assertTrue(rendered.contains("z is not offered here: y, r, q, ?"), rendered),
                             () -> assertTrue(rendered.contains("Nothing more is explained here"), rendered),
                             () -> assertFalse(rendered.contains("description stored"), rendered),
                             () -> assertTrue(rendered.contains("has started"), rendered));
@@ -895,8 +907,12 @@ class StartDialogueTest {
      *                or {@code null}
      */
     private static void awaitOutput(VirtualScreenTerminal virtual, String needle) {
+        awaitOutput(virtual, needle, 1);
+    }
+
+    private static void awaitOutput(VirtualScreenTerminal virtual, String needle, int times) {
         try {
-            assertTrue(virtual.awaitOutput(needle, 1, 10_000), virtual.rawOutput());
+            assertTrue(virtual.awaitOutput(needle, times, 10_000), virtual.rawOutput());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AssertionError(e);

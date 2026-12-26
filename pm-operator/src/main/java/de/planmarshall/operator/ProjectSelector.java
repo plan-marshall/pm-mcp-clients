@@ -168,7 +168,7 @@ public final class ProjectSelector {
      *         plan at the runtime, or refuses the line because it may not ask for them
      */
     static boolean takesOver(String[] args) {
-        return projectDotGiven(args) || asksForProject(args) || asksForPlan(args);
+        return namesProject(args) || asksForPlan(args);
     }
 
     /** A machine-readable run, one without a terminal and one given {@code --no-input} are never asked. */
@@ -552,7 +552,19 @@ public final class ProjectSelector {
         return asksFor(args, OPTION, OPTION_PREFIX);
     }
 
-    private static boolean asksForPlan(String[] args) {
+    /**
+     * @param args the arguments of the verb
+     * @return whether the line leaves its project to the selector, by a question or as the working directory
+     */
+    static boolean namesProject(String[] args) {
+        return projectDotGiven(args) || asksForProject(args);
+    }
+
+    /**
+     * @param args the arguments of the verb
+     * @return whether the line leaves its plan to the selector
+     */
+    static boolean asksForPlan(String[] args) {
         for (int index = 0; index < args.length; index++) {
             var arg = args[index];
             if ("--".equals(arg)) {

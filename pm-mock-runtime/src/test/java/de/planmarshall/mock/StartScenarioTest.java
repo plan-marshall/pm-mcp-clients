@@ -311,7 +311,7 @@ class StartScenarioTest {
                 .filter(stateId -> stateId.startsWith("start."))
                 .sorted()
                 .toList();
-        assertEquals(18, startStates.size(), "every start case is a state");
+        assertEquals(19, startStates.size(), "every start case is a state");
 
         for (var stateId : startStates) {
             var fixture = startFixture(scenario, stateId);
@@ -745,7 +745,7 @@ class StartScenarioTest {
                         .withHeader("Authorization", "Bearer " + runtime.token()));
                 assertEquals(200, ready.status());
                 var readyState = StartStateResource.fromJson(ready.bodyText());
-                assertEquals(StartState.READY, readyState.state());
+                assertEquals(StartState.EPIC_READY, readyState.state());
                 var readyStep = readyState.ready();
                 assertEquals(Boolean.TRUE, readyStep.epicAutoStart());
                 assertEquals(ConfigOrigin.PROJECT, readyStep.epicAutoStartOrigin());

@@ -19,12 +19,15 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jline.terminal.Size;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.ExternalTerminal;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An in-memory virtual terminal for the full-screen tests: a JLine {@link ExternalTerminal} over a
@@ -45,6 +48,7 @@ public final class VirtualScreenTerminal implements AutoCloseable {
     /** Generous, so that a redraw on a loaded runner is waited out and not read as a lost key. */
     private static final Duration KEY_WAIT = Duration.ofSeconds(15);
     private static final Duration KEY_POLL = Duration.ofMillis(10);
+    private static final Duration SHOWN_WAIT = Duration.ofSeconds(10);
 
     private final ScriptedInput input = new ScriptedInput();
     private final NotifyingOutput output = new NotifyingOutput();
@@ -53,8 +57,12 @@ public final class VirtualScreenTerminal implements AutoCloseable {
     private int rows;
     private int mark;
     private volatile boolean closed;
+    private final Duration shownWait;
+    /** Why a text was never answered, noted by the typing thread for the one that closes the terminal. */
+    private final AtomicReference<@Nullable AssertionError> notShown = new AtomicReference<>();
 
-    private VirtualScreenTerminal(int columns, int rows) throws IOException {
+    private VirtualScreenTerminal(int columns, int rows, Duration shownWait) throws IOException {
+        this.shownWait = shownWait;
         this.columns = columns;
         this.rows = rows;
         terminal = new ExternalTerminal("pm-virtual", "xterm-256color", input, output, StandardCharsets.UTF_8);
@@ -71,7 +79,18 @@ public final class VirtualScreenTerminal implements AutoCloseable {
      * @throws IOException if the terminal cannot be created
      */
     public static VirtualScreenTerminal create(int columns, int rows) throws IOException {
-        return new VirtualScreenTerminal(columns, rows);
+        return create(columns, rows, SHOWN_WAIT);
+    }
+
+    /**
+     * @param columns   the width in columns
+     * @param rows      the height in lines
+     * @param shownWait how long a text is waited for before the keys that answer it are typed
+     * @return a terminal with an empty script and an empty screen
+     * @throws IOException if the terminal cannot be created
+     */
+    static VirtualScreenTerminal create(int columns, int rows, Duration shownWait) throws IOException {
+        return new VirtualScreenTerminal(columns, rows, shownWait);
     }
 
     /**
@@ -81,6 +100,66 @@ public final class VirtualScreenTerminal implements AutoCloseable {
     public VirtualScreenTerminal type(String keys) {
         input.type(keys);
         return this;
+    }
+
+    /**
+     * Types the keys once the dialogue has printed a text, as an operator does who reads the question
+     * before answering it. The caller goes on at once, so it can run the dialogue on its own thread. A
+     * text that does not appear in time is answered with nothing: the input ends, and {@link #close()}
+     * fails the test.
+     *
+     * @param printed what the dialogue has printed so far
+     * @param text    the text that shows the question
+     * @param keys    the keys to type verbatim
+     */
+    public void typeOnceShown(Supplier<String> printed, String text, String keys) {
+        Thread.ofPlatform().daemon(true).name("typing-operator").start(() -> {
+            if (shownInTime(() -> printed.get().contains(text), "\"" + text + "\"", keys)) {
+                type(keys);
+            }
+        });
+    }
+
+    /**
+     * Types each line once the dialogue has printed its prompt once more, and then ends the input. A
+     * prompt that does not appear in time is answered with nothing, as in
+     * {@link #typeOnceShown(Supplier, String, String)}.
+     *
+     * @param printed what the dialogue has printed so far
+     * @param prompt  the text that ends each prompt
+     * @param keys    the lines to type
+     */
+    public void typeEachOncePrompted(Supplier<String> printed, String prompt, String keys) {
+        var lines = keys.lines().toList();
+        Thread.ofPlatform().daemon(true).name("answering-operator").start(() -> {
+            for (var answered = 0; answered < lines.size(); answered++) {
+                var before = answered;
+                if (!shownInTime(() -> printed.get().split(Pattern.quote(prompt), -1).length - 1 > before,
+                                    "prompt " + (answered + 1), lines.get(answered))) {
+                    return;
+                }
+                type(lines.get(answered) + "\n");
+            }
+            endOfInput();
+        });
+    }
+
+    /** Waits for what the keys answer; without it notes the failure and ends the input, so that the dialogue ends. */
+    private boolean shownInTime(BooleanSupplier shown, String awaited, String keys) {
+        var deadline = System.nanoTime() + shownWait.toNanos();
+        while (!shown.getAsBoolean()) {
+            if (closed) {
+                return false;
+            }
+            if (System.nanoTime() > deadline) {
+                notShown.compareAndSet(null, new AssertionError(awaited + " was not shown, so \""
+                                    + keys.replace("\n", "\\n") + "\" was not typed:\n" + rawOutput()));
+                endOfInput();
+                return false;
+            }
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+        }
+        return true;
     }
 
     /**
@@ -235,10 +314,19 @@ public final class VirtualScreenTerminal implements AutoCloseable {
         return closed;
     }
 
+    /**
+     * Closes the terminal.
+     *
+     * @throws AssertionError if a text the test waited for before it typed was never shown
+     */
     @Override
     public void close() throws IOException {
         closed = true;
         terminal.close();
+        var failure = notShown.getAndSet(null);
+        if (failure != null) {
+            throw failure;
+        }
     }
 
     /**

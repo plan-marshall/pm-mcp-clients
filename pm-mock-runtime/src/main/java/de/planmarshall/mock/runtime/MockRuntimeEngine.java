@@ -2459,7 +2459,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     if (Objects.equals(this.currentStateId.get(), nextStateId)) {
                         var target = speechRegistry.autoTarget(nextStateId, auto.next());
                         transitionTo(target);
-                        announceSpeechRecorded(nextStateId, target);
+                        announceSpeechWalk(nextStateId, target);
                     }
                 }
             }, auto.afterMs(), TimeUnit.MILLISECONDS);
@@ -2595,17 +2595,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Tells the clients that the speech role's methods are recorded and the roles step stands at its
-     * overview again: the walk ends in a state the runtime leaves on its own, so no answer of a step
-     * carries the overview, and a client that shows the working state reads the state again on this
-     * event.
+     * Tells the clients that a working state of the speech role's walk is over: the methods are recorded
+     * and the roles step stands at its overview again, or the check did not pass and it stands at the
+     * methods. The runtime leaves both states on its own, so no answer of a step carries the next one,
+     * and a client that shows the working state reads the state again on this event.
      *
      * @param left   the state the automatic move left
      * @param target the state it entered
      */
-    private void announceSpeechRecorded(String left, String target) {
+    private void announceSpeechWalk(String left, String target) {
         var aspect = MachineOnboardingState.aspectOf(left);
-        if (!SpeechRegistry.STATE_WRITE.equals(left) || aspect == null) {
+        var over = SpeechRegistry.STATE_WRITE.equals(left)
+                || SpeechRegistry.STATE_CHECK.equals(left) && SpeechRegistry.STATE_CHOOSE.equals(target);
+        if (!over || aspect == null) {
             return;
         }
         broadcastEvent(OnboardingStepCompletedEvent.EVENT_NAME,
@@ -3495,7 +3497,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         var answer = parseBody(request.body());
         var answerBody = answer != null ? answer : Map.<String, Object>of();
-        String entered;
+        Object served;
         synchronized (this) {
             if (refusedAsLeft(activeStateId, response)) {
                 return true;
@@ -3518,14 +3520,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             recordAspectAnswer(activeStateId, linkName, answerBody);
             transitionTo(onboardingTarget(activeStateId, linkName, target));
-            entered = this.currentStateId.get();
-            state = currentScenario.get().state(entered);
+            var entered = this.currentStateId.get();
+            var next = currentScenario.get().state(entered);
+            var declared = next != null ? next.representation() : Map.of();
+            served = declared instanceof Map<?, ?> map ? speechRegistry.represent(entered, map) : declared;
         }
 
-        var nextRep = state != null ? state.representation() : Map.of();
-        response.json(linkDef.status(), nextRep instanceof Map<?, ?> declared
-                ? speechRegistry.represent(entered, declared)
-                : nextRep);
+        response.json(linkDef.status(), served);
         return true;
     }
 
@@ -10357,20 +10358,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void handleOnboardingState(MockHttpResponse response) throws IOException {
-        StateDefinition state;
-        String stateId;
+        Map<String, Object> served;
         synchronized (this) {
-            stateId = currentStateId.get();
-            state = currentScenario.get().state(stateId);
+            var stateId = currentStateId.get();
+            served = mergeRepresentation(currentScenario.get().state(stateId), stateId);
         }
-        response.json(200, mergeRepresentation(state, stateId));
+        response.json(200, served);
     }
 
     /**
      * Serves the current onboarding state. The state's representation is the operator state the
      * scenario file carries; this endpoint keeps the flat member names the onboarding clients read
-     * (the summary, the domain facts, the state id, the link map) and preserves the whole operator
-     * envelope under {@code operator}.
+     * (the summary, the domain facts, the state's revision, the state id, the link map) and preserves
+     * the whole operator envelope under {@code operator}.
      *
      * @param state   the state definition, may be {@code null}
      * @param stateId the state id
@@ -10382,6 +10382,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var rep = speechRegistry.represent(stateId, declared);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
+            var revision = rep.get(OperatorStateResource.FIELD_REVISION);
+            if (revision != null) {
+                body.put(OperatorStateResource.FIELD_REVISION, revision);
+            }
             body.put(OPERATOR_FIELD, rep);
         }
         var links = onboardingLinkMap(state);
@@ -10606,9 +10610,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         String newState;
+        Map<String, Object> served;
         synchronized (this) {
             // The check, what the step records and the transition are one step: a step another client
-            // overtook is refused and changes nothing.
+            // overtook is refused and changes nothing. Its answer belongs to it too: a state left by an
+            // automatic move takes its facts along.
             if (refusedAsLeft(previousState, response)) {
                 return;
             }
@@ -10622,7 +10628,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             recordStepAnswer(previousState, linkName, body);
             transitionTo(onboardingTarget(previousState, linkName, scenarioNext));
             newState = currentStateId.get();
-            state = currentScenario.get().state(newState);
+            served = mergeRepresentation(currentScenario.get().state(newState), newState);
         }
         var previousAspect = MachineOnboardingState.aspectOf(previousState);
         var newAspect = MachineOnboardingState.aspectOf(newState);
@@ -10631,7 +10637,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             broadcastEvent(OnboardingStepCompletedEvent.EVENT_NAME, new OnboardingStepCompletedEvent(
                     previousAspect, eventState, completedStepsFor(newState)).toMap());
         }
-        response.json(link.status(), mergeRepresentation(state, newState));
+        response.json(link.status(), served);
     }
 
     /**
@@ -10656,7 +10662,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return scenarioNext;
         }
         if (previousState == null || !previousState.endsWith(".reconfigure")
-                || SpeechRegistry.LINK_DICTATION.equals(linkName)) {
+                || SpeechRegistry.LINK_SPEECH.equals(linkName)) {
             // The speech role's walk leaves the roles run and returns to it: the run is not over.
             return scenarioNext;
         }

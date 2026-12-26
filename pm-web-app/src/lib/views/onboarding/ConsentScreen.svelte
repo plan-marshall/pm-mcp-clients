@@ -61,25 +61,37 @@
 
   /**
    * Where the audio goes, for a speech consent (shared/consents.adoc, The Speech Consents): the
-   * method's line of the catalogue, with the provider the state names.
+   * method's line of the catalogue, with the provider the state names and its address. The kind
+   * alone names the method.
    */
+  const speechMethod = $derived(consentKind === 'transcribe_browser' ? 'browser' : 'provider');
+
+  /** The provider's id with its address in brackets; the one alone where the other is not named. */
+  const speechProvider = $derived.by(() => {
+    const id = view.field('provider_id');
+    const address = view.field('base_url');
+    return id && address ? `${id} (${address})` : (id ?? address ?? 'none');
+  });
+
   const speechWhere = $derived(
     sendsSpeech
       ? translator.current('common.transcribe.where', {
-          method:
-            view.field('method') ?? (consentKind === 'transcribe_browser' ? 'browser' : 'provider'),
-          provider: view.field('provider') ?? 'none',
+          method: speechMethod,
+          provider: speechProvider,
         })
       : undefined,
   );
 
   /**
-   * What an answer to a consent of the speech role names: its kind. The state asks several kinds in
-   * turn under one id, and the runtime takes the answer only for the kind this screen showed.
+   * What an answer to a consent of the speech role names: its kind and the revision of the state. The
+   * state asks several kinds in turn under one id, and the runtime takes the answer only for the
+   * consent this screen showed, with the address it named.
    */
-  const answered = $derived(
-    sendsSpeech || consentKind === 'scan_speech_model' ? { kind: consentKind } : {},
-  );
+  const answered = $derived.by((): Record<string, unknown> => {
+    if (!sendsSpeech && consentKind !== 'scan_speech_model') return {};
+    const revision = view.state?.revision;
+    return typeof revision === 'number' ? { kind: consentKind, revision } : { kind: consentKind };
+  });
 
   /** The third answer a state may offer: allow the probing, refuse the model's advice. */
   const noAdvice = $derived(view.linkBy('no_advice'));
@@ -95,11 +107,12 @@
   <ConsentBox
     title={heading.title}
     summary={sendsSpeech
-      ? translator.current('common.transcribe.method', { method: view.field('method') ?? '' })
+      ? translator.current('common.transcribe.method', { method: speechMethod })
       : (heading.summary ?? undefined)}
     looksFor={view.field('looks_for')}
     inDir={view.field('in')}
-    runs={speechWhere ?? view.field('runs')}
+    runs={view.field('runs')}
+    sends={speechWhere}
     never={sendsSpeech ? translator.current('common.transcribe.never') : view.field('never')}
     tokens={view.field('tokens')}
     canRemember={consentKind !== 'auto_run' && consentKind !== 'verify_harness_profile'}

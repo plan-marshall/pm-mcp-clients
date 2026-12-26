@@ -601,7 +601,7 @@ class StateDialogueTest {
 
     @ParameterizedTest(name = "letter key {0} selects {1}")
     @CsvSource({"y,yes", "r,yes_remember", "n,no", "b,back", "l,recheck", "x,leave_out", "o,choose_another",
-                        "d,set_default", "e,edit", "s,ask_steward", "v,dictation", "a,add", "w,continue_without"})
+                        "d,set_default", "e,edit", "s,ask_steward", "v,speech", "a,add", "w,continue_without"})
     @DisplayName("the letter keys of the design work in an onboarding state")
     void letterKeysWorkInAnOnboardingState(String key, String link) throws Exception {
         var frame = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
@@ -634,7 +634,7 @@ class StateDialogueTest {
     @DisplayName("in German the dictation key d does not collide with the leave key v")
     void germanDictationKeyDoesNotLeave() throws Exception {
         var frame = new StateDialogue.Frame("roles.review", "operator_wait", 4, 7, "Rollen vergeben",
-                            Map.of(), List.of(new StateDialogue.Link("dictation", "alt", false),
+                            Map.of(), List.of(new StateDialogue.Link("speech", "alt", false),
                                                 new StateDialogue.Link("accept", "next", true)));
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
@@ -644,7 +644,7 @@ class StateDialogueTest {
         new StateDialogue(source, out, "de", stateId -> new ChoicePrompt(reader, out, "de", stateId)).run();
 
         assertAll(
-                            () -> assertEquals(List.of("dictation"), source.sent),
+                            () -> assertEquals(List.of("speech"), source.sent),
                             () -> assertTrue(writer.toString().contains("d) Diktieren"), writer.toString()));
     }
 

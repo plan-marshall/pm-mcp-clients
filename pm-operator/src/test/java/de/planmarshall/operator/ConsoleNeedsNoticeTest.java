@@ -22,8 +22,10 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
@@ -44,7 +46,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * The console's notice rule for {@code needs_operator.changed} (04-console.adoc#pushed): a notice is
@@ -336,6 +341,98 @@ class ConsoleNeedsNoticeTest {
                             () -> assertEquals("! Check  " + epic + " · " + cause + "  →  epic " + epic, english),
                             () -> assertEquals("! Nachsehen  " + epic + " · " + cause + "  →  epic " + epic, german)
         );
+    }
+
+    /** Every kind of hold, on a plan and on an epic. */
+    static Stream<Arguments> holdsOnWork() {
+        return Stream.of(HoldKind.values())
+                            .flatMap(kind -> Stream.of("plan", "epic").map(level -> Arguments.of(kind.value(), level)));
+    }
+
+    @ParameterizedTest(name = "{0} of a {1}")
+    @MethodSource("holdsOnWork")
+    @DisplayName("the notice of a hold prints the command needs prints: it opens the plan or the epic the hold is on")
+    void noticeOpensWhatTheHoldIsOn(String kind, String subjectKind) throws Exception {
+        var subject = Generators.letterStrings(4, 12).next();
+        var cause = Generators.letterStrings(4, 12).next();
+        var opened = subjectKind + " " + subject;
+        var needs = String.join(" ", OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(
+                            Map.of("kind", kind, subjectKind, Map.of("id", subject)))));
+
+        var bySubject = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            holdOpened(kind, subject, subjectKind, cause)));
+        var byEnvelope = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            Map.of("event", "hold.opened", "scope", Map.of("kind", subjectKind, "id", subject),
+                                                "data", Map.of("hold_id", "H-1", "kind", kind, "cause", cause))));
+
+        assertAll(
+                            () -> assertEquals(opened, needs, "the command of needs"),
+                            () -> assertEquals(opened, bySubject, "the command of an event that names its subject_kind"),
+                            () -> assertEquals(opened, byEnvelope, "the command of an event with the envelope's scope alone")
+        );
+    }
+
+    static Stream<Arguments> namedPlaces() {
+        return Stream.of(
+                            Arguments.of("held", List.of("plan_id")),
+                            Arguments.of("landing_failed", List.of("plan_id")),
+                            Arguments.of("held", List.of("epic_id")),
+                            Arguments.of("stalled", List.of("epic_id")),
+                            Arguments.of("held", List.of("plan_id", "epic_id")),
+                            Arguments.of("landing_failed", List.of("plan_id", "epic_id")),
+                            Arguments.of("stalled", List.of("plan_id", "epic_id")),
+                            Arguments.of("findings", List.of("plan_id")),
+                            Arguments.of("findings", List.of("epic_id")));
+    }
+
+    @ParameterizedTest(name = "{0} naming {1}")
+    @MethodSource("namedPlaces")
+    @DisplayName("the notice of an event that names its plan or its epic by id alone prints the command needs prints")
+    void noticeOpensThePlaceTheEventNames(String kind, List<String> members) throws Exception {
+        var item = new HashMap<String, Object>(Map.of("kind", kind));
+        var data = new HashMap<String, Object>(Map.of("hold_id", "H-1", "kind", kind));
+        for (var member : members) {
+            var id = Generators.letterStrings(4, 12).next();
+            data.put(member, id);
+            item.put(member.substring(0, member.indexOf('_')), Map.of("id", id));
+        }
+
+        var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            Map.of("event", "hold.opened", "data", data)));
+
+        assertEquals(String.join(" ", OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(item))), printed);
+    }
+
+    @ParameterizedTest(name = "{0} on a {1} that also names its {2}")
+    @CsvSource({"held,plan,epic_id", "landing_failed,plan,epic_id", "stalled,epic,plan_id", "overdue,epic,plan_id"})
+    @DisplayName("the scope an event names in words decides what its notice opens, not the other place it names")
+    void noticeOpensTheScopeTheEventNames(String kind, String level, String other) {
+        var subject = Generators.letterStrings(4, 12).next();
+        var data = Map.of("hold_id", "H-1", "kind", kind, "cause", Generators.letterStrings(4, 12).next(),
+                            "scope", level + " " + subject, other, Generators.letterStrings(4, 12).next());
+
+        var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            Map.of("event", "hold.opened", "data", data)));
+
+        assertEquals(level + " " + subject, printed);
+    }
+
+    @ParameterizedTest(name = "of a {0}")
+    @CsvSource({"plan,reports", "epic,epic findings"})
+    @DisplayName("the findings of a plan open the reports, as needs says, and those of an epic its findings")
+    void findingsOpenWhatNeedsOpens(String subjectKind, String command) {
+        var subject = Generators.letterStrings(4, 12).next();
+
+        var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            holdOpened("findings", subject, subjectKind, "3 new")));
+
+        assertEquals("plan".equals(subjectKind) ? command : command + " " + subject, printed);
+    }
+
+    /** The command of a notice line: the text behind its last arrow. */
+    private static String commandOf(String notice) {
+        var plain = TestText.plain(String.valueOf(notice));
+        return plain.substring(plain.lastIndexOf("  →  ") + "  →  ".length());
     }
 
     private static Map<String, Object> holdOpened(String kind, String subject, String subjectKind, String cause) {

@@ -135,7 +135,7 @@ Start the plan? [Enter]   e) edit   ?   › ⏎
 codeberg-provider-issues-2 has started
 ----
 
-The same holds for the other checks of creation (the project released meanwhile, a lesson claimed meanwhile): the cause, and the state that resolves it.
+The same holds for the other checks of creation (the project released meanwhile, a lesson claimed meanwhile): the cause, and the state that resolves it. The refused id is not sent again: the next `Enter` starts the work under the id the step shows. A title or an id typed before stays where the refusal is not about the id, and what was typed while the refused start ran is dropped, so that no `Enter` answers a step not yet shown. With `--no-input` the run prints the cause and ends with exit code 1. A refused epic opens no decomposition.
 
 [#flagged]
 === A Flagged Issue
@@ -416,7 +416,7 @@ pm ›
 ----
 
 * `h) chat` opens the chat with the epic's planning role about the whole draft (xref:19-actions.adoc#chat[A Chat]); an accepted change goes into the draft, and the checks run on it again.
-* *Edit* and *add a plan* ask for the operator's words (`decomposition.instruct`); the planning role rewrites (`decomposition.rewrite`), and the read-back (`decomposition.read-back`) shows old against new: `Enter` accepts and the checks run (`decomposition.check`), `i` asks for the words again, `x` discards the change and returns to the list (`decomposition.review`).
+* *Edit* and *add a plan* ask for the operator's words (`decomposition.instruct`); the planning role rewrites (`decomposition.rewrite`), and the read-back (`decomposition.read-back`) shows old against new: `Enter` accepts and the checks run (`decomposition.check`), `i` asks for the words again, `x` discards the change and returns to the list (`decomposition.review`). What was typed before a cut is shown is dropped, so that no `Enter` agrees to a cut the operator has not seen.
 * *How many plans run at once* is never asked: the epic takes the project's `epic.parallelization_scope` (machine default 1); `epic auto <epic_id> --at-once <n>` changes it for the epic, and `epic next <epic_id>` offers to start one plan more over a full scope (xref:19-actions.adoc#epic[An Epic]). Whether it starts them by itself is not asked either: the ready step prints the value in force with its origin (`start.ready.epic_auto`, `Starts its plans: by itself (from the project)`), and `epic auto <epic_id> on|off` switches it later (xref:19-actions.adoc#epic-auto[Automatic On or Off]).
 * *After agreeing* the first decomposition, the mode decides (link:../shared/starting-work.adoc#decomposition[Starting Work, The Decomposition]): an automatic epic starts its plans that can start, up to the scope, and the line below the commit names them (`start.decomposition.then`, as in the transcript); a manual epic starts none, reports them (`epic.launchable`), and the line names what can start now (`can start now: relay-reconnect-backoff, relay-cursor-order; it starts none by itself`); `epic next <epic_id>` starts the next (xref:19-actions.adoc#epic[An Epic]).
 * *Leaving* (`q`, `Ctrl+C`) keeps the draft and the decisions made on it: `Left [3/3] Decomposition of relay-hardening. The draft is kept. epic decompose relay-hardening continues it.` The epic starts no plan before its first decomposition is agreed, and its row in Running Work shows `waiting for you` until then.

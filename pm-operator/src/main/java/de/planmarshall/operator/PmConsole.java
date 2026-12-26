@@ -106,15 +106,11 @@ public final class PmConsole {
     private static final String OTHER = "other";
     private static final String PARAM_SCOPE = "scope";
     private static final String PARAM_NAME = "name";
-    private static final String PARAM_EPIC_ID = "epic_id";
     private static final String PARAM_PLAN_ID = "plan_id";
     private static final String PARAM_PROJECT_ID = "project_id";
     private static final String SUBJECT_KIND = "subject_kind";
     private static final String DECISION = "decision";
     private static final String BLOCKS = "blocks";
-    private static final String FINDINGS = "findings";
-    private static final String HELD = "held";
-    private static final String LANDING_FAILED = "landing_failed";
     private static final String EPIC_PREFIX = "epic ";
     private static final String SETUP_OF_PREFIX = "setup of ";
     private static final String START_PREFIX = "start ";
@@ -1983,11 +1979,9 @@ public final class PmConsole {
     private static Map<String, String> notificationScope(String kind, Map<String, Object> eventMap,
                         Map<String, Object> payload, String named) {
         var declared = scopeKind(eventMap, payload);
-        var epicId = firstNonBlank(field(eventMap, payload, PARAM_EPIC_ID), "");
         var planId = firstNonBlank(field(eventMap, payload, PARAM_PLAN_ID), "");
         var projectId = firstNonBlank(field(eventMap, payload, PARAM_PROJECT_ID), "");
-        var epic = named.startsWith(EPIC_PREFIX) || EPIC.equals(declared) || !epicId.isBlank()
-                            || FINDINGS.equals(kind) || HELD.equals(kind) || LANDING_FAILED.equals(kind);
+        var epic = ConsoleNotice.onEpic(kind, eventMap);
         var project = !epic && (named.startsWith(SETUP_OF_PREFIX) || named.startsWith(PROJECT_PREFIX)
                             || SETUP.equals(kind) || WORKSPACE.equals(declared) || PROJECT.equals(declared)
                             || (!projectId.isBlank() && planId.isBlank()));
@@ -2001,7 +1995,7 @@ public final class PmConsole {
         }
         String name;
         if (epic) {
-            name = firstNonBlank(stripPrefix(named, EPIC_PREFIX), epicId);
+            name = stripPrefix(ConsoleNotice.holdSubject(eventMap, true), EPIC_PREFIX);
         } else if (project) {
             name = firstNonBlank(stripPrefix(stripPrefix(named, SETUP_OF_PREFIX), PROJECT_PREFIX), projectId);
         } else {

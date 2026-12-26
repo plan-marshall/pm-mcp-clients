@@ -88,7 +88,15 @@ describe('start-sources: a plan from a description and from an issue of another 
       }),
     );
     add.mockResolvedValueOnce(readyRepresentation());
-    add.mockResolvedValue(readyRepresentation());
+    add.mockResolvedValue(
+      representation({
+        entry: entry({
+          state: 'start.committed',
+          title: 'Add a Codeberg provider for issues',
+          plan_id: 'codeberg-provider',
+        }),
+      }),
+    );
 
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
 
@@ -119,8 +127,9 @@ describe('start-sources: a plan from a description and from an issue of another 
     await fireEvent.click(screen.getByTestId('ready-start'));
     expect(add).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
       title: 'Add a Codeberg provider for issues',
-      plan_id: 'codeberg-provider',
+      plan_slug: 'codeberg-provider',
     });
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('has started');
   });
 
   it('asks for the grant of another repository and fails the source when it is refused', async () => {
@@ -772,23 +781,10 @@ describe('start-epic-adopt: adopting an epic and its failure', () => {
         entry: entry({
           entry_id: 'ent-7a2e4f01',
           kind: 'epic',
-          state: 'start.ready',
+          state: 'start-epic.committed',
           title: 'Relay hardening',
           plan_id: 'relay-hardening',
         }),
-        ready: {
-          title: 'Relay hardening',
-          plan_id: 'relay-hardening',
-          id_editable: true,
-          id_from_title: true,
-          parameters: [],
-          landing: 'landing.pull-request',
-          landing_asked: false,
-          epic_auto_start: true,
-          epic_auto_start_origin: 'machine',
-          parallelization_scope: 1,
-          overlap_max_files: 0,
-        },
       }),
     );
 
@@ -801,6 +797,46 @@ describe('start-epic-adopt: adopting an epic and its failure', () => {
     expect(await screen.findByTestId('started-title')).toHaveTextContent(
       '\u201cRelay hardening\u201d has started.',
     );
+  });
+
+  it('never announces an adoption that failed: the ledger\'s failure is shown', async () => {
+    const adoptable = {
+      entry_id: 'ent-7a2e4f01',
+      kind: 'epic',
+      adoptable_epics: [{ epic_id: 'storage-migration', title: 'Storage migration' }],
+    } as const;
+    arrangeOpen(
+      representation({
+        entry: entry({
+          ...adoptable,
+          adoptable_epics: [...adoptable.adoptable_epics],
+          state: 'start-epic.adopt',
+        }),
+      }),
+    );
+    const failure = {
+      epic_id: 'storage-migration',
+      reason: 'ledger_unreadable',
+      file: '.marshall/epics/storage-migration/epic.json',
+      detail: 'permission denied',
+    } as const;
+    vi.spyOn(apiClient, 'actEntry').mockResolvedValue(
+      representation({
+        entry: entry({
+          entry_id: 'ent-7a2e4f01',
+          kind: 'epic',
+          state: 'start-epic.adopt-failed',
+          adoption_failure: failure,
+        }),
+        adoption_failure: failure,
+      }),
+    );
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'epic' } });
+    await fireEvent.click(await screen.findByTestId('adopt-storage-migration'));
+
+    expect(await screen.findByTestId('epic-adopt-failed')).toBeInTheDocument();
+    expect(screen.queryByTestId('started-title')).toBeNull();
   });
 
   it('shows the failing ledger file and the ways out', async () => {

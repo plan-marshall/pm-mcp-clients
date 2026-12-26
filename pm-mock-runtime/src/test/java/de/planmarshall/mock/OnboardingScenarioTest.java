@@ -18,12 +18,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +34,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -53,6 +58,7 @@ import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.onboarding.OnboardingStepCompletedEvent;
 import de.planmarshall.api.onboarding.TokenUsageCoverage;
+import de.planmarshall.api.speech.SpeechProvider;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.mock.scenario.Scenario;
 import de.planmarshall.mock.scenario.ScenarioLoader;
@@ -114,6 +120,16 @@ class OnboardingScenarioTest {
             }
         }
         return Map.of();
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("the choice of the speech methods takes the members of a provider the contract names")
+    void shouldOfferTheMembersOfASpeechProvider(String name) {
+        var expected = new HashSet<>(Set.of("methods", "model_path"));
+        Stream.of(SpeechProvider.Field.values()).map(SpeechProvider.Field::wireValue).forEach(expected::add);
+
+        assertEquals(expected, paramTypes(ScenarioLoader.load(name), "roles.speech", "allow").keySet());
     }
 
     @Test
@@ -957,7 +973,7 @@ class OnboardingScenarioTest {
                 assertEquals("roles.propose", step(client, auth, "yes").get("state"));
                 assertEquals("roles.review", step(client, auth, "submitted").get("state"));
                 runtime.goToState("roles.review");
-                assertEquals("roles.speech", step(client, auth, "dictation").get("state"));
+                assertEquals("roles.speech", step(client, auth, "speech").get("state"));
                 assertEquals("roles.review", step(client, auth, "back").get("state"));
             }
         }
@@ -967,7 +983,7 @@ class OnboardingScenarioTest {
         void shouldServeTheCatalogueStatesForTheFlows() {
             var scenario = ScenarioLoader.load(StandardScenarios.ONBOARDING);
             assertAll(
-                    () -> assertEquals("roles.speech", linkNext(scenario, "roles.review", "dictation")),
+                    () -> assertEquals("roles.speech", linkNext(scenario, "roles.review", "speech")),
                     () -> assertTrue(linkIds(scenario, "providers.credentials").contains("continue")),
                     () -> assertEquals("providers.verify-consent",
                             linkNext(scenario, "providers.credentials", "continue")),

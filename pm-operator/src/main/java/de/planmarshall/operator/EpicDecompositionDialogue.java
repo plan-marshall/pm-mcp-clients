@@ -174,6 +174,8 @@ final class EpicDecompositionDialogue {
     private int loop(EpicDecomposition start) throws IOException {
         var current = start;
         while (true) {
+            // An answer typed before the cut is shown agrees to nothing the operator has read.
+            TypedAhead.discard(prompt.reader().getTerminal());
             show(current);
             var answer = prompt.askRaw(options(current), STATE_ID,
                                 text("decomposition.agree", Map.of()), epicId);
