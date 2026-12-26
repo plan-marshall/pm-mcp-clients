@@ -82,8 +82,8 @@ SOURCE_POSE = Pose(
     head_tip=2,
 )
 PLAIN_POSE = Pose(
-    left=Arm(hang=14, paw='relax', turn=-84, reach=0.88),
-    right=Arm(hang=14, paw='relax', turn=-96, flip=True, reach=0.88),
+    left=Arm(hang=21, paw='relax', turn=-80, reach=0.88),
+    right=Arm(hang=21, paw='relax', turn=-100, flip=True, reach=0.88),
     board=None,
 )
 

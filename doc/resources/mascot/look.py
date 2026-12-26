@@ -16,8 +16,8 @@ from shapes import Array, Mesh
 LAYER = 40.0  # room between two groups, along the line of sight
 FIXED = {
     'ink': '1F130A', 'white': 'FFFFFF', 'tooth': 'FFF9EC', 'cream': 'F6D9A4', 'nose': 'CC6A58', 'hat': '6E330B',
-    'band': '43200C', 'gold': 'F2A833', 'shirt': 'D6A86C', 'vest': '6D310A', 'belt': '7A3A14', 'holster': '9A4517',
-    'grip': '6B2F10', 'trousers': '2C4456', 'board': '84421A', 'paper': 'F8DFB4', 'steel': '9B948D',
+    'band': '43200C', 'gold': 'F2A833', 'shirt': 'D6A86C', 'vest': '6D310A', 'belt': '7A3A14', 'holster': 'A14C1A',
+    'grip': '86431D', 'trousers': '2C4456', 'board': '84421A', 'paper': 'F8DFB4', 'steel': '9B948D',
 }  # fmt: skip
 
 

@@ -20,6 +20,12 @@ BASE = 0.3
 FOOT = [(-1.0, 0.40), (-0.94, 0.62), (-0.81, 0.81), (-0.61, 0.95), (-0.34, 1.0), (-0.04, 0.95), (0.26, 0.83), (0.55, 0.71),
         (0.82, 0.63), (0.97, 0.58), (1.0, 0.43), (0.94, 0.30), (0.75, 0.18), (0.42, 0.07), (0.02, 0.02), (-0.20, 0.0),
         (-0.40, 0.01), (-0.48, 0.05), (-0.62, 0.03), (-0.78, 0.07), (-0.85, 0.12), (-0.96, 0.22)]
+# the holster of the source picture, from the middle of its opening: the rim, the pocket below it, the grip above
+POCKET_RIM = [(-0.42, 0.12), (-0.26, -0.01), (-0.04, -0.08), (0.19, -0.07), (0.41, 0.03)]
+POCKET = [(0.41, 0.03), (0.42, -0.27), (0.38, -0.65), (0.33, -1.0), (0.25, -1.22), (0.11, -1.31), (-0.06, -1.29),
+          (-0.19, -1.18), (-0.30, -0.89), (-0.365, -0.39), (-0.42, 0.12)]
+GRIP = [(-0.10, 0.54), (0.15, 0.66), (0.33, 0.78), (0.48, 0.84), (0.56, 0.68), (0.50, 0.47), (0.38, 0.34), (0.28, 0.20),
+        (0.26, -0.10), (-0.12, -0.10), (-0.10, 0.27)]
 TOES = [[(-0.87, 0.08), (-0.83, 0.32), (-0.62, 0.62)], [(-0.48, 0.0), (-0.45, 0.22), (-0.27, 0.52)]]
 LIGHT = np.array([-0.46, -0.68, 0.57]) / np.linalg.norm([-0.46, -0.68, 0.57])
 
@@ -209,7 +215,9 @@ class Figure:
         if v['core'] > 0.05:
             side = np.column_stack([wide, z])[1:-1]
             whole = np.vstack([side, side[::-1] * [-1, 1]])
-            skull.tone = self.crescent(local[:, [0, 2]], whole, 0.42, way=(0.42, -0.91))
+            skull.tone = self.crescent(local[:, [0, 2]], whole, 0.14 + 0.32 * v['chin'], way=(0.42, -0.91))
+            if v['chin'] < 0.7:  # no darker core there
+                skull.tone = np.maximum(skull.tone, -0.35)
         # the brim darkens the brow: a shade laid by hand, along the line of the brim
         brim = v['hat_z'] * v['head_h'] - (0.16 + 0.34 * v['cast']) * v['hat_size'] + 0.42 * (np.abs(local[:, 0]) / 1.9) ** 2
         skull.tone = np.minimum(skull.tone, np.where(local[:, 1] < 0.3, (brim - local[:, 2]) * 3, 1))
@@ -662,12 +670,26 @@ class Figure:
             g.line(shapes.ellipsoid(at, (0.05, 0.03, 0.05), rows=10, cols=16))
         half = high * 0.62
         outer = shapes.rounded([(-0.50, -half), (0.50, -half), (0.50, half), (-0.50, half)], 0.12)
-        for size, colour, lift in ((1.0, 'gold', 0.30), (0.58, 'belt', 0.42)):
-            mesh = shapes.puff(outer * [size, size])
+        at = self.on_body(0.0, 0.5 * high / tall, 0.10)
+        edge = 0.05 + 0.09 * v['buckle']  # ink outside the frame and round its opening
+        opening = outer * [0.56, 0.52]
+        for shape, colour, lift in ((outer * (1 + edge / np.array([0.50, half])), 'ink', 0.26), (outer, 'gold', 0.30),
+                                    (opening * (1 + 0.8 * edge / np.array([0.28, 0.52 * half])), 'ink', 0.40),
+                                    (opening, 'belt', 0.44)):
+            mesh = shapes.puff(shape)
             mesh.tone = np.full(len(mesh.verts), BASE)
-            at = self.on_body(0.0, 0.5 * high / tall, 0.10)
+            if colour == 'gold':
+                self.bevel(mesh, 0.72)
             mesh.verts = mesh.verts + at - [0, lift, 0]
-            g.add(mesh, colour, outer=size == 1.0)
+            if colour == 'ink':
+                g.line(mesh)
+            else:
+                g.add(mesh, colour, shell=False, outer=False)
+        pin = [at + [x, -0.62, 0] for x in (-0.36, 0.06)]  # the pin of the buckle
+        g.line(shapes.stroke(np.array(pin) + [0, 0.10, 0], 0.15, (1, 1), 12))
+        metal = shapes.stroke(pin, 0.075, (1, 1), 12)
+        metal.tone = np.full(len(metal.verts), BASE)
+        g.add(metal, 'gold', shell=False, outer=False)
 
     def build_holster(self) -> None:
         """The holster on the belt."""
@@ -676,15 +698,37 @@ class Figure:
             return
         g = self.group('holster')
         side = float(self.body_width(0.02))
-        base = shapes.apply(self.bones.body, (side - 0.12, 0, self.bones.hip + 0.45))
-        grip = shapes.spline([(-0.42, -0.10), (-0.38, 0.42), (0.05, 0.62), (0.42, 0.50), (0.46, 0.18), (0.10, 0.02)], 50,
-                             closed=True)
-        pocket = shapes.spline([(-0.50, -0.02), (0.02, 0.06), (0.46, -0.06), (0.42, -0.70), (0.30, -1.38), (0.02, -1.55),
-                                (-0.22, -1.36), (-0.40, -0.70)], 70, closed=True)
-        for outline, colour, y in ((grip, 'grip', 0.0), (pocket, 'holster', -0.3)):
-            mesh = shapes.puff(outline, 0.25)
+        base = shapes.apply(self.bones.body, (side - 0.10 - 0.75 * v['holster_x'], 0, self.bones.hip + 0.42))
+        size = v['holster_size']
+
+        def lay(points: Sequence[tuple[float, float]], y: float) -> Array:
+            flat = np.array(points) * size
+            return np.column_stack([flat[:, 0], np.full(len(flat), y), flat[:, 1]]) + base
+
+        def piece(points: Sequence[tuple[float, float]], colour: str, y: float, closed: Array | None = None) -> None:
+            outline = shapes.spline(np.array(points) * size, 90, closed=True) if closed is None else closed * size
+            mesh = shapes.puff(outline, 0.22, rings=40)
             mesh.verts = mesh.verts + base + [0, y, 0]
+            self.lay_flat(mesh, 0.13, 0.4)
             g.add(mesh, colour)
+
+        if v['holster_in'] < 0.5:
+            piece(GRIP, 'grip', 0.0)
+            g.line(shapes.stroke(lay([(0.08, 0.60), (0.20, 0.42), (0.17, 0.20)], -0.5), self.pen * 0.8, (0.5, 0.5), 20))
+        else:  # a rolled plan
+            roll = shapes.rounded([(-0.17, -0.10), (0.25, -0.10), (0.44, 0.92), (0.02, 1.00)], 0.06)
+            piece(roll, 'paper', 0.0, roll)
+            g.line(shapes.stroke(lay([(0.10, 0.88), (0.24, 0.93), (0.33, 0.85), (0.22, 0.80), (0.17, 0.87)], -0.5),
+                                 self.pen * 0.7, (0.6, 0.6), 30))
+            g.line(shapes.stroke(lay([(0.02, 0.62), (0.05, 0.10)], -0.5), self.pen * 0.6, (0.5, 0.5), 12))
+        outline = np.vstack([shapes.spline(POCKET_RIM, 30)[:-1], shapes.spline(POCKET, 90)[:-1]])
+        piece(outline, 'holster', -0.4, outline)
+        g.line(shapes.wedge(lay([(-0.27, -0.02), (-0.24, -0.45), (-0.16, -1.02)], -1.0), self.pen * 1.1))
+        g.line(shapes.ellipsoid(lay([(0.23, -0.30)], -1.0)[0], (0.075 * size, 0.03, 0.085 * size), rows=12, cols=20))
+        spark = shapes.ellipsoid(lay([(0.21, -0.27)], -1.05)[0], (0.026 * size, 0.02, 0.026 * size), rows=8, cols=12)
+        spark.tone = np.full(len(spark.verts), BASE)
+        g.add(spark, 'white', shell=False, outer=False)
+        g.line(shapes.stroke(lay([(0.10, -0.42), (0.20, -0.52), (0.36, -0.44)], -1.0), self.pen, (0.4, 0.8), 20))
 
     def build_legs(self) -> None:
         """Legs and feet, with or without trousers."""
@@ -933,7 +977,7 @@ class Figure:
             return
         reach = 0.16 + 0.44 * self.v['cast']
         slant, down = np.array([-0.55, 0.83]), np.array([0.0, 1.0])
-        self.shade(('head',), ('body', 'arm_left', 'arm_right', 'ears'), down * reach * 1.1)
+        self.shade(('head',), ('body', 'arm_left', 'arm_right', 'ears'), down * reach * (0.6 + 0.6 * self.v['chin']))
         self.shade(('arm_left', 'arm_right'), ('body', 'holster', 'legs'), slant * reach * 0.8)
         self.shade(('body',), ('legs',), down * reach * 0.8)
         self.shade(('holster',), ('legs',), slant * reach * 0.7)

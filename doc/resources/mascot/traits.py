@@ -103,6 +103,10 @@ TRAITS: dict[str, Trait] = {
     'belt': _t('clothes', 1.0, 0.0, 1.0, 'no belt', 'a belt'),
     'holster': _t('clothes', 1.0, 0.0, 1.0, 'no holster', 'a holster'),
     'scarf': _t('clothes', 0.0, 0.0, 1.0, 'no neckerchief', 'a neckerchief'),
+    'buckle': _t('clothes', 0.5, 0.0, 1.0, 'thinner line round the buckle', 'thicker line round the buckle'),
+    'holster_size': _t('clothes', 1.10, 0.8, 1.4, 'smaller holster', 'bigger holster'),
+    'holster_x': _t('clothes', 0.0, 0.0, 1.0, 'holster at the side', 'holster further to the front'),
+    'holster_in': _t('clothes', 0.0, 0.0, 1.0, 'a grip in the holster', 'a rolled plan in the holster'),
     'board': _t('clothes', 1.0, 0.6, 1.1, 'smaller clipboard', 'bigger clipboard'),
     # Line
     'line_w': _t('line', 0.125, 0.07, 0.26, 'thinner outline', 'thicker outline'),
@@ -113,6 +117,7 @@ TRAITS: dict[str, Trait] = {
     'shade': _t('shade', 0.50, 0.0, 1.0, 'less shade', 'more shade'),
     'light': _t('shade', 0.25, 0.0, 1.0, 'fewer light areas', 'more light areas'),
     'shade_deep': _t('shade', 0.5, 0.1, 1.0, 'paler shade', 'darker shade'),
+    'chin': _t('shade', 0.4, 0.0, 1.0, 'less shade under the chin', 'more shade under the chin'),
     'cast': _t('shade', 0.5, 0.0, 1.0, 'less shade where parts meet', 'more shade where parts meet'),
     'volume': _t('shade', 0.45, 0.0, 1.0, 'flatter colours', 'rounder, fuller forms'),
     'core': _t('shade', 0.6, 0.0, 1.0, 'one shade only', 'a darker core inside the shade'),
