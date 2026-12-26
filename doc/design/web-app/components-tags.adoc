@@ -204,7 +204,7 @@ Every object has exactly one kind, from a closed set, and `KindMark` shows it: t
 
 * *Phases are no kinds*: they belong to the plan and take the phase icons (<<phase-label>>). A task is a kind of its own — `kind-task`, the rounded box with a check, and the word `common.kind.task` — and it is the object column's kind at the task's level and the last segment of the breadcrumb there. A workstream groups rows and is no kind either. The kind icons are drawn so that none of them is a clipboard, which is the waiting mark of link:brand-mark.adoc#waiting-mark[Brand Mark and Mascot], or a star badge, which is the brand icon.
 * *Colour is on the icon only*, never on the row, its edge, its background or its word. The word is in the colour of the text around it.
-* *Only Project, Epic and Plan are tinted* (the operator's decision). Side job, Decision, Report and Machine stay neutral and are told apart by shape and word.
+* *Only Project, Epic and Plan are tinted*. Side job, Decision, Report and Machine stay neutral and are told apart by shape and word.
 * *The word* is the kind's noun, `common.kind.<kind>` (`common.kind.project`, `.epic`, `.plan`, `.task`, `.side_job`, `.decision`, `.report`, `.machine`): lowercase in English (`plan`, `task`, `side job`), a capitalised noun in German (`Plan`, `Aufgabe`, `Nebenarbeit`). It is the only kind word of both clients: the words of a match of find and of the machine's path are the same keys; what an item blocks has the decision's words (`decision.blocks.*`, link:../shared/needs-and-find.adoc#blocks[What It Blocks]).
 
 Source and surface: `pm-web-app/src/lib/components/KindMark.svelte`, tests beside it; the props are `kind` and `wordHidden`. The icons are of the UI icon set (`pm-web-app/src/lib/icons/ui/`).

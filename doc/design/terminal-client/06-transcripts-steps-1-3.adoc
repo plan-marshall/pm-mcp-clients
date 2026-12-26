@@ -1,4 +1,4 @@
-= Terminal Client: Transcripts: Steps 1 to 3
+= Terminal Client: Transcripts: Steps 1 to 4
 :toc: left
 :toclevels: 3
 :toc-title: Table of Contents
@@ -6,9 +6,9 @@
 :source-highlighter: highlight.js
 :nofooter:
 
-link:README.adoc[Terminal Client] » Transcripts: Steps 1 to 3
+link:README.adoc[Terminal Client] » Transcripts: Steps 1 to 4
 
-_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-3[UC-ONB-3], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5]_
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-3[UC-ONB-3], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-11[UC-ONB-11]_
 
 The conventions of the transcripts are those of xref:05-transcripts-entry.adoc#transcripts[Transcripts].
 
@@ -19,7 +19,7 @@ The system's locale is `de_DE` and a German pack exists, so the state opens in G
 
 [source,text]
 ----
-[1/7] Sprache · Wähle deine Sprachen
+[1/8] Sprache · Wähle deine Sprachen
   plan-marshall und pm-operator      1) English   2) Deutsch ← von deinem System (de_DE)
   Was Modelle schreiben und lesen    3) wie oben ←   4) English   5) Deutsch
 
@@ -32,14 +32,14 @@ Verwende Deutsch für beides? [Enter]   anders: 1-5   ?   › ?
 Verwende Deutsch für beides? [Enter]   anders: 1-5   ?   › 4
   Was Modelle schreiben und lesen    3) wie oben   4) English ✎   5) Deutsch
 Verwende Deutsch hier, English für Modelle? [Enter]   anders: 1-5   ?   › 1
-[1/7] Language · Choose your languages
+[1/8] Language · Choose your languages
   plan-marshall and pm-operator    1) English ✎   2) Deutsch   from your system (de_DE)
   What models write and read       3) same as above   4) English ✎   5) Deutsch
 
   Words like Pull Request, Commit, Merge and Request stay as they are.
 
 Use English for both? [Enter]   other: 1-5   ?   › 2
-[1/7] Sprache · Wähle deine Sprachen
+[1/8] Sprache · Wähle deine Sprachen
   plan-marshall und pm-operator      1) English   2) Deutsch ← von deinem System (de_DE)
   Was Modelle schreiben und lesen    3) wie oben   4) English ✎   5) Deutsch
   …
@@ -50,8 +50,10 @@ Verwende Deutsch hier, English für Modelle? [Enter]   anders: 1-5   ?   › ⏎
 * `language.detect` and `language.record` print no line of their own beyond the result; `language.done` is the result line.
 * The state opens in the system's language where a pack exists (`LC_ALL`, `LC_MESSAGES`, `LANG`), else in English. A change of the interface language takes effect once it is recorded (`language.record`), from the next text on; a change of the model language marks the line `✎` and changes nothing else (xref:03-dialogues.adoc#language[Language of the Terminal]).
 
+Step 2, the ecosystems, is designed once for both clients: link:../shared/kit.adoc#ecosystems[The Kit, The Ecosystems].
+
 [#t-harness]
-== Harnesses — step 2
+== Harnesses — step 3
 
 One scan finds every harness the profiles know; the operator chooses the ones to enrol and one of them as the default, on which the steward of the later steps runs with the model its profile maps to the tier `standard`, outside the model catalogue (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-4[UC-ONB-4]). Every consent state is the shared pattern (link:../shared/consents.adoc#pattern[Consents, The Pattern]; xref:03-dialogues.adoc#consent[Consent]).
 
@@ -60,7 +62,7 @@ One scan finds every harness the profiles know; the operator chooses the ones to
 
 [source,text]
 ----
-[2/7] Harnesses · Look for harnesses on this machine?
+[3/8] Harnesses · Look for harnesses on this machine?
   looks for   claude, opencode, codex, agy
   in          your PATH, ~/.local/bin, /Applications, /opt/homebrew/bin
   runs        <program> --version on each one found
@@ -81,7 +83,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › y
 
 [source,text]
 ----
-[2/7] Harnesses · No harness found
+[3/8] Harnesses · No harness found
   Looked for claude, opencode, codex, agy in your PATH, ~/.local/bin,
   /Applications, /opt/homebrew/bin.
 
@@ -98,7 +100,7 @@ Add a harness that is not listed? [Enter]   l) look again   q) later   ?   ›
 
 [source,text]
 ----
-[2/7] Harnesses · No harness can be used
+[3/8] Harnesses · No harness can be used
   None of the chosen harnesses passed its check:
     Claude Code   ✗ not logged in            → claude login
     OpenCode      ✗ version 1.2.0 is not supported (1.5 – 1.x)
@@ -116,7 +118,7 @@ The terminal shows no icon. It asks the consent all the same, because the runtim
 
 [source,text]
 ----
-[2/7] Harnesses · Fetch the makers' icons of the found harnesses?
+[3/8] Harnesses · Fetch the makers' icons of the found harnesses?
   looks for   the makers' icons of Claude Code, OpenCode, Codex
   runs        one download of each, by the runtime, from the address in its
               profile; stored on this machine
@@ -138,7 +140,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › n
 
 [source,text]
 ----
-[2/7] Harnesses · Choose the harnesses to enrol
+[3/8] Harnesses · Choose the harnesses to enrol
   Found on this machine:
     1) [x] Claude Code   2.4.1   ~/.local/bin/claude         ✓ supported   ★ default
                                  tokens complete
@@ -169,14 +171,14 @@ Check 2 harnesses, Claude Code the default? [Enter]   toggle: 1-2   d) set the d
 
 [source,text]
 ----
-[2/7] Harnesses · Check whether the chosen harnesses are logged in?
+[3/8] Harnesses · Check whether the chosen harnesses are logged in?
   runs        claude auth status   (Claude Code)
               opencode auth list   (OpenCode)
   never       starts a session, sends a prompt
   tokens      none
 
 y) yes   r) yes, and don't ask again   n) not now   ?   › r
-[2/7] Harnesses · Checking 2 harnesses
+[3/8] Harnesses · Checking 2 harnesses
   Claude Code
     ✓  version 2.4.1 is supported (2.0 – 2.x)
     ✗  not logged in
@@ -209,7 +211,7 @@ Check Claude Code again? [Enter]   x) leave it out   g) choose again   ?   › �
 
 [source,text]
 ----
-[2/7] Harnesses · Enrol 2 harnesses
+[3/8] Harnesses · Enrol 2 harnesses
   The server will remember these programs and start workers with them only
   while they are unchanged:
     Claude Code   ★ default
@@ -233,7 +235,7 @@ Enrol 2 harnesses, Claude Code the default? [Enter]   b) back   ?   › ⏎
 [source,text]
 ----
 › a
-[2/7] Harnesses · Add a harness
+[3/8] Harnesses · Add a harness
   Executable      [ ] › /usr/local/bin/aider
   Name            [aider] › Aider
   Id              [aider] › ⏎
@@ -248,18 +250,18 @@ Enrol 2 harnesses, Claude Code the default? [Enter]   b) back   ?   › ⏎
     and 4 more: environment, tools, commands, limits   ? shows them
 
 Verify this harness? [Enter]   e) edit the settings   b) back   ?   › ⏎
-[2/7] Harnesses · Run Aider to verify these settings?
+[3/8] Harnesses · Run Aider to verify these settings?
   runs        /usr/local/bin/aider with the settings above, once per stage:
-              identity, detection, launch, isolation, classes, limits,
+              identity, launch, detection, isolation, classes, limits,
               paths, faults, usage
   never       touches your repositories; it runs in a temporary directory
   tokens      about 12 short headless calls; tokens of your Aider account
 
 y) yes   n) not now   ?   › y
-[2/7] Harnesses · Verifying Aider
+[3/8] Harnesses · Verifying Aider
     ✓  identity      aider 0.86.1
-    ✓  detection
     ✓  launch        a headless call answered in 4.1 s
+    ✓  detection
     ✗  isolation     the MCP configuration was not used: the harness read
                      ~/.aider.conf.yml instead
                      → add --no-config to "Arguments"
@@ -269,12 +271,12 @@ Edit the settings? [Enter]   b) back   ?   › ⏎
   Arguments       [--message {prompt} --yes --no-pretty] › --message {prompt} --yes --no-pretty --no-config
   (Enter keeps a value)
 …
-[2/7] Harnesses · Verifying Aider
-    ✓  identity  ✓  detection  ✓  launch  ✓  isolation
+[3/8] Harnesses · Verifying Aider
+    ✓  identity  ✓  launch  ✓  detection  ✓  isolation
     ✓  classes   ✓  limits     ✓  paths   ✓  faults
     ✓  usage     input, output reported; cache read, cache write not reported
 
-[2/7] Harnesses · Install the profile of Aider
+[3/8] Harnesses · Install the profile of Aider
   The verified profile is installed for this machine:
     Id        aider
     Profile   ~/.plan-marshall-mcp/profiles/aider.json
@@ -283,7 +285,7 @@ Edit the settings? [Enter]   b) back   ?   › ⏎
 
 Install it? [Enter]   b) back   ?   › ⏎
 ✓ Profile of Aider installed
-[2/7] Harnesses · Choose the harnesses to enrol
+[3/8] Harnesses · Choose the harnesses to enrol
     1) [x] Claude Code   2.4.1   ~/.local/bin/claude         ✓ supported   ★ default
     2) [x] OpenCode      1.9.0   /opt/homebrew/bin/opencode  ✓ supported
     3) [x] Aider         0.86.1  /usr/local/bin/aider        ✓ supported   ✎
@@ -297,13 +299,13 @@ Install it? [Enter]   b) back   ?   › ⏎
 * A field of the draft is asked as a line with its current value in brackets; `Enter` keeps it. A known harness found nowhere is added by its path only: its shipped settings are used and not asked.
 
 [#t-models]
-== Models — step 3 (`catalogue.consent`, `catalogue.models`, `catalogue.advise`, `catalogue.select`, `catalogue.record`, `catalogue.done`)
+== Models — step 4 (`catalogue.consent`, `catalogue.models`, `catalogue.advise`, `catalogue.select`, `catalogue.record`, `catalogue.done`)
 
-The harnesses are enrolled in step 2; this step only asks them for their models and records the allowed ones (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5]).
+The harnesses are enrolled in step 3; this step only asks them for their models and records the allowed ones (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5]).
 
 [source,text]
 ----
-[3/7] Models · Ask the harnesses for their models, and a model for advice?
+[4/8] Models · Ask the harnesses for their models, and a model for advice?
   1  List the models of Claude Code and OpenCode
        runs   claude models list, opencode models
        tokens none
@@ -317,7 +319,7 @@ The harnesses are enrolled in step 2; this step only asks them for their models 
   ✓  OpenCode       5 models
   ⠴  steward is working on Claude Code · sonnet-5.5      0:18   about 50 k tokens
 
-[3/7] Models · Choose the models plans may use
+[4/8] Models · Choose the models plans may use
   Recommendation by steward: Claude Code for writing roles, OpenCode with a
   small model for screening; allow the four models below.   ?0 why
 
@@ -337,6 +339,6 @@ Allow 5 models? [Enter]   toggle: 1-5   b) back   ?   › ⏎
 ----
 
 * The two consents of `catalogue.consent` are the kinds `probe_harness_models` and `model_advice` (link:../shared/consents.adoc#kinds[Consents, The Kinds]), answered one after the other, each with `y`, `r` (remembered for its own kind), and `n`. `n` to the model probes leaves the step where it is (`Nothing was done.`) and the second is not asked; `n` to the advice goes on to `catalogue.select` without a recommendation. A remembered consent is shown as its line and not asked; with both remembered the state is passed.
-* The steward runs on the default harness chosen in step 2, with the model its profile maps to the tier `standard` (link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#steward-role[Steward Role]); a failed or left task leads to `catalogue.select` without a recommendation and the line `– The steward gave no proposal: <reason>.`
+* The steward runs on the default harness chosen in step 3, with the model its profile maps to the tier `standard` (link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#steward-role[Steward Role]); a failed or left task leads to `catalogue.select` without a recommendation and the line `– The steward gave no proposal: <reason>.`
 * `?0` is the recommendation's rationale, `?n` the rationale of item `n` with its limits.
 * A harness that cannot list its models shows `a) add a model id` as its only entry; `a` asks `Model id for OpenCode › `. A harness of which no model is allowed stays enrolled and is used by no role; the result line names it (`OpenCode: no model allowed`).

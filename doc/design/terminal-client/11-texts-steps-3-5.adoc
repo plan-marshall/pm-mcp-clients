@@ -1,4 +1,4 @@
-= Terminal Client: Texts: Steps 3 to 5
+= Terminal Client: Texts: Steps 4 to 6
 :toc: left
 :toclevels: 3
 :toc-title: Table of Contents
@@ -6,23 +6,23 @@
 :source-highlighter: highlight.js
 :nofooter:
 
-link:README.adoc[Terminal Client] » Texts: Steps 3 to 5
+link:README.adoc[Terminal Client] » Texts: Steps 4 to 6
 
 _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-5[UC-ONB-5], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6], link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-7[UC-ONB-7]_
 
 The conventions of the texts are those of xref:09-texts-common.adoc#texts[Texts].
 
 [#texts-onboard-models]
-== Models — step 3
+== Models — step 4
 
 The texts are in the packs link:https://github.com/plan-marshall/pm-mcp-clients/blob/main/pm-api/src/main/resources/messages/onboarding.en.properties[`onboarding.en.properties`] and link:https://github.com/plan-marshall/pm-mcp-clients/blob/main/pm-api/src/main/resources/messages/onboarding.de.properties[`onboarding.de.properties`]; the packs are the source of these texts, and this design does not repeat them.
 
 [#texts-onboard-roles]
-== Roles — step 4
+== Roles — step 5
 
 The texts are in the packs link:https://github.com/plan-marshall/pm-mcp-clients/blob/main/pm-api/src/main/resources/messages/onboarding.en.properties[`onboarding.en.properties`] and link:https://github.com/plan-marshall/pm-mcp-clients/blob/main/pm-api/src/main/resources/messages/onboarding.de.properties[`onboarding.de.properties`]; the packs are the source of these texts, and this design does not repeat them.
 
 [#texts-onboard-credentials]
-== Credentials — step 5
+== Credentials — step 6
 
 The texts are in the packs link:https://github.com/plan-marshall/pm-mcp-clients/blob/main/pm-api/src/main/resources/messages/onboarding.en.properties[`onboarding.en.properties`] and link:https://github.com/plan-marshall/pm-mcp-clients/blob/main/pm-api/src/main/resources/messages/onboarding.de.properties[`onboarding.de.properties`]; the packs are the source of these texts, and this design does not repeat them.

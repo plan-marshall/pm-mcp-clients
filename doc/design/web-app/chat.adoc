@@ -261,7 +261,6 @@ What the chat and the voice input need of `pm-api` and the mock runtime; the run
 
 * *Chosen*: `marked` (MIT, no dependencies of its own) as the lexer only, and the app's own Svelte renderer for the subset of <<markdown>>: an `html` token is shown as text, a link only with `http` or `https` through `ExternalLink`, an image as a link, a reference as a reference chip. The renderer has its own fixtures, hostile ones among them (`javascript:` links, a raw `<script>`, nested HTML), and is never given an untrusted turn.
 * *Considered*: `svelte-exmarkdown` (Svelte nodes, but 95 transitive packages and no filter of URLs), `@humanspeak/svelte-markdown` (renders raw HTML as elements), an HTML renderer with a sanitizer (needs `{@html}`), and `svelte-markdown` (Svelte 4 only) — each refused for the reason given.
-* *Approved by the operator*: `marked` as a dependency of `pm-web-app`.
 * *Later and separate*: syntax colours for code blocks, through tokens (`shiki` with `codeToTokens`, or `prismjs`), are a dependency decision of their own.
 
 [#texts]
@@ -370,11 +369,3 @@ The key below belongs to the package link:../../plans/voice-local-limit.adoc[`vo
 |Recording · {elapsed} of {limit}
 |Aufnahme · {elapsed} von {limit}
 |===
-
-[#decisions]
-== Decisions of the Operator
-
-* *Against the mock runtime first*, before the runtime serves them: the streaming chat and the voice input (link:../../../../plan-marshall-documentation/doc/roadmap.adoc[Roadmap], Milestones 8 and 11), and the context and narrative of the chat (Milestone 9).
-* *`marked`* approved as the lexer of the role's text (<<renderer-decision>>).
-* *The waiting mark* of the working line is the clipboard whose lines are ticked one after another, as the brand design defines it; this design neither redraws nor specifies it again.
-* *What the chat knows and carries out* (link:../../../../pm-mcp-core/doc/specification/state-catalogue.adoc#chat-context[What a Chat Knows]): a chat keeps a warm worker of its role while it is used and releases it after an idle time, the role knows a core of its subject and reads the rest when it needs it, and the head says what it knows; the chat shows a status card with _Open it_ for what has acts of its own and carries out no act but its proposal ("the chat should not establish its own workflow interactions"); the subject's narrative reaches the transcript, the role and the history alike; the terminal client follows in full (link:../terminal-client/19-actions.adoc#chat-context[Terminal Client, What the Chat Knows and Shows]).
