@@ -19,7 +19,6 @@ ASPECTS: dict[str, str] = {
     'line': 'Line',
     'shade': 'Shade',
     'colours': 'Colours and coat',
-    'finish': 'Finish: grain, wear, print',
 }
 
 
@@ -133,15 +132,6 @@ TRAITS: dict[str, Trait] = {
     'patch': _t('colours', 0.0, 0.0, 1.0, 'smaller dark patch', 'bigger dark patch'),
     'patch_dark': _t('colours', 0.5, 0.0, 1.0, 'lighter patch colour', 'darker patch colour'),
     'whorl': _t('colours', 0.0, 0.0, 1.0, 'no whorl in the coat', 'a whorl in the coat'),
-    # Finish, laid over the finished picture (finish.py)
-    'f_grain': _t('finish', 0.0, 0.0, 1.0, 'smoother print', 'coarser print grain'),
-    'f_worn': _t('finish', 0.0, 0.0, 1.0, 'as new', 'colour worn off'),
-    'f_edge': _t('finish', 0.0, 0.0, 1.0, 'wear everywhere alike', 'wear mostly along the edges'),
-    'f_through': _t('finish', 0.0, 0.0, 1.0, 'paper shows in the worn places', 'the page shows through the worn places'),
-    'f_dots': _t('finish', 0.0, 0.0, 1.0, 'no dots', 'the dots of an old comic'),
-    'f_shift': _t('finish', 0.0, 0.0, 1.0, 'colours meet the lines', 'colours printed beside the lines'),
-    'f_fade': _t('finish', 0.0, 0.0, 1.0, 'fresh colours', 'colours faded by the sun'),
-    'f_rough': _t('finish', 0.0, 0.0, 1.0, 'clean edge', 'rough edge as cut by hand'),
 }
 
 
