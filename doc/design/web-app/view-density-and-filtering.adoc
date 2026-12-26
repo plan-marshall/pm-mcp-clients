@@ -19,7 +19,7 @@ It concerns the client only: it needs no endpoint, no record, no server-side sea
 [#templates]
 == Page Templates
 
-Every view sits on one of four page templates (link:components.adoc#templates[Components, Page Templates]; the proposal is link:../../claude_review/ux/proposals.adoc#UX-P-03[UX-P-03]):
+Every view sits on one of four page templates (link:components.adoc#templates[Components, Page Templates]):
 
 [cols="1,2",options="header"]
 |===
@@ -142,8 +142,3 @@ Do **not** add a filter to:
 * a lens's scope list whose rows choose what the next column shows, such as the projects of Running work, while it holds only a handful of rows; the list of all projects is a list and takes the filter.
 
 A view that adopts the components must not implement its own matching rules. A new multi-element list imports `filterText` and `FilterInput`, publishes its field matrix here, and follows the result-count and empty-state behaviour above.
-
-[#rollback]
-== Rollback
-
-Removing the filter inputs returns the views to their unfiltered lists. No data, endpoint, or stored record changes with it.

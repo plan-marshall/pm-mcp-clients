@@ -21,8 +21,8 @@ An epic's view is what the plan view is for a plan (link:plan-view.adoc[Plan Vie
   relay-hardening · epic             running · automatic · 2 of 3 at once   ! 3
   ─────────────────────────────────────────────────────────────────────────────
   [▶ Next plan: relay-reconnect-metrics]  [Automatic: on]  [Decompose again]
-  [Findings review · 3 new]  [Watches review · 5]  [Chat]  [Epic settings…]
-  [Archive…]  [End the epic…]
+  [Findings review · 3 new]  [Watches review · 5]  [Kit…]  [Chat]
+  [Epic settings…]  [Archive…]  [End the epic…]
   ─────────────────────────────────────────────────────────────────────────────
   ▾ WS-1  Reconnect                    1 shipped · 1 running · 1 paused · 1 staged
       ✓  relay-reconnect-backoff      shipped · #211                 2 d ago
@@ -46,7 +46,7 @@ An epic's view is what the plan view is for a plan (link:plan-view.adoc[Plan Vie
 ----
 
 * *The head*: in the terminal the path `project › epic` (`pm-mcp-clients › relay-hardening`), the project one step away by a key (link:../terminal-client/19-actions.adoc#epic-view[Terminal Client, An Epic's View]), opening the project in Running Work (link:plan-overview.adoc#levels[Plan Overview]); in the web app that path is the breadcrumb of the top bar and the head draws none (link:../web-app/navigation.adoc#up[Web App, Navigation, Up, the Breadcrumb, Back]); the epic's identity mark (link:../web-app/components-identity.adoc#place[Identity Marks, Where the Marks Stand]), the title, the state from one closed list (running, waiting for you, held, landing, ended), whether it starts its plans by itself (`automatic` or `manual`, <<reactions>>), how many plans run of how many may at once (where the runtime's epic resource omits `running`, the count is unknown and the client displays `? of N at once`; in German: `? von N gleichzeitig`), the marker of what needs the operator with its count, and the epic's actions, those of its state (link:work-actions.adoc#epic-actions[An Epic's Actions]: while it lands, _Archive_ waits for the ledger). _Next plan_ names a plan that can start now (here `relay-reconnect-metrics`: `relay-token-rotation` waits for `relay-auth-v2`); with none it is disabled with its reason.
-* *Workstreams*: open or closed like a node of the plan view, each with its counts per status; each plan with its status: the queue row's status (staged, running, pausing, paused, handed back, shipped for a row `merged` or `completed`, returned, cancelled, abandoned, and the row's other ended statuses by their names), with `waiting for you` and `held` shown from its plan (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#epic-resource[The Epic as a Resource]); a paused plan is always paused by the operator and says so; a plan aborted from an integrity hold shows `abandoned` here and keeps its outcome `aborted`, and a plan released with its project changes no row (link:work-actions.adoc#epic-told[The Epic Is Told]); what a staged plan waits for (a dependency, a lock, the scope full, an overlap with a running plan: `waits: overlap with relay-auth-v2`, an unreadable claim section: `waits: its specification cannot be read`, a held row: `waits: held`, <<reactions>>) or `can start`, and since when. A shipped plan shows its pull request by its number with a link. A staged plan opens to its objective, deliverables, surface, and dependencies; a plan that exists opens its plan view, whose path leads back to this epic in one step (link:plan-view.adoc#way-out[Plan View, Its Project and Its Epic]).
+* *Workstreams*: open or closed like a node of the plan view, each with its counts per status; each plan with its status: the queue row's status (staged, running, pausing, paused, handed back, shipped for a row `merged` or `completed`, returned, cancelled, abandoned, and the row's other ended statuses by their names), with `waiting for you` and `held` shown from its plan (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#epic-resource[The Epic as a Resource]); a paused plan is always paused by the operator and says so; a plan aborted from an integrity hold shows `abandoned` here and keeps its outcome `aborted`, and a plan released with its project changes no row (link:work-actions.adoc#epic-told[The Epic Is Told]); what a staged plan waits for (a dependency, a lock, the scope full, an overlap with a running plan: `waits: overlap with relay-auth-v2`, <<reactions>>), that it is held, with the cause (`held: its specification cannot be read`), or `can start`, and since when. A shipped plan shows its pull request by its number with a link. A staged plan opens to its objective, deliverables, surface, and dependencies; a plan that exists opens its plan view, whose path leads back to this epic in one step (link:plan-view.adoc#way-out[Plan View, Its Project and Its Epic]).
 * *Sources, landings, findings, watches*: one line each (findings: how many are new since the last review, how many are open, not decided yet, and how many are kept; watches: how many are open and how many kept), opening to the sources as stored, the landings with their pull requests and the epic's analysis, and the reviews (link:work-actions.adoc#review[Reviewing Findings or Watches]).
 * *Tokens*: the tokens of the epic so far, with the split: the sum of its plans' and of its own tasks (decompose, landing, review), as the runtime sums them (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#token-usage[Tokens, Not Money]), in the number format of link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]. Where some tasks were measured and others not, the figure is a floor with `≥` and the coverage (`common.tokens.coverage`); where model calls happened but no task's usage was measured, it is `not measured` with the coverage, never `0` and never a `≥`. One step away: the figure per plan and the epic's own, each plan leading to its plan view. The epic has no budget, limit, or money figure of its own; an ended epic shows its final figure.
 * *Events*: the epic's history, newest first: plans started and ended, messages of its plans, the operator's acts (the automatic mode switched among them), decompositions, landings, and what the epic did by itself after a plan ended (<<reactions>>).
@@ -62,7 +62,7 @@ In the web app the epic is a level of the column chain (link:../web-app/navigati
 * *As the object column*: the head of link:../web-app/components-tags.adoc#tag-places[Web App, Tags and Kinds, One Fixed Place] with the epic's acts, and under it the line of its tokens (`overview.epic.tokens`, with its one-step disclosure per plan, as the plan's tokens line); then five tabs, `tab={id}` in the address (link:../web-app/navigation.adoc#url[Web App, Navigation, Addresses and History]):
 ** *Plans* (`plans`, the default): the workstreams with their plans, as above.
 ** *Intent* (`intent`): the sources at its top, as stored, then the epic's intent (link:intent-and-outline.adoc#epic[Intent and Outline, The Epic's Intent]): where the epic ends, its done-when checks and non-goals, what is unspecified, and each plan's done-when.
-** *Landings* (`landings`): the landings with their pull requests, and below them the landings that stand alongside the epic (`epic.views.alongside`); the epic's own analysis is not served by the runtime yet, so the tab reports the gap rather than borrowing another figure.
+** *Landings* (`landings`): the landings with their pull requests, each with the epic's analysis, and below them the landings that stand alongside the epic (`epic.views.alongside`).
 ** *Reviews* (`reviews`): the findings and the watches with their counts, each opening its review (link:work-actions.adoc#review[Reviewing Findings or Watches]); the tab carries a `CountBadge` `! n` while findings are new.
 ** *Events* (`events`): the epic's history, newest first.
 * *As a list column*, while one of its plans is open to its right: the compact head and its plans grouped by workstream, a workstream a group head and no level; nothing of the other tabs.
@@ -76,189 +76,30 @@ An epic manages its plans (link:../../../../plan-marshall-documentation/doc/use-
 * *Automatic or manual*: the head says `automatic` while the epic starts its launchable plans by itself, up to how many may run at once, and `manual` while it starts none and waits for _Next plan_ (link:work-actions.adoc#epic-auto[Automatic: On or Off]). Everything below runs in both modes.
 * *Waits: overlap*: a staged plan whose declared surface shares more files with the changes of a running plan than the epic allows waits until that plan has ended, and its row says so (`waits: overlap with relay-auth-v2`); `?` in the terminal or the row's detail in the web app names the files in common. It is never started beside that plan, also not by _Next plan_.
 * *After a plan landed*: the event names the landing and its downstream judgment (`relay-reconnect-backoff landed; relay-reconnect-metrics re-ordered`); a re-order, or an amended surface or dependency of a staged plan, is applied and shown in the rows; a change that adds, drops, or re-scopes a plan waits for the operator in the decomposition, first in the head as what waits (link:starting-work.adoc#decomposition[The Decomposition]).
-* *After a plan ended without landing* (cancelled, abandoned, handed back, aborted): the epic's coordination decides on it (link:../../../../pm-mcp-core/doc/specification/model-work/08-epic-coordination.adoc#epic-informed[The Epic Is Told]): it re-stages the plan as a new row, holds the plans that depend on it, each with that reason and resolved by the operator as every hold is (link:work-actions.adoc#holds[What Holds a Plan]), leaves them as they are, or asks the operator a decision; the event says which (`relay-auth-v2 ended (cancelled); relay-token-rotation held`). A handed-back plan's row shows `handed back` until the coordination observes the plan's pull request: merged with the head the plan handed back with, the row shows `shipped`; closed, or merged with another head, the row shows `abandoned`, and so does the row of a plan handed back without a pull request. The release of the project is no such end: it ends the epic with its plans.
+* *After a plan ended without landing* (cancelled, abandoned, handed back, aborted): the epic's coordination decides on it (link:../../../../pm-mcp-core/doc/specification/model-work/08-epic-coordination.adoc#epic-informed[The Epic Is Told]): it re-stages the plan as a new row, holds the plans that depend on it, each with that reason and resolved by the operator as every hold is (link:work-actions.adoc#holds[What Holds a Plan]), or leaves them as they are; the event says which (`relay-auth-v2 ended (cancelled); relay-token-rotation held`). A handed-back plan's row shows `handed back` until the coordination observes the plan's pull request: merged with the head the plan handed back with, the row shows `shipped`; closed, or merged with another head, the row shows `abandoned`, and so does the row of a plan handed back without a pull request. The release of the project is no such end: it ends the epic with its plans.
 * *The next plans*: then, automatic, the epic starts what can start (`started relay-token-store (2 of 3 at once)`); manual, the event names what can start now (`can start now: relay-token-store`), a report says so once per change (link:reports.adoc#kinds[Reports]), and _Next plan_ offers it.
 * *Through*: once every plan has shipped or ended, an automatic epic runs its completion review and reports it (`relay-hardening is through: the completion review is ready`); the review opens from the head, and _Archive_ stays the operator's act (link:work-actions.adoc#archive-check[Archiving]). A manual epic reports that it is through (`relay-hardening is through: archiving runs its completion review`) and runs the review when the operator chooses _Archive_, before the archive check.
 
 [#texts]
 == Texts
 
-Keys of the area `overview`, shared by both clients.
+Keys of the area `overview`, shared by both clients; those of its tabs, landings, findings, watches, events, sources, and tokens (`overview.epic.*` too) are in the pack `epic_view`.
 
+The texts are in the packs
+link:../../../pm-api/src/main/resources/messages/overview.en.properties[`overview.en.properties`] and
+link:../../../pm-api/src/main/resources/messages/overview.de.properties[`overview.de.properties`],
+link:../../../pm-api/src/main/resources/messages/epic_view.en.properties[`epic_view.en.properties`] and
+link:../../../pm-api/src/main/resources/messages/epic_view.de.properties[`epic_view.de.properties`]; the packs are the
+source of these texts, and this design does not repeat them.
+
+.Texts to add
 [cols="3,3,3",options="header"]
 |===
 |Key |English |German
 
-|`overview.epic.state`
-|{state, select, running {running} waiting {waiting for you} held {held} landing {landing} ended {ended} other {{state}}}
-|{state, select, running {läuft} waiting {wartet auf dich} held {aufgehalten} landing {landet} ended {beendet} other {{state}}}
-
-|`overview.epic.at_once`
-|{running} of {scope} at once
-|{running} von {scope} gleichzeitig
-
-|`overview.epic.counts.staged`
-|{count} staged
-|{count} vorgesehen
-
-|`overview.epic.counts.running`
-|{count} running
-|{count, plural, one {# läuft} other {# laufen}}
-
-|`overview.epic.counts.pausing`
-|{count} pausing
-|{count, plural, one {# hält an} other {# halten an}}
-
-|`overview.epic.counts.paused`
-|{count} paused
-|{count} angehalten
-
-|`overview.epic.counts.shipped`
-|{count} shipped
-|{count} ausgeliefert
-
-|`overview.epic.counts.cancelled`
-|{count} cancelled
-|{count} abgebrochen
-
-|`overview.epic.counts.abandoned`
-|{count} abandoned
-|{count} aufgegeben
-
-|`overview.epic.counts.held`
-|{count} held
-|{count} aufgehalten
-
-|`overview.epic.status`
-|{status, select, staged {staged} running {running} pausing {pausing} paused {paused by you} waiting {waiting for you} handed_back {handed back} shipped {shipped} returned {returned} cancelled {cancelled} abandoned {abandoned} held {held} other {{status}}}
-|{status, select, staged {vorgesehen} running {läuft} pausing {hält an} paused {von dir angehalten} waiting {wartet auf dich} handed_back {übergeben} shipped {ausgeliefert} returned {zurückgegeben} cancelled {abgebrochen} abandoned {aufgegeben} held {aufgehalten} other {{status}}}
-
-|`overview.epic.waits.dependency`
-|after {plan}
-|nach {plan}
-
-|`overview.epic.waits.lock`
-|waits for the lock on {lock}
-|wartet auf die Sperre von {lock}
-
-|`overview.epic.waits.scope`
-|waits for a free place: {running} of {scope} taken
-|wartet auf einen freien Platz: {running} von {scope} belegt
-
-|`overview.epic.waits.overlap`
-|waits: overlap with {plan}
-|wartet: Überschneidung mit {plan}
-
-|`overview.epic.waits.overlap_files`
-|{files, plural, one {# file} other {# files}} in common with {plan}: {paths}
-|{files, plural, one {# gemeinsame Datei} other {# gemeinsame Dateien}} mit {plan}: {paths}
-
-|`overview.epic.waits.unreadable`
-|waits: its specification cannot be read
-|wartet: seine Spezifikation ist nicht lesbar
-
 |`overview.epic.waits.held`
-|waits: held
-|wartet: aufgehalten
-
-|`overview.epic.waits.other`
-|waits: {reason}
-|wartet: {reason}
-
-|`overview.epic.waits.none`
-|can start
-|kann starten
-
-|`overview.epic.mode`
-|{mode, select, automatic {automatic} other {manual}}
-|{mode, select, automatic {automatisch} other {von Hand}}
-
-|`overview.epic.event.landed`
-|{plan} landed; {change, select, none {no staged plan changed} reorder {{plans} re-ordered} amend {{plans} amended} waits {a change of the staged plans waits for you} other {{plans} changed}}
-|{plan} ist gelandet; {change, select, none {kein vorgesehener Plan hat sich geändert} reorder {{plans} neu geordnet} amend {{plans} angepasst} waits {eine Änderung der vorgesehenen Pläne wartet auf dich} other {{plans} geändert}}
-
-|`overview.epic.event.ended_held`
-|{plan} ended ({outcome}); {plans} held
-|{plan} ist beendet ({outcome}); {plans} aufgehalten
-
-|`overview.epic.event.ended_restaged`
-|{plan} ended ({outcome}); staged again as {row}
-|{plan} ist beendet ({outcome}); erneut vorgesehen als {row}
-
-|`overview.epic.event.ended_left`
-|{plan} ended ({outcome}); the staged plans stay as they are
-|{plan} ist beendet ({outcome}); die vorgesehenen Pläne bleiben, wie sie sind
-
-|`overview.epic.event.started`
-|started {plan} ({running} of {scope} at once)
-|{plan} gestartet ({running} von {scope} gleichzeitig)
-
-|`overview.epic.event.can_start`
-|can start now: {plans}
-|kann jetzt starten: {plans}
-
-|`overview.epic.event.through`
-|{epic} is through: {review, select, ready {the completion review is ready} other {archiving runs its completion review}}
-|{epic} ist durch: {review, select, ready {die Abschlussprüfung liegt vor} other {das Archivieren führt seine Abschlussprüfung aus}}
-
-|`overview.epic.event.mode`
-|you switched automatic {mode, select, automatic {on} other {off}}
-|du hast den automatischen Start {mode, select, automatic {eingeschaltet} other {ausgeschaltet}}
-
-|`overview.epic.sources`
-|Sources
-|Quellen
-
-|`overview.epic.landings`
-|Landings
-|Abschlüsse
-
-|`overview.epic.findings`
-|Findings
-|Befunde
-
-|`overview.epic.findings_counts`
-|{new, plural, one {# new} other {# new}} · {open, plural, one {# open} other {# open}} · {kept, plural, one {# kept} other {# kept}}
-|{new, plural, one {# neuer} other {# neue}} · {open, plural, one {# offener} other {# offene}} · {kept, plural, one {# behaltener} other {# behaltene}}
-
-|`overview.epic.watches`
-|Watches
-|Beobachtungen
-
-|`overview.epic.watches_counts`
-|{open, plural, one {# open} other {# open}} · {kept, plural, one {# kept} other {# kept}}
-|{open, plural, one {# offene} other {# offene}} · {kept, plural, one {# behaltene} other {# behaltene}}
-
-|`overview.epic.events`
-|Events
-|Ereignisse
-|`overview.epic.tokens`
-|Tokens
-|Tokens
-
-|`overview.epic.tokens_scope`
-|{plans, plural, one {# plan} other {# plans}} and the epic's own tasks
-|{plans, plural, one {# Plan} other {# Pläne}} und die eigenen Aufgaben des Epics
-
-|`overview.epic.tokens_detail`
-|Per plan
-|Zeige je Plan
-
-|`overview.epic.tokens_own`
-|the epic's own tasks
-|die eigenen Aufgaben des Epics
-
-|`overview.epic.tab.plans`
-|Plans
-|Pläne
-
-|`overview.epic.tab.reviews`
-|Reviews
-|Prüfungen
-
-|`overview.epic.new_findings`
-|{count, plural, one {# new finding} other {# new findings}}
-|{count, plural, one {# neuer Befund} other {# neue Befunde}}
+|held: {cause, select, spec_unreadable {its specification cannot be read} prerequisite_ended {a plan it depends on ended without landing} other {{cause}}}
+|aufgehalten: {cause, select, spec_unreadable {seine Spezifikation ist nicht lesbar} prerequisite_ended {ein Plan, von dem er abhängt, endete ohne Abschluss} other {{cause}}}
 |===
 
 The tabs _Landings_ and _Events_ take `overview.epic.landings` and `overview.epic.events`, the tab _Intent_ `intent.tab.title` (link:intent-and-outline-texts.adoc#texts[Intent and Outline, Texts]). The `! n` badge of the _Reviews_ tab names its number with `overview.epic.new_findings`; the tokens line's one-step disclosure is `overview.epic.tokens_detail`, and the landings that stand beside the epic are `epic.views.alongside`.

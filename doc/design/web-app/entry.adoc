@@ -113,7 +113,7 @@ When the operator turns the network listener off (`devices.listener-off`, link:.
   This machine is not reachable over the network now
 
   Its network access was turned off at 14:32. This browser stays paired:
-  it works again once the network access is on (pm-operator, web lan).
+  it works again once the network access is on (pm-operator web enable --lan).
 ----
 
 * *The device that turned it off*, when it is itself on the network, asked first (`devices.listener_off.confirm_title`, link:../shared/paired-devices.adoc#listener-off[Paired Devices]) and lands here as well, not on the pairing page: its pairing stays, and no listener it can reach would take a code.

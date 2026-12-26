@@ -67,7 +67,7 @@ Streams: *R* the runtime-wide stream, *P* a plan's, *E* an epic's, *W* a project
 |`needs_operator.changed` |R, P, E, W |`kind` and `id` of the summarized scope or project, or the machine (runtime-wide only), the new summary (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#needs-operator[What Needs the Operator])
 |`condition.raised`, `condition.cleared` |R, P, E, W |the scope, `condition`, `cleared_by` (`self`, `operator`)
 |`hold.opened`, `hold.changed`, `hold.cleared` |R, P, E, W, N |the scope, `hold_id`, `kind`, `cleared_by` (`act`, `self`) (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue/01-conventions-generic-conditions.adoc#holds[State Catalogue Specification, Holds and Their Acts])
-|`epic.row_changed` |R, E |`epic_id`, `plan_id`, `status`, `waits_for` (`dependency`, `lock`, `scope`, `overlap`) with the plan it waits for
+|`epic.row_changed` |R, E |`epic_id`, `plan_id`, `status`, `waits_for` (`dependency`, `lock`, `scope`, `overlap`, `held`) with the plan it waits for, for `held` the cause
 |`plan.change_captured` |R, P, E |`plan_id`, `head`, `files_total`, `insertions_total`, `deletions_total`, the count of unplanned changes (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#plan-changes[The Plan's Changes])
 |`task.off_track` |R, P, E |`plan_id` or `epic_id`, `queue_task_id`, `signal`, `action` (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/model-work/03-supervision-and-recycling.adoc#worker-off-track[Model Work Specification, A Worker Off Track])
 |===
