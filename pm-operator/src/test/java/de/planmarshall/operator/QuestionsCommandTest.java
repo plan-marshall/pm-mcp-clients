@@ -1079,8 +1079,8 @@ class QuestionsCommandTest {
         var title = Generators.letterStrings(4, 20).next();
         var option = Generators.letterStrings(4, 11).next();
         var consequence = Generators.letterStrings(12, 30).next();
-        fixture.start((request, response) -> {
-            if (isGet(request, "/api/v1/decisions/Q-002")) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-002")) {
                 response.json(200, """
                                     {"id": "Q-002", "revision": 1, "title": "%s", "subject": "plan fix-relay",
                                      "scope": "plan", "blocks": "plan", "reversibility": "irreversible",
@@ -1090,7 +1090,7 @@ class QuestionsCommandTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-002"));
         var input = new ByteArrayInputStream("1\nq\n".getBytes(StandardCharsets.UTF_8));
         var screen = new ByteArrayOutputStream();
         var context = new OperatorContext(fixture.environment(), tempDir, true,
