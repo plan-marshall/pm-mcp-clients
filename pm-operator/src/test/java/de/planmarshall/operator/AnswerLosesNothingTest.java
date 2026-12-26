@@ -187,7 +187,7 @@ class AnswerLosesNothingTest {
                 var pressed = new AtomicBoolean();
                 serveHeld(ended, () -> {
                     if (!writing.get() && pressed.compareAndSet(false, true)) {
-                        terminal.type("\n");
+                        terminal.typeAhead("\n");
                     }
                     return decision(1, "unanimous");
                 });
@@ -370,7 +370,7 @@ class AnswerLosesNothingTest {
                 fixture.start(OpenDecisions.listing((request, response) -> {
                     if (request.target().endsWith("/answer")) {
                         posted.add(request.bodyText());
-                        terminal.type("\n");
+                        terminal.typeAhead("\n");
                         response.json(422, "{\"error\":\"invalid_answer\"}");
                     } else {
                         answer(request, response, decision(1, "unanimous"));
@@ -395,7 +395,7 @@ class AnswerLosesNothingTest {
                 fixture.start(OpenDecisions.listing((request, response) -> {
                     if (request.target().endsWith("/answer")) {
                         posted.add(request.bodyText());
-                        terminal.type("y\n\n");
+                        terminal.typeAhead("y\n\n");
                         response.json(409, CONFLICT);
                     } else {
                         answer(request, response, waiver(1 + posted.size(), lower()));
@@ -422,7 +422,7 @@ class AnswerLosesNothingTest {
                 fixture.start(OpenDecisions.listing((request, response) -> {
                     if (request.target().endsWith("/answer")) {
                         posted.add(request.bodyText());
-                        terminal.type("y\n\n");
+                        terminal.typeAhead("y\n\n");
                         response.json(422, "{\"error\":\"invalid_answer\"}");
                     } else {
                         answer(request, response, waiver(1, lower()));
