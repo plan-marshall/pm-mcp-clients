@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -30,6 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * in-memory terminal and the real pseudo-terminal.
  */
 @DisplayName("AnsiScreen")
+@EnableGeneratorController
 class AnsiScreenTest {
 
     @Test
@@ -146,6 +149,113 @@ class AnsiScreenTest {
                             () -> assertEquals("C", screen.lines().get(1)),
                             () -> assertEquals(-1, screen.cellStyles().get(1).get(0).background())
         );
+    }
+
+    /** JLine redraws a changed frame with these commands instead of writing every line again. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("shiftCases")
+    @DisplayName("inserts and deletes lines and cells the way the terminal does")
+    void insertsAndDeletes(String name, String ansi, List<String> expected) {
+        var screen = AnsiScreen.parse(ansi, 4, 3);
+
+        assertEquals(expected, screen.lines(), name);
+    }
+
+    private static Stream<Arguments> shiftCases() {
+        var text = Generators.letterStrings(4, 4);
+        var first = text.next();
+        var second = text.next();
+        var third = text.next();
+        var typed = text.next();
+        var rows = first + "\r\n" + second + "\r\n" + third;
+        return Stream.of(
+                            arguments("insert one line", rows + "\u001b[2;1H\u001b[L" + typed,
+                                                List.of(first, typed, second)),
+                            arguments("insert more lines than are left", rows + "\u001b[2;1H\u001b[9L",
+                                                List.of(first, "", "")),
+                            arguments("delete one line", rows + "\u001b[1;1H\u001b[M", List.of(second, third, "")),
+                            arguments("delete two lines", rows + "\u001b[1;1H\u001b[2M", List.of(third, "", "")),
+                            arguments("insert cells", rows + "\u001b[1;2H\u001b[2@" + typed.substring(0, 2),
+                                                List.of(first.charAt(0) + typed.substring(0, 2) + first.charAt(1), second,
+                                                                    third)),
+                            arguments("delete cells", rows + "\u001b[2;2H\u001b[2P",
+                                                List.of(first, second.substring(0, 1) + second.charAt(3), third)),
+                            arguments("erase cells", rows + "\u001b[3;1H\u001b[2X",
+                                                List.of(first, second, "  " + third.substring(2))));
+    }
+
+    /** A terminal never shows half a glyph: what is left of a wide one that loses a cell turns blank. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("halfGlyphCases")
+    @DisplayName("blanks what is left of a wide glyph that loses one of its cells")
+    void blanksHalfGlyphs(String name, String ansi, List<String> expected) {
+        var screen = AnsiScreen.parse(ansi, 4, 2);
+
+        assertEquals(expected, screen.lines(), name);
+    }
+
+    private static Stream<Arguments> halfGlyphCases() {
+        var pair = Generators.letterStrings(2, 2).next();
+        var typed = Generators.letterStrings(1, 1).next();
+        var glyphFirst = "\u4e2d" + pair;
+        return Stream.of(
+                            arguments("an insertion pushes its second cell out", pair + "\u4e2d\u001b[1;1H\u001b[@",
+                                                List.of(" " + pair, "")),
+                            arguments("an insertion falls between its cells", glyphFirst + "\u001b[1;2H\u001b[@",
+                                                List.of("   " + pair.charAt(0), "")),
+                            arguments("a deletion takes its second cell", glyphFirst + "\u001b[1;2H\u001b[P",
+                                                List.of(" " + pair, "")),
+                            arguments("an erasure takes its first cell", glyphFirst + "\u001b[1;1H\u001b[X",
+                                                List.of("  " + pair, "")),
+                            arguments("the line is erased from its second cell", glyphFirst + "\u001b[1;2H\u001b[K",
+                                                List.of("", "")),
+                            arguments("a letter is written over its first cell", glyphFirst + "\u001b[1;1H" + typed,
+                                                List.of(typed + " " + pair, "")),
+                            arguments("a letter is written over its second cell", glyphFirst + "\u001b[1;2H" + typed,
+                                                List.of(" " + typed + pair, "")),
+                            arguments("only one cell is left in the line", pair + typed + "\u4e2d",
+                                                List.of(pair + typed, "\u4e2d")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("blankCellCases")
+    @DisplayName("a blank cell takes the active background")
+    void blankCellsTakeTheActiveBackground(String name, String command, int row, int column) {
+        var text = Generators.letterStrings(4, 4);
+
+        var screen = AnsiScreen.parse(text.next() + "\r\n" + text.next() + "\u001b[41m" + command, 4, 2);
+
+        assertEquals("g1", screen.cellStyles().get(row).get(column).text(), name);
+    }
+
+    private static Stream<Arguments> blankCellCases() {
+        return Stream.of(
+                            arguments("erased cell", "\u001b[1;2H\u001b[X", 0, 1),
+                            arguments("inserted cell", "\u001b[1;2H\u001b[@", 0, 1),
+                            arguments("cell behind a deleted one", "\u001b[1;2H\u001b[P", 0, 3),
+                            arguments("inserted line", "\u001b[1;1H\u001b[L", 0, 0),
+                            arguments("line behind a deleted one", "\u001b[1;1H\u001b[M", 1, 0),
+                            arguments("erased line", "\u001b[1;2H\u001b[K", 0, 1),
+                            arguments("erased display", "\u001b[1;1H\u001b[J", 1, 3));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("inverseRowCases")
+    @DisplayName("the inverse rows are those that show an inverse cell now")
+    void inverseRowsFollowTheScreen(String name, String command, Set<Integer> expected) {
+        var selected = Generators.letterStrings(3, 3).next();
+
+        var screen = AnsiScreen.parse("\u001b[7m" + selected + "\u001b[0m" + command, 4, 3);
+
+        assertEquals(expected, screen.invertedRows(), name);
+    }
+
+    private static Stream<Arguments> inverseRowCases() {
+        return Stream.of(
+                            arguments("a line is inserted above it", "\u001b[1;1H\u001b[L", Set.of(1)),
+                            arguments("the line is erased", "\u001b[1;1H\u001b[K", Set.of()),
+                            arguments("the line is written again without it",
+                                                "\u001b[1;1H" + Generators.letterStrings(3, 3).next(), Set.of()));
     }
 
     @Test

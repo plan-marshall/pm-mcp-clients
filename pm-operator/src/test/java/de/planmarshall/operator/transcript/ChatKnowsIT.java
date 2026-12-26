@@ -23,10 +23,11 @@ import org.junit.jupiter.api.condition.OS;
 
 /**
  * End-to-end PTY tests for what the terminal chat knows and shows ({@code PLAN-139} D5) against the
- * mock runtime: the knows line and the starters at open, {@code older} at the newest page, the
- * status line of an act the role names, and a folded notice with {@code changes}.
+ * mock runtime: the knows line and the starters at open, {@code older} at the newest page, and a
+ * folded notice with {@code changes}. The status lines of an act the role names are the claim of
+ * {@code WorkChatDialogueTest}, in memory.
  */
-@DisplayName("pm-operator chat knows and status")
+@DisplayName("pm-operator chat knows, older and folded notices")
 @EnabledOnOs({OS.MAC, OS.LINUX})
 class ChatKnowsIT {
 

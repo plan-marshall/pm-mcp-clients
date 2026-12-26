@@ -111,7 +111,13 @@ public final class TuiKeyRegistry {
         }
     }
 
-    private record LevelKeys(List<Binding> bindings, List<FooterEntry> footer) {
+    /**
+     * The keys of one level.
+     *
+     * @param bindings the bindings of the level
+     * @param footer   the footer entries of the level
+     */
+    record LevelKeys(List<Binding> bindings, List<FooterEntry> footer) {
     }
 
     private static final String UP = Glyphs.ARROW_UP;
@@ -643,7 +649,17 @@ public final class TuiKeyRegistry {
      * @throws IllegalStateException if the registry is inconsistent
      */
     public static void validateAll() {
-        for (var entry : REGISTRY.entrySet()) {
+        validate(REGISTRY);
+    }
+
+    /**
+     * Verifies one registry by the rules of {@link #validateAll()}.
+     *
+     * @param registry the keys of each level
+     * @throws IllegalStateException if the registry is inconsistent
+     */
+    static void validate(Map<TuiLevel.Kind, LevelKeys> registry) {
+        for (var entry : registry.entrySet()) {
             var kind = entry.getKey();
             var keys = entry.getValue();
             Set<String> triggers = new HashSet<>();

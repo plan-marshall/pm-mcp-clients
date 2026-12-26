@@ -37,17 +37,17 @@ Einstellungen · Wie diese Maschine eingerichtet ist
 Öffne: 1-13   v) verlasse   ?   › q
 pm › web devices
 Gekoppelte Geräte · Die Browser, die auf dieser Maschine handeln können
-    1) Firefox on mbp-oliver   dev-1   gekoppelt 12. Mai von lokaler Verbindung   zuletzt benutzt <ago>
-    2) Safari on iPad   dev-2   gekoppelt 20. Mai von einem Netzwerk   zuletzt benutzt <ago>
-    3) Chrome on build-box   dev-3   gekoppelt 2. Juni von lokaler Verbindung   zuletzt benutzt <ago>
+    1) Firefox on mbp-oliver   dev-1   gekoppelt 12. Mai von lokaler Verbindung   zuletzt benutzt vor 4 Monaten
+    2) Safari on iPad   dev-2   gekoppelt 20. Mai von einem Netzwerk   zuletzt benutzt vor 4 Monaten
+    3) Chrome on build-box   dev-3   gekoppelt 2. Juni von lokaler Verbindung   zuletzt benutzt vor 5 Monaten
 Die Konsole braucht keine Kopplung und steht nicht in der Liste. Netzwerk-Listener: an.
 eines wählen: web devices revoke <n>
 pm › config consents
 Die Zustimmungen, die du dir gemerkt hast
     1) nach Harnesses suchen    scan_harnesses
-         <timestamp> · terminal
+         12. Okt., 09:00 · terminal
     2) prüfen, ob ein Harness angemeldet ist    probe_harness_login
-         <timestamp> · Firefox
+         12. Okt., 09:12 · Firefox
 
 Eine zurückgenommene Zustimmung wird beim nächsten Lauf ihrer Aktion wieder erfragt.
 Nimm zurück: 1-2   v) verlasse   ?   › q
