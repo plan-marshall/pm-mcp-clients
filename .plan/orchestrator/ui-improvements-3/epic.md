@@ -49,7 +49,7 @@ The reviews looked at screens only. The code audit of the old `ui-audit` (three 
 ## Queue annotations
 
 - PLAN-UI3-1 (staged 2026-12-26 on the operator's word) — WS-01, ports 21010/21011, five deliverables, about 40 files: `ui-audit` reworked (web or cli, visual or code, normal or full) and the new `ui-design` (optimize, add, rethink), both made with `skill-creator`. It reads the scripts and boards of PLAN-41, PLAN-42 and PLAN-43 and shares `ScreenCaptureIT.java` and `27-tui-testing.adoc` with the running PLAN-27, so the emit is held until these four have landed, unless the operator says otherwise.
-- PLAN-UI3-2 (staged 2026-12-26 on the operator's word) — WS-02, ports 21020/21021, six deliverables, about 65 files, most of them pictures: the marshal bear as a model built by scripts in Blender and drawn as a cartoon, the eight poses, their files, a trial of a movement. It stops twice for the operator. It shares one document with the running PLAN-43 and no code with any plan, so it may start at once. The proposed plan B of PLAN-43 follows it.
+- PLAN-UI3-2 (staged 2026-12-26 on the operator's word) — WS-02, ports 21020/21021, six deliverables, about 70 files, most of them pictures: the mascot as a model built by scripts in Blender and drawn as a cartoon, bred with the operator in generations (shape, face, drawing, clothes, poses), its files, a trial of a movement. It stops after every generation. It shares one document with the running PLAN-43 and no code with any plan, so it may start at once. The proposed plan B of PLAN-43 follows it.
 
 ## Decisions
 
@@ -59,6 +59,7 @@ The reviews looked at screens only. The code audit of the old `ui-audit` (three 
 - 2026-12-26 — The operator agreed to all proposals of PLAN-43: "I like it, agreed to all proposals / teh updated design". Its plans A to G are agreed in content; `decompose` may join them with the findings of PLAN-41 and PLAN-42 by files changed. B waits for PLAN-UI3-2, which makes the pictures, E for the engine, F and G for the form of the time on the wire (T-1).
 - 2026-12-26 — The operator asked for the bear as a Blender model that can be posed and later moved, "I explicitly do not want a 3d look", or another app if better. Analysed and agreed: Blender 5.3.1 is installed, and a trial of the head, built by a script, looks drawn from the front, turned and tilted (`.plan/temp/04_bear_prototype/sheet.png`). No other app: puppets of flat parts need a new drawing for every angle. PLAN-UI3-2.
 - 2026-12-26 — The operator: "why the numbering?. Use a new prefix and start with one". The two staged plans are renamed; the row PLAN-44, already on `main`, is closed as superseded by `PLAN-UI3-1`.
+- 2026-12-26 — The operator on PLAN-UI3-2: "There must be an interaction with me proposing differente aspect s / versions, some kind of genetic approach"; and "do both. My instinct is to be very close, but eventually you suprise me. Making it less a bear and more a guniea pig would come closer to my initial idea." The first generation has three lines: close, guinea pig, surprise.
 
 ## Open Defects
 
