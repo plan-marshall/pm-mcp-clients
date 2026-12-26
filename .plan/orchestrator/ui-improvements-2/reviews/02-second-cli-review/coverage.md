@@ -2309,7 +2309,7 @@ Every screen, state and message the documents describe, with the row that shows 
 | UC-PLN-4 See What Runs, Across Projects | 03-plans.adoc | row | S13-S16, S19, S49, N01-N12, N32, V-plans, V-status, k-project-plans-tab (plans or epics), M-running-work-running_work.active, M-running-work-overview.*, M-running-work-work.* |
 | UC-PLN-5 Follow an Epic | 03-plans.adoc | row | S24, N21, N22, V-epic, k-epic-*, M-running-work-control.epic, M-running-work-control.tokens |
 | UC-PLN-5 Follow an Epic | 03-plans.adoc | row | another state of an epic: landing |
-| UC-PLN-5 Follow an Epic | 03-plans.adoc | not shown | CR2-102: the epic's intent above its workstreams and each plan's done-when; the client never reads the intent |
+| UC-PLN-5 Follow an Epic | 03-plans.adoc | not shown | CR2-102: the epic's intent above its workstreams and each plan's done-when; no screen shows the intent |
 | UC-PLN-6 Catch Up on What Happened | 03-plans.adoc | row | S17, S27, S55, N27, N28, N66, T6-report, V-reports, V-reports-read, V-reports-open, V-plan-report, k-reports-M (all read), M-reports-and-system-reports.* |
 | UC-PLN-6 Catch Up on What Happened | 03-plans.adoc | row | a new report arrives with a quiet notice |
 | UC-PLN-7 See What Needs You | 03-plans.adoc | row | V-needs, S15, S50, N01, N06, N36, N37, N63, T2-needs, M-running-work-overview.needs-changed, M-running-work-overview.needs-resolved |
@@ -2342,7 +2342,7 @@ Every screen, state and message the documents describe, with the row that shows 
 | UC-STA-6 Decompose an Epic | 05-starting-work.adoc | row | V-epic-decompose, V-epic-review, V-epic-instruct, M-running-work-control.decomposition |
 | UC-STA-6 Decompose an Epic | 05-starting-work.adoc | row | one plan of the draft: keep, edit, back |
 | UC-STA-6 Decompose an Epic | 05-starting-work.adoc | row | add a plan in the operator's words |
-| UC-STA-6 Decompose an Epic | 05-starting-work.adoc | not shown | CR2-161: drop a plan (EpicDecompositionDialogue says the contract has no such act), chat inside the review, the epic's intent and the points of its sources with where each landed |
+| UC-STA-6 Decompose an Epic | 05-starting-work.adoc | not shown | CR2-161: drop a plan (no screen offers it), chat inside the review, the epic's intent and the points of its sources with where each landed |
 | UC-STA-7 Adopt a Pull Request | 05-starting-work.adoc | row | M-projects-and-start-start.pull-request, M-projects-and-start-start.pull-request-not-open, M-projects-and-start-start.pull-request-flagged |
 | UC-STA-7 Adopt a Pull Request | 05-starting-work.adoc | row | the pull request named in the dialogue |
 | UC-STA-8 Bring in a Lesson | 05-starting-work.adoc | row | V-lesson-check, V-lesson-release, M-projects-and-start-start.lesson, M-projects-and-start-sources.lessons |
