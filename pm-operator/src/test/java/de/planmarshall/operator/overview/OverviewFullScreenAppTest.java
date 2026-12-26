@@ -951,11 +951,80 @@ class OverviewFullScreenAppTest {
     }
 
     @Test
-    @DisplayName("Esc to the changes of a plan shows them before the runtime answers")
-    void backToTheChangesDoesNotWaitForTheRuntime() throws Exception {
+    @DisplayName("reports the runtime does not answer when they are opened are read again")
+    void unansweredReportsOnOpeningAreTriedAgain() throws Exception {
+        var path = "/api/v1/reports";
+        var subject = Generators.letterStrings(4, 20).next();
+        eventsServed = true;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("the connection", () -> app.buildScreen().connected());
+        reportsJson = """
+                            {"unread_count":1,"items":[{"id":"%s","from":{"project_id":"pm-mcp-clients"},"kind":"plan.ended","subject":"%s",
+                             "created_at":"2026-10-20T10:00:00Z"}]}
+                            """.formatted(Generators.letterStrings(4, 12).next(), subject);
+        failingPath = path;
+        var reads = requestsOf(path);
+
+        virtual.type("R");
+
+        await("the failed read tried again", () -> requestsOf(path) >= reads + 2);
+        assertFalse(app.buildScreen().connected(), "the reports were not answered");
+        failingPath = null;
+        await("the reports", () -> lines(app).contains(subject));
+        await("the connection", () -> app.buildScreen().connected());
+        assertNull(app.buildScreen().status(), "the reports are there");
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("figures the runtime does not answer when the system view is opened are read again")
+    void unansweredSystemOnOpeningIsTriedAgain() throws Exception {
+        var path = "/api/v1/system?window=" + SystemWindow.fromValue(null).value();
+        eventsServed = true;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("the connection", () -> app.buildScreen().connected());
+        failingPath = path;
+
+        virtual.type("S");
+
+        await("the failed read tried again", () -> requestsOf(path) >= 2);
+        assertFalse(app.buildScreen().connected(), "the figures were not answered");
+        failingPath = null;
+        await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("what the runtime does not answer when the view opens is read again")
+    void unansweredReadOnStartIsTriedAgain() throws Exception {
+        var path = "/api/v1/projects";
+        failingPath = path;
+        eventsServed = true;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+
+        var view = show(app);
+
+        await("the open stream", () -> events != null);
+        await("the failed read tried again", () -> requestsOf(path) >= 3);
+        assertFalse(app.buildScreen().connected(), "the projects were not answered");
+        failingPath = null;
+        await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @ParameterizedTest(name = "the event stream is served: {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("Esc to the changes of a plan shows them before the runtime answers, and reads them again")
+    void backToTheChangesDoesNotWaitForTheRuntime(boolean streamServed) throws Exception {
         var path = "/api/v1/plans/pln-live/changes";
         var title = Generators.letterStrings(4, 20).next();
         var file = Generators.letterStrings(4, 12).next() + ".java";
+        var head = Generators.letterStrings(12, 12).next();
         liveRoutes = (request, response) -> {
             switch (request.target()) {
                 case "/api/v1/plans/pln-live/process" -> response.json(200, """
@@ -963,17 +1032,18 @@ class OverviewFullScreenAppTest {
                                      "project":{"project_id":"pm-mcp-clients","display_name":"pm-mcp-clients"},"nodes":[]}
                                     """.formatted(title));
                 case "/api/v1/plans/pln-live/changes" -> response.json(200, """
-                                    {"plan_id":"pln-live","state":"captured","head":"9f3c2ab41d07","base_ref":"main",
+                                    {"plan_id":"pln-live","state":"captured","head":"%s","base_ref":"main",
                                      "files":[{"path":"%s","status":"modified","added":2,"removed":1,"binary":false,"unplanned":false}]}
-                                    """.formatted(file));
+                                    """.formatted(head, file));
                 default -> response.send(404, null, "");
             }
         };
-        eventsServed = true;
+        eventsServed = streamServed;
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
         var view = show(app);
-        await("the connection", () -> app.buildScreen().connected());
+        await("the answer to the event stream",
+                            () -> streamServed ? app.buildScreen().connected() : requestsOf("/api/v1/events") >= 2);
         assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-live", null));
         virtual.terminal().raise(Terminal.Signal.WINCH);
         await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("held"));

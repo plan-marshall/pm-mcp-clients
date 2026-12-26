@@ -63,6 +63,19 @@ class ScreenCaptureKeysIT {
     }
 
     @Test
+    @DisplayName("a line typed in part after a view was left is captured as it stands")
+    void lineTypedInPartAfterAViewIsCaptured(@TempDir Path output) throws Exception {
+        var name = Generators.letterStrings(4, 12).next();
+        var capture = ScreenCaptureIT.parse(name + " | fully-onboarded | - |  | \\cexit\\n | 80x24 | en_US.UTF-8 | - | "
+                            + TYPED + " | - | - | q | plans\\n");
+
+        new ScreenCaptureIT().capture(capture, output);
+
+        var screen = read(output, name + ".txt");
+        assertTrue(screen.stripTrailing().endsWith("\u203a " + TYPED), "the line typed in part: " + screen);
+    }
+
+    @Test
     @DisplayName("a capture without keys before it writes its one screen")
     void captureWithoutKeysWritesOneScreen(@TempDir Path output) throws Exception {
         var name = Generators.letterStrings(4, 12).next();

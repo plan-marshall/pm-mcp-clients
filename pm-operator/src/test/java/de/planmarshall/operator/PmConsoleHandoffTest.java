@@ -90,7 +90,8 @@ class PmConsoleHandoffTest {
             console.noticeBuffer().hold(ConsoleNoticeBuffer.Category.REPORT);
             virtual.type("q");
             // Leaving the view brings the old prompt back: only the one below the summary is the console's.
-            await(() -> shows(virtual, "While the overview was open") && lastLine(virtual).contains(PROMPT));
+            await(() -> !virtual.alternateScreenActive() && shows(virtual, "While the overview was open")
+                                && lastLine(virtual).contains(PROMPT));
 
             assertFalse(console.noticeBuffer().isActive(), "the buffer closes when the view leaves");
             assertTrue(virtual.rawOutput().contains("While the overview was open: 1 new report."),

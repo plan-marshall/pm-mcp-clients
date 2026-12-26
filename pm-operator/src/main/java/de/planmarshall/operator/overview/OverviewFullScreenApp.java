@@ -379,7 +379,7 @@ public final class OverviewFullScreenApp {
         }
 
         var runtime = context.runtime(true);
-        loadInitialData(runtime);
+        keepOrRecover(() -> loadInitialData(runtime));
         if (initialSelection.plan() != null && currentPlanView.get() == null) {
             return null;
         }
@@ -869,7 +869,7 @@ public final class OverviewFullScreenApp {
      *
      * @return {@code true} when the runtime served the project and its level was opened
      */
-    boolean openProject(RuntimeClient runtime, @Nullable String projectId, boolean byEpic, @Nullable String selectedId) {
+    synchronized boolean openProject(RuntimeClient runtime, @Nullable String projectId, boolean byEpic, @Nullable String selectedId) {
         if (projectId == null || projectId.isBlank()) {
             return false;
         }
@@ -978,7 +978,7 @@ public final class OverviewFullScreenApp {
         stack.replaceRoot(level, view.rows(locale), view.initialRowId());
     }
 
-    boolean openPlan(RuntimeClient runtime, String planId, @Nullable EndedInfo ended) {
+    synchronized boolean openPlan(RuntimeClient runtime, String planId, @Nullable EndedInfo ended) {
         return fetchPlan(runtime, planId, ended);
     }
 
@@ -1710,14 +1710,12 @@ public final class OverviewFullScreenApp {
     /**
      * Reads what the view shows again, because what happened while the stream was closed sent no event
      * here: the open level and the counts of the header now, a level below when it is shown again
-     * ({@code 15-overview.adoc#full-screen-connection}).
+     * ({@code 15-overview.adoc#full-screen-connection}). It reads while the stream is closed too: the
+     * runtime can refuse the stream and still answer.
      *
-     * @return whether the runtime answered every read; {@code false} while the stream is closed
+     * @return whether the runtime answered every read
      */
     private boolean readAgainAfterLoss() {
-        if (!connected.get()) {
-            return false;
-        }
         var unanswered = unansweredReads.get();
         TuiLevel top;
         int depth;
@@ -1777,15 +1775,27 @@ public final class OverviewFullScreenApp {
      * @param refresh the reading
      */
     private void refreshOrRecover(Runnable refresh) {
-        var unanswered = unansweredReads.get();
         var shown = shownLevel();
-        recovery.keep(refresh);
-        if (unansweredReads.get() != unanswered) {
-            recovery.request();
-        } else if (!isSameLevel(shown, shownLevel())) {
+        if (keepOrRecover(refresh) && !isSameLevel(shown, shownLevel())) {
             // The answer was for a level that is no longer the one shown, and was dropped.
             recovery.readAgain();
         }
+    }
+
+    /**
+     * Reads what the operator opens, and leaves it to the recovery where the runtime did not answer.
+     *
+     * @param reading the reading
+     * @return whether the runtime answered every read
+     */
+    private boolean keepOrRecover(Runnable reading) {
+        var unanswered = unansweredReads.get();
+        recovery.keep(reading);
+        if (unansweredReads.get() == unanswered) {
+            return true;
+        }
+        recovery.request();
+        return false;
     }
 
     private synchronized @Nullable TuiLevel shownLevel() {
@@ -2137,13 +2147,15 @@ public final class OverviewFullScreenApp {
     }
 
     private void refreshPlan(RuntimeClient runtime) {
-        var view = currentPlanView.get();
-        var level = stack.level();
-        if (view == null || level == null) {
-            return;
+        final PlanViewLevel view;
+        final String planId;
+        synchronized (this) {
+            // Taken together: a key between the two would have one plan's answer put into another's view.
+            view = currentPlanView.get();
+            var level = stack.level();
+            planId = level != null && level.kind() == TuiLevel.Kind.PLAN ? level.id() : null;
         }
-        var planId = level.id();
-        if (planId == null) {
+        if (view == null || planId == null) {
             return;
         }
         try {
@@ -2484,8 +2496,10 @@ public final class OverviewFullScreenApp {
      * The {@code R} key and the console's {@code reports}: reads the first page of unread reports
      * and opens the reports level above the current one
      * ({@code doc/design/terminal-client/24-reports.adoc#full-screen}).
+     * It holds the monitor like every opening: a redraw between the level and its rows would give the
+     * new level the rows of the one below.
      */
-    void openReports() {
+    synchronized void openReports() {
         if (viewColumns() < TuiLayout.needed(TuiLayout.View.REPORTS)) {
             statusMessage = TuiScreenDriver.unavailableLine(locale, TuiLayout.View.REPORTS,
                                 FullScreenAvailability.refused(FullScreenAvailability.Reason.TOO_NARROW),
@@ -2506,9 +2520,13 @@ public final class OverviewFullScreenApp {
         stack.push(TuiLevel.of(TuiLevel.Kind.REPORTS, "reports", level.breadcrumb(locale)), rows,
                             firstReportRowId(rows));
         if (page == null) {
-            statusMessage = MessageCatalogue.format(locale, "report.list.load_failed", Map.of());
+            statusMessage = reportsUnread();
         }
         skipReportHeadings(1);
+    }
+
+    private String reportsUnread() {
+        return MessageCatalogue.format(locale, "report.list.load_failed", Map.of());
     }
 
     /**
@@ -2518,7 +2536,7 @@ public final class OverviewFullScreenApp {
      * @param initialWindow the window the caller asked for, or {@code null} for the saved one
      * @param initialGroup  the grouping the caller asked for, or {@code null} for the saved one
      */
-    void openSystem(@Nullable String initialWindow, @Nullable String initialGroup,
+    synchronized void openSystem(@Nullable String initialWindow, @Nullable String initialGroup,
                         @Nullable String initialProject) {
         var saved = stateStore.read().orElse(OverviewSavedState.empty());
         var window = initialWindow != null ? SystemWindow.fromValue(initialWindow)
@@ -2582,6 +2600,9 @@ public final class OverviewFullScreenApp {
         var level = new ReportsLevel(page.items(), page.unreadCount());
         currentReports.set(level);
         synchronized (this) {
+            if (reportsUnread().equals(statusMessage)) {
+                statusMessage = null;
+            }
             var lvl = stack.level();
             if (lvl != null && lvl.kind() == TuiLevel.Kind.REPORTS) {
                 var selected = stack.selected();
@@ -3010,8 +3031,8 @@ public final class OverviewFullScreenApp {
                 case LEAVE -> {
                     return false;
                 }
-                case REPORTS -> openReports();
-                case SYSTEM -> openSystem(null, null, null);
+                case REPORTS -> keepOrRecover(OverviewFullScreenApp.this::openReports);
+                case SYSTEM -> keepOrRecover(() -> openSystem(null, null, null));
                 case MARK_READ -> recovery.keep(this::markSelectedReportRead);
                 case MARK_ALL_READ -> recovery.keep(this::markShownReportsRead);
                 case WINDOW -> refreshOrRecover(this::systemCycleWindow);

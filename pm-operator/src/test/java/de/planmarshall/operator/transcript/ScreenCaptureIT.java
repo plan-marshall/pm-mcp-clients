@@ -156,8 +156,9 @@ class ScreenCaptureIT {
                                     capture.name() + " did not settle within " + READY_TIMEOUT);
                 if (!capture.beforeBroadcast().isEmpty()) {
                     var drawn = session.rawOutput().length();
+                    var exits = session.screen().alternation().exits();
                     DialogueHarness.type(session, capture.beforeBroadcast());
-                    assertTrue(awaitRedraw(session, drawn, capture.beforeBroadcast()),
+                    assertTrue(awaitRedraw(session, drawn, exits, capture.beforeBroadcast()),
                                         capture.name() + " did not redraw after its pre-broadcast keys within "
                                                             + READY_TIMEOUT);
                 }
@@ -180,8 +181,9 @@ class ScreenCaptureIT {
                 }
                 if (!capture.afterBroadcast().isEmpty()) {
                     var drawn = session.rawOutput().length();
+                    var exits = session.screen().alternation().exits();
                     DialogueHarness.type(session, capture.afterBroadcast());
-                    assertTrue(awaitRedraw(session, drawn, capture.afterBroadcast()),
+                    assertTrue(awaitRedraw(session, drawn, exits, capture.afterBroadcast()),
                                         capture.name() + " did not redraw after its post-broadcast keys within "
                                                             + READY_TIMEOUT);
                 }
@@ -197,8 +199,9 @@ class ScreenCaptureIT {
                 if (!capture.beforeKeys().isEmpty()) {
                     writeScreen(session, output, capture.name() + BEFORE);
                     var drawn = session.rawOutput().length();
+                    var exits = session.screen().alternation().exits();
                     DialogueHarness.type(session, capture.beforeKeys());
-                    assertTrue(awaitRedraw(session, drawn, capture.beforeKeys()),
+                    assertTrue(awaitRedraw(session, drawn, exits, capture.beforeKeys()),
                                         capture.name() + " did not redraw after its keys within " + READY_TIMEOUT);
                     // The exit keys follow the capture: a short pause keeps a lone Esc in the keys
                     // that opened this state from being read together with the exit key.
@@ -388,11 +391,13 @@ class ScreenCaptureIT {
      *
      * @param session the running session
      * @param drawn   the output length before the keys were typed
+     * @param exits   how many views had been left before the keys were typed
      * @param typed   the keys that were typed, whose last line the console must have answered
      * @return {@code true} when the screen was redrawn and settled before the deadline
      * @throws InterruptedException if interrupted
      */
-    private static boolean awaitRedraw(PtySession session, int drawn, String typed) throws InterruptedException {
+    private static boolean awaitRedraw(PtySession session, int drawn, int exits, String typed)
+                        throws InterruptedException {
         var start = System.nanoTime();
         var deadline = start + READY_TIMEOUT.toNanos();
         var lastLength = drawn;
@@ -402,7 +407,7 @@ class ScreenCaptureIT {
             if (length > drawn && length == lastLength) {
                 if (quietSince == 0L) {
                     quietSince = System.nanoTime();
-                } else if (System.nanoTime() - quietSince >= SETTLE.toNanos() && answered(session, typed)) {
+                } else if (System.nanoTime() - quietSince >= SETTLE.toNanos() && answered(session, exits, typed)) {
                     return true;
                 }
             } else {
@@ -426,15 +431,19 @@ class ScreenCaptureIT {
      * answered by the dialogue's prompt, not by the first line above it.
      *
      * @param session the running session
+     * @param exits   how many views had been left before the keys were typed: a line typed in part after
+     *                an earlier one stands behind the prompt
      * @param typed   the keys that were typed
      * @return {@code false} while the last line of the screen is the echo of the last typed line, or while
      *         a view was left and no prompt stands at the end of the screen
      */
-    private static boolean answered(PtySession session, String typed) {
+    private static boolean answered(PtySession session, int exits, String typed) {
         var screen = session.screen();
         var bottom = screen.lines().stream().map(String::stripTrailing)
                             .filter(line -> !line.isEmpty()).reduce((_, line) -> line).orElse("");
-        if (session.exitCode() == null && screen.alternation().exits() > 0 && !screen.alternateScreenActive()) {
+        var left = screen.alternation().exits();
+        if (session.exitCode() == null && left > 0 && !screen.alternateScreenActive()
+                            && (left > exits || typed.endsWith("\n"))) {
             return bottom.endsWith("\u203a") || bottom.endsWith(">");
         }
         if (!typed.endsWith("\n")) {

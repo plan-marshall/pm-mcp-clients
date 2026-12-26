@@ -24,13 +24,14 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.onboarding.DocumentsMode;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Every key of the terminal's own families of texts is used by production code: a text nothing shows
@@ -49,7 +50,7 @@ class CatalogueReferenceTest {
     private static final Path STATES = Path.of("../pm-mock-runtime/src/main/resources/scenarios/onboarding.json");
 
     @ParameterizedTest
-    @ValueSource(strings = {"en", "de"})
+    @MethodSource("locales")
     @DisplayName("each key is named by production code or composed by it")
     void everyKeyIsUsed(String locale) throws Exception {
         var used = composedKeys();
@@ -62,7 +63,7 @@ class CatalogueReferenceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"en", "de"})
+    @MethodSource("locales")
     @DisplayName("each key production code names or composes has its text")
     void everyUsedKeyHasItsText(String locale) throws Exception {
         var missing = composedKeys();
@@ -77,9 +78,15 @@ class CatalogueReferenceTest {
     @DisplayName("the test reads the packs and the sources it is about")
     void readsPacksAndSources() throws Exception {
         assertFalse(keys("en").isEmpty());
-        assertEquals(keys("en"), keys("de"));
+        for (var locale : locales()) {
+            assertEquals(keys("en"), keys(locale), locale);
+        }
         assertFalse(literals().isEmpty());
         assertFalse(settingsStates().isEmpty());
+    }
+
+    private static Set<String> locales() {
+        return MessageCatalogue.SUPPORTED_LOCALES;
     }
 
     private static Set<String> composedKeys() throws IOException {
