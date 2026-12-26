@@ -48,13 +48,15 @@ The reviews looked at screens only. The code audit of the old `ui-audit` (three 
 ## Queue annotations
 
 - PLAN-44 (staged 2026-12-26 on the operator's word) — WS-01, ports 20440/20441, five deliverables, about 40 files: `ui-audit` reworked (web or cli, visual or code, normal or full) and the new `ui-design` (optimize, add, rethink), both made with `skill-creator`. It reads the scripts and boards of PLAN-41, PLAN-42 and PLAN-43 and shares `ScreenCaptureIT.java` and `27-tui-testing.adoc` with the running PLAN-27, so the emit is held until these four have landed, unless the operator says otherwise. Plan numbers go on from `ui-improvements-2`, so that ports, branches and temporary folders stay unique.
+- PLAN-45 (staged 2026-12-26 on the operator's word) — WS-02, ports 20450/20451, six deliverables, about 65 files, most of them pictures: the marshal bear as a model built by scripts in Blender and drawn as a cartoon, the eight poses, their files, a trial of a movement. It stops twice for the operator. It shares one document with the running PLAN-43 and no code with any plan, so it may start at once. The proposed plan B of PLAN-43 follows it.
 
 ## Decisions
 
 - 2026-12-26 — The operator: the three results are read together and get an epic of their own; five to ten plans for each client; the only limit is 90 files in a pull request.
 - 2026-12-26 — The operator: the reviews become one skill, `ui-audit`, with web, cli, normal and full, and an explicit choice between visual and code, never both in one run (code: Svelte for the web, picocli for the terminal); the design work becomes a skill with the ways optimize, add and rethink; installed skills are used and not copied; "yes, use skill-creator". `/skill-doctor` reports use and context cost only (tried on 2026-12-26), so it measures and does not make or check a skill.
 - 2026-12-26 — Taken over from `ui-improvements-2`: four plans at a time, profile `default` (`consolidating` would leave every minor finding unplanned), `/land-spec` without an effort argument, zero open Sonar findings at landing.
-- 2026-12-26 — The operator agreed to all proposals of PLAN-43: "I like it, agreed to all proposals / teh updated design". Its plans A to G are agreed in content; `decompose` may join them with the findings of PLAN-41 and PLAN-42 by files changed. B waits for the operator's pictures, E for the engine, F and G for the form of the time on the wire (T-1).
+- 2026-12-26 — The operator agreed to all proposals of PLAN-43: "I like it, agreed to all proposals / teh updated design". Its plans A to G are agreed in content; `decompose` may join them with the findings of PLAN-41 and PLAN-42 by files changed. B waits for PLAN-45, which makes the pictures, E for the engine, F and G for the form of the time on the wire (T-1).
+- 2026-12-26 — The operator asked for the bear as a Blender model that can be posed and later moved, "I explicitly do not want a 3d look", or another app if better. Analysed and agreed: Blender 5.3.1 is installed, and a trial of the head, built by a script, looks drawn from the front, turned and tilted (`.plan/temp/04_bear_prototype/sheet.png`). No other app: puppets of flat parts need a new drawing for every angle. PLAN-45.
 
 ## Open Defects
 
