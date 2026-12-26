@@ -1022,7 +1022,8 @@
     }
     const work = committedWork(result);
     if (work === null) {
-      noteEpicMark(pressedOn, null);
+      // The epic may exist here too: the mark is offered once the entry reads as started.
+      if (mark) noteEpicMark(pressedOn, { mark, refusal: null, progress: 'owed' });
       createUnknown = true;
       return;
     }
@@ -1040,11 +1041,12 @@
     epicMarks = mark ? { ...others, [id]: mark } : others;
   }
 
-  /** @param mark the mark the runtime keeps after the started step's retry */
-  function epicMarkSaved(mark: IdentityMarkRecord): void {
-    if (entry?.entry_id) {
-      noteEpicMark(entry.entry_id, { mark, refusal: null, progress: 'saved' });
-    }
+  /**
+   * @param id the entry the started step stands on
+   * @returns takes the mark the runtime keeps after that step's retry, whichever entry is open then
+   */
+  function epicMarkSavedOn(id: string): (mark: IdentityMarkRecord) => void {
+    return (mark) => noteEpicMark(id, { mark, refusal: null, progress: 'saved' });
   }
 
   /**
@@ -1439,17 +1441,19 @@
         {#if epic && epicMark && epicMark.progress !== 'sending'}
           <section class="start-view__identity" data-testid="started-mark">
             <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
-            <IdentityMarkEditor
-              subject="epic"
-              projectId={currentProject}
-              epicId={createdId}
-              title={createdTitle}
-              current={epicMark.mark}
-              refused={epicMark.refusal}
-              failed={!epicMark.refusal}
-              onsaved={epicMarkSaved}
-              testid="started-mark-editor"
-            />
+            {#key entry?.entry_id}
+              <IdentityMarkEditor
+                subject="epic"
+                projectId={currentProject}
+                epicId={createdId}
+                title={createdTitle}
+                current={epicMark.mark}
+                refused={epicMark.refusal}
+                failed={!epicMark.refusal}
+                onsaved={epicMarkSavedOn(entry?.entry_id ?? '')}
+                testid="started-mark-editor"
+              />
+            {/key}
           </section>
         {/if}
         <div class="start-view__actions">

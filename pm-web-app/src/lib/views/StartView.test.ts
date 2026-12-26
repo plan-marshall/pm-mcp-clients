@@ -2010,6 +2010,66 @@ describe('the identity mark of an epic’s start', () => {
     expect(setMark).not.toHaveBeenCalled();
   });
 
+  it('notes a mark saved late for the entry it was saved on, never for the one opened meanwhile', async () => {
+    const { setMark } = arrangeReady();
+    let written: (answer: { mark: { letters: string; colour: string } }) => void = () => {};
+    setMark
+      .mockReset()
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          written = resolve;
+        }),
+      );
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await fireEvent.click(await screen.findByTestId('started-mark-editor-save'));
+    arrangeStarted();
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+    );
+
+    written({ mark: { letters: 'RH', colour: 'tone:1' } });
+    await tick();
+    await tick();
+
+    expect(screen.queryByTestId('started-mark')).toBeNull();
+    await rendered.rerender({ entryId: 'ent-3f9a2c41', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Relay Hardening'),
+    );
+    expect(screen.queryByTestId('started-mark')).toBeNull();
+  });
+
+  it('offers the mark of a start whose answer was not understood, once the entry reads as started', async () => {
+    const { act, setMark } = arrangeReady();
+    act
+      .mockReset()
+      .mockResolvedValue(
+        representation({ entry: entry({ kind: 'epic', state: 'start.committed' }), ready: READY }),
+      );
+    const rendered = render(StartView, { projectId: PROJECT, kind: 'epic' });
+    await vi.waitFor(() => expect(lettersField('ready-mark-field')).toHaveValue('RH'));
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-unknown');
+    arrangeStarted();
+
+    await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Web Pairing'),
+    );
+    await rendered.rerender({ entryId: 'ent-3f9a2c41', projectId: null, kind: 'epic' });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('started-title')).toHaveTextContent('Relay Hardening'),
+    );
+
+    expect(await screen.findByTestId('started-mark')).toBeInTheDocument();
+    expect(lettersField('started-mark-editor-field')).toHaveValue('RH');
+    expect(setMark).not.toHaveBeenCalled();
+  });
+
   it('keeps the acts of the started step disabled while the mark is written', async () => {
     const { setMark } = arrangeReady();
     let written: (answer: { mark: { letters: string; colour: string } }) => void = () => {};

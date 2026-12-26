@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -108,7 +109,8 @@ class SpeechRoleWalkTest {
                                                 "Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?  › b"),
                             () -> assertTrue(lines(outcome.rendered()).stream().anyMatch(line -> line.startsWith(
                                                                     "Allow methods for dictation:  1) [ ] The browser's recognition  2) [ ] A local")),
-                                                outcome.rendered()));
+                                                outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains("Revision"), outcome.rendered()));
     }
 
     @Test

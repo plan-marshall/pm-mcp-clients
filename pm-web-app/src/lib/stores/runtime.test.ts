@@ -1578,6 +1578,32 @@ describe('the onboarding step of a state', () => {
     expect(get(runtimeStore).onboarding?.state).toBe('harness.choose');
   });
 
+  it('reads the state again when a step was made against an older revision, and keeps the refusal beside it', async () => {
+    runtimeStore.set(makeRuntimeState());
+    vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('conflict'));
+    const read = vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue({
+      state: 'roles.speech-consent',
+      kind: 'transcribe_provider',
+      revision: 5,
+    } as never);
+
+    await stepOnboarding('yes_remember', { kind: 'transcribe_provider', revision: 4 });
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(get(runtimeStore).onboarding?.revision).toBe(5);
+    expect(get(runtimeStore).onboardingRefusal).toBeTruthy();
+  });
+
+  it('says the refusal of an older revision also where the state cannot be read again', async () => {
+    runtimeStore.set(makeRuntimeState());
+    vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('conflict'));
+    vi.spyOn(apiClient, 'getOnboardingState').mockRejectedValue(new Error('timeout'));
+
+    await stepOnboarding('yes_remember', { kind: 'transcribe_provider', revision: 4 });
+
+    expect(get(runtimeStore).onboardingRefusal).toBeTruthy();
+  });
+
   it('applies a load asked after a step even when it answers last', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'secret123');
