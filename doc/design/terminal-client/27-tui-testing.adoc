@@ -219,8 +219,8 @@ The fifth field's keys are then typed after the capture, and they end the proces
 so that the capture shows what the pushed event drew — a notice the console prints above the
 prompt, a count that changed. An entry that starts with `/mock/` is sent as a `POST` to that control
 route of the mock instead: `/mock/stream/drop` loses the connection, `/mock/goto/{state}` changes what
-the runtime serves while the client is open. An event for the console is sent once the console has asked
-for its event stream, and a capture whose event draws nothing fails, unless the keys before the
+the runtime serves while the client is open. An event for the console is sent once the mock counts the
+console's event stream, and a capture whose event draws no new line fails, unless the keys before the
 broadcast opened a dialogue that holds it back. The keys before the capture are typed after it (`-` for none).
 
 |expected exit code (optional)

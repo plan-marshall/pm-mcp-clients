@@ -18,6 +18,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 
 import org.junit.jupiter.api.DisplayName;
@@ -70,17 +71,18 @@ class SnapshotRecoveryTest {
     @DisplayName("a reading that waits for its next try is made at once when it is woken")
     void wakeEndsTheWait() throws InterruptedException {
         var reads = new Semaphore(0);
+        var reader = new AtomicReference<Thread>();
         try (var recovery = new SnapshotRecovery(() -> {
+            reader.set(Thread.currentThread());
             reads.release();
             return false;
         })) {
             recovery.start();
             recovery.request();
-            assertTrue(reads.tryAcquire(5, TimeUnit.SECONDS));
-            // The request may have woken the first wait already: no read for a while means that it waits.
-            while (reads.tryAcquire(300, TimeUnit.MILLISECONDS)) {
-                assertTrue(recovery.pending());
-            }
+            // The wait before the second read has used up what the request left to wake it with, so the
+            // reader that waits after it is woken by nothing but its time or the call below.
+            assertTrue(reads.tryAcquire(2, 5, TimeUnit.SECONDS));
+            awaitWaiting(reader.get());
 
             recovery.wake();
 
@@ -140,6 +142,14 @@ class SnapshotRecoveryTest {
             awaitDone(recovery);
             assertEquals(2, reads.get());
         }
+    }
+
+    private static void awaitWaiting(Thread thread) {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (thread.getState() != Thread.State.TIMED_WAITING && System.nanoTime() < deadline) {
+            Thread.onSpinWait();
+        }
+        assertEquals(Thread.State.TIMED_WAITING, thread.getState(), "the reader waits for its next try");
     }
 
     private static void awaitDone(SnapshotRecovery recovery) {

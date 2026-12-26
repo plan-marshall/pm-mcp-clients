@@ -78,7 +78,7 @@ class ScreenCaptureKeysIT {
 
     @Test
     @DisplayName("a console capture whose event draws nothing fails instead of writing the old screen")
-    void eventThatDrawsNothingFailsTheCapture(@TempDir Path output) throws Exception {
+    void eventThatDrawsNothingFailsTheCapture(@TempDir Path output) {
         var name = Generators.letterStrings(4, 12).next();
         var capture = ScreenCaptureIT.parse(name
                             + " | fully-onboarded | - |  | exit\\n | 80x24 | en_US.UTF-8 | - | - | {\"event\":\"system.metrics\",\"data\":{}}");

@@ -24,12 +24,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
 
 import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.BinaryUnderTest;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
@@ -74,7 +78,6 @@ class ScreenCaptureIT {
     private static final String BEFORE = ".before";
     /** What an entry of the broadcast field starts with when it names a control route, not a body. */
     private static final String CONTROL_ROUTE = "/mock/";
-    private static final String EVENTS_ROUTE = "/api/v1/events";
     private static final Duration SETTLE = Duration.ofMillis(600);
     private static final Duration EXIT_PAUSE = Duration.ofMillis(500);
     private static final Duration MIN_WAIT = Duration.ofSeconds(2);
@@ -166,10 +169,13 @@ class ScreenCaptureIT {
                         assertTrue(awaitEventStream(runtime), capture.name() + " opened no event stream");
                     }
                     var drawn = session.rawOutput().length();
+                    var before = Set.copyOf(session.screen().lines());
+                    BooleanSupplier answered = printed ? () -> drewALine(session, before)
+                                        : () -> session.rawOutput().length() > drawn;
                     broadcast(runtime, capture.broadcast());
-                    assertTrue(awaitBroadcast(session, drawn, consoleCapture, capture.expectedExit()),
+                    assertTrue(awaitBroadcast(session, answered, consoleCapture, capture.expectedExit()),
                                         capture.name() + " did not settle after the broadcast within " + READY_TIMEOUT);
-                    assertTrue(!printed || session.rawOutput().length() > drawn,
+                    assertTrue(!printed || drewALine(session, before),
                                         capture.name() + " drew nothing for its broadcast");
                 }
                 if (!capture.afterBroadcast().isEmpty()) {
@@ -236,15 +242,16 @@ class ScreenCaptureIT {
      * Waits out the broadcast: until it drew something and the screen settled, or until the grace
      * window passed with nothing drawn (a before-capture of a tree that does not render the event).
      *
-     * @param session the running session
-     * @param drawn   the output length before the broadcast was sent
+     * @param session  the running session
+     * @param answered whether the client drew what the broadcast brings
      * @return {@code true} when the screen settled
      * @throws InterruptedException if interrupted
      */
-    private static boolean awaitBroadcast(PtySession session, int drawn, boolean consoleCapture, int expectedExit)
+    private static boolean awaitBroadcast(PtySession session, BooleanSupplier answered, boolean consoleCapture,
+                        int expectedExit)
                         throws InterruptedException {
         var graceEnd = System.nanoTime() + BROADCAST_GRACE.toNanos();
-        while (session.rawOutput().length() == drawn && System.nanoTime() < graceEnd) {
+        while (!answered.getAsBoolean() && System.nanoTime() < graceEnd) {
             LockSupport.parkNanos(POLL.toNanos());
             if (Thread.interrupted()) {
                 throw new InterruptedException();
@@ -253,10 +260,16 @@ class ScreenCaptureIT {
         return awaitQuiet(session, false, consoleCapture, expectedExit);
     }
 
-    /** Waits until the client asked for the event stream: an event sent before reaches nobody. */
-    private static boolean awaitEventStream(MockRuntime runtime) throws InterruptedException {
+    /** A new line that is no prompt: a title of the window or a prompt drawn again is no notice. */
+    private static boolean drewALine(PtySession session, Set<String> before) {
+        return session.screen().lines().stream()
+                            .anyMatch(line -> !line.isBlank() && !line.startsWith("pm ") && !before.contains(line));
+    }
+
+    /** Waits until the mock counts the client's event stream: an event sent before reaches nobody. */
+    private static boolean awaitEventStream(MockRuntime runtime) throws IOException, InterruptedException {
         var deadline = System.nanoTime() + READY_TIMEOUT.toNanos();
-        while (runtime.requests().stream().noneMatch(request -> EVENTS_ROUTE.equals(request.path()))) {
+        while (openStreams(runtime) == 0) {
             if (System.nanoTime() > deadline) {
                 return false;
             }
@@ -266,6 +279,11 @@ class ScreenCaptureIT {
             }
         }
         return true;
+    }
+
+    private static long openStreams(MockRuntime runtime) throws IOException {
+        var state = JsonTree.asObject(JsonTree.parse(runtime.client().send(HttpRequest.get("/mock/state")).body()));
+        return Objects.requireNonNull(JsonTree.number(state, "streams"), "streams").longValue();
     }
 
     private static void broadcast(MockRuntime runtime, String body) throws IOException {
