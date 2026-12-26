@@ -3,7 +3,7 @@
  * it (work-actions.adoc § #review).
  */
 
-import type { ReviewItem } from '../api/client';
+import type { ReviewItem, ReviewItemAction, ReviewResource, SeenProposal } from '../api/client';
 
 /** The closed set of the kinds; one of another name counts as no proposal. */
 const KINDS = ['keep', 'drop', 'promote', 'move_to_watches'];
@@ -14,39 +14,46 @@ function knownProposal(item: ReviewItem): ReviewItem['proposal'] {
   return proposal && KINDS.includes(proposal.kind) && proposal.rationale?.trim() ? proposal : null;
 }
 
-/** An act that decides an item: kept in or moved to a register, or dropped with a reason. */
-export type AcceptedAct =
-  { act: 'keep'; as: 'finding' | 'watch' } | { act: 'drop'; reason: string };
-
 /** @param item an item @returns whether it has a proposal this app knows */
 export function hasKnownProposal(item: ReviewItem): boolean {
   return knownProposal(item) !== null;
 }
 
-/** @param item an item @returns whether a plan is proposed for it, whose draft is read first */
-export function isProposedForAPlan(item: ReviewItem): boolean {
-  return knownProposal(item)?.kind === 'promote';
+/**
+ * @param item an item
+ * @returns whether _Accept the remaining_ answers its proposal: this app knows it, and the item names
+ *     the version it was seen at
+ */
+export function hasProposalToAnswer(item: ReviewItem): boolean {
+  return hasKnownProposal(item) && Boolean(item.version);
 }
 
 /**
- * @param item an item not decided yet
- * @param register the register under review
- * @returns the act its proposal stands for, or `null` where the item stays open: a plan is proposed
- *     for it, it has no proposal this app knows, or it is a watch proposed for the watches
+ * @param item an item
+ * @returns whether accepting its proposal decides it. One proposed for a plan or for the watches
+ *     stays open, since it needs a drafted plan or a trigger first.
  */
-export function acceptedAct(
-  item: ReviewItem,
-  register: 'findings' | 'watches',
-): AcceptedAct | null {
-  const proposal = knownProposal(item);
-  switch (proposal?.kind) {
-    case 'keep':
-      return { act: 'keep', as: register === 'findings' ? 'finding' : 'watch' };
-    case 'move_to_watches':
-      return register === 'findings' ? { act: 'keep', as: 'watch' } : null;
-    case 'drop':
-      return { act: 'drop', reason: proposal.rationale };
-    default:
-      return null;
-  }
+export function isDecidedByItsProposal(item: ReviewItem): boolean {
+  return hasProposalToAnswer(item) && ['keep', 'drop'].includes(item.proposal?.kind ?? '');
+}
+
+/** @param review a review @returns every undecided item with a proposal, as the operator sees it */
+export function proposalsAsSeen(review: ReviewResource): SeenProposal[] {
+  return review.items.flatMap((item) =>
+    item.state === 'open' && hasProposalToAnswer(item) && item.proposal && item.version
+      ? [{ item_id: item.item_id, proposal: item.proposal, version: item.version }]
+      : [],
+  );
+}
+
+/**
+ * The act that opens an instruction in the state the review stands in: what a read-back proposed is
+ * instructed again, anything else is edited, and an instruction already open needs none.
+ *
+ * @param review the review
+ * @returns the act to send before `instruct`, or `null` for none
+ */
+export function instructionOpener(review: ReviewResource): ReviewItemAction | null {
+  if (review.state === 'instruct' || review.state === 'instruct-plan') return null;
+  return review.read_back ? 'instruct_again' : 'edit';
 }

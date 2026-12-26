@@ -888,7 +888,7 @@ class ControlScenarioTest {
         void dispositions() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.review")) {
                 var review = ReviewResource.fromJson(get(runtime,
-                        "/api/v1/epics/relay-hardening/review?register=findings").bodyText());
+                        "/api/v1/epics/relay-hardening/registers/findings").bodyText());
                 assertEquals("findings", review.register());
                 assertEquals(2, review.decided());
                 assertEquals(3, review.total());
@@ -898,21 +898,23 @@ class ControlScenarioTest {
                 assertEquals(ReviewDisposition.DROPPED, review.item("F-0006").disposition());
 
                 var watches = ReviewResource.fromJson(get(runtime,
-                        "/api/v1/epics/relay-hardening/review?register=watches").bodyText());
+                        "/api/v1/epics/relay-hardening/registers/watches").bodyText());
                 assertEquals("watches", watches.register());
                 assertEquals(2, watches.items().size());
             }
         }
 
         @Test
-        @DisplayName("defaults to the findings register and honours a later query parameter")
-        void defaults() throws Exception {
+        @DisplayName("names the version of each item's record, and leaves the route of before")
+        void versions() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.review")) {
-                assertEquals("findings", ReviewResource.fromJson(
-                        get(runtime, "/api/v1/epics/relay-hardening/review").bodyText()).register());
-                assertEquals("watches", ReviewResource.fromJson(get(runtime,
-                        "/api/v1/epics/relay-hardening/review?limit=1&register=watches").bodyText())
-                        .register());
+                var items = JsonTree.asObject(JsonTree.parse(
+                        get(runtime, "/api/v1/epics/relay-hardening/registers/findings").body())).get("items");
+                for (var item : JsonTree.asArray(items)) {
+                    var version = JsonTree.string(JsonTree.asObject(item), "version");
+                    assertTrue(version != null && version.matches("sha256:[0-9a-f]{64}"), String.valueOf(item));
+                }
+                assertEquals(404, get(runtime, "/api/v1/epics/relay-hardening/review").status());
             }
         }
     }
@@ -994,7 +996,7 @@ class ControlScenarioTest {
                     "/api/v1/epics/" + unknownEpic + "/tokens", "scope_not_found",
                     "/api/v1/epics/" + unknownEpic + "/archive-check", "scope_not_found",
                     "/api/v1/epics/" + unknownEpic + "/decomposition", "scope_not_found",
-                    "/api/v1/epics/" + unknownEpic + "/review", "scope_not_found",
+                    "/api/v1/epics/" + unknownEpic + "/registers/findings", "scope_not_found",
                     "/api/v1/plans/" + unknownPlan + "/tokens", "scope_not_found",
                     "/api/v1/plans/" + unknownPlan + "/chat", "target_not_found");
             for (var entry : codes.entrySet()) {
@@ -1029,7 +1031,7 @@ class ControlScenarioTest {
     @DisplayName("answers target_not_found for a sub-resource a known epic does not carry")
     void knownEpicWithoutSubResource() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
-            var review = get(runtime, "/api/v1/epics/relay-hardening/review?register=nothing-of-that-kind");
+            var review = get(runtime, "/api/v1/epics/relay-hardening/registers/nothing-of-that-kind");
             assertEquals(404, review.status());
             assertEquals("target_not_found",
                     JsonTree.string(JsonTree.asObject(JsonTree.parse(review.body())), "error"));

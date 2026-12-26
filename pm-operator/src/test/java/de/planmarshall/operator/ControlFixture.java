@@ -242,8 +242,7 @@ final class ControlFixture implements AutoCloseable {
                                     "text":"The cursor is written late.","steps":[],"refs":[],
                                     "at":"2026-10-16T10:01:00Z"}]}
                                 """);
-        } else if ("/api/v1/epics/relay-hardening/review".equals(path)
-                            || path.startsWith("/api/v1/epics/relay-hardening/review?")) {
+        } else if ("/api/v1/epics/relay-hardening/registers/findings".equals(path)) {
             response.json(200, """
                                 {"review_id":"R-1","epic_id":"relay-hardening","register":"findings",
                                  "state":"open","decided":0,"total":1,"items":[
