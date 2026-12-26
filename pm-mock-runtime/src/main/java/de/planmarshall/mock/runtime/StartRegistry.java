@@ -1194,7 +1194,7 @@ final class StartRegistry {
     private static void refuseCreation(StartEntry entry, CommitRefusalReason reason) {
         entry.createRefusal = null;
         if (reason == CommitRefusalReason.PLAN_ID_TAKEN) {
-            var taken = Objects.requireNonNullElse(entry.planId, DEFAULT_WORK);
+            var taken = entry.planId != null ? entry.planId : DEFAULT_WORK;
             var free = taken + "-2";
             entry.planId = free;
             entry.commitRefused = CommitRefusal.idTaken(taken, free);
