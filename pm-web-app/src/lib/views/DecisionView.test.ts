@@ -1710,6 +1710,40 @@ describe('DecisionView component', () => {
         );
       });
 
+      it('follows the plan when the column in place moves to another one', async () => {
+        const { rerender } = render(DecisionView, {
+          inPlace: { id: 'dec-101', planId: 'fix-relay', onClose: vi.fn() },
+        });
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
+        );
+
+        await rerender({ inPlace: { id: 'dec-101', planId: 'storage-v2', onClose: vi.fn() } });
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
+        );
+      });
+
+      it('reads the list again for an event that can mean another decision than the listed one', async () => {
+        const emit = captureEvents();
+        const unnamed = { ...here, scope: 'epic', plan: undefined, address: undefined } as DecisionEnvelope;
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([unnamed]);
+        render(DecisionView);
+        await openTitled('Select merge strategy');
+        vi.mocked(apiClient.getDecisions).mockClear();
+
+        await emit('decision.closed', {
+          id: 'dec-101',
+          address: 'storage-v2/dec-101',
+          scope: { kind: 'plan', id: 'storage-v2' },
+          outcome: 'answered',
+        });
+
+        await waitFor(() => expect(apiClient.getDecisions).toHaveBeenCalled());
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+      });
+
       it('shows in place the one of the plan', async () => {
         render(DecisionView, {
           inPlace: { id: 'dec-101', planId: 'storage-v2', onClose: vi.fn() },

@@ -42,6 +42,7 @@ import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.operator.DecisionAddress;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
@@ -419,6 +420,18 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
+     * Reads the chat for a client that only watches it: a runtime that was stopped is not started for that.
+     *
+     * @param kind the subject kind
+     * @param id   the subject id
+     * @return the chat, as {@link #chat(String, String)} serves it
+     * @throws IOException when the runtime refuses, does not run, or cannot be reached
+     */
+    public ChatResource watchedChat(String kind, String id) throws IOException {
+        return readChat(context.runtime(false), chatRoutes(kind, id), kind + CHAT);
+    }
+
+    /**
      * Reads the chat after a turn or stream ended, falling back to {@code fallback} when a read
      * fails after the turn was already recorded.
      *
@@ -653,7 +666,11 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException when the runtime refuses or cannot be reached
      */
     private ChatResource readChat(ChatRoutes routes, String action) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(routes.chat()));
+        return readChat(context.runtime(true), routes, action);
+    }
+
+    private static ChatResource readChat(RuntimeClient runtime, ChatRoutes routes, String action) throws IOException {
+        var response = runtime.send(HttpRequest.get(routes.chat()));
         if (response.status() != 200) {
             throw new OperatorRefusedException(action, response);
         }

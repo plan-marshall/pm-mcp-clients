@@ -98,9 +98,9 @@
   let activeId = $state<string | null>(null);
   /**
    * The decision that id was resolved to. The id alone can name another one once this one has left, and
-   * the next key would answer that one unseen, so an id is resolved once.
+   * the next key would answer that one unseen, so an id is resolved once, in place once for each plan.
    */
-  let resolved = $state.raw<{ id: string; key: string } | null>(null);
+  let resolved = $state.raw<{ id: string; planId?: string; key: string } | null>(null);
   /** The route value the view last synced, so it follows the address and does not fight it. */
   let syncedRouteDecision: string | null | undefined;
   /** The decisions read that owns the list; a superseded answer never writes it. */
@@ -250,14 +250,15 @@
   const activeDecision = $derived.by(() => {
     if (activeId === null) return null;
     const known = resolved;
-    return known?.id === activeId
+    return known?.id === activeId && known.planId === inPlace?.planId
       ? (decisions.find((dec) => decisionKeyOf(dec) === known.key) ?? null)
       : namedDecision(decisions, activeId);
   });
 
   $effect(() => {
-    if (activeId === null || activeDecision === null || resolved?.id === activeId) return;
-    resolved = { id: activeId, key: decisionKeyOf(activeDecision) };
+    if (activeId === null || activeDecision === null) return;
+    if (resolved?.id === activeId && resolved.planId === inPlace?.planId) return;
+    resolved = { id: activeId, planId: inPlace?.planId, key: decisionKeyOf(activeDecision) };
   });
 
   // The trail names the open decision by its title.
@@ -716,8 +717,8 @@
   // that never resolves (`plan-view-interaction.adoc#changes`'s rule, applied to this address). A
   // failed read is not a missing decision: it keeps the column open and shows the error.
   $effect(() => {
-    if (!inPlace || isLoading || loadError !== null) return;
-    if (namedDecision(decisions, inPlace.id) !== null) return;
+    if (!inPlace || activeId === null || isLoading || loadError !== null) return;
+    if (activeDecision !== null) return;
     inPlace.onClose();
   });
 
@@ -960,8 +961,9 @@
   function keyOfEvent(event: AddressedDecision, requestId?: string): string | null {
     const { id } = event;
     const path = decisionPathOf(event);
-    // A decision whose scope this version does not know is kept under its id.
-    if (path !== null) return !everNamed.has(path) && everNamed.has(id) ? id : path;
+    // A decision whose scope this version does not know is kept under its id: the event can mean that one
+    // or one the list never served.
+    if (path !== null) return !everNamed.has(path) && everNamed.has(id) ? null : path;
     for (const [key, own] of ownRequests) {
       if (requestId && own === requestId && isKeyOfDecision(key, id)) return key;
     }

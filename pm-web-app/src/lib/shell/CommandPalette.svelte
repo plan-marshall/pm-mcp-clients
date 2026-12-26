@@ -10,6 +10,7 @@
     shortcutsStore,
     singleKeyShortcutsEnabled,
   } from '../components/shortcuts';
+  import { MACHINE_ID } from '../api/decisionAddress';
   import { openShortcutHelp } from '../components/ShortcutHelp.svelte';
   import {
     closeCommandPalette,
@@ -95,11 +96,12 @@
 
   /**
    * @param match a decision
-   * @returns its address across scopes: another scope can ask a question of the same id
+   * @returns its address across scopes: another scope can ask a question of the same id. A decision that
+   *   belongs to no project is the machine's
    */
   function decisionIdOf(match: FindMatch): string {
-    const scope = match.plan?.id ?? match.epic?.id ?? match.project?.id;
-    return scope && !match.id.includes('/') ? `${scope}/${match.id}` : match.id;
+    const scope = match.plan?.id ?? match.epic?.id ?? match.project?.id ?? MACHINE_ID;
+    return match.id.includes('/') ? match.id : `${scope}/${match.id}`;
   }
 
   /** @param match a match @returns the stable key the selection is anchored to */

@@ -220,7 +220,7 @@ describe('the command palette listbox', () => {
   it.each([
     ['an epic', { epic: { id: 'relay-hardening', title: 'Relay' } }, 'relay-hardening%2FQ-001'],
     ['a setup', { project: { id: 'pm-mcp-clients', title: null } }, 'pm-mcp-clients%2FQ-001'],
-    ['the machine', {}, 'Q-001'],
+    ['the machine', {}, 'machine%2FQ-001'],
   ])('opens a decision of %s by the scope its match names', async (_name, scope, address) => {
     const decision = { ...PLAN_MATCH, kind: 'decision' as const, id: 'Q-001' };
     openPalette({

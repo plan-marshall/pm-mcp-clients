@@ -93,6 +93,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private static final String KEY_CHAT_WAIT = "operator.decision.chat_wait";
     private static final String CHAT_OPTION_KEY = "operator.decision.prompt.chat";
     private static final String CHAT_KEY_KEY = "operator.actions.key.chat";
+    private static final String REASON_REPLY = "reply";
     private static final String REASON_PROPOSAL = "proposal";
     private static final int SERVER_ERROR = 500;
     private static final String CLOSED_MEANWHILE_KEY = "operator.decision.closed_meanwhile";
@@ -1185,8 +1186,19 @@ public final class AnswerCommand implements Callable<Integer> {
             if (printedRefusal(session, refused)) {
                 return OptionalInt.of(1);
             }
-            return refused.code() == ApiErrorCode.CONFLICT ? showAsItStands(session, waiver) : OptionalInt.empty();
+            if (refused.code() == ApiErrorCode.CONFLICT) {
+                return showAsItStands(session, waiver);
+            }
+            // The refused answer is not sent again by what was typed before the refusal stood there.
+            discardTyped(session);
+            return OptionalInt.empty();
         }
+    }
+
+    /** Shows what was printed and drops what was typed before it stood there. */
+    private static void discardTyped(DialogueSession session) {
+        session.out().flush();
+        TypedAhead.discard(session.reader().getTerminal());
     }
 
     /**
@@ -1202,9 +1214,8 @@ public final class AnswerCommand implements Callable<Integer> {
             }
             waiver.envelope = current;
             showWaiver(session, current);
-            session.out().flush();
             // What was typed for the request as it was is no act on the one that is shown now.
-            TypedAhead.discard(session.reader().getTerminal());
+            discardTyped(session);
             return OptionalInt.empty();
         } catch (IOException _) {
             // The runtime said that the request shown is outdated: it is not asked again.
@@ -1321,8 +1332,7 @@ public final class AnswerCommand implements Callable<Integer> {
             session.out().println();
             if (shownBefore) {
                 // What was typed while the decision was read again answered nothing that is shown.
-                session.out().flush();
-                TypedAhead.discard(session.reader().getTerminal());
+                discardTyped(session);
             }
             shownBefore = true;
             var showing = askAndConfirm(session, envelope, walk);
@@ -1424,8 +1434,7 @@ public final class AnswerCommand implements Callable<Integer> {
                 // from the first: without this the loop re-sends the same answers and never asks.
                 walk.restart();
                 // What was typed meanwhile was meant for no part that is asked again.
-                session.out().flush();
-                TypedAhead.discard(session.reader().getTerminal());
+                discardTyped(session);
             }
         }
     }
@@ -1660,7 +1669,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private @Nullable PartOutcome askPartOnce(DialogueSession session, DecisionEnvelope envelope,
                         PartContext context, @Nullable DecisionChatTarget target) throws IOException {
         if (chatHold != null) {
-            chatHold = target == null ? null : heldChatReason(target);
+            chatHold = target == null ? null : heldChatReason(target, chatHold);
             if (chatHold != null) {
                 return askHeld(session, envelope, context, target, chatHold);
             }
@@ -1718,7 +1727,7 @@ public final class AnswerCommand implements Callable<Integer> {
                             + getMessage(locale, "operator.decision.prompt.help") + "   " + Glyphs.CHEVRON + " ";
         var line = readHeld(session, target, reason, prompt);
         if (line == null) {
-            chatHold = heldChatReason(target);
+            chatHold = heldChatReason(target, reason);
             // What was typed at the held prompt is no answer to the prompt that follows it.
             TypedAhead.discard(session.reader().getTerminal());
             return new PartOutcome(PartSignal.REFRESH, null, context.currentNote(), 0);
@@ -1763,7 +1772,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         var outcome = HeldPrompt.ask(new WorkActionsClient(context), target.kind(), target.subjectId(), reader,
                             promptRow(reader, session.environment(), prompt), takeHalfTyped(),
-                            () -> !reason.equals(heldChatReason(target)));
+                            () -> !reason.equals(heldChatReason(target, reason)));
         halfTyped = outcome.halfTyped();
         return outcome.line();
     }
@@ -1801,7 +1810,8 @@ public final class AnswerCommand implements Callable<Integer> {
             if (outcome.decisionClosed()) {
                 return done(part.currentNote());
             }
-            chatHold = heldChatReason(target);
+            // The reply can go on where the chat just left cannot be read.
+            chatHold = heldChatReason(target, chatHold == null ? REASON_REPLY : chatHold);
             var proposed = outcome.proposedAnswer();
             var answer = proposed == null ? null : readOwnWords(session, envelope, part.part(), proposed);
             return answer == null
@@ -1850,25 +1860,27 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     /**
+     * @param target where the decision's chat is addressed
+     * @param unread what holds the answers where the chat cannot be read
      * @return why the decision's answers are held right now: {@code proposal} while the chat holds an
      *         open proposal, {@code reply} while the role writes, or {@code null} when neither does. A chat
-     *         that cannot be read holds what it held before: its reply can go on
+     *         that cannot be read holds what is given: its reply can go on
      */
-    private @Nullable String heldChatReason(DecisionChatTarget target) {
+    private @Nullable String heldChatReason(DecisionChatTarget target, String unread) {
         try {
-            ChatResource chat = new WorkActionsClient(context).chat(target.kind(), target.subjectId());
+            ChatResource chat = new WorkActionsClient(context).watchedChat(target.kind(), target.subjectId());
             if (chat.proposal() != null && chat.proposal().isOpen()) {
                 return REASON_PROPOSAL;
             }
             if (chat.state() == ChatStatus.REPLY
                                 || chat.turns().stream().anyMatch(turn -> turn.status() == TurnStatus.STREAMING)) {
-                return "reply";
+                return REASON_REPLY;
             }
         } catch (OperatorRefusedException refused) {
             // Only a failure of the runtime leaves the chat unknown; a chat that is refused is gone.
-            return refused.status() >= SERVER_ERROR ? chatHold : null;
+            return refused.status() >= SERVER_ERROR ? unread : null;
         } catch (IOException _) {
-            return chatHold;
+            return unread;
         }
         return null;
     }

@@ -22,10 +22,13 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -292,6 +295,75 @@ class AnswerLosesNothingTest {
         }
 
         @Test
+        @DisplayName("a chat that cannot be read right after it was left holds the decision")
+        void unreadableRightAfterTheChat() throws Exception {
+            var left = new AtomicBoolean();
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    response.json(503, "{\"error\":\"internal_error\"}");
+                } else if (request.target().equals(chatPath()) && left.get()) {
+                    response.json(503, "{\"error\":\"internal_error\"}");
+                } else {
+                    answer(request, response, decision(1, null));
+                }
+            }, decisionPath(QUESTION)));
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = dialogue(terminal, QUESTION);
+                await(terminal, "h) chat");
+                terminal.type("h\n");
+                await(terminal, "you", 2);
+                left.set(true);
+                terminal.type("\n");
+
+                await(terminal, "l) later", 2);
+                var held = count(out + terminal.rawOutput(), "Answer once the reply has finished.");
+                terminal.type("l\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertEquals(1, held, out + terminal.rawOutput());
+            }
+        }
+
+        @Test
+        @DisplayName("the hold never starts a runtime that was stopped, and goes on once one runs again")
+        void stoppedRuntimeStaysStopped() throws Exception {
+            var started = tempDir.resolve("started");
+            var daemon = Files.createDirectories(tempDir.resolve("home/bin")).resolve("pm-mcpd");
+            Files.writeString(daemon, "#!/bin/sh\necho started >> '" + started + "'\n");
+            Files.setPosixFilePermissions(daemon, PosixFilePermissions.fromString("rwx------"));
+            var handler = OpenDecisions.listing((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    response.json(503, "{\"error\":\"internal_error\"}");
+                } else {
+                    answer(request, response, decision(1, null));
+                }
+            }, decisionPath(QUESTION));
+            fixture.start(handler);
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = dialogue(terminal, QUESTION, Map.of("PM_MCP_HOME", tempDir.resolve("home").toString()));
+                await(terminal, "h) chat");
+                terminal.type("h\n");
+                await(terminal, "you", 2);
+                terminal.type("\n");
+                await(terminal, "Answer once the reply has finished.");
+                fixture.stop();
+                // Each input that is not offered reads the hold again before the prompt stands there once more.
+                terminal.type("9\n");
+                await(terminal, "is not offered here");
+                await(terminal, "Answer once the reply has finished.", 2);
+                var starts = Files.exists(started);
+                writing.set(false);
+                fixture.start(handler);
+
+                await(terminal, "m) add a note", 2);
+                terminal.type("l\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertFalse(starts, "the held prompt started the runtime");
+            }
+        }
+
+        @Test
         @DisplayName("an Enter typed before the first part stands there again after a refusal accepts nothing")
         void typedBeforeARefusedAnswerIsAskedAgain() throws Exception {
             try (var terminal = VirtualScreenTerminal.create(160, 40)) {
@@ -327,6 +399,33 @@ class AnswerLosesNothingTest {
                         response.json(409, CONFLICT);
                     } else {
                         answer(request, response, waiver(1 + posted.size(), lower()));
+                    }
+                }, decisionPath(WAIVER)));
+                var code = dialogue(terminal, WAIVER);
+                await(terminal, "y) waive");
+                terminal.type("y\n");
+                await(terminal, "eason", 2);
+                terminal.type(lower() + "\n");
+
+                await(terminal, "y) waive", 2);
+                terminal.type("l\n");
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertEquals(1, posted.size(), posted.toString());
+            }
+        }
+
+        @Test
+        @DisplayName("what was typed before a refused waiver is asked again does not send it again")
+        void typedBeforeARefusedWaiverIsAskedAgain() throws Exception {
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                fixture.start(OpenDecisions.listing((request, response) -> {
+                    if (request.target().endsWith("/answer")) {
+                        posted.add(request.bodyText());
+                        terminal.type("y\n\n");
+                        response.json(422, "{\"error\":\"invalid_answer\"}");
+                    } else {
+                        answer(request, response, waiver(1, lower()));
                     }
                 }, decisionPath(WAIVER)));
                 var code = dialogue(terminal, WAIVER);
@@ -459,8 +558,12 @@ class AnswerLosesNothingTest {
         }
 
         private AtomicInteger dialogue(VirtualScreenTerminal terminal, String id) {
+            return dialogue(terminal, id, Map.of());
+        }
+
+        private AtomicInteger dialogue(VirtualScreenTerminal terminal, String id, Map<String, String> more) {
             var code = new AtomicInteger(-1);
-            var context = context("en", terminal::terminal);
+            var context = context("en", terminal::terminal, more);
             dialogue = Thread.ofPlatform().daemon(true).start(() -> code.set(PmOperator.execute(context,
                                 new PrintWriter(out, true), new PrintWriter(err, true), new String[]{"answer", id, "-i"})));
             return code;
@@ -750,7 +853,12 @@ class AnswerLosesNothingTest {
     }
 
     private OperatorContext context(String locale, OperatorContext.TerminalProvider terminal) {
+        return context(locale, terminal, Map.of());
+    }
+
+    private OperatorContext context(String locale, OperatorContext.TerminalProvider terminal, Map<String, String> more) {
         var environment = new HashMap<>(fixture.environment());
+        environment.putAll(more);
         environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
         return new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment), terminal, null);
     }
