@@ -43,16 +43,16 @@ The operator, 2026-12-26: "For each, web and CLI create a maximum of 5-10 plans:
 | Four defects the operator saw, 2026-12-25 | recorded | `ui-improvements-2/epic.md`, Open Defects |
 | Code follow-ups of the document review, 2026-12-25 | in the inbox of `ui-improvements-2` through #984, not yet drained | `ui-improvements-2/inbox/` |
 
-The reviews looked at screens only. The code audit of the old `ui-audit` (three lenses, seven areas, `legacy-scan`) was last run on 2026-11-29 and is in none of the three results; PLAN-44 brings it back as part of `/ui-audit web full`.
+The reviews looked at screens only. The code audit of the old `ui-audit` (three lenses, seven areas, `legacy-scan`) was last run on 2026-11-29 and is in none of the three results; PLAN-44 brings it back as `/ui-audit web code`, adds `/ui-audit cli code`, and files a full run of each; those two reports arrive after the plans are first cut and are joined to plans not yet emitted.
 
 ## Queue annotations
 
-- PLAN-44 (staged 2026-12-26 on the operator's word) — WS-01, ports 20440/20441, five deliverables, about 40 files: `ui-audit` reworked (web and cli, normal and full, the code audit kept) and the new `ui-design` (optimize, add, rethink), both made with `skill-creator`. It reads the scripts and boards of PLAN-41, PLAN-42 and PLAN-43 and shares `ScreenCaptureIT.java` and `27-tui-testing.adoc` with the running PLAN-27, so the emit is held until these four have landed, unless the operator says otherwise. Plan numbers go on from `ui-improvements-2`, so that ports, branches and temporary folders stay unique.
+- PLAN-44 (staged 2026-12-26 on the operator's word) — WS-01, ports 20440/20441, five deliverables, about 40 files: `ui-audit` reworked (web or cli, visual or code, normal or full) and the new `ui-design` (optimize, add, rethink), both made with `skill-creator`. It reads the scripts and boards of PLAN-41, PLAN-42 and PLAN-43 and shares `ScreenCaptureIT.java` and `27-tui-testing.adoc` with the running PLAN-27, so the emit is held until these four have landed, unless the operator says otherwise. Plan numbers go on from `ui-improvements-2`, so that ports, branches and temporary folders stay unique.
 
 ## Decisions
 
 - 2026-12-26 — The operator: the three results are read together and get an epic of their own; five to ten plans for each client; the only limit is 90 files in a pull request.
-- 2026-12-26 — The operator: the reviews become one skill, `ui-audit`, with web, cli, normal and full; the design work becomes a skill with the ways optimize, add and rethink; installed skills are used and not copied; "yes, use skill-creator". `/skill-doctor` reports use and context cost only (tried on 2026-12-26), so it measures and does not make or check a skill.
+- 2026-12-26 — The operator: the reviews become one skill, `ui-audit`, with web, cli, normal and full, and an explicit choice between visual and code, never both in one run (code: Svelte for the web, picocli for the terminal); the design work becomes a skill with the ways optimize, add and rethink; installed skills are used and not copied; "yes, use skill-creator". `/skill-doctor` reports use and context cost only (tried on 2026-12-26), so it measures and does not make or check a skill.
 - 2026-12-26 — Taken over from `ui-improvements-2`: four plans at a time, profile `default` (`consolidating` would leave every minor finding unplanned), `/land-spec` without an effort argument, zero open Sonar findings at landing.
 
 ## Open Defects
