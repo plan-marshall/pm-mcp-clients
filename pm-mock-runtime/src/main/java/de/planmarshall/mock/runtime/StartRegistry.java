@@ -665,10 +665,7 @@ final class StartRegistry {
                     requireOffered(entry, SourceKind.DOCUMENTS);
                     addDocuments(entry, body);
                 }
-                case StartStateResource.LINK_RECIPE -> {
-                    entry.throughSources = entry.recipes.isEmpty();
-                    entry.state = entry.recipes.isEmpty() ? STATE_SOURCES : STATE_RECIPE;
-                }
+                case StartStateResource.LINK_RECIPE -> enterRecipes(entry);
                 case StartStateResource.LINK_START -> continueToReady(entry);
                 case "back" -> back(entry);
                 case "create" -> create(entry, body, events);
@@ -683,6 +680,12 @@ final class StartRegistry {
         }
         refresh(entry);
         return new ActOutcome(representation(entry), List.copyOf(events));
+    }
+
+    /** Opens the choice of a recipe, or the sources where the project offers none. */
+    private static void enterRecipes(StartEntry entry) {
+        entry.throughSources = entry.recipes.isEmpty();
+        entry.state = entry.recipes.isEmpty() ? STATE_SOURCES : STATE_RECIPE;
     }
 
     private record ActOutcome(@Nullable StartStateResource representation, List<StartEvent> events) {
@@ -1192,8 +1195,9 @@ final class StartRegistry {
         entry.createRefusal = null;
         if (reason == CommitRefusalReason.PLAN_ID_TAKEN) {
             var taken = Objects.requireNonNullElse(entry.planId, DEFAULT_WORK);
-            entry.planId = taken + "-2";
-            entry.commitRefused = CommitRefusal.idTaken(taken, entry.planId);
+            var free = taken + "-2";
+            entry.planId = free;
+            entry.commitRefused = CommitRefusal.idTaken(taken, free);
             return;
         }
         entry.commitRefused = CommitRefusal.of(reason, Map.of());
