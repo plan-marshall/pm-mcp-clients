@@ -72,15 +72,19 @@ class SnapshotRecoveryTest {
     void wakeEndsTheWait() throws InterruptedException {
         var reads = new Semaphore(0);
         var reader = new AtomicReference<Thread>();
+        var requested = new CountDownLatch(1);
         try (var recovery = new SnapshotRecovery(() -> {
+            awaitLatch(requested);
             reader.set(Thread.currentThread());
             reads.release();
             return false;
         })) {
             recovery.start();
             recovery.request();
-            // The wait before the second read has used up what the request left to wake it with, so the
-            // reader that waits after it is woken by nothing but its time or the call below.
+            requested.countDown();
+            // The first read ends after the request returned, and the wait before the second one has used
+            // up what the request left to wake it with: the reader that waits after it is woken by nothing
+            // but its time or the call below.
             assertTrue(reads.tryAcquire(2, 5, TimeUnit.SECONDS));
             awaitWaiting(reader.get());
 
