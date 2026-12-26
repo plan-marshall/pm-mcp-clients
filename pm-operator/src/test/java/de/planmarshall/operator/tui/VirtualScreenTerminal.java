@@ -12,6 +12,7 @@ package de.planmarshall.operator.tui;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -178,6 +179,32 @@ public final class VirtualScreenTerminal implements AutoCloseable {
         waitUntil(() -> !shown.getAsBoolean(), "the view shows the expected state before the keys are typed");
         type(keys);
         waitUntil(shown, "the keys did not bring the expected state in time");
+    }
+
+    /**
+     * Types the keys while nothing reads them, and returns once all of them wait in the terminal's input.
+     * {@link #type(String)} returns before its keys arrive there, so a view that looks for input right
+     * after it can find none on a loaded machine.
+     *
+     * @param keys the keys, single-byte characters and none that raises a signal
+     */
+    public void typeAhead(String keys) {
+        var expected = waiting() + keys.length();
+        type(keys);
+        try {
+            waitUntil(() -> waiting() >= expected, "the keys did not reach the input in time");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("interrupted before the keys reached the input", e);
+        }
+    }
+
+    private int waiting() {
+        try {
+            return terminal.input().available();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private void waitUntil(BooleanSupplier condition, String failure) throws InterruptedException {

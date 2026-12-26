@@ -364,13 +364,13 @@ class ChatReadBackTypeAheadTest {
             } else if (path.endsWith("/chat")) {
                 var open = posted.size() == 1 && replyMayEnd.getCount() == 0 && acts.isEmpty();
                 if (open && typedInGap.compareAndSet(false, true)) {
-                    term.type(inTheGap);
+                    term.typeAhead(inTheGap);
                 }
                 var proposal = open ? proposed : "";
                 if (posted.size() == 2 && acts.size() == 1) {
                     proposal = secondProposal;
                     if (!secondGap.isEmpty() && typedInSecondGap.compareAndSet(false, true)) {
-                        term.type(secondGap);
+                        term.typeAhead(secondGap);
                     }
                 }
                 response.json(200, posted.size() > 1 ? answered(proposal) : chat(proposal));
