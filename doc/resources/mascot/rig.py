@@ -82,8 +82,8 @@ SOURCE_POSE = Pose(
     head_tip=2,
 )
 PLAIN_POSE = Pose(
-    left=Arm(hang=21, paw='relax', turn=-80, reach=0.88),
-    right=Arm(hang=21, paw='relax', turn=-100, flip=True, reach=0.88),
+    left=Arm(hang=17, paw='relax', turn=-80, reach=0.88),
+    right=Arm(hang=17, paw='relax', turn=-100, flip=True, reach=0.88),
     board=None,
 )
 
@@ -101,6 +101,12 @@ class Skeleton:
         self.body = self.whole @ shapes.matrix(roll=pose.lean, pitch=pose.bow, about=(0, 0, self.hip))
         self.head = self.body @ shapes.matrix(
             yaw=pose.head_turn, roll=pose.head_tip, pitch=pose.head_bow, about=(0, 0, self.chin + 0.25 * v['head_h'])
+        )
+
+        # a cartoon cheats: drawn parts follow a turn to the side by sliding, and keep their form
+        self.slide = float(np.sin(np.radians(pose.turn + pose.head_turn)))
+        self.head_still = shapes.matrix(roll=pose.lean, pitch=pose.bow, about=(0, 0, self.hip)) @ shapes.matrix(
+            roll=pose.head_tip, pitch=pose.head_bow, about=(0, 0, self.chin + 0.25 * v['head_h'])
         )
 
     def place(self, at: tuple[float, float]) -> Array:
@@ -121,7 +127,7 @@ class Skeleton:
         if arm.hang is None:
             return self.place(arm.at)
         angle = np.radians(arm.hang) + side * np.radians(self.pose.lean)
-        return shoulder + self.v['arm_len'] * arm.reach * 0.992 * np.array([side * np.sin(angle), 0, -np.cos(angle)])
+        return shoulder + self.v['arm_len'] * arm.reach * 0.955 * np.array([side * np.sin(angle), 0, -np.cos(angle)])
 
     def elbow(self, shoulder: Array, wrist: Array, side: int, arm: Arm) -> Array:
         """Bend the arm between two joints; an arm that is too short stretches, as in a cartoon."""

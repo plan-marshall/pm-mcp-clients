@@ -238,6 +238,9 @@ def hull(points: Array) -> Array:
 
 def outside(points: Array, outline: Array) -> Array:
     """How far points lie outside a closed outline of any form; negative inside."""
+    if len(outline) > 150:  # an outline is drawn finer than its distance has to be known
+        outline = outline[:: len(outline) // 110]
+    points, outline = points.astype(np.float32), outline.astype(np.float32)
     ahead = np.roll(outline, -1, 0)
     along = ahead - outline
     result = np.empty(len(points))

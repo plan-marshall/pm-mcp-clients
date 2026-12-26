@@ -210,7 +210,8 @@ class Figure:
         skull = shapes.loft(z, wide, wide * 0.85, 2.2, cols=160)
         skull.marks = self.coat(skull.verts)
         local = skull.verts
-        skull = shapes.move(skull, self.head)
+        skull = shapes.move(skull, self.head_still)
+        skull.verts[:, 1] += 2.5 * abs(self.bones.slide)  # behind the face, which does turn
         skull.tone = self.plain(skull)
         if v['core'] > 0.05:
             side = np.column_stack([wide, z])[1:-1]
@@ -261,7 +262,8 @@ class Figure:
                 mesh = shapes.puff(outline)
                 mesh.verts[:, 1] += 0.0
                 mesh.tone = np.full(len(mesh.verts), BASE)
-                moved = shapes.move(mesh, self.head)
+                moved = shapes.move(mesh, self.head_still)
+                moved.verts[:, 1] += 2.5 * abs(self.bones.slide)
                 g.add(moved, 'dark' if side > 0 and v['patch'] > 0.45 else 'fur', shell=False)
 
     def build_ears(self) -> None:
@@ -383,6 +385,20 @@ class Figure:
     # --- the hat --------------------------------------------------------------------------------------------------
 
     @property
+    def head_still(self) -> Array:
+        """The space of the head without its turn to the side, for what keeps its form."""
+        return self.bones.head_still @ shapes.matrix(shift=(0, 0, self.bones.chin))
+
+    @property
+    def hat_still(self) -> Array:
+        """The space of the hat without its turn to the side."""
+        return self.head_still @ np.linalg.inv(self.head) @ self.hat
+
+    def slid(self, x: Array) -> Array:
+        """Where a place of the hat goes when the head turns: the middle slides most, the far side draws in."""
+        return x + self.bones.slide * (0.60 * np.clip(1 - (x / 3.5) ** 2, 0, 1) - 0.14 * np.abs(x))
+
+    @property
     def hat(self) -> Array:
         """The space of the hat: the middle of the front brim's lower edge at the origin."""
         v, pose = self.v, self.pose
@@ -397,13 +413,14 @@ class Figure:
                          (-3.46, 0.70), (-3.36, 0.30), (-3.10, -0.15), (-2.76, -0.45), (-2.36, -0.55), (-1.6, -0.2)])
         for side in (-1, 1):
             o = shapes.spline(self.brim(lobe) * [-side, 1], 90, closed=True)
+            o[:, 0] = self.slid(o[:, 0])
             mesh = shapes.puff(o, 0.55)
             mesh.verts[:, 1] += 0.4
             edge = mesh.verts - mesh.verts.mean(axis=0)
             outer = edge[:, 0] * side + 0.35 * edge[:, 2]
             mesh.tone = np.where(mesh.inside > 0, BASE - 6 * (0.875 - mesh.inside), -1)  # a rolled edge, lit
             mesh.tone = np.clip(np.minimum(mesh.tone, 2.0 * (outer + 0.35)), -0.2, BASE)
-            back.add(shapes.move(mesh, self.hat), 'hat')
+            back.add(shapes.move(mesh, self.hat_still), 'hat')
 
         g = self.group('hat')
         t = np.linspace(0, np.pi / 2, 46)
@@ -413,17 +430,17 @@ class Figure:
         z = 0.36 + tall * rise
         crown = shapes.loft(z, wide, wide * 0.88, 2.0, cols=160)
         x, height = crown.verts[:, 0], (crown.verts[:, 2] - 0.36) / tall
-        crown.verts[:, 2] -= v['hat_dent'] * np.exp(-((x / 0.46) ** 2)) * np.clip((height - 0.55) / 0.45, 0, 1) ** 1.5
+        crown.verts[:, 2] -= v['hat_dent'] * np.exp(-(((x - 0.6 * self.bones.slide) / 0.46) ** 2)) * np.clip((height - 0.55) / 0.45, 0, 1) ** 1.5
         crown.verts[:, 2] -= 0.10 * np.clip((np.abs(x) - 0.95) / 0.6, 0, 1) ** 2 * height
         foot = np.interp(np.abs(crown.verts[:, 0]), [0, 0.95, 1.93], [0.30, 0.36, 0.86])
         crown.verts[:, 2] = np.maximum(crown.verts[:, 2], foot)
         crown = shapes.grid(crown.verts.reshape(46, 160, 3))
         x, height, front = crown.verts[:, 0], crown.verts[:, 2] / tall, crown.verts[:, 1] < 0
-        crown = shapes.move(crown, self.hat)
+        crown = shapes.move(crown, self.hat_still)
         crown.tone = crown.normals @ LIGHT - self.dusk
         if v['core'] > 0.05:  # the two dents of a felt hat, and the shade that runs down its right side
             for at, lean in ((-1.12, 0.32), (1.16, -0.32)):
-                u = (x - at - lean * (height - 0.72)) / 0.21
+                u = (x - at - 0.9 * self.bones.slide - lean * (height - 0.72)) / 0.21
                 dent = np.hypot(u, (height - 0.72) / 0.24) + 0.10 * np.sin(14 * height)
                 crown.tone = np.where(front, np.minimum(crown.tone, np.clip(3 * (dent - 1), -0.35, 2)), crown.tone)
         g.add(crown, 'hat', shell=False)
@@ -431,14 +448,14 @@ class Figure:
         ring = np.stack([np.column_stack([1.97 * w * np.sin(around), -1.97 * 0.88 * w * np.cos(around),
                                           np.full(100, h) + 0.34 * np.abs(np.sin(around)) ** 2.2])
                          for h, w in ((0.30, 1.0), (0.74, 0.975))])
-        band = shapes.move(shapes.grid(ring, around=False), self.hat)
+        band = shapes.move(shapes.grid(ring, around=False), self.hat_still)
         band.tone = np.full(len(band.verts), BASE)
         g.add(band, 'band', shell=False, outer=False)
-        g.line(shapes.move(shapes.stroke(ring[1][18:82] * [1.005, 1.02, 1], self.pen * 0.8, count=70), self.hat))
+        g.line(shapes.move(shapes.stroke(ring[1][18:82] * [1.005, 1.02, 1], self.pen * 0.8, count=70), self.hat_still))
         self.build_brim(g)
         if self.pose.star_on_hat:
             base = self.hat
-            self.build_star(self.group('star'), base, np.array([-0.02, -2.2, 1.36 * v['hat_tall']]), v['star'])
+            self.build_star(self.group('star'), base, np.array([-0.02, -1.5, 1.36 * v['hat_tall']]), v['star'])
 
     def brim(self, points: Array) -> Array:
         """Widen and turn up what lies outside the crown; points of the left side or of both."""
@@ -462,17 +479,17 @@ class Figure:
             whole = np.array(half + [(-x, z) for x, z in half[-2::-1]])
             line = self.brim(shapes.spline(whole, 81))
             y = -2.15 * np.sqrt(np.maximum(0.06, 1 - (line[:, 0] / (2.95 * max(1.0, self.v['brim_w']))) ** 2))
-            lines.append(np.column_stack([line[:, 0], y, line[:, 1]]))
+            lines.append(np.column_stack([self.slid(line[:, 0]), y, line[:, 1]]))
         rows = [lines[0] * (1 - t) + lines[1] * t - [0, 0.12 * np.sin(np.pi * t), 0] for t in np.linspace(0, 1, 9)]
         mesh = shapes.grid(np.stack(rows), around=False)
         share = np.repeat(np.linspace(0, 1, 9), 81)
         mesh.tone = BASE - 1.6 * np.clip(share - 0.80, 0, 1) - 1.0 * np.clip(0.18 - share, 0, 1)
         mesh.form = 0.55 - 0.8 * np.abs(share - 0.55)
         mesh.rim = (0.16 - np.abs(share - 0.16)) * self.v['rim']
-        g.add(shapes.move(mesh, self.hat), 'hat', shell=False)
+        g.add(shapes.move(mesh, self.hat_still), 'hat', shell=False)
         width = 1.15 * self.v['line_w']
-        g.line(shapes.move(shapes.stroke(lines[0] - [0, 0.2, 0], width, (0.25, 0.25), 90), self.hat))
-        g.line(shapes.move(shapes.stroke(lines[1][14:67] - [0, 0.2, 0], self.pen * 1.1, (0.7, 0.7), 80), self.hat))
+        g.line(shapes.move(shapes.stroke(lines[0] - [0, 0.2, 0], width, (0.25, 0.25), 90), self.hat_still))
+        g.line(shapes.move(shapes.stroke(lines[1][14:67] - [0, 0.2, 0], self.pen * 1.1, (0.7, 0.7), 80), self.hat_still))
 
     def bevel(self, mesh: Mesh, edge: float = 0.86) -> None:
         """Give a flat piece a cut edge: light at the upper left, dark at the lower right."""
@@ -557,6 +574,11 @@ class Figure:
         wide = float(self.body_width(share)) + out
         y = -0.8 * wide * max(0.0, 1 - min(1.0, abs(x) / wide) ** 2.2) ** (1 / 2.2)
         return shapes.apply(self.bones.body, (x, y, self.bones.hip + share * self.v['torso_h']))
+
+    def front(self, x: float, share: float) -> float:
+        """How far the front of the body lies before its middle, in the space of the body."""
+        wide = float(self.body_width(share))
+        return -0.8 * wide * max(0.0, 1 - min(1.0, abs(x) / wide) ** 2.2) ** (1 / 2.2)
 
     def build_body(self) -> None:
         """The trunk with shirt, vest and belt."""
@@ -643,10 +665,10 @@ class Figure:
         tall = self.v['torso_h']
         o = shapes.rounded(np.asarray(corners, float) * [1, tall], radius, 6)
         mesh = shapes.puff(o)
-        place = [self.on_body(x, z / tall)[1] for x, z in zip(mesh.verts[:, 0], mesh.verts[:, 2])]
+        mesh.verts[:, 1] = [self.front(x, z / tall) for x, z in zip(mesh.verts[:, 0], mesh.verts[:, 2])]
         m = self.bones.body
         mesh.verts = (mesh.verts + [0, 0, self.bones.hip]) @ m[:3, :3].T + m[:3, 3]
-        mesh.verts[:, 1] = np.asarray(place) - lift + 0.02 * (mesh.normals[:, 1] > -0.5)
+        mesh.verts[:, 1] += 0.02 * (mesh.normals[:, 1] > -0.5) - lift
         mesh.tone = np.full(len(mesh.verts), BASE)
         return g.add(mesh, colour, outer=False)
 
@@ -655,7 +677,7 @@ class Figure:
         hip, tall = self.bones.hip, v['torso_h']
         high = min(0.62, 0.14 * tall)
         z = np.linspace(-0.04, high, 8)
-        wide = self.body_width(z / tall) + 0.10
+        wide = self.body_width(z / tall) + 0.05
         belt = shapes.loft(hip + z, wide, 0.8 * wide, 2.2, cols=160)
         g.add(shapes.move(belt, self.bones.body), 'belt', shell=False)
         turn = np.linspace(-np.pi, 0, 61)
@@ -698,7 +720,8 @@ class Figure:
             return
         g = self.group('holster')
         side = float(self.body_width(0.02))
-        base = shapes.apply(self.bones.body, (side - 0.10 - 0.75 * v['holster_x'], 0, self.bones.hip + 0.42))
+        x = side - 0.10 - 0.75 * v['holster_x']
+        base = shapes.apply(self.bones.body, (x, 0.8 * self.front(x, 0.05), self.bones.hip + 0.42))
         size = v['holster_size']
 
         def lay(points: Sequence[tuple[float, float]], y: float) -> Array:
