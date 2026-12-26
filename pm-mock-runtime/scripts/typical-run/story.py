@@ -394,13 +394,14 @@ def large_plan(handed_back=False):
     marks = {1: ("finalize.concurrent-wait", 7), 8: ("time.unmeasured-running", 6)}
     for round_number, (ci, reviews, analysis) in enumerate(rounds, 1):
         cause, reason, _ = LOOP_BACKS[round_number - 1] if round_number <= len(LOOP_BACKS) else ("merged", "", [])
-        with run.state("phases.finalize", "merged" if cause == "merged" else "reenter_execute"):
+        given_up = handed_back and cause == "queue"
+        with run.state("phases.finalize", "handed_back" if given_up else {"merged": "merged"}.get(cause, "reenter_execute")):
             finalize_until_waits(run, round_number)
             concurrent_wait(run, number, ci, reviews, analysis, {"ci": "ci_failed", "queue": "green"}.get(cause, "findings")
                             if cause != "merged" else "green", marks.get(round_number), interruption(round_number))
             if cause == "queue":
                 merge(run, number, 44, 17, True, {"merge.mutex": 29})
-                if handed_back:
+                if given_up:
                     hand_back(run)
                     break
                 request_fix(run, cause, reason)

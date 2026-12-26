@@ -81,6 +81,10 @@ class TypicalRunScenarioTest {
         return STATES.stream();
     }
 
+    static Stream<String> endedStates() {
+        return STATES.stream().filter(ENDED::contains);
+    }
+
     private static Answers served(String state) {
         return Objects.requireNonNull(SERVED.get(state), state);
     }
@@ -141,6 +145,15 @@ class TypicalRunScenarioTest {
         assertAll(
                 () -> assertEquals(PLAN, tree.planId()),
                 () -> assertEquals(ENDED.contains(state), tree.currentPositionPath().isEmpty()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("endedStates")
+    @DisplayName("The last run of finalize leaves by the way the plan ended")
+    void finalizeLeavesAsThePlanEnded(String state) {
+        var process = served(state).process();
+
+        assertEquals(text(child(process, "ended"), "outcome"), text(node(process, "phases.finalize"), "outcome"));
     }
 
     @Test
