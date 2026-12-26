@@ -182,7 +182,7 @@ class ReviewPromoteEditTest {
             var path = request.target();
             var act = path.contains("/registers") ? path.substring(path.indexOf("/registers")) : path;
             var after = next.get(state.get() + act);
-            if (act.equals("/registers/findings")) {
+            if ("/registers/findings".equals(act)) {
                 response.json(200, reviewIn(state.get()));
             } else if (after == null || refusals.remove(act)) {
                 response.json(409, "{\"error\":\"act_not_available\",\"message\":\"" + state.get() + "\"}");
@@ -507,7 +507,7 @@ class ReviewPromoteEditTest {
                                 states.get(id), versions.get(id) == null ? ""
                                                     : ",\"version\":\"" + versions.get(id) + "\"", kinds.get(id) == null ? ""
                                                     : ",\"proposal\":{\"kind\":\"%s\",\"rationale\":\"%s\"}"
-                                                                        .formatted(kinds.get(id), rationales.get(id)))).toList();
+                                                    .formatted(kinds.get(id), rationales.get(id)))).toList();
             var decided = states.values().stream().filter(state -> !"open".equals(state)).count();
             return "{\"review_id\":\"R-1\",\"epic_id\":\"e\",\"register\":\"" + register
                                 + "\",\"state\":\"item\",\"decided\":" + decided + ",\"total\":" + states.size()
@@ -629,7 +629,7 @@ class ReviewPromoteEditTest {
             assertAll(
                                 () -> assertFalse(out.toString().contains("Take the proposal"), out.toString()),
                                 () -> assertTrue(out.toString().contains("1 proposal needs a drafted plan or a trigger: "
-                                                    + "its item stays open."),
+                                                                        + "its item stays open."),
                                                     out.toString()),
                                 () -> assertEquals(List.of(), acts(server)));
         }

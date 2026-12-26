@@ -233,7 +233,7 @@ public final class MockConfigRoutes {
         }
         if (level == ConfigOrigin.PROJECT && SpeechRole.CONFIG_KEY_METHODS.equals(key)
                 && !narrows(change.value(), effective(key, machineValues, null, null, planProjects, ConfigOrigin.MACHINE)
-                        .get(KEY_VALUE))) {
+                .get(KEY_VALUE))) {
             response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
                     KEY_MESSAGE, "A project allows a subset of the speech methods the machine allows"));
             return;
