@@ -137,7 +137,7 @@ pm-operator status
 
 The mock runtime exposes dedicated control endpoints on both listeners for test orchestration:
 
-* `GET /mock/state`: Returns the active scenario name, current state identifier, and offered link relations.
+* `GET /mock/state`: Returns the active scenario name, current state identifier, offered link relations, and the number of event streams that are open (`streams`). An event broadcast once a stream is counted reaches it.
 * `POST /mock/reset`: Resets the active scenario back to its initial `start` state.
 * `POST /mock/scenario`: Switches the active scenario dynamically using a name-based lookup. Accepts a JSON body `{"scenario": "<name>"}` or query parameters `?name=<name>`.
 * `POST /mock/goto/{state}`: Jumps directly to any target state within the active scenario (useful for skipping directly to a specific review or error screen).

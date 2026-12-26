@@ -47,9 +47,9 @@ final class PlanSettingsDialogue {
     private static final String GROUP_ROLES = "roles";
     static final String GROUP_INTEGRATIONS = "integrations";
     private static final String GROUP_PROVIDERS = "providers";
-    private static final List<String> GROUPS = List.of(GROUP_PLAN_DEFAULTS, GROUP_ROLES,
+    static final List<String> GROUPS = List.of(GROUP_PLAN_DEFAULTS, GROUP_ROLES,
                         GROUP_INTEGRATIONS, GROUP_PROVIDERS);
-    private static final String PREFIX = "operator.actions.settings.aspect.";
+    static final String PREFIX = "operator.actions.settings.aspect.";
     private static final String ASPECT_FIELD = "aspect";
 
     private final StartPrompt prompt;

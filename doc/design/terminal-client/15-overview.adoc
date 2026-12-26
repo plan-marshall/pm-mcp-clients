@@ -625,8 +625,14 @@ The header's right side says when the connection to the runtime is lost:
 * `✗ reconnecting` (`operator.frame.reconnecting`) stands in their place while it is not; the last
   snapshot stays on screen and no row is removed for being unreachable.
 
-* On reconnect the client reads the whole snapshot again (the open levels' pages, the needs
-  counters, and the reports count) and redraws once; it never replays the missed events as notices,
+* On reconnect the client reads the open level, the needs counters and the reports count again, and a
+  level below when it is shown; it redraws when they have arrived. `✗ reconnecting` stays until every
+  read was answered: when the runtime leaves one unanswered (it cannot be reached, or fails with a
+  status from 500 on), the rows stay as they are, and the client reads again every second and goes on
+  taking the events of the open stream. The same holds for a reading that an event, a reload or an
+  act of the operator asks for. What the view learns while it reads again is followed by one more
+  reading, so an older answer never stays. `Esc` to a level that has to be read shows it at once. The
+  client never replays the missed events as notices,
   because a restarted runtime holds no events to replay. The selection stays on its row id, or on
   the nearest row when the id is gone.
 

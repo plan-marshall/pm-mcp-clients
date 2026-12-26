@@ -23,7 +23,7 @@ reports-printed-de | running-work | - | reports | - | 120x30 | de_DE.UTF-8 | - |
 cleanup-job-en | reports-and-system | - | cleanup | - | 120x30 | en_US.UTF-8 | - | - | - | 0
 cleanup-job-de | reports-and-system | - | cleanup | - | 120x30 | de_DE.UTF-8 | - | - | - | 0
 
-# The console's own `reports` listing: the base capture is the prompt, the `.after` screen is the
+# The console's own `reports` listing: the `.before` screen is the prompt, the capture is the
 # console after `reports` printed the list, and `exit` leaves it.
 console-reports-en | reports-and-system | - |  | exit\n | 120x30 | en_US.UTF-8 | - | reports\n
 console-reports-de | reports-and-system | - |  | exit\n | 120x30 | de_DE.UTF-8 | - | reports\n

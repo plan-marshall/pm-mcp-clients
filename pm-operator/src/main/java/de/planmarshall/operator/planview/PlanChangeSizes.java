@@ -13,6 +13,7 @@ import java.io.IOException;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.overview.ChangeSize;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.runtime.RuntimeClient;
@@ -58,17 +59,29 @@ public final class PlanChangeSizes {
      *         did not land
      */
     public static @Nullable ChangeSize sizeOf(RuntimeClient runtime, String planId) {
-        return probe(runtime, planId).size();
+        return probe(runtime::send, planId).size();
+    }
+
+    /** Sends a read to the runtime; the caller sees what became of it. */
+    @FunctionalInterface
+    public interface Reader {
+
+        /**
+         * @param request the read
+         * @return the answer
+         * @throws IOException when the runtime cannot be reached
+         */
+        HttpResponse read(HttpRequest request) throws IOException;
     }
 
     /**
-     * @param runtime the runtime client
-     * @param planId  the plan
+     * @param reader sends the read
+     * @param planId the plan
      * @return the probe: whether the process was read, and the size it names
      */
-    public static Probe probe(RuntimeClient runtime, String planId) {
+    public static Probe probe(Reader reader, String planId) {
         try {
-            var response = runtime.send(HttpRequest.get(
+            var response = reader.read(HttpRequest.get(
                                 PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + "/process"));
             if (response.status() != 200) {
                 return Probe.NOT_LANDED;

@@ -5,7 +5,7 @@
 # rows in both languages at both documented sizes (D1: no row repeats its kind); the console's first
 # screen carries the reports arrival line (D3: an age, never an ISO instant); E on a needs row opens
 # the ended work of that row's project (D4: the project's name, never needs%3A...); the plan view's
-# 80-column footer keeps q leave (D5: D5 also regenerates PLAN-50's plan-view-80x24-en).
+# 80-column footer keeps q leave (D5).
 
 overview-needs-120-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | - | -
 overview-needs-120-de | running-work | - | plans | q | 120x30 | de_DE.UTF-8 | - | -

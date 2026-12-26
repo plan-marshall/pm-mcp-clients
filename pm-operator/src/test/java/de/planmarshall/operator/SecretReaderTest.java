@@ -21,11 +21,16 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.impl.DumbTerminal;
@@ -33,6 +38,8 @@ import org.jline.utils.NonBlockingReader;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
 @DisplayName("SecretReader")
@@ -45,42 +52,45 @@ class SecretReaderTest {
     }
 
     @Test
-    @DisplayName("reads the secret without echoing it and without showing a mask or its length")
-    void readsWithoutEchoOrMask() throws Exception {
-        try (var terminal = terminal("s3cret\n")) {
-            var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
-            try {
-                assertArrayEquals("s3cret".toCharArray(), secret);
-                var text = rendered.toString(StandardCharsets.UTF_8);
-                assertTrue(text.contains("not shown while you type"), text);
-                assertFalse(text.contains("s3cret"), text);
-                assertFalse(text.contains("*"), "the secret length must not be shown: " + text);
-            } finally {
-                SecretReader.dispose(secret);
-            }
-        }
-    }
-
-    @Test
-    @DisplayName("the echo is off before the prompt asks for the secret, so nothing typed at once is shown")
+    @DisplayName("the echo is off from the prompt to the last character, and the terminal shows nothing typed")
     void echoIsOffBeforeThePrompt() throws Exception {
-        try (var terminal = terminal(Generators.letterStrings(8, 20).next() + "\n")) {
+        var typed = Generators.letterStrings(8, 20).next();
+        // A DumbTerminal echoes nothing itself, so its output alone proves nothing: the test records the
+        // state of the echo at each character that is read and at each write of the reader.
+        var whileTyped = new CopyOnWriteArrayList<Boolean>();
+        var whileWritten = new ArrayList<Boolean>();
+        var attributes = new AtomicReference<Supplier<Attributes>>();
+        var input = new FilterInputStream(new ByteArrayInputStream((typed + "\n").getBytes(StandardCharsets.UTF_8))) {
+            @Override
+            public int read() throws IOException {
+                whileTyped.add(attributes.get().get().getLocalFlag(Attributes.LocalFlag.ECHO));
+                return super.read();
+            }
+        };
+        try (var terminal = new DumbTerminal(input, rendered)) {
+            attributes.set(terminal::getAttributes);
             var tty = terminal.getAttributes();
             tty.setLocalFlag(Attributes.LocalFlag.ECHO, true);
             terminal.setAttributes(tty);
-            // The state of the echo at each write of the reader.
-            var echoes = new ArrayList<Boolean>();
-            var writer = new PrintWriter(new StringWriter() {
+            var written = new StringWriter() {
                 @Override
                 public void write(String text, int offset, int length) {
-                    echoes.add(terminal.getAttributes().getLocalFlag(Attributes.LocalFlag.ECHO));
+                    whileWritten.add(terminal.getAttributes().getLocalFlag(Attributes.LocalFlag.ECHO));
                     super.write(text, offset, length);
                 }
-            }, true);
+            };
 
-            SecretReader.dispose(SecretReader.read(terminal, writer, "en"));
+            var secret = SecretReader.read(terminal, new PrintWriter(written, true), "en");
 
-            assertFalse(echoes.getFirst(), "the prompt is written with the echo off");
+            assertAll(
+                                () -> assertArrayEquals(typed.toCharArray(), secret),
+                                () -> assertFalse(whileWritten.getFirst(), "the prompt is written with the echo off"),
+                                () -> assertEquals(Collections.nCopies(typed.length() + 1, false), whileTyped,
+                                                    "the echo is off at every character"),
+                                () -> assertEquals(0, rendered.size(), "the terminal itself shows nothing"),
+                                () -> assertEquals("Token (not shown while you type): \u203a ",
+                                                    written.toString().stripTrailing() + " ", "no value, mask or length"));
+            SecretReader.dispose(secret);
         }
     }
 
@@ -92,6 +102,111 @@ class SecretReaderTest {
             assertArrayEquals("ac".toCharArray(), secret);
             SecretReader.dispose(secret);
         }
+    }
+
+    @ParameterizedTest(name = "keys {index}")
+    @ValueSource(strings = {"\u007F", "\b", "\u007F\b\u007F", "\u001B[A", "\u001B[3~", "\u001B[1;5C", "\u001BOP", "\u001B[[A",
+                        "\u001Bx", "\u001B\uD83D\uDE00", "\u001B[200~"})
+    @DisplayName("a delete on an empty entry and an escape sequence leave nothing in the secret")
+    void editingKeysAreNotStored(String keys) throws Exception {
+        var typed = Generators.letterStrings(8, 20).next();
+        try (var terminal = terminal(keys + typed + "\n")) {
+            var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
+            assertEquals(typed, String.valueOf(secret));
+            SecretReader.dispose(secret);
+        }
+    }
+
+    @ParameterizedTest(name = "an unfinished sequence {index}")
+    @ValueSource(strings = {"\u001B", "\u001B[", "\u001B[1", "\u001BO"})
+    @DisplayName("an escape sequence cut off by Enter does not swallow the Enter")
+    void unfinishedSequenceKeepsTheEnter(String keys) throws Exception {
+        var typed = Generators.letterStrings(8, 20).next();
+        try (var terminal = terminal(typed + keys + "\n")) {
+            var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
+            assertEquals(typed, String.valueOf(secret));
+            SecretReader.dispose(secret);
+        }
+    }
+
+    @ParameterizedTest(name = "a delete behind Esc {index}")
+    @ValueSource(strings = {"\u001B\u007F", "\u001B[\u007F", "\u001BO\u007F", "\u001B\b"})
+    @DisplayName("a delete right behind Esc still removes the last character")
+    void deleteBehindEscapeRemovesTheCharacter(String keys) throws Exception {
+        var typed = Generators.letterStrings(8, 20).next();
+        try (var terminal = terminal(typed + keys + "\n")) {
+            var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
+            assertEquals(typed.substring(0, typed.length() - 1), String.valueOf(secret));
+            SecretReader.dispose(secret);
+        }
+    }
+
+    @Test
+    @DisplayName("an escape sequence that a slow connection takes apart leaves nothing in the secret")
+    void slowSequenceIsNotStored() throws Exception {
+        var typed = Generators.letterStrings(8, 20).next();
+        var buffer = new SecretReader.Buffer();
+
+        assertTrue(SecretReader.readInto(new SlowReader("\u001B[1;5C" + typed + "\n", 200), buffer));
+
+        assertEquals(typed, String.valueOf(buffer.take()));
+    }
+
+    /** A connection on which each character arrives a fixed time after the one before it. */
+    private static final class SlowReader extends NonBlockingReader {
+        private final String input;
+        private final long delay;
+        private int position;
+
+        SlowReader(String input, long delay) {
+            this.input = input;
+            this.delay = delay;
+        }
+
+        @Override
+        public int read(long timeout, boolean isPeek) {
+            if (timeout > 0 && timeout < delay) {
+                return READ_EXPIRED;
+            }
+            return input.charAt(isPeek ? position : position++);
+        }
+
+        @Override
+        public int readBuffered(char[] buffer, int offset, int length, long timeout) {
+            return EOF;
+        }
+
+        @Override
+        public void close() {
+            // nothing to close
+        }
+    }
+
+    @Test
+    @DisplayName("a backspace removes a character outside the basic plane as a whole")
+    void backspaceRemovesASurrogatePair() {
+        var buffer = new SecretReader.Buffer();
+        var kept = Generators.letterStrings(1, 8).next();
+        var removed = Character.toString(Generators.integers(0x1F300, 0x1F5FF).next());
+        (kept + removed).chars().forEach(unit -> buffer.add((char) unit));
+
+        buffer.backspace();
+
+        assertArrayEquals(kept.toCharArray(), buffer.take());
+    }
+
+    @Test
+    @DisplayName("a buffer that grows clears the array it leaves behind")
+    void growingClearsTheArrayLeftBehind() {
+        var buffer = new SecretReader.Buffer();
+        var first = buffer.data;
+        var typed = Generators.letterStrings(first.length + 1, first.length + 1).next();
+
+        typed.chars().forEach(unit -> buffer.add((char) unit));
+
+        assertAll(
+                            () -> assertArrayEquals(new char[first.length], first),
+                            () -> assertArrayEquals(typed.toCharArray(), buffer.take()));
     }
 
     @Test
@@ -149,10 +264,15 @@ class SecretReaderTest {
     @Test
     @DisplayName("Ctrl+C cancels the entry and clears the buffer")
     void ctrlC() throws Exception {
-        try (var terminal = terminal("abc\u0003")) {
-            var writer = new PrintWriter(rendered, true);
-            assertThrows(UserInterruptException.class, () -> SecretReader.read(terminal, writer, "en"));
+        var buffer = new SecretReader.Buffer();
+        try (var terminal = terminal(Generators.letterStrings(8, 20).next() + "\u0003")) {
+            var reader = terminal.reader();
+            assertThrows(UserInterruptException.class, () -> SecretReader.readInto(reader, buffer));
         }
+
+        assertAll(
+                            () -> assertEquals(0, buffer.length()),
+                            () -> assertArrayEquals(new char[buffer.data.length], buffer.data));
     }
 
     @Test

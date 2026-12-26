@@ -5,7 +5,7 @@
 #   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
 #
 # The reports and the projects explorer are reached by their keys, so their captures are the
-# `.after` screens of the keys named last. The printed tree is `plan fix-relay --all`, the plan tree
+# screens of the keys named last. The printed tree is `plan fix-relay --all`, the plan tree
 # the client prints outside a view.
 
 overview-120x30-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | - | -

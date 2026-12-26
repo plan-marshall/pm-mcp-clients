@@ -1,0 +1,144 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.onboarding.DocumentsMode;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/**
+ * Every key of the terminal's own families of texts is used by production code: a text nothing shows
+ * reads in the catalogue and the design as if it were built (TE-248). The other way round, a key without
+ * a text would be printed as it is named.
+ */
+@DisplayName("no key of the terminal's texts is without a use")
+class CatalogueReferenceTest {
+
+    private static final Pattern FAMILIES = Pattern.compile(
+                        "(?:operator\\.(?:projects|devices|consents|credentials|reports|actions\\.settings)|onboard\\.settings)\\..+");
+    private static final List<Path> SOURCES = List.of(Path.of("src/main/java"), Path.of("../pm-api/src/main/java"),
+                        Path.of("../pm-web-app/src"));
+
+    /** The scenario that holds the states of the settings, whose titles both clients compose. */
+    private static final Path STATES = Path.of("../pm-mock-runtime/src/main/resources/scenarios/onboarding.json");
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("each key is named by production code or composed by it")
+    void everyKeyIsUsed(String locale) throws IOException {
+        var used = composedKeys();
+        used.addAll(literals());
+
+        var unused = new TreeSet<>(keys(locale));
+        unused.removeAll(used);
+
+        assertEquals(Set.of(), unused);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("each key production code names or composes has its text")
+    void everyUsedKeyHasItsText(String locale) throws IOException {
+        var missing = composedKeys();
+        missing.addAll(literals());
+
+        missing.removeAll(keys(locale));
+
+        assertEquals(Set.of(), missing);
+    }
+
+    @Test
+    @DisplayName("the test reads the packs and the sources it is about")
+    void readsPacksAndSources() throws IOException {
+        assertFalse(keys("en").isEmpty());
+        assertEquals(keys("en"), keys("de"));
+        assertFalse(literals().isEmpty());
+        assertFalse(settingsStates().isEmpty());
+    }
+
+    private static Set<String> composedKeys() throws IOException {
+        var keys = new TreeSet<String>();
+        settingsStates().forEach(state -> keys.add("onboard." + state + ".title"));
+        PlanSettingsDialogue.GROUPS.forEach(group -> keys.add(PlanSettingsDialogue.PREFIX + group));
+        for (var mode : DocumentsMode.values()) {
+            keys.add("onboard.settings.documents." + mode.wireValue());
+            keys.add("onboard.settings.documents." + mode.wireValue() + "_text");
+        }
+        return keys;
+    }
+
+    /** @return the ids of the settings' states, from which a client composes {@code onboard.<state>.title} */
+    private static List<String> settingsStates() throws IOException {
+        var scenario = JsonTree.asObject(JsonTree.parse(Files.readString(STATES)));
+        var states = JsonTree.object(scenario, "states");
+        return states == null ? List.of()
+                            : states.keySet().stream().filter(state -> state.startsWith("settings.")).toList();
+    }
+
+    private static Set<String> keys(String locale) throws IOException {
+        var keys = new TreeSet<String>();
+        try (Stream<Path> packs = Files.list(Path.of("../pm-api/src/main/resources/messages"))) {
+            for (var pack : packs.filter(path -> path.toString().endsWith("." + locale + ".properties")).toList()) {
+                var properties = new Properties();
+                try (var reader = Files.newBufferedReader(pack, StandardCharsets.UTF_8)) {
+                    properties.load(reader);
+                }
+                keys.addAll(properties.stringPropertyNames());
+            }
+        }
+        keys.removeIf(key -> !FAMILIES.matcher(key).matches());
+        return keys;
+    }
+
+    /** @return every quoted text of the production sources that is a key of the families, no prefix of one */
+    private static Set<String> literals() throws IOException {
+        var quoted = Pattern.compile("[\"'`](" + FAMILIES.pattern().replace("..+", ".[\\w.-]*[\\w-]") + ")[\"'`]");
+        var found = new TreeSet<String>();
+        for (var source : productionFiles()) {
+            var matcher = quoted.matcher(Files.readString(source));
+            while (matcher.find()) {
+                found.add(matcher.group(1));
+            }
+        }
+        return found;
+    }
+
+    private static List<Path> productionFiles() throws IOException {
+        var files = new ArrayList<Path>();
+        for (var root : SOURCES) {
+            try (Stream<Path> paths = Files.walk(root)) {
+                paths.filter(path -> path.toString().matches(".*\\.(?:java|ts|js|svelte)"))
+                                    .filter(path -> !path.toString().contains(".test."))
+                                    .filter(path -> !path.toString().contains("/routes/dev/"))
+                                    .forEach(files::add);
+            }
+        }
+        return files;
+    }
+}

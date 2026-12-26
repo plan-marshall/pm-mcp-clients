@@ -144,6 +144,29 @@ class MockRuntimeTest {
     }
 
     @Test
+    @DisplayName("GET /mock/state counts the open event streams")
+    void stateCountsTheOpenStreams() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING_HAPPY)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            assertEquals(0L, openStreams(client));
+
+            try (var exchange = client.open(HttpRequest.get("/api/v1/events")
+                    .withHeader("Authorization", "Bearer " + runtime.token()))) {
+                assertTrue(exchange.isEventStream());
+                assertEquals(1L, openStreams(client));
+            }
+            client.send(HttpRequest.json("POST", "/mock/stream/drop", "{}"));
+
+            assertEquals(0L, openStreams(client));
+        }
+    }
+
+    private static long openStreams(UnixSocketHttpClient client) throws IOException {
+        var state = JsonTree.asObject(JsonTree.parse(client.send(HttpRequest.get("/mock/state")).body()));
+        return JsonTree.number(state, "streams").longValue();
+    }
+
+    @Test
     @DisplayName("supports name-based scenario switching programmatically and via /mock/scenario")
     void scenarioSwitching() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING_HAPPY)) {

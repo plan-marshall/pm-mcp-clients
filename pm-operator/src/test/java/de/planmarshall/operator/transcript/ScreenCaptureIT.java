@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.transcript;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,12 +24,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
 
 import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.BinaryUnderTest;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
@@ -53,7 +58,8 @@ import picocli.CommandLine;
  * non-comment line of {@code src/test/resources/screen-captures/{set}.txt} is one capture, and the
  * test writes the screen text, the cell attributes and the raw output below
  * {@code target/screens/{set}/} or, with {@code -Dpm.screens.out}, below that directory. A capture
- * that names keys to type before its read also writes the screen those keys opened.
+ * that names keys to type before it shows the state those keys opened, and also writes the screen as it
+ * was before them.
  *
  * <p>It is selected by {@code -Dpm.screens={set}} and skipped without it, so the ordinary
  * integration-test lane pays nothing for it. The command line is documented in
@@ -68,6 +74,10 @@ class ScreenCaptureIT {
     private static final String OUTPUT_PROPERTY = "pm.screens.out";
     private static final String RESOURCE_DIR = "screen-captures";
     private static final String OUTPUT_DIR = "screens";
+    /** Names the screen as it was before the keys a line types before its capture. */
+    private static final String BEFORE = ".before";
+    /** What an entry of the broadcast field starts with when it names a control route, not a body. */
+    private static final String CONTROL_ROUTE = "/mock/";
     private static final Duration SETTLE = Duration.ofMillis(600);
     private static final Duration EXIT_PAUSE = Duration.ofMillis(500);
     private static final Duration MIN_WAIT = Duration.ofSeconds(2);
@@ -89,11 +99,11 @@ class ScreenCaptureIT {
      * One capture line of the set.
      *
      * @param keys       the keys typed after the capture, usually {@code q} to leave the view
-     * @param beforeKeys the keys typed after the capture screen is written, so that the
-     *                   {@code .after} screen shows their state; empty when the capture is the
-     *                   screen the verb opens
-     * @param broadcast  the body {@code POST /mock/broadcast} is sent once the screen settled, so
-     *                   that the capture shows what the pushed event drew; empty for none
+     * @param beforeKeys the keys typed before the capture is written, so that it shows the state they
+     *                   opened; empty when the capture is the screen the verb opens
+     * @param broadcast  what the mock is sent once the screen settled, so that the capture shows what
+     *                   it drew: the body of a {@code POST /mock/broadcast}, or a control route of the
+     *                   mock such as {@code /mock/stream/drop}; empty for none
      * @param expectedExit the exit code the capture expects, {@code 0} when the line names none
      * @param declaresExit whether the line names an expected exit at all
      * @param beforeBroadcast the keys typed once the screen settled and before the broadcast is sent,
@@ -126,9 +136,8 @@ class ScreenCaptureIT {
                             : Path.of("target", OUTPUT_DIR, setName);
         Files.createDirectories(output);
 
-        for (var capture : captures) {
-            capture(capture, output);
-        }
+        // A line that fails does not keep the others from being written.
+        assertAll(setName, captures.stream().map(capture -> () -> capture(capture, output)));
     }
 
     void capture(Capture capture, Path output) throws Exception {
@@ -153,10 +162,21 @@ class ScreenCaptureIT {
                                                             + READY_TIMEOUT);
                 }
                 if (!capture.broadcast().isEmpty()) {
+                    // A console prints an event at once, unless the keys before it opened a dialogue.
+                    var printed = consoleCapture && capture.beforeBroadcast().isEmpty()
+                                        && !capture.broadcast().startsWith(CONTROL_ROUTE);
+                    if (printed) {
+                        assertTrue(awaitEventStream(runtime), capture.name() + " opened no event stream");
+                    }
                     var drawn = session.rawOutput().length();
+                    var before = Set.copyOf(session.screen().lines());
+                    BooleanSupplier answered = printed ? () -> drewALine(session, before)
+                                        : () -> session.rawOutput().length() > drawn;
                     broadcast(runtime, capture.broadcast());
-                    assertTrue(awaitBroadcast(session, drawn, consoleCapture, capture.expectedExit()),
+                    assertTrue(awaitBroadcast(session, answered, consoleCapture, capture.expectedExit()),
                                         capture.name() + " did not settle after the broadcast within " + READY_TIMEOUT);
+                    assertTrue(!printed || drewALine(session, before),
+                                        capture.name() + " drew nothing for its broadcast");
                 }
                 if (!capture.afterBroadcast().isEmpty()) {
                     var drawn = session.rawOutput().length();
@@ -173,27 +193,18 @@ class ScreenCaptureIT {
                     assertTrue(session.awaitReader(READY_TIMEOUT),
                                         capture.name() + "'s output reader did not finish");
                 }
-                var screen = session.screen();
-                var raw = session.rawOutput();
-                assertFalse(raw.isEmpty(), capture.name() + " wrote nothing to the terminal");
-                Files.writeString(output.resolve(capture.name() + ".txt"),
-                                    String.join("\n", screen.lines()) + "\n", StandardCharsets.UTF_8);
-                Files.writeString(output.resolve(capture.name() + ".attrs.txt"),
-                                    attributes(screen), StandardCharsets.UTF_8);
+                assertFalse(session.rawOutput().isEmpty(), capture.name() + " wrote nothing to the terminal");
                 if (!capture.beforeKeys().isEmpty()) {
+                    writeScreen(session, output, capture.name() + BEFORE);
                     var drawn = session.rawOutput().length();
                     DialogueHarness.type(session, capture.beforeKeys());
                     assertTrue(awaitRedraw(session, drawn, capture.beforeKeys()),
                                         capture.name() + " did not redraw after its keys within " + READY_TIMEOUT);
-                    var after = session.screen();
-                    Files.writeString(output.resolve(capture.name() + ".after.txt"),
-                                        String.join("\n", after.lines()) + "\n", StandardCharsets.UTF_8);
-                    Files.writeString(output.resolve(capture.name() + ".after.attrs.txt"),
-                                        attributes(after), StandardCharsets.UTF_8);
                     // The exit keys follow the capture: a short pause keeps a lone Esc in the keys
                     // that opened this state from being read together with the exit key.
                     LockSupport.parkNanos(EXIT_PAUSE.toNanos());
                 }
+                writeScreen(session, output, capture.name());
                 if (session.exitCode() != null) {
                     // A keys-empty capture never consults `settled`, so an unexpected exit has to
                     // be rejected here; only the exit the line declares is a capture.
@@ -219,19 +230,28 @@ class ScreenCaptureIT {
         }
     }
 
+    /** Writes the visible screen and its cell attributes as they are now. */
+    private static void writeScreen(PtySession session, Path output, String name) throws IOException {
+        var screen = session.screen();
+        Files.writeString(output.resolve(name + ".txt"), String.join("\n", screen.lines()) + "\n",
+                            StandardCharsets.UTF_8);
+        Files.writeString(output.resolve(name + ".attrs.txt"), attributes(screen), StandardCharsets.UTF_8);
+    }
+
     /**
      * Waits out the broadcast: until it drew something and the screen settled, or until the grace
      * window passed with nothing drawn (a before-capture of a tree that does not render the event).
      *
-     * @param session the running session
-     * @param drawn   the output length before the broadcast was sent
+     * @param session  the running session
+     * @param answered whether the client drew what the broadcast brings
      * @return {@code true} when the screen settled
      * @throws InterruptedException if interrupted
      */
-    private static boolean awaitBroadcast(PtySession session, int drawn, boolean consoleCapture, int expectedExit)
+    private static boolean awaitBroadcast(PtySession session, BooleanSupplier answered, boolean consoleCapture,
+                        int expectedExit)
                         throws InterruptedException {
         var graceEnd = System.nanoTime() + BROADCAST_GRACE.toNanos();
-        while (session.rawOutput().length() == drawn && System.nanoTime() < graceEnd) {
+        while (!answered.getAsBoolean() && System.nanoTime() < graceEnd) {
             LockSupport.parkNanos(POLL.toNanos());
             if (Thread.interrupted()) {
                 throw new InterruptedException();
@@ -240,10 +260,39 @@ class ScreenCaptureIT {
         return awaitQuiet(session, false, consoleCapture, expectedExit);
     }
 
+    /** A new line that is no prompt: a title of the window or a prompt drawn again is no notice. */
+    private static boolean drewALine(PtySession session, Set<String> before) {
+        return session.screen().lines().stream()
+                            .anyMatch(line -> !line.isBlank() && !line.startsWith("pm ") && !before.contains(line));
+    }
+
+    /** Waits until the mock counts the client's event stream: an event sent before reaches nobody. */
+    private static boolean awaitEventStream(MockRuntime runtime) throws IOException, InterruptedException {
+        var deadline = System.nanoTime() + READY_TIMEOUT.toNanos();
+        while (openStreams(runtime) == 0) {
+            if (System.nanoTime() > deadline) {
+                return false;
+            }
+            LockSupport.parkNanos(POLL.toNanos());
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
+        }
+        return true;
+    }
+
+    private static long openStreams(MockRuntime runtime) throws IOException {
+        var state = JsonTree.asObject(JsonTree.parse(runtime.client().send(HttpRequest.get("/mock/state")).body()));
+        return Objects.requireNonNull(JsonTree.number(state, "streams"), "streams").longValue();
+    }
+
     private static void broadcast(MockRuntime runtime, String body) throws IOException {
         for (var one : body.split(";;")) {
-            var response = runtime.client().send(HttpRequest.json("POST", "/mock/broadcast", one.strip()));
-            assertEquals(200, response.status(), "POST /mock/broadcast refused: " + one);
+            var entry = one.strip();
+            var control = entry.startsWith(CONTROL_ROUTE);
+            var path = control ? entry : CONTROL_ROUTE + "broadcast";
+            var response = runtime.client().send(HttpRequest.json("POST", path, control ? "{}" : entry));
+            assertEquals(200, response.status(), "POST " + path + " refused: " + entry);
         }
     }
 
@@ -373,13 +422,21 @@ class ScreenCaptureIT {
      * The first verb a console runs can take longer than the settle window before it prints, and
      * until then the screen ends with the echo of the line: the prompt's mark and what was typed.
      * A line sent with Enter is always answered by something below that echo, so such a screen is
-     * not the state the keys opened.
+     * not the state the keys opened. Keys that leave a full-screen view for a line dialogue are
+     * answered by the dialogue's prompt, not by the first line above it.
      *
      * @param session the running session
      * @param typed   the keys that were typed
-     * @return {@code false} while the last line of the screen is the echo of the last typed line
+     * @return {@code false} while the last line of the screen is the echo of the last typed line, or while
+     *         a view was left and no prompt stands at the end of the screen
      */
     private static boolean answered(PtySession session, String typed) {
+        var screen = session.screen();
+        var bottom = screen.lines().stream().map(String::stripTrailing)
+                            .filter(line -> !line.isEmpty()).reduce((_, line) -> line).orElse("");
+        if (session.exitCode() == null && screen.alternation().exits() > 0 && !screen.alternateScreenActive()) {
+            return bottom.endsWith("\u203a") || bottom.endsWith(">");
+        }
         if (!typed.endsWith("\n")) {
             return true;
         }
@@ -388,8 +445,6 @@ class ScreenCaptureIT {
         if (last.isEmpty()) {
             return true;
         }
-        var bottom = session.screen().lines().stream().map(String::stripTrailing)
-                            .filter(line -> !line.isEmpty()).reduce((_, line) -> line).orElse("");
         return !bottom.endsWith("\u203a " + last) && !bottom.endsWith("> " + last);
     }
 
@@ -436,7 +491,11 @@ class ScreenCaptureIT {
         }
     }
 
-    private static Capture parse(String line) {
+    /**
+     * @param line one line of a capture set
+     * @return the capture it describes
+     */
+    static Capture parse(String line) {
         var fields = line.split("\\|", -1);
         if (fields.length < 8 || fields.length > 14) {
             throw new IllegalArgumentException(

@@ -7,8 +7,8 @@
 #   setup-*   `project setup cui-parent` in `projects.being-added`, which draws the identity prompt
 #   hold-*    the hold dialogue of the held plan `relay-cursor-order`: the plan view's actions menu
 #             (`a`) taken with Enter, which draws the hold with its acts and asks for one. The screen
-#             this set writes is the plan view the keys were typed on; the hold's own prompt is in
-#             the `.stdout.txt` beside it, because the capture is taken before the keys are typed.
+#             this set writes is the one the keys before the capture opened; the plan view they were
+#             typed on is in the `.before.txt` beside it.
 #
 # `\c` is Ctrl+C: it interrupts the three verb-reached dialogues at their first prompt, and the
 # whole output the run leaves behind is written beside the screen. The hold capture leaves its act

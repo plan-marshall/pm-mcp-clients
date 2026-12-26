@@ -178,6 +178,27 @@ class ConsentWithdrawTest {
     }
 
     @Test
+    @DisplayName("the consents stand on the terminal before the prompt that asks for one, each time it asks")
+    void consentsAreShownBeforeThePrompt() throws Exception {
+        fixture(200, "{\"applied\":true,\"conflict\":false,\"revision\":2}");
+        var input = new ByteArrayInputStream("1\nk\nq\n".getBytes(StandardCharsets.UTF_8));
+        var screen = new ByteArrayOutputStream();
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            ClientEnvironment.capture(fixture.environment()),
+                            () -> new DumbTerminal(input, screen), null);
+
+        int code = PmOperator.execute(context, new PrintWriter(screen, false, StandardCharsets.UTF_8),
+                            new PrintWriter(err), "config", "consents");
+
+        var beforePrompts = screen.toString(StandardCharsets.UTF_8).split("Withdraw: 1-", -1);
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(3, beforePrompts.length, String.join("|", beforePrompts)),
+                            () -> assertTrue(beforePrompts[0].contains("1) look for harnesses"), beforePrompts[0]),
+                            () -> assertTrue(beforePrompts[1].contains("1) look for harnesses"), beforePrompts[1]));
+    }
+
+    @Test
     @DisplayName("a consent conflict names the current value, never an empty one")
     void consentConflictNamesCurrentValue() throws Exception {
         fixture(409, "{\"applied\":false,\"conflict\":true,\"revision\":2,\"current_value\":\"kept\"}");

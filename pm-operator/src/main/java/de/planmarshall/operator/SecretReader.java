@@ -27,12 +27,23 @@ import de.planmarshall.api.message.MessageCatalogue;
  * {@code LineReader.readLine}, whose result is a {@code String} that cannot be cleared and whose
  * history must never see a secret; nothing of what is typed is echoed, no mask and no length is
  * shown, and the buffer is filled with {@code '\0'} when the secret is discarded.
+ *
+ * <p>The clearing covers what this class holds. The request body is JSON text, so each caller converts
+ * the array at one place, where it builds the value to send
+ * ({@code CredentialsCommand#putSecret}, {@code ChoicePrompt#readSecretLine}); that {@code String} and
+ * the body made from it cannot be cleared and live until the garbage collection.
  */
 public final class SecretReader {
 
     private static final int CTRL_C = 3;
     private static final int BACKSPACE = 8;
     private static final int DELETE = 127;
+    private static final int ESCAPE = 27;
+    /**
+     * How long the next character of an escape sequence may take; after it the key was {@code Esc} alone.
+     * Long enough for a slow remote connection: a sequence taken apart would end up in the secret.
+     */
+    private static final long SEQUENCE_MILLIS = 250;
 
     private SecretReader() {
         // Utility class
@@ -81,9 +92,6 @@ public final class SecretReader {
             out.print(prompt);
             out.flush();
             completed = readInto(terminal.reader(), buffer);
-        } catch (UserInterruptException | IOException e) {
-            buffer.clear();
-            throw e;
         } finally {
             terminal.setAttributes(originalAttributes);
         }
@@ -93,17 +101,18 @@ public final class SecretReader {
     }
 
     /**
-     * Fills the buffer from the reader and clears the buffer when the read fails.
+     * Fills the buffer from the reader and clears the buffer when the read fails or is interrupted.
      *
      * @param reader the reader
      * @param buffer the buffer to fill
      * @return {@code true} when a newline ended the secret, {@code false} when the input ended first
-     * @throws IOException on transport failure
+     * @throws IOException            on transport failure
+     * @throws UserInterruptException if the operator presses {@code Ctrl+C} while typing
      */
     static boolean readInto(NonBlockingReader reader, Buffer buffer) throws IOException {
         try {
             return fill(reader, buffer);
-        } catch (IOException e) {
+        } catch (UserInterruptException | IOException e) {
             buffer.clear();
             throw e;
         }
@@ -122,29 +131,76 @@ public final class SecretReader {
                 return true;
             } else if (c == CTRL_C) {
                 throw new UserInterruptException("secret entry cancelled");
-            } else if ((c == BACKSPACE || c == DELETE) && buffer.length() > 0) {
+            } else if (c == BACKSPACE || c == DELETE) {
                 buffer.backspace();
-            } else if (c >= 32) {
+            } else if (c == ESCAPE) {
+                skipSequence(reader);
+            } else if (c >= ' ') {
                 buffer.add((char) c);
             }
         }
     }
 
+    /**
+     * Reads what a key sent after its {@code ESC}, so that an arrow key or an Alt combination
+     * leaves nothing in the secret. A control character, such as the Enter, is never part of a
+     * sequence and stays for the caller.
+     *
+     * @param reader the reader, behind the {@code ESC}
+     * @throws IOException on transport failure
+     */
+    private static void skipSequence(NonBlockingReader reader) throws IOException {
+        var introducer = skipPrintable(reader);
+        if (introducer == 'O') {
+            skipPrintable(reader);
+        } else if (introducer > 0 && Character.isHighSurrogate((char) introducer)) {
+            // Alt with a character of two units, such as an emoji.
+            skipPrintable(reader);
+        } else if (introducer == '[') {
+            var next = skipPrintable(reader);
+            if (next == '[') {
+                // The function keys of the Linux console: ESC [ [ A.
+                skipPrintable(reader);
+                return;
+            }
+            // Parameter and intermediate characters lie below the final one, which starts at '@'.
+            while (next >= ' ' && next < '@') {
+                next = skipPrintable(reader);
+            }
+        }
+    }
+
+    /** Reads the next character of a sequence, or returns a negative value and leaves what is none. */
+    private static int skipPrintable(NonBlockingReader reader) throws IOException {
+        var next = reader.peek(SEQUENCE_MILLIS);
+        return next >= ' ' && next != DELETE ? reader.read() : -1;
+    }
+
     /** A growable secret buffer that is cleared after the request. */
     static final class Buffer {
 
-        private char[] data = new char[64];
+        char[] data = new char[64];
         private int length;
 
         void add(char c) {
             if (length == data.length) {
-                data = Arrays.copyOf(data, data.length * 2);
+                var grown = Arrays.copyOf(data, data.length * 2);
+                Arrays.fill(data, '\0');
+                data = grown;
             }
             data[length++] = c;
         }
 
+        /** Removes the last character, both units of a surrogate pair; an empty buffer stays as it is. */
         void backspace() {
+            if (length == 0) {
+                return;
+            }
+            var pair = length > 1 && Character.isSurrogatePair(data[length - 2], data[length - 1]);
             data[--length] = '\0';
+            if (pair) {
+                data[--length] = '\0';
+            }
         }
 
         int length() {
