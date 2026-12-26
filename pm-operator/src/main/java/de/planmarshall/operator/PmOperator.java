@@ -229,7 +229,7 @@ public final class PmOperator implements Callable<Integer> {
      *
      * @return the exit code of the refusal, which is printed, or {@code null} when the selector may run
      */
-    private static @Nullable Integer refuseBeforeSelection(OperatorContext context, PrintWriter err, String[] args) {
+    static @Nullable Integer refuseBeforeSelection(OperatorContext context, PrintWriter err, String[] args) {
         if (!ProjectSelector.takesOver(args)) {
             return null;
         }
