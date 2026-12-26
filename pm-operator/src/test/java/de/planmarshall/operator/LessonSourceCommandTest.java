@@ -166,7 +166,7 @@ class LessonSourceCommandTest {
                             () -> assertTrue(output.contains("Nothing was sent. File this text yourself on the tracker of "
                                                 + "plan-marshall; the lesson stays here and waits for its release."), output),
                             () -> assertEquals(List.of("/api/v1/projects/" + PROJECT
-                                                + "/actions/lesson_release {\"lesson_id\":\"" + id + "\"}"),
+                                                                    + "/actions/lesson_release {\"lesson_id\":\"" + id + "\"}"),
                                                 releases(server)));
     }
 
@@ -188,7 +188,7 @@ class LessonSourceCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertEquals(List.of("/api/v1/projects/" + PROJECT
-                                                + "/actions/lesson_release {\"lesson_id\":\"" + id + "\"}"),
+                                                                    + "/actions/lesson_release {\"lesson_id\":\"" + id + "\"}"),
                                                 releases(server)));
     }
 

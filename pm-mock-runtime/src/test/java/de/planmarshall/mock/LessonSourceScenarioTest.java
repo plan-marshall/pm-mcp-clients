@@ -116,10 +116,10 @@ class LessonSourceScenarioTest {
             assertEquals("unavailable", release(client, auth, "les-0012", 409).reason());
             assertEquals(404, client.send(releaseRequest(auth, "les-9999")).status());
             assertEquals(400, client.send(HttpRequest.json("POST", "/api/v1/projects/" + PROJECT
-                    + "/actions/lesson_release", "{}").withHeader("Authorization", auth)).status(),
+                            + "/actions/lesson_release", "{}").withHeader("Authorization", auth)).status(),
                     "an act that names no lesson");
             assertEquals(404, client.send(HttpRequest.json("POST", "/api/v1/projects/" + PROJECT
-                    + "/sources/lessons/les-0007/release", "{}").withHeader("Authorization", auth)).status(),
+                            + "/sources/lessons/les-0007/release", "{}").withHeader("Authorization", auth)).status(),
                     "no route of its own");
         }
     }

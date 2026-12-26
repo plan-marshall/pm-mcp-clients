@@ -340,7 +340,7 @@ class AnswerTranscriptTest {
                                 () -> assertTrue(err.toString().contains(line), err.toString()),
                                 () -> assertTrue(posts.isEmpty(), posts.toString()),
                                 () -> assertTrue(server.requests().stream().skip(before)
-                                                    .noneMatch(request -> request.target().contains("/" + ID)),
+                                                                        .noneMatch(request -> request.target().contains("/" + ID)),
                                                     server.requests().toString()));
         }
 
