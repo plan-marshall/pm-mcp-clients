@@ -116,8 +116,8 @@ The result is a report in the epic's own directory and a complete, browsable set
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-41
-- It compares the two clients against PLAN-41's report (Deliverables 4 and 5). It shares no file with any other plan. PLAN-27 changes the terminal client: it is better, but not required, that both its parts have landed first.
+- Depends on: none
+- The operator, 2026-12-25: run it now, beside PLAN-41. It compares the two clients against PLAN-41's report (Deliverables 4 and 5): look for that report on `origin/main` when those deliverables begin and again before the clusters are written. While it is not there, compare against PLAN-41's pictures in `.plan/temp/02_second_ui_review` (read only) and the design, and list what could not be compared, by name, for the orchestrator; never wait for it and never invent an id of it. Review one commit of `main`, taken at the start and named in the report, although PLAN-27 and PLAN-39 change the terminal client meanwhile. It shares no file with any other plan. PLAN-27 changes the terminal client: it is better, but not required, that both its parts have landed first.
 
 ## Hand-Off Command
 
