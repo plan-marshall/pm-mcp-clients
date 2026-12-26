@@ -66,6 +66,9 @@ public final class ConsoleNotice {
     private static final String KIND_OPERATOR_WAIT = "operator_wait";
     private static final String KIND_LANDING_FAILED = "landing_failed";
     private static final String KIND_OVERDUE = "overdue";
+    private static final String KIND_FINDINGS = "findings";
+    private static final String KEY_PLAN_ID = "plan_id";
+    private static final String KEY_EPIC_ID = "epic_id";
     private static final String KEY_UNKNOWN = "common.unknown";
     private static final String PLAN_PREFIX = "plan ";
     private static final String EPIC_PREFIX = "epic ";
@@ -315,7 +318,7 @@ public final class ConsoleNotice {
                                 Map.of(EPIC, safeScope, COUNT, count));
             case KIND_LANDING_FAILED -> MessageCatalogue.format(locale, "operator.console.notice.landing_failed",
                                 Map.of(EPIC, safeScope, WHAT, what, REASON, safeDetail));
-            case "findings" -> MessageCatalogue.format(locale, "operator.console.notice.findings",
+            case KIND_FINDINGS -> MessageCatalogue.format(locale, "operator.console.notice.findings",
                                 Map.of(EPIC, safeScope, COUNT, count));
             case "setup" -> MessageCatalogue.format(locale, "operator.console.notice.setup",
                                 Map.of(KEY_PROJECT, safeScope, WHAT, safeDetail));
@@ -687,7 +690,7 @@ public final class ConsoleNotice {
                 alternative = MessageCatalogue.format(locale, "operator.console.badge.held",
                                     Map.of(COUNT, leadingCount(safeDetail)));
             }
-            case "findings" -> {
+            case KIND_FINDINGS -> {
                 subject = safeScope;
                 alternative = MessageCatalogue.format(locale, "operator.console.badge.findings",
                                     Map.of(COUNT, leadingCount(safeDetail)));
@@ -901,9 +904,9 @@ public final class ConsoleNotice {
             }
         }
         var scope = scopeOf(event);
-        var epic = scope.startsWith(EPIC_PREFIX) || firstText(payload, event, EPIC, "epic_id", null) != null;
-        var plan = scope.startsWith(PLAN_PREFIX) || firstText(payload, event, PLAN_KEY, "plan_id", null) != null;
-        return epic == plan ? List.of("held", "landing_failed", "findings").contains(kind) : epic;
+        var epic = scope.startsWith(EPIC_PREFIX) || firstText(payload, event, EPIC, KEY_EPIC_ID, null) != null;
+        var plan = scope.startsWith(PLAN_PREFIX) || firstText(payload, event, PLAN_KEY, KEY_PLAN_ID, null) != null;
+        return epic == plan ? List.of("held", KIND_LANDING_FAILED, KIND_FINDINGS).contains(kind) : epic;
     }
 
     private static @Nullable String declaredLevel(Map<String, Object> map) {
@@ -920,8 +923,8 @@ public final class ConsoleNotice {
         var payload = payloadOf(event);
         if (firstText(payload, event, "subject_id", SUBJECT, null) == null
                             && firstText(payload, event, SCOPE, SCOPE, null) == null) {
-            var own = epic ? firstText(payload, event, EPIC, "epic_id", null)
-                                : firstText(payload, event, PLAN_KEY, "plan_id", null);
+            var own = epic ? firstText(payload, event, EPIC, KEY_EPIC_ID, null)
+                                : firstText(payload, event, PLAN_KEY, KEY_PLAN_ID, null);
             if (own != null && !own.isBlank()) {
                 return own;
             }
@@ -1182,7 +1185,7 @@ public final class ConsoleNotice {
     }
 
     private static @Nullable String firstScopeString(Map<String, Object> map) {
-        for (var key : List.of(SCOPE, "subject_id", SUBJECT, "epic", "plan", "plan_id", "epic_id", "credential_key")) {
+        for (var key : List.of(SCOPE, "subject_id", SUBJECT, "epic", "plan", KEY_PLAN_ID, KEY_EPIC_ID, "credential_key")) {
             var value = stringOf(map, key);
             if (value != null && !value.isBlank()) {
                 return value;
