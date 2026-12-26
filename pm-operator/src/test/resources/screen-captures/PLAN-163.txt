@@ -2,8 +2,8 @@
 # name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys
 #
 # D1: the plan's changes as a level of the view, opened with `d` on the `running-work` scenario
-# (16-plan-view.adoc#changes, plan-view.adoc#changes). Each capture writes the view it opens and,
-# as `.after.txt`, the level the keys opened: the list at 80 columns, the whole head at 120, and a
+# (16-plan-view.adoc#changes, plan-view.adoc#changes). Each capture shows the level its keys
+# opened (the view before them is `.before.txt`): the list at 80 columns, the whole head at 120, and a
 # file's hunks (`j`, then `Enter`). The list shows one row per file with its mark and counts, the
 # renamed file with where it came from, and the binary and unplanned marks, and the planted control
 # sequence in the binary path is gone. The line that carries the planted sequence is in

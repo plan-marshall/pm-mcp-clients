@@ -2452,6 +2452,8 @@ public final class AnswerCommand implements Callable<Integer> {
         if (picked.consequences() != null) {
             out.println("  " + MessageCatalogue.format(locale, "operator.decision.follows", Map.of("consequence", OutputSafety.stripControlSequences(picked.consequences()))));
         }
+        // The prompt goes to the terminal by itself: what it confirms must be there before it.
+        out.flush();
         while (true) {
             var confirm = readLineSafe(reader, environment, getMessage(locale, "operator.decision.confirm_prompt"));
             var choice = confirm.trim();

@@ -1,7 +1,7 @@
 # Screen captures for PLAN-257: the five levels whose 80-column footer PLAN-254 did not check (D-4,
 # D-6). The renders below are a transcription of the run's screens, captured through
 # ScreenCaptureIT on a real PTY (`-Dpm.screens=PLAN-257`); the capture of a level reached by a key
-# writes it as the `.after` screen, as 27-tui-testing.adoc documents. TuiKeyRegistryTest proves the
+# shows that level, as 27-tui-testing.adoc documents. TuiKeyRegistryTest proves the
 # same rule at 80 and 120 columns; the renders below are the durable record of the run's own footers.
 #
 # Rendered 80x24 footers:
@@ -19,8 +19,8 @@
 # One capture per line, pipe separated:
 #   name | scenario | states | command | keys | columns x rows | locale | environment | keys before the capture
 # The reports, the system and ended work open from the overview (`R`, `S`, `E`); the epic opens from
-# the plan view (`e`). Their footer is the `.after` screen of the named capture; the explorer is the
-# capture itself.
+# the plan view (`e`). Their footer is in the named capture; the explorer is opened
+# without a key.
 
 reports-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | R
 reports-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | R

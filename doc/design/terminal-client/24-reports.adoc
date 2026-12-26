@@ -71,7 +71,7 @@ pm ›
 
 * The line is the console's form of link:../shared/reports.adoc#arrival[Reports, On Entering a Client]: the count and the oldest time from the runtime (`report.arrival.line`), and the command that shows them (`operator.reports.arrival_hint`). A read that names no oldest time prints the count alone (`report.arrival.line_now`).
 * No unread report, no line. The status block counts the unread reports; the prompt does not: its number is what waits for the operator.
-* After a reconnect the line `✓ Reconnected …` names the unread reports too where there are any (`operator.reports.reconnected`).
+* After a reconnect the line `✓ Reconnected …` names the version of the runtime, the time it is back, the open questions and the running plans (`operator.console.connection.back`), not the unread reports.
 
 [#notice]
 == While the Console Is Open
@@ -91,7 +91,7 @@ pm › config roles --pro
 [#full-screen]
 == In the Full-Screen View
 
-`R` in the overview (xref:15-overview.adoc#full-screen-keys[The Overview, Keys]) opens the unread reports as a level of the same view; the footer of the overview's level of projects carries the count while there are unread reports (`R 5 reports`, `operator.reports.key_count`).
+`R` in the overview (xref:15-overview.adoc#full-screen-keys[The Overview, Keys]) opens the unread reports as a level of the same view; the footer of the overview's level of projects carries the count while there are unread reports (`R 5 reports`, `operator.overview.keys.reports`).
 
 ----
  plan-marshall  Reports · 5 unread                                !18 ▶3 ‖2
@@ -225,10 +225,6 @@ The texts of the reports are those of link:../shared/reports.adoc#texts[Reports,
 |{count, plural, one {# older unread report remains. Run reports to see the unread list.} other {# older unread reports remain. Run reports to see the unread list.}}
 |{count, plural, one {# älterer ungelesener Bericht bleibt. Führe reports aus, um die ungelesene Liste zu sehen.} other {# ältere ungelesene Berichte bleiben. Führe reports aus, um die ungelesene Liste zu sehen.}}
 
-|`operator.reports.key_count`
-|{count, plural, one {# report} other {# reports}}
-|{count, plural, one {# Bericht} other {# Berichte}}
-
 |`operator.reports.keys.details`
 |details
 |Details
@@ -240,10 +236,6 @@ The texts of the reports are those of link:../shared/reports.adoc#texts[Reports,
 |`operator.reports.keys.read_all`
 |read all shown
 |alle gezeigten gelesen
-
-|`operator.reports.reconnected`
-|{count, plural, one {# unread report} other {# unread reports}}: reports
-|{count, plural, one {# ungelesener Bericht} other {# ungelesene Berichte}}: reports
 
 |`operator.reports.not_found`
 |{id} is no report of this machine; reports lists the unread ones.
