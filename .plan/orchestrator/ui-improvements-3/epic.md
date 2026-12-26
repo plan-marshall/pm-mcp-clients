@@ -39,7 +39,7 @@ The operator, 2026-12-26: "For each, web and CLI create a maximum of 5-10 plans:
 |---|---|---|
 | PLAN-41, web review | report written, 389 findings (1 blocker, 34 major), 13 proposed clusters, 7 questions; pull request not yet open | `ui-improvements-2/reviews/02-second-ui-review/` |
 | PLAN-42, terminal review | running | `ui-improvements-2/reviews/02-second-cli-review/` |
-| PLAN-43, design review | running, boards ready, waits for the operator's choices; 7 proposed plans (A to G) | `.plan/temp/03_design_review/`, then `doc/design/` |
+| PLAN-43, design review | running; the operator agreed to all ten recommendations and to the 7 proposed plans (A to G) on 2026-12-26; the design documents follow | `.plan/temp/03_design_review/`, then `doc/design/` |
 | Four defects the operator saw, 2026-12-25 | recorded | `ui-improvements-2/epic.md`, Open Defects |
 | Code follow-ups of the document review, 2026-12-25 | in the inbox of `ui-improvements-2` through #984, not yet drained | `ui-improvements-2/inbox/` |
 
@@ -54,6 +54,7 @@ The reviews looked at screens only. The code audit of the old `ui-audit` (three 
 - 2026-12-26 — The operator: the three results are read together and get an epic of their own; five to ten plans for each client; the only limit is 90 files in a pull request.
 - 2026-12-26 — The operator: the reviews become one skill, `ui-audit`, with web, cli, normal and full, and an explicit choice between visual and code, never both in one run (code: Svelte for the web, picocli for the terminal); the design work becomes a skill with the ways optimize, add and rethink; installed skills are used and not copied; "yes, use skill-creator". `/skill-doctor` reports use and context cost only (tried on 2026-12-26), so it measures and does not make or check a skill.
 - 2026-12-26 — Taken over from `ui-improvements-2`: four plans at a time, profile `default` (`consolidating` would leave every minor finding unplanned), `/land-spec` without an effort argument, zero open Sonar findings at landing.
+- 2026-12-26 — The operator agreed to all proposals of PLAN-43: "I like it, agreed to all proposals / teh updated design". Its plans A to G are agreed in content; `decompose` may join them with the findings of PLAN-41 and PLAN-42 by files changed. B waits for the operator's pictures, E for the engine, F and G for the form of the time on the wire (T-1).
 
 ## Open Defects
 
