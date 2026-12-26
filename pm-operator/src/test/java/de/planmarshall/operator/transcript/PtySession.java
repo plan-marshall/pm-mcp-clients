@@ -48,11 +48,7 @@ public final class PtySession implements AutoCloseable {
     private static final Duration POLL = Duration.ofMillis(25);
 
     /** The console's prompt forms: bare, with the needs count, lifecycle, and ASCII. */
-    private static final String CONSOLE_PROMPT_BARE = "pm \u203a";
-    private static final String CONSOLE_PROMPT_ASCII = "pm >";
-    private static final String CONSOLE_PROMPT_BADGED = "pm [";
-    private static final String CONSOLE_PROMPT_NEEDS = "pm !";
-    private static final String CONSOLE_PROMPT_LIFECYCLE = "pm (";
+    private static final List<String> CONSOLE_PROMPTS = List.of("pm \u203a", "pm >", "pm [", "pm !", "pm (");
 
     /** The last sentence of {@code operator.console.exit_open} in every language, as written and in ASCII. */
     private static final List<String> LEAVE_AGAIN = leaveAgain();
@@ -197,13 +193,12 @@ public final class PtySession implements AutoCloseable {
         return awaitScreen(PtySession::atConsolePrompt, timeout).isPresent();
     }
 
-    private static boolean atConsolePrompt(AnsiScreen snapshot) {
-        var screen = String.join("\n", snapshot.lines());
-        return screen.contains(CONSOLE_PROMPT_BARE)
-                            || screen.contains(CONSOLE_PROMPT_ASCII)
-                            || screen.contains(CONSOLE_PROMPT_BADGED)
-                            || screen.contains(CONSOLE_PROMPT_NEEDS)
-                            || screen.contains(CONSOLE_PROMPT_LIFECYCLE);
+    static boolean atConsolePrompt(AnsiScreen snapshot) {
+        // An earlier prompt stays on the scrollback above what a verb wrote, so only the last line counts.
+        var bottom = snapshot.lines().stream().map(String::stripTrailing)
+                            .filter(line -> !line.isEmpty()).reduce((_, line) -> line).orElse("");
+        return (bottom.endsWith("\u203a") || bottom.endsWith(">"))
+                            && CONSOLE_PROMPTS.stream().anyMatch(bottom::contains);
     }
 
     /**

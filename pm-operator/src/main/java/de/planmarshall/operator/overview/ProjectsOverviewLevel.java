@@ -302,7 +302,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             rows.addAll(needsRefusal.rows());
         }
         var bands = new ArrayList<Band>();
-        if (needsRefusal == null && needsOperator != null && !needsOperator.items().isEmpty()) {
+        if (needsOperator != null && !needsOperator.items().isEmpty()) {
             var needs = NeedsBand.build(this, locale, clock, columns, unfolded);
             bands.add(new Band(BAND_NEEDS, Glyphs.NEEDS, Style.Role.ATTENTION, "operator.overview.band.needs",
                                 needsOperator.total(), needs));

@@ -107,6 +107,23 @@ class AnsiScreenTest {
     }
 
     @Test
+    @DisplayName("leaving the alternate screen shows the main screen and its cursor as they were")
+    void leavingTheAlternateScreenRestoresTheMainScreen() {
+        var before = Generators.letterStrings(3, 8).next();
+        var view = Generators.letterStrings(9, 20).next();
+        var after = Generators.letterStrings(3, 8).next();
+        var bold = "\u001b[1m" + before + "\u001b[0m";
+
+        var active = AnsiScreen.parse(bold + "\u001b[?1049h\u001b[H" + view, 40, 4);
+        var left = AnsiScreen.parse(bold + "\u001b[?1049h\u001b[2;5H" + view + "\u001b[?1049l" + after, 40, 4);
+
+        assertAll(
+                            () -> assertEquals(List.of(view, "", "", ""), active.lines(), "the view starts empty"),
+                            () -> assertEquals(List.of(before + after, "", "", ""), left.lines()),
+                            () -> assertTrue(left.cellStyles().getFirst().getFirst().bold(), "the attributes came back"));
+    }
+
+    @Test
     @DisplayName("keeps a wide glyph in one column and drops the continuation cell")
     void keepsWideGlyphs() {
         var screen = AnsiScreen.parse("\u4e2d\u6587 ok", 10, 2);
