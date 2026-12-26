@@ -7,6 +7,8 @@ workstream: WS-06
 >
 > What is NOT here, and why: a record for every event of the catalogue that has none today (nobody would use it); the routes; the engine's or the daemon's side; the answers that G27 expected as questions, because the documents already give them (Standing Constraints, _The two rules that settle most differences_).
 >
+> Extended 2026-12-26 at the drain: Deliverable 8 (the contract's closed lists, from the document review of 2026-12-25), and the answers of the owners on P-1 and on the events (`clients-input-2026-12-26-001`; clients #992, documentation #294). The lists are read at clients `cf39cd35b`.
+>
 > Extended 2026-12-25 to seven deliverables at the `analyze` of PLAN-37: core answered two contract points of REQ-7 (Deliverables 5 and 6), and Deliverable 7 takes what PLAN-37 left. The number of deliverables of a staged plan may grow to eight by the leftover rule. Deliverables 5 to 7 share no file with 1 to 4 except the mock's engine and its scenarios.
 
 ## Objective
@@ -16,7 +18,7 @@ The event catalogue of the specification is the closed list of what the runtime 
 ## Deliverables
 
 1. **`pm-api` has one name and one record per event, with the catalogue's members**
-   - What: (a) *Names*: `EventName` gets `favourites.changed`, `workflow.unit_put` and `workflow.unit_deleted`. `machine.settings_changed`, `onboarding.step_completed`, `project.enrolled`, `project.released` (as an event; the report kind of that name stays), `plan.paused`, `plan.resumed`, `plan.cancelled` and `landing.failed` go, with their records; what they said is `settings.changed`, `progress.changed`, `project.changed`, `activity.changed`, `scope.ended` and `hold.opened`. (b) *Members*: the records of `hold.*`, `phase.changed`, `task.off_track`, `state.*`, `subworkflow.*`, `step.*`, `report.read`, `runtime.draining`, `cleanup.decided` and `decision.closed` get the members the catalogue names and lose the others. The remaining event records are compared in the same pass, and the landing report has one row per record with what changed. (c) *Duplicates*: `task.off_track`, `device.renamed` and `device.revoked` keep one record each; the three records of `api/web`, which have no caller, go. (d) *The guard*: a test reads the tables of `06-event-catalogue.adoc` and compares the names in both directions and the members of every record.
+   - What: (a) *Names*: `EventName` gets `favourites.changed`, `workflow.unit_put` and `workflow.unit_deleted`. `machine.settings_changed`, `onboarding.step_completed`, `project.enrolled`, `project.released` (as an event; the report kind of that name stays), `plan.paused`, `plan.resumed`, `plan.cancelled` and `landing.failed` go, with their records; what they said is `settings.changed`, `progress.changed`, `project.changed`, `activity.changed`, `scope.ended` and `hold.opened`. (b) *Members*: the records of `hold.*`, `phase.changed`, `task.off_track`, `state.*`, `subworkflow.*`, `step.*`, `report.read`, `runtime.draining`, `cleanup.decided` and `decision.closed` get the members the catalogue names and lose the others. Since #992 the catalogue also has `plan.wait_changed` (`plan_id`, `state_entered_at`, the first open `wait`), which gets its name, its record and an event of the mock; showing it belongs to the plans for the time. `project.mark_changed` and `epic.mark_changed` carry ids only: record and mock lose the mark, and both clients read the project or the epic again. The remaining event records are compared in the same pass, and the landing report has one row per record with what changed. (c) *Duplicates*: `task.off_track`, `device.renamed` and `device.revoked` keep one record each; the three records of `api/web`, which have no caller, go. (d) *The guard*: a test reads the tables of `06-event-catalogue.adoc` and compares the names in both directions and the members of every record.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: the guard test finds no difference, and it fails at 48672fd5f for a name missing in `pm-api`, for a name missing in the catalogue and for a record with another member; none of the eight names occurs in a main source of `pm-api`; one record per event name is left (evidence order: `test-first`).
@@ -50,6 +52,12 @@ The event catalogue of the specification is the closed list of what the runtime 
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing, pm-documents:ref-asciidoc
    - Persona: plan-marshall:persona-implementer
    - Done when: a test opens the palette over a running recording, presses `Escape` and finds the palette closed and the recording running, a second `Escape` cancels it, and it fails at c6e7e5933; `Escape` in a dialog around the field still cancels the recording first; the test of the failed method reads the new sentence; the end-to-end test fails when a dictated text is sent from the decision (shown once by a planted send, not kept); each sentence of (d) names what the code does (evidence order: `test-first`).
+8. **The contract's closed lists: relations and error codes**
+   - What: Two closed lists of `pm-api` lag behind the documents. (a) `LinkRelation` has six values; the hypermedia format of core (`01-representation-and-link-forms.adoc`, _Resources_, on `origin/main`) has thirteen: `self`, `project`, `epic`, `plan`, `process`, `activity`, `detail`, `next`, `prev`, `status`, `web`, `credentials`, `events`. `STOP` names an act and goes; an act is never a relation. (b) `ApiErrorCode` lacks `pin_missing`, `release_url_missing`, `import_invalid`, `pin_unchanged`, `rebaseline_stale` and `local_transcription_unavailable` (`01-processes-and-transport.adoc`, the list of `400` and `409`); the web app's test already uses the text key of the last one. (c) `EntryCatalogueTest` checks a sentence with the command `pm-operator web lan`, which does not exist; it uses the command the entry prints. The clients show a code they meet with its text; no client gets a new act here.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: a test holds the relations and the error codes against the two documents' lists in both directions and fails at cf39cd35b for STOP, for a missing relation and for each of the six codes; every new code has its text in both languages; no class names STOP (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -63,7 +71,7 @@ The event catalogue of the specification is the closed list of what the runtime 
 - **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`. Never let a guide add a dependency. Name the guides applied in the landing report.
 - **A reviewer's request is checked against this spec and the catalogue before it is followed.**
 - Order: 1, then 2, then 3 and 4. The guard of Deliverable 1 is written first. 5, 6 and 7 are independent of them and of each other. If the change is split (_Setup_ 1), 1 to 4 are one part and 5 to 7 the other.
-- **P-1 is accepted, and the owners' documents do not say so yet** (read 2026-12-25): `doc/input_from_clients.adoc` of the documentation still lists the question, and core's `web-devices.schema.json` says that the entry issues codes as `pair` does. Read both again at the start. Where they now say something else than Deliverable 6, stop that deliverable and ask the operator; where they are silent, build it and repeat the difference in the landing report.
+- **P-1 stands in the owners' documents** since 2026-12-26: `cli-and-security/03-web-server.adoc`, _Pairing Protocol_ (`verb` is required, `pair` or `open`), `01-cli-and-installer.adoc` here, and core's `web-devices.schema.json`. Deliverable 6 is built as written; only the documents' sentence is there already.
 - **`call_id` is untrusted and optional.** It is compared and never shown, stored or used as a key of anything else.
 - Build goals, run as the land-spec skill says (_Builds_, never `./mvnw`): the module builds, `verify -Pe2e -pl pm-web-e2e -am -Dpm.mock.webPort=20400 -Dpm.web.port=20401`, `verify -Ppre-commit` and then `verify` at the head. Ports: mock web `20400`, app `20401` (`AGENTS.md`: `20000 + 10 × NN`). A server on the default ports is no reason to pause; a taken assigned port is.
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No timer wait in a test. Pre-1.0: no shim, no second spelling kept beside the specified one.
@@ -194,6 +202,9 @@ The event catalogue of the specification is the closed list of what the runtime 
 - OBSERVED: `doc/specification/cli-and-security/01-cli-and-installer.adoc`
 - OBSERVED: `doc/specification/cli-and-security/03-web-app.adoc`
 - OBSERVED: `doc/implementation-watch/cli-and-security.adoc`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/resource/LinkRelation.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/resource/ApiErrorCode.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/message/EntryCatalogueTest.java`
 
 ## Dependencies and Sequencing
 
