@@ -820,7 +820,7 @@ final class StartDialogue {
             var typed = typedId();
             var row = typed != null ? text("start.ready.id_typed", Map.of("id", typed))
                                 : text("start.ready.id_row", Map.of("id", ready.planId(),
-                                                    KEY_ORIGIN, text("start.ready.id_origin_free", Map.of())));
+                                KEY_ORIGIN, text("start.ready.id_origin_free", Map.of())));
             var id = prompt.askRaw(row, KEY_STATE_READY, row, entry.entryId());
             if (!id.isEmpty()) {
                 idOverride = id;

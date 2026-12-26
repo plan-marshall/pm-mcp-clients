@@ -260,8 +260,8 @@ class StartDialogueContractTest {
     @DisplayName("a refusal that carries no ready step still names its cause")
     void refusalWithoutAReadyStepNamesItsCause() throws Exception {
         var id = lowerLetters();
-        var bare = StartStateResource.of(entry(EntryKind.PLAN, StartState.READY, id), null, null, null, List.of(),
-                            CommitRefusal.idTaken(id, id + "-2"));
+        var bare = StartStateResource.of(entry(EntryKind.PLAN, StartState.READY, id), null, null, null, List.of())
+                            .withCommitRefused(CommitRefusal.idTaken(id, id + "-2"));
         var ready = refused(EntryKind.PLAN, id, null);
 
         var outcome = run((request, response) -> response.json(200,
@@ -536,8 +536,9 @@ class StartDialogueContractTest {
 
     private static StartStateResource refused(EntryKind entryKind, String id, @Nullable CommitRefusal refusal) {
         var ready = new StartReadyResource(null, id, true, false, null, List.of(), null, false, null, null, null, null);
-        var state = StartState.fromWire(entryKind.epic() ? "start-epic.ready" : "start.ready");
-        return StartStateResource.of(entry(entryKind, state, id), ready, null, null, List.of(), refusal);
+        var readyState = StartState.fromWire(entryKind.epic() ? "start-epic.ready" : "start.ready");
+        var state = StartStateResource.of(entry(entryKind, readyState, id), ready, null, null, List.of());
+        return refusal == null ? state : state.withCommitRefused(refusal);
     }
 
     private static EntryResource entry(EntryKind entryKind, StartState state, String id) {

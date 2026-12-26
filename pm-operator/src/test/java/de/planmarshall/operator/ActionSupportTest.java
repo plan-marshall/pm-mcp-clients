@@ -34,6 +34,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
@@ -43,7 +44,11 @@ import picocli.CommandLine.Model.CommandSpec;
 @DisplayName("ActionSupport")
 @EnableGeneratorController
 @EnabledOnOs({OS.MAC, OS.LINUX})
+@Timeout(60)
 class ActionSupportTest {
+
+    /** The end of a read-back's keys: an Enter typed before they stand there accepts nothing. */
+    private static final String READ_BACK_KEYS = "r) reject   ?";
 
     private RuntimeFixture fixture;
     private StringWriter out;
@@ -144,7 +149,7 @@ class ActionSupportTest {
                             ClientEnvironment.capture(env), virtual::terminal, null);
         activeContext.setConsoleActive(true);
 
-        virtual.type("\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n");
         var code = ActionSupport.chat(activeContext, spec, "plan", "p-1", false);
         assertEquals(0, code, "the chat leaves back with 0");
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");
@@ -209,7 +214,7 @@ class ActionSupportTest {
         var activeContext = new OperatorContext(env, fixture.base().getParent(), true,
                             ClientEnvironment.capture(env), virtual::terminal, null);
 
-        virtual.type("\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n");
         var code = OperatorActions.chatAboutEnded(activeContext, new PrintWriter(out, true), "plan", "p-1");
         assertEquals(0, code, "the ended work chat leaves back with 0");
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");

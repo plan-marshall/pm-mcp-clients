@@ -25,6 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.start.CommitRefusal;
 import de.planmarshall.api.start.EntryKind;
@@ -43,7 +44,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.jspecify.annotations.Nullable;
 
 /**
  * An {@code Enter} typed while the runtime still works on the last act answers no step it leads to:
@@ -161,7 +161,8 @@ class UnseenAnswerTest {
                             List.of(SourceKindOffer.available(SourceKind.DESCRIPTION)), true, false,
                             "start.chat.waits", null, List.of(), null);
         var ready = new StartReadyResource(null, id, true, false, null, List.of(), null, false, null, null, null, null);
-        return StartStateResource.of(entry, ready, null, null, List.of(), refusal);
+        var state = StartStateResource.of(entry, ready, null, null, List.of());
+        return refusal == null ? state : state.withCommitRefused(refusal);
     }
 
     private static String cut(String epic) {
