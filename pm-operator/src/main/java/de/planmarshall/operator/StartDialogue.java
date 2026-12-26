@@ -269,7 +269,12 @@ final class StartDialogue {
                         return exit.getAsInt();
                     }
                 }
-                case EPIC_ADOPT -> adoption();
+                case EPIC_ADOPT -> {
+                    var exit = adoption();
+                    if (exit.isPresent()) {
+                        return exit.getAsInt();
+                    }
+                }
                 case EPIC_ADOPT_FAILED -> adoptionFailed();
                 case REFUSED, EPIC_REFUSED -> {
                     renderer.refused(Objects.requireNonNull(current.refusal(), "refusal"));
@@ -1159,52 +1164,60 @@ final class StartDialogue {
     // ---------------------------------------------------------------------------------------------
     // Epic adoption
 
-    private void adoption() throws IOException {
+    /**
+     * @return the exit code after an answer that is none of an adoption, empty where the dialogue goes on
+     */
+    private OptionalInt adoption() throws IOException {
         var entry = entry();
         if (answers.adopt != null && !answers.adopt.isBlank()) {
-            adopt(answers.adopt);
-            return;
+            return adopt(answers.adopt);
         }
         if (!prompt.asks()) {
             StartPrompt.missing(KEY_STATE_ADOPT, text(KEY_ADOPT_PROMPT, Map.of()), entry.entryId());
-            return;
+            return OptionalInt.empty();
         }
         renderer.adoption(entry);
         var answer = prompt.askRaw(text(KEY_ADOPT_PROMPT, Map.of()), KEY_STATE_ADOPT,
                             text(KEY_ADOPT_PROMPT, Map.of()), entry.entryId());
         if ("n".equalsIgnoreCase(answer)) {
             state = act("new", Map.of());
-            return;
+            return OptionalInt.empty();
         }
         if (leaves(answer)) {
             throw new StartPrompt.StartLeftException();
         }
         var index = indexIn(answer, entry.adoptableEpics().size());
         if (index > 0) {
-            adopt(entry.adoptableEpics().get(index - 1).epicId());
-            return;
+            return adopt(entry.adoptableEpics().get(index - 1).epicId());
         }
         // An answer that names no epic of the offer adopts nothing; the offer is shown again.
         unoffered(answer, range(entry.adoptableEpics().size()) + ", n, " + leaveKey() + ", ?");
+        return OptionalInt.empty();
     }
 
-    private void adopt(String epicId) throws IOException {
+    private OptionalInt adopt(String epicId) throws IOException {
         var entryId = entry().entryId();
         try {
             state = api.act(entryId, "adopt:" + epicId, Map.of());
         } catch (StartApi.StartActException _) {
             answers.adopt = null;
             state = api.fetch(entryId);
-            return;
+            return OptionalInt.empty();
         }
-        if (stateOf(state) != StartState.EPIC_COMMITTED) {
+        var reached = stateOf(state);
+        if (reached == StartState.EPIC_ADOPT_FAILED) {
             // The runtime adopted nothing; the state it answered says why, and the loop shows it.
             answers.adopt = null;
-            return;
+            return OptionalInt.empty();
+        }
+        if (reached != StartState.EPIC_COMMITTED) {
+            // Going on from another state would act on it, and create an epic nobody asked for.
+            return OptionalInt.of(notUnderstood());
         }
         prompt.line(Style.Role.DONE, "start.adopt.done", Map.of("epic", OutputSafety.stripControlSequences(epicId)));
         adopted = true;
         adoptedEpic = epicId;
+        return OptionalInt.empty();
     }
 
     private void adoptionFailed() throws IOException {

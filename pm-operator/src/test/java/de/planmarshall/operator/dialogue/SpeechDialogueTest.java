@@ -108,6 +108,8 @@ class SpeechDialogueTest {
 
     /** The two consents that send what is dictated, with no fact but their kind and, for a provider, its address. */
     static Stream<Arguments> sendingConsents() {
+        var id = Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        var address = "https://" + Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT) + ".example";
         return Stream.of(
                             Arguments.of("en", Map.of("kind", "transcribe_browser"),
                                                 "let the browser turn dictation into text",
@@ -115,14 +117,14 @@ class SpeechDialogueTest {
                             Arguments.of("de", Map.of("kind", "transcribe_browser"),
                                                 "den Browser Diktiertes in Text umwandeln lassen",
                                                 "Sendet: An den Sprachdienst des Browsers, den du benutzt: Chrome und Edge den Cloud-Dienst ihres Herstellers, Safari den Dienst von Apple oder dieses Gerät."),
-                            Arguments.of("en", Map.of("kind", "transcribe_provider", "provider_id", "openai",
-                                                                    "base_url", "https://api.openai.example"),
+                            Arguments.of("en", Map.of("kind", "transcribe_provider", "provider_id", id,
+                                                                    "base_url", address),
                                                 "send dictation to a speech provider",
-                                                "Sends: To openai (https://api.openai.example)."),
-                            Arguments.of("de", Map.of("kind", "transcribe_provider", "provider_id", "openai",
-                                                                    "base_url", "https://api.openai.example"),
+                                                "Sends: To " + id + " (" + address + ")."),
+                            Arguments.of("de", Map.of("kind", "transcribe_provider", "provider_id", id,
+                                                                    "base_url", address),
                                                 "Diktiertes an einen Sprach-Provider senden",
-                                                "Sendet: An openai (https://api.openai.example)."));
+                                                "Sendet: An " + id + " (" + address + ")."));
     }
 
     @ParameterizedTest(name = "{0}: {1}")

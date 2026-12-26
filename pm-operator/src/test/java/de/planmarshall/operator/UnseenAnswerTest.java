@@ -72,8 +72,11 @@ class UnseenAnswerTest {
 
     @AfterEach
     void close() throws Exception {
-        term.close();
-        fixture.close();
+        try {
+            term.close();
+        } finally {
+            fixture.close();
+        }
     }
 
     @Test

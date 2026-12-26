@@ -504,6 +504,7 @@ final class StartRegistry {
         var state = walkedState(declared);
         var entryId = JsonTree.string(fixture, KEY_ENTRY_ID);
         var entry = new StartEntry(entryId != null ? entryId : nextEntryId(), kind, projectId, state);
+        entry.created = StartState.committedOf(kind).wireValue().equals(state);
         entry.throughSources = STATE_SOURCES.equals(state);
         entry.title = JsonTree.string(fixture, KEY_TITLE);
         entry.objective = JsonTree.string(fixture, KEY_OBJECTIVE);

@@ -9,7 +9,12 @@ import ConsentScreen from './ConsentScreen.svelte';
 import SpeechLine from './SpeechLine.svelte';
 import SpeechScreen from './SpeechScreen.svelte';
 import type { OfferedLink, OnboardingScreenContext } from './screens';
-import { acceptsProviderValue, PROVIDER_FIELDS as FIELDS, SPEECH_METHODS } from './speech';
+import {
+  acceptsProviderValue,
+  failedCheckOf,
+  PROVIDER_FIELDS as FIELDS,
+  SPEECH_METHODS,
+} from './speech';
 
 /**
  * The speech role's screens (PM-WF-24; onboarding-steps-4-7.adoc, The Speech Role): the choice of
@@ -117,6 +122,22 @@ describe('the choice of methods', () => {
 
     expect(wireNames).toContain('browser');
     expect(SPEECH_METHODS).toEqual(wireNames);
+  });
+
+  it('knows the reason of every end of a check the contract names, and of no other', () => {
+    const contract = fs.readFileSync(
+      path.resolve(
+        __dirname,
+        '../../../../../pm-api/src/main/java/de/planmarshall/api/speech/SpeechCheckOutcome.java',
+      ),
+      'utf-8',
+    );
+    const ends = [...contract.matchAll(/^ {4}[A-Z_]+\("([a-z_]+)", (?:"([a-z._]+)"|null)\)/gm)];
+
+    expect(ends.map((end) => end[1])).toContain('found');
+    expect(ends.map((end) => failedCheckOf({ outcome: end[1] })?.key)).toEqual(
+      ends.map((end) => end[2]),
+    );
   });
 
   it('names each method with where its audio goes and chooses none at first', () => {

@@ -228,6 +228,8 @@ final class SpeechRegistry {
     private @Nullable SpeechProvider walkProvider;
     /** The last check of the open walk, until the walk goes on. */
     private @Nullable CheckedModel walkCheck;
+    /** Whether a reason was injected after the check of the walk was made, which it then outlasts. */
+    private boolean injectedSinceCheck;
 
     /**
      * @param ledger         the engine's remembered consents
@@ -752,6 +754,7 @@ final class SpeechRegistry {
             // new model is looked for then, and a model checked already stays as it is.
             if (grantedOnce.contains(SpeechMethod.LOCAL) || ledger.remembered(ConsentKind.SCAN_SPEECH_MODEL, null)) {
                 walkCheck = check(Objects.requireNonNull(walkModelPath));
+                injectedSinceCheck = false;
                 return Step.to(STATE_CHECK);
             }
             granted.remove(SpeechMethod.LOCAL);
@@ -769,7 +772,9 @@ final class SpeechRegistry {
         }
         if (granted.contains(SpeechMethod.LOCAL) && walkCheck != null) {
             model = walkCheck;
-            localUnavailable = null;
+            if (!injectedSinceCheck) {
+                localUnavailable = null;
+            }
         }
         walkCheck = null;
     }
@@ -855,6 +860,7 @@ final class SpeechRegistry {
         }
         synchronized (this) {
             localUnavailable = reason;
+            injectedSinceCheck = true;
         }
         response.json(200, Map.of(KEY_SPEECH_LOCAL, reason.wireValue()));
     }

@@ -82,9 +82,15 @@ class SpeechContractTest {
         }
 
         @ParameterizedTest
-        @CsvSource({"transcribe_browser, BROWSER", "scan_speech_model, LOCAL", "transcribe_provider, PROVIDER"})
+        @EnumSource(SpeechMethod.class)
         @DisplayName("is found by the kind of its consent, which names no method beside it")
-        void shouldBeFoundByItsConsent(String kind, SpeechMethod method) {
+        void shouldBeFoundByItsConsent(SpeechMethod method) {
+            var kind = switch (method) {
+                case BROWSER -> "transcribe_browser";
+                case LOCAL -> "scan_speech_model";
+                case PROVIDER -> "transcribe_provider";
+            };
+
             assertEquals(method, SpeechMethod.ofConsent(kind));
         }
 
@@ -101,13 +107,22 @@ class SpeechContractTest {
     class CheckOutcomeTests {
 
         @ParameterizedTest
-        @CsvSource({
-                "FOUND, found,",
-                "NOT_FOUND, not_found, onboard.roles.speech.model_missing",
-                "CHECK_FAILED, check_failed, onboard.roles.speech.sample_failed",
-                "CANCELLED, cancelled, onboard.roles.speech.check_cancelled"})
+        @EnumSource(SpeechCheckOutcome.class)
         @DisplayName("carries the name of its exit and, but for a check that passed, the text of its reason")
-        void shouldCarryWireNameAndReason(SpeechCheckOutcome outcome, String wire, String reasonKey) {
+        void shouldCarryWireNameAndReason(SpeechCheckOutcome outcome) {
+            var wire = switch (outcome) {
+                case FOUND -> "found";
+                case NOT_FOUND -> "not_found";
+                case CHECK_FAILED -> "check_failed";
+                case CANCELLED -> "cancelled";
+            };
+            var reasonKey = switch (outcome) {
+                case FOUND -> null;
+                case NOT_FOUND -> "onboard.roles.speech.model_missing";
+                case CHECK_FAILED -> "onboard.roles.speech.sample_failed";
+                case CANCELLED -> "onboard.roles.speech.check_cancelled";
+            };
+
             assertAll(
                     () -> assertEquals(wire, outcome.wireValue()),
                     () -> assertEquals(outcome, SpeechCheckOutcome.fromWire(wire)),

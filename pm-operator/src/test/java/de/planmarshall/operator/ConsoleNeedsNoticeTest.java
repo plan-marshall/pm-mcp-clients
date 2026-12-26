@@ -363,7 +363,7 @@ class ConsoleNeedsNoticeTest {
                             holdOpened(kind, subject, subjectKind, cause)));
         var byEnvelope = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
                             Map.of("event", "hold.opened", "scope", Map.of("kind", subjectKind, "id", subject),
-                                                "data", Map.of("hold_id", "H-1", "kind", kind, "cause", cause))));
+                                                "data", Map.of("hold_id", holdId(), "kind", kind, "cause", cause))));
 
         assertAll(
                             () -> assertEquals(opened, needs, "the command of needs"),
@@ -390,7 +390,7 @@ class ConsoleNeedsNoticeTest {
     @DisplayName("the notice of an event that names its plan or its epic by id alone prints the command needs prints")
     void noticeOpensThePlaceTheEventNames(String kind, List<String> members) throws Exception {
         var item = new HashMap<String, Object>(Map.of("kind", kind));
-        var data = new HashMap<String, Object>(Map.of("hold_id", "H-1", "kind", kind));
+        var data = new HashMap<String, Object>(Map.of("hold_id", holdId(), "kind", kind));
         for (var member : members) {
             var id = Generators.letterStrings(4, 12).next();
             data.put(member, id);
@@ -408,7 +408,7 @@ class ConsoleNeedsNoticeTest {
     @DisplayName("the scope an event names in words decides what its notice opens, not the other place it names")
     void noticeOpensTheScopeTheEventNames(String kind, String level, String other) {
         var subject = Generators.letterStrings(4, 12).next();
-        var data = Map.of("hold_id", "H-1", "kind", kind, "cause", Generators.letterStrings(4, 12).next(),
+        var data = Map.of("hold_id", holdId(), "kind", kind, "cause", Generators.letterStrings(4, 12).next(),
                             "scope", level + " " + subject, other, Generators.letterStrings(4, 12).next());
 
         var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
@@ -424,7 +424,8 @@ class ConsoleNeedsNoticeTest {
         var subject = Generators.letterStrings(4, 12).next();
 
         var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            holdOpened("findings", subject, subjectKind, "3 new")));
+                            holdOpened("findings", subject, subjectKind,
+                                                Generators.letterStrings(4, 12).next())));
 
         assertEquals("plan".equals(subjectKind) ? command : command + " " + subject, printed);
     }
@@ -435,8 +436,12 @@ class ConsoleNeedsNoticeTest {
         return plain.substring(plain.lastIndexOf("  →  ") + "  →  ".length());
     }
 
+    private static String holdId() {
+        return "H-" + Generators.integers(1, 9999).next();
+    }
+
     private static Map<String, Object> holdOpened(String kind, String subject, String subjectKind, String cause) {
-        return Map.of("event", "hold.opened", "data", Map.of("hold_id", "H-" + Generators.integers(1, 9999).next(), "subject_id", subject,
+        return Map.of("event", "hold.opened", "data", Map.of("hold_id", holdId(), "subject_id", subject,
                             "subject_kind", subjectKind, "kind", kind, "cause", cause));
     }
 

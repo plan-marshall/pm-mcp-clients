@@ -39,7 +39,7 @@
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
-  import { commitRefusalCause, committedWork, isReady, refusesId } from './startAnswer';
+  import { commitRefusalCause, committedWork, isReady, isRefusal, refusesId } from './startAnswer';
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Spinner from '../components/Spinner.svelte';
@@ -181,6 +181,11 @@
   /** The mark ② Ready chose for an epic, from the press that starts it until the runtime keeps it. */
   interface EpicMark {
     mark: IdentityMarkRecord;
+    /**
+     * The id the start asked for, while no answer named the epic it created: an epic of another id
+     * came from another start, and the mark is not its.
+     */
+    askedId?: string;
     /** Why the runtime did not take it, where the pair was in use. */
     refusal: IdentityMarkRefusal | null;
     /** `sending` while the start or the mark's write is on its way, `saved` once it was retried. */
@@ -194,6 +199,12 @@
    */
   let epicMarks: Record<string, EpicMark> = {};
   $: epicMark = epicMarks[entry?.entry_id ?? ''];
+  $: epicMarkOffered =
+    epicMark !== undefined &&
+    epicMark.progress !== 'sending' &&
+    (!epicMark.askedId || epicMark.askedId === createdId);
+  /** Why the last act of the entry brought no answer, or `null` where it brought one. */
+  let actFailure: unknown = null;
 
   /** Whether the abandon question is open; the entry is deleted only on its confirm. */
   let abandonOpen = false;
@@ -727,6 +738,7 @@
     const read = ++entryReadSeq;
     busy = true;
     actionError = '';
+    actFailure = null;
     createUnknown = false;
     try {
       const resource = await apiClient.actEntry(target, link, body);
@@ -739,6 +751,7 @@
       }
       return resource.start;
     } catch (e) {
+      actFailure = e;
       actionError = messageOf(e);
       await refresh();
       return null;
@@ -1006,11 +1019,19 @@
     if (ready?.id_editable) {
       body[epic ? 'epic_slug' : 'plan_slug'] = readyId;
     }
+    const askedId = (ready?.id_editable ? readyId : (ready?.plan_id ?? '')).trim();
+    const before = epicMarks[pressedOn] ?? null;
     if (mark) noteEpicMark(pressedOn, { mark, refusal: null, progress: 'sending' });
     const result = await act('create', body);
     if (!result) {
-      // The epic may exist although no answer came: the mark stays with its entry.
-      if (mark) noteEpicMark(pressedOn, { mark, refusal: null, progress: 'owed' });
+      // The epic may exist although no answer came: the mark stays with its entry. A start the
+      // runtime refused created none, which leaves what an earlier start of the entry still owes.
+      if (mark) {
+        noteEpicMark(
+          pressedOn,
+          isRefusal(actFailure) ? before : { mark, askedId, refusal: null, progress: 'owed' },
+        );
+      }
       return;
     }
     if (result.commit_refused) {
@@ -1023,7 +1044,7 @@
     const work = committedWork(result);
     if (work === null) {
       // The epic may exist here too: the mark is offered once the entry reads as started.
-      if (mark) noteEpicMark(pressedOn, { mark, refusal: null, progress: 'owed' });
+      if (mark) noteEpicMark(pressedOn, { mark, askedId, refusal: null, progress: 'owed' });
       createUnknown = true;
       return;
     }
@@ -1043,10 +1064,16 @@
 
   /**
    * @param id the entry the started step stands on
-   * @returns takes the mark the runtime keeps after that step's retry, whichever entry is open then
+   * @returns takes the mark the runtime keeps after that step's retry, whichever entry is open then.
+   *   The step the retry was pressed on says that it is saved; one opened since offers no mark more
    */
   function epicMarkSavedOn(id: string): (mark: IdentityMarkRecord) => void {
-    return (mark) => noteEpicMark(id, { mark, refusal: null, progress: 'saved' });
+    const generation = entryGeneration;
+    return (mark) =>
+      noteEpicMark(
+        id,
+        generation === entryGeneration ? { mark, refusal: null, progress: 'saved' } : null,
+      );
   }
 
   /**
@@ -1438,7 +1465,7 @@
         <p class="start-view__started" data-testid="started-title">
           {$t('start.started.title', { name: createdTitle || createdId })}
         </p>
-        {#if epic && epicMark && epicMark.progress !== 'sending'}
+        {#if epic && epicMark && epicMarkOffered}
           <section class="start-view__identity" data-testid="started-mark">
             <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
             {#key entry?.entry_id}
@@ -1449,7 +1476,7 @@
                 title={createdTitle}
                 current={epicMark.mark}
                 refused={epicMark.refusal}
-                failed={!epicMark.refusal}
+                failed={!epicMark.refusal && epicMark.progress === 'owed'}
                 onsaved={epicMarkSavedOn(entry?.entry_id ?? '')}
                 testid="started-mark-editor"
               />

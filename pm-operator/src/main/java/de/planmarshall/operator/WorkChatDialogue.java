@@ -516,7 +516,10 @@ final class WorkChatDialogue {
     private @Nullable ChatResource applySubmission(TurnSubmission submission, ChatResource chat,
                         ChatLoopState loop) {
         loop.heldLines.addAll(submission.heldLines());
-        loop.halfTyped = submission.halfTyped();
+        // Where nothing was typed meanwhile, a part begun earlier can still be the last line held.
+        loop.halfTyped = submission.heldLines().isEmpty()
+                            ? loop.halfTyped && !loop.heldLines.isEmpty()
+                            : submission.halfTyped();
         var replyTurnId = submission.replyTurnId();
         if (replyTurnId != null && !submission.completedRefs().isEmpty() && loop.statusTurnIds.add(replyTurnId)) {
             // The completion carries the references; the read-back may not. Render them once, here.

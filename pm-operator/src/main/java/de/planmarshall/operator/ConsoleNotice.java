@@ -716,8 +716,19 @@ public final class ConsoleNotice {
                         Style style) {
         var epic = onEpic(kind, event);
         var scope = holdSubject(event, epic);
-        var contractKind = NeedsOperatorKind.fromWireOrOther(KIND_OPERATOR_WAIT.equals(kind) ? "waits_for_you" : kind);
-        return holdLine(locale, kind, scope, detail, epic, command(contractKind, withoutLevel(scope), epic), style);
+        return holdLine(locale, kind, scope, detail, epic, command(contractKind(kind), withoutLevel(scope), epic),
+                            style);
+    }
+
+    private static NeedsOperatorKind contractKind(String kind) {
+        return NeedsOperatorKind.fromWireOrOther(KIND_OPERATOR_WAIT.equals(kind) ? "waits_for_you" : kind);
+    }
+
+    /** Whether {@code needs} opens the epic of an item that names a plan and an epic, read from its own command. */
+    private static boolean opensTheEpic(NeedsOperatorKind kind) {
+        var item = new NeedsOperatorItem(kind, null, null, new WorkLocation(EPIC, null, null),
+                            new WorkLocation(PLAN_KEY, null, null), null, "nothing");
+        return EPIC.equals(OverviewFormatting.needsItemCommand(item).getFirst());
     }
 
     /** The one derivation of the command {@code needs}, the act {@code !} and the notice share. */
@@ -909,7 +920,7 @@ public final class ConsoleNotice {
         }
         var epic = firstText(payload, event, EPIC, KEY_EPIC_ID, null) != null;
         var plan = firstText(payload, event, PLAN_KEY, KEY_PLAN_ID, null) != null;
-        return epic == plan ? List.of("held", KIND_LANDING_FAILED, KIND_FINDINGS).contains(kind) : epic;
+        return epic == plan ? opensTheEpic(contractKind(kind)) : epic;
     }
 
     private static @Nullable String declaredLevel(Map<String, Object> map) {
