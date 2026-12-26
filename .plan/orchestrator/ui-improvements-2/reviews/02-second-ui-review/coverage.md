@@ -12,7 +12,7 @@ The walk list was built from four sources before anything was judged. A row is o
 
 The design and the use cases describe 807 screens and states. Most are shown by a row of the other sources; the last tables say for each where it is shown, which finding says that it is missing, or why it could not be seen.
 
-A row has 16 pictures: four widths, two languages, two themes. Where fewer were taken, the reason stands beside the number. A verdict of `ok` means that the row was looked at in all its pictures and nothing was found. "Not pictured" means not seen: nothing is concluded about it.
+A row has 16 pictures: four widths, two languages, two themes. Where fewer were taken, the reason stands beside the number. "Same screen as" means that the first picture (1440 px, English, light) was identical, byte for byte, to that of the named row; the other sizes, German and dark were then taken for the named row only. A verdict of `ok` means that the row was looked at in all its pictures and nothing was found. "Not pictured" means not seen: nothing is concluded about it.
 
 ## The walk list
 
@@ -60,12 +60,12 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `missing-decision` | `/decisions/does-not-exist` | fully-onboarded#showroom.active | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 2 4 4 4 2 3 | WR2-037, WR2-038, WR2-283 |
 | `missing-report` | `/reports/does-not-exist` | fully-onboarded#showroom.active | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 4 2 4 2 2 | WR2-038, WR2-044, WR2-292 |
 | `missing-address` | `/does-not-exist` | fully-onboarded#showroom.active | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 1 1 1 1 2 2 | WR2-034 |
-| `rail-collapsed` | `/overview` | running-work#running_work.active, after 1 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 de light | 3 4 4 4 2 4 | WR2-049, WR2-283, WR2-287, WR2-288, WR2-293 |
+| `rail-collapsed` | `/overview` | running-work#running_work.active, after 1 step(s) | 12 of 12: the phone has no rail | 1440 en light, 768 de dark, 1024 de light | 3 4 4 4 2 4 | WR2-049, WR2-283, WR2-287, WR2-288, WR2-293 |
 | `palette` | `/overview` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 4 4 4 4 3 4 | WR2-288, WR2-289 |
 | `palette-results` | `/overview` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 2 2 3 2 3 2 | WR2-051 |
 | `palette-none` | `/overview` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 4 4 4 4 4 4 | ok |
 | `shortcut-help` | `/overview` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de dark | 2 4 4 4 4 2 | WR2-052, WR2-268 |
-| `bottom-more` | `/overview` | running-work#running_work.active, after 1 step(s) | 4 of 4 | 390 en light, 390 de dark | 2 2 4 2 4 2 | WR2-053 |
+| `bottom-more` | `/overview` | running-work#running_work.active, after 1 step(s) | 4 of 4: this part exists on the phone only | 390 en light, 390 de dark | 2 2 4 2 4 2 | WR2-053 |
 | `lan-details` | `/settings?tab=access` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 2 4 4 4 2 2 | WR2-038, WR2-046, WR2-048, WR2-286 |
 | `device-rename` | `/settings?tab=access` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 2 1 4 2 2 2 | WR2-002, WR2-038, WR2-045, WR2-046, WR2-048, WR2-070, WR2-285, WR2-286 |
 | `device-revoke-others` | `/settings?tab=access` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 4 3 2 4 2 2 | WR2-038, WR2-046, WR2-047, WR2-048, WR2-286 |
@@ -81,16 +81,16 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `pair-refused` | `/pair` | onboarding#web.pair, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 4 2 4 4 3 3 | WR2-041, WR2-284, WR2-298 |
 | `pair-redeeming` | `/pair` | onboarding#web.pair, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 4 4 3 4 4 4 | WR2-297 |
 | `pair-done` | `/pair` | fully-onboarded#showroom.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 2 4 3 3 4 | WR2-060, WR2-283, WR2-291, WR2-292 |
-| `pair-short` | `/pair` | onboarding#web.pair | 8 of 8 | 1440 en light, 1024 de dark, 1440 de dark | 4 2 4 4 4 4 | WR2-041 |
+| `pair-short` | `/pair` | onboarding#web.pair | 8 of 8: a low window, taken at the two wide widths | 1440 en light, 1024 de dark, 1440 de dark | 4 2 4 4 4 4 | WR2-041 |
 | `revoked-by-device` | `/overview` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 2 2 2 2 3 | WR2-039, WR2-040, WR2-056, WR2-059, WR2-296 |
 | `revoked-in-terminal` | `/overview` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 2 2 2 4 | WR2-039, WR2-040, WR2-056, WR2-059, WR2-296 |
 | `revoked-expired` | `/overview` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 4 2 2 2 2 2 | WR2-039, WR2-040, WR2-057, WR2-059, WR2-296 |
 | `revoked-listener-off` | `/overview` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 3 4 4 4 2 4 | WR2-001, WR2-288, WR2-293 |
 | `revoked-unknown` | `/overview` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 4 4 3 2 | WR2-041, WR2-058, WR2-284 |
 | `stream-offline` | `/overview` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 3 4 4 4 2 2 | WR2-001, WR2-063, WR2-276, WR2-288, WR2-293, WR2-302 |
-| `waits-320` | `/?lens=waits` | running-work#running_work.active | 4 of 4 | 320 en light, 320 de dark, 320 de light | 3 4 4 3 2 2 | WR2-035, WR2-036, WR2-038, WR2-282, WR2-283, WR2-291, WR2-292 |
-| `overview-320` | `/overview` | running-work#running_work.active | 4 of 4 | 320 en light, 320 de dark, 320 de light | 3 4 4 4 2 4 | WR2-038, WR2-288, WR2-293 |
-| `rail-short` | `/overview` | running-work#running_work.active | 8 of 8 | 1440 en light, 1024 de dark, 1024 en light | 3 4 4 4 3 4 | WR2-288, WR2-293 |
+| `waits-320` | `/?lens=waits` | running-work#running_work.active | 4 of 4: taken for the width of 320 px only | 320 en light, 320 de dark, 320 de light | 3 4 4 3 2 2 | WR2-035, WR2-036, WR2-038, WR2-282, WR2-283, WR2-291, WR2-292 |
+| `overview-320` | `/overview` | running-work#running_work.active | 4 of 4: taken for the width of 320 px only | 320 en light, 320 de dark, 320 de light | 3 4 4 4 2 4 | WR2-038, WR2-288, WR2-293 |
+| `rail-short` | `/overview` | running-work#running_work.active | 8 of 8: a low window, taken at the two wide widths | 1440 en light, 1024 de dark, 1024 en light | 3 4 4 4 3 4 | WR2-288, WR2-293 |
 | `waits-marks` | `/?lens=waits` | running-work#identity.marks-chosen | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 3 4 4 4 2 2 | WR2-035, WR2-036, WR2-282, WR2-283, WR2-291, WR2-292 |
 | `palette-marks` | `/overview` | running-work#identity.marks-chosen, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 3 2 4 3 3 2 | WR2-051, WR2-300, WR2-301 |
 | `palette-project` | `/overview` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 4 4 4 4 3 4 | WR2-300 |
@@ -171,14 +171,14 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `decomposition` | `/epics/relay-hardening/decomposition` | running-work#control.decomposition | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 3 1 3 2 3 2 | WR2-007, WR2-038, WR2-097, WR2-098, WR2-311 |
 | `decomposition-lens` | `/decomposition` | running-work#control.decomposition | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 3 4 4 4 4 3 | WR2-312 |
 | `decomposition-storage` | `/epics/storage-migration/decomposition` | running-work#control.decomposition | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 3 3 3 2 4 3 | WR2-037, WR2-038 |
-| `overview-row-menu` | `/overview` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 768 en light, 390 de dark | 2 4 3 4 3 2 | WR2-001, WR2-065, WR2-067, WR2-077, WR2-078, WR2-079, WR2-082, WR2-288, WR2-293, WR2-312 |
+| `overview-row-menu` | `/overview` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 768 en light, 390 de dark, 1440 en light | 2 4 3 4 3 2 | WR2-001, WR2-065, WR2-067, WR2-077, WR2-078, WR2-079, WR2-082, WR2-288, WR2-293, WR2-312 |
 | `plan-more` | `/plans/fix-relay` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 en light, 390 de dark, 768 en dark | 2 2 4 1 1 1 | WR2-005, WR2-038, WR2-070, WR2-071, WR2-072, WR2-073, WR2-074, WR2-075, WR2-082 |
-| `plan-tokens` | `/plans/fix-relay` | running-work#running_work.active, after 1 step(s) | 12 of 12 | 1440 en light, 1024 de light, 768 de dark | 3 4 4 2 2 3 | WR2-069, WR2-072, WR2-073, WR2-074, WR2-075, WR2-076, WR2-080, WR2-081, WR2-084, WR2-304, WR2-312 |
+| `plan-tokens` | `/plans/fix-relay` | running-work#running_work.active, after 1 step(s) | 12 of 12: the button that opens this part does not stand on the phone | 1440 en light, 1024 de light, 768 de dark | 3 4 4 2 2 3 | WR2-069, WR2-072, WR2-073, WR2-074, WR2-075, WR2-076, WR2-080, WR2-081, WR2-084, WR2-304, WR2-312 |
 | `plan-outline` | `/plans/fix-relay` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 4 4 3 2 3 | WR2-038, WR2-069, WR2-070, WR2-071, WR2-072, WR2-073, WR2-074, WR2-075, WR2-076, WR2-080, WR2-081, WR2-083, WR2-084 |
-| `plan-execute-open` | `/plans/fix-relay` | running-work#running_work.active, after 1 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 en light | 3 4 4 3 3 2 | WR2-069, WR2-072, WR2-073, WR2-074, WR2-075, WR2-076, WR2-080, WR2-084, WR2-303, WR2-304 |
+| `plan-execute-open` | `/plans/fix-relay` | running-work#running_work.active, after 1 step(s) | 12 of 12: the button that opens this part does not stand on the phone | 1440 en light, 768 de dark, 1024 en light | 3 4 4 3 3 2 | WR2-069, WR2-072, WR2-073, WR2-074, WR2-075, WR2-076, WR2-080, WR2-084, WR2-303, WR2-304 |
 | `plan-node-refine` | `/plans/fix-relay` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 3 3 4 3 3 3 | WR2-038, WR2-069, WR2-070, WR2-071, WR2-072, WR2-073, WR2-074, WR2-076, WR2-080, WR2-081, WR2-083, WR2-084, WR2-304 |
-| `plan-head-open` | `/plans/fix-relay` | running-work#running_work.active, after 1 step(s) | 4 of 4 | 390 en light, 390 de dark, 390 de light | 2 4 4 2 2 2 | WR2-038, WR2-070, WR2-071, WR2-072, WR2-073, WR2-074, WR2-075, WR2-076, WR2-083 |
-| `epic-more` | `/epics/relay-hardening` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 768 en light, 390 de dark, 1024 en light, 1440 de light | 2 4 3 3 3 2 | WR2-005, WR2-038, WR2-065, WR2-074, WR2-080, WR2-082, WR2-092, WR2-093, WR2-094, WR2-288, WR2-308, WR2-309 |
+| `plan-head-open` | `/plans/fix-relay` | running-work#running_work.active, after 1 step(s) | 4 of 4: this part exists on the phone only | 390 en light, 390 de dark, 390 de light | 2 4 4 2 2 2 | WR2-038, WR2-070, WR2-071, WR2-072, WR2-073, WR2-074, WR2-075, WR2-076, WR2-083 |
+| `epic-more` | `/epics/relay-hardening` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 768 en light, 390 de dark, 1024 en light, 1440 de light, 1440 en light | 2 4 3 3 3 2 | WR2-005, WR2-038, WR2-065, WR2-074, WR2-080, WR2-082, WR2-092, WR2-093, WR2-094, WR2-288, WR2-308, WR2-309 |
 | `epic-tokens-split` | `/epics/relay-hardening` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 3 3 3 2 | WR2-038, WR2-065, WR2-074, WR2-080, WR2-092, WR2-093, WR2-094, WR2-096, WR2-288, WR2-308, WR2-309 |
 | `epic-plan-row-open` | `/epics/relay-hardening` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 3 3 3 3 3 | WR2-038, WR2-069, WR2-070, WR2-072, WR2-073, WR2-074, WR2-080, WR2-081, WR2-086, WR2-315 |
 | `decomposition-add` | `/epics/relay-hardening/decomposition` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 3 3 1 2 3 1 | WR2-007, WR2-038, WR2-097, WR2-099, WR2-311 |
@@ -189,7 +189,7 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `overview-failed` | `/overview` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 3 1 3 4 1 | WR2-062 |
 | `plan-loading` | `/plans/fix-relay` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 3 3 3 3 3 3 | WR2-038 |
 | `plan-failed` | `/plans/fix-relay` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 3 1 2 3 1 | WR2-038, WR2-062 |
-| `plan-320` | `/plans/fix-relay` | running-work#running_work.active | 4 of 4 | 320 en light, 320 de dark, 320 en dark | 2 1 3 2 1 1 | WR2-038, WR2-070, WR2-071, WR2-072, WR2-073, WR2-074, WR2-075, WR2-076, WR2-080, WR2-083 |
+| `plan-320` | `/plans/fix-relay` | running-work#running_work.active | 4 of 4: taken for the width of 320 px only | 320 en light, 320 de dark, 320 en dark | 2 1 3 2 1 1 | WR2-038, WR2-070, WR2-071, WR2-072, WR2-073, WR2-074, WR2-075, WR2-076, WR2-080, WR2-083 |
 | `overview-filter-match` | `/overview` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 3 3 2 2 2 | WR2-001, WR2-050, WR2-067, WR2-077, WR2-078, WR2-079, WR2-283, WR2-288, WR2-293, WR2-312, WR2-314 |
 | `ended-none` | `/overview?project=plan-marshall&mode=ended` | running-work#running_work.active | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 4 2 3 3 | WR2-038, WR2-068, WR2-077, WR2-103 |
 | `ended-filter` | `/overview?mode=ended` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 1 2 1 1 1 | WR2-001, WR2-003, WR2-050, WR2-064, WR2-077, WR2-102, WR2-103 |
@@ -206,8 +206,8 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `decisions-running-work` | `/decisions` | running-work#decisions.open | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 4 4 2 3 2 | WR2-035, WR2-065, WR2-106, WR2-107, WR2-283, WR2-320 |
 | `decisions-empty` | `/decisions` | running-work#overview.empty | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 4 4 4 4 4 4 | ok |
 | `decision-q-007` | `/decisions/Q-007` | running-work#decisions.open | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 2 3 3 2 | WR2-035, WR2-065, WR2-106, WR2-107, WR2-108, WR2-109, WR2-110, WR2-283, WR2-320 |
-| `decision-q-009` | `/decisions/Q-009` | running-work#decisions.open | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 2 2 2 4 2 | WR2-035, WR2-065, WR2-106, WR2-107, WR2-108, WR2-109, WR2-110, WR2-111, WR2-283, WR2-316, WR2-320 |
-| `decision-q-012` | `/decisions/Q-012` | running-work#decisions.open | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 4 2 3 3 | WR2-033, WR2-035, WR2-039, WR2-065, WR2-106, WR2-107, WR2-114, WR2-264, WR2-268, WR2-283, WR2-319, WR2-320 |
+| `decision-q-009` | `/decisions/Q-009` | running-work#decisions.open | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 2 2 2 4 2 | WR2-387, WR2-035, WR2-065, WR2-106, WR2-107, WR2-108, WR2-109, WR2-110, WR2-111, WR2-283, WR2-316, WR2-320 |
+| `decision-q-012` | `/decisions/Q-012` | running-work#decisions.open | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 4 2 3 3 | WR2-033, WR2-387, WR2-035, WR2-039, WR2-065, WR2-106, WR2-107, WR2-114, WR2-264, WR2-268, WR2-283, WR2-319, WR2-320 |
 | `decision-q-031` | `/decisions/Q-031` | running-work#decisions.open | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 2 4 3 3 3 | WR2-035, WR2-039, WR2-065, WR2-106, WR2-107, WR2-115, WR2-283, WR2-320 |
 | `decision-wr-2` | `/decisions/WR-2` | running-work#decisions.open | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 4 4 4 3 3 | WR2-035, WR2-039, WR2-065, WR2-106, WR2-107, WR2-283, WR2-317, WR2-320 |
 | `decision-wr-3` | `/decisions/WR-3` | running-work#decisions.open | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 3 4 4 4 3 3 | WR2-035, WR2-039, WR2-065, WR2-106, WR2-107, WR2-283, WR2-317, WR2-320 |
@@ -244,8 +244,8 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `hold-end-plan` | `/plans/relay-docs` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 2 2 4 2 4 3 | WR2-124, WR2-125 |
 | `hold-retried` | `/plans/relay-docs` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 2 3 3 3 3 2 | WR2-038, WR2-086, WR2-129, WR2-290 |
 | `epic-findings` | `/epics/relay-hardening` | running-work#running_work.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 3 4 4 3 3 3 | WR2-382, WR2-106, WR2-308, WR2-329, WR2-378 |
-| `epic-findings-drop` | `/epics/relay-hardening` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de light, 1024 en dark | 3 4 4 3 4 4 | WR2-329 |
-| `epic-findings-edit` | `/epics/relay-hardening` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en dark, 390 de dark, 1024 de light | 2 3 1 2 3 1 | WR2-009, WR2-131, WR2-329 |
+| `epic-findings-drop` | `/epics/relay-hardening` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de light, 1024 en dark, 390 de dark | 3 4 4 3 4 4 | WR2-329 |
+| `epic-findings-edit` | `/epics/relay-hardening` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en dark, 390 de dark, 1024 de light, 1440 en light | 2 3 1 2 3 1 | WR2-009, WR2-131, WR2-329 |
 | `epic-findings-promote` | `/epics/relay-hardening` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 3 3 3 2 4 2 | WR2-062, WR2-329 |
 | `epic-watches` | `/epics/relay-hardening` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 4 3 3 4 3 | WR2-308, WR2-327, WR2-378 |
 | `epic-settings` | `/epics/relay-hardening` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 3 3 3 3 2 3 | WR2-111, WR2-132, WR2-323 |
@@ -263,7 +263,7 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `decisions-failed` | `/decisions` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 3 3 2 2 3 2 | WR2-038, WR2-062, WR2-152 |
 | `decision-arrives` | `/decisions` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 3 4 3 3 3 | WR2-035, WR2-038, WR2-065, WR2-106, WR2-107 |
 | `decision-answered-open` | `/decisions/Q-009` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 3 2 2 1 3 1 | WR2-010, WR2-038, WR2-114, WR2-118, WR2-316, WR2-319, WR2-320, WR2-362 |
-| `decision-320` | `/decisions/Q-007` | running-work#decisions.open | 4 of 4 | 320 en light, 320 de dark, 320 de light | 3 3 2 3 2 2 | WR2-038, WR2-107, WR2-108, WR2-109, WR2-110, WR2-137, WR2-319 |
+| `decision-320` | `/decisions/Q-007` | running-work#decisions.open | 4 of 4: taken for the width of 320 px only | 320 en light, 320 de dark, 320 de light | 3 3 2 3 2 2 | WR2-038, WR2-107, WR2-108, WR2-109, WR2-110, WR2-137, WR2-319 |
 | `epic-menu-disabled` | `/epics/relay-docs-epic` | running-work#control.epic, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 4 2 1 2 | WR2-005, WR2-038, WR2-082, WR2-086, WR2-138 |
 | `epic-automatic-off` | `/epics/relay-hardening` | running-work#control.epic, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 3 4 3 3 3 2 | WR2-038, WR2-065, WR2-069, WR2-074, WR2-129, WR2-283, WR2-308 |
 | `epic-decompose-again` | `/epics/relay-hardening` | running-work#control.epic, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 2 3 2 3 2 | WR2-007, WR2-038, WR2-097, WR2-098, WR2-107, WR2-139, WR2-311 |
@@ -485,7 +485,7 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `retention-invalid` | `/settings?tab=retention` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 2 2 3 2 3 2 | WR2-038, WR2-048, WR2-055, WR2-216, WR2-286 |
 | `retention-saved` | `/settings?tab=retention` | running-work#running_work.active, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 4 3 3 2 | WR2-038, WR2-048, WR2-216, WR2-286, WR2-290 |
 | `settings-failed` | `/settings?tab=setup` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 2 1 1 1 3 1 | WR2-021, WR2-038, WR2-048, WR2-200, WR2-286, WR2-353 |
-| `retention-unsaved-leave` | `/settings?tab=retention` | running-work#running_work.active, after 2 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 en dark | 2 1 3 1 4 2 | WR2-022 |
+| `retention-unsaved-leave` | `/settings?tab=retention` | running-work#running_work.active, after 2 step(s) | 12 of 12: the phone has no rail to leave by | 1440 en light, 768 de dark, 1024 en dark | 2 1 3 1 4 2 | WR2-022 |
 | `settings-machine` | `/settings/machine` | fully-onboarded#showroom.active | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 2 3 3 2 | WR2-038, WR2-048, WR2-179, WR2-200, WR2-210, WR2-211, WR2-212, WR2-213, WR2-215, WR2-286, WR2-352, WR2-353 |
 
 ### Reports, system, cleanup, designer
@@ -508,12 +508,12 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `completion-nothing` | `/plans/docs-typo?open=completion-report:docs-typo` | reports-and-system#reports.completion-nothing | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 3 3 2 4 3 3 | WR2-038, WR2-072, WR2-227, WR2-361, WR2-362 |
 | `completion-aborted` | `/plans/relay-aborted?open=completion-report:relay-aborted` | reports-and-system#reports.completion-aborted | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 1 3 2 2 3 | WR2-024, WR2-025, WR2-038, WR2-072, WR2-228, WR2-360, WR2-361, WR2-362 |
 | `completion-failed` | `/plans/relay-failed?open=completion-report:relay-failed` | reports-and-system#reports.completion-failed | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 1 2 1 1 2 | WR2-024, WR2-025, WR2-038, WR2-072, WR2-225, WR2-228, WR2-229, WR2-360, WR2-361, WR2-362 |
-| `system-running` | `/system` | reports-and-system#system.running | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 1 2 1 1 2 | WR2-027, WR2-038, WR2-069, WR2-231, WR2-236, WR2-237, WR2-239, WR2-240, WR2-384, WR2-364, WR2-365 |
+| `system-running` | `/system` | reports-and-system#system.running | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 1 2 1 1 2 | WR2-027, WR2-038, WR2-069, WR2-231, WR2-236, WR2-237, WR2-239, WR2-240, WR2-384, WR2-388, WR2-389, WR2-364, WR2-365 |
 | `system-draining` | `/system` | reports-and-system#system.draining | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 1 3 2 1 2 | WR2-027, WR2-038, WR2-069, WR2-231, WR2-236, WR2-237, WR2-238, WR2-239, WR2-240, WR2-365 |
 | `system-draining-signal` | `/system` | reports-and-system#system.draining-signal | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 2 2 1 1 1 1 | WR2-027, WR2-028, WR2-038, WR2-069, WR2-236, WR2-237, WR2-239, WR2-240, WR2-365 |
 | `system-stopped` | `/system` | reports-and-system#system.stopped | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 3 2 4 3 3 2 | WR2-038, WR2-241 |
 | `system-restarting` | `/system` | reports-and-system#system.restarting | 16 of 16 | 1440 en light, 390 de dark, 768 de light, 1440 de light | 3 2 3 2 1 2 | WR2-027, WR2-038, WR2-236, WR2-239, WR2-240, WR2-365, WR2-366 |
-| `system-force-stop` | `/system` | reports-and-system#system.force-stop | 1 of 16: same screen as `system-running` | - | as `system-running` | WR2-027, WR2-038, WR2-069, WR2-231, WR2-236, WR2-237, WR2-239, WR2-240, WR2-384, WR2-364, WR2-365 |
+| `system-force-stop` | `/system` | reports-and-system#system.force-stop | 1 of 16: same screen as `system-running` | - | as `system-running` | WR2-027, WR2-038, WR2-069, WR2-231, WR2-236, WR2-237, WR2-239, WR2-240, WR2-384, WR2-388, WR2-389, WR2-364, WR2-365 |
 | `system` | `/system` | fully-onboarded#showroom.active | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 2 1 2 1 1 2 | WR2-027, WR2-038, WR2-069, WR2-231, WR2-236, WR2-237, WR2-239, WR2-240, WR2-263, WR2-270, WR2-364, WR2-365, WR2-379 |
 | `cleanup-idle` | `/system/cleanup` | reports-and-system#cleanup.idle | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 2 4 3 3 3 | WR2-038, WR2-230, WR2-231, WR2-234 |
 | `cleanup-preview` | `/system/cleanup` | reports-and-system#cleanup.preview | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 1 3 3 1 | WR2-026, WR2-038, WR2-230, WR2-231, WR2-232, WR2-233, WR2-270 |
@@ -536,25 +536,25 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `report-chat` | `/reports/rep-0142` | fully-onboarded#showroom.active, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 3 3 2 3 3 | WR2-038, WR2-086, WR2-135, WR2-324, WR2-326, WR2-328 |
 | `system-stop` | `/system` | reports-and-system#system.running, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 2 3 3 3 3 | WR2-027, WR2-038, WR2-236, WR2-239, WR2-242, WR2-364 |
 | `system-upgrade` | `/system` | reports-and-system#system.running, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 2 2 3 3 3 1 | WR2-027, WR2-038, WR2-236, WR2-239, WR2-243 |
-| `system-stop-now` | `/system` | reports-and-system#system.draining-signal, pushed, held or refused | 16 of 16 | 1024 en light, 390 de dark, 1024 de light | 3 3 3 3 3 1 | WR2-027, WR2-238, WR2-244 |
+| `system-stop-now` | `/system` | reports-and-system#system.draining-signal, pushed, held or refused | 16 of 16 | 1024 en light, 390 de dark, 1024 de light, 1440 en light | 3 3 3 3 3 1 | WR2-027, WR2-238, WR2-244 |
 | `cleanup-delete-confirm` | `/system/cleanup` | reports-and-system#cleanup.preview, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 en dark | 3 3 1 3 4 2 | WR2-026, WR2-038, WR2-230, WR2-231, WR2-232 |
 | `cleanup-kept` | `/system/cleanup` | reports-and-system#cleanup.kept-items, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 2 2 3 2 3 3 | WR2-038, WR2-230, WR2-231, WR2-234, WR2-235 |
 | `designer-blocks` | `/designer` | designer#designer.ready, pushed, held or refused | 16 of 16 | 1440 en light, 1440 de dark, 390 de dark, 390 en light, 1024 de light | 3 2 4 2 2 2 | WR2-038, WR2-245, WR2-261, WR2-369, WR2-370, WR2-376 |
 | `designer-about` | `/designer` | designer#designer.ready, pushed, held or refused | 16 of 16 | 1440 en light, 1440 de light, 390 de dark, 390 de dark part2, 768 de light | 2 3 3 2 3 1 | WR2-038, WR2-245, WR2-248, WR2-369 |
-| `designer-validated` | `/designer` | designer#designer.ready, after 1 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 en dark | 3 4 4 3 3 4 | WR2-247, WR2-367, WR2-368, WR2-369 |
-| `designer-invalid` | `/designer` | designer#designer.ready, after 2 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 de light | 3 3 2 3 3 2 | WR2-246, WR2-247, WR2-369 |
-| `designer-place` | `/designer` | designer#designer.ready, after 2 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 de light | 3 2 3 3 3 2 | WR2-249, WR2-367, WR2-368 |
-| `designer-new-recipe` | `/designer` | designer#designer.ready, pushed, held or refused | 12 of 12 | 1440 en light, 1440 de dark, 768 de dark, 1024 de light | 3 3 4 2 3 3 | WR2-245, WR2-262, WR2-368, WR2-369, WR2-371 |
+| `designer-validated` | `/designer` | designer#designer.ready, after 1 step(s) | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 768 de dark, 1024 en dark | 3 4 4 3 3 4 | WR2-247, WR2-367, WR2-368, WR2-369 |
+| `designer-invalid` | `/designer` | designer#designer.ready, after 2 step(s) | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 768 de dark, 1024 de light | 3 3 2 3 3 2 | WR2-246, WR2-247, WR2-369 |
+| `designer-place` | `/designer` | designer#designer.ready, after 2 step(s) | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 768 de dark, 1024 de light | 3 2 3 3 3 2 | WR2-249, WR2-367, WR2-368 |
+| `designer-new-recipe` | `/designer` | designer#designer.ready, pushed, held or refused | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 1440 de dark, 768 de dark, 1024 de light | 3 3 4 2 3 3 | WR2-245, WR2-262, WR2-368, WR2-369, WR2-371 |
 | `designer-paste` | `/designer` | designer#designer.ready, pushed, held or refused | 16 of 16 | 1440 en light, 768 de dark, 1024 en dark, 390 de dark, 1024 de light | 3 4 4 3 3 3 | WR2-038, WR2-245, WR2-247, WR2-369, WR2-371 |
 | `designer-template` | `/designer` | designer#designer.ready, pushed, held or refused | 16 of 16 | 1440 en light, 768 de dark, 1024 de light, 390 de dark, 768 de light | 3 3 4 3 3 3 | WR2-038, WR2-245, WR2-247, WR2-369 |
 | `designer-outline` | `/designer` | designer#designer.ready, pushed, held or refused | 16 of 16 | 1440 en light, 768 de dark, 1024 de light, 390 de dark, 768 de light | 3 2 3 1 3 2 | WR2-038, WR2-245, WR2-247, WR2-368, WR2-369 |
 | `designer-unit-menu` | `/designer` | designer#designer.ready, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 768 de light, 390 en light | 3 3 4 3 3 3 | WR2-038, WR2-111, WR2-245, WR2-368, WR2-369, WR2-376 |
-| `designer-compare` | `/designer` | designer#designer.ready, after 4 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 en dark | 2 4 4 3 3 3 | WR2-251, WR2-367, WR2-368 |
-| `designer-place-done` | `/designer` | designer#designer.ready, after 5 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 de light | 3 4 3 3 3 3 | WR2-251, WR2-367 |
+| `designer-compare` | `/designer` | designer#designer.ready, after 4 step(s) | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 768 de dark, 1024 en dark | 2 4 4 3 3 3 | WR2-251, WR2-367, WR2-368 |
+| `designer-place-done` | `/designer` | designer#designer.ready, after 5 step(s) | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 768 de dark, 1024 de light | 3 4 3 3 3 3 | WR2-251, WR2-367 |
 | `designer-upload` | `/designer` | designer#designer.ready, pushed, held or refused | 16 of 16 | 1440 en light, 768 de dark, 1024 de light, 390 de dark, 768 de light | 2 4 4 2 3 4 | WR2-038, WR2-245, WR2-247, WR2-252, WR2-369 |
-| `designer-blocks-empty` | `/designer` | designer@empty-catalogue#, pushed, held or refused | 12 of 12 | 1440 en light, 1440 de dark, 768 de dark, 1024 de light | 3 4 4 3 4 4 | WR2-245, WR2-369 |
-| `designer-place-no-project` | `/designer` | designer@no-project#, after 2 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 de light | 3 2 3 3 4 2 | WR2-249, WR2-250 |
-| `designer-remove-confirm` | `/designer` | designer@removed#, pushed, held or refused | 12 of 12 | 1440 en light, 1440 de dark, 768 de dark, 1024 de light | 3 2 3 3 4 2 | WR2-245, WR2-253, WR2-368, WR2-369 |
+| `designer-blocks-empty` | `/designer` | designer@empty-catalogue#, pushed, held or refused | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 1440 de dark, 768 de dark, 1024 de light | 3 4 4 3 4 4 | WR2-245, WR2-369 |
+| `designer-place-no-project` | `/designer` | designer@no-project#, after 2 step(s) | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 768 de dark, 1024 de light | 3 2 3 3 4 2 | WR2-249, WR2-250 |
+| `designer-remove-confirm` | `/designer` | designer@removed#, pushed, held or refused | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 1440 de dark, 768 de dark, 1024 de light | 3 2 3 3 4 2 | WR2-245, WR2-253, WR2-368, WR2-369 |
 | `designer-changed-meanwhile` | `/designer` | designer@digest-conflict# | 1 of 12: same screen as `designer-place` | - | as `designer-place` | WR2-249, WR2-367, WR2-368 |
 | `reports-loading` | `/reports` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 1024 en dark | 3 4 4 4 3 4 | WR2-038 |
 | `reports-failed` | `/reports` | running-work#running_work.active, pushed, held or refused | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 2 3 1 3 3 2 | WR2-038, WR2-062, WR2-373 |
@@ -570,9 +570,9 @@ Scores 0 (unusable) to 4 (exemplary) in the order consistency, completeness, cor
 | `report-text` | `/reports` | reports-and-system#reports.unread, after 1 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light, 1024 en light | 3 4 3 3 3 3 | WR2-023, WR2-038, WR2-222, WR2-223, WR2-355, WR2-356, WR2-357, WR2-359, WR2-361 |
 | `system-restart` | `/system` | reports-and-system#system.running, after 2 step(s) | 16 of 16 | 1440 en light, 390 de dark, 1024 de light | 3 2 3 3 3 2 | WR2-027, WR2-236, WR2-239, WR2-242, WR2-364, WR2-375 |
 | `system-stopping` | `/system` | reports-and-system#system.running, after 3 step(s) | 16 of 16 | 1440 en light, 390 de dark, 768 de light | 2 2 3 3 1 3 | WR2-027, WR2-069, WR2-236, WR2-237, WR2-238, WR2-239, WR2-240, WR2-280, WR2-365 |
-| `designer-composed` | `/designer` | designer#designer.ready, after 3 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 de light, 1440 en light part2, 768 de dark part2 | 3 2 3 2 2 2 | WR2-247, WR2-257, WR2-258, WR2-367, WR2-368, WR2-369 |
-| `designer-place-project` | `/designer` | designer@landed-pr#, after 6 step(s) | 12 of 12 | 1440 en light, 768 de dark, 1024 de light | 3 2 3 3 3 2 | WR2-251, WR2-259, WR2-367, WR2-369 |
-| `designer-removed-done` | `/designer` | designer@removed#, pushed, held or refused | 12 of 12 | 1440 en light, 768 de dark, 1024 de light | 2 1 4 2 3 1 | WR2-111, WR2-245, WR2-247, WR2-260, WR2-368, WR2-369 |
+| `designer-composed` | `/designer` | designer#designer.ready, after 3 step(s) | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 768 de dark, 1024 de light, 1440 en light part2, 768 de dark part2 | 3 2 3 2 2 2 | WR2-247, WR2-257, WR2-258, WR2-367, WR2-368, WR2-369 |
+| `designer-place-project` | `/designer` | designer@landed-pr#, after 6 step(s) | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 768 de dark, 1024 de light | 3 2 3 3 3 2 | WR2-251, WR2-259, WR2-367, WR2-369 |
+| `designer-removed-done` | `/designer` | designer@removed#, pushed, held or refused | 12 of 12: on the phone the designer shows and validates and does not place; at 390 px see the other rows of the designer | 1440 en light, 768 de dark, 1024 de light | 2 1 4 2 3 1 | WR2-111, WR2-245, WR2-247, WR2-260, WR2-368, WR2-369 |
 
 ## The evidence of the scores
 
@@ -1088,11 +1088,11 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | A-D031 | Tablet shell | web-app/README.adoc:273 | finding: WR2-001 |
 | A-D032 | Narrowest layout | web-app/README.adoc:283 | shown: `waits-320` |
 | A-D033 | Stream offline notice | web-app/README.adoc:165; web-app/components.adoc:505 | shown: `stream-offline` |
-| A-D034 | Stream reconnecting, nothing drawn | web-app/README.adoc:165 | not pictured: the first take of stream-offline showed nothing drawn while the app reconnected, as designed; its pictures were replaced by the offline notice |
+| A-D034 | Stream reconnecting, nothing drawn | web-app/README.adoc:165 | seen by hand: a first take of stream-offline showed nothing drawn while the app reconnected, as designed; later takes replaced it |
 | A-D035 | Arrival line of unread reports | web-app/README.adoc:195; web-app/README.adoc:110 | shown: `walk/seen-arrival-report__1440__en__light.png` |
 | A-D036 | Runtime progress line | web-app/README.adoc:195 | shown: `system-draining` |
 | A-D037 | Unknown route | web-app/README.adoc:502 | finding: WR2-034 |
-| A-D038 | Browser tab title and icon with the total | web-app/README.adoc:146; web-app/brand-mark.adoc:174; web-app/needs-and-find.adoc:29 | seen by hand: seen by hand in the walk, see tasks.md; no picture of the row |
+| A-D038 | Browser tab title and icon with the total | web-app/README.adoc:146; web-app/brand-mark.adoc:174; web-app/needs-and-find.adoc:29 | seen by hand: read from the browser: the title is "(18) Running work" and the icon is the one with the mark for waiting |
 | A-D039 | Browser tab icon on a project or epic route | web-app/components-identity.adoc:159; web-app/brand-mark.adoc:192 | not pictured: the icon of the browser tab is not part of a picture |
 | A-D040 | What waits, full list | web-app/needs-and-find.adoc:39; shared/needs-and-find.adoc:21 | shown: `waits-running-work` |
 | A-D041 | What waits, decision and waiver rows | shared/needs-and-find.adoc:44; shared/needs-and-find.adoc:45; web-app/components-tags.adoc:117 | finding: WR2-036 |
@@ -1147,7 +1147,7 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | A-D090 | Error state with Details open | web-app/components.adoc:503 | shown: `waits-failed-details` |
 | A-D091 | Unknown error code | web-app/components.adoc:503 | shown: `waits-failed-details` |
 | A-D092 | Loading skeletons | web-app/components.adoc:521 | shown: `waits-loading` |
-| A-D093 | Refresh in place | web-app/components.adoc:525 | seen by hand: seen by hand in the walk, see tasks.md; no picture of the row |
+| A-D093 | Refresh in place | web-app/components.adoc:525 | finding: WR2-388 |
 | A-D094 | Data table | web-app/components.adoc:483; web-app/components.adoc:548 | shown: `system` |
 | A-D095 | Table on the phone | web-app/README.adoc:278 | finding: WR2-002 |
 | A-D096 | Form with a missing required value | web-app/components-fields.adoc:105 | shown: `epic-cancel-confirm` |
@@ -1156,7 +1156,7 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | A-D099 | Leaving with unsaved changes | web-app/components-fields.adoc:115 | finding: WR2-022 |
 | A-D100 | Secret field | web-app/components-fields.adoc:133; web-app/components-fields.adoc:100 | shown: `token-rotate` |
 | A-D101 | Waiting mark beside its text | web-app/brand-mark.adoc:207; web-app/components-brand.adoc:52 | finding: WR2-295 |
-| A-D102 | Waiting mark with reduced motion | web-app/brand-mark.adoc:216 | seen by hand: reduced motion: no animation runs, see tasks.md |
+| A-D102 | Waiting mark with reduced motion | web-app/brand-mark.adoc:216 | seen by hand: with reduced motion no animation runs, read by a script |
 | A-D103 | Identity marks in rows and heads | web-app/components-identity.adoc:44; web-app/components-identity.adoc:20 | shown: `marks-overview` |
 | A-D104 | Identity mark field | web-app/components-identity.adoc:76; web-app/components-identity.adoc:78 | shown: `project-setup-identity` |
 | A-D105 | Identity mark, refused pair | web-app/components-identity.adoc:76 | shown: `walk/seen-letters-invalid__1440__en__light.png` |
@@ -1182,17 +1182,17 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | A-D125 | Network listener off in the list | shared/paired-devices.adoc:57; shared/paired-devices.adoc:190 | shown: `listener-off` |
 | A-D126 | Network listener unknown | shared/paired-devices.adoc:58 | mock limit: the mock serves no such case |
 | A-D127 | Listener-off confirmation from the network | shared/paired-devices.adoc:55 | not pictured: needs a browser on another device of the network |
-| A-D128 | Ecosystems consent and choice | shared/kit.adoc:24; shared/kit.adoc:28 | mock limit: page only in the development server |
-| A-D129 | Machine's kit | shared/kit.adoc:51; shared/kit.adoc:71 | mock limit: page only in the development server |
-| A-D130 | Kit item details | shared/kit.adoc:73 | mock limit: page only in the development server |
-| A-D131 | Kit intake form and steps | shared/kit.adoc:80; shared/kit.adoc:95 | mock limit: page only in the development server |
-| A-D132 | Kit intake refused by the check | shared/kit.adoc:101; shared/kit.adoc:109 | mock limit: page only in the development server |
-| A-D133 | Kit, suspicious verdict | shared/kit.adoc:115; shared/kit.adoc:128 | mock limit: page only in the development server |
-| A-D134 | Kit label confirmation | shared/kit.adoc:134; shared/kit.adoc:152 | mock limit: page only in the development server |
-| A-D135 | Kit, adding a technology | shared/kit.adoc:161 | mock limit: page only in the development server |
-| A-D136 | Project's kit | shared/kit.adoc:170; shared/kit.adoc:189 | mock limit: page only in the development server |
-| A-D137 | Epic's kit selection | shared/kit.adoc:198; shared/kit.adoc:200 | mock limit: page only in the development server |
-| A-D138 | Task's kit | shared/kit.adoc:207; shared/kit.adoc:223 | mock limit: page only in the development server |
+| A-D128 | Ecosystems consent and choice | shared/kit.adoc:24; shared/kit.adoc:28 | finding: WR2-383 |
+| A-D129 | Machine's kit | shared/kit.adoc:51; shared/kit.adoc:71 | finding: WR2-383 |
+| A-D130 | Kit item details | shared/kit.adoc:73 | finding: WR2-383 |
+| A-D131 | Kit intake form and steps | shared/kit.adoc:80; shared/kit.adoc:95 | finding: WR2-383 |
+| A-D132 | Kit intake refused by the check | shared/kit.adoc:101; shared/kit.adoc:109 | finding: WR2-383 |
+| A-D133 | Kit, suspicious verdict | shared/kit.adoc:115; shared/kit.adoc:128 | finding: WR2-383 |
+| A-D134 | Kit label confirmation | shared/kit.adoc:134; shared/kit.adoc:152 | finding: WR2-383 |
+| A-D135 | Kit, adding a technology | shared/kit.adoc:161 | finding: WR2-383 |
+| A-D136 | Project's kit | shared/kit.adoc:170; shared/kit.adoc:189 | finding: WR2-383 |
+| A-D137 | Epic's kit selection | shared/kit.adoc:198; shared/kit.adoc:200 | finding: WR2-383 |
+| A-D138 | Task's kit | shared/kit.adoc:207; shared/kit.adoc:223 | finding: WR2-383 |
 
 ### Running work, plans, epics
 
@@ -1257,7 +1257,7 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | B-D057 | Pausing and paused plan | shared/plan-view.adoc:44; shared/plan-overview.adoc:77 | shown: `plan-paused` |
 | B-D058 | Plan changed: new version | shared/plan-view.adoc:110; usecases/03-plans.adoc:25 | mock limit: the mock changes the process without the line "The plan changed" |
 | B-D059 | Off-track banner on the plan | shared/plan-view.adoc:55; web-app/plan-view-interaction.adoc:23 | finding: WR2-076 |
-| B-D060 | Revision from the chat queued | shared/plan-view.adoc:310; web-app/plan-view-interaction.adoc:23 | seen by hand: seen by hand in the walk, see tasks.md; no picture of the row |
+| B-D060 | Revision from the chat queued | shared/plan-view.adoc:310; web-app/plan-view-interaction.adoc:23 | seen by hand: "Revision from the chat queued · applies after TASK-4 · Open it" stood in the chat and in the head of the plan |
 | B-D061 | Revision applied | shared/plan-view.adoc:310 | mock limit: the mock starts no next task after a revision |
 | B-D062 | Tokens line: a floor | shared/plan-view.adoc:250; usecases/03-plans.adoc:18 | shown: `plan-running` |
 | B-D063 | Tokens line: complete, none, not measured | shared/plan-view.adoc:247; shared/plan-view.adoc:250 | shown: `plan-tokens-complete` |
@@ -1378,7 +1378,7 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | C-D027 | Next plan started | work-actions.adoc:223; 06-controlling-work.adoc:181 | finding: WR2-134 |
 | C-D028 | Automatic switched off and on | work-actions.adoc:238; work-actions.adoc:243; 06-controlling-work.adoc:252; work-actions.adoc:239; 06-controlling-work.adoc:164 | shown: `epic-automatic-off: the line after switching off; the head keeps "on" because the mock serves it so; switching on is not pictured` |
 | C-D029 | Common files allowed | work-actions.adoc:242; 06-controlling-work.adoc:171 | shown: `epic-common-files; wording WR2-323` |
-| C-D030 | Plans at once and Kit acts | 06-controlling-work.adoc:168; 06-controlling-work.adoc:174 | shown: `walk/seen-epic-menu__1440__en__light.png` |
+| C-D030 | Plans at once and Kit acts | 06-controlling-work.adoc:168; 06-controlling-work.adoc:174 | finding: WR2-383 |
 | C-D031 | Decompose again: instruction | work-actions.adoc:226; 06-controlling-work.adoc:179 | finding: WR2-139 |
 | C-D032 | Epic settings dialogue | work-actions.adoc:245; work-actions.adoc:251; work-actions.adoc:257; work-actions.adoc:268 | finding: WR2-132 |
 | C-D033 | Epic settings: field not offered | work-actions.adoc:266 | mock limit: the mock serves no epic in this state |
@@ -1412,7 +1412,7 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | C-D061 | Recommendation of a reversible decision, clear or split | decisions.adoc:84; decisions.adoc:73; decisions.adoc:97; decisions.adoc:88 | finding: WR2-109 |
 | C-D062 | Recommendation, costly or irreversible | decisions.adoc:92 | finding: WR2-316 |
 | C-D063 | Decision in parts | decisions.adoc:102; decisions.adoc:103 | finding: WR2-114 |
-| C-D064 | Confirm a decision | decisions.adoc:104; decisions.adoc:94 | seen by hand: seen by hand in the walk, see tasks.md; no picture of the row |
+| C-D064 | Confirm a decision | decisions.adoc:104; decisions.adoc:94 | finding: WR2-387 |
 | C-D065 | Decision answered | decisions.adoc:185; decisions.adoc:126 | finding: WR2-117 |
 | C-D066 | Own words: entry, interpreting, disabled | decisions.adoc:110; decisions.adoc:112; decisions.adoc:116 | shown: `decision-own-words; reason at the grey act WR2-111` |
 | C-D067 | Own words: read-back | decisions.adoc:113; decisions.adoc:114 | finding: WR2-140 |
@@ -1439,13 +1439,13 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | C-D088 | Chat in a project's setup step | chat.adoc:31; chat.adoc:34 | mock limit: the setup of a project ends after step 2, see WR2-030 |
 | C-D089 | Empty chat with starters | chat.adoc:181; work-actions.adoc:421 | shown: `chat-new` |
 | C-D090 | New chat: confirmation and notice | chat.adoc:183; components-chat.adoc:26; work-actions.adoc:419 | shown: `walk/seen-new-chat__1440__en__light.png` |
-| C-D091 | Working line and steps | chat.adoc:89; chat.adoc:90; components-chat.adoc:41 | seen by hand: seen by hand in the walk, see tasks.md; no picture of the row |
+| C-D091 | Working line and steps | chat.adoc:89; chat.adoc:90; components-chat.adoc:41 | mock limit: the mock answers at once: only "sending…" is seen, never the line of a role at work |
 | C-D092 | Reply being written | chat.adoc:93; chat.adoc:176; work-actions.adoc:410 | shown: `chat-reply: stop button and "replan answers"; growing text not in a still picture` |
 | C-D093 | Reply with every text form | chat.adoc:130; components-chat.adoc:77; components-chat.adoc:80 | mock limit: the mock serves no chat reply of this kind |
 | C-D094 | Operator and role turns, acts on hover | chat.adoc:78; chat.adoc:79; components-chat.adoc:37; chat.adoc:83; components-chat.adoc:42 | shown: `chat-plan` |
 | C-D095 | Change proposal card and its pinned line | chat.adoc:146; chat.adoc:147; components-chat.adoc:51; work-actions.adoc:413; chat.adoc:149; components-chat.adoc:29 | shown: `chat-plan; epic line WR2-326` |
 | C-D096 | Proposal accepted, applied or rejected | chat.adoc:151; chat.adoc:107; work-actions.adoc:415; work-actions.adoc:413 | finding: WR2-330 |
-| C-D097 | Queued revision on the plan's head and row | chat.adoc:168; work-actions.adoc:442; chat.adoc:160 | seen by hand: seen by hand in the walk, see tasks.md; no picture of the row |
+| C-D097 | Queued revision on the plan's head and row | chat.adoc:168; work-actions.adoc:442; chat.adoc:160 | seen by hand: "Revision from the chat queued · applies after TASK-4 · Open it" stood in the chat and in the head of the plan |
 | C-D098 | Proposal can no longer be accepted | chat.adoc:108; components-chat.adoc:53; components-chat.adoc:54; work-actions.adoc:454 | shown: `walk/seen-proposal-too-late__1440__en__light.png (refusal made for the test)` |
 | C-D099 | Proposal replaced | chat.adoc:106; components-chat.adoc:55 | finding: WR2-143 |
 | C-D100 | Reply stopped, lost, too long or infeasible | chat.adoc:91; chat.adoc:104; work-actions.adoc:412; chat.adoc:101; chat.adoc:102; chat.adoc:103 | finding: WR2-136 |
@@ -1550,8 +1550,8 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | D-D073 | Sources list with stored sources | starting-work.adoc:52; starting-work.adoc:78; starting-work.adoc:55 | shown: `start-showroom` |
 | D-D074 | Documents, picker | starting-work.adoc:72 | shown: `start-add-documents` |
 | D-D075 | Documents, written by others | starting-work.adoc:73; starting-work-sources-texts.adoc:61 | shown: `start-add-documents (the check box; a source line marked so is not pictured)` |
-| D-D076 | Documents, file refused | starting-work.adoc:74 | not pictured: the picker is captured before a file is chosen |
-| D-D077 | Documents, copy or move | starting-work.adoc:75; starting-work-sources-texts.adoc:157 | not pictured: the picker is captured before a file is chosen |
+| D-D076 | Documents, file refused | starting-work.adoc:74 | not pictured: the mock refuses no file, and an answer made up for it would prove nothing |
+| D-D077 | Documents, copy or move | starting-work.adoc:75; starting-work-sources-texts.adoc:157 | shown: `walk/documents-chosen__1440__en__light.png` |
 | D-D078 | Documents, only on this machine | starting-work.adoc:76; starting-work-sources-texts.adoc:181 | finding: WR2-168 |
 | D-D079 | Issue, naming field | starting-work.adoc:92; starting-work-sources-texts.adoc:189 | shown: `start-add-issue, source-grant (forge named under the field)` |
 | D-D080 | Issue, another repository asks first | starting-work.adoc:93; starting-work-sources-texts.adoc:193 | shown: `source-grant` |
@@ -1618,7 +1618,7 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | E-D008 | Model gave no result | onboarding.adoc:74; onboarding-steps-4-7.adoc:47 | mock limit: no mock state ends a model's work without a result |
 | E-D009 | Start (mode) | onboarding.adoc:77; onboarding.adoc:101; onboarding.adoc:45 | finding: WR2-176 |
 | E-D010 | Start on a phone | onboarding.adoc:101 | shown: `onb-onboard-mode at 390` |
-| E-D011 | Start after refusing the automatic run | onboarding-steps-4-7.adoc:381; consents.adoc:41 | seen by hand: "Not now" leads on to the first step, tried by a script; no picture |
+| E-D011 | Start after refusing the automatic run | onboarding-steps-4-7.adoc:381; consents.adoc:41 | finding: WR2-279 |
 | E-D012 | Consent: automatic run | onboarding-steps-4-7.adoc:350; consents.adoc:39 | finding: WR2-180 |
 | E-D013 | Automatic run consent, every action listed | onboarding-steps-4-7.adoc:382; consents.adoc:36 | finding: WR2-180 |
 | E-D014 | Automatic run at work | onboarding-steps-4-7.adoc:386 | finding: WR2-178 |
@@ -1628,8 +1628,8 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | E-D018 | Language choice | onboarding-step-1.adoc:18; 01-onboarding.adoc:157 | finding: WR2-184 |
 | E-D019 | Language choice, two different languages | onboarding-step-1.adoc:39 | shown: `walk/seen-two-languages__1440__en__light.png` |
 | E-D020 | Language choice, Why? opened | onboarding-step-1.adoc:38 | finding: WR2-184 |
-| E-D021 | Consent: look for toolchains (ecosystems) | kit.adoc:24; 01-onboarding.adoc:690 | mock limit: no mock state |
-| E-D022 | Ecosystems choice | kit.adoc:25; 01-onboarding.adoc:700 | mock limit: no mock state |
+| E-D021 | Consent: look for toolchains (ecosystems) | kit.adoc:24; 01-onboarding.adoc:690 | finding: WR2-383 |
+| E-D022 | Ecosystems choice | kit.adoc:25; 01-onboarding.adoc:700 | finding: WR2-383 |
 | E-D023 | Consent: look for harnesses | onboarding.adoc:107; consents.adoc:17 | shown: `onb-harness-consent` |
 | E-D024 | Consent refused: 'Nothing was done.' | onboarding.adoc:129; consents.adoc:33 | finding: WR2-279 |
 | E-D025 | Consent remembered line | onboarding.adoc:133; consents.adoc:34 | not pictured: no row reaches the same consent a second time |
@@ -1703,7 +1703,7 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | E-D093 | Plan defaults, a variant unavailable or refused | onboarding-steps-4-7.adoc:323; onboarding-steps-4-7.adoc:341 | mock limit: the scenario reports no variant that is not available |
 | E-D094 | Plan defaults validated and recorded | onboarding-steps-4-7.adoc:327; onboarding-steps-4-7.adoc:340 | finding: WR2-178, WR2-191 |
 | E-D095 | Summary before the end | 01-onboarding.adoc:13 | shown: `onb-onboard-summary` |
-| E-D096 | Done | onboarding-steps-4-7.adoc:455; onboarding-steps-4-7.adoc:474 | seen by hand: seen by hand in the walk, see tasks.md; no picture of the row |
+| E-D096 | Done | onboarding-steps-4-7.adoc:455; onboarding-steps-4-7.adoc:474 | shown: `walk/onboarding-done__1440__en__light.png` |
 | E-D097 | Settings, Setup tab | machine-settings.adoc:63; machine-settings.adoc:27 | finding: WR2-212 |
 | E-D098 | Setup tab, dictation line | machine-settings.adoc:79 | shown: `settings-setup (Off; allowed methods are not pictured)` |
 | E-D099 | Settings on a phone | machine-settings.adoc:63 | finding: WR2-215 |
@@ -1790,7 +1790,7 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | F-D041 | Models per role, other window, a line's detail | system.adoc:107; system.adoc:108 | shown: `walk/seen-system-per-role__1440__en__light.png` |
 | F-D042 | No model calls in the window | system.adoc:111 | mock limit: every window has calls |
 | F-D043 | Cleanup line due | system.adoc:116; cleanup.adoc:95 | shown: `system-running` |
-| F-D044 | Cleanup line with nothing due | system.adoc:116; cleanup-texts.adoc:32 | seen by hand: the line is not there while nothing is due, read by a script; no picture |
+| F-D044 | Cleanup line with nothing due | system.adoc:116; cleanup-texts.adoc:32 | finding: WR2-389 |
 | F-D045 | Figure not available | system.adoc:119; 07-system.adoc:161 | mock limit: every figure is served; the wrong "measured not available" is WR2-237 |
 | F-D046 | System view with the connection lost | system.adoc:128; system-texts.adoc:232; 07-system.adoc:159 | shown: `walk/seen-system-connection-lost__1440__en__light.png` |
 | F-D047 | System view while loading figures | system.adoc:121 | shown: `system-loading (the whole page as grey bars, not a single figure)` |
@@ -1807,13 +1807,13 @@ Source (d). `shown` names the row that shows it, `finding` the finding, `mock li
 | F-D058 | Stop withdrawn | system.adoc:242; system-texts.adoc:348 | finding: WR2-280 |
 | F-D059 | Too late, failed or unconfirmed withdrawal | system.adoc:242; system-texts.adoc:336; system-texts.adoc:352; system-texts.adoc:356 | shown: `walk/seen-stop-withdraw-late__1440__en__light.png (refusal made for the test; the page says only "Action failed")` |
 | F-D060 | Drain longer than its bound | system.adoc:243; 07-system.adoc:127 | mock limit: no drain runs over its limit |
-| F-D061 | Start refused while stopping | system.adoc:250; system-texts.adoc:360 | not pictured: the page was opened while the runtime stops, the start itself not pressed |
+| F-D061 | Start refused while stopping | system.adoc:250; system-texts.adoc:360 | not pictured: the page to start opens while the runtime stops; sending the start was not tried |
 | F-D062 | Second act refused while one runs | system.adoc:353; system.adoc:354; system-texts.adoc:408 | shown: `walk/seen-second-act-refused__1440__en__light.png (refusal made for the test; the page says only "Action failed")` |
 | F-D063 | Page of the stopped runtime | system.adoc:253; view-layouts.adoc:67; 07-system.adoc:130 | shown: `system-stopped` |
 | F-D064 | Stopped unexpectedly | system.adoc:257; system-texts.adoc:380 | mock limit: the scenario has no unexpected end |
 | F-D065 | Runtime did not come back | system.adoc:265; system-texts.adoc:400 | mock limit: the scenario has no failed restart |
 | F-D066 | Upgrade progress | system.adoc:304; 07-system.adoc:37 | shown: `system-restarting` |
-| F-D067 | Upgrade withdrawn or too late | system.adoc:317; system-texts.adoc:472; system-texts.adoc:476 | not pictured: a withdrawn upgrade: it needs a press or a state that no row was taken in |
+| F-D067 | Upgrade withdrawn or too late | system.adoc:317; system-texts.adoc:472; system-texts.adoc:476 | shown: `walk/upgrade-withdrawn__1440__en__light.png` |
 | F-D068 | Upgrade done | system.adoc:319; system-texts.adoc:480 | not pictured: the state passes within a moment and no picture holds it |
 | F-D069 | Upgrade failed | system.adoc:322; 07-system.adoc:135 | mock limit: no scenario lets an upgrade fail |
 | F-D070 | Web app of another release loads again | system.adoc:345; system-texts.adoc:500; system-texts.adoc:570 | mock limit: the mock serves no such case |

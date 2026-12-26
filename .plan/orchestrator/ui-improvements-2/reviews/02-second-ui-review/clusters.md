@@ -11,7 +11,7 @@ The one blocker is here. Every table, list and path was made for a wide window; 
 3. Menus, dialogs and long acts stay inside the window: WR2-005, WR2-137, WR2-166, WR2-289, WR2-308, WR2-321, WR2-335, WR2-348, WR2-354, WR2-363
 4. Paths and names are shortened where nothing is lost: the file name always stays: WR2-006, WR2-038, WR2-079, WR2-104, WR2-160, WR2-307, WR2-368
 5. Rows keep one order when they break: state, tag, time and act: WR2-035, WR2-071, WR2-075, WR2-083, WR2-094, WR2-149, WR2-159, WR2-223, WR2-285
-6. Access, tabs and trail on the phone: every fact and every tab can be reached: WR2-002, WR2-045, WR2-048, WR2-049, WR2-053, WR2-157
+6. Access, tabs and trail on the phone: every fact and every tab can be reached: WR2-002, WR2-045, WR2-048, WR2-053, WR2-157
 
 ## Plan 2: An act says what it does, and what is offered can be done
 
@@ -29,7 +29,7 @@ Dialogs that end, release or delete say less than they do, offer the opposite wo
 A failure of the server reads as a refusal of the client, a page that could not load reads as empty, and an unknown address leaves the app.
 
 1. A page of its own for an unknown address, one form for "does not exist": WR2-034, WR2-037, WR2-044, WR2-119, WR2-275, WR2-278
-2. A failure of the server is told apart from a refusal, with a cause and an act that helps: WR2-021, WR2-061, WR2-062, WR2-136, WR2-152, WR2-277, WR2-373
+2. A failure of the server is told apart from a refusal, with a cause and an act that helps: WR2-021, WR2-061, WR2-062, WR2-136, WR2-152, WR2-277, WR2-373, WR2-388
 3. Loading shows the shape of what comes, and says what works: WR2-105, WR2-178, WR2-187, WR2-191, WR2-295, WR2-297, WR2-381, WR2-386
 4. The lost connection in plain words, with the age of what stands below: WR2-042, WR2-063, WR2-276
 5. Empty pages say what belongs there and offer the next act: WR2-068, WR2-088, WR2-095, WR2-156, WR2-227, WR2-234, WR2-333
@@ -62,7 +62,7 @@ The screens where a person answers. The worst case: the question changes under t
 
 1. A decision that is answered elsewhere, or decided here, stays and says so: WR2-010, WR2-117, WR2-118, WR2-120, WR2-226
 2. What a decision is about: the question in the row, the step, the votes with their reasons: WR2-036, WR2-106, WR2-108, WR2-109, WR2-110, WR2-113, WR2-115, WR2-317
-3. Decisions in parts and in own words: WR2-114, WR2-140, WR2-316, WR2-319
+3. Decisions in parts and in own words: WR2-114, WR2-140, WR2-316, WR2-319, WR2-387
 4. Reviews: "Edit" asks about the finding, and the field is seen: WR2-009, WR2-131, WR2-327, WR2-329, WR2-382
 5. Chat: what became of a proposal, who wrote, what can be named: WR2-032, WR2-143, WR2-144, WR2-145, WR2-324, WR2-325, WR2-326, WR2-330
 
@@ -110,7 +110,7 @@ The runtime serves the answers, the origin of a stop and the project of a unit; 
 
 1. The completion report holds the answers and names the plan: WR2-024, WR2-222
 2. System: whose figures, since when, which count: WR2-237, WR2-239, WR2-240, WR2-384
-3. Cleanup: what goes with an item, how long things are kept, what is kept for good: WR2-233, WR2-235
+3. Cleanup: what goes with an item, how long things are kept, what is kept for good: WR2-233, WR2-235, WR2-389
 4. Designer: the structure is drawn or says why not: WR2-245, WR2-246, WR2-257, WR2-258
 5. Designer: placing and removing name the target and its effect: WR2-248, WR2-249, WR2-250, WR2-251, WR2-259, WR2-260
 6. Designer on narrow windows: units and blocks can be reached: WR2-247, WR2-252, WR2-261, WR2-262, WR2-281, WR2-376
@@ -149,14 +149,15 @@ Details nobody stumbles over alone; together they make the app look unfinished. 
 | WR2-369 | Words in the head of the designer; the result band says the same exactly. |
 | WR2-371 | The start choice of the designer after a choice was made; nothing depends on it. |
 | WR2-043 | The machine's name differs between two scenarios of the mock; the app shows what it is given. |
-| WR2-383 | New parts, not a repair: it waits for the answer to question 6. |
+| WR2-383 | New parts, not a repair: the kit comes with Milestone 14 of the roadmap, the rest waits for the answer to question 6. |
+| WR2-049 | Overtaken: on 2026-12-25 the operator decided that language and theme leave the rail; PLAN-43 designs their new places. |
 
 ## Questions for the operator
 
-1. **Which form do German acts take?** components.adoc:372 and README.adoc:337 ask for the du imperative on every button ("Speichere"), texts-and-languages.adoc:91 and :97 keep the infinitive for standard buttons ("Speichern", "Abbrechen"). The app follows both, on one page. *Recommendation:* The infinitive for the few standard buttons (save, cancel, close, back, try again), the imperative with its object for every other act; write the closed list once in texts-and-languages.adoc and let components.adoc link to it.
+1. **Which form do German acts take?** components.adoc:372 and README.adoc:337 ask for the du imperative on every button ("Speichere"), texts-and-languages.adoc:91 and :97 keep the infinitive for standard buttons ("Speichern", "Abbrechen"). The app follows both, on one page. The rules of 2026-12-15 (PLAN-26) ask for the du imperative too, without naming the standard buttons. *Recommendation:* The infinitive for the few standard buttons (save, cancel, close, back, try again), the imperative with its object for every other act; write the closed list once in texts-and-languages.adoc and let components.adoc link to it.
 2. **Who writes the words the runtime serves: reports, states, reasons, evidence labels?** Many English words on the German pages come out of the served record as text. The mock may serve them where the real runtime serves a key. *Recommendation:* The runtime serves a key with its parameters, the client writes the sentence (reports.adoc:21 says so for subjects). Settle it before the plan on language starts, since it decides which repository the work is in.
 3. **What does the page of an ended pairing offer?** entry.adoc lets the person pair again there, paired-devices.adoc sends them to a terminal. The app does the second and leaves out the command. *Recommendation:* The field for the code and the command to copy, the same as on the first visit, with the reason above.
 4. **Does Retention show all five kinds in the web app?** machine-settings.adoc draws five figures (plans, epics, logs, reports, projects no longer enrolled); its record of what the page writes names only plans and the reminder. *Recommendation:* All five. The cleanup deletes all five kinds, and today the page names one.
 5. **How does the cleanup page show what goes: one line per kind, or one per item, and how strong is its button?** cleanup.adoc, view-layouts.adoc and interaction-affordances.adoc differ on the details and on the look of the delete button. *Recommendation:* Items for plans, epics and projects, one line with a count for logs and reports; the button plain on the page, red only in the confirmation.
-6. **Where do the plan's log of decisions, its kit and the diagram of its changes belong?** Use cases promise them, the kit also for a project and an epic; no design document gives them a place, and the app shows none. *Recommendation:* The log of decisions as a part of Intent. Kit and diagram: say in the use cases that the web app does not show them yet.
+6. **Where do the plan's log of decisions and the diagram of its changes belong?** Use cases promise them; no design document gives them a place, and the app shows none. The kit is not part of the question: its design is agreed. *Recommendation:* The log of decisions as a part of Intent. The diagram: say in the use cases that the web app does not show it yet.
 7. **Is the timeline of a plan wanted before the engine records it?** The first epic put it into the design of liveness, which waits for the engine; use cases still promise it. *Recommendation:* No. Leave it with the engine and mark the use case.

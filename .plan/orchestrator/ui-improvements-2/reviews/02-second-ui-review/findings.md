@@ -1,6 +1,6 @@
 # Findings
 
-386 findings, numbered once and never renumbered. Severities: `blocker` unusable or unreadable; `major` a person is misled, or cannot do the task;
+389 findings, numbered once and never renumbered. Severities: `blocker` unusable or unreadable; `major` a person is misled, or cannot do the task;
 `minor` rough; `polish` a detail. Pictures lie in `.plan/temp/02_second_ui_review/` on the operator's machine; "rows" are the rows of [coverage.md](coverage.md).
 
 ## Blocker (1)
@@ -11,12 +11,12 @@
 - **Where:** Running work, the columns: worst on a task's page (/plans/fix-relay/tasks/TASK-3) · **Width:** 1024 on a task; 768 on the project; 1440 with the plan's chat · **Language:** both · **Theme:** both
 - **Rows:** `task-running`, `overview`, `filter-none`, `chat-plan`, `revoked-listener-off`, `stream-offline`, `overview-by-epic`, `overview-ended`, `overview-project`, `overview-running-work`, `overview-setup-only`, `overview-plan-ending`, `overview-needs-changed`, `overview-needs-resolved`, `work-long-list`, `work-twenty-running`, `marks-overview`, `task-failed-tool`, `task-off-track`, `task-ended`, `overview-row-menu`, `overview-filter-match`, `ended-filter`, `task-no-activity`, `decision-in-plan`
 - **What a person sees:** At 1024 three columns stand beside the expanded rail, which is how the page opens, and the task gets about 230 px. Its activity breaks into one or two letters a line ("Re / ad / in / g") over up to 4800 px of height and cannot be read. After collapsing the rail the text can be read, but nothing hints at that. At 768 the button "Einen Pull Request übernehmen" sticks out of the project's column. At 1440 the open chat takes the plan's whole column although both would fit.
-- **Why it is wrong:** navigation.adoc:95: object column "at least `480 px`"; its width table gives one column at 768, two with a strip of marks at 1024, and "list `236` · object `480` · chat `400`" at 1440. The decision's chat (row `chat-decision`) does it right. Seen while mapping; rows of other areas, so C or B may report it too.
+- **Why it is wrong:** navigation.adoc:95: object column "at least `480 px`"; its width table gives one column at 768, two with a strip of marks at 1024, and "list `236` · object `480` · chat `400`" at 1440. The decision's chat (row `chat-decision`) does it right.
 - **Picture:** `task-running__1024__en__light.png`
 - **Proposed change:** Give the object at least 480 px: one column at 768, at 1024 one list beside the task, and the plan beside its chat at 1440.
-- **Old id:** none
+- **Old id:** PLAN-260 ended chat
 
-## Major (33)
+## Major (34)
 
 ### WR2-002 · Settings, Access, paired devices
 
@@ -381,7 +381,18 @@
 - **Proposed change:** Open the chat inside the review, about the item, with the field in view.
 - **Old id:** none
 
-## Minor (251)
+### WR2-387 · An answer that cannot be undone is sent on the first press
+
+- **Dimension:** correctness · **Severity:** major · **reproduced twice**
+- **Where:** /decisions/{id}, "Decide" on a decision that cannot be undone or has several parts · **Width:** 1440, 390 · **Language:** en · **Theme:** both
+- **Rows:** `decision-q-009`, `decision-q-012`
+- **What a person sees:** The page says "cannot be undone". One press on "Decide" records "Delete them now" at once, and the next decision opens. Nothing restates the answer or what follows from it, and there is no way back. A decision in three parts is sent on one press too.
+- **Why it is wrong:** shared/decisions.adoc:92-94: for a costly or irreversible decision "the answer goes to decision.confirm, which restates what follows"; :104: it "shows every part with its answer and what follows from it; the operator confirms the whole, or goes back to a part". Pausing a plan asks; deleting published endpoints does not.
+- **Picture:** `walk/irreversible-chosen__1440__en__light.png`
+- **Proposed change:** Restate the answer and what follows from it before it is sent, for what is costly, cannot be undone or has several parts.
+- **Old id:** none
+
+## Minor (253)
 
 ### WR2-034 · an address the app does not know
 
@@ -425,7 +436,7 @@
 - **Why it is wrong:** For the epic the text says "pick the entry from the list again" and the button cannot do that; trying again can never succeed. No list is called "plans list": the rail says "Running work". components.adoc:366: "a page has no Back of its own".
 - **Picture:** `missing-epic__1440__en__light.png`
 - **Proposed change:** One pattern: "There is no such epic", one sentence, one act named like the rail entry ("Running work", "All projects", "All decisions").
-- **Old id:** none
+- **Old id:** VA-09
 
 ### WR2-038 · trail in the top bar on the phone
 
@@ -554,9 +565,9 @@
 - **Where:** foot of the collapsed rail · **Width:** 1440, 1024, 768 · **Language:** both · **Theme:** both
 - **Rows:** `rail-collapsed`
 - **What a person sees:** The labels of the theme choice are cut by the narrow rail: "Syste", "Dunk"; "Dark" touches the edge.
-- **Why it is wrong:** README.adoc:146: "collapsible to 64 px (icons with their labels as tooltips)".
+- **Why it is wrong:** README.adoc:146: "collapsible to 64 px (icons with their labels as tooltips)". Overtaken since: language and theme leave the rail (operator, 2026-12-25, PLAN-43).
 - **Picture:** `rail-collapsed__768__de__dark.png`
-- **Proposed change:** Show icons for the three themes in the collapsed rail, with the label as tooltip.
+- **Proposed change:** None in the rail. The new places come with PLAN-43.
 - **Old id:** PLAN-259 rendered checks of the rail
 
 ### WR2-050 · Running work, filter with text
@@ -620,7 +631,7 @@
 - **Where:** Settings, Retention, a number out of range · **Width:** 1440 · **Language:** en · **Theme:** light
 - **Rows:** `retention-invalid`
 - **What a person sees:** With "-5" in "Keep finished work for" the message "At least 7 days, or never." stands at the top of the page, above the heading. The field keeps its normal border and "Keep these durations" stays pressable.
-- **Why it is wrong:** components-fields.adoc:106: "An error that belongs to one field stands under it … Never at the top of the page"; :89: "Invalid is the danger border and a `FieldError`". Seen while mapping, in the one picture opened; the row belongs to another area.
+- **Why it is wrong:** components-fields.adoc:106: "An error that belongs to one field stands under it … Never at the top of the page"; :89: "Invalid is the danger border and a `FieldError`".
 - **Picture:** `retention-invalid__1440__en__light.png`
 - **Proposed change:** Red border on the field and the message under it.
 - **Old id:** none
@@ -931,7 +942,7 @@
 - **Why it is wrong:** Rule: a tree shows its depth by the indent of its rows (WAI-ARIA tree view); here a state stands left of the row it belongs to and the depth can no longer be read.
 - **Picture:** `plan-phase-execute__390__de__dark.png`
 - **Proposed change:** Keep mark, name and state on one line; when it wraps, start under the name.
-- **Old id:** PLAN-259
+- **Old id:** PLAN-259; PLAN-259 rendered checks
 
 ### WR2-084 · Process tab, narrative of a phase
 
@@ -1239,7 +1250,7 @@
 - **Why it is wrong:** components-fields.adoc:105 "the submit button is disabled with its reason … and the same reason stands in the form's FormStatus line".
 - **Picture:** `decision-q-009__1440__en__light.png`
 - **Proposed change:** Show the reason as a line beside the acts, as the waiver does.
-- **Old id:** none
+- **Old id:** DE-23
 
 ### WR2-112 · "Chat about it first"
 
@@ -1503,7 +1514,7 @@
 - **Why it is wrong:** navigation.adoc:304 (1440 px) "list 236 · object 480 · chat 400"; chat.adoc:40 "a side column beside the object". Row chat-decision does it right at 1440. A change to the plan is judged without seeing the plan.
 - **Picture:** `chat-plan__1440__en__light.png`
 - **Proposed change:** Dock the chat beside the plan and the epic as beside a decision.
-- **Old id:** none
+- **Old id:** PLAN-260 ended chat
 
 ### WR2-136 · notice of a lost reply
 
@@ -1778,7 +1789,7 @@
 - **Why it is wrong:** Row source-local-panel 390 and 768, row source-pr-added 390.
 - **Picture:** `source-local-panel__390__de__dark.png`
 - **Proposed change:** Let the path wrap, or shorten it in the middle so that the file name stays.
-- **Old id:** none
+- **Old id:** G8
 
 ### WR2-161 · /entries/{id}, step Sources
 
@@ -2009,7 +2020,7 @@
 - **Why it is wrong:** onboarding.adoc:45 "The bar shows where the process is"; onboarding-steps-4-7.adoc:388 "the step bar moving".
 - **Picture:** `change-harness__1440__en__light.png`
 - **Proposed change:** Mark the step the state belongs to, one mark only, and tick the done ones.
-- **Old id:** none
+- **Old id:** epic UX-P-03
 
 ### WR2-182 · result of the automatic run
 
@@ -2475,13 +2486,13 @@
 
 ### WR2-224 · completion report, Tokens, "Show raw components"
 
-- **Dimension:** bugs · **Severity:** minor · **lowered on the second look: figures that are served can be read**
+- **Dimension:** bugs · **Severity:** minor · **lowered on the second look: only a part that is missing reads NaN; a part that is served is written right**
 - **Where:** completion report, Tokens, "Show raw components" · **Width:** all · **Language:** both · **Theme:** both
 - **Rows:** `report-raw`
 - **What a person sees:** Under "execute" stands "input NaN M · cache read NaN M · cache write NaN M · output NaN M · reasoning NaN M", in German "Eingabe NaN Mio. · …". The mock serves no parts there; a part that is served is written right, and only a missing one reads "NaN".
-- **Why it is wrong:** completion-report.adoc:62-97 promises the raw components of a phase. The mock serves them for execute: 310 000, 62 000, 8 000, 29 000 and 3 000. The other phases show nothing and do not say that nothing was recorded.
+- **Why it is wrong:** completion-report.adoc:62-97 promises the raw components of a phase. For "execute" the mock answers with an empty set of parts; the page should say that nothing was recorded, and "NaN" is no figure. The other phases show nothing and do not say so either.
 - **Picture:** `report-raw__1440__en__light.png`
-- **Proposed change:** Show the served figures ("input 310 k · cache read 62 k …") and say it where a phase has none.
+- **Proposed change:** Leave a missing part out, and say "parts not recorded" where a phase has none.
 - **Old id:** none
 
 ### WR2-225 · completion report, German words
@@ -2845,7 +2856,7 @@
 - **Why it is wrong:** process-designer.adoc:221: with no project chosen "the composed process shown per project with a choice among them"; :218: left-out nodes in a group with their reasons. The mock serves the six phases only, so the missing unit is its limit; the missing name and choice are not.
 - **Picture:** `designer-composed__1440__en__light.png`
 - **Proposed change:** Name the project and offer the choice; mark the node that uses this unit.
-- **Old id:** none
+- **Old id:** DE-05
 
 ### WR2-258 · /designer, the opened result band
 
@@ -2966,7 +2977,7 @@
 - **Why it is wrong:** navigation.adoc:235-245 and keyboard.adoc:104-121 bind them for every view with columns. In Projects 48 stops lie between the first control of the list and the first tab of the project, and no key jumps over them.
 - **Picture:** `walk/focus-lost-plan-opened__1440__en__light.png`
 - **Proposed change:** Bind the keys in every view with a list and a detail.
-- **Old id:** none
+- **Old id:** VA-51
 
 ### WR2-269 · An empty issue field is answered with a wrong reason
 
@@ -3083,7 +3094,7 @@
 - **Dimension:** completeness · **Severity:** minor
 - **Where:** machine setup, a question for consent, "Not now" · **Width:** 1440 · **Language:** en · **Theme:** both
 - **Rows:** `onb-harness-consent`
-- **What a person sees:** The page looks the same as before the press, for the harnesses and for the models. The runtime received the answer.
+- **What a person sees:** The page looks the same as before the press, for the harnesses and for the models. After "Decide everything for me" it leads back to the start, without a word there too. The runtime received the answer.
 - **Why it is wrong:** onboarding.adoc:129: "the screen stays and shows 'Nothing was done.' under the title". Without it the button seems broken.
 - **Picture:** `walk/consent-not-now__1440__en__light.png`
 - **Proposed change:** Show the sentence.
@@ -3117,9 +3128,9 @@
 - **Where:** /plans/{id}, the setup of a project, the start of an epic · **Width:** all · **Language:** both · **Theme:** both
 - **Rows:** `plan`, `project`, `start-epic`
 - **What a person sees:** No page shows the decisions a plan took, the skills and tools it works with (its "kit"), or a diagram of its workflow or its changes. The word kit is on none of the English pages.
-- **Why it is wrong:** Use cases 03-plans.adoc:28, :32 and :34, 04-projects.adoc:170 and 05-starting-work.adoc:136 promise them; no design document gives them a place (question 6 in clusters.md).
+- **Why it is wrong:** Use cases 03-plans.adoc:28, :32 and :34, 04-projects.adoc:170 and 05-starting-work.adoc:136 promise them; the design of the kit is agreed (shared/kit.adoc: a page of the machine settings, a step and a page of a project, a step of the start of an epic, the plan view, the ecosystems in the onboarding), and Milestone 14 of the roadmap builds it, a part of it earlier. The log and the diagrams have no place in the design yet (question 6 in clusters.md).
 - **Picture:** `plan__1440__en__light.png`
-- **Proposed change:** Decide where they belong, or say in the use cases that the web app does not show them yet.
+- **Proposed change:** Build the kit with its milestone. For the log and the diagrams decide where they belong, or say in the use cases that the web app does not show them yet.
 - **Old id:** none
 
 ### WR2-384 · The locks are counted and cannot be opened
@@ -3142,6 +3153,28 @@
 - **Why it is wrong:** A person presses again or thinks the entry is broken. (Tried with the first answer held back for 2.5 seconds.)
 - **Picture:** `walk/running-work-slow__1440__en__light.png`
 - **Proposed change:** Open the view at once and load inside it, as Decisions does.
+- **Old id:** none
+
+### WR2-388 · A refresh of System that fails says nothing
+
+- **Dimension:** ambiguity · **Severity:** minor
+- **Where:** /system, the button "Refresh system view" · **Width:** 1440 · **Language:** en · **Theme:** both
+- **Rows:** `system-running`
+- **What a person sees:** When the server answers with a failure, the old figures stay and look like new ones. Nothing says that the page is reading, and nothing says that it did not work. Only a cut connection is told.
+- **Why it is wrong:** components.adoc:525: a refresh "says it is reading in a quiet in-place cue", and one that fails keeps the content and shows the error beside it. (Tried with an answer 503 after two seconds.)
+- **Picture:** `walk/system-refresh-failed__1440__en__light.png`
+- **Proposed change:** Say quietly that the page is reading, and show the failure with the time of the figures beside them.
+- **Old id:** none
+
+### WR2-389 · System says nothing about the cleanup while nothing is due
+
+- **Dimension:** completeness · **Severity:** minor
+- **Where:** /system, the line of the cleanup · **Width:** 1440 · **Language:** en · **Theme:** both
+- **Rows:** `system-running`
+- **What a person sees:** With nothing due the line of the cleanup is not there. Neither the time of the next check nor the items kept for good can be found on this page, and with the line the way to the cleanup is gone.
+- **Why it is wrong:** shared/system.adoc:116: "with no job open, `nothing due` and the time of the next check. Below it the count of items kept for good".
+- **Picture:** `walk/system-nothing-due__1440__en__light.png`
+- **Proposed change:** Keep the line: "Cleanup · nothing due · next check tomorrow 03:00", leading to its page.
 - **Old id:** none
 
 ## Polish (101)
@@ -3196,7 +3229,7 @@
 - **Where:** rail and the button in the head of Settings · **Width:** all · **Language:** en · **Theme:** both
 - **Rows:** `settings-access`, `settings-browser`, `device-rename`, `device-revoke-others`, `lan-details`, `listener-off`, `device-revoke`, `device-revoke-this`, `help-single-off`, `onb-settings-choose`, `set-settings-choose`, `set-settings-reduced-aspects`, `settings-setup`, `settings-credentials`, `settings-consents`, `settings-retention`, `consent-withdrawn`, `retention-invalid`, `retention-saved`, `onb-settings-store-credential`, `onb-settings-verify-providers`, `onb-settings-conflict`, `onb-settings-withdraw`, `onb-settings-documents-mode`, `onb-settings-plan-defaults`, `onb-settings-cleanup-durations`, `onb-settings-record`, `set-language-reconfigure`, `set-harness-reconfigure-consent`, `set-harness-reconfigure`, `set-catalogue-reconfigure`, `set-roles-reconfigure`, `set-roles-speech`, `set-roles-speech-consent`, `set-roles-speech-check`, `set-roles-speech-write`, `set-store-reconfigure`, `set-settings-store-credential`, `set-settings-verify-providers`, `set-providers-verified`, `set-providers-reconfigure`, `set-defaults-reconfigure`, `settings-failed`, `settings-machine`
 - **What a person sees:** The rail says "Process Designer", the button and the page itself "Process designer".
-- **Why it is wrong:** process-designer-texts.adoc:25 and README.adoc:498 write "Process designer".
+- **Why it is wrong:** process-designer-texts.adoc:25 and README.adoc:498 write "Process designer". The button itself goes with PLAN-43: a place of the rail is not offered a second time as a button.
 - **Picture:** `settings-access__1440__en__light.png`
 - **Proposed change:** "Process designer" in the rail too.
 - **Old id:** none
@@ -3295,7 +3328,7 @@
 - **Where:** onboarding, "The steward is advising" · **Width:** 1440 · **Language:** en · **Theme:** light
 - **Rows:** `onb-catalogue-advise`, `onb-auto-scan`, `onb-harness-probe`, `onb-harness-scan`, `onb-harness-enrol`, `onb-harness-verify-profile`, `onb-harness-install-profile`, `onb-catalogue-models`, `onb-catalogue-record`, `onb-roles-propose`, `onb-roles-speech-check`, `onb-roles-speech-write`, `onb-roles-validate`, `onb-store-check`, `onb-store-record`, `onb-github-check`, `onb-providers-verify`, `onb-providers-record`, `onb-defaults-validate`, `onb-defaults-record`
 - **What a person sees:** A long wait on a model shows the plain spinning ring, not the clipboard whose lines are ticked.
-- **Why it is wrong:** brand-mark.adoc:224 puts the waiting mark on "an onboarding state the server works in … or a model at work"; the spinner is for waits under 1-2 s. Seen while mapping, in the one picture opened; the row belongs to another area.
+- **Why it is wrong:** brand-mark.adoc:224 puts the waiting mark on "an onboarding state the server works in … or a model at work"; the spinner is for waits under 1-2 s.
 - **Picture:** `onb-catalogue-advise__1440__en__light.png`
 - **Proposed change:** The clipboard mark beside "steward is working on Claude Code".
 - **Old id:** none
@@ -3815,7 +3848,7 @@
 - **Why it is wrong:** Row project-ended 390 de.
 - **Picture:** `project-ended__390__de__dark.png`
 - **Proposed change:** Name on line one; outcome and time on line two; the icon as in Running work.
-- **Old id:** none
+- **Old id:** PLAN-259
 
 ### WR2-343 · /start, project not ready
 
@@ -4101,7 +4134,7 @@
 - **Why it is wrong:** Codes are what a workflow text calls. G8 of the ledger names the same place; it now ends in "…" instead of a hard cut.
 - **Picture:** `designer-ready__1440__en__light.png`
 - **Proposed change:** Put the code on a line of its own.
-- **Old id:** VA-20
+- **Old id:** VA-20; G8 item: unit code cut at 1024
 
 ### WR2-369 · /designer, head
 

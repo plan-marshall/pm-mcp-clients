@@ -6,7 +6,7 @@ A visual review of the whole web app of plan-marshall: what a person sees, under
 - **Commit:** `0403999c8` of `main`
 - **Where:** the built app on port 20411 against the mock runtime on port 20410, both on the operator's machine
 - **How:** every screen was photographed in four widths (1440, 1024, 768, 390), English and German, light and dark, then judged in six dimensions; the main tasks were walked by hand in Chrome; every finding rated blocker or major was checked a second time by a reviewer who did not know its reasons
-- **Result:** 386 findings, 1 blocker, 33 major, 251 minor, 101 polish, grouped into 13 proposed plans
+- **Result:** 389 findings, 1 blocker, 34 major, 253 minor, 101 polish, grouped into 13 proposed plans
 
 | File | What it holds |
 |---|---|
@@ -19,16 +19,17 @@ A visual review of the whole web app of plan-marshall: what a person sees, under
 
 ## The verdict
 
-1. The app can be used for daily work on a wide screen: what waits, what runs, answering, pausing, reading reports and cleaning up all work, and no act was sent twice, even by a double click.
+1. The app can be used for daily work on a wide screen: what waits, what runs, answering, pausing, reading reports and cleaning up all work. A double click on "Decide" and on "Start the plan" sent one act each.
 2. One screen cannot be read: at 1024 px, as the page opens, a task stands in a column about 230 px wide beside two lists (WR2-001). Repair this first.
 3. Narrow windows are the largest group of findings: tables hide columns or break inside words, menus leave the window, and the chat puts its field below the fold.
-4. Some places tell a person something that is not so: a project that is ready is asked to start again (WR2-030), a plan that is pausing reads "running" (WR2-008), settings that could not be loaded read as never recorded (WR2-021).
+4. Some places tell a person something that is not so: a project that is ready is asked to start again (WR2-030), a plan that is pausing reads "running" (WR2-008), settings that could not be loaded read as never recorded (WR2-021). And an answer marked "cannot be undone" is sent without a question (WR2-387).
 5. Typed text is dropped without a question in several forms, among them the description of new work (WR2-033, WR2-022).
 6. Setting up the machine works on the straight way; the side ways do not: adding a harness, a token for SonarCloud and changing the credential store lead to pages without a field (WR2-016, WR2-018, WR2-019).
 7. The German app is not yet German: reports, evidence and states arrive in English, and one act has two or three German words (WR2-023 and the word tables).
 8. Failures are told as refusals with advice that does not help, "Update the client and try again" (WR2-062).
 9. Of the 56 findings of the first review, 25 are fixed, 29 are repaired in part, 1 is still open and 1 was overtaken by a decision; what is left is named in the reconciliation.
-10. Start with plans 1 and 2, then 6 and 8: they hold most of the majors. The seven questions in clusters.md should be answered before plans 4, 9 and 11 begin.
+10. Start with plans 1 and 2, then 6 and 8: they hold most of the majors. Of the seven questions in clusters.md, 1 and 2 decide plan 4, 3 decides plan 12, 4 decides plan 9, and 5 the cleanup in plans 2 and 11; 6 and 7 hold up no plan.
+11. Language and theme in the rail and the second button for the designer are not proposed as work here: they are the subject of PLAN-43, on the operator's word of 2026-12-25.
 
 ## The scorecard
 
@@ -49,12 +50,12 @@ Average of all judged screens, 0 (unusable) to 4 (exemplary), with the lowest sc
 | Dimension | Blocker | Major | Minor | Polish | All |
 |---|---|---|---|---|---|
 | consistency | 0 | 0 | 31 | 44 | 75 |
-| completeness | 0 | 12 | 79 | 3 | 94 |
-| correctness | 0 | 9 | 37 | 3 | 49 |
+| completeness | 0 | 12 | 80 | 3 | 95 |
+| correctness | 0 | 10 | 37 | 3 | 50 |
 | UX | 0 | 5 | 32 | 13 | 50 |
 | lack of bugs | 1 | 4 | 30 | 20 | 55 |
-| ambiguity | 0 | 3 | 42 | 18 | 63 |
-| **All** | 1 | 33 | 251 | 101 | 386 |
+| ambiguity | 0 | 3 | 43 | 18 | 64 |
+| **All** | 1 | 34 | 253 | 101 | 389 |
 
 | View | Blocker | Major | Minor | Polish | All |
 |---|---|---|---|---|---|
@@ -64,12 +65,12 @@ Average of all judged screens, 0 (unusable) to 4 (exemplary), with the lowest sc
 | Projects and starting work | 0 | 3 | 30 | 15 | 48 |
 | Machine onboarding and settings | 0 | 9 | 46 | 9 | 64 |
 | Reports, system, cleanup, designer | 0 | 7 | 41 | 22 | 70 |
-| Hand walk and comparison across views | 0 | 5 | 22 | 6 | 33 |
-| **All** | 1 | 33 | 251 | 101 | 386 |
+| Hand walk and comparison across views | 0 | 6 | 24 | 6 | 36 |
+| **All** | 1 | 34 | 253 | 101 | 389 |
 
 `blocker`: unusable or unreadable. `major`: a person is misled, or cannot do the task. `minor`: rough. `polish`: a detail.
 
-40 findings went to the second look: 34 were reproduced, 6 were lowered and 0 were dropped. A lowered finding keeps the reason in its text.
+41 findings went to the second look: 35 were reproduced, 6 were lowered and 0 were dropped. A lowered finding keeps the reason in its text.
 
 ## What was not looked at, and why
 
@@ -77,6 +78,7 @@ Average of all judged screens, 0 (unusable) to 4 (exemplary), with the lowest sc
 - **Steps 3 to 10 of a project's setup.** The mock ends the setup after step 2.
 - **Dictation.** A recording needs a microphone, and the mock offers no method in a chat. The setup of the methods was seen.
 - **A browser on another device of the network.** All pictures come from the machine itself, so the pages only such a browser gets are listed as not pictured.
+- **31 described screens without a picture.** Most need another device of the network, print or forced colours, a state that passes within a moment, or a hint of the browser itself. coverage.md names the reason of each; nothing is concluded about them.
 - **Other browsers.** Only Chrome was used; no Safari, no Firefox and no real phone. 390 px is a narrow window with touch, not a device.
 - **Screen readers.** Names, order and focus were checked, not how a screen reader speaks them.
 - **Printing and forced colours.**
@@ -96,7 +98,7 @@ Every picture of a row was looked at on a contact sheet at least; those opened i
 | `contrast` | Measured on 6,904 pictures: four rows with too little contrast, all of them greyed-out lines in the choice of harnesses and in the cleanup. | Text on pictures. |
 | `theme-readability` | Its suite ran at the pinned commit: 198 passed, 1 failed. The one that failed (`OnboardingView in light (desktop)`) stayed on the pairing page and did not reach its view; it says nothing about contrast. | Views and states that are not on its list. |
 | `ui-audit` | Its browser pass and its list of settled questions, so that no decision is raised again. | Its audit of the code, which was left out on purpose. |
-| `claude-in-chrome` | The hand walk. It and the runs beside it gave 24 findings that no picture of a resting screen shows, among them WR2-266, WR2-032 and WR2-033. | Windows wider than 500 px: the app ran in a scaled frame. Some runs were scripted; tasks.md marks them. |
+| `claude-in-chrome` | The hand walk. It and the runs beside it gave 27 findings that no picture of a resting screen shows, among them WR2-266, WR2-032 and WR2-033. | Windows wider than 500 px: the app ran in a scaled frame. Some runs were scripted; tasks.md marks them. |
 
 ## How to open the pictures
 

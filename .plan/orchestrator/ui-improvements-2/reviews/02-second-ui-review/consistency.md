@@ -196,6 +196,17 @@ Ended plans carry their id where running ones carry a title. The mock serves the
 | Details | "Details" and "About" | |
 | angehalten | paused by a person, and held up by something else in the same list as "aufgehalten" | WR2-092, WR2-123 |
 
+## Controls under the pointer and the keys
+
+The kinds of control were pictured at rest, under the pointer, with the focus, pressed and, where it exists, disabled (`control-*`, 430 pictures), and looked at on two sheets at 1440 px in light and dark.
+
+| State | What is seen |
+|---|---|
+| Pointer | Buttons, tabs, rows, entries of the rail and boxes to tick change their ground or their text. A list to choose from and a chosen switch do not change. |
+| Focus | A violet frame on every kind, in both themes. A row and the link in it are framed both at once. |
+| Pressed | Mostly the same as under the pointer; boxes and round marks change their colour once more. |
+| Disabled | Grey. Where the reason is missing beside it, it is a finding (WR2-111, WR2-112). |
+
 ## Two words for one thing
 
 | Thing | English words | Finding |
