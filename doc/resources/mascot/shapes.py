@@ -236,14 +236,33 @@ def hull(points: Array) -> Array:
     return np.array(half(rows) + half(rows[::-1]))
 
 
-def outside(points: Array, band: Array) -> Array:
-    """How far points lie outside a convex outline; negative inside."""
-    start, along = band, np.roll(band, -1, 0) - band
-    away = points[:, None, :] - start[None]
-    share = np.clip((away * along).sum(-1) / np.maximum((along**2).sum(-1), 1e-12), 0, 1)
-    far = np.linalg.norm(away - share[..., None] * along, axis=-1).min(axis=1)
-    left = along[:, 0] * away[..., 1] - along[:, 1] * away[..., 0]
-    return np.where((left > 0).all(axis=1), -far, far)
+def outside(points: Array, outline: Array) -> Array:
+    """How far points lie outside a closed outline of any form; negative inside."""
+    ahead = np.roll(outline, -1, 0)
+    along = ahead - outline
+    result = np.empty(len(points))
+    for first in range(0, len(points), 1500):  # in parts, so that the memory stays small
+        p = points[first : first + 1500, None]
+        away = p - outline[None]
+        share = np.clip((away * along).sum(-1) / np.maximum((along**2).sum(-1), 1e-12), 0, 1)
+        far = np.sqrt((((away - share[..., None] * along)) ** 2).sum(-1).min(axis=1))
+        between = (outline[:, 1] > p[..., 1]) != (ahead[:, 1] > p[..., 1])
+        rise = np.where(np.abs(along[:, 1]) < 1e-12, 1e-12, along[:, 1])
+        right = p[..., 0] < outline[:, 0] + along[:, 0] * (p[..., 1] - outline[:, 1]) / rise
+        within = (between & right).sum(axis=1) % 2 == 1
+        result[first : first + 1500] = np.where(within, -far, far)
+    return result
+
+
+def rim_of(mesh: Mesh) -> Array:
+    """The outline of a flat piece where it is now, in the plane of the picture."""
+    return mesh.verts[-int(np.sum(mesh.inside == mesh.inside[-1])) // 2 :][:, [0, 2]]
+
+
+def wedge(path: Sequence[Sequence[float]] | Array, width: float, count: int = 26) -> Mesh:
+    """A pen line that is broad where it leaves the outline and runs out in a point."""
+    at = np.linspace(0, 1, count)
+    return tube(spline(path, count), width / 2 * (1 - 0.80 * at**1.6), flat=0.35, count=count, cols=14)
 
 
 def move(mesh: Mesh, matrix: Array) -> Mesh:

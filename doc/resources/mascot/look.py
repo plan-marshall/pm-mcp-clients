@@ -16,8 +16,8 @@ from shapes import Array, Mesh
 LAYER = 40.0  # room between two groups, along the line of sight
 FIXED = {
     'ink': '1F130A', 'white': 'FFFFFF', 'tooth': 'FFF9EC', 'cream': 'F6D9A4', 'nose': 'CC6A58', 'hat': '6E330B',
-    'band': '43200C', 'gold': 'F2A833', 'shirt': 'D9AE74', 'vest': '6D310A', 'belt': '7A3A14', 'holster': '9A4517',
-    'grip': '6B2F10', 'trousers': '2F4A63', 'board': '84421A', 'paper': 'F8DFB4', 'steel': '9B948D',
+    'band': '43200C', 'gold': 'F2A833', 'shirt': 'D6A86C', 'vest': '6D310A', 'belt': '7A3A14', 'holster': '9A4517',
+    'grip': '6B2F10', 'trousers': '2C4456', 'board': '84421A', 'paper': 'F8DFB4', 'steel': '9B948D',
 }  # fmt: skip
 
 
@@ -60,11 +60,16 @@ class Look:
     def steps(self, colour: str) -> list[tuple[float, tuple[float, float, float]]]:
         """The colours of a part from shade to light, each with the number it begins at."""
         v, base = self.v, self.colours[colour]
-        if colour in ('ink', 'white', 'tooth', 'paper'):
+        if colour in ('ink', 'white', 'tooth'):
             return [(-9.0, base)]
+        if colour == 'paper':
+            return [(-9.0, _shift(base, 0.88, -0.006, 0.62)), (0.0, base)]
         deep = 1 - 0.34 * v['shade_deep']
         dusk = -0.95 + 1.20 * v['shade']
         result = [(-9.0, _shift(base, deep, -0.010)), (0.0, base)]
+        if v['core'] > 0.05:
+            result.insert(0, (-9.0, _shift(base, deep * (1 - 0.30 * v['core']), -0.018)))
+            result[1] = (-0.42, result[1][1])
         if v['light'] > 0.03 and colour not in ('cream', 'steel', 'band', 'ear_in', 'ear_dark', 'light'):
             result.append((1.02 - 0.22 * v['light'] - dusk, _shift(base, 1.10, 0.006)))
         return result

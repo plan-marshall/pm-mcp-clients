@@ -19,7 +19,7 @@ class Arm:
     """How one arm is held."""
 
     at: tuple[float, float] = (1.1, 0.02)  # the wrist, in shares of the body
-    paw: str = 'relax'  # a shape of paws.PAWS
+    paw: str = 'relax'  # a shape of paws.SHAPES
     turn: float = -90.0  # where the fingers point: 0 right, 90 up, 180 left
     flip: bool = False  # the thumb on the other side
     to_head: bool = False  # `at` is in shares of the head: half its width, and its height from the chin
@@ -76,11 +76,14 @@ class Pose:
 
 SOURCE_POSE = Pose(
     left=Arm(at=(-1.18, 0.0), paw='grip', turn=0, elbow=0.0, grip=True),
-    right=Arm(at=(0.62, 0.42), paw='point', turn=176, flip=True, reach=0.67),
+    right=Arm(at=(0.47, 0.42), paw='point', turn=176, flip=True, reach=0.67),
+    turn=-6,
+    head_turn=6,
+    head_tip=2,
 )
 PLAIN_POSE = Pose(
-    left=Arm(hang=16, paw='relax', turn=-86),
-    right=Arm(hang=16, paw='relax', turn=-94, flip=True),
+    left=Arm(hang=14, paw='relax', turn=-84, reach=0.88),
+    right=Arm(hang=14, paw='relax', turn=-96, flip=True, reach=0.88),
     board=None,
 )
 

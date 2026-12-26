@@ -115,6 +115,7 @@ TRAITS: dict[str, Trait] = {
     'shade_deep': _t('shade', 0.5, 0.1, 1.0, 'paler shade', 'darker shade'),
     'cast': _t('shade', 0.5, 0.0, 1.0, 'less shade where parts meet', 'more shade where parts meet'),
     'volume': _t('shade', 0.45, 0.0, 1.0, 'flatter colours', 'rounder, fuller forms'),
+    'core': _t('shade', 0.6, 0.0, 1.0, 'one shade only', 'a darker core inside the shade'),
     'rim': _t('shade', 0.5, 0.0, 1.0, 'no light rim inside the line', 'a light rim inside the line'),
     'soft': _t('shade', 0.25, 0.0, 1.0, 'harder edge of the shade', 'softer edge of the shade'),
     'grain': _t('shade', 0.4, 0.0, 1.0, 'smoother colour', 'more paper grain'),
