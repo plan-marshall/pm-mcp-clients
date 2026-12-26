@@ -1,4 +1,4 @@
-= `pm-exec`: scopes, system call filter, parent watch and self-check
+= `pm-exec`: scopes, system call filter, parent watch, network rules and self-check
 :nofooter:
 
 link:README.adoc[Work packages of `pm-mcp-clients`] » `exec-hardening`
@@ -25,6 +25,9 @@ Status and dependencies:: in the link:README.adoc#packages[index], the only plac
 . The macOS sandbox profile: a worker's name lookup and signals to other processes denied.
   Anchor: link:../specification/job-runtime/02-confinement-and-environment.adoc#macos-confinement[§ macOS Confinement]; link:../../../pm-mcp-core/doc/specification/job-runtime/02-confinement-and-environment.adoc#worker-name-resolution[§ Name Resolution].
   Proof: on macOS the profile refuses a worker's name lookup and a signal to the runtime fixture (PM-WATCH-JOB-40, PM-WATCH-JOB-42).
+. The network of a job, on both platforms: a worker's outbound connections only to its egress proxy, and a `speech` job without any network.
+  Anchor: link:../specification/job-runtime/02-confinement-and-environment.adoc#job-without-network[§ A job without network]; link:../specification/job-runtime/02-confinement-and-environment.adoc#macos-confinement[§ macOS Confinement]; link:../../../pm-mcp-core/doc/specification/job-runtime/02-confinement-and-environment.adoc#worker-egress[§ Worker Egress Proxy].
+  Proof: `PmExecIT` on Linux and macOS, each refused connection beside its positive control.
 . The checks of `pm-exec --self-check` beyond the filesystem check: egress, resolver, system call filter and signal, each `not_applicable` until its mechanism exists.
   Anchor: link:../../../pm-mcp-core/doc/specification/job-runtime/02-confinement-and-environment.adoc#confinement-self-check[§ Confinement Self-Check].
   Proof: on a confining kernel the check mode reports every check with its control, and reports the failed refusal of a fixture that lets it through (PM-WATCH-JOB-45).
@@ -45,6 +48,8 @@ built from them before code (link:../../../plan-marshall-documentation/doc/devel
   link:../specification/job-runtime/02-confinement-and-environment.adoc#landlock-scopes[§ Scopes];
   link:../specification/job-runtime/02-confinement-and-environment.adoc#seccomp-filter[§ System call filter];
   link:../specification/job-runtime/02-confinement-and-environment.adoc#withheld-files[§ Withheld files];
+  link:../specification/job-runtime/02-confinement-and-environment.adoc#job-without-network[§ A job without network];
+  link:../../../pm-mcp-core/doc/specification/job-runtime/02-confinement-and-environment.adoc#worker-egress[§ Worker Egress Proxy];
   link:../specification/job-runtime/02-confinement-and-environment.adoc#macos-confinement[§ macOS Confinement];
   link:../../../pm-mcp-core/doc/specification/job-runtime/02-confinement-and-environment.adoc#worker-name-resolution[§ Name Resolution];
   link:../../../pm-mcp-core/doc/specification/job-runtime/02-confinement-and-environment.adoc#confinement-self-check[§ Confinement Self-Check];

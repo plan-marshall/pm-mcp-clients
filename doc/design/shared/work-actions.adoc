@@ -137,7 +137,7 @@ An epic ends `completed` (archived because it is through, <<archive-check>>), `c
 [#epic-told]
 === The Epic Is Told
 
-After an action on a plan of an epic (`plan.inform-epic`), the row of the plan shows for a moment `relay-hardening told`, and the epic's level shows the act among its events: paused, started, cancelled, abandoned, revised in a chat, or settings changed, with the reason. The _Abort_ of a plan held by an integrity hold is a cancel to the epic: the epic is told `cancelled`, and the plan's row in the epic shows `abandoned`, as for every plan that ended `aborted`, while the plan keeps its outcome `aborted` wherever it is shown as ended work (<<outcomes>>). What the epic does with it comes later, as any epic event, and a decision it raises reaches the operator as every decision does (link:decisions.adoc[Decisions]). The release of a project is no act on one plan: it ends the epic with its plans, so nothing is told.
+After an action on a plan of an epic (`plan.inform-epic`), the row of the plan shows for a moment `relay-hardening told`, and the epic's level shows the act among its events: paused, started, cancelled, abandoned, revised in a chat, or settings changed, with the reason. The _Abort_ of a plan held by an integrity hold is a cancel to the epic: the epic is told `cancelled`, and the plan's row in the epic shows `abandoned`, as for every plan that ended `aborted`, while the plan keeps its outcome `aborted` wherever it is shown as ended work (<<outcomes>>). What the epic does with it comes later, as any epic event, and what it cannot settle waits for the operator as a held item (<<holds>>). The release of a project is no act on one plan: it ends the epic with its plans, so nothing is told.
 
 [#settings]
 === A Plan's Settings
@@ -195,7 +195,8 @@ One rule for every recorded value the operator changes: a machine setting (link:
   relay-hardening · epic          automatic · 3 running · 1 paused · 4 staged
   ─────────────────────────────────────────────────────────────────────────────
   [▶ Next plan: relay-reconnect-backoff]   [Automatic: on]   [Findings review · 3 new]
-  [Decompose again]   [Watches review · 5]   [Chat]   [Epic settings…]   [Archive…]   [End the epic…]
+  [Decompose again]   [Watches review · 5]   [Kit…]   [Chat]   [Epic settings…]
+  [Archive…]   [End the epic…]
 ----
 
 The actions follow the epic's state (`epic.actions`; the states of link:epic-view.adoc#layout[Epic View]); between its events the epic rests (`epic.active`):
@@ -205,7 +206,7 @@ The actions follow the epic's state (`epic.actions`; the states of link:epic-vie
 |State |Actions
 
 |running
-|Next plan, Automatic, Common files, Decompose again, Findings review, Watches review, Chat, Epic settings…, Archive…, End the epic…
+|Next plan, Automatic, Plans at once (in the epic's settings), Common files, Kit (link:kit.adoc#epic-kit[The Kit, The Epic's Selection]), Decompose again, Findings review, Watches review, Chat, Epic settings…, Archive…, End the epic…
 
 |waiting for you
 |those of running, beside what it waits for (a decomposition, a decision, link:decisions.adoc[Decisions])
@@ -220,9 +221,9 @@ The actions follow the epic's state (`epic.actions`; the states of link:epic-vie
 |Chat, read-only, about its archived record (<<chat-ended>>)
 |===
 
-* *Next plan* names the plan it will start (`epic.next-work`): the next launchable row in the queue's order. With none launchable it is disabled and says why per row, by one of the reasons `dependency` (a prerequisite plan has not shipped: `relay-auth-v2 waits for relay-reconnect-backoff`), `lock`, `scope`, `overlap` with the plan it waits for (`relay-docs waits: overlap with relay-auth-v2`; such a plan is never started beside that plan, <<epic-auto>>), `unreadable` (a claim section of the row's specification cannot be read: `relay-docs waits: its specification cannot be read`), and `held` (the row is held: `relay-docs waits: it is held`); with the epic's scope full it says so and asks to raise the scope (`epic.raise-scope`): _Raise to 4 at once and start it_, which raises the epic's `parallelization_scope` by one and starts the plan, or _Leave it_, which starts nothing and prints `operator.dialogue.left_raise_scope` (_Left the epic; its scope stays as it is. Nothing was sent._). Where the epic's count of running plans is not known (when the epic resource omits `running` or reports it `null`), the client shows `? of N at once` (`? von N gleichzeitig`); when no plan is launchable and a row waits for the scope, it asks to raise the scope and says that the count is unknown (`control.epic.scope_unknown`: _How many plans run is not known; {epic} may run {scope} at once, and the next plan, {plan}, waits for a free place._; German: _Wie viele Pläne laufen, ist nicht bekannt; {epic} darf {scope} gleichzeitig ausführen, und der nächste Plan, {plan}, wartet auf einen freien Platz._), so no screen reads an absent count as none. With a launchable plan it starts that plan and asks nothing; with neither a launchable plan nor a row that waits for the scope it asks nothing and names why the rows wait (`control.epic.next_none`). The one place the count is not weighed is the epic's row of Running Work, which knows neither the scope nor the count: there _Next plan_ starts the plan, as it always has. While the epic's own resource has not been read, the epic view disables _Next plan_ and says why (`control.epic.next_waiting`): nothing weighs a scope it has not read.
+* *Next plan* names the plan it will start (`epic.next-work`): the next launchable row in the queue's order. With none launchable it is disabled and says why per row, by one of the reasons `dependency` (a prerequisite plan has not shipped: `relay-auth-v2 waits for relay-reconnect-backoff`), `lock`, `scope`, `overlap` with the plan it waits for (`relay-docs waits: overlap with relay-auth-v2`; such a plan is never started beside that plan, <<epic-auto>>), and `held` (the row is held, named with its cause: `relay-docs is held: its specification cannot be read`); with the epic's scope full it says so and asks (`epic.start-over-scope`): _Start it anyway (4 of 3 at once)_, which starts this one plan over the full scope and leaves the scope as it is (`over_scope`; the plan counts toward it), or _Leave it_, which starts nothing and prints `operator.dialogue.left_raise_scope` (_Left the epic; its scope stays as it is. Nothing was sent._). Where the epic's count of running plans is not known (when the epic resource omits `running` or reports it `null`), the client shows `? of N at once` (`? von N gleichzeitig`); when no plan is launchable and a row waits for the scope, it asks the same question with _Start it anyway_ without the count and says that the count is unknown (`control.epic.scope_unknown`: _How many plans run is not known; {epic} may run {scope} at once, and the next plan, {plan}, waits for a free place._; German: _Wie viele Pläne laufen, ist nicht bekannt; {epic} darf {scope} gleichzeitig ausführen, und der nächste Plan, {plan}, wartet auf einen freien Platz._), so no screen reads an absent count as none. With a launchable plan it starts that plan and asks nothing; with neither a launchable plan nor a row that waits for the scope it asks nothing and names why the rows wait (`control.epic.next_none`). The one place the count is not weighed is the epic's row of Running Work, which knows neither the scope nor the count: there _Next plan_ starts the plan. While the epic's own resource has not been read, the epic view disables _Next plan_ and says why (`control.epic.next_waiting`): nothing weighs a scope it has not read.
 * *Automatic* switches whether the epic starts its plans by itself (`epic.auto`, <<epic-auto>>).
-* *The scope* is never asked when an epic starts: it is the project's `epic.parallelization_scope`, 1 by the machine's default. It is raised here, one at a time, or in the project's settings.
+* *The scope* is never asked when an epic starts: it is the project's `epic.parallelization_scope`, 1 by the machine's default. The operator changes it on the epic, to any value of at least 1, with _Plans at once_ in the epic's settings (<<epic-settings>>); a change of the project's setting applies to the epics started after it.
 * *Decompose again* asks for the instruction (`split the auth workstream; drop the docs plan`) and opens the decomposition with it (link:starting-work.adoc#decomposition[The Decomposition]).
 * *Chat* opens a chat with the epic's planning role about the whole epic (<<chat>>), in every state of an epic that has not ended; an ended epic offers it alone, about its archived record (<<chat-ended>>).
 * *Epic settings…* opens the epic's values (<<epic-settings>>) in every state except `ended`.
@@ -238,7 +239,7 @@ An epic starts its launchable plans by itself, up to how many may run at once, w
 * *The toggle* names the state it is in (`Automatic: on`, `Automatic: off`) and switches it in one act, without a confirmation: each is undone by the other. The request names the value it sets, never a flip, so that two clients switching at once both end at the value of the last; setting the value it already has changes nothing and says so (`relay-hardening already starts its plans by itself`).
 * *Switched on*, the epic starts at once what can start, up to the limit, and the line after the toggle says what (`relay-token-store started (2 of 3 at once)`, or `nothing can start now: relay-docs waits: overlap with relay-auth-v2`). *Switched off*, what runs goes on; nothing new starts by itself.
 * *Its default* is the project's `epic.auto_start` (the machine's default: on); a new epic takes it and the ready step of its start shows it, never asking (link:starting-work.adoc#ready[Starting Work, Ready]). The toggle changes this epic only; the project's default is changed in the project's settings.
-* *In both modes* the epic reacts to its plans' ends as link:epic-view.adoc#reactions[Epic View, What the Epic Does by Itself] shows: it records a landing and judges what it means downstream, holds the plans that depend on a plan that ended without landing, and keeps a plan that overlaps a running one waiting; with it on, it also starts the next plans and, once through, runs its completion review. _Next plan_ stays offered in both: with it on, it mostly says why nothing can start, or offers to raise the scope.
+* *In both modes* the epic reacts to its plans' ends as link:epic-view.adoc#reactions[Epic View, What the Epic Does by Itself] shows: it records a landing and judges what it means downstream, holds the plans that depend on a plan that ended without landing, and keeps a plan that overlaps a running one waiting; with it on, it also starts the next plans and, once through, runs its completion review. _Next plan_ stays offered in both: with it on, it mostly says why nothing can start, or asks whether to start one plan over the full scope.
 * *Common files*: beside the toggle the epic shows how many files a plan may share with a running plan and still start beside it (`Common files allowed: 0`, the epic's `overlap_max_files`, taken from the project's `epic.overlap_max_files` when the epic started). The operator changes it here, for this epic, as the toggle is changed: one act naming the value it sets, told among the epic's events, and the epic at once starts what the new value admits. The project's default is changed in the project's settings.
 * *Told*: the switch is among the epic's events (`you switched automatic off`).
 
@@ -252,21 +253,20 @@ _Epic settings…_ (`Epic-Einstellungen…`, a noun with `…` because it opens 
   ─────────────────────────────────────────────────────────────────────────────
   Coordination    Automatic               on
                   Common files allowed    0
-                  Scope                   3 at once
-                                          (raised by Next plan or in the project's settings)
+                  Plans at once           3   (3 running)
   Identity mark   Letters  [RH]   Colour  ◉ Tone 1  ○ Tone 2  …      Preview  ▣
                                                                [Save the mark]
   ─────────────────────────────────────────────────────────────────────────────
                                                                [Close]  [Save]
 ----
 
-* *Client-only act*: neither the runtime nor the mock lists an epic `settings` act; the client offers _Epic settings…_ locally in every state of an epic except `ended`, and _Save_ sends only acts of the action bar (`auto` and `common_files`).
-* *Origins where served*: the dialogue holds _Automatic_ (`auto_start`), _Common files allowed_ (`overlap_max_files`), and the scope (`scope`), each with its origin (`from the epic`, `from the project`, `from the machine`) only where the epic resource serves one. It serves none, so each value is shown without an origin.
+* *In every state* of an epic except `ended` the client offers _Epic settings…_; _Save_ writes the changed values (`PUT /api/v1/epics/{epic_id}/settings`).
+* *Origins where served*: the dialogue holds _Automatic_ (`auto_start`), _Common files allowed_ (`overlap_max_files`), and _Plans at once_ (`parallelization_scope`), each with its origin (`from the epic`, `from the project`, `from the machine`) only where the epic resource serves one. It serves none, so each value is shown without an origin.
 * *`epic-settings.open`* opens the dialogue with the epic's current values; _Close_ leaves the dialogue.
-* *`epic-settings.value`* offers _Automatic_ as a switch and _Common files allowed_ as a number field. A field is editable only when the epic's act table for the current state lists its act (`auto` and `common_files` in `running` and `waiting for you`; `auto` only in `held`; neither in `landing`). Where the state does not offer the act, the field is shown read-only with its value and the reason, and the dialogue never sends an act the table does not list. The scope has no request of its own and is shown read-only, naming the two ways it changes: raised by one through _Next plan_ (`raise_scope`), or in the project's settings (<<epic-actions>>).
-* *`epic-settings.apply`* sends each changed editable value through the same one-act request the action bar sends: _Automatic_ through `auto` with the value it sets (`{enabled}`, never a flip; <<epic-auto>>), and _Common files allowed_ through `common_files`. The action bar keeps its own controls. Refusals and "changed meanwhile" follow the acts the values use (<<conflict>>).
+* *`epic-settings.value`* offers _Automatic_ as a switch, _Common files allowed_ as a number field, and _Plans at once_ as a number field of at least 1, beside how many run now. A field is editable while the epic's act table for the current state lists its act (<<epic-actions>>). Where the state does not offer the act, the field is shown read-only with its value and the reason, and the dialogue never sends an act the table does not list.
+* *`epic-settings.apply`* sends the changed editable values, each as the value it sets, never a flip (<<epic-auto>>); the epic at once starts what the new values admit. The action bar keeps its own controls. Refusals and "changed meanwhile" follow the acts the values use (<<conflict>>).
 * *Identity mark* shows the mark the epic holds and sets it by its own act, _Save the mark_, never with _Save_ (link:starting-work.adoc#identity-mark[Starting Work, The Identity Mark]).
-* *In the terminal*, _Automatic_ and _Common files allowed_ are set through the epic's existing commands (`epic auto`, `epic auto --common-files`).
+* *In the terminal*, _Automatic_, _Common files allowed_, and _Plans at once_ are set through the epic's command `epic auto` (`--common-files`, `--at-once`).
 
 [#archive-check]
 === Archiving: Is It Through?
@@ -283,7 +283,7 @@ _Epic settings…_ (`Epic-Einstellungen…`, a noun with `…` because it opens 
                                                                    [Not yet]
 ----
 
-*The completion review first*: an automatic epic has run its completion review once it was through (link:epic-view.adoc#reactions[Epic View, What the Epic Does by Itself]); an epic that has not, a manual one, runs it when the operator chooses _Archive_ (`epic.review-completion`), and the check follows once it is done. Meanwhile the dialogue shows the line `the completion review runs first` (`control.archive.review_first`) in place of the checks and offers _Not yet_, which closes the dialogue and lets the review run on; _Archive_ chosen again shows the check once the review is done. A review that stages further plans leaves the epic not through, and the check names those plans; a review that is held shows as the failing line `the completion review is done`, leading to its hold (<<holds>>).
+*The completion review first*: an automatic epic has run its completion review once it was through (link:epic-view.adoc#reactions[Epic View, What the Epic Does by Itself]); an epic that has not, a manual one, runs it when the operator chooses _Archive_ (`epic.review-completion`), and the check follows once it is done. Meanwhile the dialogue shows the line `the completion review runs first` (`control.archive.review_first`) in place of the checks and offers _Not yet_, which closes the dialogue and lets the review run on; _Archive_ chosen again shows the check once the review is done. A review that proposes further plans leaves the epic not through: the request is answered with them, and the decomposition opens with them as its draft's input (link:starting-work.adoc#decomposition[The Decomposition]); a review that is held shows as the failing line `the completion review is done`, leading to its hold (<<holds>>).
 
 Each line is a check of the runtime (`epic.archive-check`); a failing one leads to what is open. _Archive the epic_ is offered only when every check passes. Only an open finding, one not decided yet, holds the archive: the kept findings and the watches are listed as carried and go into the archive with the epic's ledger (`epic.archive`), so nothing it found or watched is lost.
 
@@ -326,16 +326,16 @@ A plan, an epic, or a landing that does not go on without a decision being asked
 |what it awaits; _Check again now_, _Cancel the CI run…_, _End the plan…_
 
 |condition
-|the act it names, as a dialogue (_Grant read access…_, _Add the credential…_, which opens the credential of the machine's settings (link:../web-app/machine-settings.adoc#credentials[Machine Settings, Credentials]; terminal `credentials set <credential_key>`), _Raise the budget…_), _Retry now_, _End the plan…_
+|the act it names, as a dialogue (_Grant read access…_, _Add the credential…_, which opens the credential of the machine's settings (link:../web-app/machine-settings.adoc#credentials[Machine Settings, Credentials]; terminal `credentials set <credential_key>`), _Raise the budget…_, _Commit or restore the file…_, named with its path; for a change of a protected path the diff of those paths with _Accept these changes…_ and _Refuse these changes_), _Retry now_, _End the plan…_
 
 |integrity hold
-|the tampered file with its recorded and current size and digest; _Accept the change…_, _Abort the plan…_ (an epic's: _End the epic…_)
+|each cause it lists: a tampered file with its recorded and current size and digest and _Accept the change…_; changed git metadata with each changed part (the file with its recorded and current digest, a hook also with its mode and content) and _Take it as the project's baseline…_; and _Abort the plan…_ (an epic's: _End the epic…_)
 
 |held item of an epic
-|_Retry now_, the item's own acts, _End the plan…_ for a plan's item, _End the epic…_
+|_Retry now_, and for a held plan of the queue _Stage it again_ or _Drop it…_; _End the epic…_
 
-|landing failed (an epic's, or a move's removal from git)
-|_Retry now_, _Show the pull request_ (by its number, with a link), and for a move's removal _Give up the removal…_; for an epic's, _End the epic…_
+|landing failed (an epic's, a move's removal from git, a placed workflow unit's, or a project's setup changes)
+|_Retry now_, _Show the pull request_ (by its number, with a link), for a move's removal _Give up the removal…_, and for a project's setup changes _Give up the landing…_; for an epic's, _End the epic…_
 |===
 
 * *After the act* (`hold.apply`): released (`hold.released`), the plan, the epic, or the landing goes on, and the view says so (`fix-relay goes on`); still held, the hold is shown again (`hold.show`) with what still holds and its cause (`Still held: the plan reads cui-http, which this project may not read`), its acts offered again.
@@ -343,16 +343,18 @@ A plan, an epic, or a landing that does not go on without a decision being asked
 * *What it awaits*: a hold whose scope waits for something names it below its cause, as the hold record gives it: the kind and the job, task, wait, or lease, since when, its bound or expected duration, and its last observed change (`Awaits   the checks of #214 · no change for 47 min · expected 15 min`); the client computes no duration of its own.
 * *An overdue plan* still waits for its CI run: nothing is decided by time and its route stays as it is; the hold clears by itself at the next observed change of the checks (`the checks of #214 changed`); a CI wait whose checks keep changing but never end is held `overdue` as running far too long (`running for 2 h 40 min · expected 15 min`), and that hold stays until the wait ends. None of its acts runs without the operator. _Check again now_ reads the checks at once; _Cancel the CI run…_ cancels the run on the provider, and the wait observes that as its next change and takes the route of a failed run.
 * *What happened before*: every hold leads in one step to the plan's timeline, opened at the hold's `since` (link:plan-view.adoc#timeline[Plan View, The Timeline]), so that what was tried and what waited stand in their order.
-* *An integrity hold* shows no diff and offers no restore, since the prior content is not kept: the hold names the tampered file (`plan fix-relay · references.json`) with its recorded and current size and SHA-256 digest; _Accept the change…_ accepts it as it is, after a confirmation that shows the same facts, and the runtime verifies again before the plan goes on; the other way out is _Abort the plan…_ (an epic's _End the epic…_). An operator wait of the paused scope stays open and cannot be answered until the pause ends.
+* *An integrity hold* shows no diff and offers no restore, since the prior content is not kept: the hold names the tampered file (`plan fix-relay · references.json`) with its recorded and current size and SHA-256 digest; _Accept the change…_ accepts it as it is, after a confirmation that shows the same facts, and the runtime verifies again before the plan goes on; the other way out is _Abort the plan…_ (an epic's _End the epic…_).
+* *Changed git metadata* (the cause `git_metadata_changed`) holds every plan of the project. _Take it as the project's baseline…_ (`rebaseline`) accepts the metadata as it is, after a confirmation that shows the same parts, for every plan of the project; where the metadata changed again since it was shown, it is refused (`rebaseline_stale`) and the parts are shown anew. A hold with several causes lists each with its act and is released when none remains.
+* *A change of a protected path* (a file no plan may change by itself, link:../../../../pm-mcp-core/doc/specification/phase-workflows/03-q-gate-and-execute.adoc#protected-paths[Phase Workflows Specification, Protected Paths]) shows the diff of exactly those paths: _Accept these changes…_ lets the commit go on and covers exactly that diff, _Refuse these changes_ has the plan revert them.
 * *The act* is the operator's (`hold.resolve`), applied by the runtime (`hold.apply`).
-* An act that cannot be undone (_Accept the change_, _Cancel the CI run_, _End the plan_, _Abort the plan_, _End the epic_, _Give up the removal_) confirms first and names what follows.
-* *Give up the removal* ends the short landing that removes moved documents from git: the removal's branch is dropped and the files remain tracked in git where they were, and the source keeps its copy; the two are no longer one, and the dialogue says so.
+* An act that cannot be undone (_Accept the change_, _Accept these changes_, _Take it as the project's baseline_, _Cancel the CI run_, _End the plan_, _Abort the plan_, _End the epic_, _Give up the removal_, _Give up the landing_) confirms first and names what follows.
+* *Give up the removal* ends the short landing that removes moved documents from git: the removal's branch is dropped and the files remain tracked in git where they were, and the source keeps its copy; the two are no longer one, and the dialogue says so. *Give up the landing* ends the short landing of a project's setup changes: they stay uncommitted in the checkout, and the dialogue says so.
 * *End the plan* is the plan's end, *End the epic* the epic's (<<confirm-end>>, <<cancel-epic>>); *Abort the plan* is the end of a plan held by an integrity hold, that hold's resolution _abort_, which ends the plan as `aborted` with the operator's reason (<<outcomes>>).
 
 [#review]
 == Reviewing Findings or Watches
 
-The review goes through the items of one register (`review.open`), one at a time, open ones first (`review.item`); the list beside it shows each item's disposition so far.
+The review goes through the items of one register (`review.open`), one at a time, open ones first (`review.item`); the list beside it shows each item's disposition so far. Before the first item, the view shows the planning role at work on its proposals for the open items (`review.propose`); an item it made none for shows no proposal, with the reason, and is decided without one.
 
 ----
   relay-hardening · findings review                               3 of 7 decided

@@ -42,8 +42,8 @@ The rail entries of the groups *Work* and *Records* are *lenses*: What waits, Ru
 |the report's detail beside the list of reports
 
 |Machine
-|Settings for a credential, System for a due cleanup
-|the providers of the settings; the cleanup job
+|Settings for a credential or a harness bundle, System for a due cleanup
+|the providers or the harnesses of the settings; the cleanup job
 |===
 
 * *Selecting in a lens's own list scopes the lens.* A project selected in Running work narrows the work list to that project; it is not the project page, and the rail stays on Running work.
@@ -212,7 +212,7 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 |===
 
 * *Push* only for a change of depth — opening a child, Up, a breadcrumb segment, opening in place — or of lens.
-* *Replace* for a change to a sibling in the same column, for a node selected in the phase tree, for a tab, a mode or a scope switched inside the lens, for opening or hiding a side column, and for every selection the app makes on its own (a fallback to the parent, the follow mode moving to the next task, filling a bare lens).
+* *Replace* for a change to a sibling in the same column, for a node selected in the phase tree, for a tab, a mode or a scope switched inside the lens, for opening or hiding a side column, and for every selection the app makes on its own (a fallback to the parent, the follow mode moving to the next task, the next decision after one is decided, filling a bare lens).
 * *An object in place* is opened by a push and closed by the history's back, so _Back to the job_ is a history back. An address loaded with `open=` has nothing to go back to: its close replaces the address with the caller's.
 * *The follow mode*: following the running task is a mode in the address (`follow=on`), not a task id, until the operator selects a task or a part of the tree; selecting one ends it: the push drops `follow=on` and writes the task's path or the part's `node=`.
 * *The address wins over the remembered place* (link:../shared/plan-overview.adoc#persistence[Plan Overview, Where the Operator Left It]): a full address opens what it names, and an explicit click on a lens opens that lens, so the app's links to What waits (the rail's, the bottom bar's) address it as `/?lens=waits`, an address that names the lens and so wins in any tab, a new one included; a bare `/` is the start the remembered place may fill. The remembered place fills an address at two entry points only:
@@ -369,51 +369,3 @@ The kinds' words are `common.kind.*` (link:components-tags.adoc#kind-mark[Tags a
 |===
 
 `web.nav.up` is the accessible name of Up; its visible label is the parent's `KindMark` and name. `web.nav.strip.mark.title` is the advisory of a mark whose name is hidden (link:interaction-affordances.adoc#navigation[Interaction Affordances, Up, the Strip and the Column Keys]).
-
-[#decisions]
-== Decisions of the Operator
-
-The operator decided the points of this design that had an alternative:
-
-* *Names first*: the strip shows its names wherever the window keeps two or more columns with them, and shows its marks only where the names would leave a single column (`1024 px`, rail expanded). At `1280 px` with the rail expanded the window therefore shows two columns with names rather than three with marks.
-* *A peek stretches*: while a mark of the strip shows a hidden level, the rightmost visible column fills the window, and a strip at the right edge returns to the object. A peek that ends at the object is the object's own window, since there is no level to its right to stand for.
-* *`[` and `]` beside `Ctrl+←`/`→`*, because macOS takes the latter by default.
-* *The chat takes `400 px` where `480 px` would cost a column.*
-* *The breadcrumb stays in the lens*: its segments navigate as Up does, and only a project link outside the chain opens the project page.
-
-[#rely]
-== What the Views Rely On
-
-Each view of the app builds on the parts named here; a view that finds them changed is re-scoped before it is built.
-
-[cols="1,3",options="header"]
-|===
-|Part |The parts of this design it relies on
-
-|The navigation engine
-|<<window>> and <<gap-strip>> on `TriagePage` as the column engine, and the side column of <<side-columns>> on `TriagePage` and `WizardPage` with the props of link:components.adoc#triage-page[Components, TriagePage]; <<url>> in the address sync, with the app's mark in `history.state` and the remembered place filled only at the two entry points; <<up>>: Up and the breadcrumb with its `KindMark`s in `TopBar`, the lens segment and Up from a project pushing the lens's unfilled list; the rail's lens from the route (<<lenses>>); no caller stack and no in-page Back; <<keys>>; the work list beside a plan
-
-|Running work
-|<<levels>>: the project list column, running and ended, by plan and by epic and the follow mode as modes in the address (<<url>>); the remembered place without the mode, so the rail opens running work (<<url>>)
-
-|The plan and the epic
-|<<column-types>>: the object column and the list column; the plan's tabs Process, Intent and Changes (link:../shared/plan-view.adoc#tabs[Plan View, The Tabs of the Web App], link:plan-view-interaction.adoc[Plan View Interaction]) and the epic's tabs Plans, Intent, Landings, Reviews and Events (link:../shared/epic-view.adoc#tabs[Epic View, The Tabs of the Web App]) as `tab=` (<<url>>); the decision of a waiting plan in place (<<lenses>>); the chat as a side column (<<side-columns>>)
-
-|Projects
-|the one project page as the Projects lens's object (<<lenses>>)
-
-|Decisions
-|the list and one decision; the next decision after deciding is a replace (<<url>>); `Enter` decides (<<keys>>)
-
-|What waits
-|What waits as a launcher (<<lenses>>); its rows (<<kinds>>); the bottom bar (<<phone>>)
-
-|The phase tree
-|the phase tree as the plan's list of children (<<levels>>) and in its tab _Process_, `node=` written only with that tab (<<url>>); plain arrows stay with the tree (<<keys>>)
-
-|The web chat packages
-|<<side-columns>>: no side column of their own; they render inside the app's side column and open target references in place beside the chat through its address model (`open=`)
-
-|Settings
-|the tabs of the settings as `tab=` (<<url>>), `/settings/machine` and `/settings/browser` replaced by their tabs
-|===

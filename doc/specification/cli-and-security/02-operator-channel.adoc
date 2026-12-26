@@ -47,7 +47,10 @@ Operator acts are unreachable from every MCP tool and every model-facing link. E
 |`pm-operator project unenrol <project_id>`, `project release <project_id>`
 |A project's unenrolment and release: link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/credentials-and-enrolment/02-enrolment-and-project-lifecycle.adoc#project-release[Releasing Ends Work as the Operator Ends It]; `unenrol` shows the runtime's refusal `scope_active` with the live work it names
 
-|`pm-operator config [<aspect> ...]`, `config show\|set\|unset <key> [<level>]`
+|`pm-operator project favourite <project_id> ...`
+|Marks or unmarks a favourite of the machine's projects (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#project-explorer[Runtime & Interaction Model Specification, The Projects of the Machine])
+
+|`pm-operator config [<aspect> ...]`, `config show\|set\|unset <key> [<level>]`, `config consents\|documents\|cleanup ...`
 |The machine settings and a later run of one aspect of the machine's onboarding (xref:01-cli-and-installer.adoc#two-channels[Operator Choices in the Web App and the Terminal]); the plain operator configuration keys of `machine-config.json` and a project's `local-config.json` with their origin, set and unset per key and level against the revision they were read at (`conflict`), aspect-owned keys refused (`aspect_owned`): among them the operator's qualification level and warm-fresh gap, the machine-wide connection overrides of a harness profile (`harness_profiles.<harness_id>.connection`), the outbound proxy (`proxy`), the ports of the web listeners, and the durations of the cleanup; a change applies to the next transition or worker generation, nothing is re-installed. It never changes the kit, which has its own verb (`kit`), nor a role artifact (<<operator-roles>>), nor a catalogue record (<<operator-catalogues>>)
 
 |`pm-operator catalogue <catalogue> show\|set\|unset\|enable\|disable ... [--project <project_id>]`
@@ -71,11 +74,14 @@ Operator acts are unreachable from every MCP tool and every model-facing link. E
 |`pm-operator waivers <plan_id> [--pending]`
 |The plan's waivers with their consumptions, and its waiver requests (`--pending`: the open requests only)
 
-|`pm-operator plan add\|pause\|start\|cancel\|abandon\|chat <plan_id> ...`
-|Starting a plan, pausing it (now, after the current task, after the current phase) and starting it again (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/02-plan-pause-and-stalled-plans.adoc#plan-pause[Runtime Lifecycle Specification, Pausing and Starting a Plan]), ending it (<<operator-abort>>), and the chat with its planning role (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue.adoc#chat[State Catalogue Specification, Chatting with the Planning Role])
+|`pm-operator plan add\|pause\|start\|cancel\|abandon\|chat\|resolve\|settings <plan_id> ...`
+|Starting a plan, pausing it (now, after the current task, after the current phase) and starting it again (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/02-plan-pause-and-stalled-plans.adoc#plan-pause[Runtime Lifecycle Specification, Pausing and Starting a Plan]), ending it (<<operator-abort>>), the chat with its planning role (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue.adoc#chat[State Catalogue Specification, Chatting with the Planning Role]), resolving what holds it (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue/01-conventions-generic-conditions.adoc#holds[State Catalogue Specification, Holds and Their Acts]), and changing its own values (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/workflow-dsl/09-plan-instance.adoc#plan-overrides[Workflow DSL Specification, Plan Overrides])
 
-|`pm-operator epic add\|next\|auto\|decompose\|archive\|cancel\|chat <epic_id> ...`
-|Starting an epic and the acts on it (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/model-work/08-epic-coordination.adoc#epic-actions[Model Work Specification, An Epic's Actions]), its cancel among them (<<operator-abort>>)
+|`pm-operator epic add\|next\|auto\|decompose\|review\|instruct\|archive\|cancel\|chat <epic_id> ...`
+|Starting an epic and the acts on it (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/model-work/08-epic-coordination.adoc#epic-actions[Model Work Specification, An Epic's Actions]), its cancel (<<operator-abort>>) and the review of its decomposition (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/model-work/08-epic-coordination.adoc#decomposition-review[Model Work Specification, The Decomposition Is Reviewed]) among them
+
+|`pm-operator answer <id> [<option>]`
+|The answer of a decision or a waiver request (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/store-schemas/14-plan-instance-waivers-questions.adoc#cli-answers[Store Schemas Specification, Answers from the Terminal Client])
 
 |`pm-operator recipe run ...`
 |Starting a recipe of a project (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/domain-extensions/05-recipes-and-extension-points.adoc#recipe-workflow[Domain Extensions Specification, A Recipe Is a Workflow])
@@ -107,8 +113,8 @@ Operator acts are unreachable from every MCP tool and every model-facing link. E
 |`pm-operator reports [read\|open ...]`
 |The reports not yet read by a device, marked read for every device (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#reports[Runtime & Interaction Model Specification, Reports to the Operator])
 
-|`pm-operator runtime stop\|restart\|upgrade ...`
-|The runtime's lifecycle acts: stop by its drain or at once, withdraw a drain (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#withdraw-drain[Withdrawing a Drain]), restart, check for and install a newer release (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#runtime-lifecycle-operations[Runtime Lifecycle Specification, The Runtime's Lifecycle])
+|`pm-operator runtime install\|uninstall\|stop\|restart\|upgrade ...`
+|The runtime's lifecycle acts: write or remove the per-user service unit (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#service-unit[Service Unit]), stop by its drain or at once, withdraw a drain (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#withdraw-drain[Withdrawing a Drain]), restart, check for and install a newer release (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#runtime-lifecycle-operations[Runtime Lifecycle Specification, The Runtime's Lifecycle])
 
 |`pm-operator lesson release --lesson <lesson_id>`
 |Content-reviewed upstream release of a lesson (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/store-schemas/10-job-and-lesson-records.adoc#lesson-record[Store Schemas Specification, Lesson Record], `PM-ARCH-2`)
@@ -120,7 +126,7 @@ Operator acts are unreachable from every MCP tool and every model-facing link. E
 |Full audit chain verification (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/credentials-and-enrolment/03-audit-and-outbound-https.adoc#_security_audit_trail_three_tier_identity_verification[Security Audit Trail])
 
 |[[kit-acts]]`pm-operator kit add\|update\|remove\|check <item>`
-|The machine's kit (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/kits/01-items-and-registry.adoc#kit-registry[Kits Specification, The Machine Registry], `PM-SKILL-6`): `add` takes a source with its pin (`<host>/<owner>/<repo>@<commit>` with a subpath, an archive with its SHA-256, a local directory, a `skills-lock.json` or an `agent-skills` index to import; for a server its URL or a shipped template, and its credential `mcp-<server_id>`, the secret read as by `credentials set`) and runs the intake (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue/14-machine-onboarding.adoc#state-catalogue-kit-intake[State Catalogue, Kit Intake]), whose operator waits the terminal client asks in turn; a source without a pin is refused `pin_missing`, a failed fetch or connection `source_unreachable`, writing nothing; `update` runs the intake on the item's newer pin and shows the change as a diff against the recorded digests; `check` reports, read-only, a newer release and the age of the pin per item, and with a directory instead of an item the level-1 report per file without registering anything; `remove` deletes the item, its files, and a server's credential, and is refused `item_in_use` while a project or an epic has it switched on
+|The machine's kit (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/kits/01-items-and-registry.adoc#kit-registry[Kits Specification, The Machine Registry], `PM-SKILL-6`): `add` takes a source with its pin (`<host>/<owner>/<repo>@<commit>` with a subpath, an archive or a release asset with its SHA-256 and `--release-url <url>\|none`, a local directory, a `skills-lock.json` or an `agent-skills` index to import; for a server its URL or a shipped template, and its credential `mcp-<server_id>`, the secret read as by `credentials set`) and runs the intake (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue/14-machine-onboarding.adoc#state-catalogue-kit-intake[State Catalogue, Kit Intake]), whose operator waits the terminal client asks in turn; a source without a pin is refused `pin_missing`, an archive or a release asset without `--release-url` `release_url_missing`, a failed fetch or connection `source_unreachable`, writing nothing; `update` takes the new pin, the known one where the status is `update_available`, runs the intake on it, and shows the change as a diff against the recorded digests; `check` reports, read-only, a newer release and the age of the pin per item, and with a directory instead of an item the level-1 report per file without registering anything; `remove` deletes the item, its files, and a server's credential, and is refused `item_in_use` while a project or an epic has it switched on
 
 |`pm-operator kit labels\|technology add` and `pm-operator kit explain --task <task_id>`
 |The label vocabulary of the machine with the technologies the operator added, the addition of a technology with its ecosystem, detection rule, globs, and implied concerns (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/kits/03-labels-and-match.adoc#kit-label-vocabulary[Kits Specification, The Label Vocabulary]); the items of a task's kit with the label that matched each, and the items of the plan's kit it did not get (read)
@@ -131,13 +137,13 @@ Operator acts are unreachable from every MCP tool and every model-facing link. E
 |`pm-operator profile verify\|install\|remove <harness_id> [--project]`
 |Testing a harness on this machine and emitting its profile, installing the verified candidate, or removing an installed profile (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/harness-profiles/01-profile-schema.adoc#profile-verification[Harness Profiles Specification, Profile Verification]); `profile show` is a read
 
-|`pm-operator client install\|remove <harness_id>`, `pm-operator client update [<harness_id>]`
+|`pm-operator harness install\|remove <harness_id>`, `pm-operator harness update [<harness_id>]`
 |A harness bundle: the runtime computes the change plan, the client shows it, and the runtime applies it on the operator's confirmation; removing or weakening an `enforcement` rule is gated (xref:01-cli-and-installer.adoc#harness-installer[Harness Bundle Installer], xref:01-cli-and-installer.adoc#harness-operator-gate[Operator Gate])
 
 |`pm-operator epic-worktree teardown\|adopt`
 |Maintenance of the shared epic worktree (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/filesystem-layout/01-repository-workspace.adoc#shared-epic-worktree[Filesystem Layout Specification])
 
-|`pm-operator web enable\|disable`, `pm-operator web pair`, `pm-operator web open`, `pm-operator web devices list\|rename\|revoke`
+|`pm-operator web enable\|disable`, `pm-operator web pair`, `pm-operator web open`, `pm-operator web devices list\|rename\|revoke\|listener-off`
 |The optional web access of the runtime, device pairing, and paired devices (xref:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#web-server[Web Access & Pairing (`pm-operator web`)])
 |===
 

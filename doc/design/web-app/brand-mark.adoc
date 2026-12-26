@@ -75,7 +75,7 @@ The fur and the gold are sampled from the source figure, and they are the values
 
 image::../../resources/diagrams/brand-icon.svg[The brand icon, the marshal star badge, in colour and in monochrome at its sizes, and beside the wordmark in the rail head, light and dark,720,align=center]
 
-*Choice:* the marshal star badge, the operator's decision.
+The brand icon is the marshal star badge.
 
 [#icon-rules]
 === Drawing Rules
@@ -199,7 +199,7 @@ The drawings of the icon are the reference the app's files follow (<<implementat
 
 image::../../resources/diagrams/brand-waiting-mark.svg[The clipboard waiting mark in its cycle of ticks, still with reduced motion, and beside its text in the chat's working line,720,align=center]
 
-The waiting mark is the mascot's clipboard: it shows that the operator waits on the system. It is a sign of its own, apart from the icon (the operator's decision).
+The waiting mark is the mascot's clipboard: it shows that the operator waits on the system. It is a sign of its own, apart from the icon.
 
 [#waiting-drawing]
 === Drawing
@@ -270,7 +270,7 @@ So the badge's outer shape keeps `3:1` as a graphical object in both themes: on 
 [#provenance]
 == Provenance
 
-* *The mascot* is the operator's own work, and the operator holds the right to use it in the product and to modify it — new poses, the icon (the operator's decision of 2026-11-06). The source is `plan-marshall/doc/resources/planmarshall.png` in the repository `plan-marshall` (`1122 × 1402` px, RGBA with a transparent background). It was made with an AI image tool from the operator's own prompt and direction, then selected and edited by the operator (the operator's statement of 2026-11-08).
+* *The mascot* is the operator's own work, and the operator holds the right to use it in the product and to modify it — new poses, the icon. The source is `plan-marshall/doc/resources/planmarshall.png` in the repository `plan-marshall` (`1122 × 1402` px, RGBA with a transparent background). It was made with an AI image tool from the operator's own prompt and direction, then selected and edited by the operator (the operator's statement of 2026-11-08).
 * *The source stays where it is.* Only derived files are copied into `pm-web-app` (link:brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]); the `1.4 MB` source PNG is never shipped.
 * *The icon* is new vector artwork drawn by hand for this project from the mascot: a few shapes taken from the figure, not traced, auto-vectorised or resampled. It is the project's own, under the repository's licence.
 * *The waiting mark* is original line art in the style of the UI icon set, drawn for this project; it shares the provenance row of link:workflow-visual-language.adoc#provenance[Workflow Visual Language, Provenance Table].

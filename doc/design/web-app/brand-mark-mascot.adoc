@@ -29,7 +29,7 @@ The mascot is *decoration on calm surfaces*: screens with little text, one messa
 |full figure, `280`–`360` px tall; `160`–`200` px with the reason
 
 |*Onboarding welcome* (link:onboarding.adoc#start[Onboarding, Start])
-|The full figure beside the list of the seven steps.
+|The full figure beside the list of the eight steps.
 |welcome
 |full figure, about `240` px
 
@@ -87,7 +87,7 @@ The results: `mascot-full` `289` × `360` and `577` × `720` px, `mascot-bust` `
 [#rail-foot]
 == The Rail-Foot Bear
 
-A reversible test, by the operator's decision: the bear peeking up from the bottom edge of the rail, above the rail's foot controls.
+The bear peeks up from the bottom edge of the rail, above the rail's foot controls.
 
 * *Drawing*: `mascot-bust`, cropped just below the shoulders so the top of the clipboard shows (<<assets>>), as the background of the rail column, anchored to its bottom edge above the foot controls, as wide as the rail.
 * *Fixed opacity*: `0.18` in the light theme, `0.12` in the dark. The bear lies under no text and no control: its box ends `--space-2` above the foot controls and below the last destination of the rail. It must hold in both themes: the nearest label keeps `4.5:1` with the bear present, and the bear stays faint enough not to draw the eye.

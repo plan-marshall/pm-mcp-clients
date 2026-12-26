@@ -19,14 +19,14 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 A state is printed as three parts, the counterpart of the web app's frame (link:../web-app/onboarding.adoc#frame[Web App, Onboarding, Frame]):
 
 ----
-[3/7] Models · Choose the models plans may use                               ← step line
+[4/8] Models · Choose the models plans may use                               ← step line
 
   <content: the facts, the proposal, the choices>                           ← content
 
 Allow 4 models? [Enter]   toggle: 1-5   b) back   q) leave   ?               ← prompt line
 ----
 
-* *Step line*: `[n/7]`, the step's name, `·`, and the title of the state. A later run of one aspect has no counter (`Models · …`); a run on a project or a plan adds its level (`Models · project pm-mcp-clients · …`). Server states print no step line of their own: their progress lines follow the step line of their step. The title is the catalogue's title of the state; where that is unusable the runtime's summary stands as the title; the catalogue's untitled line stands last — one order for both clients (link:../web-app/onboarding.adoc#frame[Web App, Onboarding, Frame]).
+* *Step line*: `[n/8]`, the step's name, `·`, and the title of the state. A later run of one aspect has no counter (`Models · …`); a run on a project or a plan adds its level (`Models · project pm-mcp-clients · …`). Server states print no step line of their own: their progress lines follow the step line of their step. The title is the catalogue's title of the state; where that is unusable the runtime's summary stands as the title; the catalogue's untitled line stands last — one order for both clients (link:../web-app/onboarding.adoc#frame[Web App, Onboarding, Frame]).
 * *Content*: indented by two spaces, at most 80 columns; a web table is a list with the same columns as fields (link:../web-app/README.adoc#principles[Web App, Principles]); a long value (a path, a digest) is shortened in the middle with `…` and shown in full by `?`.
 * *Prompt line*: the primary link as a question with `[Enter]`, then the other links with their keys, then `?`. The prompt ends with `› ` where the operator types.
 * A new state is printed below the previous one, never over it: the scrollback is the transcript of the run. Only a check line and a progress line are rewritten in place while they run (<<checks>>).
@@ -230,7 +230,7 @@ A consent state is the shared pattern of both clients (link:../shared/consents.a
 
 [source,text]
 ----
-[2/7] Harnesses · Auf dieser Maschine nach Harnesses suchen?
+[3/8] Harnesses · Auf dieser Maschine nach Harnesses suchen?
   sucht nach   claude, opencode, codex, agy
   in           deinem PATH, ~/.local/bin, /Applications, /opt/homebrew/bin
   führt aus    <program> --version für jeden gefundenen
@@ -282,7 +282,7 @@ While the state is a server state, the client shows what the runtime reports on 
 The state lives in the runtime, never in the client. The operator stops anywhere with `q` or `Ctrl+C`; the console prints where the dialogue stopped and how to continue it, and returns to its prompt (a verb run as one shell command exits instead, with `130` after `Ctrl+C` and after `q` with the code of xref:01-commands.adoc#exit-codes[Exit Codes]):
 
 ----
-Left [3/7] Models. Nothing was sent. Enter continues the setup.
+Left [4/8] Models. Nothing was sent. Enter continues the setup.
 pm ›
 ----
 

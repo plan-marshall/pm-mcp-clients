@@ -8,7 +8,7 @@
 
 link:README.adoc[Terminal Client] » Texts: Projects
 
-_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc[UC-PRJ-1 to UC-PRJ-3]_
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc[UC-PRJ-1 to UC-PRJ-4]_
 
 The texts the terminal adds to the shared ones in xref:17-projects.adoc[Projects], of the area `operator`.
 
