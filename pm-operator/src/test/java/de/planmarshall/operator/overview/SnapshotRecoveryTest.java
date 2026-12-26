@@ -1,0 +1,104 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.overview;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+@DisplayName("the reading again of a view after a loss")
+class SnapshotRecoveryTest {
+
+    @Test
+    @DisplayName("nothing is read before it is asked for")
+    void readsNothingUnasked() {
+        var reads = new AtomicInteger();
+        try (var recovery = new SnapshotRecovery(() -> reads.incrementAndGet() > 0)) {
+            assertFalse(recovery.pending());
+
+            recovery.request();
+
+            assertTrue(recovery.pending(), "asked for and not read");
+            assertEquals(0, reads.get());
+            recovery.start();
+            awaitDone(recovery);
+            assertEquals(1, reads.get());
+        }
+    }
+
+    @Test
+    @DisplayName("a reading that was not answered completely is pending and made again")
+    void repeatsUntilAnswered() throws Exception {
+        var answered = new AtomicBoolean();
+        var reads = new Semaphore(0);
+        try (var recovery = new SnapshotRecovery(() -> {
+            reads.release();
+            return answered.get();
+        })) {
+            recovery.start();
+            recovery.request();
+
+            assertTrue(reads.tryAcquire(2, 5, TimeUnit.SECONDS), "read a second time");
+            assertTrue(recovery.pending());
+
+            answered.set(true);
+            awaitDone(recovery);
+        }
+    }
+
+    @Test
+    @DisplayName("a reading asked for during another one is made after it")
+    void requestDuringAReadingIsMadeAfterIt() throws Exception {
+        var reads = new AtomicInteger();
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var recovery = new SnapshotRecovery(() -> {
+            started.countDown();
+            awaitLatch(release);
+            return reads.incrementAndGet() > 0;
+        })) {
+            recovery.start();
+            recovery.request();
+            awaitLatch(started);
+
+            recovery.request();
+            release.countDown();
+
+            awaitDone(recovery);
+            assertEquals(2, reads.get());
+        }
+    }
+
+    private static void awaitDone(SnapshotRecovery recovery) {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (recovery.pending() && System.nanoTime() < deadline) {
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+        }
+        assertFalse(recovery.pending(), "the reading was answered");
+    }
+
+    private static void awaitLatch(CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(5, TimeUnit.SECONDS));
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}

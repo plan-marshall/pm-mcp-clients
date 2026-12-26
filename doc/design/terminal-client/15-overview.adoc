@@ -627,8 +627,10 @@ The header's right side says when the connection to the runtime is lost:
 
 * On reconnect the client reads the whole snapshot again (the open levels' pages, the needs
   counters, and the reports count) and redraws once; `✗ reconnecting` stays until every read was
-  answered, and a read the runtime leaves unanswered (it cannot be reached, or fails with a status
-  from 500 on) makes the client connect and read again; it never replays the missed events as notices,
+  answered: when the runtime leaves one unanswered (it cannot be reached, or fails with a status from
+  500 on), the client reads again every second and goes on taking the events of the open stream. The
+  same holds for a level read when it is shown again and for a reading an event asks for. The client
+  never replays the missed events as notices,
   because a restarted runtime holds no events to replay. The selection stays on its row id, or on
   the nearest row when the id is gone.
 

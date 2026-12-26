@@ -68,6 +68,7 @@ import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiScreenDriver;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
+import org.jline.terminal.Terminal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -191,13 +192,6 @@ class OverviewFullScreenAppTest {
                         }
                         """;
 
-    private static final String EPIC_JSON = """
-                        {"epic_id":"epc-late","project_id":"pm-mcp-clients","display_name":"client work",
-                         "state":"running","auto_start":true,"overlap_max_files":0,"scope":1,"running":0,
-                         "workstreams":[],"sources":[],"landings":0,"events":[],
-                         "findings":{"new":0,"open":0,"kept":0},"watches":{"new":0,"open":0,"kept":0}}
-                        """;
-
     /** Three rows of what waits: a landing, a waiver and a stalled epic. */
     private static final String THREE_NEEDS_JSON = """
                         {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":3,"items":[
@@ -209,6 +203,8 @@ class OverviewFullScreenAppTest {
                            "since":"2026-10-20T11:10:00Z","blocks":"epic"}]}
                         """;
 
+    private final String epicId = Generators.letterStrings(4, 12).next();
+    private final String epicTitle = Generators.letterStrings(4, 20).next();
     private RuntimeFixture fixture;
     private final Map<String, Integer> requestCounts = new ConcurrentHashMap<>();
     /** The list of what waits the fixture serves, or {@code null} to leave it unserved. */
@@ -217,6 +213,8 @@ class OverviewFullScreenAppTest {
     private volatile boolean eventsServed;
     /** The path the runtime answers with an error of its own, or {@code null} for none. */
     private volatile @Nullable String failingPath;
+    /** The event stream the runtime opened last. */
+    private volatile FakeRuntimeServer.@Nullable EventStream events;
     /** What the read of {@link #heldPath} waits for before it is answered. */
     private final CountDownLatch heldRead = new CountDownLatch(1);
     private volatile @Nullable String heldPath;
@@ -243,7 +241,7 @@ class OverviewFullScreenAppTest {
             if (live != null && path.startsWith("/api/v1/plans/pln-live/")) {
                 live.handle(request, response);
             } else if (eventsServed && "/api/v1/events".equals(path)) {
-                response.openEvents(200);
+                events = response.openEvents(200);
             } else if ("/api/v1/status".equals(path)) {
                 response.json(200, STATUS_JSON);
             } else if ("/api/v1/projects".equals(path)) {
@@ -264,8 +262,13 @@ class OverviewFullScreenAppTest {
                                       "nodes": []
                                     }
                                     """);
-            } else if ("/api/v1/epics/epc-late".equals(path)) {
-                response.json(200, EPIC_JSON);
+            } else if (("/api/v1/epics/" + epicId).equals(path)) {
+                response.json(200, """
+                                    {"epic_id":"%s","project_id":"pm-mcp-clients","display_name":"%s",
+                                     "state":"running","auto_start":true,"overlap_max_files":0,"scope":1,"running":0,
+                                     "workstreams":[],"sources":[],"landings":0,"events":[],
+                                     "findings":{"new":0,"open":0,"kept":0},"watches":{"new":0,"open":0,"kept":0}}
+                                    """.formatted(epicId, epicTitle));
             } else if (path.startsWith("/api/v1/projects/pm-mcp-clients/ended")) {
                 response.json(200, ENDED_CLIENTS_JSON);
             } else if ("/api/v1/reports".equals(path)) {
@@ -526,21 +529,13 @@ class OverviewFullScreenAppTest {
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
         assertFalse(app.buildScreen().connected(), "nothing is connected before the view runs");
-        var view = Thread.ofPlatform().start(() -> {
-            try {
-                app.run(new PrintWriter(new StringWriter()));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        });
+        var view = show(app);
         await("the open stream", () -> app.buildScreen().connected());
 
         fixture.stop();
 
         await("the broken stream", () -> !app.buildScreen().connected());
-        virtual.type("q");
-        view.join(TimeUnit.SECONDS.toMillis(5));
-        assertFalse(view.isAlive(), "q leaves the view");
+        leave(virtual, view);
     }
 
     @Test
@@ -548,13 +543,7 @@ class OverviewFullScreenAppTest {
     void refusedEventStreamIsNoConnection() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        var view = Thread.ofPlatform().start(() -> {
-            try {
-                app.run(new PrintWriter(new StringWriter()));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        });
+        var view = show(app);
         await("a second try", () -> requestsOf("/api/v1/events") >= 2);
         assertFalse(app.buildScreen().connected(), "a refused stream is no connection");
         var reads = requestsOf("/api/v1/reports");
@@ -563,9 +552,7 @@ class OverviewFullScreenAppTest {
 
         await("the open stream", () -> app.buildScreen().connected());
         await("the reports read again", () -> requestsOf("/api/v1/reports") > reads);
-        virtual.type("q");
-        view.join(TimeUnit.SECONDS.toMillis(5));
-        assertFalse(view.isAlive(), "q leaves the view");
+        leave(virtual, view);
     }
 
     @Test
@@ -573,13 +560,7 @@ class OverviewFullScreenAppTest {
     void everyOpenLevelIsReadAgainAfterALoss() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        var view = Thread.ofPlatform().start(() -> {
-            try {
-                app.run(new PrintWriter(new StringWriter()));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        });
+        var view = show(app);
         await("a second try", () -> requestsOf("/api/v1/events") >= 2);
         app.openProject(createContext(virtual).runtime(false), "pm-mcp-clients", false, null);
         assertEquals(0, app.buildScreen().needsCount(), "nothing waited before the loss");
@@ -591,25 +572,18 @@ class OverviewFullScreenAppTest {
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.buildScreen().kind());
         virtual.type("\u001b");
         await("the overview with what waits now", () -> lines(app).contains("Stalled epic"));
-        virtual.type("q");
-        view.join(TimeUnit.SECONDS.toMillis(5));
-        assertFalse(view.isAlive(), "q leaves the view");
+        leave(virtual, view);
     }
 
     @ParameterizedTest(name = "a failed read of {0}")
     @ValueSource(strings = {"/api/v1/reports", "/api/v1/plans/pln-overview-resource/process",
                         "/api/v1/projects/pm-mcp-clients"})
-    @DisplayName("after a loss the view stays reconnecting until every read was answered")
+    @DisplayName("after a loss the view stays reconnecting until every read was answered, and still takes live events")
     void unansweredReadAfterALossIsTriedAgain(String path) throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
-        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        var view = Thread.ofPlatform().start(() -> {
-            try {
-                app.run(new PrintWriter(new StringWriter()));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        });
+        var notices = new ConsoleNoticeBuffer();
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT, notices);
+        var view = show(app);
         await("a second try", () -> requestsOf("/api/v1/events") >= 2);
         assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
         failingPath = path;
@@ -619,8 +593,112 @@ class OverviewFullScreenAppTest {
 
         await("the failed read tried again", () -> requestsOf(path) >= reads + 2);
         assertFalse(app.buildScreen().connected(), "what is shown may be older than the loss");
+        Objects.requireNonNull(events).send("decision", "{\"type\":\"decision\",\"message\":\"Need approval\"}");
+        await("the live event", notices::hasHeldNotices);
         failingPath = null;
         await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @ParameterizedTest(name = "a failed read of {0}")
+    @ValueSource(strings = {"/api/v1/plans/pln-live/holds", "/api/v1/plans/pln-live/process"})
+    @DisplayName("after a loss a read another class makes for the open level is tried again too")
+    void unansweredDelegatedReadAfterALossIsTriedAgain(String path) throws Exception {
+        liveRoutes = (request, response) -> {
+            switch (request.target()) {
+                case "/api/v1/plans/pln-live/process" -> response.json(200, """
+                                    {"plan_id":"pln-live","title":"Live","current_phase":"execute","phase_state":"held",
+                                     "project":{"project_id":"pm-mcp-clients","display_name":"pm-mcp-clients"},"nodes":[]}
+                                    """);
+                case "/api/v1/plans/pln-live/holds" -> response.json(200, "[]");
+                case "/api/v1/plans/pln-live/changes" -> response.json(200, """
+                                    {"plan_id":"pln-live","state":"captured","head":"9f3c2ab41d7e","base_ref":"main","files":[]}
+                                    """);
+                default -> response.send(404, null, "");
+            }
+        };
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-live", null));
+        if (path.endsWith("/process")) {
+            // The keys of a level apply once it is drawn.
+            virtual.terminal().raise(Terminal.Signal.WINCH);
+            await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("held"));
+            virtual.type("d");
+            await("the changes", () -> app.buildScreen().kind() == TuiLevel.Kind.PLAN_CHANGES);
+        }
+        failingPath = path;
+        var reads = requestsOf(path);
+
+        eventsServed = true;
+
+        await("the failed read tried again", () -> requestsOf(path) >= reads + 2);
+        assertFalse(app.buildScreen().connected(), "what is shown may be older than the loss");
+        failingPath = null;
+        await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("a level read again when it is shown is tried again until its read was answered")
+    void unansweredReadOfAReturnedLevelIsTriedAgain() throws Exception {
+        var path = "/api/v1/projects/pm-mcp-clients";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        app.openProject(createContext(virtual).runtime(false), "pm-mcp-clients", false, null);
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
+        eventsServed = true;
+        await("the connection", () -> app.buildScreen().connected());
+        failingPath = path;
+        var reads = requestsOf(path);
+
+        virtual.type("\u001b");
+
+        await("the failed read tried again", () -> requestsOf(path) >= reads + 2);
+        assertFalse(app.buildScreen().connected(), "the rows are older than the loss");
+        failingPath = null;
+        await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("a level opened while the overview is read again leaves neither the counts nor the overview old")
+    void levelOpenedDuringTheRecoveryKeepsTheCountsCurrent() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        needsJson = THREE_NEEDS_JSON;
+        var reads = requestsOf("/api/v1/projects");
+        heldPath = "/api/v1/projects";
+
+        eventsServed = true;
+
+        await("the read of the projects", () -> requestsOf("/api/v1/projects") > reads);
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
+        heldRead.countDown();
+        await("the connection", () -> app.buildScreen().connected());
+        assertEquals(3, app.buildScreen().needsCount());
+        virtual.type("\u001b");
+        await("the overview with what waits now", () -> lines(app).contains("Stalled epic"));
+        leave(virtual, view);
+    }
+
+    private static Thread show(OverviewFullScreenApp app) {
+        return Thread.ofPlatform().start(() -> {
+            try {
+                app.run(new PrintWriter(new StringWriter()));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+
+    private static void leave(VirtualScreenTerminal virtual, Thread view) throws InterruptedException {
         virtual.type("q");
         view.join(TimeUnit.SECONDS.toMillis(5));
         assertFalse(view.isAlive(), "q leaves the view");
@@ -632,9 +710,9 @@ class OverviewFullScreenAppTest {
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
         app.loadInitialData(createContext(virtual).runtime(false));
-        assertTrue(app.openEpicView("epc-late"));
+        assertTrue(app.openEpicView(epicId));
 
-        assertLateReadLeavesTheNewLevel(app, virtual, "/api/v1/epics/epc-late");
+        assertLateReadLeavesTheNewLevel(app, virtual, "/api/v1/epics/" + epicId);
     }
 
     @Test

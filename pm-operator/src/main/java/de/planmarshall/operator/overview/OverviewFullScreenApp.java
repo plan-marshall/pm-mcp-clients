@@ -259,8 +259,9 @@ public final class OverviewFullScreenApp {
     private final AtomicBoolean streamLost = new AtomicBoolean(false);
     /** The levels below this depth still show what was read before the stream was lost. */
     private final AtomicInteger staleBelow = new AtomicInteger();
-    /** The reads of the view the runtime left unanswered; the reading after a loss compares it. */
+    /** Counts the reads of the view the runtime left unanswered. */
     private final AtomicInteger unansweredReads = new AtomicInteger();
+    private final SnapshotRecovery recovery = new SnapshotRecovery(this::readAgainAfterLoss);
     private final AtomicInteger unreadReports = new AtomicInteger(0);
     private final NeedsOperatorNotices needsNotices = new NeedsOperatorNotices();
 
@@ -384,6 +385,7 @@ public final class OverviewFullScreenApp {
         }
 
         noticeBuffer.activate();
+        recovery.start();
         Thread sseThread = startEventListener();
 
         try {
@@ -401,6 +403,7 @@ public final class OverviewFullScreenApp {
             running.set(false);
             syncActivityStream();
             sseThread.interrupt();
+            recovery.close();
             saveState();
             noticeBuffer.deactivate();
             var where = leavingPlace();
@@ -1021,7 +1024,8 @@ public final class OverviewFullScreenApp {
         }
         try {
             return OverviewFormatting.holdText(locale, actionsClient().hold(planId));
-        } catch (IOException _) {
+        } catch (IOException failure) {
+            countUnanswered(failure);
             return null;
         }
     }
@@ -1183,7 +1187,7 @@ public final class OverviewFullScreenApp {
                             stack.selectedIndex(),
                             stack.filter(),
                             stack.helpVisible(),
-                            connected.get(),
+                            connected.get() && !recovery.pending(),
                             unreadReports.get(),
                             footer,
                             menu,
@@ -1671,10 +1675,8 @@ public final class OverviewFullScreenApp {
                 if (exchange.status() != 200 || !exchange.isEventStream()) {
                     throw new IOException("the event stream was refused with " + exchange.status());
                 }
-                if (streamLost.get()) {
-                    // Until all of it was read, the view says that what it shows may be old.
-                    readAgainAfterLoss();
-                    streamLost.set(false);
+                if (streamLost.getAndSet(false)) {
+                    recovery.request();
                 }
                 connected.set(true);
                 terminal.raise(Terminal.Signal.WINCH);
@@ -1696,29 +1698,68 @@ public final class OverviewFullScreenApp {
      * here: the open level and the counts of the header now, a level below when it is shown again
      * ({@code 15-overview.adoc#full-screen-connection}).
      *
-     * @throws IOException when the runtime left a read unanswered; the next connection reads again
+     * @return whether the runtime answered every read; {@code false} while the stream is closed
      */
-    private void readAgainAfterLoss() throws IOException {
+    private boolean readAgainAfterLoss() {
+        if (!connected.get()) {
+            return false;
+        }
         var unanswered = unansweredReads.get();
+        var overview = currentOverviewLevel.get();
         TuiLevel top;
+        int depth;
         synchronized (this) {
-            staleBelow.set(stack.depth());
+            depth = stack.depth();
+            staleBelow.set(depth);
             top = stack.level();
         }
         refreshActiveLevels();
-        if (top != null && top.kind() != TuiLevel.Kind.OVERVIEW && top.kind() != TuiLevel.Kind.BAND) {
+        if (currentOverviewLevel.get() == overview) {
+            readHeaderAgain();
+        }
+        synchronized (this) {
+            if (!isSameLevel(top, stack.level())) {
+                // Another level was opened during the reads: the one below it is read when it is shown.
+                staleBelow.set(Math.max(staleBelow.get(), depth + 1));
+            }
+        }
+        terminal.raise(Terminal.Signal.WINCH);
+        return unansweredReads.get() == unanswered;
+    }
+
+    /** Reads what the header counts, on a level whose own reading does not. */
+    private void readHeaderAgain() {
+        try {
             var runtime = context.runtime(false);
             fetchProjects(runtime);
             fetchNeedsOperator(runtime);
             fetchOverviewExtras(runtime);
             fetchUnreadReports(runtime);
-            var cached = cachedProjects.get();
-            if (cached != null && currentOverviewLevel.get() != null) {
-                currentOverviewLevel.set(overviewLevel(cached.projects()));
-            }
+        } catch (IOException _) {
+            unansweredReads.incrementAndGet();
+            return;
         }
+        var cached = cachedProjects.get();
+        if (cached != null && currentOverviewLevel.get() != null) {
+            currentOverviewLevel.set(overviewLevel(cached.projects()));
+        }
+    }
+
+    private static boolean isSameLevel(@Nullable TuiLevel one, @Nullable TuiLevel other) {
+        return one != null && other != null && one.kind() == other.kind() && Objects.equals(one.id(), other.id());
+    }
+
+    /**
+     * Reads what is shown again after an event or when a level is shown again, and leaves it to the
+     * recovery where the runtime did not answer.
+     *
+     * @param refresh the reading
+     */
+    private void refreshOrRecover(Runnable refresh) {
+        var unanswered = unansweredReads.get();
+        refresh.run();
         if (unansweredReads.get() != unanswered) {
-            throw new IOException("the runtime left a read after the loss unanswered");
+            recovery.request();
         }
     }
 
@@ -1749,7 +1790,7 @@ public final class OverviewFullScreenApp {
         var type = kind != null ? kind.notice() : rawType;
 
         if (isReportEvent(name, rawType)) {
-            refreshReports();
+            refreshOrRecover(this::refreshReports);
             return;
         }
         if ("runtime.draining".equals(name) || "runtime.draining".equals(type)) {
@@ -1757,12 +1798,12 @@ public final class OverviewFullScreenApp {
             return;
         }
         if ("system.metrics".equals(name) || "system.metrics".equals(type)) {
-            refreshSystem();
+            refreshOrRecover(this::refreshSystem);
             return;
         }
 
         if (isStructuralChange(name, type)) {
-            refreshActiveLevels();
+            refreshOrRecover(this::refreshActiveLevels);
         }
     }
 
@@ -1866,6 +1907,17 @@ public final class OverviewFullScreenApp {
         } catch (IOException failure) {
             unansweredReads.incrementAndGet();
             throw failure;
+        }
+    }
+
+    /**
+     * Counts a read another class made for the view, unless the runtime refused it.
+     *
+     * @param failure why the read brought nothing
+     */
+    private void countUnanswered(IOException failure) {
+        if (!(failure instanceof OperatorRefusedException refused) || refused.status() >= SERVER_ERROR) {
+            unansweredReads.incrementAndGet();
         }
     }
 
@@ -2106,12 +2158,8 @@ public final class OverviewFullScreenApp {
                 }
             }
             terminal.raise(Terminal.Signal.WINCH);
-        } catch (OperatorRefusedException refused) {
-            if (refused.status() >= SERVER_ERROR) {
-                unansweredReads.incrementAndGet();
-            }
-        } catch (IOException _) {
-            unansweredReads.incrementAndGet();
+        } catch (IOException failure) {
+            countUnanswered(failure);
         }
     }
 
@@ -2322,7 +2370,7 @@ public final class OverviewFullScreenApp {
                 return;
             }
             var fresh = PlanChangesAnswer.fromJson(list.bodyText());
-            var figures = PlanChangeSizes.probe(runtime, changes.planId());
+            var figures = PlanChangeSizes.probe(request -> read(runtime, request), changes.planId());
             final boolean needsRead;
             final @Nullable String openPath;
             synchronized (this) {
@@ -4575,11 +4623,8 @@ public final class OverviewFullScreenApp {
                 }
             }
             if (stack.depth() < staleBelow.get()) {
-                var unanswered = unansweredReads.get();
-                refreshActiveLevels();
-                if (unansweredReads.get() == unanswered) {
-                    staleBelow.set(stack.depth());
-                }
+                staleBelow.set(stack.depth());
+                refreshOrRecover(OverviewFullScreenApp.this::refreshActiveLevels);
             }
         }
 
