@@ -28,6 +28,7 @@ public final class DecisionRoutes {
     public static final String LIST = ChatRoutes.API_PREFIX + "/decisions";
 
     private static final String DECISIONS = "/decisions/";
+    private static final String NAME_SCOPE_ID = "scopeId";
 
     private DecisionRoutes() {
         // Builders only
@@ -42,10 +43,10 @@ public final class DecisionRoutes {
      */
     public static String decision(DecisionScope scope, String scopeId, String questionId) {
         var below = switch (scope) {
-            case PLAN -> "/plans/" + segment(scopeId, "scopeId");
-            case EPIC -> "/epics/" + segment(scopeId, "scopeId");
-            case ENTRY -> "/entries/" + segment(scopeId, "scopeId");
-            case PROJECT_SETUP -> "/projects/" + segment(scopeId, "scopeId") + "/workspace";
+            case PLAN -> "/plans/" + segment(scopeId, NAME_SCOPE_ID);
+            case EPIC -> "/epics/" + segment(scopeId, NAME_SCOPE_ID);
+            case ENTRY -> "/entries/" + segment(scopeId, NAME_SCOPE_ID);
+            case PROJECT_SETUP -> "/projects/" + segment(scopeId, NAME_SCOPE_ID) + "/workspace";
             case MACHINE -> "/machine";
         };
         return ChatRoutes.API_PREFIX + below + DECISIONS + segment(questionId, "questionId");

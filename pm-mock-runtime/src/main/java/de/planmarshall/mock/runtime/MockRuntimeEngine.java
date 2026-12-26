@@ -345,7 +345,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** One decision below the scope that asked it, and the act on it; the id is unique within its scope only. */
     private static final Pattern DECISION_PATH = Pattern.compile("(/api/v1/(?:plans/[^/]+|epics/[^/]+|entries/[^/]+"
             + "|projects/[^/]+/workspace|machine)/decisions/([^/]+))(?:/([^/]+))?");
-    private static final Set<String> DECISION_ACTS = Set.of("answer", "interpret", "withdraw");
     private static final String KEY_REVISION = "revision";
     private static final String KEY_LOOPBACK = "loopback";
     private static final String KEY_DEVICE_ID = "device_id";
@@ -469,6 +468,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ITEM_TOKEN_USAGE = "token-usage";
     private static final String KIND_READ_REPORTS = "read_reports";
     private static final String KEY_ANSWER = "answer";
+    private static final Set<String> DECISION_ACTS = Set.of(KEY_ANSWER, "interpret", "withdraw");
+    /** How a refusal names the decision it is about, before its id. */
+    private static final String DECISION_NAMED = "Decision ";
     private static final String ACTION_WAIVE = "waive";
     private static final String ACTION_DECLINE = "decline";
     private static final String ACTION_LATER = "later";
@@ -13570,7 +13572,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static @Nullable String scopeIdOf(DecisionEnvelope decision) {
         var address = decision.address();
-        if (address != null && address.indexOf('/') > 0) {
+        if (address != null && !address.startsWith("/") && address.contains("/")) {
             return address.substring(0, address.lastIndexOf('/'));
         }
         return switch (decision.scope()) {
@@ -13579,7 +13581,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     () -> afterPrefix(decision.subject(), "setup of "));
             case EPIC -> afterPrefix(decision.subject(), "epic ");
             case ENTRY -> null;
-            case MACHINE -> "machine";
+            case MACHINE -> FIELD_MACHINE;
         };
     }
 
@@ -13680,7 +13682,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return false;
         }
         response.json(ApiErrorCode.CONFLICT.status(), Map.of(KEY_ERROR, ERR_CONFLICT, KEY_REVISION, decision.revision(),
-                KEY_MESSAGE, "Decision " + decision.id() + " has revision " + decision.revision() + " by now."));
+                KEY_MESSAGE, DECISION_NAMED + decision.id() + " has revision " + decision.revision() + " by now."));
         return true;
     }
 
@@ -13778,7 +13780,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (answered == null) {
             response.json(409, Map.of(KEY_ERROR, "already_answered", KEY_MESSAGE,
-                    "Decision " + decisionId + " is no longer open"));
+                    DECISION_NAMED + decisionId + " is no longer open"));
             return;
         }
         broadcastDecision(DECISION_ANSWERED, answered, answeredPayload(outcome + " (" + reason + ")",
@@ -13816,7 +13818,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (answered == null) {
             response.json(409, Map.of(KEY_ERROR, "already_answered", KEY_MESSAGE,
-                    "Decision " + decisionId + " is no longer open"));
+                    DECISION_NAMED + decisionId + " is no longer open"));
             return;
         }
 
