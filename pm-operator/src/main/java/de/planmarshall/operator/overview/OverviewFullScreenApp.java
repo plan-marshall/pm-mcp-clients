@@ -255,6 +255,8 @@ public final class OverviewFullScreenApp {
     private final AtomicBoolean connected = new AtomicBoolean(false);
     /** Set from the loss of the event stream until its next opening, which reads the snapshot again. */
     private final AtomicBoolean streamLost = new AtomicBoolean(false);
+    /** The levels below this depth still show what was read before the stream was lost. */
+    private final AtomicInteger staleBelow = new AtomicInteger();
     private final AtomicInteger unreadReports = new AtomicInteger(0);
     private final NeedsOperatorNotices needsNotices = new NeedsOperatorNotices();
 
@@ -1667,9 +1669,7 @@ public final class OverviewFullScreenApp {
                 }
                 connected.set(true);
                 if (streamLost.getAndSet(false)) {
-                    // What happened while the stream was closed sent no event here.
-                    refreshActiveLevels();
-                    refreshReports();
+                    readAgainAfterLoss();
                 }
                 terminal.raise(Terminal.Signal.WINCH);
                 var sseReader = exchange.events();
@@ -1682,6 +1682,37 @@ public final class OverviewFullScreenApp {
             handleSseDisconnect();
         } catch (IOException _) {
             handleSseDisconnect();
+        }
+    }
+
+    /**
+     * Reads what the view shows again, because what happened while the stream was closed sent no event
+     * here: the open level and the counts of the header now, a level below when it is shown again
+     * ({@code 15-overview.adoc#full-screen-connection}).
+     */
+    private void readAgainAfterLoss() {
+        TuiLevel top;
+        synchronized (this) {
+            staleBelow.set(stack.depth());
+            top = stack.level();
+        }
+        refreshActiveLevels();
+        if (top == null || top.kind() == TuiLevel.Kind.OVERVIEW || top.kind() == TuiLevel.Kind.BAND) {
+            return;
+        }
+        try {
+            var runtime = context.runtime(false);
+            fetchProjects(runtime);
+            fetchNeedsOperator(runtime);
+            fetchOverviewExtras(runtime);
+            fetchUnreadReports(runtime);
+        } catch (IOException _) {
+            // The runtime is gone again: the stream ends too, and the next connection reads again.
+            return;
+        }
+        var cached = cachedProjects.get();
+        if (cached != null && currentOverviewLevel.get() != null) {
+            currentOverviewLevel.set(overviewLevel(cached.projects()));
         }
     }
 
@@ -4502,6 +4533,10 @@ public final class OverviewFullScreenApp {
                 default -> {
                     // The other levels keep the rows they had.
                 }
+            }
+            if (stack.depth() < staleBelow.get()) {
+                staleBelow.set(stack.depth());
+                refreshActiveLevels();
             }
         }
 

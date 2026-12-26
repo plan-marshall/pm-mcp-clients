@@ -30,6 +30,7 @@ import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
@@ -1109,6 +1110,39 @@ class QuestionsCommandTest {
         assertTrue(output.contains("cannot be undone"), output);
         assertTrue(output.contains("Follows: Data will be lost"), output);
         assertTrue(output.contains("✓ Q-002 answered: Drop table"));
+    }
+
+    @Test
+    @DisplayName("what an irreversible decision does is on the terminal before the prompt that confirms it")
+    void irreversibleDecisionIsShownBeforeItsPrompt() throws Exception {
+        var consequence = Generators.letterStrings(12, 30).next();
+        fixture.start((request, response) -> {
+            if (isGet(request, "/api/v1/decisions/Q-002")) {
+                response.json(200, """
+                                    {"id": "Q-002", "revision": 1, "title": "Drop database table", "subject": "plan fix-relay",
+                                     "scope": "plan", "blocks": "plan", "reversibility": "irreversible",
+                                     "parts": [{"part_id": "part-1", "options": [
+                                       {"key": "1", "label": "Drop table", "consequences": "%s"}]}]}
+                                    """.formatted(consequence));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var input = new ByteArrayInputStream("1\nq\n".getBytes(StandardCharsets.UTF_8));
+        var screen = new ByteArrayOutputStream();
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            ClientEnvironment.capture(fixture.environment()),
+                            () -> new DumbTerminal(input, screen), null);
+
+        PmOperator.execute(context, new PrintWriter(screen, false, StandardCharsets.UTF_8), new PrintWriter(err),
+                            "answer", "Q-002", "-i");
+
+        var shown = screen.toString(StandardCharsets.UTF_8);
+        var prompt = shown.indexOf(MessageCatalogue.format("en", "operator.decision.confirm_prompt", Map.of()).strip());
+        assertAll(
+                            () -> assertTrue(prompt > 0, shown),
+                            () -> assertTrue(shown.contains(consequence), shown),
+                            () -> assertTrue(shown.indexOf(consequence) < prompt, shown));
     }
 
     @ParameterizedTest(name = "{1}")

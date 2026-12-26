@@ -547,6 +547,34 @@ class OverviewFullScreenAppTest {
         assertFalse(view.isAlive(), "q leaves the view");
     }
 
+    @Test
+    @DisplayName("after a loss the header counts are read again on every level, and a level below when it is shown")
+    void everyOpenLevelIsReadAgainAfterALoss() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = Thread.ofPlatform().start(() -> {
+            try {
+                app.run(new PrintWriter(new StringWriter()));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        app.openProject(createContext(virtual).runtime(false), "pm-mcp-clients", false, null);
+        assertEquals(0, app.buildScreen().needsCount(), "nothing waited before the loss");
+
+        needsJson = THREE_NEEDS_JSON;
+        eventsServed = true;
+
+        await("the counts of the header", () -> app.buildScreen().needsCount() == 3);
+        assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.buildScreen().kind());
+        virtual.type("\u001b");
+        await("the overview with what waits now", () -> lines(app).contains("Stalled epic"));
+        virtual.type("q");
+        view.join(TimeUnit.SECONDS.toMillis(5));
+        assertFalse(view.isAlive(), "q leaves the view");
+    }
+
     private int requestsOf(String path) {
         return requestCounts.getOrDefault(path, 0);
     }
