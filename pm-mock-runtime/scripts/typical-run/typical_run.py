@@ -198,7 +198,8 @@ def state(name, runs):
     counts = {"running_plans_count": sum(not plan.ended for plan in of_the_epic),
               "staged_plans_count": len(staged(rows))}
     epic = {"epic_id": EPIC, "title": EPIC_TITLE, "created_at": instant(FIRST), "running_since": instant(FIRST),
-            **counts, "plans_done": sum(each["status"] in ENDED.values() for each in rows.values()), "plans_total": len(rows),
+            **counts, "plans_done": sum(each["status"] in ENDED.values() for each in rows.values()),
+            "plans_total": len(rows),
             "plans": [answers.row(plan) for plan in of_the_epic if not plan.ended],
             **answers.needs([item for item in items if "epic" in item])}
     routes = {

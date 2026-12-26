@@ -23,7 +23,8 @@ GROUP_OF = {
     "merge_mutex": "other_work", "prerequisite": "other_work", "model_job": "models", "git": "runtime",
     "server_retry": "runtime",
 }
-# The reasons the runtime writes no record for yet: such a wait is known while it is open, and its time is unmeasured once it is over.
+# The reasons the runtime writes no record for yet: such a wait is known while it is open, and its time is unmeasured
+# once it is over.
 UNRECORDED = frozenset(("ci", "merge_queue", "merge_mutex", "provider_rate_limit", "prerequisite", "review_bot_window"))
 # Two more ways into the landing, for a plan that is given up before it, and the phases of the other lane, which stand
 # in the process until the lane is chosen: nothing below them is served before one is entered.
