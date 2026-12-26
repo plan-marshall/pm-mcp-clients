@@ -8,14 +8,15 @@ A verdict says what the app shows at the pinned commit with the data of the mock
 
 ## What reached `main` since the pinned commit
 
-Between `0403999c8` and `2dd089250` (looked at on 2026-12-26) two changes touched the web app: `#973` and `#978` raise two libraries for security (`domutils`, `jsdom`). Both are used by the tests, and the other changed files are two test files and the package lists. `#974` to `#977` and `#982` to `#987` are documents, workflows, one setting of the build and the ledger. `#968` changes tests of the terminal client. No view, text, colour or state of the mock changed, so there was no view to look at again, and every finding stands for the new `main` too.
+Between `0403999c8` and `cf39cd35b` (looked at on 2026-12-26) two changes touched the web app: `#973` and `#978` raise two libraries for security (`domutils`, `jsdom`). Both are used by the tests, and the other changed files are two test files and the package lists. `#974` to `#977` and `#982` to `#987` and `#989` to `#992` are documents, workflows, one setting of the build and the ledger. `#968` changes tests of the terminal client. No view, text, colour or state of the mock changed, so there was no view to look at again, and every finding stands for the new `main` too.
 
-`#981` aligned the design documents with the use cases and the engine. The findings cite the documents as they were at `0403999c8`: file names and line numbers are those of that commit. Every cited line and every quoted sentence was compared with the new documents by a script, and those that differ were read. No finding falls. Most differences are tables of texts that the design no longer repeats and links in the app's own texts instead. These changes matter to a finding:
+`#981` aligned the design documents with the use cases and the engine, and `#992` changed two sentences in them. The findings cite the documents as they were at `0403999c8`: file names and line numbers are those of that commit. Every cited line and every quoted sentence was compared with the new documents by a script, and those that differ were read. No finding falls. Most differences are tables of texts that the design no longer repeats and links in the app's own texts instead. These changes matter to a finding:
 
 | Changed in the design | Findings | What it means |
 |---|---|---|
 | The setup of the machine has eight steps: "Ecosystems" comes second, so Credentials and Providers are ⑥ and ⑦, Plans is ⑧ | WR2-020, WR2-176, WR2-181, WR2-182, WR2-207, WR2-210, WR2-274 | They stand with the new numbers. The app shows seven steps; the new one belongs to the kit (WR2-383). |
 | A project's kit is part of its own settings, an epic's kit an optional side step of "Ready" | WR2-383 | It stands; the places it names for a project and an epic are now these. |
+| In "What waits" the title of a decision leads the second line of its row (`#992`) | WR2-036 | It stands, and the design now names the repair for rows that read the same. |
 | A decision of the machine has no chat | WR2-112 | For an epic's decision the reason is still missing. For the machine's, the grey button has nothing to offer any more. |
 | With all places of an epic taken, "Next plan" offers to start one plan anyway instead of raising the number; a held plan names its cause | WR2-094, WR2-134 | They stand: with nothing to start, the button still has to say why. |
 | The enrolment of a project also lists the hosts its build reached and the credential files found | WR2-155 | It stands: the build environment belongs to that step. |
