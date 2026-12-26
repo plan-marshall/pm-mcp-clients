@@ -48,6 +48,20 @@ final class SnapshotRecovery implements AutoCloseable {
         LockSupport.unpark(thread);
     }
 
+    /**
+     * Makes a change of what is shown, and has it read once more when a reading overlapped the change:
+     * its answer may be older than the change and would replace it.
+     *
+     * @param change the change
+     */
+    void keep(Runnable change) {
+        var before = answered.get();
+        change.run();
+        if (pending() || answered.get() != before) {
+            request();
+        }
+    }
+
     /** Makes the next try of a reading that waits for it now. */
     void wake() {
         LockSupport.unpark(thread);

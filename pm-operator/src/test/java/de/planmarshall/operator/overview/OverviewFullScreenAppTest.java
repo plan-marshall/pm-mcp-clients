@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.event.EventKind;
@@ -62,6 +63,7 @@ import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewSavedState;
 import de.planmarshall.operator.OverviewStateStore;
 import de.planmarshall.operator.planview.ActivityKindsFixture;
+import de.planmarshall.operator.projects.ProjectsExplorerLevel;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
@@ -214,6 +216,7 @@ class OverviewFullScreenAppTest {
     private volatile boolean eventsServed;
     /** The path the runtime answers with an error of its own, or {@code null} for none. */
     private volatile @Nullable String failingPath;
+    private volatile String projectsJson = PROJECTS_JSON;
     private volatile String reportsJson = "{\"unread_count\":3,\"items\":[]}";
     /** The event stream the runtime opened last. */
     private volatile FakeRuntimeServer.@Nullable EventStream events;
@@ -232,6 +235,7 @@ class OverviewFullScreenAppTest {
         fixture.start((request, response) -> {
             var path = request.target();
             var reports = reportsJson;
+            var projects = projectsJson;
             requestCounts.merge(path, 1, Integer::sum);
             if (path.equals(heldPath)) {
                 awaitRelease(heldRead);
@@ -248,7 +252,7 @@ class OverviewFullScreenAppTest {
             } else if ("/api/v1/status".equals(path)) {
                 response.json(200, STATUS_JSON);
             } else if ("/api/v1/projects".equals(path)) {
-                response.json(200, PROJECTS_JSON);
+                response.json(200, projects);
             } else if ("/api/v1/projects/pm-mcp-clients".equals(path)) {
                 response.json(200, DETAIL_CLIENTS_JSON);
             } else if ("/api/v1/projects/plan-marshall".equals(path)) {
@@ -274,6 +278,8 @@ class OverviewFullScreenAppTest {
                                     """.formatted(epicId, epicTitle));
             } else if (path.startsWith("/api/v1/projects/pm-mcp-clients/ended")) {
                 response.json(200, ENDED_CLIENTS_JSON);
+            } else if ("/api/v1/explorer/favourites".equals(path)) {
+                response.send(204, null, "");
             } else if ("/api/v1/reports".equals(path)) {
                 // What was held answers with what the runtime had when it was asked.
                 response.json(200, reports);
@@ -756,6 +762,43 @@ class OverviewFullScreenAppTest {
         assertTrue(app.buildScreen().rows().stream().noneMatch(row -> row.id().contains(reportId)),
                             "the older answer brings the report back");
         leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("an order of the favourites changed during the reading after a loss is not undone by its older answer")
+    void favouriteMovedDuringTheRecoveryKeepsItsPlace() throws Exception {
+        var path = "/api/v1/projects";
+        var first = Generators.letterStrings(4, 8).next() + "-1";
+        var second = Generators.letterStrings(4, 8).next() + "-2";
+        projectsJson = favourites(first, second);
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.explorerRoot());
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        await("the favourites on the screen", () -> String.join("\n", virtual.lines()).contains(second));
+        app.stack().select(ProjectsExplorerLevel.projectRowId(ProjectsExplorerLevel.GROUP_FAVOURITES, first));
+        var reads = requestsOf(path);
+        heldPath = path;
+        eventsServed = true;
+        await("the reading after the loss", () -> requestsOf(path) == reads + 1);
+
+        virtual.type("J");
+        await("the new order sent", () -> requestsOf("/api/v1/explorer/favourites") == 1);
+        projectsJson = favourites(second, first);
+        heldRead.countDown();
+
+        await("the connection", () -> app.buildScreen().connected());
+        var shown = lines(app);
+        assertTrue(shown.indexOf(second) < shown.indexOf(first), shown);
+        leave(virtual, view);
+    }
+
+    private static String favourites(String... ids) {
+        var rows = Stream.of(ids).map("""
+                            {"project_id":"%1$s","display_name":"%1$s","readiness":"ready","is_favourite":true,
+                             "is_released":false}
+                            """::formatted).toList();
+        return "{\"favourites\":[" + String.join(",", rows) + "],\"recent\":[],\"projects\":[]}";
     }
 
     @Test

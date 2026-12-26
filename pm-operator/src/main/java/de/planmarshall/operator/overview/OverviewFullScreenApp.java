@@ -1777,13 +1777,10 @@ public final class OverviewFullScreenApp {
      * @param refresh the reading
      */
     private void refreshOrRecover(Runnable refresh) {
-        var recovering = recovery.pending();
         var unanswered = unansweredReads.get();
-        refresh.run();
-        if (recovering || unansweredReads.get() != unanswered) {
+        recovery.keep(refresh);
+        if (unansweredReads.get() != unanswered) {
             recovery.request();
-        } else {
-            readAfterRecovery();
         }
     }
 
@@ -1818,8 +1815,7 @@ public final class OverviewFullScreenApp {
             return;
         }
         if ("runtime.draining".equals(name) || "runtime.draining".equals(type)) {
-            applyDrainingBanner(eventMap);
-            readAfterRecovery();
+            recovery.keep(() -> applyDrainingBanner(eventMap));
             return;
         }
         if ("system.metrics".equals(name) || "system.metrics".equals(type)) {
@@ -1932,16 +1928,6 @@ public final class OverviewFullScreenApp {
         } catch (IOException failure) {
             unansweredReads.incrementAndGet();
             throw failure;
-        }
-    }
-
-    /**
-     * Has a recovery that is reading now read once more: its older answer may arrive after what the
-     * view has just learned, and would replace it.
-     */
-    private void readAfterRecovery() {
-        if (recovery.pending()) {
-            recovery.request();
         }
     }
 
@@ -3016,8 +3002,8 @@ public final class OverviewFullScreenApp {
                 }
                 case REPORTS -> openReports();
                 case SYSTEM -> openSystem(null, null, null);
-                case MARK_READ -> markSelectedReportRead();
-                case MARK_ALL_READ -> markShownReportsRead();
+                case MARK_READ -> recovery.keep(this::markSelectedReportRead);
+                case MARK_ALL_READ -> recovery.keep(this::markShownReportsRead);
                 case WINDOW -> systemCycleWindow();
                 case GROUP_BY -> systemToggleGroup();
                 case PER_PROJECT -> systemToggleProject();
@@ -3030,10 +3016,10 @@ public final class OverviewFullScreenApp {
                 case COMPLETION -> planOpenCompletion();
                 case ACTIONS -> openActions();
                 case WAITS -> openWhatWaits();
-                case FAVOURITE -> toggleFavourite();
-                case MOVE_FAVOURITE_DOWN -> moveFavourite(1);
-                case MOVE_FAVOURITE_UP -> moveFavourite(-1);
-                case SORT -> toggleExplorerSort();
+                case FAVOURITE -> recovery.keep(this::toggleSelectedFavourite);
+                case MOVE_FAVOURITE_DOWN -> recovery.keep(() -> moveFavourite(1));
+                case MOVE_FAVOURITE_UP -> recovery.keep(() -> moveFavourite(-1));
+                case SORT -> recovery.keep(this::toggleExplorerSort);
                 case ADD_PROJECT -> runVerb(PROJECT_VERB, "add");
                 case ADD_EPIC -> startWork(true);
                 case ADD_PLAN -> startWork(false);
@@ -3352,7 +3338,7 @@ public final class OverviewFullScreenApp {
                 return true;
             }
             if (kind == TuiLevel.Kind.REPORTS) {
-                openSelectedReport(selectedId);
+                recovery.keep(() -> openSelectedReport(selectedId));
                 return true;
             }
             if (kind == TuiLevel.Kind.SYSTEM) {
@@ -4424,7 +4410,6 @@ public final class OverviewFullScreenApp {
         private void applyReports(ReportsLevel level, @Nullable String selectedRowId) {
             currentReports.set(level);
             unreadReports.set(level.unreadCount());
-            readAfterRecovery();
             stack.refresh(level.rows(locale, clock));
             if (selectedRowId != null) {
                 stack.select(selectedRowId);
@@ -4848,7 +4833,7 @@ public final class OverviewFullScreenApp {
             Optional.ofNullable(project).ifPresent(run -> openEndedFor(run.projectId()));
         }
 
-        private void toggleFavourite() {
+        private void toggleSelectedFavourite() {
             toggleFavourite(selectedExplorerProject());
         }
 

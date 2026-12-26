@@ -106,7 +106,7 @@ class SecretReaderTest {
 
     @ParameterizedTest(name = "keys {index}")
     @ValueSource(strings = {"\u007F", "\b", "\u007F\b\u007F", "\u001B[A", "\u001B[3~", "\u001B[1;5C", "\u001BOP", "\u001B[[A",
-                        "\u001Bx", "\u001B[200~"})
+                        "\u001Bx", "\u001B\uD83D\uDE00", "\u001B[200~"})
     @DisplayName("a delete on an empty entry and an escape sequence leave nothing in the secret")
     void editingKeysAreNotStored(String keys) throws Exception {
         var typed = Generators.letterStrings(8, 20).next();

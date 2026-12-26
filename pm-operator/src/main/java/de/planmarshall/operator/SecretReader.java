@@ -153,6 +153,9 @@ public final class SecretReader {
         var introducer = skipPrintable(reader);
         if (introducer == 'O') {
             skipPrintable(reader);
+        } else if (introducer > 0 && Character.isHighSurrogate((char) introducer)) {
+            // Alt with a character of two units, such as an emoji.
+            skipPrintable(reader);
         } else if (introducer == '[') {
             var next = skipPrintable(reader);
             if (next == '[') {

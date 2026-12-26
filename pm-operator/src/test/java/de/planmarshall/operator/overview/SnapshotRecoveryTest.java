@@ -77,10 +77,45 @@ class SnapshotRecoveryTest {
             recovery.start();
             recovery.request();
             assertTrue(reads.tryAcquire(5, TimeUnit.SECONDS));
+            // The request may have woken the first wait already: no read for a while means that it waits.
+            while (reads.tryAcquire(300, TimeUnit.MILLISECONDS)) {
+                assertTrue(recovery.pending());
+            }
 
             recovery.wake();
 
             assertTrue(reads.tryAcquire(500, TimeUnit.MILLISECONDS), "the next try comes only after a second");
+        }
+    }
+
+    @Test
+    @DisplayName("a change that a reading overlaps is followed by another reading, also when that one ended first")
+    void changeOverlappedByAReadingIsReadAfterIt() {
+        var reads = new AtomicInteger();
+        try (var recovery = new SnapshotRecovery(() -> reads.incrementAndGet() > 0)) {
+            recovery.start();
+
+            recovery.keep(() -> {
+                recovery.request();
+                awaitDone(recovery);
+            });
+
+            awaitDone(recovery);
+            assertEquals(2, reads.get());
+        }
+    }
+
+    @Test
+    @DisplayName("a change that no reading overlaps asks for none")
+    void changeAloneAsksForNoReading() {
+        var changes = new AtomicInteger();
+        try (var recovery = new SnapshotRecovery(() -> true)) {
+            recovery.start();
+
+            recovery.keep(changes::incrementAndGet);
+
+            assertEquals(1, changes.get());
+            assertFalse(recovery.pending());
         }
     }
 
