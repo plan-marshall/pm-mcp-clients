@@ -301,7 +301,7 @@ Declined, and left for later:
 [source,text]
 ----
 pm !1 › answer WR-3
-Waiver request WR-3 · plan session-log · gate coverage:pm-api
+Waiver request WR-3 · plan session-log · gate ci_check:integration-tests
   …
 Waive the gate or decline the request?   y) waive, with a reason   d) decline, with a reason   l) later   ?   › d
 Reason (required): › the missing tests are part of this plan; write them

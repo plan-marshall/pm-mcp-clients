@@ -17,12 +17,12 @@ What the system view shows and what the acts on the runtime do is link:../shared
 [#commands]
 == Commands
 
-The verbs of the specification stay as they are: `status` (the running work, with the runtime's line), `drain` (the signal), and `runtime start|install|uninstall`. The system view and the operator's acts are added beside them, the acts under the existing `runtime`:
+`status` (the running work, with the runtime's line), `drain` (the signal), and `runtime install|uninstall` are the verbs of the specification (xref:01-commands.adoc#command-tree[The Verbs]); the system view and the acts on the runtime are:
 
 ----
   system [--project <project_id>|.] [--window hour|today|7d] [--by model|role] [--watch]
                                             the system view; full screen in the console
-  runtime start                             start the runtime (the existing verb)
+  runtime start                             start the runtime
   runtime stop|restart [--when-done|--now]
                                             [op]  stop it, or stop it and start it again: when what runs is done, or now
   runtime stop --withdraw                   [op]  withdraw a drain asked from a client

@@ -37,14 +37,14 @@ Hazard:: After the symlink switch the new `pm-operator` installed its bundles ag
 directory was removed while the old runtime still started jobs through its own `pm-exec`, or a worker of the old runtime
 connected through the new release's relay.
 Guard:: Fixture with an old runtime running and the symlinks switched to a new release (the runtime's own upgrade
-before its restart, or an upgrade by hand of a layout the runtime does not upgrade): `pm-operator client update` is
+before its restart, or an upgrade by hand of a layout the runtime does not upgrade): `pm-operator harness update` is
 refused with the version mismatch and writes nothing; a job the old runtime starts after the switch runs through the old
 installation's `pm-exec` until the old runtime has exited; a worker the old runtime starts after the switch gets a composed
 MCP configuration whose relay command is the old installation's `pm-mcp` by its absolute path (never a bare `pm-mcp`
 resolved through `PATH`, whose symlink names the new release); after its exit the successor (or the next on-demand start) is the new `pm-mcpd`.
 Source:: design review.
 
-== Harness Bundle Installer (`pm-operator client`)
+== Harness Bundle Installer (`pm-operator harness`)
 
 [#PM-WATCH-CLI-12]
 === PM-WATCH-CLI-12: The installer touches only the elements it owns
@@ -52,11 +52,11 @@ Source:: design review.
 Anchor:: link:../specification/cli-and-security/01-cli-and-installer.adoc#harness-installer[CLI & Security § Harness Bundle Installer],
 link:../specification/harness-integration/02-bundle-manifest.adoc#_ownership_digest_verification_on_installupdateremove[Harness Integration § Ownership & Digest Verification],
 link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-2[PM-DIST-2]
-Hazard:: Ownership recorded per file or per key let `client remove` delete a permission rule the user had authored
-with the same value, and let `client update` overwrite a recorded rule the user had edited.
-Guard:: Fixture with a user-authored rule identical to a bundle rule before `client install`: it is not recorded as
-owned and survives `client remove`; a recorded element edited on disk is listed as modified and left untouched by
-`client update` and `client remove`, which have no option that forces it.
+Hazard:: Ownership recorded per file or per key let `harness remove` delete a permission rule the user had authored
+with the same value, and let `harness update` overwrite a recorded rule the user had edited.
+Guard:: Fixture with a user-authored rule identical to a bundle rule before `harness install`: it is not recorded as
+owned and survives `harness remove`; a recorded element edited on disk is listed as modified and left untouched by
+`harness update` and `harness remove`, which have no option that forces it.
 Source:: design review.
 
 [#PM-WATCH-CLI-13]

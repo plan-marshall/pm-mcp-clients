@@ -31,7 +31,7 @@ A remembered place still wins at a bare start of the app (link:../shared/plan-ov
 * *The running work* keeps its rail entry and its routes (link:../shared/plan-overview.adoc[Plan Overview]); the list is not a second way into it, and the running work is not a second way into the list, apart from the empty state's one line.
 * *The phone* shows the same list as the first item of its bottom bar — What waits · Running work · Decisions · More — with the total (link:navigation.adoc#phone[Navigation, The Phone]); its rows are the same rows as on a desktop, one column, with no layout of their own.
 * *A launcher*: the list is the lens's list column and has no object column of its own; each item opens at the address of the object it belongs to, and the rail moves with it, or in place where the navigation design says so (link:navigation.adoc#lenses[Navigation, Lenses and the Rail]).
-* *The page keeps its place*: scrolling the list loads the next page at its end (`Show more`), never on scroll alone, so the count beside the rail entry and the rows on screen never disagree about being complete.
+* *The page keeps its place*: the next page is loaded with `Show more` at the end of the list, never by scrolling alone, so the count beside the rail entry and the rows on screen never disagree about being complete.
 
 [#list-layout]
 == The List in the Frame
@@ -41,6 +41,7 @@ A remembered place still wins at a bare start of the app (link:../shared/plan-ov
 * *A quiet notice* for an item resolved in another client, in the frame's polite live region (as a new report is, link:../shared/reports.adoc#notice[Reports]): one line, no sound, never a browser notification, the tab title updated.
 * *A due cleanup* is an item here and opens the cleanup job (link:../shared/cleanup.adoc[Cleanup]); the report `system.cleanup_due` remains a report and adds nothing to the list.
 * *A credential* is an item here and opens the machine settings' providers (link:machine-settings.adoc[Machine Settings]); a credential an onboarding still owes is a project's `setup` item and opens that onboarding step.
+* *A harness bundle* that is outdated or was changed is an item here: the machine's opens the harnesses of the machine settings, a project's opens that project's setup.
 
 [#search]
 == The Search Button of the Top Bar
@@ -88,25 +89,3 @@ The keys of the two views are the shared design's, area `overview` (link:../shar
 |===
 
 No view of this design carries a text of its own apart from these keys and the shared ones.
-
-[#rely]
-== What Each View Relies On
-
-Each view named below reads one part of this design; a view that finds the lines changed is re-scoped before it is built.
-
-[cols="1,3",options="header"]
-|===
-|View |The lines of this design (and the shared one) it relies on
-
-|The terminal's `needs` verb, badges, `!` on the overview
-|link:../shared/needs-and-find.adoc#waits[The List of What Waits]: the order kept from the runtime, a row's fields (kind, subject, what it blocks, since, the act), the machine's own `credential` and `cleanup_due` items, the kinds' words `overview.needs.credential` and `overview.needs.cleanup_due`; link:../shared/needs-and-find.adoc#terminal[The Terminal Client]: `needs`, the badges counting the machine's summary, the overview's `Needs you` group and `!`.
-
-|The web command palette
-|link:#search[The Search Button of the Top Bar]: the button with `web.frame.search` and its advisory, the panel over the view, `Ctrl+K` and `/`, one read per pause against `GET /api/v1/find?q=`, plain text titles; and link:../shared/needs-and-find.adoc#find[Going to Work by Name] for the panel's content.
-
-|The web attention inbox as home
-|link:#start-page[The Start Page Is What Waits]: `/` is the list and the app opens there without a remembered place; link:#route[The Route and the Rail]: the rail entry with the total and the tab title; link:#list-layout[The List in the Frame]: the empty state, the quiet notice for an item resolved elsewhere, the button-per-act rule, a due cleanup opening the cleanup job.
-
-|The terminal's `find` command
-|link:../shared/needs-and-find.adoc#find[Going to Work by Name]: the matches, their order, ended work marked, no match keeping the text, the empty text refused; link:../shared/needs-and-find.adoc#terminal[The Terminal Client]: `find <text>`, `--print`, the matches as a choice, and `/` at the empty prompt as the key that opens the find field.
-|===

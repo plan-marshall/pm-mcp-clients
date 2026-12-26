@@ -8,7 +8,7 @@
 
 link:README.adoc[Terminal Client] » Projects
 
-_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-1[UC-PRJ-1], link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-2[UC-PRJ-2], link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-3[UC-PRJ-3]_
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-1[UC-PRJ-1], link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-2[UC-PRJ-2], link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-3[UC-PRJ-3], link:../../../../plan-marshall-documentation/doc/use-cases/04-projects.adoc#UC-PRJ-4[UC-PRJ-4]_
 
 Status: `AGREED`.
 
@@ -21,8 +21,8 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
   projects [--list]                     the explorer, full screen; --list prints it into the scrollback
   project add [<path>] [--pilot]        onboard a project; the working directory is the proposed checkout
   project setup <project_id> [<step>]   a later run of a project's onboarding, at a step (identity, own,
-                                        team, architecture, landing, roles, descriptions, commit); without
-                                        a step it asks which, release and unenrol among the choices
+                                        kit, team, architecture, landing, roles, descriptions, commit);
+                                        without a step it asks which, release and unenrol among the choices
   project setup --entry -- <entry_id>
                                         the same for a run that has no project id yet, addressed by the
                                         entry its continue link carries; `--` ends the options, so an
@@ -184,12 +184,13 @@ Enrol pm-mcp-clients? [Enter]   change: 1-6   ?n explains a line   ?   › ⏎
   5) GitHub                gh 2.71 · token ✓ stored                 ← from machine
   6) SonarCloud            REST · token ✓ stored                    ← from machine
   7) Commit identity       Oliver Wolff <…>                         ← from machine
-  8) Cleanup               30 days                                  ← from machine
-Use the machine's values? [Enter]   change: 1-8   ?   › 4
+  8) Kit                   4 skills                                 default
+  9) Cleanup               30 days                                  ← from machine
+Use the machine's values? [Enter]   change: 1-9   ?   › 4
   Method, asking · project pm-mcp-clients
     Method   1) Test first ← from machine   2) Tests after
   …
-Save 1 own value? [Enter]   change: 1-8   ?   › ⏎
+Save 1 own value? [Enter]   change: 1-9   ?   › ⏎
     ✓  github: variant gh valid, credential acting
     ✓  sonarcloud: variant REST valid, credential acting
 
@@ -260,14 +261,14 @@ pm ›
 * `project add <path>` starts with that path; in a checkout, the working directory is the proposal.
 * *Checkout*: `n` at the consent to look stays there. The consent to run scripts answers `y` for this run, `p` for this project (remembered in the machine's `consents.json` by the scripts' digests, asked again only for a script that changed), or `n`, which goes on with the version `unknown` and does not ask again in this run.
 * *Enrolment*: every line can be changed by its number; `?n` lists what a line holds (`?4` the 12 variables of the build environment). The container engine is line 6, off; `6` opens its choice with its warning (`project.enrolment.container_warning`) before it can be turned on.
-* *Own settings* hold the operator's values only; the variants and credentials are checked as soon as they are saved, and one that fails returns to its line with the finding (`✗  sonarcloud: the token is refused (401); choose another variant or credential`).
+* *Own settings* hold the operator's values only; the variants and credentials are checked as soon as they are saved, and one that fails returns to its line with the finding (`✗  sonarcloud: the token is refused (401); choose another variant or credential`). Line 8 opens the project's kit, designed once for both clients (link:../shared/kit.adoc#project-kit[The Kit, The Project's Kit]), and returns here; a later run opens it alone with `project setup <project_id> kit`.
 * *Architecture* holds the build map; it is confirmed there and nowhere else, a route edited with `e`.
 * *Landing* holds the team's providers, the finalize steps, and the landing variant; a machine default that does not fit the project is refused on its line (`✗  Commit on main does not fit pm-mcp-clients: main is protected`) and waits for another choice.
 * *Roles* and *Descriptions* are asked only where roles need grading and modules a description; each asks a consent of kind `model_cost` with the tokens it is expected to use, and both can be remembered (`r`). `n` skips the step with its reason, the project is ready without it, and a later run (`project setup pm-mcp-clients roles`, `… descriptions`) offers it again.
 * *Commit* makes one commit and pushes it where the checkout has a push remote (`not pushed: no push remote` otherwise); `n` leaves the files uncommitted.
 * *A step that cannot pass* waits in `setup.needs-repair` with its cause and fix: `t) try again   q) leave`; `t` runs the step again.
 * The keys of the ready line are `operator.key.add_epic`, `operator.key.add_plan`, and `operator.key.running_work` (xref:13-texts-operator.adoc#texts-operator-keys[Keys]).
-* A later run (`project setup pm-mcp-clients own`) opens the same states with the project's current values; a project that is not ready continues where its setup stopped. Every choice of a later run offers `o) step out` (`project.setup.step_out`, key `operator.projects.key.step_out`), which returns to the prompt with what was already written left uncommitted for the next commit; the first run offers none. The later run of the own settings shows two lines the first run does not ask: the posture (`plan_defaults.posture`, unset unless the operator sets it; while neither the project nor the machine sets it, every plan asks it) and the cleanup's durations of the project's plans, epics, and logs, each with the machine's value preselected and marked `from machine` (link:../shared/project-onboarding.adoc#later-run[Project Onboarding, A Later Run]).
+* A later run (`project setup pm-mcp-clients own`) opens the same states with the project's current values; a project that is not ready continues where its setup stopped. Every choice of a later run offers `o) step out` (`project.setup.step_out`, key `operator.projects.key.step_out`), which returns to the prompt with what was already written left uncommitted for the next commit; the first run offers none. The later run of the own settings shows one line the first run does not ask: the posture (`plan_defaults.posture`, unset unless the operator sets it; while neither the project nor the machine sets it, every plan asks it), with the machine's value preselected and marked `from machine` (link:../shared/project-onboarding.adoc#later-run[Project Onboarding, A Later Run]).
 
 [#several]
 === Several at Once
@@ -302,10 +303,11 @@ What releasing and unenrolling do is link:../shared/project-explorer.adoc#releas
 ----
 pm › project setup plan-marshall
 plan-marshall · Setup · What do you want to change?
-  1) Identity        2) Own settings    3) Team settings   4) Architecture
-  5) Landing         6) Roles           7) Descriptions    8) Commit
-  9) Release the project…              10) Unenrol the project…
-› 9
+  1) Identity        2) Own settings    3) Kit             4) Team settings
+  5) Architecture    6) Landing         7) Roles           8) Descriptions
+  9) Commit
+ 10) Release the project…              11) Unenrol the project…
+› 10
 Release plan-marshall?
   What ends      3 plans, each ended as released and archived; 1 epic,
                  released with its plans and archived
@@ -327,7 +329,7 @@ Release the project? y) yes   n) no, keep it   ?   › y
 pm ›
 ----
 
-* *A short landing still running* (`project.release-wait`), the removal of a moved document from git (`git.land-removal`) or the landing of a placed workflow unit (`git.land-unit`), is waited for first, within its bound; when it does not land in it, the release is refused and nothing has ended: `✗ plan-marshall was not released: git.land-removal did not land within its bound. Nothing was ended.`, with `→ running plan-marshall` to its row in Running Work.
+* *A short landing still running* (`project.release-wait`), the removal of a moved document from git (`git.land-removal`), the landing of a placed workflow unit (`git.land-unit`), or the landing of the setup's changes (`git.land-setup`), is waited for first, within its bound; when it does not land in it, the release is refused and nothing has ended: `✗ plan-marshall was not released: git.land-removal did not land within its bound. Nothing was ended.`, with `→ running plan-marshall` to its row in Running Work.
 * *A running onboarding* of the project (a later run of its setup, its badge in the window title) is ended where it stands, and its badge goes.
 
 [source,text]
@@ -380,4 +382,4 @@ The list uses words for every mark, so that it reads the same without glyphs and
 [#projects-texts]
 == Texts of the Terminal
 
-The texts this part adds are in xref:20-texts-projects.adoc#projects-texts[Texts: Projects, Starting Work, Actions].
+The texts this part adds are in xref:20-texts-projects.adoc#projects-texts[Texts: Projects].
