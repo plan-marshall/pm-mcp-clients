@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-44",
-  "slug": "audit-and-design-skills",
-  "workstream": "WS-01",
+  "id": "PLAN-UI3-2",
+  "slug": "marshal-bear-model",
+  "workstream": "WS-02",
   "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 1
+  "seq": 3
 }

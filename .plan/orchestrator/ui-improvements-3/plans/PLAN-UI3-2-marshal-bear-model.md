@@ -1,4 +1,4 @@
-# PLAN-45: The marshal bear as a Blender model that is drawn as a cartoon
+# PLAN-UI3-2: The marshal bear as a Blender model that is drawn as a cartoon
 
 epic: ui-improvements-3
 workstream: WS-02
@@ -71,7 +71,7 @@ A trial of the head proves the look (`/Users/oliver/git/pm-mcp-clients/.plan/tem
 - **Nothing leaves the machine:** no artifact, no upload. Trials and pages go to `.plan/temp/04_marshal_bear/` in the main checkout. If it holds something this run did not write, stop and ask.
 - **Read only:** the source picture and its repository, `.plan/temp/03_design_review`, `.plan/temp/04_bear_prototype`. `head.py` is a proof, not a base that must be kept.
 - **The bear is the one of the source picture.** A picture with a yellow neckerchief and a pencil behind the ear is not this bear. The beige shadow under the feet stays out.
-- **Ports:** mock web `20450`, app `20451`. Stop only processes this run started. Never touch `5173` or `7420`.
+- **Ports:** mock web `21020`, app `21021`. Stop only processes this run started. Never touch `5173` or `7420`.
 - **At most 90 changed files**; the estimate is 65, most of them pictures.
 - Commits and the pull request carry no attribution line beyond what `CLAUDE.md` and the session's own instructions ask for.
 
@@ -109,7 +109,7 @@ A trial of the head proves the look (`/Users/oliver/git/pm-mcp-clients/.plan/tem
 ## Hand-Off Command
 
 ```text
-/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-45-marshal-bear-model.md
+/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-2-marshal-bear-model.md
 ```
 
 ## Write-Boundary

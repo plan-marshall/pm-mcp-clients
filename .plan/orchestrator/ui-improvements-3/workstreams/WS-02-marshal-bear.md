@@ -16,9 +16,9 @@ It closes when the eight poses are accepted by the operator and shown in the web
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-45-marshal-bear-model | staged | stops twice for the operator: the figure, then the eight poses |
+| PLAN-UI3-2-marshal-bear-model | staged | stops twice for the operator: the figure, then the eight poses |
 
 ## Sequencing and Surface Notes
 
-- PLAN-45 shares `brand-mark-mascot.adoc` with PLAN-43 of `ui-improvements-2`, a document only.
-- PLAN-43's proposed plan B follows PLAN-45 and no longer waits for pictures from the operator.
+- PLAN-UI3-2 shares `brand-mark-mascot.adoc` with PLAN-43 of `ui-improvements-2`, a document only.
+- PLAN-43's proposed plan B follows PLAN-UI3-2 and no longer waits for pictures from the operator.
