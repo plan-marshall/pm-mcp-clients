@@ -162,7 +162,7 @@ class ChatReadBackTypeAheadTest {
     }
 
     @ParameterizedTest(name = "\"{0}\"")
-    @ValueSource(strings = {"''", "y"})
+    @ValueSource(strings = {"", "y"})
     @DisplayName("without typed input Enter accepts as before, and so does y")
     void enterAcceptsWithoutTypedInput(String answer) throws Exception {
         start("en", "");
