@@ -32,6 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 @EnableGeneratorController
@@ -95,21 +96,31 @@ class TuiKeyRegistryTest {
         );
     }
 
-    @Test
-    @DisplayName("the guard fails for a footer without a binding")
-    void guardRejectsUnboundFooterEntry() {
-        var bindings = List.of(new TuiKeyRegistry.Binding("x", TuiKeyAction.OPEN));
-        var entries = List.of(new TuiKeyRegistry.FooterEntry("q", TuiKeyAction.LEAVE));
-        assertThrows(IllegalStateException.class, () -> validate(bindings, entries));
+    @ParameterizedTest
+    @EnumSource(TuiLevel.Kind.class)
+    @DisplayName("the registry's guard fails for a footer entry no binding of the level carries")
+    void guardRejectsUnboundFooterEntry(TuiLevel.Kind kind) {
+        var registry = Map.of(kind, new TuiKeyRegistry.LevelKeys(
+                            List.of(new TuiKeyRegistry.Binding("x", TuiKeyAction.OPEN)),
+                            List.of(new TuiKeyRegistry.FooterEntry("q", TuiKeyAction.LEAVE))));
+
+        var failure = assertThrows(IllegalStateException.class, () -> TuiKeyRegistry.validate(registry));
+
+        assertEquals("the footer of " + kind + " advertises LEAVE without a binding", failure.getMessage());
     }
 
-    @Test
-    @DisplayName("the guard fails for two bindings of one key")
-    void guardRejectsDuplicateBinding() {
-        var bindings = List.of(new TuiKeyRegistry.Binding("x", TuiKeyAction.OPEN),
-                            new TuiKeyRegistry.Binding("x", TuiKeyAction.LEAVE));
-        var entries = List.of(new TuiKeyRegistry.FooterEntry("x", TuiKeyAction.OPEN));
-        assertThrows(IllegalStateException.class, () -> validate(bindings, entries));
+    @ParameterizedTest
+    @EnumSource(TuiLevel.Kind.class)
+    @DisplayName("the registry's guard fails for two bindings of one key")
+    void guardRejectsDuplicateBinding(TuiLevel.Kind kind) {
+        var registry = Map.of(kind, new TuiKeyRegistry.LevelKeys(
+                            List.of(new TuiKeyRegistry.Binding("x", TuiKeyAction.OPEN),
+                                                new TuiKeyRegistry.Binding("x", TuiKeyAction.LEAVE)),
+                            List.of(new TuiKeyRegistry.FooterEntry("x", TuiKeyAction.OPEN))));
+
+        var failure = assertThrows(IllegalStateException.class, () -> TuiKeyRegistry.validate(registry));
+
+        assertEquals("level " + kind + " binds x twice", failure.getMessage());
     }
 
     @Test
@@ -352,26 +363,6 @@ class TuiKeyRegistryTest {
 
     private static List<String> cells(String footer) {
         return List.of(footer.split(TuiKeyRegistry.SEPARATOR));
-    }
-
-    /**
-     * The rules of {@link TuiKeyRegistry#validateAll()} over an arbitrary pair, so the guard test
-     * proves that the guard itself fails on the two defects.
-     */
-    private static void validate(List<TuiKeyRegistry.Binding> bindings, List<TuiKeyRegistry.FooterEntry> footer) {
-        var triggers = new HashSet<String>();
-        var actions = new HashSet<TuiKeyAction>();
-        for (var binding : bindings) {
-            if (!triggers.add(binding.trigger())) {
-                throw new IllegalStateException("duplicate trigger " + binding.trigger());
-            }
-            actions.add(binding.action());
-        }
-        for (var entry : footer) {
-            if (!actions.contains(entry.action())) {
-                throw new IllegalStateException("unbound footer entry " + entry.display());
-            }
-        }
     }
 
     private static List<String> triggersOf(String display) {

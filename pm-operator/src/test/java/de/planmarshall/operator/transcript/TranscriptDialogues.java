@@ -33,6 +33,9 @@ final class TranscriptDialogues {
     private static final Clock FIXED_CLOCK =
                         Clock.fixed(Instant.parse("2026-12-19T23:00:00Z"), ZoneOffset.UTC);
 
+    /** The clock the settings transcript is recorded with. */
+    static final Clock SETTINGS_CLOCK = Clock.fixed(Instant.parse("2026-10-18T10:00:00Z"), ZoneOffset.UTC);
+
     private TranscriptDialogues() {
     }
 
@@ -45,10 +48,19 @@ final class TranscriptDialogues {
      */
     record Dialogue(String name, String rendered, Path machineRoot) {
 
-        /** Compares the rendered buffer with the recorded transcript. */
+        /** Compares the rendered buffer, its times included, with the recorded transcript. */
         void assertRecorded() {
             TranscriptAssert.assertMatches(name, rendered,
-                                new TranscriptNormalizer().replacing(machineRoot, "<machine-root>"));
+                                new TranscriptNormalizer().replacing(machineRoot, "<machine-root>").keepingTimes());
+        }
+
+        /**
+         * Compares a buffer rendered with another clock than the recorded one, without its times. It
+         * never records: the transcript belongs to the run with the recorded clock.
+         */
+        void assertRecordedApartFromTimes() {
+            TranscriptAssert.assertMatches(TranscriptAssert.fixture(name), rendered,
+                                new TranscriptNormalizer().replacing(machineRoot, "<machine-root>"), false);
         }
 
         /**
@@ -90,7 +102,7 @@ final class TranscriptDialogues {
                                  .scenario(StandardScenarios.WEB_PAIRING).timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             MockMachine.recordLiveRuntime(runtime);
-            driver.project(environment(runtime), runtime.base().getParent());
+            driver.project(environment(runtime), runtime.base().getParent(), FIXED_CLOCK);
             driver.endOfInput();
 
             var exitCode = TranscriptVerbRunner.run(driver.context(),
@@ -111,7 +123,7 @@ final class TranscriptDialogues {
                                  .scenario(StandardScenarios.PLAN_VIEW).timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             MockMachine.recordLiveRuntime(runtime);
-            driver.project(environment(runtime), runtime.base().getParent());
+            driver.project(environment(runtime), runtime.base().getParent(), FIXED_CLOCK);
             driver.endOfInput();
 
             var exitCode = TranscriptVerbRunner.run(driver.context(), driver.writer(), driver.writer(),
@@ -154,7 +166,7 @@ final class TranscriptDialogues {
                                  .scenario(StandardScenarios.STATUS_ONLY).timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             MockMachine.recordLiveRuntime(runtime);
-            driver.project(environment(runtime), runtime.base().getParent());
+            driver.project(environment(runtime), runtime.base().getParent(), FIXED_CLOCK);
             driver.typeLine("status");
             driver.typeLine("exit");
             driver.endOfInput();
@@ -172,7 +184,7 @@ final class TranscriptDialogues {
      * @throws Exception if the runtime or the console fails
      */
     static Dialogue consoleSettings() throws Exception {
-        return consoleSettings(Clock.systemUTC());
+        return consoleSettings(SETTINGS_CLOCK);
     }
 
     /**
@@ -225,7 +237,7 @@ final class TranscriptDialogues {
                                  .scenario(StandardScenarios.START_SOURCES).timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             MockMachine.recordLiveRuntime(runtime);
-            driver.project(environment(runtime), runtime.base().getParent());
+            driver.project(environment(runtime), runtime.base().getParent(), FIXED_CLOCK);
             driver.type("d\nAdd a Codeberg provider\n\n\n\n");
             driver.endOfInput();
 
@@ -247,7 +259,7 @@ final class TranscriptDialogues {
                                  .scenario(StandardScenarios.START_SOURCES).timing(MockTiming.ORDERED).build());
              var driver = TerminalTestDriver.create()) {
             MockMachine.recordLiveRuntime(runtime);
-            driver.project(environment(runtime), runtime.base().getParent());
+            driver.project(environment(runtime), runtime.base().getParent(), FIXED_CLOCK);
             driver.endOfInput();
 
             var exitCode = TranscriptVerbRunner.run(driver.context(), driver.writer(), driver.writer(),

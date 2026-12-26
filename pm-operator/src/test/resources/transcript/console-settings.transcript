@@ -28,26 +28,26 @@ Settings · How this machine is set up
    6) Providers             GitHub (gh); SonarCloud not available
    7) Plans                 Pull Request · Test first · key points
   Tokens
-   8) github                GitHub · fine-grained · ⚠ expires in <duration>
+   8) github                GitHub · fine-grained · ⚠ expires in 9 days
    9) sonar                 SonarCloud · user token · no expiry known
   10) Remembered consents   2
   11) Documents             Ask each time
   12) Paired devices        3 devices · network listener on
-  13) Cleanup               <duration>, reminder <duration>
+  13) Cleanup               30 days, reminder 3 days
 Open: 1-13   q) leave   ?   › q
 pm › web devices
 Paired devices · The browsers that can act on this machine
-    1) Firefox on mbp-oliver   dev-1   paired 12 May from loopback   last used <ago>
-    2) Safari on iPad   dev-2   paired 20 May from network   last used <ago>
-    3) Chrome on build-box   dev-3   paired 2 Jun from loopback   last used <ago>
+    1) Firefox on mbp-oliver   dev-1   paired 12 May from loopback   last used 1 d ago
+    2) Safari on iPad   dev-2   paired 20 May from network   last used 5 d ago
+    3) Chrome on build-box   dev-3   paired 2 Jun from loopback   last used last month
 The console needs no pairing and is not listed. Network listener: on.
 act on one: web devices revoke <n>
 pm › config consents
 The consents you said not to ask again
     1) look for harnesses    scan_harnesses
-         <timestamp> · terminal
+         Mon 09:00 · terminal
     2) check whether a harness is logged in    probe_harness_login
-         <timestamp> · Firefox
+         Mon 09:12 · Firefox
 
 A withdrawn consent is asked again the next time its action runs.
 Withdraw: 1-2   q) leave   ?   › q

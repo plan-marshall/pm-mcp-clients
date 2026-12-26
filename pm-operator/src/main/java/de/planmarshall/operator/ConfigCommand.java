@@ -1718,10 +1718,15 @@ public final class ConfigCommand implements Callable<Integer> {
                                     INDEX, idx++, TITLE, MessageCatalogue.format(locale, consent.titleKey(), Map.of()),
                                     "kind", consent.kind().wireValue())));
                 out.println(MessageCatalogue.format(locale, "operator.consents.row_detail", Map.of(
-                                    "when", consent.grantedAt() != null ? consent.grantedAt() : "",
+                                    "when", grantedAt(consent, locale),
                                     "where", TerminalSanitizer.sanitizeLine(consent.channel() != null
                                                         ? consent.channel() : "terminal"))));
             }
+        }
+
+        private String grantedAt(ConsentRecord consent, String locale) {
+            var moment = StatusCommand.formatMoment(locale, consent.grantedAt(), context.clock());
+            return moment == null ? "" : TerminalSanitizer.sanitizeLine(moment);
         }
 
         private int withdrawByKind(PrintWriter out, String locale, MachineSettingsRecord settings, String kind)

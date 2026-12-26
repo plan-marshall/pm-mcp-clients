@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -26,9 +27,12 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
@@ -50,6 +54,7 @@ import de.planmarshall.api.testsupport.CliProcess;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.api.testsupport.StagedDaemon;
 import de.planmarshall.api.testsupport.VerificationResults;
+import de.planmarshall.operator.transcript.PtySession;
 import de.planmarshall.operator.tui.Glyphs;
 
 import org.junit.jupiter.api.AfterEach;
@@ -58,6 +63,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.core.JsonFactory;
 
@@ -149,6 +156,75 @@ class PmOperatorProcessIT {
         }
     }
 
+    /**
+     * A status query that brought up the runtime or wrote a file would turn a read into a change of
+     * state and break the single writer (PM-ARCH-7).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"status", "system", "drain", "client status"})
+    @DisplayName("without a runtime a runtime-free verb leaves the machine's tree as it was")
+    void runtimeFreeVerbLeavesTheTree(String verb) throws Exception {
+        recordDeadRuntime();
+        var before = tree();
+
+        try (var process = operator(environment(), verb.split(" "))) {
+            assertEquals(0, process.awaitExit(WAIT), "stderr: " + process.stderr());
+            assertEquals(before, tree(), "stderr: " + process.stderr());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"runtime stop", "runtime stop --withdraw"})
+    @DisplayName("without a runtime an act that needs none leaves the machine's tree as it was, on a terminal")
+    void runtimeStopLeavesTheTree(String verb) throws Exception {
+        recordDeadRuntime();
+        var before = tree();
+        var environment = environment();
+        environment.put("TERM", "xterm-256color");
+
+        try (var session = PtySession.start(binary.with(verb.split(" ")), environment, fixture.base().getParent(),
+                                 80, 24)) {
+            assertTrue(session.awaitExit(WAIT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertEquals(before, tree(), session.rawOutput());
+        }
+    }
+
+    /** Leaves the record of a runtime that is gone, so that the machine root exists. */
+    private void recordDeadRuntime() throws IOException {
+        var runtimeRecord = fixture.paths().runtimeRecord();
+        Files.createDirectories(runtimeRecord.getParent());
+        Files.writeString(runtimeRecord, "{\"pid\":" + (Integer.MAX_VALUE - 1) + "}");
+    }
+
+    @Test
+    @DisplayName("the tree the runtime-free verbs are compared by shows a new file, new contents and a new mode")
+    void treeShowsEveryChange() throws Exception {
+        var file = fixture.base().resolve(Generators.letterStrings(4, 8).next());
+        Files.createDirectories(fixture.base());
+        var empty = tree();
+        Files.writeString(file, "a");
+        var created = tree();
+        Files.writeString(file, "b");
+        var changed = tree();
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--------"));
+
+        assertEquals(4, Set.of(empty, created, changed, tree()).size());
+    }
+
+    /** @return every path below the machine base with its mode and, for a file, its contents */
+    private Map<String, String> tree() throws IOException {
+        var entries = new TreeMap<String, String>();
+        try (var paths = Files.walk(fixture.base())) {
+            for (var path : paths.toList()) {
+                var contents = Files.isRegularFile(path) ? HexFormat.of().formatHex(Files.readAllBytes(path)) : "";
+                entries.put(fixture.base().relativize(path).toString(),
+                                    PosixFilePermissions.toString(Files.getPosixFilePermissions(path)) + " " + contents);
+            }
+        }
+        return entries;
+    }
+
     @Test
     @DisplayName("--version prints the release version and writes nothing")
     void versionIsRuntimeFree() throws Exception {
@@ -214,6 +290,7 @@ class PmOperatorProcessIT {
         }
     }
 
+    /** A start that reported {@code running} before the round trip would name a runtime nobody can reach (PM-ARCH-7). */
     @Test
     @DisplayName("runtime start starts pm-mcpd detached and reports it only after the round trip (gate 8)")
     void detachedStart() throws Exception {
@@ -246,6 +323,26 @@ class PmOperatorProcessIT {
             } finally {
                 staged.kill();
             }
+        }
+    }
+
+    /** The runtime dies between its start and its first answer, beside the traces of an earlier one (PM-ARCH-7). */
+    @Test
+    @DisplayName("runtime start reports no running runtime when pm-mcpd is killed during its start")
+    void killedDuringStart() throws Exception {
+        var staged = StagedDaemon.stage(fixture.base().getParent());
+        var environment = environment();
+        environment.putAll(staged.environment());
+        try (var process = operator(environment, "runtime", "start")) {
+            assertNotNull(staged.awaitStart(WAIT), "pm-mcpd was not started; stderr: " + process.stderr());
+
+            staged.kill();
+
+            var code = process.awaitExit(WAIT);
+            assertAll(
+                                () -> assertEquals(PmOperator.EXIT_FAILURE, code, process.stderr()),
+                                () -> assertEquals("", new String(process.stdout(), StandardCharsets.UTF_8)),
+                                () -> assertFalse(process.stderr().isBlank(), "the failed start says nothing"));
         }
     }
 
