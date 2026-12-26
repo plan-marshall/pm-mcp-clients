@@ -56,6 +56,7 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
+import picocli.CommandLine.ParseResult;
 import picocli.CommandLine.Spec;
 
 /**
@@ -94,6 +95,7 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String DOCUMENTS_TEXT_PREFIX = "onboard.settings.documents.";
     private static final String ONE_LEVEL = "operator.config.one_level";
     private static final String CONFIG_VERB = "config";
+    private static final String MACHINE_OPTION = "--machine";
     private static final String DOCUMENTS = "documents";
     private static final String CREDENTIALS = "credentials";
     private static final String CONSENTS = "consents";
@@ -778,6 +780,36 @@ public final class ConfigCommand implements Callable<Integer> {
     }
 
     /**
+     * Refuses a line of this verb that names two levels before the project or the plan it leaves open is
+     * asked for. A level the selector would ask for or resolve counts as named.
+     *
+     * @param context the operator context
+     * @param err     the verb's error output
+     * @param parsed  the line as parsed
+     * @param args    the line as typed
+     * @return the exit code of the refusal, which is printed, or {@code null} where the line names at
+     *         most one level or its verb takes none
+     */
+    static @Nullable Integer refuseTwoLevels(OperatorContext context, PrintWriter err, ParseResult parsed,
+                        String[] args) {
+        var verb = parsed.subcommand();
+        if (verb == null || !CONFIG_VERB.equals(verb.commandSpec().name()) || !verb.hasSubcommand()) {
+            return null;
+        }
+        var level = verb.subcommand();
+        if (level.commandSpec().findOption(MACHINE_OPTION) == null) {
+            return null;
+        }
+        boolean machine = level.matchedOptionValue(MACHINE_OPTION, Boolean.FALSE);
+        var project = ProjectSelector.namesProject(args) || level.hasMatchedOption("--project");
+        var plan = ProjectSelector.asksForPlan(args) || level.hasMatchedOption("--plan");
+        if (oneLevel(machine, project ? "" : null, plan ? "" : null)) {
+            return null;
+        }
+        return refuse(err, MessageCatalogue.format(context.clientEnvironment().locale(), ONE_LEVEL, Map.of()));
+    }
+
+    /**
      * Prints a local refusal of a verb run as one shell command on stderr, where every refusal goes
      * ({@code 03-dialogues.adoc#refusals}), so stdout carries none of it.
      *
@@ -1035,6 +1067,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String key;
 
+        @Option(names = "--machine", description = "The effective values without a project or a plan (the default)")
+        boolean machine;
+
         @Option(names = "--project", description = "Project scope")
         @Nullable
         String project;
@@ -1051,6 +1086,9 @@ public final class ConfigCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             var locale = context.clientEnvironment().locale();
             var out = spec.commandLine().getOut();
+            if (!oneLevel(machine, project, plan)) {
+                return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale, ONE_LEVEL, Map.of()));
+            }
             var path = OperatorUrlUtil.appendScope(CONFIG_PATH, project, plan);
             var response = context.runtime(true).send(HttpRequest.get(path));
             if (response.status() != 200) {

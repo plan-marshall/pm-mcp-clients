@@ -14,11 +14,14 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.speech.LocalSpeechModel;
+import de.planmarshall.api.speech.SpeechCheckOutcome;
 import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechMethodState;
+import de.planmarshall.api.speech.SpeechProvider;
 import de.planmarshall.api.speech.SpeechRole;
 import de.planmarshall.api.speech.SpeechUnavailableReason;
 import de.planmarshall.operator.TerminalSanitizer;
@@ -44,16 +47,13 @@ final class SpeechDialogue {
     static final String LINK_ALLOW = "allow";
 
     /** The link of the overview that opens the choice. */
-    static final String LINK_DICTATION = "dictation";
+    static final String LINK_SPEECH = "speech";
 
     /** The parameter of the chosen methods. */
     static final String PARAM_METHODS = "methods";
 
     /** The parameter of the local model's file. */
     static final String PARAM_MODEL_PATH = "model_path";
-
-    /** The parameter of the chosen provider. */
-    static final String PARAM_PROVIDER_ID = "provider_id";
 
     private static final String WALK_PREFIX = STATE_CHOOSE + "-";
     private static final String METHOD = "method";
@@ -67,15 +67,6 @@ final class SpeechDialogue {
     private static final String INDENT = "  ";
 
     private SpeechDialogue() {
-    }
-
-    /**
-     * One provider the choice offers.
-     *
-     * @param id   the provider's id, which the choice sends
-     * @param name the provider's name, which the prompt shows
-     */
-    record Provider(String id, String name) {
     }
 
     /**
@@ -107,16 +98,22 @@ final class SpeechDialogue {
 
     /**
      * @param locale the interface locale
+     * @param frame  the state of the choice
      * @return the lines of the choice: that the terminal records no audio, and each method with
-     *         where what is dictated goes
+     *         where what is dictated goes and, where its check did not pass or it cannot be used now,
+     *         the reason
      */
-    static List<String> choiceContent(String locale) {
+    static List<String> choiceContent(String locale, StateDialogue.Frame frame) {
         var lines = new ArrayList<String>();
         lines.add(MessageCatalogue.format(locale, "onboard.roles.speech.terminal_note", Map.of()));
         var number = 1;
         for (var method : SpeechMethod.values()) {
             lines.add(number + ") " + MessageCatalogue.format(locale, KEY_METHOD, Map.of(METHOD, method.wireValue())));
             lines.add("   " + where(locale, method, null));
+            var reason = reasonAtMethod(locale, frame, method);
+            if (reason != null) {
+                lines.add(reason);
+            }
             number++;
         }
         return lines;
@@ -156,86 +153,88 @@ final class SpeechDialogue {
      * @return the names of the methods the machine allows already, which the prompt preselects
      */
     static List<String> allowedNames(String locale, StateDialogue.Frame frame) {
-        var role = SpeechRole.fromMap(Map.of(PARAM_METHODS, frame.facts().getOrDefault(PARAM_METHODS, List.of())));
         var all = methodNames(locale);
-        return role.allowed().stream().map(method -> all.get(method.ordinal())).toList();
+        return choiceRole(frame).allowed().stream().map(method -> all.get(method.ordinal())).toList();
+    }
+
+    /**
+     * The reason a method carries at the choice: how the check that returned there ended, or why the
+     * method the machine allows already cannot be used now.
+     */
+    private static @Nullable String reasonAtMethod(String locale, StateDialogue.Frame frame, SpeechMethod method) {
+        if (method == SpeechMethod.LOCAL) {
+            var check = checkOf(frame);
+            var outcome = check != null
+                                ? SpeechCheckOutcome.fromWire(JsonTree.string(check, SpeechCheckOutcome.KEY_OUTCOME)) : null;
+            var reasonKey = outcome != null ? outcome.reasonKey() : null;
+            if (reasonKey != null) {
+                return failed(MessageCatalogue.format(locale, reasonKey, Map.of()));
+            }
+        }
+        for (var state : inUse(choiceRole(frame))) {
+            if (state.method() == method && !state.available()) {
+                return checkLine(locale, state);
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable Map<String, Object> checkOf(StateDialogue.Frame frame) {
+        return JsonTree.asObject(frame.facts().get(SpeechCheckOutcome.FACT));
+    }
+
+    private static SpeechRole choiceRole(StateDialogue.Frame frame) {
+        return SpeechRole.fromMap(Map.of(PARAM_METHODS, frame.facts().getOrDefault(PARAM_METHODS, List.of())));
+    }
+
+    /**
+     * @param frame the state of the choice
+     * @return the model file an empty answer keeps: the one whose check returned here, else the
+     *         recorded one; empty where there is none
+     */
+    static String namedModelFile(StateDialogue.Frame frame) {
+        var check = checkOf(frame);
+        var checked = check != null ? JsonTree.string(check, PARAM_MODEL_PATH) : null;
+        if (checked != null && !checked.isBlank()) {
+            return checked.trim();
+        }
+        return frame.facts().get(PARAM_MODEL_PATH) instanceof String path ? path.trim() : "";
     }
 
     /**
      * @param locale the interface locale
-     * @param frame  the state of the choice
-     * @return the names of the methods the state can allow, in the order of the contract: a speech
-     *         provider only where the state offers one to choose
+     * @param field  a member of the speech provider
+     * @return the line that says what a value of the member must be
      */
-    static List<String> offeredNames(String locale, StateDialogue.Frame frame) {
-        var names = new ArrayList<>(methodNames(locale));
-        if (providers(frame).isEmpty()) {
-            names.remove(SpeechMethod.PROVIDER.ordinal());
-        }
-        return names;
-    }
-
-    /**
-     * @param providers the providers a state offers
-     * @return one label per provider, at its position and no two alike, so that a label names one
-     *         provider: the name, with the id where a name is shared; with the id of every provider
-     *         where a name reads like the label of another one
-     */
-    static List<String> providerLabels(List<Provider> providers) {
-        var labels = new ArrayList<String>();
-        for (var provider : providers) {
-            var shared = providers.stream().filter(other -> other.name().equals(provider.name())).count() > 1;
-            labels.add(shared ? labelWithId(provider) : provider.name());
-        }
-        return labels.stream().distinct().count() == labels.size()
-                            ? labels
-                            : providers.stream().map(SpeechDialogue::labelWithId).toList();
-    }
-
-    private static String labelWithId(Provider provider) {
-        return provider.name() + " (" + TerminalSanitizer.sanitizeLine(provider.id()) + ")";
+    static String invalidProviderValue(String locale, SpeechProvider.Field field) {
+        return MessageCatalogue.format(locale, "onboard.roles.speech.provider_invalid", Map.of("field", field.wireValue()));
     }
 
     /**
      * @param frame a state
      * @return what an answer to the state sends beside its link: the kind of the consent a frame of
-     *         the walk asks, so that the answer is one to the consent the operator saw
+     *         the walk asks and the revision it carries, so that the answer is one to the consent the
+     *         operator saw, with the address it named
      */
     static Map<String, Object> consentBody(StateDialogue.Frame frame) {
-        return inWalk(frame.stateId()) && frame.facts().get(FACT_KIND) instanceof String kind
+        if (!inWalk(frame.stateId()) || !(frame.facts().get(FACT_KIND) instanceof String kind)) {
+            return Map.of();
+        }
+        var revision = frame.facts().get(OperatorStateResource.FIELD_REVISION);
+        return revision == null
                             ? Map.of(FACT_KIND, kind)
-                            : Map.of();
-    }
-
-    /**
-     * @param frame the state of the choice
-     * @return the providers the state offers
-     */
-    static List<Provider> providers(StateDialogue.Frame frame) {
-        var providers = new ArrayList<Provider>();
-        var reported = JsonTree.asArray(frame.facts().get("providers"));
-        if (reported == null) {
-            return providers;
-        }
-        for (var item : reported) {
-            var entry = JsonTree.asObject(item);
-            var id = entry != null ? JsonTree.string(entry, "id") : null;
-            if (id != null) {
-                var name = JsonTree.string(entry, "name");
-                providers.add(new Provider(id, TerminalSanitizer.sanitizeLine(name != null ? name : id)));
-            }
-        }
-        return providers;
+                            : Map.of(FACT_KIND, kind, OperatorStateResource.FIELD_REVISION, revision);
     }
 
     /**
      * @param locale the interface locale
      * @param frame  a consent state
-     * @return for a consent that sends what is dictated: what it allows, where that goes and what
-     *         never happens; no line for any other state
+     * @return for a consent of the speech role, which its kind alone names: what it allows and, where
+     *         what is dictated leaves the machine, where that goes and what never happens; no line for
+     *         any other state
      */
     static List<String> consentContent(String locale, StateDialogue.Frame frame) {
-        var method = SpeechMethod.fromWire(frame.facts().get(METHOD) instanceof String wire ? wire : null);
+        var method = SpeechMethod.ofConsent(frame.facts().get(FACT_KIND) instanceof String wire ? wire : null);
         if (!STATE_CONSENT.equals(StateDialogue.normalise(frame.stateId())) || method == null) {
             return List.of();
         }
@@ -247,11 +246,21 @@ final class SpeechDialogue {
         lines.add(position != null && count != null ? position + "/" + count + " " + text : text);
         if (method.consentKind().onlyRemembered()) {
             lines.add(factLine(locale, MessageCatalogue.format(locale, "common.consent.field.sends", Map.of()),
-                                where(locale, method, frame.facts().get(PROVIDER) instanceof String name ? name : null)));
+                                where(locale, method, providerOf(frame))));
             lines.add(factLine(locale, MessageCatalogue.format(locale, "common.consent.field.never", Map.of()),
                                 MessageCatalogue.format(locale, "common.transcribe.never", Map.of())));
         }
         return lines;
+    }
+
+    /** The provider a consent names, with the address what is dictated goes to. */
+    private static @Nullable String providerOf(StateDialogue.Frame frame) {
+        var id = JsonTree.string(frame.facts(), SpeechProvider.Field.PROVIDER_ID.wireValue());
+        var address = JsonTree.string(frame.facts(), SpeechProvider.Field.BASE_URL.wireValue());
+        if (id == null || address == null) {
+            return id != null ? id : address;
+        }
+        return id + " (" + address + ")";
     }
 
     /**
@@ -262,7 +271,7 @@ final class SpeechDialogue {
      */
     static @Nullable String overviewLine(String locale, StateDialogue.Frame frame) {
         var role = roleOf(frame);
-        if (role == null || frame.links().stream().noneMatch(link -> LINK_DICTATION.equals(link.id()))) {
+        if (role == null || frame.links().stream().noneMatch(link -> LINK_SPEECH.equals(link.id()))) {
             return null;
         }
         return factLine(locale, MessageCatalogue.format(locale, "onboard.roles.speech.title", Map.of()),
@@ -288,7 +297,7 @@ final class SpeechDialogue {
             }
         }
         var mark = inUse(role).isEmpty() ? "" : Glyphs.CHECK + " ";
-        lines.add(mark + factLine(locale, MessageCatalogue.format(locale, "onboard.link.dictation", Map.of()),
+        lines.add(mark + factLine(locale, MessageCatalogue.format(locale, "onboard.link.speech", Map.of()),
                             allowedText(locale, role)));
         return lines;
     }
@@ -309,6 +318,13 @@ final class SpeechDialogue {
         if (state.reason() == SpeechUnavailableReason.MODEL_CHECK_FAILED) {
             return failed(MessageCatalogue.format(locale, "onboard.roles.speech.sample_failed", Map.of()));
         }
+        if (state.reason() == SpeechUnavailableReason.LOCAL_TRANSCRIPTION_UNAVAILABLE) {
+            return failed(MessageCatalogue.format(locale, "onboard.roles.speech.local_unavailable", Map.of()));
+        }
+        if (!state.available()) {
+            // A model no check has passed is not reported as found.
+            return failed(MessageCatalogue.format(locale, "onboard.roles.speech.not_scanned", Map.of()));
+        }
         var model = state.model();
         var found = MessageCatalogue.format(locale, "onboard.roles.speech.model_found",
                             Map.of("model", TerminalSanitizer.sanitizeLine(modelLabel(model))));
@@ -326,7 +342,8 @@ final class SpeechDialogue {
      */
     static boolean saysFact(StateDialogue.Frame frame, String fact) {
         return STATE_CONSENT.equals(StateDialogue.normalise(frame.stateId()))
-                            && (METHOD.equals(fact) || PROVIDER.equals(fact));
+                            && (SpeechProvider.Field.PROVIDER_ID.wireValue().equals(fact)
+                            || SpeechProvider.Field.BASE_URL.wireValue().equals(fact));
     }
 
     private static String where(String locale, SpeechMethod method, @Nullable String provider) {

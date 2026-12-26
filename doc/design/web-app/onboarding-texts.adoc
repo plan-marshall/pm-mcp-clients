@@ -12,7 +12,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc[State Catalogue, Machine Onboarding], link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc[Onboarding Aspects, Part 2], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[CLI, Coordination & Security, Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App]_
 
-Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here. `AGREED` because the speech role its texts describe is built in the clients and the mock runtime and is not proven against the daemon, which does not serve `POST /api/v1/transcriptions`.
+Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here. `AGREED` because the speech role its texts describe is built in the clients and the mock runtime and is not proven against a daemon. The engine carries the role, its states, its methods and its transcription, and the daemon does not: it does not serve `POST /api/v1/transcriptions`.
 
 [#texts]
 == Texts
@@ -128,6 +128,14 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |the model did not understand the sample
 |das Modell hat die Probe nicht verstanden
 
+|`onboard.roles.speech.check_cancelled`
+|the check was cancelled
+|die Prüfung wurde abgebrochen
+
+|`onboard.roles.speech.local_unavailable`
+|not available yet: this machine cannot keep a local model off the network
+|noch nicht verfügbar: Diese Maschine kann ein lokales Modell noch nicht vom Netz fernhalten
+
 |`onboard.roles.speech.model_found`
 |{model} found
 |{model} gefunden
@@ -148,9 +156,29 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |not looked for yet
 |noch nicht gesucht
 
-|`onboard.roles.speech.provider_choose`
-|Choose a provider
-|Wähle einen Provider
+|`onboard.roles.speech.provider_id`
+|Provider
+|Provider
+
+|`onboard.roles.speech.base_url`
+|Base URL
+|Basis-URL
+
+|`onboard.roles.speech.model_id`
+|Model
+|Modell
+
+|`onboard.roles.speech.credential_key`
+|Credential key
+|Credential-Schlüssel
+
+|`onboard.roles.speech.credential_hint`
+|The token is not asked here: it is stored with the credentials.
+|Nach dem Token wird hier nicht gefragt: Es liegt bei den Zugangsdaten.
+
+|`onboard.roles.speech.provider_invalid`
+|{field, select, provider_id {Up to 32 lower-case letters, digits and hyphens, beginning with a letter.} base_url {An address with https:// and without a path, such as https://api.example.com.} model_id {At most 128 characters.} other {3 to 64 lower-case letters, digits and hyphens, with no hyphen at the beginning or the end.}}
+|{field, select, provider_id {Bis zu 32 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang ein Buchstabe.} base_url {Eine Adresse mit https:// und ohne Pfad, etwa https://api.example.com.} model_id {Höchstens 128 Zeichen.} other {3 bis 64 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang und Ende kein Bindestrich.}}
 
 |`onboard.roles.speech.token_missing`
 |token missing

@@ -1754,7 +1754,7 @@ export interface LocalSpeechModel {
 /**
  * One method of the speech role (PM-WF-24): whether the operator allowed it, whether it is
  * available now, and the reason where it is not (`consent_missing`, `model_not_found`,
- * `model_check_failed`, `credential_missing`).
+ * `model_check_failed`, `local_transcription_unavailable`, `credential_missing`).
  */
 export interface SpeechMethodState {
   method: string;
@@ -2235,6 +2235,12 @@ export interface StartRefusal {
   action_href: string;
 }
 
+/** Why a creation was refused: the closed reason, and the cause as a message key with arguments. */
+export interface StartCommitRefusal {
+  reason: string;
+  detail: { key: string; args?: Record<string, string | number> };
+}
+
 /** The `start` member of the entry's representation: every screen of the start. */
 export interface StartState {
   entry?: StartEntryResource;
@@ -2242,6 +2248,8 @@ export interface StartState {
   refusal?: StartRefusal;
   adoption_failure?: AdoptionFailure;
   recipes?: RecipeRef[];
+  /** On `start.ready` after a refused creation. */
+  commit_refused?: StartCommitRefusal;
 }
 
 export interface StartStateResource {

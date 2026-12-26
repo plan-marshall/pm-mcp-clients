@@ -66,6 +66,8 @@ class StartCodecTest {
                             StartRefusalReason::fromWireOrNull),
                     () -> eachMember(AdoptionFailureReason.wireValues(), AdoptionFailureReason::fromWire,
                             AdoptionFailureReason::fromWireOrNull),
+                    () -> eachMember(CommitRefusalReason.wireValues(), CommitRefusalReason::fromWire,
+                            CommitRefusalReason::fromWireOrNull),
                     () -> eachMember(ConfinedRoot.wireValues(), ConfinedRoot::fromWire, ConfinedRoot::fromWireOrNull),
                     () -> eachMember(StartTranscriptState.wireValues(), StartTranscriptState::fromWire,
                             StartTranscriptState::fromWireOrNull),

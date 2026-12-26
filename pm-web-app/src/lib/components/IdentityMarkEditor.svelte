@@ -41,6 +41,8 @@
     failed?: boolean;
     /** Whether the fields and the act are disabled. */
     disabled?: boolean;
+    /** Reports that a save was started. */
+    onsaving?: () => void;
     /** Reports the mark the runtime keeps after a save. */
     onsaved?: (mark: IdentityMarkRecord) => void;
     /** The test id of the editor's root; its parts carry it as a prefix. */
@@ -56,6 +58,7 @@
     refused = null,
     failed = false,
     disabled = false,
+    onsaving,
     onsaved,
     testid = 'mark-editor',
   }: Props = $props();
@@ -115,6 +118,9 @@
     }
     saving = true;
     result = null;
+    // The callback of the press: the owner can stand on another subject once the answer arrives.
+    const report = onsaved;
+    onsaving?.();
     try {
       const answer =
         subject === 'epic' && epicId
@@ -126,7 +132,7 @@
       // The fields follow the mark the runtime keeps: its announcement then replaces no later change.
       choice?.kept(keptMark);
       result = 'saved';
-      onsaved?.(keptMark);
+      report?.(keptMark);
     } catch (failure: unknown) {
       refusal = identityMarkRefusalOf(failure);
       // A pair in use is said in its field, with the free pairs; any other failure by the form.
