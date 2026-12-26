@@ -7,7 +7,6 @@ Several jobs go into one run with `--jobs jobs.json`, a list of `{"values": ...,
 """
 
 import argparse
-import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -24,18 +23,6 @@ import rig  # noqa: E402
 import traits  # noqa: E402
 
 FRAME = (14.02, 14.02)  # as high as the source picture, and wide enough for ears and elbows
-
-
-def poses(more: Path | None = None) -> dict[str, rig.Pose]:
-    """Return every pose by its name; `more` is a second folder with poses that are only tried."""
-    found = {'source': rig.SOURCE_POSE, 'plain': rig.PLAIN_POSE}
-    tried = more.glob('*.py') if more else ()
-    for file in sorted([*(Path(__file__).resolve().parent / 'poses').glob('*.py'), *tried]):
-        spec = importlib.util.spec_from_file_location(f'pose_{file.stem}', file)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        found[file.stem.replace('_', '-')] = module.POSE
-    return found
 
 
 def height_of(values: dict[str, float]) -> float:
@@ -102,7 +89,7 @@ def main(arguments: list[str]) -> None:
     parser.add_argument('--blend', type=Path)
     parser.add_argument('--poses', type=Path, help='a folder with further poses')
     options = parser.parse_args(arguments)
-    known = poses(options.poses)
+    known = rig.poses(options.poses)
     if options.jobs:
         jobs = json.loads(options.jobs.read_text(encoding='utf-8'))
     else:

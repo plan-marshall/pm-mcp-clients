@@ -543,7 +543,7 @@ class Figure:
         v = self.v
         size = v['star'] * v['hat_size'] * 0.92
         aim = np.radians(arm.turn)
-        at = self.bones.wrist(self.bones.shoulder(side), side, arm)
+        at = self.bones.arm(side)[2] * [1, 0, 1]
         at = at + np.array([np.cos(aim), 0, np.sin(aim)]) * 0.98 * v['paw'] + [0, 0, 0.20 * v['paw'] + 0.80 * size]
         self.build_star(self.group('star_paw'), shapes.matrix(shift=at, roll=4), np.zeros(3), size)
 
@@ -848,56 +848,84 @@ class Figure:
         v = self.v
         arm = self.pose.left if side < 0 else self.pose.right
         name = 'left' if side < 0 else 'right'
-        shoulder = self.bones.shoulder(side)
+        wrist, turn = None, arm.turn
         if arm.grip:
             frame, size = self.board_frame()
             wrist = shapes.apply(frame, (arm.at[0] * 2.1 * size, 0, arm.at[1] * 2.87 * size))
             turn = arm.turn - self.pose.board.roll
-        else:
-            wrist, turn = self.bones.wrist(shoulder, side, arm), arm.turn
-        elbow = self.bones.elbow(shoulder, wrist, side, arm)
+        shoulder, elbow, wrist = self.bones.arm(side, wrist)
         thick = v['arm_w']
         g = self.group(f'arm_{name}')
         sleeved = v['shirt'] >= 0.5
         aim = np.array([np.cos(np.radians(turn)), 0, np.sin(np.radians(turn))])
-        end = wrist + aim * (0.55 if arm.grip else -0.10) * v['paw']
+        fore = (wrist - elbow) * [1, 0, 1]  # the forearm as the picture shows it; the cuff sits square on it
+        seen = float(np.linalg.norm(fore))
+        fore = fore / seen if seen > 0.35 * v['arm_len'] / 2 else aim
+        end = wrist - fore * 0.10 * v['paw']
         cloth = 'shirt' if sleeved else 'fur'
-        hem = end - aim * 0.62 * thick if sleeved and not arm.grip else end
-        middle = elbow + 0.45 * (elbow - (shoulder + hem) / 2)
-        t = np.linspace(0, 1, 31)[:, None]
-        line = (1 - t) ** 2 * shoulder + 2 * t * (1 - t) * middle + t**2 * hem
-        thickness = thick * np.interp(t[:, 0], [0, 0.3, 0.6, 1], [0.86, 0.98, 1.0, 0.76])
-        for k in range(30):
-            mesh = shapes.tube(line[k : k + 2], thickness[k : k + 2], flat=0.8, count=4, cols=48)
+        hem = end - fore * 0.40 * thick if sleeved else end
+        upper, lower = (shoulder - elbow) * [1, 0, 1], (hem - elbow) * [1, 0, 1]
+        upper, lower = upper / max(np.linalg.norm(upper), 1e-6), lower / max(np.linalg.norm(lower), 1e-6)
+        sharp = min(1.0, float(np.linalg.norm(upper + lower)))  # 0 for a straight arm, 1 for a well bent one
+        line, share = self.sleeve_line(shoulder, elbow, hem, 1 - sharp)
+        thickness = thick * np.interp(share, [0, 0.35, 0.8, 1.2, 2], [0.88, 0.95, 0.94, 0.94, 0.76])
+        parts = [shapes.tube(line[k : k + 2], thickness[k : k + 2], flat=0.8, count=4, cols=48)
+                 for k in range(len(line) - 1)]
+        for mesh in parts:
             mesh.tone = self.lower(mesh, line, thickness, 0.66) if v['core'] > 0.05 else self.plain(mesh)
             g.add(mesh, cloth, shell=False)
-        elbow = line[15]
-        if not arm.grip:
-            self.build_fold(g, shoulder, elbow, end, thick)
-        if sleeved and not arm.grip:
-            up = np.array([-aim[2], 0, aim[0]])
+        self.build_fold(g, shoulder, elbow, end, thick)
+        if sleeved:
+            up = np.array([-fore[2], 0, fore[0]])
             b = np.linspace(-1, 1, 15)[:, None]
-            bow = 0.15 * (1 - b * b)
-            front = end + thick * (aim * (0.16 + bow) + up * 0.84 * b)
-            back = end + thick * (aim * (bow - 0.46) + up * 0.80 * b)
+            bow = 0.10 * (1 - b * b)
+            front = end + thick * (fore * (0.16 + bow) + up * 0.86 * b)
+            back = end + thick * (fore * (bow - 0.46) + up * 0.86 * b)
             cuff = shapes.puff(np.vstack([front, back[::-1]])[:, [0, 2]], 0.80 * thick, rings=40)
-            cuff.verts[:, 1] -= 0.10
+            cuff.verts[:, 1] += min(elbow[1], wrist[1]) - 0.10
             self.lay_flat(cuff, 0.30 * thick, 0, (0.10, -0.99))
             g.add(cuff, 'shirt', shell=False)
             if v['detail'] >= 0.3:
-                self.seam(g, back - [0, 1.3, 0], 'shirt_line')
+                ahead = [0, min(elbow[1], wrist[1]) - 1.3, 0]
+                self.seam(g, back * [1, 0, 1] + ahead, 'shirt_line')
                 low = up if up[2] < 0 else -up
                 if abs(up[2]) > 0.4:  # the button sits on the lower edge
-                    g.line(shapes.ellipsoid(end - aim * 0.12 * thick + low * 0.62 * thick - [0, 1.3, 0],
+                    g.line(shapes.ellipsoid((end - fore * 0.12 * thick + low * 0.62 * thick) * [1, 0, 1] + ahead,
                                             (0.065, 0.03, 0.05), rows=10, cols=16))
         hand = self.group(f'paw_{name}')
         mesh, wedges = paws.paw(arm.paw, v['paw'], arm.flip)
-        frame = shapes.matrix(shift=wrist + aim * 0.12 * v['paw'], roll=-turn)
+        frame = shapes.matrix(shift=(wrist + aim * 0.12 * v['paw']) * [1, 0, 1], roll=-turn)
         mesh = shapes.move(mesh, frame)
         self.lay_flat(mesh, 0.19 * v['paw'])
         hand.add(mesh, 'dark' if side > 0 and v['patch'] > 0.7 else 'fur', shell=False)
         for line in wedges:
             hand.line(shapes.move(shapes.wedge(line, 1.10 * v['line_w']), frame))
+
+    @staticmethod
+    def sleeve_line(shoulder: Array, elbow: Array, hem: Array, soft: float) -> tuple[Array, Array]:
+        """The middle of a sleeve: two straight bones, and a curve from one to the other where the arm bends little.
+
+        Args:
+            shoulder: The joint at the body.
+            elbow: The elbow.
+            hem: The end of the sleeve.
+            soft: How much of each bone the curve takes, from 0 to 1.
+
+        Returns:
+            The points, and where each lies: 0 at the shoulder, 1 at the elbow, 2 at the hem.
+        """
+        ways = [shoulder - elbow, hem - elbow]
+        long = [max(float(np.linalg.norm(way)), 1e-6) for way in ways]
+        cut = [(0.04 + 0.8 * soft) * size for size in long]
+        start, stop = (elbow + way / size * c for way, size, c in zip(ways, long, cut))
+        t = np.linspace(0, 1, 13)[:, None]
+        round_it = (1 - t) ** 2 * start + 2 * t * (1 - t) * elbow + t**2 * stop
+        s = np.linspace(0, 1, 9)[:-1, None]
+        line = np.vstack([shoulder + (start - shoulder) * s, round_it, (stop + (hem - stop) * (1 - s[::-1]))])
+        share = np.concatenate([s[:, 0] * (1 - cut[0] / long[0]),
+                                np.linspace(1 - cut[0] / long[0], 1 + cut[1] / long[1], 13),
+                                1 + cut[1] / long[1] + (1 - cut[1] / long[1]) * (1 - s[::-1, 0])])
+        return line, share
 
     def lay_flat(self, mesh: Mesh, reach: float, ticks: float = 0.7,
                  way: tuple[float, float] = (0.50, -0.87)) -> None:
@@ -908,14 +936,17 @@ class Figure:
 
     def build_fold(self, g: Group, shoulder: Array, elbow: Array, end: Array, thick: float) -> None:
         """The crease on the inside of a bent arm."""
-        a, b = shoulder - elbow, end - elbow
+        a, b = (shoulder - elbow) * [1, 0, 1], (end - elbow) * [1, 0, 1]  # as the picture shows them
+        if np.linalg.norm(b) < 0.36 * self.v['arm_len']:  # the forearm comes toward the viewer and hides the crease
+            return
+        elbow = elbow * [1, 0, 1]
         a, b = a / max(np.linalg.norm(a), 1e-6), b / max(np.linalg.norm(b), 1e-6)
         if a @ b < -0.75:
             return
         inward = a + b
         inward /= max(np.linalg.norm(inward), 1e-6)
         opening = np.sqrt(max((1 - a @ b) / 2, 0.05))
-        start = elbow + inward * min(0.96 * thick / opening, 1.7 * thick)
+        start = elbow + inward * min(0.96 * thick / opening, 2.3 * thick)
         across = np.array([-inward[2], 0, inward[0]])
         path = [start, start - inward * 0.32 * thick + across * 0.05, start - inward * 0.62 * thick + across * 0.14]
         g.line(shapes.stroke(np.array(path) - [0, 1.6, 0], self.pen * 1.2, (1, 0.3), 20))
