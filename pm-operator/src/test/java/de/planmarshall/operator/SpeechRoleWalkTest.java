@@ -217,7 +217,7 @@ class SpeechRoleWalkTest {
         var address = "https://" + lowerLetters() + ".example";
         var model = lowerLetters();
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n3\n%1$s\n%2$s\n%3$s\n%1$s\nr\nb\nq\n".formatted(id, address, model), "config", "roles");
+                            String.join("\n", "v", "", "3", id, address, model, id, "r", "b", "q", ""), "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
