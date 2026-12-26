@@ -53,7 +53,6 @@ final class ReviewDialogue {
     private static final String KEY_HELP = "?";
     private static final String KEY_ENTER = "Enter";
     private static final String GAP = "   ";
-    private static final String SEPARATOR = " · ";
     private static final String TAIL = GAP + KEY_HELP + GAP + Glyphs.CHEVRON + " ";
 
     private final OperatorContext context;
@@ -169,7 +168,7 @@ final class ReviewDialogue {
         field("control.review.origin", OutputSafety.stripControlSequences(item.origin()));
         var proposal = item.proposal();
         if (proposal != null && proposal.knownKind() != null) {
-            field("control.review.proposal", proposalWord(item) + SEPARATOR + rationale(proposal));
+            field("control.review.proposal", proposalWord(item) + Glyphs.SEP + rationale(proposal));
         }
         var draft = review.draftedPlan();
         if (draft != null) {
@@ -659,8 +658,8 @@ final class ReviewDialogue {
         prompt.raw("  " + OutputSafety.stripControlSequences(item.itemId()) + "  " + firstLine(item.statement()));
         var proposal = item.proposal();
         prompt.raw("      " + proposalWord(item)
-                            + (item.acceptedDisposition(register) == null ? SEPARATOR + text("control.review.stays_open") : "")
-                            + (proposal != null && proposal.knownKind() != null ? SEPARATOR + rationale(proposal) : ""));
+                            + (item.acceptedDisposition(register) == null ? Glyphs.SEP + text("control.review.stays_open") : "")
+                            + (proposal != null && proposal.knownKind() != null ? Glyphs.SEP + rationale(proposal) : ""));
     }
 
     private void sayStillOpen(List<ReviewItemResource> open) {
