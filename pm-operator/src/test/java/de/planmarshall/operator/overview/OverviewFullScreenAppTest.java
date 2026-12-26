@@ -78,6 +78,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("OverviewFullScreenAppTest")
@@ -213,6 +214,7 @@ class OverviewFullScreenAppTest {
     private volatile boolean eventsServed;
     /** The path the runtime answers with an error of its own, or {@code null} for none. */
     private volatile @Nullable String failingPath;
+    private volatile String reportsJson = "{\"unread_count\":3,\"items\":[]}";
     /** The event stream the runtime opened last. */
     private volatile FakeRuntimeServer.@Nullable EventStream events;
     /** What the read of {@link #heldPath} waits for before it is answered. */
@@ -229,6 +231,7 @@ class OverviewFullScreenAppTest {
         fixture.writeToken("test-token");
         fixture.start((request, response) -> {
             var path = request.target();
+            var reports = reportsJson;
             requestCounts.merge(path, 1, Integer::sum);
             if (path.equals(heldPath)) {
                 awaitRelease(heldRead);
@@ -272,7 +275,8 @@ class OverviewFullScreenAppTest {
             } else if (path.startsWith("/api/v1/projects/pm-mcp-clients/ended")) {
                 response.json(200, ENDED_CLIENTS_JSON);
             } else if ("/api/v1/reports".equals(path)) {
-                response.json(200, "{\"unread_count\":3,\"items\":[]}");
+                // What was held answers with what the runtime had when it was asked.
+                response.json(200, reports);
             } else if ("/api/v1/machine/needs-operator".equals(path) && needsJson != null) {
                 response.json(200, needsJson);
             } else {
@@ -604,16 +608,18 @@ class OverviewFullScreenAppTest {
     @ValueSource(strings = {"/api/v1/plans/pln-live/holds", "/api/v1/plans/pln-live/process"})
     @DisplayName("after a loss a read another class makes for the open level is tried again too")
     void unansweredDelegatedReadAfterALossIsTriedAgain(String path) throws Exception {
+        var title = Generators.letterStrings(4, 20).next();
+        var head = Generators.letterStrings(12, 12).next();
         liveRoutes = (request, response) -> {
             switch (request.target()) {
                 case "/api/v1/plans/pln-live/process" -> response.json(200, """
-                                    {"plan_id":"pln-live","title":"Live","current_phase":"execute","phase_state":"held",
+                                    {"plan_id":"pln-live","title":"%s","current_phase":"execute","phase_state":"held",
                                      "project":{"project_id":"pm-mcp-clients","display_name":"pm-mcp-clients"},"nodes":[]}
-                                    """);
+                                    """.formatted(title));
                 case "/api/v1/plans/pln-live/holds" -> response.json(200, "[]");
                 case "/api/v1/plans/pln-live/changes" -> response.json(200, """
-                                    {"plan_id":"pln-live","state":"captured","head":"9f3c2ab41d7e","base_ref":"main","files":[]}
-                                    """);
+                                    {"plan_id":"pln-live","state":"captured","head":"%s","base_ref":"main","files":[]}
+                                    """.formatted(head));
                 default -> response.send(404, null, "");
             }
         };
@@ -686,6 +692,158 @@ class OverviewFullScreenAppTest {
         virtual.type("\u001b");
         await("the overview with what waits now", () -> lines(app).contains("Stalled epic"));
         leave(virtual, view);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"phase.changed, 2", "runtime.draining, 1"})
+    @DisplayName("an event that arrives during the reading after a loss is followed by another reading")
+    void eventDuringTheRecoveryIsReadAfterIt(String event, int readsBefore) throws Exception {
+        var path = "/api/v1/projects";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var notices = new ConsoleNoticeBuffer();
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT, notices);
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        var reads = requestsOf(path);
+        heldPath = path;
+        eventsServed = true;
+        await("the reading after the loss", () -> requestsOf(path) == reads + 1);
+
+        Objects.requireNonNull(events).send(event, "{\"type\":\"" + event + "\"}");
+        await("the reading the event asks for", () -> requestsOf(path) == reads + readsBefore);
+        // The listener has handled the event once it takes the next one.
+        if (readsBefore == 1) {
+            events.send("decision", "{\"type\":\"decision\",\"message\":\"Need approval\"}");
+            await("the event after it", notices::hasHeldNotices);
+        }
+        heldRead.countDown();
+
+        await("a reading that is newer than both", () -> requestsOf(path) >= reads + readsBefore + 1);
+        await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("a report read during the reading after a loss is followed by another reading")
+    void reportReadDuringTheRecoveryIsReadAfterIt() throws Exception {
+        var path = "/api/v1/reports";
+        var reportId = Generators.letterStrings(4, 12).next();
+        reportsJson = """
+                            {"unread_count":1,"items":[{"id":"%s","from":{"project_id":"pm-mcp-clients"},"kind":"plan.ended","subject":"%s",
+                             "created_at":"2026-10-20T10:00:00Z"}]}
+                            """.formatted(reportId, Generators.letterStrings(4, 20).next());
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        app.openReports();
+        virtual.terminal().raise(Terminal.Signal.WINCH);
+        await("the reports on the screen", () -> String.join("\n", virtual.lines()).contains("Reports"));
+        var reads = requestsOf(path);
+        heldPath = path;
+        eventsServed = true;
+        await("the reading after the loss", () -> requestsOf(path) == reads + 1);
+
+        virtual.type("m");
+        await("the report read", () -> app.buildScreen().reportsCount() == 0);
+        reportsJson = "{\"unread_count\":0,\"items\":[]}";
+        var before = requestsOf(path);
+        heldRead.countDown();
+
+        // One of the reading itself for the header, the others of the reading that follows.
+        await("a reading that is newer than the act", () -> requestsOf(path) >= before + 3);
+        await("the connection", () -> app.buildScreen().connected());
+        assertTrue(app.buildScreen().rows().stream().noneMatch(row -> row.id().contains(reportId)),
+                            "the older answer brings the report back");
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("a reload the runtime does not answer is tried again")
+    void unansweredReloadIsTriedAgain() throws Exception {
+        var path = "/api/v1/plans/pln-overview-resource/process";
+        eventsServed = true;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("the connection", () -> app.buildScreen().connected());
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
+        failingPath = path;
+        var reads = requestsOf(path);
+
+        virtual.type("r");
+
+        await("the failed read tried again", () -> requestsOf(path) >= reads + 2);
+        assertFalse(app.buildScreen().connected(), "the rows are older than the reload");
+        failingPath = null;
+        await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("Esc to a level that is read again shows it before the runtime answers")
+    void backDoesNotWaitForTheRuntime() throws Exception {
+        var path = "/api/v1/projects/pm-mcp-clients";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        app.openProject(createContext(virtual).runtime(false), "pm-mcp-clients", false, null);
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
+        eventsServed = true;
+        await("the connection", () -> app.buildScreen().connected());
+        await("the plan on the screen", () -> !String.join("\n", virtual.lines()).contains("reconnecting"));
+        heldPath = path;
+
+        virtual.type("\u001b");
+
+        await("the project drawn, marked as old", () -> String.join("\n", virtual.lines()).contains("reconnecting"));
+        assertEquals(1, heldRead.getCount(), "the read is still held");
+        assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
+        heldRead.countDown();
+        await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("a level covered while it is read again after a loss is read when it is shown")
+    void levelCoveredDuringTheRecoveryIsReadWhenShown() throws Exception {
+        var path = "/api/v1/projects/pm-mcp-clients";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        app.openProject(createContext(virtual).runtime(false), "pm-mcp-clients", false, null);
+        var reads = requestsOf(path);
+        heldPath = path;
+        eventsServed = true;
+        await("the reading after the loss", () -> requestsOf(path) > reads);
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
+        heldRead.countDown();
+        await("the connection", () -> app.buildScreen().connected());
+        var before = requestsOf(path);
+
+        virtual.type("\u001b");
+
+        await("the project read again", () -> requestsOf(path) > before);
+        await("the connection", () -> app.buildScreen().connected());
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("a project whose read the runtime does not answer keeps its rows on the overview")
+    void unansweredProjectKeepsItsRows() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var runtime = createContext(virtual).runtime(false);
+        app.loadInitialData(runtime);
+        var shown = lines(app);
+        assertTrue(shown.contains("Overview resource of the runtime"), shown);
+
+        failingPath = "/api/v1/projects/pm-mcp-clients";
+        app.refreshActiveLevels();
+
+        assertEquals(shown, lines(app), "no row is removed for being unreachable");
     }
 
     private static Thread show(OverviewFullScreenApp app) {

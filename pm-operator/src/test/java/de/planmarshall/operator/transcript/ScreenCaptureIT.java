@@ -74,6 +74,7 @@ class ScreenCaptureIT {
     private static final String BEFORE = ".before";
     /** What an entry of the broadcast field starts with when it names a control route, not a body. */
     private static final String CONTROL_ROUTE = "/mock/";
+    private static final String EVENTS_ROUTE = "/api/v1/events";
     private static final Duration SETTLE = Duration.ofMillis(600);
     private static final Duration EXIT_PAUSE = Duration.ofMillis(500);
     private static final Duration MIN_WAIT = Duration.ofSeconds(2);
@@ -158,10 +159,18 @@ class ScreenCaptureIT {
                                                             + READY_TIMEOUT);
                 }
                 if (!capture.broadcast().isEmpty()) {
+                    // A console prints an event at once, unless the keys before it opened a dialogue.
+                    var printed = consoleCapture && capture.beforeBroadcast().isEmpty()
+                                        && !capture.broadcast().startsWith(CONTROL_ROUTE);
+                    if (printed) {
+                        assertTrue(awaitEventStream(runtime), capture.name() + " opened no event stream");
+                    }
                     var drawn = session.rawOutput().length();
                     broadcast(runtime, capture.broadcast());
                     assertTrue(awaitBroadcast(session, drawn, consoleCapture, capture.expectedExit()),
                                         capture.name() + " did not settle after the broadcast within " + READY_TIMEOUT);
+                    assertTrue(!printed || session.rawOutput().length() > drawn,
+                                        capture.name() + " drew nothing for its broadcast");
                 }
                 if (!capture.afterBroadcast().isEmpty()) {
                     var drawn = session.rawOutput().length();
@@ -242,6 +251,21 @@ class ScreenCaptureIT {
             }
         }
         return awaitQuiet(session, false, consoleCapture, expectedExit);
+    }
+
+    /** Waits until the client asked for the event stream: an event sent before reaches nobody. */
+    private static boolean awaitEventStream(MockRuntime runtime) throws InterruptedException {
+        var deadline = System.nanoTime() + READY_TIMEOUT.toNanos();
+        while (runtime.requests().stream().noneMatch(request -> EVENTS_ROUTE.equals(request.path()))) {
+            if (System.nanoTime() > deadline) {
+                return false;
+            }
+            LockSupport.parkNanos(POLL.toNanos());
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
+        }
+        return true;
     }
 
     private static void broadcast(MockRuntime runtime, String body) throws IOException {

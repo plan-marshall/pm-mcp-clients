@@ -698,7 +698,8 @@ public final class OverviewFullScreenApp {
 
     /**
      * Reads the project details and first ended-work pages the runs-now, waits and ended-today
-     * bands show. A refused read leaves the band without that project's rows.
+     * bands show. A refused read leaves the band without that project's rows; one the runtime did
+     * not answer keeps the rows it had, because no row is removed for being unreachable.
      *
      * @param runtime the runtime client
      */
@@ -713,25 +714,38 @@ public final class OverviewFullScreenApp {
         var ended = new ArrayList<EndedWorkPage>();
         for (var project : cached.projects()) {
             var segment = OperatorUrlUtil.encodePathSegment(project.projectId());
-            try {
-                var response = read(runtime, HttpRequest.get(PROJECTS_API_PREFIX + segment));
-                if (response.status() == 200) {
-                    details.add(ProjectDetailResponse.fromJson(response.bodyText()));
-                }
-            } catch (IOException | IllegalArgumentException _) {
-                // The other projects still fill their rows.
-            }
-            try {
-                var response = read(runtime, HttpRequest.get(PROJECTS_API_PREFIX + segment + ENDED_FIRST_PAGE));
-                if (response.status() == 200) {
-                    ended.add(EndedWorkPage.fromJson(response.bodyText()));
-                }
-            } catch (IOException | IllegalArgumentException _) {
-                // The other projects still fill their ended rows.
-            }
+            readOrKeep(runtime, PROJECTS_API_PREFIX + segment, ProjectDetailResponse::fromJson, cachedDetails.get(),
+                                shown -> shown.projectId().equals(project.projectId())).ifPresent(details::add);
+            readOrKeep(runtime, PROJECTS_API_PREFIX + segment + ENDED_FIRST_PAGE, EndedWorkPage::fromJson,
+                                cachedEndedPages.get(), shown -> shown.projectId().equals(project.projectId()))
+                                .ifPresent(ended::add);
         }
         cachedDetails.set(List.copyOf(details));
         cachedEndedPages.set(List.copyOf(ended));
+    }
+
+    private <T> Optional<T> readOrKeep(RuntimeClient runtime, String path, BodyParser<T> parser, List<T> shown,
+                        Predicate<T> ofTheProject) {
+        try {
+            var response = read(runtime, HttpRequest.get(path));
+            if (response.status() == 200) {
+                return Optional.of(parser.parse(response.bodyText()));
+            }
+            if (response.status() < SERVER_ERROR) {
+                return Optional.empty();
+            }
+        } catch (IOException _) {
+            // What was shown stays; the other projects still fill their rows.
+        } catch (IllegalArgumentException _) {
+            return Optional.empty();
+        }
+        return shown.stream().filter(ofTheProject).findFirst();
+    }
+
+    /** Parses the body of an answer. */
+    @FunctionalInterface
+    private interface BodyParser<T> {
+        T parse(String body) throws IOException;
     }
 
     void fetchProjects(RuntimeClient runtime) {
@@ -1638,7 +1652,7 @@ public final class OverviewFullScreenApp {
             stack.back();
         }
         // The answered row is gone when the overview is drawn again, also where no event says so.
-        refreshActiveLevels();
+        refreshOrRecover(this::refreshActiveLevels);
     }
 
     /**
@@ -1676,9 +1690,11 @@ public final class OverviewFullScreenApp {
                     throw new IOException("the event stream was refused with " + exchange.status());
                 }
                 if (streamLost.getAndSet(false)) {
+                    // Asked for before the view counts as connected: it never says so with old rows.
                     recovery.request();
                 }
                 connected.set(true);
+                recovery.wake();
                 terminal.raise(Terminal.Signal.WINCH);
                 var sseReader = exchange.events();
                 var event = sseReader.next();
@@ -1705,7 +1721,6 @@ public final class OverviewFullScreenApp {
             return false;
         }
         var unanswered = unansweredReads.get();
-        var overview = currentOverviewLevel.get();
         TuiLevel top;
         int depth;
         synchronized (this) {
@@ -1714,14 +1729,16 @@ public final class OverviewFullScreenApp {
             top = stack.level();
         }
         refreshActiveLevels();
-        if (currentOverviewLevel.get() == overview) {
-            readHeaderAgain();
-        }
+        boolean sameLevel;
         synchronized (this) {
-            if (!isSameLevel(top, stack.level())) {
+            sameLevel = isSameLevel(top, stack.level());
+            if (!sameLevel) {
                 // Another level was opened during the reads: the one below it is read when it is shown.
                 staleBelow.set(Math.max(staleBelow.get(), depth + 1));
             }
+        }
+        if (!sameLevel || !isOverview(top)) {
+            readHeaderAgain();
         }
         terminal.raise(Terminal.Signal.WINCH);
         return unansweredReads.get() == unanswered;
@@ -1745,21 +1762,28 @@ public final class OverviewFullScreenApp {
         }
     }
 
+    private static boolean isOverview(@Nullable TuiLevel level) {
+        return level != null && (level.kind() == TuiLevel.Kind.OVERVIEW || level.kind() == TuiLevel.Kind.BAND);
+    }
+
     private static boolean isSameLevel(@Nullable TuiLevel one, @Nullable TuiLevel other) {
         return one != null && other != null && one.kind() == other.kind() && Objects.equals(one.id(), other.id());
     }
 
     /**
-     * Reads what is shown again after an event or when a level is shown again, and leaves it to the
+     * Reads what is shown again after an event or an act of the operator, and leaves it to the
      * recovery where the runtime did not answer.
      *
      * @param refresh the reading
      */
     private void refreshOrRecover(Runnable refresh) {
+        var recovering = recovery.pending();
         var unanswered = unansweredReads.get();
         refresh.run();
-        if (unansweredReads.get() != unanswered) {
+        if (recovering || unansweredReads.get() != unanswered) {
             recovery.request();
+        } else {
+            readAfterRecovery();
         }
     }
 
@@ -1795,6 +1819,7 @@ public final class OverviewFullScreenApp {
         }
         if ("runtime.draining".equals(name) || "runtime.draining".equals(type)) {
             applyDrainingBanner(eventMap);
+            readAfterRecovery();
             return;
         }
         if ("system.metrics".equals(name) || "system.metrics".equals(type)) {
@@ -1907,6 +1932,16 @@ public final class OverviewFullScreenApp {
         } catch (IOException failure) {
             unansweredReads.incrementAndGet();
             throw failure;
+        }
+    }
+
+    /**
+     * Has a recovery that is reading now read once more: its older answer may arrive after what the
+     * view has just learned, and would replace it.
+     */
+    private void readAfterRecovery() {
+        if (recovery.pending()) {
+            recovery.request();
         }
     }
 
@@ -2829,7 +2864,7 @@ public final class OverviewFullScreenApp {
             var menu = actionsMenu;
             actionsMenu = null;
             runMenuEntry(menu, entry);
-            refreshActiveLevels();
+            refreshOrRecover(OverviewFullScreenApp.this::refreshActiveLevels);
         }
 
         /**
@@ -2971,7 +3006,7 @@ public final class OverviewFullScreenApp {
                 case DIGIT_9 -> handleDigit(9);
                 case NEXT_BAND -> nextBand();
                 case ENDED -> openEndedLevel();
-                case RELOAD -> refreshActiveLevels();
+                case RELOAD -> refreshOrRecover(OverviewFullScreenApp.this::refreshActiveLevels);
                 case BACK -> {
                     handleBack();
                     return true;
@@ -4389,6 +4424,7 @@ public final class OverviewFullScreenApp {
         private void applyReports(ReportsLevel level, @Nullable String selectedRowId) {
             currentReports.set(level);
             unreadReports.set(level.unreadCount());
+            readAfterRecovery();
             stack.refresh(level.rows(locale, clock));
             if (selectedRowId != null) {
                 stack.select(selectedRowId);
@@ -4623,8 +4659,9 @@ public final class OverviewFullScreenApp {
                 }
             }
             if (stack.depth() < staleBelow.get()) {
+                // Left to the recovery: going back does not wait for the runtime.
                 staleBelow.set(stack.depth());
-                refreshOrRecover(OverviewFullScreenApp.this::refreshActiveLevels);
+                recovery.request();
             }
         }
 
@@ -4773,7 +4810,7 @@ public final class OverviewFullScreenApp {
             var entries = projectMenuOpenEntries;
             closeProjectMenu();
             runProjectAction(entry.action(), project, being, entries);
-            refreshActiveLevels();
+            refreshOrRecover(OverviewFullScreenApp.this::refreshActiveLevels);
         }
 
         private void closeProjectMenu() {

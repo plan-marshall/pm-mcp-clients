@@ -28,18 +28,21 @@ class SnapshotRecoveryTest {
 
     @Test
     @DisplayName("nothing is read before it is asked for")
-    void readsNothingUnasked() {
-        var reads = new AtomicInteger();
-        try (var recovery = new SnapshotRecovery(() -> reads.incrementAndGet() > 0)) {
+    void readsNothingUnasked() throws InterruptedException {
+        var reads = new Semaphore(0);
+        try (var recovery = new SnapshotRecovery(() -> {
+            reads.release();
+            return true;
+        })) {
             assertFalse(recovery.pending());
 
             recovery.request();
 
             assertTrue(recovery.pending(), "asked for and not read");
-            assertEquals(0, reads.get());
+            assertEquals(0, reads.availablePermits());
             recovery.start();
             awaitDone(recovery);
-            assertEquals(1, reads.get());
+            assertFalse(reads.tryAcquire(2, 100, TimeUnit.MILLISECONDS), "one read for one request");
         }
     }
 
@@ -60,6 +63,24 @@ class SnapshotRecoveryTest {
 
             answered.set(true);
             awaitDone(recovery);
+        }
+    }
+
+    @Test
+    @DisplayName("a reading that waits for its next try is made at once when it is woken")
+    void wakeEndsTheWait() throws InterruptedException {
+        var reads = new Semaphore(0);
+        try (var recovery = new SnapshotRecovery(() -> {
+            reads.release();
+            return false;
+        })) {
+            recovery.start();
+            recovery.request();
+            assertTrue(reads.tryAcquire(5, TimeUnit.SECONDS));
+
+            recovery.wake();
+
+            assertTrue(reads.tryAcquire(500, TimeUnit.MILLISECONDS), "the next try comes only after a second");
         }
     }
 

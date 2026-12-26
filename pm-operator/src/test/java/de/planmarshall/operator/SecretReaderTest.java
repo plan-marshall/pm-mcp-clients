@@ -129,6 +129,18 @@ class SecretReaderTest {
         }
     }
 
+    @ParameterizedTest(name = "a delete behind Esc {index}")
+    @ValueSource(strings = {"\u001B\u007F", "\u001B[\u007F", "\u001BO\u007F", "\u001B\b"})
+    @DisplayName("a delete right behind Esc still removes the last character")
+    void deleteBehindEscapeRemovesTheCharacter(String keys) throws Exception {
+        var typed = Generators.letterStrings(8, 20).next();
+        try (var terminal = terminal(typed + keys + "\n")) {
+            var secret = SecretReader.read(terminal, new PrintWriter(rendered, true), "en");
+            assertEquals(typed.substring(0, typed.length() - 1), String.valueOf(secret));
+            SecretReader.dispose(secret);
+        }
+    }
+
     @Test
     @DisplayName("an escape sequence that a slow connection takes apart leaves nothing in the secret")
     void slowSequenceIsNotStored() throws Exception {

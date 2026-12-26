@@ -11,6 +11,7 @@ package de.planmarshall.operator.transcript;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -73,6 +74,21 @@ class ScreenCaptureKeysIT {
         assertAll(
                             () -> assertTrue(Files.exists(output.resolve(name + ".txt"))),
                             () -> assertFalse(Files.exists(output.resolve(name + ".before.txt"))));
+    }
+
+    @Test
+    @DisplayName("a console capture whose event draws nothing fails instead of writing the old screen")
+    void eventThatDrawsNothingFailsTheCapture(@TempDir Path output) throws Exception {
+        var name = Generators.letterStrings(4, 12).next();
+        var capture = ScreenCaptureIT.parse(name
+                            + " | fully-onboarded | - |  | exit\\n | 80x24 | en_US.UTF-8 | - | - | {\"event\":\"system.metrics\",\"data\":{}}");
+        var captures = new ScreenCaptureIT();
+
+        var failure = assertThrows(AssertionError.class, () -> captures.capture(capture, output));
+
+        assertAll(
+                            () -> assertTrue(String.valueOf(failure.getMessage()).contains("drew nothing"), failure.getMessage()),
+                            () -> assertFalse(Files.exists(output.resolve(name + ".txt"))));
     }
 
     private static String read(Path output, String name) throws IOException {

@@ -169,7 +169,8 @@ public final class SecretReader {
 
     /** Reads the next character of a sequence, or returns a negative value and leaves what is none. */
     private static int skipPrintable(NonBlockingReader reader) throws IOException {
-        return reader.peek(SEQUENCE_MILLIS) >= ' ' ? reader.read() : -1;
+        var next = reader.peek(SEQUENCE_MILLIS);
+        return next >= ' ' && next != DELETE ? reader.read() : -1;
     }
 
     /** A growable secret buffer that is cleared after the request. */

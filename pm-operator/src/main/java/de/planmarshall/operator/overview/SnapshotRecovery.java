@@ -48,6 +48,11 @@ final class SnapshotRecovery implements AutoCloseable {
         LockSupport.unpark(thread);
     }
 
+    /** Makes the next try of a reading that waits for it now. */
+    void wake() {
+        LockSupport.unpark(thread);
+    }
+
     /**
      * @return whether a reading that was asked for has not been answered completely yet, so that what
      *         is shown may be old
