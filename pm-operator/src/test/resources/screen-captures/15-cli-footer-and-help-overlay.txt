@@ -2,8 +2,8 @@
 # activity of the running-work scenario at both documented sizes and in both languages, with the
 # key states of CLI-UX-S-01 and CLI-UX-S-02 (CLI-UX-P-02): the frame of each level, the help
 # overlay `?` opens, the level a first `Esc` leaves behind, and the levels `E`, `R`, `S` and `a`
-# open. A capture's own screen is the one the verb opens; its `.after` files are the screen its
-# keys opened.
+# open. A capture's own screen is the one its keys opened; its `.before` files are the screen the
+# verb opens.
 #
 # One capture per line, pipe separated:
 #   name | scenario | states to goto (comma separated, - for none) | command | keys to send after the capture | columns x rows | locale | extra environment (KEY=VALUE, comma separated, - for none) | keys to send before the capture (optional, \n for Enter, \e for Esc)

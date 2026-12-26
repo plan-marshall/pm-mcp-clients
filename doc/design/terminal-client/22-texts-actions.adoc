@@ -214,10 +214,6 @@ the area `operator`:
 |{epic} is landing: archive waits until the ledger has landed
 |{epic} landet gerade: das Archivieren wartet, bis das Ledger gelandet ist
 
-|`operator.actions.settings.no_input`
-|{value} is refused: {reason}; --no-input stops here.
-|{value} wird abgelehnt: {reason}; --no-input hält hier an.
-
 |`operator.actions.epic.needs_you`
 |needs you
 |braucht dich

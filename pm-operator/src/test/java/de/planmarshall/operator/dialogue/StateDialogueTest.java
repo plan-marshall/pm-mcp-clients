@@ -169,6 +169,18 @@ class StateDialogueTest {
                             "  - Claude Code \u00b7 2.4.1 \u00b7 yes"), content);
     }
 
+    @ParameterizedTest
+    @CsvSource({"auto.consent, tokens, Tokens", "project.qualify.consent, runs, Runs", "project.enrich.consent, runs, Runs"})
+    @DisplayName("a sentence with a parameter is no label: the fact keeps the common one")
+    void sentenceWithAParameterIsNoLabel(String stateId, String fact, String label) {
+        var value = Generators.letterStrings(8, 20).next();
+        var frame = new StateDialogue.Frame(stateId, "operator_wait", 1, 7, null, Map.of(fact, value), List.of());
+
+        var content = dialogue(new FakeSource(frame), "", new StringWriter()).content(frame);
+
+        assertEquals(List.of(label + ": " + value), content);
+    }
+
     @Test
     @DisplayName("leaves a wire token out unless the catalogue names it")
     void hidesAnUnnamedWireToken() {
