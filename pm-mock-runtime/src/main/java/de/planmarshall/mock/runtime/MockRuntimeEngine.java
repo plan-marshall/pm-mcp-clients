@@ -1859,7 +1859,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var speechFixture = runtimeFixtureOf(currentScenario.get(), SpeechRegistry.STATE_CHOOSE);
         var speech = speechFixture != null ? JsonTree.asObject(speechFixture.get(SpeechRole.MEMBER)) : null;
         speechRegistry.init(speech);
-        var narrowed = speech != null ? JsonTree.asObject(speech.get("projects")) : null;
+        var narrowed = speech != null ? JsonTree.asObject(speech.get(CONST_PROJECTS)) : null;
         if (narrowed != null) {
             narrowed.forEach((project, methods) -> configRoutes.seedProjectValue(project,
                     SpeechRole.CONFIG_KEY_METHODS, methods));
