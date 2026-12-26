@@ -111,6 +111,8 @@ final class WorkChatDialogue {
         private final Set<String> statusTurnIds = new HashSet<>();
         private boolean saidNoProposal;
         private final Deque<String> heldLines = new ArrayDeque<>();
+        /** Whether the last held line was not entered yet, so that what is typed next belongs to it. */
+        private boolean halfTyped;
         private @Nullable String before;
         private List<String> starters = List.of();
         private boolean startersActive;
@@ -133,6 +135,15 @@ final class WorkChatDialogue {
 
         private ChatLoopState(boolean endedChat) {
             this.endedChat = endedChat;
+        }
+
+        /**
+         * Holds what was typed while the role wrote. Where nothing was, a part begun earlier can still be
+         * the last line held.
+         */
+        private void hold(List<String> lines, boolean lastIsHalfTyped) {
+            heldLines.addAll(lines);
+            halfTyped = lines.isEmpty() ? halfTyped && !heldLines.isEmpty() : lastIsHalfTyped;
         }
 
         private void reset(ChatResource chat) {
@@ -427,8 +438,8 @@ final class WorkChatDialogue {
         out.flush();
     }
 
-    private record TurnSubmission(@Nullable ChatResource updatedChat, List<String> heldLines,
-    @Nullable ChatEndedEvent ended, List<TurnRef> completedRefs, @Nullable String replyTurnId) {
+    private record TurnSubmission(@Nullable ChatResource updatedChat, @Nullable ChatEndedEvent ended,
+    List<TurnRef> completedRefs, @Nullable String replyTurnId) {
     }
 
     private int execute() throws IOException {
@@ -446,14 +457,22 @@ final class WorkChatDialogue {
             }
             showTranscript(chat, loop);
             seedAcceptedProposal(chat, loop.acceptedProposalTurnIds);
-            while (true) {
-                reportProposalStateUpdates(chat, loop);
-                var next = runSingleStep(chat, follower, loop);
-                if (next == null) {
-                    return 0;
-                }
-                chat = next;
+            try {
+                converse(chat, follower, loop);
+            } finally {
+                // However the chat ends or is left, no message follows that could carry what is still held.
+                tellHeldLinesNotSent(loop);
             }
+            return 0;
+        }
+    }
+
+    /** Goes on with the chat step by step until it ends. */
+    private void converse(ChatResource opened, ChatStreamFollower follower, ChatLoopState loop) throws IOException {
+        var chat = opened;
+        while (chat != null) {
+            reportProposalStateUpdates(chat, loop);
+            chat = runSingleStep(chat, follower, loop);
         }
     }
 
@@ -493,19 +512,18 @@ final class WorkChatDialogue {
             var reset = confirmAndStartNew(null, loop);
             return reset != null ? reset : chat;
         }
-        var submission = sendTurn(message, follower, chat, loop.printedTurnIds);
+        var submission = sendTurn(message, follower, chat, loop);
         return submission == null ? chat : applySubmission(submission, chat, loop);
     }
 
     /**
-     * Takes what the runtime answered to a message: the held lines, the status lines, the turns the
-     * read-back did not carry, the chat's end if it ended meanwhile, and the no-proposal notice.
+     * Takes what the runtime answered to a message: the status lines, the turns the read-back did not
+     * carry, the chat's end if it ended meanwhile, and the no-proposal notice.
      *
      * @return the chat after the submission, or {@code null} when it ended
      */
     private @Nullable ChatResource applySubmission(TurnSubmission submission, ChatResource chat,
                         ChatLoopState loop) {
-        loop.heldLines.addAll(submission.heldLines());
         var replyTurnId = submission.replyTurnId();
         if (replyTurnId != null && !submission.completedRefs().isEmpty() && loop.statusTurnIds.add(replyTurnId)) {
             // The completion carries the references; the read-back may not. Render them once, here.
@@ -536,20 +554,20 @@ final class WorkChatDialogue {
     }
 
     private @Nullable TurnSubmission sendTurn(String message, ChatStreamFollower follower, ChatResource currentChat,
-                        Set<String> printedTurnIds) throws IOException {
+                        ChatLoopState loop) throws IOException {
         var clientTurnId = UUID.randomUUID().toString();
         while (true) {
             var endedBeforePosting = idleEnd();
             if (endedBeforePosting != null) {
                 // The end arrived after the message was read, or while a retry was asked: post nothing.
-                return new TurnSubmission(currentChat, List.of(), endedBeforePosting, List.of(), null);
+                return new TurnSubmission(currentChat, endedBeforePosting, List.of(), null);
             }
             try {
                 if (follower.isActive()) {
-                    return followActiveTurn(message, follower, currentChat, printedTurnIds, clientTurnId);
+                    return followActiveTurn(message, follower, currentChat, loop, clientTurnId);
                 }
                 var updated = client.chatTurn(kind, subjectId, message, clientTurnId, currentChat);
-                return new TurnSubmission(updated, List.of(), null, List.of(), null);
+                return new TurnSubmission(updated, null, List.of(), null);
             } catch (IOException failure) {
                 prompt.raw(OperatorRefusedException.screenText(failure, prompt.locale()));
                 var retryTitle = MessageCatalogue.format(prompt.locale(), "common.action.retry", Map.of()) + "?";
@@ -561,7 +579,7 @@ final class WorkChatDialogue {
     }
 
     private TurnSubmission followActiveTurn(String message, ChatStreamFollower follower, ChatResource currentChat,
-                        Set<String> printedTurnIds, String clientTurnId) throws IOException {
+                        ChatLoopState loop, String clientTurnId) throws IOException {
         follower.drainQueuedEvents();
         var endedMeanwhile = follower.takePendingEnded(currentChat.id());
         if (endedMeanwhile == null) {
@@ -570,20 +588,24 @@ final class WorkChatDialogue {
         }
         if (endedMeanwhile != null && currentChat.id().equals(endedMeanwhile.chatId())) {
             // The chat ended while the message was typed: show the cause, post nothing.
-            return new TurnSubmission(currentChat, List.of(), endedMeanwhile, List.of(), null);
+            return new TurnSubmission(currentChat, endedMeanwhile, List.of(), null);
         }
         var accepted = client.postTurn(kind, subjectId, message, clientTurnId);
-        printedTurnIds.add(accepted.turnId());
+        loop.printedTurnIds.add(accepted.turnId());
         var outcome = follower.followReply(prompt.reader(), currentChat.id(), accepted.turnId(),
-                            currentChat.role().name(), printedTurnIds);
+                            currentChat.role().name(), loop.printedTurnIds);
+        // Held before anything else can end the step: a chat that is left still tells what it did not send.
+        loop.hold(outcome.heldLines(), outcome.halfTyped());
+        if (outcome.interrupted()) {
+            throw new StartPrompt.InterruptException();
+        }
         if (outcome.leftDialogue()) {
             throw new StartPrompt.StartLeftException();
         }
         var refreshed = outcome.completedViaStream() || outcome.endedEvent() != null
                             ? client.readChatQuietly(kind, subjectId, currentChat)
                             : client.awaitReply(kind, subjectId, accepted.turnId(), currentChat);
-        return new TurnSubmission(refreshed, outcome.heldLines(), outcome.endedEvent(),
-                            outcome.completedRefs(), accepted.turnId());
+        return new TurnSubmission(refreshed, outcome.endedEvent(), outcome.completedRefs(), accepted.turnId());
     }
 
     private void showTranscript(ChatResource chat, ChatLoopState loop) {
@@ -1065,6 +1087,8 @@ final class WorkChatDialogue {
             var answer = prompt.askRaw(question, STATE_ID, title, subjectId);
             if (Answers.isYes(answer)) {
                 client.endChat(kind, subjectId);
+                // What was typed for the chat that is over is no message of the new one.
+                tellHeldLinesNotSent(loop);
                 var reopened = client.openChat(kind, subjectId);
                 synchronized (this) {
                     // The loop and the end state are reset before the id is published, so a notice or
@@ -1164,7 +1188,9 @@ final class WorkChatDialogue {
      */
     private @Nullable ChatResource handleProposal(ChatResource chat, ChatProposal proposal,
                         ChatLoopState loop) throws IOException {
-        printProposalReadBack(proposal, loop.endedChat, loop.readBackTurnIds);
+        if (printProposalReadBack(proposal, loop.endedChat, loop.readBackTurnIds)) {
+            holdTypedAhead(loop);
+        }
         if (proposal.state() == ProposalState.OPEN && proposal.kind() == ProposalKind.ANSWER) {
             return handleAnswerProposal(chat, proposal, loop);
         }
@@ -1174,7 +1200,7 @@ final class WorkChatDialogue {
             }
             return handleRejectOnlyProposal(chat, proposal, loop);
         }
-        var decision = askProposal(loop.endedChat);
+        var decision = askProposal(loop, false);
         if (endedWhileIdle) {
             // The chat ended while the proposal was asked: submit nothing.
             return null;
@@ -1203,13 +1229,14 @@ final class WorkChatDialogue {
      */
     private @Nullable ChatResource handleAnswerProposal(ChatResource chat, ChatProposal proposal,
                         ChatLoopState loop) throws IOException {
-        var decision = askProposal(loop.endedChat, true);
+        var decision = askProposal(loop, true);
         if (endedWhileIdle) {
             return null;
         }
         if (decision == ProposalDecision.ACCEPT) {
             client.chatProposal(kind, subjectId, proposal.turnId(), true);
             proposedAnswer = proposal.after();
+            tellHeldLinesNotSent(loop);
             prompt.line("control.chat.carried",
                                 Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
             return null;
@@ -1244,6 +1271,7 @@ final class WorkChatDialogue {
             } else {
                 prompt.line("operator.actions.chat.follow_up_opened_no_project", Map.of());
             }
+            tellHeldLinesNotSent(loop);
             prompt.line(KEY_CHAT_LEFT,
                                 Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
             return null;
@@ -1381,9 +1409,29 @@ final class WorkChatDialogue {
         return rejectedChat;
     }
 
-    private void printProposalReadBack(ChatProposal proposal, boolean endedChat, Set<String> readBackTurnIds) {
-        if (!readBackTurnIds.add(proposal.turnId())) {
+    /**
+     * Keeps what was typed before the read-back was printed for the next messages: the operator had
+     * not seen the proposal, so it is no answer to it. What follows a half-typed line belongs to it.
+     */
+    private void holdTypedAhead(ChatLoopState loop) {
+        var begun = loop.halfTyped ? loop.heldLines.peekLast() : null;
+        var typed = TypedAhead.take(prompt.reader().getTerminal(), begun != null ? begun : "");
+        if (typed.isEmpty()) {
             return;
+        }
+        if (begun != null) {
+            loop.heldLines.removeLast();
+        }
+        loop.halfTyped = !typed.getLast().isBlank();
+        typed.stream().filter(line -> !line.isBlank()).forEach(loop.heldLines::add);
+    }
+
+    /**
+     * @return whether the proposal was printed; one read back before is not printed again
+     */
+    private boolean printProposalReadBack(ChatProposal proposal, boolean endedChat, Set<String> readBackTurnIds) {
+        if (!readBackTurnIds.add(proposal.turnId())) {
+            return false;
         }
         prompt.raw(Style.Role.PLACE, proposalHeading(proposal, endedChat));
         if (proposal.before() == null && proposal.after() == null) {
@@ -1400,6 +1448,7 @@ final class WorkChatDialogue {
         if (applies != null) {
             prompt.raw(Style.Role.MUTED, "  " + OutputSafety.stripControlSequences(applies));
         }
+        return true;
     }
 
     private void printFinding(ChatResource chat, @Nullable MessageText finding) {
@@ -1452,43 +1501,69 @@ final class WorkChatDialogue {
     }
 
     /**
+     * Asks for the open proposal. {@code Enter} accepts it only while nothing typed before the
+     * read-back is held: such an {@code Enter} was meant for the message. The key of <em>yes</em>
+     * accepts always.
+     *
      * @return the operator's choice at the open proposal
      */
-    private ProposalDecision askProposal(boolean endedChat) {
-        return askProposal(endedChat, false);
-    }
-
-    private ProposalDecision askProposal(boolean endedChat, boolean answerProposal) {
-        var questionKey = "operator.actions.chat.accept";
-        if (answerProposal) {
-            questionKey = "operator.decision.chat_use_words";
-        } else if (endedChat) {
-            questionKey = "operator.actions.chat.follow_up";
-        }
-        var question = MessageCatalogue.format(prompt.locale(), questionKey, Map.of());
+    private ProposalDecision askProposal(ChatLoopState loop, boolean answerProposal) {
+        var held = !loop.heldLines.isEmpty();
+        var question = MessageCatalogue.format(prompt.locale(), questionKey(loop, answerProposal), Map.of());
         var rejectKey = MessageCatalogue.format(prompt.locale(), "operator.actions.key.reject", Map.of());
+        var yesKey = MessageCatalogue.format(prompt.locale(), "operator.key.yes", Map.of());
+        var keys = MessageCatalogue.format(prompt.locale(), held ? "operator.actions.accept_reject_held"
+                            : "operator.actions.accept_reject", Map.of("key", rejectKey, "yes", yesKey));
         while (true) {
-            var answer = prompt.askRaw(question + " " + MessageCatalogue.format(prompt.locale(),
-                                "operator.actions.accept_reject", Map.of("key", rejectKey)),
-                                STATE_ID, question, subjectId);
-            if (answer.isEmpty()) {
-                return ProposalDecision.ACCEPT;
-            }
-            if (answer.equalsIgnoreCase(rejectKey)) {
-                return ProposalDecision.REJECT;
-            }
-            if (isNewCommand(answer.trim())) {
-                return ProposalDecision.NEW;
-            }
+            var answer = prompt.askRaw(question + " " + keys, STATE_ID, question, subjectId);
             if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
                 throw new StartPrompt.StartLeftException();
             }
-            // Any other input is answered with one line and the proposal is asked again; only the leave
-            // key leaves the chat (design Dialogues, links as keys).
-            prompt.line(Style.Role.ATTENTION, "?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
-                                Map.of(KEY_INPUT, TerminalSanitizer.sanitizeLine(answer), KEY_OFFERED,
-                                                    rejectKey + ", " + leaveKey() + ", ?"));
+            var decision = decisionOf(answer, yesKey, rejectKey, held);
+            if (decision != null) {
+                return decision;
+            }
+            if (answer.isEmpty()) {
+                prompt.line(Style.Role.ATTENTION, "operator.actions.chat.held_not_accepted",
+                                    Map.of("key", rejectKey, "yes", yesKey, "leave", leaveKey()));
+            } else {
+                // Any other input is answered with one line and the proposal is asked again; only the leave
+                // key leaves the chat (design Dialogues, links as keys).
+                prompt.line(Style.Role.ATTENTION,
+                                    "?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
+                                    Map.of(KEY_INPUT, TerminalSanitizer.sanitizeLine(answer), KEY_OFFERED,
+                                                        yesKey + ", " + rejectKey + ", " + leaveKey() + ", ?"));
+            }
         }
+    }
+
+    private static String questionKey(ChatLoopState loop, boolean answerProposal) {
+        if (answerProposal) {
+            return "operator.decision.chat_use_words";
+        }
+        return loop.endedChat ? "operator.actions.chat.follow_up" : "operator.actions.chat.accept";
+    }
+
+    /**
+     * @param held whether a line typed before the read-back is held, so that {@code Enter} accepts nothing
+     * @return what the answer decides, or {@code null} when it decides nothing
+     */
+    private @Nullable ProposalDecision decisionOf(String answer, String yesKey, String rejectKey, boolean held) {
+        if (answer.isEmpty() ? !held : answer.equalsIgnoreCase(yesKey)) {
+            return ProposalDecision.ACCEPT;
+        }
+        if (answer.equalsIgnoreCase(rejectKey)) {
+            return ProposalDecision.REJECT;
+        }
+        return isNewCommand(answer.trim()) ? ProposalDecision.NEW : null;
+    }
+
+    /** Prints the held lines where the chat ends, is left or gives way to a new one: no message carries them. */
+    private void tellHeldLinesNotSent(ChatLoopState loop) {
+        loop.heldLines.forEach(line -> prompt.line(Style.Role.ATTENTION, "operator.actions.chat.held_not_sent",
+                            Map.of("text", OutputSafety.stripControlSequences(line))));
+        loop.heldLines.clear();
+        loop.halfTyped = false;
     }
 
     private ProposalDecision askRejectOnly(boolean endedChat) {

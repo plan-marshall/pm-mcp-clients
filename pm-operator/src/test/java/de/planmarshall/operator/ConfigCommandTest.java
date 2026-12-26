@@ -202,6 +202,91 @@ class ConfigCommandTest {
     }
 
     @Test
+    @DisplayName("config show --machine is the explicit form of the read without a scope")
+    void configShowMachineIsTheReadWithoutAScope() throws Exception {
+        var targets = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            targets.add(request.target());
+            if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[" + PORT_VALUE + "," + FLAG_VALUE + "," + OVERRIDDEN_VALUE + "]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int plainCode = execute("config", "show");
+        var plain = out.toString();
+        out.getBuffer().setLength(0);
+        int machineCode = execute("config", "show", "--machine");
+        var machine = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, plainCode, plain),
+                            () -> assertEquals(0, machineCode, err.toString()),
+                            () -> assertTrue(machine.contains("web.port"), machine),
+                            () -> assertEquals(plain, machine),
+                            () -> assertEquals(List.of("/api/v1/config", "/api/v1/config"), targets.stream()
+                                                .filter(target -> target.startsWith("/api/v1/config")).toList()));
+    }
+
+    @ParameterizedTest(name = "--machine with {0}")
+    @ValueSource(strings = {"--project", "--plan"})
+    @DisplayName("config show refuses --machine together with another level and reads nothing")
+    void configShowRefusesTwoLevels(String other) throws Exception {
+        var targets = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            targets.add(request.target());
+            response.json(200, "[" + PORT_VALUE + "]");
+        });
+
+        int code = execute("config", "show", "--machine", other, Generators.letterStrings(4, 12).next());
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("Name one level: --machine, --project or --plan."),
+                                                err.toString()),
+                            () -> assertTrue(targets.stream().noneMatch(target -> target.startsWith("/api/v1/config")),
+                                                targets.toString()));
+    }
+
+    @ParameterizedTest(name = "config {0}")
+    @ValueSource(strings = {"show --machine --project ?", "show --machine --project=?", "show --machine --project",
+                        "show --machine --project .", "show --machine --plan ?", "show --project ? --plan ?",
+                        "set --machine --project ? web.port PORT", "unset --machine --plan ? web.port"})
+    @DisplayName("two levels are refused before the project or the plan is asked for, and nothing is read")
+    void refusesTwoLevelsBeforeTheSelector(String line) throws Exception {
+        var targets = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            targets.add(request.target());
+            response.json(200, "[]");
+        });
+
+        var port = String.valueOf(Generators.integers(1024, 65535).next());
+
+        int code = execute(("config " + line).replace("PORT", port).split(" "));
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("Name one level: --machine, --project or --plan."),
+                                                err.toString()),
+                            () -> assertEquals(List.of(), targets));
+    }
+
+    @Test
+    @DisplayName("two levels typed at the console's prompt are refused before a project is asked for too")
+    void refusesTwoLevelsBeforeTheSelectorInTheConsole() throws Exception {
+        try (var session = ConsoleSession.start(StandardScenarios.FULLY_ONBOARDED)) {
+            session.run();
+            session.awaitPrompt();
+
+            session.virtual().type("config show --machine --project ?\n");
+
+            session.awaitRaw("Name one level: --machine, --project or --plan.");
+            assertFalse(session.virtual().rawOutput().contains("Project? 1-"), "a project was asked for");
+        }
+    }
+
+    @Test
     @DisplayName("config show aligns the values in one column")
     void configShowAlignsTheValues() throws Exception {
         fixture.start((request, response) -> {

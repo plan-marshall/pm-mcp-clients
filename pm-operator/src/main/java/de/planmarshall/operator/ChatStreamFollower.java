@@ -90,7 +90,9 @@ final class ChatStreamFollower implements AutoCloseable {
     record Outcome(
     boolean completedViaStream,
     List<String> heldLines,
+    boolean halfTyped,
     boolean leftDialogue,
+    boolean interrupted,
     @Nullable ChatEndedEvent endedEvent,
     List<TurnRef> completedRefs
     ) {
@@ -385,12 +387,9 @@ final class ChatStreamFollower implements AutoCloseable {
             joinInputThread(terminal, inputThread, previousInt);
         }
 
-        if (session.interruptedByUser.get()) {
-            throw new StartPrompt.InterruptException();
-        }
-        return new Outcome(session.state.completed, session.heldLinesSnapshot(),
-                            session.leftDuringReply.get(), session.state.endedEvent,
-                            session.state.completedRefs);
+        return new Outcome(session.state.completed, session.heldLinesSnapshot(), session.halfTyped.get(),
+                            session.leftDuringReply.get(), session.interruptedByUser.get(),
+                            session.state.endedEvent, session.state.completedRefs);
     }
 
     private void drainReplyEvents(FollowSession session) {
@@ -512,7 +511,7 @@ final class ChatStreamFollower implements AutoCloseable {
                 session.interruptedByUser.set(true);
                 enqueue(StreamItem.WAKEUP);
             } else if (!session.givenUp.get()) {
-                session.hold(e.getPartialLine());
+                session.halfTyped.set(session.hold(e.getPartialLine()));
             }
             return null;
         } catch (EndOfFileException | IOError _) {
@@ -821,6 +820,8 @@ final class ChatStreamFollower implements AutoCloseable {
         private final AtomicBoolean interruptedByUser = new AtomicBoolean(false);
         /** Whether a {@code Ctrl+C} arrived before the reply ended, which gives up what is typed. */
         private final AtomicBoolean givenUp = new AtomicBoolean(false);
+        /** Whether the last held line was not entered when the reply ended. */
+        private final AtomicBoolean halfTyped = new AtomicBoolean(false);
         private final List<String> heldLines = new ArrayList<>();
         private boolean stopRequested;
         private @Nullable String activeReplyTurnId;
@@ -862,11 +863,13 @@ final class ChatStreamFollower implements AutoCloseable {
             }
         }
 
-        /** Keeps what was typed for the next first line; a blank text is nothing to keep. */
-        private synchronized void hold(@Nullable String text) {
-            if (text != null && !text.isBlank()) {
-                heldLines.add(text);
-            }
+        /**
+         * Keeps what was typed for the next first line; a blank text is nothing to keep.
+         *
+         * @return whether the text was kept
+         */
+        private synchronized boolean hold(@Nullable String text) {
+            return text != null && !text.isBlank() && heldLines.add(text);
         }
 
         private synchronized List<String> heldLinesSnapshot() {
