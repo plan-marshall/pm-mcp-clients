@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -191,7 +190,7 @@ class DecisionRecordsTest {
 
     @Test
     @DisplayName("a decision that names neither a scope nor a plan is refused, never read as a plan's")
-    void absentScopeIsRefused() throws IOException {
+    void absentScopeIsRefused() throws Exception {
         var plan = Generators.letterStrings(3, 9).next();
 
         assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromJson("{\"id\":\"Q-007\"}"));
