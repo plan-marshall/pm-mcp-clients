@@ -3507,7 +3507,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         var answer = parseBody(request.body());
         var answerBody = answer != null ? answer : Map.<String, Object>of();
-        String entered;
+        Object served;
         synchronized (this) {
             if (refusedAsLeft(activeStateId, response)) {
                 return true;
@@ -3530,14 +3530,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             recordAspectAnswer(activeStateId, linkName, answerBody);
             transitionTo(onboardingTarget(activeStateId, linkName, target));
-            entered = this.currentStateId.get();
-            state = currentScenario.get().state(entered);
+            var entered = this.currentStateId.get();
+            var next = currentScenario.get().state(entered);
+            var declared = next != null ? next.representation() : Map.of();
+            served = declared instanceof Map<?, ?> map ? speechRegistry.represent(entered, map) : declared;
         }
 
-        var nextRep = state != null ? state.representation() : Map.of();
-        response.json(linkDef.status(), nextRep instanceof Map<?, ?> declared
-                ? speechRegistry.represent(entered, declared)
-                : nextRep);
+        response.json(linkDef.status(), served);
         return true;
     }
 
@@ -10384,13 +10383,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void handleOnboardingState(MockHttpResponse response) throws IOException {
-        StateDefinition state;
-        String stateId;
+        Map<String, Object> served;
         synchronized (this) {
-            stateId = currentStateId.get();
-            state = currentScenario.get().state(stateId);
+            var stateId = currentStateId.get();
+            served = mergeRepresentation(currentScenario.get().state(stateId), stateId);
         }
-        response.json(200, mergeRepresentation(state, stateId));
+        response.json(200, served);
     }
 
     /**
@@ -10633,9 +10631,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         String newState;
+        Map<String, Object> served;
         synchronized (this) {
             // The check, what the step records and the transition are one step: a step another client
-            // overtook is refused and changes nothing.
+            // overtook is refused and changes nothing. Its answer belongs to it too: a state left by an
+            // automatic move takes its facts along.
             if (refusedAsLeft(previousState, response)) {
                 return;
             }
@@ -10649,7 +10649,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             recordStepAnswer(previousState, linkName, body);
             transitionTo(onboardingTarget(previousState, linkName, scenarioNext));
             newState = currentStateId.get();
-            state = currentScenario.get().state(newState);
+            served = mergeRepresentation(currentScenario.get().state(newState), newState);
         }
         var previousAspect = MachineOnboardingState.aspectOf(previousState);
         var newAspect = MachineOnboardingState.aspectOf(newState);
@@ -10658,7 +10658,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             broadcastEvent(OnboardingStepCompletedEvent.EVENT_NAME, new OnboardingStepCompletedEvent(
                     previousAspect, eventState, completedStepsFor(newState)).toMap());
         }
-        response.json(link.status(), mergeRepresentation(state, newState));
+        response.json(link.status(), served);
     }
 
     /**
