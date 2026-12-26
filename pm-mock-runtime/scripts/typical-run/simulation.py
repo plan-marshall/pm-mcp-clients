@@ -460,9 +460,10 @@ class Cut:
     # --- tasks, tokens, bounds, timeline
 
     def task_counts(self):
+        """The tasks done and all of them, as the process shows them: a task tried again counts by its last attempt."""
         known = {t["id"] for at, tasks in self.run.allocated if at <= self.at for t in tasks}
-        done = {t["id"] for t in self.started(self.run.tasks) if not self._is_open(t)}
-        return len(known & done), len(known)
+        last = {t["id"]: self._task(t)["status"] for t in self.started(self.run.tasks)}
+        return sum(last.get(task_id) == "done" for task_id in known), len(known)
 
     def tokens(self):
         tasks = self.started(self.run.tasks)
@@ -482,7 +483,7 @@ class Cut:
             {"counter": "remediation.ci-failure.retry", "node_id": "phases.finalize/finalize.remediate-ci",
              "value": runs("finalize.remediate-ci/remediation-ci.rerun"), "cap": 2},
             {"counter": "remediation.analysis.fix", "node_id": "phases.finalize/finalize.remediate-analysis",
-             "value": runs("remediation-analysis.apply-fix"), "cap": 3},
+             "value": runs("finalize.remediate-analysis/remediation-analysis.fix-requested"), "cap": 3},
             {"counter": "remediation.review-findings.loop_back", "node_id": "phases.finalize/finalize.remediate-review",
              "value": runs("finalize.remediate-review/remediation-review.fix-requested"), "cap": 3},
             {"counter": "outline_loop_back", "node_id": "phases.outline-rework", "value": runs("phases.outline-rework"),

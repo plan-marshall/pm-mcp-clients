@@ -167,8 +167,7 @@ class TypicalRunScenarioTest {
     @DisplayName("The plan has the size of a real one")
     void sizeOfARealPlan() {
         var ended = served("ended.merged");
-        var tasks = nodes(ended.process()).stream().flatMap(node -> children(node, "leaf_tasks").stream())
-                .filter(task -> text(task, "task_id").startsWith("TASK-")).toList();
+        var tasks = tasksOfThePlan(ended.process());
         var fromLoopBacks = tasks.stream().filter(task -> !"plan".equals(text(task, "origin"))).count();
         var hours = seconds(ended.time(), "total_seconds") / 3600;
 
@@ -286,6 +285,35 @@ class TypicalRunScenarioTest {
                             answers.project(), null)));
         }
 
+        @Test
+        @DisplayName("a row that counts more tasks done than the process shows")
+        void doneTasks() {
+            var answers = served("execute.early");
+            var project = copy(answers.project());
+            var row = children(project, "plans").stream().filter(plan -> PLAN.equals(text(plan, "plan_id")))
+                    .findFirst().orElseThrow();
+            row.put("tasks_done", 2 + fault);
+
+            assertEquals(List.of("the row counts %d of 15 tasks, the process 2 of 15".formatted(2 + fault)),
+                    figuresThatDisagree(new Answers(answers.plan(), answers.process(), answers.timeline(),
+                            answers.needsOperator(), project, null)));
+        }
+
+        @Test
+        @DisplayName("a counter that misses a loop-back")
+        void missedLoopBack() {
+            var answers = served("plan.paused");
+            var plan = copy(answers.plan());
+            var counter = children(child(plan, "bounds"), "counters").stream()
+                    .filter(entry -> "remediation.ci-failure.fix".equals(text(entry, "counter")))
+                    .findFirst().orElseThrow();
+            counter.put("value", 1 + fault);
+
+            assertEquals(List.of("the counters hold %d loop-backs, the process 1".formatted(1 + fault)),
+                    figuresThatDisagree(new Answers(plan, answers.process(), answers.timeline(),
+                            answers.needsOperator(), answers.project(), null)));
+        }
+
         private void lengthen(Map<String, Object> part) {
             part.put("seconds", seconds(part, "seconds") + fault);
         }
@@ -390,6 +418,22 @@ class TypicalRunScenarioTest {
                 || !text(child(row, "time"), "state_entered_at").equals(text(now, "entered_at"))) {
             found.add("the row and the plan differ in an instant");
         }
+        var tasks = tasksOfThePlan(answers.process());
+        var done = tasks.stream().filter(task -> "done".equals(text(task, "status"))).count();
+        if (seconds(row, "tasks_done") != done || seconds(row, "tasks_total") != tasks.size()) {
+            found.add("the row counts %d of %d tasks, the process %d of %d".formatted(seconds(row, "tasks_done"),
+                    seconds(row, "tasks_total"), done, tasks.size()));
+        }
+        // Each way back from the landing to `execute` is one use of the unit that asked for it.
+        var counted = children(bounds, "counters").stream()
+                .filter(counter -> text(counter, "counter").startsWith("remediation."))
+                .mapToLong(counter -> seconds(counter, "value")).sum();
+        var loopBacks = nodes(answers.process()).stream()
+                .filter(node -> "phases.execute-reentry".equals(text(node, "node_id")))
+                .mapToLong(node -> seconds(node, "run_count")).sum();
+        if (counted != loopBacks) {
+            found.add("the counters hold %d loop-backs, the process %d".formatted(counted, loopBacks));
+        }
         var path = (List<?>) Objects.requireNonNull(answers.process().get("current_position_path"));
         if (!text(now, "node_id").equals(path.getLast())) {
             found.add("the current state " + now.get("node_id") + " does not end the path " + path);
@@ -403,6 +447,12 @@ class TypicalRunScenarioTest {
             found.add("the plan waits for the operator since " + asked + ", the list says " + shown);
         }
         return found;
+    }
+
+    /** The tasks of the plan and its loop-backs, without the questions the engine asks a model on its own. */
+    private static List<Map<String, Object>> tasksOfThePlan(Map<String, Object> process) {
+        return nodes(process).stream().flatMap(node -> children(node, "leaf_tasks").stream())
+                .filter(task -> text(task, "task_id").startsWith("TASK-")).toList();
     }
 
     private static List<String> openGroups(String state) {
