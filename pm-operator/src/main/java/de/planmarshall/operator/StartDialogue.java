@@ -246,43 +246,47 @@ final class StartDialogue {
             if (reached == null) {
                 return notUnderstood();
             }
-            switch (reached) {
-                case CHOOSE, SOURCES, EPIC_SOURCES -> sources();
-                case READY, EPIC_READY -> {
-                    var exit = ready();
-                    if (exit.isPresent()) {
-                        return exit.getAsInt();
-                    }
-                }
-                case COMMITTED, EPIC_COMMITTED -> {
-                    if (adopted) {
-                        followAdopted();
-                        return EXIT_OK;
-                    }
-                    return committed(current);
-                }
-                case RECIPE, RECIPE_CHOOSE -> recipeChoice();
-                case RECIPE_PARAMETERS -> recipeParameters();
-                case RECIPE_CREATE, RECIPE_STEP_CREATE -> {
-                    var exit = create();
-                    if (exit.isPresent()) {
-                        return exit.getAsInt();
-                    }
-                }
-                case EPIC_ADOPT -> {
-                    var exit = adoption();
-                    if (exit.isPresent()) {
-                        return exit.getAsInt();
-                    }
-                }
-                case EPIC_ADOPT_FAILED -> adoptionFailed();
-                case REFUSED, EPIC_REFUSED -> {
-                    renderer.refused(Objects.requireNonNull(current.refusal(), "refusal"));
-                    return EXIT_FAILURE;
-                }
-                default -> throw new IllegalStateException("unknown start state: " + reached);
+            var exit = step(reached, current);
+            if (exit.isPresent()) {
+                return exit.getAsInt();
             }
         }
+    }
+
+    /**
+     * Takes the step the entry stands at.
+     *
+     * @return the exit code where the dialogue ends with it, empty where it goes on
+     */
+    private OptionalInt step(StartState reached, StartStateResource current) throws IOException {
+        switch (reached) {
+            case CHOOSE, SOURCES, EPIC_SOURCES -> sources();
+            case READY, EPIC_READY -> {
+                return ready();
+            }
+            case COMMITTED, EPIC_COMMITTED -> {
+                if (adopted) {
+                    followAdopted();
+                    return OptionalInt.of(EXIT_OK);
+                }
+                return OptionalInt.of(committed(current));
+            }
+            case RECIPE, RECIPE_CHOOSE -> recipeChoice();
+            case RECIPE_PARAMETERS -> recipeParameters();
+            case RECIPE_CREATE, RECIPE_STEP_CREATE -> {
+                return create();
+            }
+            case EPIC_ADOPT -> {
+                return adoption();
+            }
+            case EPIC_ADOPT_FAILED -> adoptionFailed();
+            case REFUSED, EPIC_REFUSED -> {
+                renderer.refused(Objects.requireNonNull(current.refusal(), "refusal"));
+                return OptionalInt.of(EXIT_FAILURE);
+            }
+            default -> throw new IllegalStateException("unknown start state: " + reached);
+        }
+        return OptionalInt.empty();
     }
 
     // ---------------------------------------------------------------------------------------------
