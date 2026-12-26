@@ -1,0 +1,61 @@
+# Screen captures of the overview and its levels: folded and unfolded need groups, a list longer than
+# the screen with its indicators, and the marker beside a running row (15-overview.adoc). PLAN-29.txt,
+# PLAN-31.txt and PLAN-127.txt hold the plain captures of these screens.
+#
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | timing | after-broadcast | before-broadcast
+
+groups-folded-80x24-nocolor | running-work | - | plans | q | 80x24 | en_US.UTF-8 | NO_COLOR=1
+
+group-unfolded-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | \n
+group-unfolded-80x24-nocolor | running-work | - | plans | q | 80x24 | en_US.UTF-8 | NO_COLOR=1 | \n
+group-unfolded-80x24-ascii | running-work | - | plans | q | 80x24 | C | - | \n
+
+group-numbered-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | 2
+group-numbered-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | 2
+
+epic-80x24-en | running-work | - | epic relay-hardening | q | 80x24 | en_US.UTF-8 | -
+epic-80x24-de | running-work | - | epic relay-hardening | q | 80x24 | de_DE.UTF-8 | -
+epic-80x24-nocolor | running-work | - | epic relay-hardening | q | 80x24 | en_US.UTF-8 | NO_COLOR=1
+epic-80x24-ascii | running-work | - | epic relay-hardening | q | 80x24 | C | -
+
+needs-printed-120x40-en | running-work | - | needs | - | 120x40 | en_US.UTF-8 | -
+needs-printed-80x24-nocolor | running-work | - | needs | - | 80x24 | en_US.UTF-8 | NO_COLOR=1
+needs-printed-80x24-ascii | running-work | - | needs | - | 80x24 | C | -
+needs-printed-80x24-dumb | running-work | - | needs | - | 80x24 | en_US.UTF-8 | TERM=dumb
+
+scroll-top-80x24-en | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 80x24 | en_US.UTF-8 | -
+scroll-top-80x24-de | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 80x24 | de_DE.UTF-8 | -
+scroll-top-60x24-en | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 60x24 | en_US.UTF-8 | -
+scroll-top-60x24-de | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 60x24 | de_DE.UTF-8 | -
+scroll-top-80x24-ascii | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 80x24 | C | -
+
+scroll-middle-80x24-ascii | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 80x24 | C | - | jjjjjjjjjjjjjjjjjjjj
+
+scroll-end-80x24-en | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 80x24 | en_US.UTF-8 | - | jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+scroll-end-80x24-de | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 80x24 | de_DE.UTF-8 | - | jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+scroll-end-60x24-en | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 60x24 | en_US.UTF-8 | - | jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+scroll-end-60x24-de | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 60x24 | de_DE.UTF-8 | - | jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+scroll-end-80x24-ascii | running-work | work.long-list | plans --project pm-mcp-clients --by epic | q | 80x24 | C | - | jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+
+refusal-long-list-80x24-de | running-work | work.twenty-running | plans --project pm-mcp-clients | q | 80x24 | de_DE.UTF-8 | - | \n
+refusal-long-list-80x24-nocolor | running-work | work.twenty-running | plans --project pm-mcp-clients | q | 80x24 | en_US.UTF-8 | NO_COLOR=1 | \n
+refusal-long-list-80x24-ascii | running-work | work.twenty-running | plans --project pm-mcp-clients | q | 80x24 | C | - | \n
+
+marker-running-80x24-en | running-work | - | plans --project pm-mcp-clients | q | 80x24 | en_US.UTF-8 | - | j
+marker-running-80x24-de | running-work | - | plans --project pm-mcp-clients | q | 80x24 | de_DE.UTF-8 | - | j
+marker-running-80x24-nocolor | running-work | - | plans --project pm-mcp-clients | q | 80x24 | en_US.UTF-8 | NO_COLOR=1 | j
+marker-running-80x24-ascii | running-work | - | plans --project pm-mcp-clients | q | 80x24 | C | - | j
+
+decision-from-overview-80x24-en | running-work | decisions.open | plans | q\nq | 80x24 | en_US.UTF-8 | - | \njj\n
+decision-from-overview-80x24-de | running-work | decisions.open | plans | v\nq | 80x24 | de_DE.UTF-8 | - | \njj\n
+decision-from-overview-120x40-en | running-work | decisions.open | plans | q\nq | 120x40 | en_US.UTF-8 | - | 3
+decision-from-overview-120x40-de | running-work | decisions.open | plans | v\nq | 120x40 | de_DE.UTF-8 | - | 3
+
+empty-80x24-en | running-work | overview.empty | plans | q | 80x24 | en_US.UTF-8 | -
+empty-80x24-de | running-work | overview.empty | plans | q | 80x24 | de_DE.UTF-8 | -
+
+too-narrow-50x24-en | running-work | - | plans | - | 50x24 | en_US.UTF-8 | -
+too-narrow-50x24-de | running-work | - | plans | - | 50x24 | de_DE.UTF-8 | -
+
+too-low-80x18-en | running-work | - | plans | - | 80x18 | en_US.UTF-8 | -
+too-low-80x18-de | running-work | - | plans | - | 80x18 | de_DE.UTF-8 | -

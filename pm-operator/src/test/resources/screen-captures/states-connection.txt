@@ -1,0 +1,25 @@
+# Screen captures of a lost runtime: the event stream is dropped while the client is open
+# (04-console.adoc, 15-overview.adoc, 16-plan-view.adoc).
+#
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | timing | after-broadcast | before-broadcast
+
+overview-lost-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | - | /mock/stream/drop | - | - | -
+overview-lost-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | - | /mock/stream/drop | - | - | -
+overview-lost-80x24-nocolor | running-work | - | plans | q | 80x24 | en_US.UTF-8 | NO_COLOR=1 | - | /mock/stream/drop | - | - | -
+overview-lost-80x24-ascii | running-work | - | plans | q | 80x24 | C | - | - | /mock/stream/drop | - | - | -
+
+plan-lost-80x24-en | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | - | - | /mock/stream/drop | - | - | -
+plan-lost-80x24-de | running-work | - | plan fix-relay | q | 80x24 | de_DE.UTF-8 | - | - | /mock/stream/drop | - | - | -
+plan-lost-80x24-nocolor | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | NO_COLOR=1 | - | /mock/stream/drop | - | - | -
+plan-lost-80x24-ascii | running-work | - | plan fix-relay | q | 80x24 | C | - | - | /mock/stream/drop | - | - | -
+
+console-lost-80x24-en | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | - | - | /mock/stream/drop | - | - | -
+console-lost-80x24-de | running-work | - |  | exit\nexit\n | 80x24 | de_DE.UTF-8 | - | - | /mock/stream/drop | - | - | -
+console-lost-80x24-nocolor | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | - | /mock/stream/drop | - | - | -
+console-lost-80x24-ascii | running-work | - |  | exit\nexit\n | 80x24 | C | - | - | /mock/stream/drop | - | - | -
+console-lost-80x24-dumb | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb | - | /mock/stream/drop | - | - | -
+
+system-lost-80x24-en | reports-and-system | system.running |  | qexit\n | 80x24 | en_US.UTF-8 | - | - | /mock/stream/drop | - | - | system\n
+system-lost-80x24-de | reports-and-system | system.running |  | qexit\n | 80x24 | de_DE.UTF-8 | - | - | /mock/stream/drop | - | - | system\n
+system-lost-80x24-nocolor | reports-and-system | system.running |  | qexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | - | /mock/stream/drop | - | - | system\n
+system-lost-80x24-ascii | reports-and-system | system.running |  | qexit\n | 80x24 | C | - | - | /mock/stream/drop | - | - | system\n

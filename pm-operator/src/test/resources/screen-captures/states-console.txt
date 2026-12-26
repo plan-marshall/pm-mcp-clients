@@ -1,0 +1,42 @@
+# Screen captures of the console at work: the status block, the numbered needs and a number that is
+# out of date, the completion menu and a pushed notice (04-console.adoc).
+#
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | timing | after-broadcast | before-broadcast
+
+status-block-80x24-en | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | -
+status-block-80x24-de | running-work | - |  | exit\nexit\n | 80x24 | de_DE.UTF-8 | -
+status-block-80x24-nocolor | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+status-block-80x24-ascii | running-work | - |  | exit\nexit\n | 80x24 | C | -
+status-block-80x24-dumb | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb
+
+status-verb-80x24-en | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | - | status\n
+status-verb-80x24-de | running-work | - |  | exit\nexit\n | 80x24 | de_DE.UTF-8 | - | status\n
+
+needs-numbered-80x24-en | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | - | needs\n
+needs-numbered-80x24-de | running-work | - |  | exit\nexit\n | 80x24 | de_DE.UTF-8 | - | needs\n
+needs-numbered-80x24-nocolor | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | needs\n
+needs-numbered-80x24-ascii | running-work | - |  | exit\nexit\n | 80x24 | C | - | needs\n
+needs-numbered-80x24-dumb | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb | needs\n
+
+needs-no-list-80x24-en | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | - | answer 1\n
+needs-no-list-80x24-de | running-work | - |  | exit\nexit\n | 80x24 | de_DE.UTF-8 | - | answer 1\n
+
+needs-stale-80x24-en | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | - | answer 1\n | /mock/goto/overview.needs-resolved | - | - | needs\n
+needs-stale-80x24-de | running-work | - |  | exit\nexit\n | 80x24 | de_DE.UTF-8 | - | answer 1\n | /mock/goto/overview.needs-resolved | - | - | needs\n
+needs-stale-80x24-nocolor | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | answer 1\n | /mock/goto/overview.needs-resolved | - | - | needs\n
+needs-stale-80x24-ascii | running-work | - |  | exit\nexit\n | 80x24 | C | - | answer 1\n | /mock/goto/overview.needs-resolved | - | - | needs\n
+needs-stale-80x24-dumb | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb | answer 1\n | /mock/goto/overview.needs-resolved | - | - | needs\n
+
+completion-verbs-80x24-en | running-work | - |  | \cexit\nexit\n | 80x24 | en_US.UTF-8 | - | pl\t\t
+completion-verbs-80x24-de | running-work | - |  | \cexit\nexit\n | 80x24 | de_DE.UTF-8 | - | pl\t\t
+completion-verbs-80x24-nocolor | running-work | - |  | \cexit\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | pl\t\t
+completion-verbs-80x24-ascii | running-work | - |  | \cexit\nexit\n | 80x24 | C | - | pl\t\t
+
+completion-ids-80x24-en | running-work | - |  | \cexit\nexit\n | 80x24 | en_US.UTF-8 | - | plan \t\t
+completion-ids-80x24-de | running-work | - |  | \cexit\nexit\n | 80x24 | de_DE.UTF-8 | - | plan \t\t
+
+notice-80x24-en | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
+notice-80x24-de | running-work | - |  | exit\nexit\n | 80x24 | de_DE.UTF-8 | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
+notice-80x24-nocolor | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
+notice-80x24-ascii | running-work | - |  | exit\nexit\n | 80x24 | C | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
+notice-80x24-dumb | running-work | - |  | exit\nexit\n | 80x24 | en_US.UTF-8 | TERM=dumb | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
