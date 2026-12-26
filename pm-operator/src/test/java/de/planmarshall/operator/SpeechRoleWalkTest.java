@@ -234,22 +234,22 @@ class SpeechRoleWalkTest {
     void asksAnImpossibleProviderValueAgain() throws Exception {
         var outcome = StartTestSupport.runIn("de_DE.UTF-8", StandardScenarios.FULLY_ONBOARDED,
                             """
-                            d
-
-                            3
-                            Open AI
-                            openai
-                            http://api.openai.example
-                            https://api.openai.example/v1
-                            https://api.openai.example
-
-                            whisper-1
-                            o
-                            openai
-                            m
-                            z
-                            v
-                            """,
+                                                d
+                                                
+                                                3
+                                                Open AI
+                                                openai
+                                                http://api.openai.example
+                                                https://api.openai.example/v1
+                                                https://api.openai.example
+                                                
+                                                whisper-1
+                                                o
+                                                openai
+                                                m
+                                                z
+                                                v
+                                                """,
                             "config", "roles");
 
         assertAll(

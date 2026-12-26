@@ -213,6 +213,21 @@ class ChatReadBackTypeAheadTest {
                             () -> assertTrue(posted.getLast().contains(begun + rest), posted.getLast()));
     }
 
+    @ParameterizedTest(name = "case {index}")
+    @ValueSource(strings = {"\u001b[D", "\u001b[1;5C", "\u001bOP", "x\u007f"})
+    @DisplayName("an arrow key, a function key and a corrected letter leave no trace in the line that is kept")
+    void keyThatIsNoTextLeavesNoTrace(String key) throws Exception {
+        var before = Generators.letterStrings(6, 12).next();
+        var after = Generators.letterStrings(6, 12).next();
+        start("en", before + key + after);
+        replyMayEnd.countDown();
+        awaitReadBack("en");
+
+        term.type("r\n");
+
+        assertTrue(awaitRow("you", before + after), term.rawOutput());
+    }
+
     /**
      * Opens the chat, sends one message and waits until the role writes. The reply ends with an open
      * proposal once {@link #replyMayEnd} opens.
