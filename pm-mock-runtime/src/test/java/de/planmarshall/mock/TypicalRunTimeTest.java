@@ -154,11 +154,11 @@ class TypicalRunTimeTest {
     @DisplayName("Every answer has the members of the specification, and no other a client would come to rely on")
     void membersOfTheSpecification(String state) {
         var answers = served(state);
-        var others = answers.plans().stream().flatMap(id -> Stream.of(plan(id), report(id))).map(answers::find)
-                .filter(answer -> answer.containsKey(TIME))
+        var others = plansAndReports(answers).map(answers::get).filter(answer -> answer.containsKey(TIME))
                 .flatMap(answer -> otherMembers(TIME, answer.get(TIME), MEMBERS));
 
         assertAll(
+                () -> assertEquals(List.of(), withoutTime(answers), "without a time"),
                 () -> assertEquals(List.of(), others.distinct().toList(), "of the plans"),
                 () -> assertEquals(List.of(), otherMembers(TIME, timeOfTheEpic(state), MEMBERS_OF_AN_EPIC).distinct()
                         .toList(), "of the epic"),
@@ -179,6 +179,26 @@ class TypicalRunTimeTest {
 
         assertEquals(Set.of("time." + invented, "time without as_of", "subject." + invented, "reasons without count"),
                 otherMembers(TIME, time, MEMBERS).collect(Collectors.toSet()));
+    }
+
+    @Test
+    @DisplayName("The search for a time that is not there finds a plan and a report without one")
+    void missingTimesAreFound() {
+        var answers = served(MERGED).with(plan(PLAN), plan -> plan.remove(TIME))
+                .with(report(BESIDE), report -> report.remove(TIME));
+
+        assertEquals(Set.of(plan(PLAN), report(BESIDE)), Set.copyOf(withoutTime(answers)));
+    }
+
+    private static List<String> withoutTime(Answers answers) {
+        return plansAndReports(answers).filter(path -> !answers.get(path).containsKey(TIME)).toList();
+    }
+
+    /** Where a time stands: at every plan that was not deleted and, once it has ended, at its report too. */
+    private static Stream<String> plansAndReports(Answers answers) {
+        return answers.plans().stream().flatMap(id -> answers.rows().containsKey(id)
+                ? Stream.of(plan(id))
+                : Stream.of(plan(id), report(id)));
     }
 
     /** What an object and those below it have that is not named for their place, and what they lack. */

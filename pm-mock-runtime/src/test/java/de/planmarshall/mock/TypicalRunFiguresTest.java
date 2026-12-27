@@ -70,6 +70,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.mock.TypicalRunAnswers.Answers;
 
 /**
@@ -89,6 +90,7 @@ class TypicalRunFiguresTest {
     private static final String CREATED_AT = "created_at";
     private static final String DURATION = "duration_seconds";
     private static final String ELAPSED = "elapsed_seconds";
+    private static final String INPUT_TOKENS = "input_tokens";
     private static final String ITEMS = "items";
     private static final String KIND = "kind";
     private static final String LEAF_JOB = "leaf_job";
@@ -100,6 +102,7 @@ class TypicalRunFiguresTest {
     private static final String NOW = "now";
     private static final String OPERATOR_SECONDS = "operator_seconds";
     private static final String OUTCOME = "outcome";
+    private static final String OUTPUT_TOKENS = "output_tokens";
     private static final String PAUSED = "paused";
     private static final String PHASE_STATE = "phase_state";
     private static final String REASON = "reason";
@@ -139,8 +142,11 @@ class TypicalRunFiguresTest {
             "policy.analysis.fix_used", "/remediation-analysis.apply-fix",
             "policy.merge-conflict.fix_used", "/remediation-merge.apply-fix",
             "replan_budget", "/replan.gather");
-    /** What waits for the operator in this run, in the order the contract sorts it by. */
-    private static final List<String> KINDS = List.of("decision", "integrity_hold");
+    /** The parts a report divides its tokens into, each of them all tokens. */
+    private static final List<String> TOKENS_BY = List.of("by_phase", "by_role", "by_model");
+    /** The figures of a report's tokens, and what each is called in a line of a part. */
+    private static final Map<String, String> TOKEN_FIGURES = Map.of("total_tokens", "tokens",
+            INPUT_TOKENS, INPUT_TOKENS, OUTPUT_TOKENS, OUTPUT_TOKENS);
 
     private static final Map<String, Answers> BY_STATE = new LinkedHashMap<>();
 
@@ -166,6 +172,7 @@ class TypicalRunFiguresTest {
         checks.put("questions", TypicalRunFiguresTest::questions);
         checks.put("what needs the operator", TypicalRunFiguresTest::needs);
         checks.put("tokens", TypicalRunFiguresTest::tokens);
+        checks.put("the parts of the tokens", TypicalRunFiguresTest::partsOfTheTokens);
         checks.put("the epic", TypicalRunFiguresTest::epic);
         checks.put("the time of the epic", TypicalRunFiguresTest::epicTime);
         checks.put("reports", TypicalRunFiguresTest::reports);
@@ -425,7 +432,7 @@ class TypicalRunFiguresTest {
         @DisplayName("an epic that names the wrong need, a plan that hides its need and a project that adds some")
         void hiddenNeeds() {
             var answers = served("plan.held").with(PROJECT, project -> {
-                children(project, "epics").getFirst().put(NEEDS_KIND, KINDS.getLast());
+                children(project, "epics").getFirst().put(NEEDS_KIND, "integrity_hold");
                 row(project, BESIDE).remove(NEEDS_COUNT);
             }).with(PROJECTS, list -> add(children(list, "projects").getFirst(), NEEDS_COUNT));
 
@@ -441,6 +448,20 @@ class TypicalRunFiguresTest {
             var answers = served(EARLY).with(process(PLAN), process -> add(child(process, TOKENS), "total"));
 
             assertEquals(List.of(PLAN + ": %d tokens more than its tasks".formatted(fault)), tokens(answers));
+        }
+
+        @Test
+        @DisplayName("tokens that are neither input nor output, and a report whose parts leave some out")
+        void otherParts() {
+            var answers = served(MERGED).with(process(PLAN), process -> add(child(process, TOKENS), "input"))
+                    .with(EPIC, epic -> add(child(child(epic, "tokens"), "total"), "output"))
+                    .with(report(PLAN), report -> add(children(child(report, "token_usage"), "by_role").getFirst(),
+                            INPUT_TOKENS));
+
+            assertEquals(List.of(PLAN + ": its input and output are " + fault + " tokens more",
+                            "the epic: its input and output are " + fault + " tokens more",
+                            PLAN + ": by_role has " + fault + " input_tokens more than the report"),
+                    partsOfTheTokens(answers));
         }
 
         @Test
@@ -802,7 +823,8 @@ class TypicalRunFiguresTest {
     /** A row names the first kind of what waits below it, in the order of the contract, and how much waits. */
     private static void compareNeeds(String what, List<Map<String, Object>> items, Map<String, Object> row,
             String kind, List<String> found) {
-        var kinds = items.stream().map(item -> text(item, KIND)).sorted(Comparator.comparing(KINDS::indexOf)).toList();
+        var kinds = items.stream().map(item -> text(item, KIND))
+                .sorted(Comparator.comparing(NeedsOperatorKind::fromWireOrOther)).toList();
         var count = row.containsKey(NEEDS_COUNT) ? seconds(row, NEEDS_COUNT) : 0;
         if (count != kinds.size() || !Objects.equals(row.get(kind), kinds.isEmpty() ? null : kinds.getFirst())) {
             found.add("%s needs the operator for %s, it says otherwise".formatted(what, kinds));
@@ -828,6 +850,36 @@ class TypicalRunFiguresTest {
             }
         }
         return found;
+    }
+
+    /** What was used is input or output, and a report says of the same tokens which phase, role and model used them. */
+    private static List<String> partsOfTheTokens(Answers answers) {
+        var found = new ArrayList<String>();
+        for (var id : answers.plans()) {
+            compareInputAndOutput(id, child(answers.get(process(id)), TOKENS), found);
+        }
+        compareInputAndOutput("the epic", child(child(answers.get(EPIC), "tokens"), "total"), found);
+        for (var item : children(answers.get(ENDED_WORK), ITEMS)) {
+            var usage = child(answers.get(report(text(item, "id"))), "token_usage");
+            for (var part : TOKENS_BY) {
+                TOKEN_FIGURES.forEach((figure, inTheLine) -> {
+                    var more = children(usage, part).stream().mapToLong(line -> seconds(line, inTheLine)).sum()
+                            - seconds(usage, figure);
+                    if (more != 0) {
+                        found.add("%s: %s has %d %s more than the report".formatted(text(item, "id"), part, more,
+                                figure));
+                    }
+                });
+            }
+        }
+        return found;
+    }
+
+    private static void compareInputAndOutput(String what, Map<String, Object> figure, List<String> found) {
+        var more = seconds(figure, "input") + seconds(figure, "output") - seconds(figure, "total");
+        if (more != 0) {
+            found.add("%s: its input and output are %d tokens more".formatted(what, more));
+        }
     }
 
     private static List<String> epic(Answers answers) {

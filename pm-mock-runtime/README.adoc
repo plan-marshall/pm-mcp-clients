@@ -479,13 +479,13 @@ The scenario serves members `pm-api` does not read yet. These stand in the contr
 * `time` of a plan, of its completion report and of an epic, where it stands in the epic's `resource`. The mock serves it as the scenario writes it and checks only that it is an object. In a plan's row stands the short form of it, `state_entered_at` and `wait`, and `created_at`. The row keeps `running_since` too, the name the clients read today;
 * of a decision that waits its `title`;
 * of a node its first and last entry and exit times. Its `unit` stands at the parts the plan leaves out only, which keeps the file small;
-* the timeline of the large plan. The mock serves its newest page only, in the order it happened. A `step.firing` ends with the states of its step, where the engine ends it at the next opening of the same step.
+* the timeline of the large plan, its newest 60 entries. The mock answers with them for every page, so they say that there is no other. An entry stands where the thing began and names the instant it ended, as the engine orders them. A `step.firing` ends with the states of its step, where the engine ends it at the next opening of the same step.
 
 The others are what the clients need for their design; where the engine answers otherwise, the scripts change with it:
 
 * the members of a plan's `bounds`. The contract says what stands there and names no member: the counters, the running jobs against their budgets and the open waits against the time they are expected to take. The counters are those the engine keeps, by its names (`PlanCounters` of `pm-mcp-core`): those of a repair once it was made, the restarts of the watch, the offers of each running task, the loop-backs of the outline and the re-plannings, each with its cap or with the engine's words why it has none. The `node_id` a client shows a counter at is an addition of the scenario. An ended plan has no `bounds`;
 * the `outcome` a node was left with; of a plan task its `title`, its `deliverable` and its `origin`; of a job its `job_id` and its `budget_seconds`;
-* an entry with `open` in the timeline for every open wait, also for one that began before the page.
+* an entry with `open` in the timeline for every open wait, also for one that began before the other entries.
 
 The plans beside the large one have a brief form of their process, with the states they have entered and those their tasks stand in, and no timeline. A build a worker started for itself, as in `decision.while-build-runs`, stands in the `bounds` and in the timeline, and at no node of the process.
 

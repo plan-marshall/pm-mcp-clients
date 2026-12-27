@@ -26,6 +26,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -8780,7 +8781,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var items = new ArrayList<NeedsOperatorItem>();
-        var titles = new HashMap<NeedsOperatorItem, String>();
+        // By the item itself and not by what it says: two decisions can differ in their title alone.
+        var titles = new IdentityHashMap<NeedsOperatorItem, String>();
         var rep = JsonTree.asObject(route.representation());
         for (var raw : rowsOf(rep, KEY_ITEMS)) {
             var fixture = JsonTree.asObject(raw);

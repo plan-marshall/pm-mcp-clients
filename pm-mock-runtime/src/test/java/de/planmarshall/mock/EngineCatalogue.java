@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -68,9 +69,6 @@ class EngineCatalogue {
     /** The kinds of the states the engine can wait in: it goes through all others in one step. */
     private static final Set<String> WAITING_KINDS = Set.of(JOB, COMPOSITE_JOB, MODEL, OPERATOR_WAIT);
 
-    /** The phases a line of the history can fall into, as the engine writes them. */
-    private static final Set<String> PHASES = Set.of("phase-1-init", "phase-2-refine", "phase-3-outline",
-            "phase-4-plan", "phase-5-execute", "phase-sanity-check", "phase-6-finalize");
     /** The states the engine composes a new version of the plan at, when it enters them. */
     private static final Set<String> COMPOSING = Set.of("execute.verify-sweep", "finalize.hand-back");
     /** The job of a worker, which is also the generation of its attempt. */
@@ -78,6 +76,9 @@ class EngineCatalogue {
 
     private static final Map<String, List<String>> ENTRIES = new LinkedHashMap<>();
     private static final Map<String, State> STATES = read();
+    /** The phases a line of the history can fall into: the units a plan calls that are one. */
+    private static final Set<String> PHASES = STATES.values().stream().filter(state -> PLAN.equals(state.unit()))
+            .map(State::detail).filter(unit -> unit.startsWith("phase-")).collect(Collectors.toUnmodifiableSet());
 
     /**
      * One state of the list.

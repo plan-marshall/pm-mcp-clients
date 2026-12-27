@@ -2487,6 +2487,31 @@ class MockRuntimeEngineTest {
         assertEquals(List.of(), timed(List.of("/api/v1/epics/offline-bookings")));
     }
 
+    @Test
+    @DisplayName("each need keeps its own title, also beside one that says the same otherwise")
+    void keepsTheTitleOfEachNeed() throws Exception {
+        var title = Generators.letterStrings(5, 12).next();
+        var need = Map.<String, Object>of("kind", "decision", "blocks", "plan",
+                "link", "/api/v1/decisions/" + Generators.letterStrings(5, 12).next());
+        var titled = Stream.of(title, title + title).map(each -> {
+            var item = new LinkedHashMap<>(need);
+            item.put("title", each);
+            return item;
+        });
+        var state = new StateDefinition(Map.of("message", "start"), Map.of(), List.of(), null);
+        registry.register(new Scenario(1, brokenName, "Needs alike", "start", null,
+                Map.of("GET /api/v1/machine/needs-operator", RouteDefinition.of(
+                        Map.of("items", Stream.concat(titled, Stream.of(need)).toList()))),
+                Map.of("start", state)));
+        engine.switchScenario(brokenName);
+
+        var served = send("GET", "/api/v1/machine/needs-operator", auth, new byte[0], false);
+
+        var titles = Objects.requireNonNull(JsonTree.asArray(served.json().get("items"))).stream()
+                .map(item -> String.valueOf(Objects.requireNonNull(JsonTree.asObject(item)).get("title"))).toList();
+        assertEquals(List.of(title, title + title, "null"), titles);
+    }
+
     /** The paths whose answer has a time. */
     private List<String> timed(List<String> paths) throws IOException {
         var timed = new ArrayList<String>();

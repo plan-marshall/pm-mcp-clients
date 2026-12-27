@@ -30,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.mock.scenario.ScenarioRegistry;
 
 /**
  * What the mock answers in the states of the scenario {@code typical-run}, and how its tests read an answer.
@@ -38,11 +39,9 @@ import de.planmarshall.api.json.JsonTree;
 class TypicalRunAnswers {
 
     static final String PLAN = "offline-queue";
-    static final List<String> STATES = List.of("execute.early", "execute.build-running",
-            "decision.while-build-runs", "finalize.concurrent-wait", "plan.paused", "plan.paused-with-question",
-            "loop-back.third", "machine.slept", "plan.held", "merge.mutex", "ended.merged", "ended.handed-back",
-            "time.unmeasured", "time.unmeasured-running");
-    static final Set<String> ENDED = Set.of("ended.merged", "ended.handed-back", "time.unmeasured");
+    /** Every state of the scenario. */
+    static final List<String> STATES = new ScenarioRegistry().resolve(StandardScenarios.TYPICAL_RUN).states().keySet()
+            .stream().sorted().toList();
 
     static final String STATUS = "/api/v1/status";
     static final String MACHINE = "/api/v1/machine";
@@ -88,10 +87,10 @@ class TypicalRunAnswers {
             return new Answers(changed, unanswered);
         }
 
-        /** The plans that have a time, those that ended among them; a deleted plan has none. */
+        /** The plans that run and those that ended. Of a deleted one nothing is left but when it ended. */
         List<String> plans() {
             return planIds(byPath.get(PROJECT), byPath.get(ENDED_WORK), byPath.get(EPIC)).stream()
-                    .filter(id -> find(plan(id)).containsKey(TIME)).toList();
+                    .filter(id -> !"deleted".equals(find(plan(id)).get("state"))).toList();
         }
 
         /** The time of a plan. */
@@ -128,7 +127,7 @@ class TypicalRunAnswers {
      */
     static Map<String, Answers> readEveryState() throws Exception {
         var served = new LinkedHashMap<String, Answers>();
-        try (var runtime = MockRuntime.start("typical-run")) {
+        try (var runtime = MockRuntime.start(StandardScenarios.TYPICAL_RUN)) {
             for (var state : STATES) {
                 runtime.goToState(state);
                 served.put(state, read(runtime));

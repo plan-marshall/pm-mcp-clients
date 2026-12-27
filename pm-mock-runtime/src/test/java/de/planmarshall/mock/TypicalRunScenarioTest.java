@@ -9,7 +9,6 @@
  */
 package de.planmarshall.mock;
 
-import static de.planmarshall.mock.TypicalRunAnswers.ENDED;
 import static de.planmarshall.mock.TypicalRunAnswers.EPIC;
 import static de.planmarshall.mock.TypicalRunAnswers.EPIC_PROCESS;
 import static de.planmarshall.mock.TypicalRunAnswers.NEEDS_OPERATOR;
@@ -151,11 +150,22 @@ class TypicalRunScenarioTest {
     }
 
     static Stream<String> endedStates() {
-        return STATES.stream().filter(ENDED::contains);
+        return STATES.stream().filter(state -> served(state).byPath().containsKey(report(PLAN)));
     }
 
     private static Answers served(String state) {
         return Objects.requireNonNull(BY_STATE.get(state), state);
+    }
+
+    @Test
+    @DisplayName("The scenario has every state the design is judged by")
+    void statesOfTheDesign() {
+        var judgedBy = List.of("execute.early", "execute.build-running", "decision.while-build-runs",
+                "finalize.concurrent-wait", "plan.paused", "plan.paused-with-question", "loop-back.third",
+                "machine.slept", "plan.held", "merge.mutex", "ended.merged", "ended.handed-back", "time.unmeasured",
+                "time.unmeasured-running");
+
+        assertEquals(List.of(), judgedBy.stream().filter(state -> !STATES.contains(state)).toList());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -184,6 +194,19 @@ class TypicalRunScenarioTest {
     @DisplayName("The timeline names the phase of each step, the worker of each attempt and each version of the plan")
     void timelineIsWrittenAsByTheEngine(String state) {
         assertEquals(List.of(), EngineCatalogue.writtenOtherwise(served(state).get(TIMELINE)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("states")
+    @DisplayName("The timeline names no other page, because the scenario has one")
+    void timelineHasOnePage(String state) {
+        var timeline = served(state).get(TIMELINE);
+
+        assertAll(
+                () -> assertEquals(1, seconds(timeline, "page")),
+                () -> assertEquals(1, seconds(timeline, "total_pages")),
+                () -> assertEquals(false, timeline.get("has_newer")),
+                () -> assertEquals(false, timeline.get("has_older")));
     }
 
     @ParameterizedTest(name = "{0}")

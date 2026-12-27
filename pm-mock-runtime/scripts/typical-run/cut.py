@@ -370,20 +370,24 @@ class Cut:
     def tokens(self):
         """The tokens so far. A harness that reports none leaves its tasks out, and the sum is a minimum then."""
         tasks = list(self._tried().values())
-        measured = [attempts for attempts in tasks if self._is_measured(attempts)]
-        total = sum(self._tokens(attempt) for attempts in measured for attempt in attempts)
-        output = total * 9 // 100
-        return {"total": total, "input": total - output, "output": output, "floor": len(measured) < len(tasks),
-                "tasks_total": len(tasks), "tasks_measured": len(measured), "none_yet": not tasks,
-                "not_measured": False}
+        total, output, measured = self._used(tasks)
+        return {"total": total, "input": total - output, "output": output, "floor": measured < len(tasks),
+                "tasks_total": len(tasks), "tasks_measured": measured, "none_yet": not tasks, "not_measured": False}
 
     def usage(self, label, tasks):
         """The tokens of some tasks of an ended plan, as one line of its report."""
-        measured = [attempts for attempts in tasks if self._is_measured(attempts)]
-        total = sum(attempt["tokens"] for attempts in measured for attempt in attempts)
-        output = total * 9 // 100
+        total, output, measured = self._used(tasks)
         return {"label": label, "tokens": total, "input_tokens": total - output, "output_tokens": output,
-                "unmeasured_tasks": len(tasks) - len(measured), "is_floor": len(measured) < len(tasks)}
+                "unmeasured_tasks": len(tasks) - measured, "is_floor": measured < len(tasks)}
+
+    def _used(self, tasks):
+        """All tokens of some tasks, those of them that are output, and how many of the tasks were measured.
+
+        The output is rounded for each attempt, so that every division of the same tasks has the same sum.
+        """
+        measured = [attempts for attempts in tasks if self._is_measured(attempts)]
+        used = [self._tokens(attempt) for attempts in measured for attempt in attempts]
+        return sum(used), sum((tokens * 9 + 50) // 100 for tokens in used), len(measured)
 
     def usage_by(self, key):
         """The tokens of an ended plan by a property of its tasks, in the order the property first occurs."""
@@ -434,19 +438,19 @@ class Cut:
 
     # --- the timeline
 
-    def timeline(self, page=60):
-        """The newest page of the timeline, in the order things happened.
+    def timeline(self, size=60):
+        """The newest entries of the timeline, as if there were no others: the mock answers with them for every page.
 
-        The engine writes a wait into it once it is over. What is open stands here besides, with its node, however long
-        ago it began: older ones ahead of the page.
+        They stand as the engine orders them: by the instant a thing began, while `at` is the one it ended at once it
+        has. The engine writes a wait into the timeline when it is over. What is open stands here besides, with its
+        node, however long ago it began: older ones ahead of the others.
         """
         sources = (self._history, self._firings, self._jobs, self._attempts, self._waits, self._holds)
         entries = sorted((entry for source in sources for entry in source()), key=lambda entry: entry[:3])
         entries = [{"seq": _seq(source, facts["kind"], key), **facts} for _, source, key, facts in entries]
-        newest = entries[-page:]
-        ahead = [entry for entry in entries[:-page] if entry.get("open")]
-        pages = -(-len(entries) // page)
-        return {"entries": ahead + newest, "page": 1, "total_pages": pages, "has_newer": False, "has_older": pages > 1}
+        newest = entries[-size:]
+        ahead = [entry for entry in entries[:-size] if entry.get("open")]
+        return {"entries": ahead + newest, "page": 1, "total_pages": 1, "has_newer": False, "has_older": False}
 
     def _history(self):
         for number, line in enumerate(self.run.history):
