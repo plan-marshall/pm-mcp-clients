@@ -36,7 +36,7 @@ DS / DW / DT = doc/design/shared / web-app / terminal-client · "+T" = its test 
 **Size A: about 97.** Split: **A-i** rail, first call, languages, settings texts (A1-A4, A6) about 65; **A-ii** ways, closed decision, scope kind, unknown address, both clients, about 50.
 
 ## Plan B (waits for PLAN-UI3-2)
-- **B1 pictures** — W/assets/mascot/*.webp: 4 go, up to 32 come (8 poses × 2 crops × 2 sizes; fewer if some poses need no bust), mascotFiles.ts (today six poses, all mapped to one drawing).
+- **B1 pictures** — [the files are in place since #1011, the old four are gone; the binding of poses is open] W/assets/mascot/*.webp: 4 go, up to 32 come (8 poses × 2 crops × 2 sizes; fewer if some poses need no bust), mascotFiles.ts (today six poses, all mapped to one drawing).
 - **B2 one place chooses** — W/display/errorPose.ts +T (new), WC/{ErrorState,EmptyState,MascotFigure}.svelte +T.
 - **B3 the 37 places** — WV/{CleanupView,CompletionReportView,DecisionView,EpicDecompositionView,EpicView,InboxView,OverviewView,PlanView,ProjectExplorerView,ProjectOnboardingView,ReportsView,StartView,SystemView,OnboardingView,PairingView}.svelte, WV/onboarding/{MissingScreen,CompletedScreen,ModeScreen}.svelte, W/shell/NavRail.svelte +T, W/stores/heldFigure.ts +T, about 6 view tests.
 - **B4** — WR/dev/components/+page.svelte, +page.test.ts; E/brand-s12-screenshots.spec.js, pairing.spec.js.

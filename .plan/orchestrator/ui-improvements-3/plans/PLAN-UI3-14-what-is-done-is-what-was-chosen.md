@@ -108,6 +108,7 @@ In several places the terminal acts without asking, takes an answer that was nev
 
 ### Settle first
 
+- The texts of a hold that PLAN-UI3-7 adds (`control.hold.awaits*`, `before`, `overdue.changed`, `rebaseline.*`, `give_up_landing.explain`) belong to `HoldDialogue` too: whoever comes first adds the key it shows, the other uses it.
 - At a proposal in the chat Enter accepts, as at every prompt; `19-actions.adoc:491` follows line 495, and the head's sentence about the empty line goes while a proposal is open.
 - "Unblock" lifts a hold, "pause" is the person's own act.
 - Which item a drafted plan belongs to is not served (L3-2 of PLAN-39): the act is off where the client does not know it.

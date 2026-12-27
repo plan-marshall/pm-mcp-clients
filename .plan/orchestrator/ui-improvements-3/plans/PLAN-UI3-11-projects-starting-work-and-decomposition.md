@@ -96,6 +96,7 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
 
 ### Settle first
 
+- The catalogue lacks `start.decomposition.claims` (from the document review, open at `2319826aa`): it comes with the decomposition.
 - The mark of an epic travels with its start (I-1, `#identity-marks`); `starting-work.adoc#identity-mark` still says that a second act sets it.
 - For WR2-030, look at the running app first.
 - The German words of a project are "eintragen" and "austragen".
