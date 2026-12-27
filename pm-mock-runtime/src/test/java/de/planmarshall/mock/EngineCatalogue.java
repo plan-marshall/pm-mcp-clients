@@ -99,11 +99,12 @@ class EngineCatalogue {
 
         boolean allows(String served, @Nullable String outcome) {
             var ended = "done".equals(served) || FAILED.equals(served);
+            var word = outcome == null ? NO_WORD : outcome;
             return switch (served) {
                 case "waiting_for_operator" -> OPERATOR_WAIT.equals(kind);
                 case "done", FAILED -> FAILURE.equals(detail) == FAILED.equals(served);
                 default -> true;
-            } && (ended ? exits.containsKey(outcome == null ? NO_WORD : outcome) : outcome == null);
+            } && (ended ? exits.containsKey(word) : outcome == null);
         }
     }
 
@@ -256,7 +257,7 @@ class EngineCatalogue {
         return ENTERED.equals(text(following, KIND))
                 ? next.contains(nameOf(following)) && parentOf(last).equals(parentOf(following))
                 : "history.returned".equals(text(following, KIND)) && parentOf(last).equals(text(following, NODE_ID))
-                        && next.contains(LEAVES + following.get(OUTCOME));
+                && next.contains(LEAVES + following.get(OUTCOME));
     }
 
     private static List<Map<String, Object>> history(Map<String, Object> timeline) {
@@ -382,7 +383,7 @@ class EngineCatalogue {
 
     private static List<String> lines() {
         try (var stream = Objects.requireNonNull(
-                EngineCatalogue.class.getResourceAsStream("/engine-state-catalogue.txt"))) {
+                     EngineCatalogue.class.getResourceAsStream("/engine-state-catalogue.txt"))) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8).lines()
                     .filter(line -> !line.isBlank() && !line.startsWith("#")).toList();
         } catch (IOException e) {

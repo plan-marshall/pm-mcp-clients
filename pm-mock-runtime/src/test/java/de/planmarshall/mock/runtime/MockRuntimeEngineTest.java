@@ -2453,7 +2453,7 @@ class MockRuntimeEngineTest {
 
     @Test
     @DisplayName("a switch leaves no time of a plan or an epic behind for a scenario that has none")
-    void forgetsTheTimesOfTheLastScenario() throws IOException {
+    void forgetsTheTimesOfTheLastScenario() throws Exception {
         var ended = StandardScenarios.TYPICAL_RUN + "#ended.merged";
         var paths = List.of("/api/v1/plans/offline-queue/completion", "/api/v1/epics/offline-bookings");
         registry.register(withStartRuntimeFixture(ended, runtime -> {
@@ -2469,6 +2469,22 @@ class MockRuntimeEngineTest {
         assertAll(
                 () -> assertEquals(paths, before, "both have a time in the scenario before"),
                 () -> assertEquals(List.of(), after, "and none in the one that names none"));
+    }
+
+    @Test
+    @DisplayName("an epic named twice is served with the time of its last entry, as with everything else of it")
+    void servesTheTimeOfTheLastEntryOfAnEpic() throws Exception {
+        registry.register(withStartRuntimeFixture(StandardScenarios.TYPICAL_RUN + "#ended.merged", runtime -> {
+            var first = firstEpic(runtime);
+            changeFirstEpic(runtime, epic -> epic.remove("time"));
+            var control = member(runtime, "control");
+            control.put("epics", List.of(first, firstEpic(runtime)));
+            runtime.put("control", control);
+        }));
+
+        engine.switchScenario(brokenName);
+
+        assertEquals(List.of(), timed(List.of("/api/v1/epics/offline-bookings")));
     }
 
     /** The paths whose answer has a time. */
@@ -2487,13 +2503,17 @@ class MockRuntimeEngineTest {
     /** Changes the resource of the first epic of a runtime fixture, which has that epic alone afterwards. */
     private static void changeFirstEpic(Map<String, Object> runtime, Consumer<Map<String, Object>> change) {
         var control = member(runtime, "control");
-        var epics = Objects.requireNonNull(JsonTree.asArray(control.get("epics")));
-        var epic = new LinkedHashMap<String, Object>(Objects.requireNonNull(JsonTree.asObject(epics.getFirst())));
+        var epic = firstEpic(runtime);
         var resource = member(epic, "resource");
         change.accept(resource);
         epic.put("resource", resource);
         control.put("epics", List.of(epic));
         runtime.put("control", control);
+    }
+
+    private static Map<String, Object> firstEpic(Map<String, Object> runtime) {
+        var epics = Objects.requireNonNull(JsonTree.asArray(member(runtime, "control").get("epics")));
+        return new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(epics.getFirst())));
     }
 
     /** Changes the first completion report of a runtime fixture, which has that report alone afterwards. */

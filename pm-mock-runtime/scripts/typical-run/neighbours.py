@@ -14,12 +14,13 @@ from texts import CACHE, CONFLICT, PULL_REQUEST, PULLS, SMALL, SYNC
 
 HOUR = 60 * MINUTE
 FIRST = -11 * HOUR
+WORKTREE = "worktree-init:0.1"
 
 
 def work_through(run, deliverables, sweep, lane=""):
     """The first run of `execute` where nothing goes wrong, and the sanity check behind it."""
     with run.call(f"phases.execute{lane}"):
-        run.play("execute", "worktree-init:0.1")
+        run.play("execute", WORKTREE)
         for tasks in deliverables:
             story.envelope(run, "chain_tail", *tasks)
             story.close_deliverable(run, 5)
@@ -96,7 +97,7 @@ def sync_status_view(machine, landed):
     story.outline(run, "Q-042", 95)
     first, *others = story.plan_tasks(run)
     with run.call("phases.execute"):
-        run.play("execute", "worktree-init:0.1")
+        run.play("execute", WORKTREE)
         story.envelope(run, "chain_tail", *first)
         story.close_deliverable(run, 5)
         story.envelope(run, "infeasible_pending", (others[0][0], 5, "infeasible"))
@@ -128,7 +129,7 @@ def ticket_text(machine):
     story.route(run, lane)
     (task,), = story.plan_tasks(run, lane)
     with run.call(f"phases.execute{lane}"):
-        run.play("execute", "worktree-init:0.1")
+        run.play("execute", WORKTREE)
         story.envelope(run, "question_pending", (task, 5, "asked"))
         story.ask(run, "execute.task-question", "Q-054", 8)
         story.envelope(run, "chain_tail", task)

@@ -4558,7 +4558,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (resource != null) {
             epics.put(epicId, readFixture(() -> EpicResource.fromMap(resource), path));
             var time = fixtureObject(resource, FIXTURE_TIME, path + "." + FIXTURE_TIME);
-            if (time != null) {
+            if (time == null) {
+                times.remove(epicId);
+            } else {
                 times.put(epicId, time);
             }
         }
@@ -8059,16 +8061,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
         }
         if ("GET".equals(method) && path.startsWith(PATH_PLANS_PREFIX) && path.endsWith("/completion")) {
-            var sub = path.substring(PATH_PLANS_PREFIX.length());
-            var planId = sub.substring(0, sub.length() - "/completion".length());
-            if (!completionReports.containsKey(planId) && activeRoute(method, path) != null) {
-                // What a cleanup left of a plan is a route of the scenario, as every other answer about it is.
-                return false;
-            }
-            handleGetPlanCompletion(response, planId);
-            return true;
+            return handleCompletionRoute(path, response);
         }
         return false;
+    }
+
+    /**
+     * Serves the completion report of a plan, unless the scenario has none and answers the path by a route of its own:
+     * what a cleanup left of a plan is such a route, as every other answer about that plan is.
+     */
+    private boolean handleCompletionRoute(String path, MockHttpResponse response) throws IOException {
+        var planId = path.substring(PATH_PLANS_PREFIX.length(), path.length() - "/completion".length());
+        if (!completionReports.containsKey(planId) && activeRoute("GET", path) != null) {
+            return false;
+        }
+        handleGetPlanCompletion(response, planId);
+        return true;
     }
 
     private void handleListReports(MockHttpRequest request, MockHttpResponse response) throws IOException {

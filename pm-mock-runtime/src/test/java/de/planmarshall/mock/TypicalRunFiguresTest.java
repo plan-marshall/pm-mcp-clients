@@ -308,7 +308,7 @@ class TypicalRunFiguresTest {
             var answers = served("machine.slept").with(plan(PLAN), plan -> add(counter(plan, FIXED_FOR_CI), VALUE));
 
             assertEquals(List.of(PLAN + ": %s counts %d, the process has 1".formatted(FIXED_FOR_CI, 1 + fault),
-                    PLAN + ": %d loop-backs are counted, the process has 3".formatted(3 + fault)),
+                            PLAN + ": %d loop-backs are counted, the process has 3".formatted(3 + fault)),
                     counters(answers).stream().filter(line -> !line.endsWith("above its cap")).toList());
         }
 
@@ -430,8 +430,8 @@ class TypicalRunFiguresTest {
             }).with(PROJECTS, list -> add(children(list, "projects").getFirst(), NEEDS_COUNT));
 
             assertEquals(Set.of("the epic needs the operator for [decision, integrity_hold], it says otherwise",
-                    BESIDE + " needs the operator for [decision], it says otherwise",
-                    "the project needs the operator for [decision, integrity_hold], it says otherwise"),
+                            BESIDE + " needs the operator for [decision], it says otherwise",
+                            "the project needs the operator for [decision, integrity_hold], it says otherwise"),
                     Set.copyOf(needs(answers)));
         }
 

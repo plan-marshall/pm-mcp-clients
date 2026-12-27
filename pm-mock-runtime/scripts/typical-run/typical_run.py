@@ -26,6 +26,7 @@ from texts import (CACHE, CONFLICT, DELIVERABLES, DOCS, EPIC, EPIC_TITLE, MACHIN
                    SYNC, TITLES)
 
 SCENARIO = pathlib.Path(__file__).resolve().parents[2] / "src/main/resources/scenarios/typical-run.json"
+HANDED_BACK, UNMEASURED = "ended.handed-back", "time.unmeasured"
 # The states of the scenario: what is cut, what it is called, and what one looks at in it.
 STATES = {
     "execute.early": "The third task of the plan runs",
@@ -39,12 +40,12 @@ STATES = {
     "plan.held": "Held: a file of the plan's store was changed outside the runtime",
     "merge.mutex": "Waits for the merge mutex that another plan holds",
     "ended.merged": "Ended after ten rounds of the landing, merged",
-    "ended.handed-back": "Ended: a check stays red on the merged state and the operator took the change over",
-    "time.unmeasured": "The merged plan and a small one, without a record of what they waited for outside",
+    HANDED_BACK: "Ended: a check stays red on the merged state and the operator took the change over",
+    UNMEASURED: "The merged plan and a small one, without a record of what they waited for outside",
     "time.unmeasured-running": "The eighth round waits for its checks, those before it have no record; "
                                "the epic's first plan was deleted",
 }
-ENDS = frozenset(("ended.merged", "ended.handed-back", "time.unmeasured"))
+ENDS = frozenset(("ended.merged", HANDED_BACK, UNMEASURED))
 # What a cleanup deleted before a state, and when.
 DELETED = {"time.unmeasured-running": {CACHE: 26 * HOUR}}
 # The epic's workstreams and their plans. The last plan waits for the large one all the time.
@@ -152,7 +153,7 @@ def cuts(name, runs):
     """The plans that have started by the instant of a state, the large one first, and what was deleted before."""
     large, deleted = runs[0], DELETED.get(name, {})
     at = large.now if name in ENDS else large.marks[name]
-    unrecorded = UNRECORDED if name.startswith("time.unmeasured") else frozenset()
+    unrecorded = UNRECORDED if name.startswith(UNMEASURED) else frozenset()
     plans = {run.plan_id: Cut(run, at, unrecorded) for run in runs if run.start <= at}
     gone = {ident: (plans.pop(ident), when) for ident, when in deleted.items()}
     check(name, list(plans.values()))
@@ -280,7 +281,7 @@ def fixed_routes():
 
 def scenario():
     merged, handed_back = every_plan(), every_plan(handed_back=True)
-    states = {name: state(name, handed_back if name == "ended.handed-back" else merged) for name in STATES}
+    states = {name: state(name, handed_back if name == HANDED_BACK else merged) for name in STATES}
     return {"format_version": 1, "name": "typical-run",
             "description": "One epic with a plan of the size, depth and length of a real one. "
                            "Written by scripts/typical-run.",

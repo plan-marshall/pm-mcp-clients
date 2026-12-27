@@ -134,24 +134,40 @@ class Cut:
         What only a wait without a record covers belongs to no group, nor to the runtime's own time: it stands beside
         the groups as `unmeasured` and names the reasons.
         """
+        seconds, queued, missing = dict.fromkeys([*GROUPS, "unmeasured"], 0), 0, set()
+        for length, group, offered, reasons in self._pieces(spans):
+            seconds[group] += length
+            if group == "unmeasured":
+                missing |= reasons
+            if group == "models" and offered:
+                queued += length
+        nobody, more = exact(seconds.pop("unmeasured")), {"models": {"queued_seconds": exact(queued)}}
+        split = [{"group": g, "seconds": exact(s)} | more.get(g, {}) for g, s in seconds.items() if s]
+        return {"split": split} | ({"unmeasured": {"seconds": nobody, "reasons": sorted(missing)}} if missing else {})
+
+    def _pieces(self, spans):
+        """The spans, cut wherever a wait or a queue begins or ends.
+
+        Of each piece its length, its group, whether a task was offered to a model in it and not started, and the
+        reasons of the waits that cover it.
+        """
         queues = [(t["offered"], min(t["start"], self.at)) for t in self.run.tasks if t["offered"] <= self.at]
-        rows, seconds, queued, missing = self.rows(), dict.fromkeys([*GROUPS, "unmeasured"], 0), 0, set()
+        rows = self.rows()
         for low, high in spans:
             inside = [r for r in rows if r["start"] < high and r["end"] > low]
             edges = {e for r in inside for e in (r["start"], r["end"])} | {e for queue in queues for e in queue}
             edges = sorted({low, high, *(e for e in edges if low < e < high)})
             for left, right in zip(edges, edges[1:]):
                 over = [r for r in inside if r["start"] <= left and r["end"] >= right]
-                known = [GROUPS.index(GROUP_OF[r["reason"]]) for r in over if self.is_recorded(r)]
-                group = GROUPS[min(known)] if known else "unmeasured" if over else "runtime"
-                seconds[group] += right - left
-                if group == "unmeasured":
-                    missing |= {r["reason"] for r in over}
-                if group == "models" and any(start <= left and end >= right for start, end in queues):
-                    queued += right - left
-        nobody, more = exact(seconds.pop("unmeasured")), {"models": {"queued_seconds": exact(queued)}}
-        split = [{"group": g, "seconds": exact(s)} | more.get(g, {}) for g, s in seconds.items() if s]
-        return {"split": split} | ({"unmeasured": {"seconds": nobody, "reasons": sorted(missing)}} if missing else {})
+                offered = any(start <= left and end >= right for start, end in queues)
+                yield right - left, self._group(over), offered, {r["reason"] for r in over}
+
+    def _group(self, over):
+        """The group an instant counts to that these waits cover."""
+        known = [GROUPS.index(GROUP_OF[r["reason"]]) for r in over if self.is_recorded(r)]
+        if known:
+            return GROUPS[min(known)]
+        return "unmeasured" if over else "runtime"
 
     @property
     def total(self):

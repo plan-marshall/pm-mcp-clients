@@ -202,7 +202,7 @@ class TypicalRunTimeTest {
         var checks = openWaits(served(CHECKS).time(PLAN));
 
         assertEquals(Collections.nCopies(4,
-                Set.of("group", REASON, "since", "expected_seconds", "last_change", SUBJECT)),
+                        Set.of("group", REASON, "since", "expected_seconds", "last_change", SUBJECT)),
                 checks.stream().map(Map::keySet).toList());
     }
 

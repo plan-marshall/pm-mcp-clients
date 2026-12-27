@@ -21,6 +21,7 @@ KEEP = "evaluate-push-policy[skip_push] done"
 UNPUSHED = "inspect-worktree[clean_needs_push_check]"
 MAY_PUSH = "evaluate-push-policy[push_required] verify-freshness[fresh_or_exempt]"
 PUSH = "check-branch-parity[{}] execute-push[pushed]:0.1 done"
+SETTLE = "finalize.settle-commit"
 # How long CI, the analysis and a reviewer usually take, in minutes.
 USUAL = {"checks": 15, "analysis": 20, "review": 10, "queue": 20}
 
@@ -171,7 +172,7 @@ def remediate(run, call, steps, commits=None):
 def landing(run, lane=""):
     """One run of the landing, which begins with a clean tree."""
     with run.call(f"phases.finalize{lane}"):
-        git(run, "finalize.settle-commit", CLEAN)
+        git(run, SETTLE, CLEAN)
         yield
 
 
@@ -186,25 +187,21 @@ def refused_push(run):
         run.tick(MINUTE)
 
 
-def settle(run, first=False, simplified=False, refused=False, audits=True):
-    """From the entry of the landing to the pull request: the change is reviewed, built, pushed and described."""
-    next_step(run)
-    with run.step("finalize-step-sync-baseline"):
-        run.play("finalize", "sync-baseline[up_to_date]:0.7")
-    next_step(run)
+def simplify(run, first, simplified):
+    """The change is searched for what can be simpler, and what was found is applied and committed."""
     with run.step("finalize-step-simplify"):
-        if first or simplified:
-            run.play("finalize", "simplify[proposals]:7 simplify-apply[applied]:4" if first
-                     else "simplify[proposals]:3 simplify-apply[applied]:2")
+        if first:
+            run.play("finalize", "simplify[proposals]:7 simplify-apply[applied]:4")
+        elif simplified:
+            run.play("finalize", "simplify[proposals]:3 simplify-apply[applied]:2")
         else:
             run.play("finalize", "simplify[no_proposals]:3")
     if first or simplified:
-        git(run, "finalize.settle-commit", f"{COMMIT} {KEEP}")
-    next_step(run)
-    if audits:
-        with run.step("finalize-step-security-audit"):
-            run.play("finalize", f"security-audit[clean]:{9 if first else 3}")
-        next_step(run)
+        git(run, SETTLE, f"{COMMIT} {KEEP}")
+
+
+def self_review(run, first):
+    """The change is reviewed before anyone outside sees it. The first review has findings, and none needs a fix."""
     with run.step("pre-submission-self-review"):
         if first:
             run.play("finalize", "self-review[reviewed]:10 self-review-code[findings]:6")
@@ -213,13 +210,28 @@ def settle(run, first=False, simplified=False, refused=False, audits=True):
         else:
             run.play("finalize", "self-review[reviewed]:2 self-review-code[clean_delta]:2 "
                                  "self-review[reviewed]:2 self-review-code[clean_full]:2")
+
+
+def settle(run, first=False, simplified=False, refused=False, audits=True):
+    """From the entry of the landing to the pull request: the change is reviewed, built, pushed and described."""
+    next_step(run)
+    with run.step("finalize-step-sync-baseline"):
+        run.play("finalize", "sync-baseline[up_to_date]:0.7")
+    next_step(run)
+    simplify(run, first, simplified)
+    next_step(run)
+    if audits:
+        with run.step("finalize-step-security-audit"):
+            run.play("finalize", f"security-audit[clean]:{9 if first else 3}")
+        next_step(run)
+    self_review(run, first)
     next_step(run)
     with run.step("architecture-refresh"):
         run.play("finalize", "architecture-refresh[unchanged]:0.5")
     next_step(run)
     with run.step("pre-push-quality-gate"):
         run.play("finalize", f"pre-push-quality-gate[passed]:{11 if first else 7}")
-    git(run, "finalize.settle-commit", CLEAN)
+    git(run, SETTLE, CLEAN)
     next_step(run)
     with run.step("push"), run.call("finalize.push-barrier"):
         run.play("git", f"{UNPUSHED} {MAY_PUSH}")
