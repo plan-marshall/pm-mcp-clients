@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-39",
+  "slug": "clients-follow-the-specified-contracts",
+  "workstream": "WS-06",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "39-clients-follow-the-specified-contracts",
+  "pr": "980,996,997,998",
+  "landing": "landings/PLAN-39.md",
+  "seq": 39
+}
