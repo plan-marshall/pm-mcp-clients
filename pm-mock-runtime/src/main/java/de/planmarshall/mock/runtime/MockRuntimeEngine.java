@@ -9787,9 +9787,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (chatRegistry.handleBroadcast(event, data, response)) {
             return;
         }
-        if (DECISION_OPENED.equals(event) || DECISION_ANSWERED.equals(event) || DECISION_CLOSED.equals(event)) {
-            data = applyDecisionEffect(event, data);
-        }
+        data = applyDecisionEffect(event, data);
         var refusal = PlanChangeCapturedEvent.EVENT_NAME.equals(event) ? applyCapturedChange(data) : null;
         if (refusal != null) {
             response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
@@ -9807,15 +9805,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      *
      * @param event the event name
      * @param data  the data as the body carries it
-     * @return the data to announce; unchanged where it names no decision
+     * @return the data to announce; unchanged for another event and where it names no decision
      */
     private Object applyDecisionEffect(String event, Object data) {
-        var payload = JsonTree.asObject(data);
+        var payload = Set.of(DECISION_OPENED, DECISION_ANSWERED, DECISION_CLOSED).contains(event)
+                ? JsonTree.asObject(data) : null;
         if (payload == null) {
             return data;
         }
-        var inner = Objects.requireNonNullElseGet(JsonTree.object(payload, CONST_DECISION),
-                () -> Objects.requireNonNullElse(JsonTree.object(payload, "question"), payload));
+        var inner = envelopeIn(payload);
         var innerId = JsonTree.string(inner, KEY_ID);
         var id = innerId != null ? innerId : JsonTree.string(payload, KEY_ID);
         if (id == null) {
@@ -9824,13 +9822,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return DECISION_OPENED.equals(event) ? opened(payload, inner, id) : ended(payload, id);
     }
 
+    private static Map<String, Object> envelopeIn(Map<String, Object> payload) {
+        var decision = JsonTree.object(payload, CONST_DECISION);
+        if (decision != null) {
+            return decision;
+        }
+        var question = JsonTree.object(payload, "question");
+        return question != null ? question : payload;
+    }
+
     private Object opened(Map<String, Object> payload, Map<String, Object> said, String id) {
         var source = new LinkedHashMap<>(said);
         source.put(KEY_ID, id);
         if (JsonTree.string(source, EventEnvelope.FIELD_SCOPE) == null) {
             var named = JsonTree.string(source, "plan");
-            var plan = named != null ? named
-                    : afterPrefix(Objects.requireNonNullElse(JsonTree.string(source, "subject"), ""), SUBJECT_PLAN);
+            var plan = named != null ? named : afterPrefix(JsonTree.string(source, "subject"), SUBJECT_PLAN);
             if (plan != null) {
                 source.put(EventEnvelope.FIELD_SCOPE, DecisionScope.PLAN.value());
                 source.put("plan", plan);
@@ -13626,8 +13632,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return DecisionRoutes.decision(decision.scope(), scopeIdOf(decision), decision.id());
     }
 
-    private static @Nullable String afterPrefix(String subject, String prefix) {
-        return subject.startsWith(prefix) && subject.length() > prefix.length()
+    private static @Nullable String afterPrefix(@Nullable String subject, String prefix) {
+        return subject != null && subject.startsWith(prefix) && subject.length() > prefix.length()
                 ? subject.substring(prefix.length()).strip()
                 : null;
     }
