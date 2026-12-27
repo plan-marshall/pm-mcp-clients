@@ -23,16 +23,18 @@ def _band(path: Array, wide: Array, place: Array, colour: str, y: float, more: f
 
 
 def build(marks: tuple[tuple[str, float, float, float, float], ...]) -> list[Part]:
-    """Build the marks, each a golden stroke with an ink line round it; the whirl is ink alone."""
+    """Build the marks, each a golden stroke with an ink line round it, so that they stand on a light and on a dark page."""
     parts = []
     for name, x, z, size, roll in marks:
         place = shapes.matrix(shift=(x, 0, z), roll=roll, scale=size)
         edge = 0.14 / size
         if name == 'whirl':
-            turn = np.linspace(0.6, 5.2 * np.pi, 80)
-            far = 0.07 * turn
-            path = np.column_stack([far * np.cos(turn), np.zeros(80), 0.78 * far * np.sin(turn)])
-            parts.append(_band(path, np.interp(turn, [0, 14, 16.4], [0.05, 0.085, 0.02]) / size ** 0.5, place, 'ink', 0))
+            turn = np.linspace(0.4, 3.7 * np.pi, 80)
+            far = 0.098 * turn
+            path = np.column_stack([far * np.cos(turn), np.zeros(80), 0.80 * far * np.sin(turn)])
+            wide = np.interp(turn, [0, 9, 11.6], [0.07, 0.115, 0.05])
+            parts.append(_band(path, wide, place, 'ink', 0.5, 0.10 / size))
+            parts.append(_band(path, wide, place, 'gold', 0))
             continue
         if name == '?':
             path = np.array([(a, 0, b) for a, b in HOOK])

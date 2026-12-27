@@ -198,7 +198,9 @@ class Marshal:
         return self.parts
 
     def build_holster(self) -> None:
-        """The holster hangs on the belt and has a thickness."""
+        """The holster hangs on the belt and has a thickness; a candidate can be without one."""
+        if 'holster' not in self.figure.groups:
+            return
         parts, whole, pocket = self.figure.groups['holster'].parts, [], False
         for part in parts:
             if part.colour in ('grip', 'holster', 'paper'):

@@ -68,7 +68,7 @@ class Scene:
     holster: bool = True  # a clipboard held on that side hides it
     marks: tuple[tuple[str, float, float, float, float], ...] = ()  # comic marks: name, x, z, size, tipped by
     wide: tuple[float, float] = (-5.6, 4.6)  # what a picture shows, from the left to the right
-    bust: float = 3.9  # how far down the bust goes
+    bust: float = 4.25  # how far down the bust goes
 
 
 def poses(spare: bool = True) -> dict[str, Scene]:

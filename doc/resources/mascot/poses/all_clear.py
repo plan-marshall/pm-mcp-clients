@@ -9,4 +9,5 @@ SCENE = Scene(
     head=(0, 6, 0),
     face=Face(ticks=6, smile=1.1),
     wide=(-4.85, 7.15),
+    bust=3.4,
 )
