@@ -142,7 +142,7 @@ The words of such a link name what it carries along, and the link leads where it
 |Decisions
 |Reports: opening the report of a decision that belongs to no plan, epic or project
 |changes
-|Opens the list: open the decision the report is about.
+|Opens the list: open the decision the report is about, closed as it is by now (link:../shared/reports.adoc#wire-detail[Reports, The Wire Shape]).
 
 |System
 |Cleanup: _System_ above the title

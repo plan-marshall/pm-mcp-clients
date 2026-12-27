@@ -219,8 +219,8 @@ A more exact word is used where the place knows the case:
 |wartet auf CI und Reviews; daneben „! überfällig“
 
 |One external wait alone, on the plan’s own page
-|waits for CI · waits for the analysis · waits for reviewer Aster · waits for the merge queue
-|wartet auf CI · wartet auf die Analyse · wartet auf Reviewer Aster · wartet auf die Merge Queue
+|waits for CI · waits for the analysis · waits for reviewer Aster · waits for the merge queue · waits for the limit of a provider
+|wartet auf CI · wartet auf die Analyse · wartet auf Reviewer Aster · wartet auf die Merge Queue · wartet auf das Limit eines Providers
 
 |Another plan, on the plan’s own page
 |waits until “Two devices, one seat” has merged

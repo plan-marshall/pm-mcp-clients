@@ -79,8 +79,8 @@ A browser is asked once for its theme and its language: right after its pairing,
 * *The defaults*: the theme _System_, and the first language of the browser's own list (`navigator.languages`, the order it also sends as `Accept-Language`) that has a pack, else English. A choice applies at once, so the page itself shows it; _Save_ keeps both.
 * *A language without a pack*: English is chosen, and one line under the choice says why (`web.first.page.no_pack`).
 * *The machine's language of the models* is not asked here. It holds for every plan and every browser of the machine, so it is asked where the machine is set up (link:onboarding-step-1.adoc#language[Onboarding, ① Language]). On a machine that is set up the page names it in one line, with the way to the settings.
-* *No figure and no other act*: two choices and one button; on a machine that is set up also the links _Rename_ and to the languages of the settings.
-* *Left before _Save_*: the browser is paired and keeps neither value, so whatever address of the app it opens next, the first call comes before it.
+* *No figure and no other act*: two choices and one button; on a machine that is set up also the links _Rename_ and to the languages of the settings. Either link keeps both choices as _Save_ does and then opens its page.
+* *Left in another way before _Save_*: the browser is paired and keeps neither value, so whatever address of the app it opens next, the first call comes before it.
 
 [cols="2,3",options="header"]
 |===
@@ -92,7 +92,7 @@ A browser is asked once for its theme and its language: right after its pairing,
 |Another browser or a phone on a machine that is set up
 |The first call, with the line that names the language of the models; then the app opens.
 
-|A paired browser that left the page before _Save_
+|A paired browser that left the page and keeps neither value
 |The first call again, before the app opens.
 
 |A browser that was asked before (it keeps both values)
