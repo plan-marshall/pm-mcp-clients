@@ -279,22 +279,26 @@
 
   /**
    * Finds the decision an address names: by its address across scopes, or by its id alone. Two scopes
-   * can ask a question of the same id; the id alone then names none of them, and the list shows both.
+   * can ask a question of the same id; the id alone then names none of them, and the list shows both. So
+   * does the address of a plan and an epic of one id, since it does not say the kind of its scope.
    *
    * @param list the decisions to search
    * @param id the id or the address across scopes
-   * @returns the decision, or `null` when the list holds none or the id alone names several
+   * @returns the decision, or `null` when the list holds none or several have the name
    */
   function namedDecision(list: readonly DecisionEnvelope[], id: string): DecisionEnvelope | null {
     const named = list.filter(
       (dec) => decisionNamesOf(dec).includes(id) && (!inPlace || isOfPlan(dec, inPlace.planId)),
     );
     // An address names its decision before the project of another one does.
-    const exact = named.find((dec) => dec.id !== id && scopedDecisionId(dec) === id);
-    if (exact || named.length < 2) return exact ?? named[0] ?? null;
+    const exact = named.filter((dec) => dec.id !== id && scopedDecisionId(dec) === id);
+    if (exact.length > 0 || named.length < 2) return onlyOf(exact.length > 0 ? exact : named);
     // In place, the one known to be the plan's goes before one whose scope is not known.
-    const own = inPlace ? named.filter((dec) => dec.plan === inPlace.planId) : [];
-    return own.length === 1 ? own[0] : null;
+    return inPlace ? onlyOf(named.filter((dec) => dec.plan || decisionScopeOf(dec) !== null)) : null;
+  }
+
+  function onlyOf(list: readonly DecisionEnvelope[]): DecisionEnvelope | null {
+    return list.length === 1 ? list[0] : null;
   }
 
   /** @returns whether a decision is the plan's; one whose scope is not known is not another plan's */

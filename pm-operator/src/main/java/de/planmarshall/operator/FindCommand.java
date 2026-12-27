@@ -36,6 +36,7 @@ import de.planmarshall.api.overview.FindMatch;
 import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -363,13 +364,17 @@ public final class FindCommand implements Callable<Integer> {
      * @return the command that opens the match where it belongs
      */
     static String openCommand(FindMatch match) {
+        return OverviewFormatting.commandLine(openWords(match));
+    }
+
+    private static List<String> openWords(FindMatch match) {
         var id = match.id();
         return switch (match.kind()) {
-            case PLAN -> OPEN_PLAN + " " + id;
-            case EPIC -> OPEN_EPIC + " " + id;
-            case DECISION -> OPEN_DECISION + " " + decisionAddress(match);
-            case REPORT -> OPEN_REPORT + " " + OPEN_REPORT_VERB + " " + id;
-            case PROJECT -> OPEN_PROJECT + " " + OPEN_PROJECT_FILTER + " " + id;
+            case PLAN -> List.of(OPEN_PLAN, id);
+            case EPIC -> List.of(OPEN_EPIC, id);
+            case DECISION -> List.of(OPEN_DECISION, decisionAddress(match));
+            case REPORT -> List.of(OPEN_REPORT, OPEN_REPORT_VERB, id);
+            case PROJECT -> List.of(OPEN_PROJECT, OPEN_PROJECT_FILTER, id);
         };
     }
 
@@ -464,7 +469,7 @@ public final class FindCommand implements Callable<Integer> {
     private int open(FindMatch match, PrintWriter out, Terminal terminal) {
         context.useTerminal(terminal);
         try {
-            return PmOperator.execute(context, out, out, openCommand(match).split(" "));
+            return PmOperator.execute(context, out, out, openWords(match).toArray(String[]::new));
         } finally {
             try {
                 context.clearTerminal(terminal);

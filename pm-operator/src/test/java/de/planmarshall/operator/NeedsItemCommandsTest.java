@@ -214,11 +214,42 @@ class NeedsItemCommandsTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"/api/v1/unknown/x/decisions/Q-7", "/api/v1/decisions/Q-7"})
+    @ValueSource(strings = {"/api/v1/unknown/%s/decisions/%s", "/api/v1/decisions/%2$s"})
     @DisplayName("a link whose scope cannot be read opens the list of the open questions, never an id alone")
-    void unreadableLink(String link) {
+    void unreadableLink(String route) {
+        var link = route.formatted(Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next());
+
         assertEquals(List.of("questions"), OverviewFormatting.needsItemCommand(
                             item(NeedsOperatorKind.DECISION, link, null, null, null, "plan")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"%20", "%22", "%5C", "%09"})
+    @DisplayName("the printed command reads back as the command that is run, whatever the id holds")
+    void printedCommandReadsBack(String encoded) {
+        var id = Generators.letterStrings(4, 12).next() + encoded + Generators.letterStrings(4, 12).next();
+        var decision = item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + SCOPE + "/decisions/" + id, null, null, null,
+                            "plan");
+        var command = OverviewFormatting.needsItemCommand(decision);
+
+        assertAll(
+                            () -> assertEquals(command, PmConsole.parseArgs(OverviewFormatting.commandLine(command))),
+                            () -> assertEquals(List.of("answer", OverviewFormatting.printedId(decision)),
+                                                PmConsole.parseArgs(OverviewFormatting.formatNeedsItemCommand(decision))));
+    }
+
+    @Test
+    @DisplayName("the printed list writes no control character an id holds")
+    void printedRowHoldsNoControlCharacter() {
+        var id = Generators.letterStrings(4, 12).next();
+        var decision = item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + SCOPE + "/decisions/" + id + "%1B%5B2J", null,
+                            null, null, "plan");
+
+        var row = OverviewFormatting.printedNeedsRow(1, decision, "en", Clock.systemUTC(), 120);
+
+        assertAll(
+                            () -> assertTrue(row.contains("answer " + id), row),
+                            () -> assertFalse(row.contains("\u001b"), row));
     }
 
     @Test

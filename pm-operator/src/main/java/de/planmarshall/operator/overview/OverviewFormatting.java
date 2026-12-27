@@ -636,7 +636,7 @@ public final class OverviewFormatting {
      */
     public static String formatNeedsItemCommand(NeedsOperatorItem item) {
         var command = needsItemCommand(item);
-        return CMD_ANSWER.equals(command.getFirst()) ? CMD_ANSWER + " " + printedId(item) : String.join(" ", command);
+        return commandLine(CMD_ANSWER.equals(command.getFirst()) ? List.of(CMD_ANSWER, printedId(item)) : command);
     }
 
     /**
@@ -648,7 +648,7 @@ public final class OverviewFormatting {
      * @return resolving command string
      */
     static String formatNeedsItemCommand(NeedsOperatorItem item, Set<String> sharedIds) {
-        return sharedIds.contains(printedId(item)) ? String.join(" ", needsItemCommand(item))
+        return sharedIds.contains(printedId(item)) ? commandLine(needsItemCommand(item))
                             : formatNeedsItemCommand(item);
     }
 
@@ -750,11 +750,11 @@ public final class OverviewFormatting {
         var act = printedText(
                             MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of()),
                             ascii);
-        var id = printedText(printedId(item), ascii);
+        var id = printedText(clean(printedId(item)), ascii);
         var subject = printedText(formatNeedsItemSubject(item, locale), ascii);
         var scope = printedText(printedScope(item, locale), ascii);
         var age = printedText(item.since() == null ? "" : Display.duration(locale, item.since(), clock), ascii);
-        var command = printedText(formatNeedsItemCommand(item, sharedIds), ascii);
+        var command = printedText(clean(formatNeedsItemCommand(item, sharedIds)), ascii);
         return new PrintedNeedParts(number, act, id, scope, subject, age, command);
     }
 
@@ -1090,6 +1090,28 @@ public final class OverviewFormatting {
             case CONDITION, STALLED, OVERDUE, INTEGRITY_HOLD, WAITS_FOR_YOU -> planOrEpicCommand(planId, epicId);
             case OTHER -> List.of(CMD_PLANS);
         };
+    }
+
+    /**
+     * Writes a command as the operator types it: a word that holds a space, a quote or a backslash stands in
+     * quotes, so that the console reads the line back as the same words.
+     *
+     * @param words the command, word by word
+     * @return the line to type
+     */
+    public static String commandLine(List<String> words) {
+        var line = new StringBuilder();
+        for (var word : words) {
+            if (!line.isEmpty()) {
+                line.append(' ');
+            }
+            if (word.isEmpty() || word.chars().anyMatch(c -> Character.isWhitespace(c) || c == '"' || c == '\\')) {
+                line.append('"').append(word.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+            } else {
+                line.append(word);
+            }
+        }
+        return line.toString();
     }
 
     private static @Nullable String idOf(@Nullable WorkLocation place) {

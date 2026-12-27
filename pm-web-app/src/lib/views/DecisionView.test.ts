@@ -1525,6 +1525,25 @@ describe('DecisionView component', () => {
         expect(document.querySelectorAll('.decisions-tree [data-decision-id="dec-101"]')).toHaveLength(2);
       });
 
+      it('opens none for an address a plan and an epic share, and each from its own row', async () => {
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          here,
+          { ...there, scope: 'epic', plan: undefined, address: 'fix-relay/dec-101' },
+        ]);
+        window.history.replaceState(null, '', '/decisions/fix-relay%2Fdec-101');
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'fix-relay/dec-101',
+        }));
+
+        render(DecisionView);
+
+        await waitFor(() => expect(window.location.pathname).toBe('/decisions'));
+        expect(screen.queryByTestId('decision-detail')).not.toBeInTheDocument();
+        await openTitled('Select the store');
+      });
+
       it('keeps the one its id alone named when another scope asks one of the same id', async () => {
         const emit = captureEvents();
         vi.mocked(apiClient.getDecisions).mockResolvedValue([here]);
@@ -1796,6 +1815,20 @@ describe('DecisionView component', () => {
         vi.mocked(apiClient.getDecisions).mockResolvedValue([
           { ...here, scope: 'epic', plan: undefined, address: 'relay-hardening/dec-101' },
           there,
+        ]);
+        render(DecisionView, {
+          inPlace: { id: 'dec-101', planId: 'storage-v2', onClose: vi.fn() },
+        });
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
+        );
+      });
+
+      it('shows in place the one its address names as the plan’s before one of an unknown scope', async () => {
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          { ...here, scope: 'orbit', plan: undefined, address: undefined },
+          { ...there, plan: undefined },
         ]);
         render(DecisionView, {
           inPlace: { id: 'dec-101', planId: 'storage-v2', onClose: vi.fn() },

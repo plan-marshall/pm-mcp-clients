@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +56,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
@@ -495,21 +497,29 @@ class FindCommandTest {
             );
         }
 
-        @Test
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"plan", "epic", "none"})
         @DisplayName("opens a decision by the scope the match names, and by its id where it names none")
-        void opensADecisionInItsScope() {
+        void opensADecisionInItsScope(String named) {
             var project = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
             var epic = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
             var plan = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
             var id = Generators.letterStrings(4, 12).next();
+            var match = new FindMatch(FindKind.DECISION, id, Generators.letterStrings(4, 12).next(), project,
+                                "none".equals(named) ? null : epic, "plan".equals(named) ? plan : null, false, null);
 
-            assertAll(
-                                () -> assertEquals("answer " + plan.id() + "/" + id, FindCommand.openCommand(
-                                                    new FindMatch(FindKind.DECISION, id, "t", project, epic, plan, false, null))),
-                                () -> assertEquals("answer " + epic.id() + "/" + id, FindCommand.openCommand(
-                                                    new FindMatch(FindKind.DECISION, id, "t", project, epic, null, false, null))),
-                                () -> assertEquals("answer " + id, FindCommand.openCommand(
-                                                    new FindMatch(FindKind.DECISION, id, "t", project, null, null, false, null))));
+            var expected = Map.of("plan", plan.id() + "/" + id, "epic", epic.id() + "/" + id, "none", id);
+            assertEquals("answer " + expected.get(named), FindCommand.openCommand(match));
+        }
+
+        @Test
+        @DisplayName("writes an id with a space so that the console reads it as one argument")
+        void quotesAnIdWithASpace() {
+            var id = Generators.letterStrings(4, 12).next() + " " + Generators.letterStrings(4, 12).next();
+            var match = new FindMatch(FindKind.DECISION, id, Generators.letterStrings(4, 12).next(), null, null, null,
+                                false, null);
+
+            assertEquals(List.of("answer", id), PmConsole.parseArgs(FindCommand.openCommand(match)));
         }
 
         private static String expectedCommand(FindKind kind) {

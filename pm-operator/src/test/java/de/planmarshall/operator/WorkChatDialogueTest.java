@@ -2155,6 +2155,9 @@ class WorkChatDialogueTest {
         /** The open decisions of other scopes, by the path they are read at. */
         private final Map<String, String> sideBodies = new LinkedHashMap<>();
 
+        /** How many scope ids the test has taken. */
+        private int scopes;
+
         private static final String ENVELOPE = "{\"id\":\"Q-007\",\"revision\":1,\"title\":\"Keep the API?\","
                             + "\"subject\":\"plan fix-relay\",\"scope\":\"PLAN\",\"askingPhase\":\"execute\","
                             + "\"askingRole\":\"replan\",\"blocks\":\"plan\",\"reversibility\":\"reversible\","
@@ -2175,66 +2178,93 @@ class WorkChatDialogueTest {
                                                     outcome.text()));
         }
 
-        @ParameterizedTest(name = "{0}")
-        @CsvSource({"Q-007, fix-relay/Q-007, blocks the plan", "storage-v2/Q-007, storage-v2/Q-007, blocks nothing"})
+        @ParameterizedTest(name = "of the chat''s plan: {0}")
+        @ValueSource(booleans = {true, false})
         @DisplayName("an id alone is the one of the chat's plan, an address names its own scope")
-        void decisionOfTheNamedScope(String ref, String opened, String blocks) throws Exception {
-            var other = "/api/v1/plans/storage-v2/decisions/Q-007";
-            sideBodies.put(other, ENVELOPE.replace("\"blocks\":\"plan\"", "\"blocks\":\"nothing\""));
+        void decisionOfTheNamedScope(boolean ofTheChat) throws Exception {
+            var id = questionId();
+            var own = openDecision("plans", scopeId(), id, "plan");
+            var other = openDecision("plans", scopeId(), id, "nothing");
+            var ref = ofTheChat ? id : other;
 
-            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"" + ref + "\"}", ENVELOPE,
-                                "/api/v1/plans/fix-relay/decisions/Q-007", "o\n");
+            var outcome = runNaming("plan", scopeOf(own), ref, "o\n");
 
+            var line = "\u25c6 " + ref + " \u00b7 open \u00b7 " + (ofTheChat ? "blocks the plan" : "blocks nothing");
             assertAll(
-                                () -> assertTrue(outcome.text().contains("\u25c6 " + ref + " \u00b7 open \u00b7 " + blocks),
-                                                    outcome.text()),
-                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", opened, null),
+                                () -> assertTrue(outcome.text().contains(line), outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", ofTheChat ? own : other, null),
                                                     outcome.target()));
         }
 
-        @ParameterizedTest(name = "{0} {1}")
-        @CsvSource({"epic, relay-hardening, /api/v1/epics/relay-hardening/decisions/Q-007",
-                            "entry, e-7, /api/v1/entries/e-7/decisions/Q-007",
-                            "plan-decision, storage-v2/Q-001, /api/v1/plans/storage-v2/decisions/Q-007"})
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"epic, epics", "entry, entries", "plan-decision, plans"})
         @DisplayName("an id alone in the chat of an epic, an entry or a decision is one of that scope")
-        void decisionOfTheChatsScope(String kind, String subject, String path) throws Exception {
-            var scope = subject.contains("/") ? subject.substring(0, subject.indexOf('/')) : subject;
-            sideBodies.put(path, ENVELOPE.replace("\"blocks\":\"plan\"", "\"blocks\":\"nothing\""));
+        void decisionOfTheChatsScope(String kind, String route) throws Exception {
+            var id = questionId();
+            var asked = openDecision(route, scopeId(), id, "nothing");
+            var subject = "plan-decision".equals(kind) ? scopeOf(asked) + "/" + questionId() : scopeOf(asked);
 
-            var outcome = runWithReply(kind, subject, "{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
-                                "/api/v1/plans/fix-relay/decisions/Q-007", "o\n");
+            var outcome = runNaming(kind, subject, id, "o\n");
 
             assertAll(
-                                () -> assertTrue(outcome.text().contains("\u25c6 Q-007 \u00b7 open \u00b7 blocks nothing"),
+                                () -> assertTrue(outcome.text().contains("\u25c6 " + id + " \u00b7 open \u00b7 blocks nothing"),
                                                     outcome.text()),
-                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", scope + "/Q-007", null),
-                                                    outcome.target()));
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", asked, null), outcome.target()));
         }
 
-        @ParameterizedTest(name = "named {0}, typed {1}")
-        @CsvSource({"fix-relay/Q-007, Q-007", "Q-007, fix-relay/Q-007"})
+        @ParameterizedTest(name = "named by its address: {0}")
+        @ValueSource(booleans = {true, false})
         @DisplayName("o takes the id alone and the address, however the line named the decision")
-        void openByEitherForm(String ref, String typed) throws Exception {
-            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"" + ref + "\"}", ENVELOPE,
-                                "/api/v1/plans/fix-relay/decisions/Q-007", "o " + typed + "\n");
+        void openByEitherForm(boolean namedByAddress) throws Exception {
+            var id = questionId();
+            var asked = openDecision("plans", scopeId(), id, "plan");
 
-            assertEquals(new WorkChatDialogue.OpenTarget("decision", "fix-relay/Q-007", null), outcome.target(),
-                                outcome.text());
+            var outcome = runNaming("plan", scopeOf(asked), namedByAddress ? asked : id,
+                                "o " + (namedByAddress ? id : asked) + "\n");
+
+            assertEquals(new WorkChatDialogue.OpenTarget("decision", asked, null), outcome.target(), outcome.text());
         }
 
         @Test
         @DisplayName("an id alone that only another scope has open is never shown as that one")
         void decisionOfAnotherScopeOnly() throws Exception {
-            sideBodies.put("/api/v1/plans/storage-v2/decisions/Q-008", ENVELOPE.replace("Q-007", "Q-008"));
+            var id = questionId();
+            var plan = scopeId();
+            openDecision("plans", scopeId(), id, "plan");
 
-            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-008\"}", ENVELOPE,
-                                "/api/v1/plans/fix-relay/decisions/Q-007", "o\n");
+            var outcome = runNaming("plan", plan, id, "o\n");
 
             assertAll(
-                                () -> assertTrue(outcome.text().contains("\u25c6 Q-008 \u00b7 open"), outcome.text()),
+                                () -> assertTrue(outcome.text().contains("\u25c6 " + id + " \u00b7 open"), outcome.text()),
                                 () -> assertFalse(outcome.text().contains("blocks the plan"), outcome.text()),
-                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "fix-relay/Q-008", null),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", plan + "/" + id, null),
                                                     outcome.target()));
+        }
+
+        private static String questionId() {
+            return "Q-" + Generators.integers(100, 999).next();
+        }
+
+        /** A scope id of its own: each is longer than the one before it. */
+        private String scopeId() {
+            scopes++;
+            return Generators.letterStrings(4, 8).next() + "-x".repeat(scopes);
+        }
+
+        /** Has a scope ask a decision, and answers its address. */
+        private String openDecision(String route, String scope, String id, String blocks) {
+            sideBodies.put("/api/v1/" + route + "/" + scope + "/decisions/" + id, ENVELOPE.replace("Q-007", id)
+                                .replace("\"blocks\":\"plan\"", "\"blocks\":\"" + blocks + "\""));
+            return scope + "/" + id;
+        }
+
+        private static String scopeOf(String address) {
+            return address.substring(0, address.indexOf('/'));
+        }
+
+        private Run runNaming(String kind, String subject, String ref, String after) throws Exception {
+            return runWithReply(kind, subject, "{\"kind\":\"decision\",\"id\":\"" + ref + "\"}", ENVELOPE,
+                                "/api/v1/plans/fix-relay/decisions/Q-007", after);
         }
 
         @Test

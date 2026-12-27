@@ -267,6 +267,14 @@ public final class AnswerCommand implements Callable<Integer> {
      */
     private boolean resolveAddress(RuntimeClient runtime, String locale) {
         if (plan != null) {
+            // An address says its scope too, as the number of a row does; only one of that plan is meant then.
+            var address = questionId;
+            var end = address.lastIndexOf('/');
+            if (end > 0 && !plan.equals(address.substring(0, end))) {
+                notFound(address, locale);
+                return false;
+            }
+            questionId = end > 0 ? address.substring(end + 1) : address;
             scopeId = plan;
             decisionPath = API_V1_PLANS + OperatorUrlUtil.encodePathSegment(plan) + "/decisions/"
                                 + OperatorUrlUtil.encodePathSegment(questionId);

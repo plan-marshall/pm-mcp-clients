@@ -292,8 +292,14 @@ final class ConsoleCompleter implements Completer {
         if (alone.isBlank()) {
             return;
         }
-        // An id that decisions of several scopes have is completed by the address of each.
-        var id = sharedIds.contains(alone) ? OverviewFormatting.needsItemCommand(item).getLast() : alone;
+        // An id that decisions of several scopes have is completed by the address of each; an item whose scope
+        // cannot be read has none.
+        var command = OverviewFormatting.needsItemCommand(item);
+        var shared = sharedIds.contains(alone);
+        if (shared && !"answer".equals(command.getFirst())) {
+            return;
+        }
+        var id = shared ? command.getLast() : alone;
         var title = item.plan() != null && item.plan().title() != null ? item.plan().title() : "";
         var description = TerminalSanitizer.sanitizeLine(title.isBlank() ? waiting : title + Glyphs.SEP + waiting);
         add(found, new Candidate(id, id, group, description, null, null, true));

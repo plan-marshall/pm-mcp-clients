@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Clock;
 import java.time.Instant;
@@ -178,11 +179,16 @@ class ProjectsOverviewLevelTest {
     @Test
     @DisplayName("a row prints the full address of a decision whose id another row has too")
     void sharedDecisionIdsInFull() {
+        var one = Generators.letterStrings(4, 8).next();
+        var other = one + "-" + Generators.letterStrings(4, 8).next();
+        var first = Generators.letterStrings(2, 4).next();
+        var second = Generators.letterStrings(2, 4).next();
+        var link = "/decisions/" + first + "%20" + second;
         var level = level(needsPage(
-                            new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/Q%207", null, null,
-                                                null, clock.instant(), "plan"),
-                            new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/storage-v2/decisions/Q%207", null, null,
-                                                null, clock.instant(), "plan")),
+                            new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/" + one + link, null, null, null,
+                                                clock.instant(), "plan"),
+                            new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/" + other + link, null, null, null,
+                                                clock.instant(), "plan")),
                             List.of(), List.of());
 
         var drawn = level.rows("en", clock, 120, 40, Set.of()).stream()
@@ -190,9 +196,11 @@ class ProjectsOverviewLevelTest {
                             .map(row -> compose(row, 120 - 2)).toList();
 
         assertAll(
-                            () -> assertTrue(drawn.getFirst().contains("answer fix-relay/Q 7"), drawn.toString()),
-                            () -> assertTrue(drawn.getLast().contains("answer storage-v2/Q 7"), drawn.toString()),
-                            () -> assertFalse(drawn.toString().contains("Q%207"), "the id is shown as it is: " + drawn));
+                            () -> assertTrue(drawn.getFirst().contains("answer \"" + one + "/" + first + " " + second + "\""),
+                                                drawn.toString()),
+                            () -> assertTrue(drawn.getLast().contains("answer \"" + other + "/" + first + " " + second + "\""),
+                                                drawn.toString()),
+                            () -> assertFalse(drawn.toString().contains("%20"), "the id is shown as it is: " + drawn));
     }
 
     @Test

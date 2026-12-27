@@ -223,6 +223,31 @@ class AnswerRefusalTest {
         assertTrue(targets.stream().allMatch(t -> t.contains(" /api/v1/plans/" + planId + "/decisions/Q-001")), targets.toString());
     }
 
+    @ParameterizedTest(name = "of the plan --plan names: {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("an address beside --plan names the decision of that plan, and nothing where it names another scope")
+    void addressBesideThePlan(boolean ofThatPlan) throws Exception {
+        var planId = text();
+        var address = (ofThatPlan ? planId : planId + "-" + text()) + "/Q-001";
+        var targets = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            targets.add(request.target());
+            if ("GET".equals(request.method())) {
+                response.json(200, planEnvelope());
+            } else {
+                response.json(200, "{\"ok\":true}");
+            }
+        });
+
+        run("en", new byte[0], "answer", address, "1", "--plan", planId);
+
+        var path = "/api/v1/plans/" + planId + "/decisions/Q-001";
+        assertAll(
+                            () -> assertEquals(ofThatPlan, targets.contains(path), targets.toString()),
+                            () -> assertTrue(targets.stream().allMatch(target -> target.startsWith(path)), targets.toString()),
+                            () -> assertEquals(!ofThatPlan, err.toString().contains(address), err.toString()));
+    }
+
     private static final String UNREADABLE = "Q-001 could not be read, so it is not known whether it has parts;"
                         + " nothing was sent. Answer it in the dialogue.";
 
