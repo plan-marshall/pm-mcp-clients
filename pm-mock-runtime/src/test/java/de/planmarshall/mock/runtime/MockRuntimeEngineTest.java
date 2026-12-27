@@ -1296,7 +1296,6 @@ class MockRuntimeEngineTest {
                 decisionState("decisions.scopeless", List.of(),
                         List.of(decision(question, "entry", "start in pm-mcp-clients"))))), DECISION_SCENARIO));
         var path = "/api/v1/plans/fix-relay/decisions/" + question;
-        var auth = Map.of("Authorization", "Bearer " + runtimeToken);
         try (var live = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.RUNNING_WORK), runtimeToken,
                      deviceSecret)) {
             live.switchScenario(DECISION_SCENARIO);
@@ -1315,7 +1314,7 @@ class MockRuntimeEngineTest {
 
     @Test
     @DisplayName("a decision chat is taken whose plan asks the question, also where a later plan asks one of that id")
-    void decisionChatOfOneOfTwoPlans() throws Exception {
+    void decisionChatOfOneOfTwoPlans() {
         var question = "Q-" + Generators.integers(1000, 9999).next();
         registry.register(ScenarioLoader.load(decisionScenario(List.of(
                 decisionState("decisions.asked", List.of("fix-relay/" + question), List.of(
