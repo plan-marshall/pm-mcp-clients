@@ -15,39 +15,39 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a plan's operational activity changes ({@code activity.changed}).
+ * A plan's activity changed ({@code activity.changed}, PM-ARCH-11): it runs, it is pausing at a point, or
+ * it is paused. A pause, a start and a pause's point are announced by this event.
  *
- * @param planId   plan identifier
- * @param activity activity state ("running", "pausing", "paused", "waiting_for_you", "held")
- * @param point    point of pause ("task", "phase"), or {@code null}
+ * @param planId   the plan
+ * @param activity the activity: {@code running}, {@code pausing} or {@code paused}
+ * @param point    the pause's point while pausing, {@code task} or {@code phase}; {@code null} otherwise
  */
-public record ActivityChangedEvent(
-        String planId,
-        String activity,
-        @Nullable String point
-) {
-    public static final String EVENT_NAME = "activity.changed";
+public record ActivityChangedEvent(String planId, String activity, @Nullable String point) {
 
-    private static final String ACTIVITY_KEY = "activity";
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.ACTIVITY_CHANGED.wire();
 
+    private static final String TYPE = "ActivityChangedEvent";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public ActivityChangedEvent {
         Objects.requireNonNull(planId, "planId");
-        Objects.requireNonNull(activity, ACTIVITY_KEY);
+        Objects.requireNonNull(activity, "activity");
     }
 
     /**
-     * Converts to JSON tree map.
-     *
-     * @return map representation
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("plan_id", planId);
-        map.put(ACTIVITY_KEY, activity);
+        map.put("activity", activity);
         if (point != null) {
             map.put("point", point);
         }
@@ -55,59 +55,32 @@ public record ActivityChangedEvent(
     }
 
     /**
-     * Serializes to JSON string.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from JSON tree map.
-     *
-     * @param map map representation
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
     public static ActivityChangedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) {
-            planId = JsonTree.string(map, "planId");
-        }
-        if (planId == null) {
-            throw new JsonFormatException("Missing plan_id in ActivityChangedEvent");
-        }
-
-        var activity = JsonTree.string(map, ACTIVITY_KEY);
-        if (activity == null) {
-            activity = JsonTree.string(map, "state");
-        }
-        if (activity == null) {
-            throw new JsonFormatException("Missing activity in ActivityChangedEvent");
-        }
-
-        var point = JsonTree.string(map, "point");
-        if (point == null) {
-            point = JsonTree.string(map, "pausing_point");
-        }
-
-        return new ActivityChangedEvent(planId, activity, point);
+        EventPayloads.requireMembers(EventName.ACTIVITY_CHANGED, map, TYPE);
+        return new ActivityChangedEvent(
+                EventPayloads.string(map, "plan_id", TYPE),
+                EventPayloads.string(map, "activity", TYPE),
+                EventPayloads.optionalString(map, "point", TYPE));
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param json JSON string
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
     public static ActivityChangedEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) {
-            throw new JsonFormatException("Expected JSON object for ActivityChangedEvent");
-        }
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

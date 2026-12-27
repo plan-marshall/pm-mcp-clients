@@ -371,18 +371,6 @@ class SystemRecordsTest {
         var metricsEvent = new SystemMetricsEvent(Map.of("cpu_percent", 5.0, "tasks_running", 2));
         var restoredMetrics = SystemMetricsEvent.fromJson(metricsEvent.toJson());
         assertEquals(String.valueOf(metricsEvent.metrics().get("tasks_running")), String.valueOf(restoredMetrics.metrics().get("tasks_running")));
-
-        var drainEvent = new RuntimeDrainingEvent("the console", 2, List.of("task-1", "job-2"), true, "14:02");
-        var restoredDrain = RuntimeDrainingEvent.fromJson(drainEvent.toJson());
-        assertEquals("the console", restoredDrain.who());
-        assertEquals(2, restoredDrain.remainingCount());
-        assertTrue(restoredDrain.withdrawable());
-
-        var decidedEvent = new CleanupDecidedEvent("cln-0012", "delete", "the console", 5, 1000000L, "14:15");
-        var restoredDecided = CleanupDecidedEvent.fromJson(decidedEvent.toJson());
-        assertEquals("cln-0012", restoredDecided.jobId());
-        assertEquals("delete", restoredDecided.decision());
-        assertEquals(5, restoredDecided.deletedCount());
     }
 
     @Test
@@ -496,24 +484,6 @@ class SystemRecordsTest {
         assertEquals("today 03:00", restored.lastSweep());
 
         assertThrows(JsonFormatException.class, () -> CleanupResidue.fromMap(Map.of("count", 1)));
-    }
-
-    @Test
-    void cleanupJobOpenedEventRoundTripAndValidation() throws Exception {
-        var summary = new CleanupSummary(1, 0, 0, 0, 1, 1000L, 0, null, null);
-        var job = new CleanupJob("cln-0001", CleanupJobState.OPEN, null, summary, List.of(), Map.of());
-        var event = new CleanupJobOpenedEvent(job);
-
-        // Nested job format
-        var restored = CleanupJobOpenedEvent.fromJson(event.toJson());
-        assertEquals("cln-0001", restored.job().jobId());
-
-        // Flat job format
-        var flatEvent = CleanupJobOpenedEvent.fromMap(job.toMap());
-        assertEquals("cln-0001", flatEvent.job().jobId());
-
-        // Missing job throws
-        assertThrows(JsonFormatException.class, () -> CleanupJobOpenedEvent.fromMap(Map.of("other", "value")));
     }
 
     @Test

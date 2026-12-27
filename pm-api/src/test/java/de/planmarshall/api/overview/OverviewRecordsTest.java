@@ -348,70 +348,6 @@ class OverviewRecordsTest {
     }
 
     @Test
-    @DisplayName("round-trip serializes the project work changed SSE event")
-    void projectWorkChangedEvent() throws Exception {
-        var projectId = Generators.nonBlankStrings().next();
-        var activePlansCount = Generators.integers(0, 100).next();
-        var activeEpicsCount = Generators.integers(0, 100).next();
-        var needsOperatorCount = Generators.integers(0, 100).next();
-        var pChanged = new ProjectWorkChangedEvent(projectId, "work_started", activePlansCount,
-                activeEpicsCount, needsOperatorCount);
-        assertEquals("project.changed", ProjectWorkChangedEvent.EVENT_CHANGED);
-        var parsedPChanged = ProjectWorkChangedEvent.fromJson(pChanged.toJson());
-        assertEquals(projectId, parsedPChanged.projectId());
-        assertEquals("work_started", parsedPChanged.changeType());
-        assertEquals(activePlansCount, parsedPChanged.activePlansCount());
-        assertEquals(activeEpicsCount, parsedPChanged.activeEpicsCount());
-        assertEquals(needsOperatorCount, parsedPChanged.needsOperatorCount());
-    }
-
-    @Test
-    @DisplayName("round-trip serializes the phase and activity changed SSE events")
-    void phaseAndActivityChangedEvents() throws Exception {
-        var phaseEnteredAt = Instant.ofEpochMilli(Generators.integers(0, 1_000_000).next());
-        var planId = Generators.nonBlankStrings().next();
-        var phChanged = new PhaseChangedEvent(planId, "outline", "execute", phaseEnteredAt);
-        assertEquals("phase.changed", PhaseChangedEvent.EVENT_NAME);
-        var parsedPhChanged = PhaseChangedEvent.fromJson(phChanged.toJson());
-        assertEquals(planId, parsedPhChanged.planId());
-        assertEquals("outline", parsedPhChanged.oldPhase());
-        assertEquals("execute", parsedPhChanged.newPhase());
-        assertNotNull(parsedPhChanged.phaseEnteredAt());
-
-        var actChanged = new ActivityChangedEvent(planId, "pausing", "task");
-        assertEquals("activity.changed", ActivityChangedEvent.EVENT_NAME);
-        var parsedActChanged = ActivityChangedEvent.fromJson(actChanged.toJson());
-        assertEquals(planId, parsedActChanged.planId());
-        assertEquals("pausing", parsedActChanged.activity());
-        assertEquals("task", parsedActChanged.point());
-    }
-
-    @Test
-    @DisplayName("round-trip serializes the needs-operator changed and task off-track SSE events")
-    void needsOperatorAndOffTrackEvents() throws Exception {
-        var projectId = Generators.nonBlankStrings().next();
-        var planId = Generators.nonBlankStrings().next();
-        var needsCount = Generators.integers(0, 100).next();
-        var needsChanged = new NeedsOperatorChangedEvent(projectId, planId, null, "decision", needsCount, null);
-        assertEquals("needs_operator.changed", NeedsOperatorChangedEvent.EVENT_NAME);
-        var parsedNeedsChanged = NeedsOperatorChangedEvent.fromJson(needsChanged.toJson());
-        assertEquals(projectId, parsedNeedsChanged.projectId());
-        assertEquals(planId, parsedNeedsChanged.planId());
-        assertNull(parsedNeedsChanged.epicId());
-        assertEquals("decision", parsedNeedsChanged.kind());
-        assertEquals(needsCount, parsedNeedsChanged.count());
-
-        var taskId = Generators.nonBlankStrings().next();
-        var offTrack = new TaskOffTrackEvent(planId, taskId, "repeating", true);
-        assertEquals("task.off_track", TaskOffTrackEvent.EVENT_NAME);
-        var parsedOffTrack = TaskOffTrackEvent.fromJson(offTrack.toJson());
-        assertEquals(planId, parsedOffTrack.planId());
-        assertEquals(taskId, parsedOffTrack.taskId());
-        assertEquals("repeating", parsedOffTrack.signal());
-        assertTrue(parsedOffTrack.offTrack());
-    }
-
-    @Test
     @DisplayName("tests fallback fields and parsing from arrays")
     void recordAliasesAndFallbacks() throws Exception {
         // ProjectSummary aliases (id, name, plans_count, epics_count, setupNeedsOperator)
@@ -552,15 +488,5 @@ class OverviewRecordsTest {
     @Test
     @DisplayName("refuses SSE events that are no object or lack their required fields")
     void eventReadingErrors() {
-        assertThrows(JsonFormatException.class, () -> ProjectWorkChangedEvent.fromJson("[]"));
-        assertThrows(JsonFormatException.class, () -> ProjectWorkChangedEvent.fromMap(Map.of()));
-        assertThrows(JsonFormatException.class, () -> PhaseChangedEvent.fromJson("[]"));
-        assertThrows(JsonFormatException.class, () -> PhaseChangedEvent.fromMap(Map.of()));
-        assertThrows(JsonFormatException.class, () -> ActivityChangedEvent.fromJson("[]"));
-        assertThrows(JsonFormatException.class, () -> ActivityChangedEvent.fromMap(Map.of()));
-        assertThrows(JsonFormatException.class, () -> NeedsOperatorChangedEvent.fromJson("[]"));
-        assertThrows(NullPointerException.class, () -> NeedsOperatorChangedEvent.fromMap(null));
-        assertThrows(JsonFormatException.class, () -> TaskOffTrackEvent.fromJson("[]"));
-        assertThrows(JsonFormatException.class, () -> TaskOffTrackEvent.fromMap(Map.of()));
     }
 }

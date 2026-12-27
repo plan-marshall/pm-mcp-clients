@@ -34,9 +34,9 @@ import de.planmarshall.api.json.JsonTree;
  * @param reason      mandatory operator reason when action is {@code "waive"} or {@code "decline"}
  * @param channel     operator channel ({@code cli} or {@code web}), or {@code null} when the client sent none
  * @param device      optional device identifier or label
- * @param requestId   the client's own identifier of this answer, echoed by {@link DecisionAnsweredEvent}; the
- *                    client attributes the answered event to its own request by it, and {@code null} when the
- *                    client sent none
+ * @param requestId   the client's own identifier of this answer, or {@code null} when the client sent none;
+ *                    {@link DecisionAnsweredEvent} does not carry it: a client knows its own answer from the
+ *                    response to its own act
  */
 public record DecisionAnswerRequest(
         int revision,

@@ -13,99 +13,71 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a decision is answered in any channel ({@code decision.answered}).
+ * A decision was answered ({@code decision.answered}, PM-ARCH-11). The answer is no member of the event:
+ * a client reads the decision at its address, and knows its own answer from the response to its own act.
  *
- * @param id      identifier of the answered decision
- * @param answer  summary or chosen option of the recorded answer
- * @param channel channel where answered ({@code cli} or {@code web}), or {@code null} when none is known; an
- *                absent channel stays absent and is never read as a default
- * @param device  optional device identifier or label
- * @param requestId the client's identifier of the answer that produced this event, echoed from
- *                  {@link DecisionAnswerRequest}; {@code null} when the answering client sent none, and then the
- *                  event names no one client's request
+ * @param address  the decision's address {@code <scope_id>/<question_id>}
+ * @param revision the decision's revision
+ * @param channel  the channel the answer came through
  */
-public record DecisionAnsweredEvent(
-        String id,
-        String answer,
-        @Nullable String channel,
-        @Nullable String device,
-        @Nullable String requestId
-) {
-    public static final String EVENT_NAME = "decision.answered";
+public record DecisionAnsweredEvent(String address, int revision, String channel) {
 
-    private static final String ANSWER_KEY = "answer";
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.DECISION_ANSWERED.wire();
 
+    private static final String TYPE = "DecisionAnsweredEvent";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public DecisionAnsweredEvent {
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(answer, ANSWER_KEY);
+        Objects.requireNonNull(address, "address");
+        Objects.requireNonNull(channel, "channel");
     }
 
     /**
-     * Converts to JSON tree map.
-     *
-     * @return map
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("id", id);
-        map.put(ANSWER_KEY, answer);
-        if (channel != null) {
-            map.put("channel", channel);
-        }
-        if (device != null) {
-            map.put("device", device);
-        }
-        if (requestId != null) {
-            map.put("request_id", requestId);
-        }
+        map.put("address", address);
+        map.put("revision", revision);
+        map.put("channel", channel);
         return map;
     }
 
     /**
-     * Serializes to JSON string.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from JSON map.
-     *
-     * @param map tree map
-     * @return parsed event
-     * @throws IOException on error
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
     public static DecisionAnsweredEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var id = JsonTree.string(map, "id");
-        if (id == null) throw new JsonFormatException("Missing id in DecisionAnsweredEvent");
-        var answer = JsonTree.string(map, ANSWER_KEY);
-        if (answer == null) answer = "";
-        var channel = JsonTree.string(map, "channel");
-        var device = JsonTree.string(map, "device");
-        var requestId = JsonTree.string(map, "request_id");
-        return new DecisionAnsweredEvent(id, answer, channel, device, requestId);
+        EventPayloads.requireMembers(EventName.DECISION_ANSWERED, map, TYPE);
+        return new DecisionAnsweredEvent(
+                EventPayloads.string(map, "address", TYPE),
+                EventPayloads.integer(map, "revision", TYPE),
+                EventPayloads.string(map, "channel", TYPE));
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param json JSON string
-     * @return parsed event
-     * @throws IOException on error
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
     public static DecisionAnsweredEvent fromJson(String json) throws IOException {
-        var parsed = JsonTree.parse(json);
-        var map = JsonTree.asObject(parsed);
-        if (map == null) throw new JsonFormatException("Expected JSON object for DecisionAnsweredEvent");
-        return fromMap(map);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

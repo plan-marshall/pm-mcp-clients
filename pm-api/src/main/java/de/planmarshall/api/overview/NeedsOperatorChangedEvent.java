@@ -15,109 +15,71 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when items waiting for the operator change on a project, plan, or epic, and,
- * with the machine's summary, on the machine itself ({@code needs_operator.changed}).
+ * A {@code needs_operator} summary changed ({@code needs_operator.changed}, PM-ARCH-11).
  *
- * @param projectId project identifier, or {@code null}
- * @param planId    plan identifier, or {@code null}
- * @param epicId    epic identifier, or {@code null}
- * @param kind      kind of wait ("decision", "stalled", "condition", "none"), or {@code null}
- * @param count     number of items waiting
- * @param summary   the machine's summary the event announces, or {@code null} for a plan, epic, or
- *                  project change
+ * @param kind    what the summary is of: {@code plan}, {@code epic}, {@code project} or {@code machine}
+ * @param id      the summarized plan, epic or project, or {@code null} for the machine
+ * @param summary the new summary, as the resource of the scope gives it
  */
-public record NeedsOperatorChangedEvent(
-        @Nullable String projectId,
-        @Nullable String planId,
-        @Nullable String epicId,
-        @Nullable String kind,
-        int count,
-        @Nullable NeedsOperatorSummary summary
-) {
-    public static final String EVENT_NAME = "needs_operator.changed";
+public record NeedsOperatorChangedEvent(String kind, @Nullable String id, NeedsOperatorSummary summary) {
+
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.NEEDS_OPERATOR_CHANGED.wire();
+
+    private static final String TYPE = "NeedsOperatorChangedEvent";
 
     /**
-     * Converts to JSON tree map.
-     *
-     * @return map representation
+     * @throws NullPointerException if a required member is {@code null}
+     */
+    public NeedsOperatorChangedEvent {
+        Objects.requireNonNull(kind, "kind");
+        Objects.requireNonNull(summary, "summary");
+    }
+
+    /**
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        if (projectId != null) {
-            map.put("project_id", projectId);
+        map.put("kind", kind);
+        if (id != null) {
+            map.put("id", id);
         }
-        if (planId != null) {
-            map.put("plan_id", planId);
-        }
-        if (epicId != null) {
-            map.put("epic_id", epicId);
-        }
-        if (kind != null) {
-            map.put("kind", kind);
-        }
-        map.put("count", count);
-        if (summary != null) {
-            map.put("needs_operator", summary.toMap());
-        }
+        map.put("needs_operator", summary.toMap());
         return map;
     }
 
     /**
-     * Serializes to JSON string.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from JSON tree map.
-     *
-     * @param map map representation
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
     public static NeedsOperatorChangedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var projectId = JsonTree.string(map, "project_id");
-        if (projectId == null) {
-            projectId = JsonTree.string(map, "projectId");
-        }
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) {
-            planId = JsonTree.string(map, "planId");
-        }
-        var epicId = JsonTree.string(map, "epic_id");
-        if (epicId == null) {
-            epicId = JsonTree.string(map, "epicId");
-        }
-
-        var kind = JsonTree.string(map, "kind");
-        var countNum = JsonTree.number(map, "count");
-        int count = countNum != null ? countNum.intValue() : 0;
-        var summaryMap = JsonTree.asObject(map.get("needs_operator"));
-        var summary = summaryMap != null ? NeedsOperatorSummary.fromMap(summaryMap) : null;
-
-        return new NeedsOperatorChangedEvent(projectId, planId, epicId, kind, count, summary);
+        EventPayloads.requireMembers(EventName.NEEDS_OPERATOR_CHANGED, map, TYPE);
+        return new NeedsOperatorChangedEvent(
+                EventPayloads.string(map, "kind", TYPE),
+                EventPayloads.optionalString(map, "id", TYPE),
+                NeedsOperatorSummary.fromMap(EventPayloads.object(map, "needs_operator", TYPE)));
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param json JSON string
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
     public static NeedsOperatorChangedEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) {
-            throw new JsonFormatException("Expected JSON object for NeedsOperatorChangedEvent");
-        }
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

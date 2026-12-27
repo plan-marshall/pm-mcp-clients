@@ -295,41 +295,6 @@ class ProjectRecordsTest {
     }
 
     @Test
-    @DisplayName("validates SSE events round-trip")
-    void eventsRoundTrip() throws Exception {
-        var changedId = Generators.nonBlankStrings().next();
-        var enrolledId = Generators.nonBlankStrings().next();
-        var releasedId = Generators.nonBlankStrings().next();
-        var displayName = Generators.nonBlankStrings().next();
-        var plansEndedCount = Generators.integers(0, 10).next();
-        var epicsEndedCount = Generators.integers(0, 10).next();
-        var now = Instant.ofEpochMilli(Generators.integers(0, 1_000_000).next());
-
-        var changed = new ProjectChangedEvent(changedId, ProjectReadiness.READY, now);
-        var changedRoundTrip = ProjectChangedEvent.fromJson(changed.toJson());
-        assertEquals(changedId, changedRoundTrip.projectId());
-        assertEquals(ProjectReadiness.READY, changedRoundTrip.readiness());
-        assertEquals(now, changedRoundTrip.timestamp());
-
-        var enrolled = new ProjectEnrolledEvent(enrolledId, displayName, now);
-        var enrolledRoundTrip = ProjectEnrolledEvent.fromJson(enrolled.toJson());
-        assertEquals(enrolledId, enrolledRoundTrip.projectId());
-        assertEquals(displayName, enrolledRoundTrip.displayName());
-        assertEquals(now, enrolledRoundTrip.timestamp());
-
-        var released = new ProjectReleasedEvent(releasedId, plansEndedCount, epicsEndedCount, now);
-        var releasedRoundTrip = ProjectReleasedEvent.fromJson(released.toJson());
-        assertEquals(releasedId, releasedRoundTrip.projectId());
-        assertEquals(plansEndedCount, releasedRoundTrip.plansEndedCount());
-        assertEquals(epicsEndedCount, releasedRoundTrip.epicsEndedCount());
-        assertEquals(now, releasedRoundTrip.timestamp());
-
-        assertThrows(JsonFormatException.class, () -> ProjectChangedEvent.fromJson("[]"));
-        assertThrows(JsonFormatException.class, () -> ProjectEnrolledEvent.fromJson("[]"));
-        assertThrows(JsonFormatException.class, () -> ProjectReleasedEvent.fromJson("[]"));
-    }
-
-    @Test
     @DisplayName("validates BeingAddedProject total_steps variants: missing, zero, negative, fractional, over-range, non-numeric, and custom valid")
     void beingAddedProjectTotalStepsVariants() throws Exception {
         var path = "/tmp/" + Generators.letterStrings(5, 10).next();

@@ -13,58 +13,63 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a plan's composition instance changes ({@code instance.changed}).
+ * A plan has a new instance version ({@code instance.changed}, PM-ARCH-11); a client reads the process
+ * again.
  *
- * @param planId          plan identifier
- * @param instanceVersion new composition version number
- * @param reason          trigger description
+ * @param instanceVersion  the new instance version
+ * @param compositionEvent the composition event that made the version, or {@code null} when none is named
  */
-public record InstanceChangedEvent(
-        String planId,
-        int instanceVersion,
-        String reason
-) {
-    public static final String EVENT_NAME = "instance.changed";
+public record InstanceChangedEvent(int instanceVersion, @Nullable String compositionEvent) {
 
-    public InstanceChangedEvent {
-        Objects.requireNonNull(planId, "planId");
-        reason = reason != null ? reason : "composition updated";
-    }
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.INSTANCE_CHANGED.wire();
 
+    private static final String TYPE = "InstanceChangedEvent";
+
+    /**
+     * @return the payload with the catalogue's members, in the catalogue's order
+     */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("plan_id", planId);
         map.put("instance_version", instanceVersion);
-        map.put("reason", reason);
+        if (compositionEvent != null) {
+            map.put("composition_event", compositionEvent);
+        }
         return map;
     }
 
+    /**
+     * @return the payload as JSON
+     */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
+    /**
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
+     */
     public static InstanceChangedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) planId = JsonTree.string(map, "planId");
-        if (planId == null) throw new JsonFormatException("Missing plan_id in InstanceChangedEvent");
-
-        var verNum = JsonTree.number(map, "instance_version");
-        int instanceVersion = verNum != null ? verNum.intValue() : 1;
-
-        var reason = JsonTree.string(map, "reason");
-
-        return new InstanceChangedEvent(planId, instanceVersion, reason != null ? reason : "composition updated");
+        EventPayloads.requireMembers(EventName.INSTANCE_CHANGED, map, TYPE);
+        return new InstanceChangedEvent(
+                EventPayloads.integer(map, "instance_version", TYPE),
+                EventPayloads.optionalString(map, "composition_event", TYPE));
     }
 
+    /**
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
+     */
     public static InstanceChangedEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) throw new JsonFormatException("Expected JSON object for InstanceChangedEvent");
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

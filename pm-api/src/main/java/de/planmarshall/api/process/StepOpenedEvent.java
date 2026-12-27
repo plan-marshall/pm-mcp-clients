@@ -14,59 +14,69 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a step is opened ({@code step.opened}).
+ * A firing of a step opened ({@code step.opened}, PM-ARCH-11).
  *
- * @param planId    plan identifier
- * @param stepId    step identifier
- * @param timestamp time opened
+ * @param nodeId the node of the process
+ * @param stepId the step
+ * @param firing the number of the firing, counted from 1
  */
-public record StepOpenedEvent(
-        String planId,
-        String stepId,
-        String timestamp
-) {
-    public static final String EVENT_NAME = "step.opened";
+public record StepOpenedEvent(String nodeId, String stepId, int firing) {
 
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.STEP_OPENED.wire();
+
+    private static final String TYPE = "StepOpenedEvent";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public StepOpenedEvent {
-        Objects.requireNonNull(planId, "planId");
+        Objects.requireNonNull(nodeId, "nodeId");
         Objects.requireNonNull(stepId, "stepId");
-        timestamp = timestamp != null ? timestamp : "";
     }
 
+    /**
+     * @return the payload with the catalogue's members, in the catalogue's order
+     */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("plan_id", planId);
+        map.put("node_id", nodeId);
         map.put("step_id", stepId);
-        map.put("timestamp", timestamp);
+        map.put("firing", firing);
         return map;
     }
 
+    /**
+     * @return the payload as JSON
+     */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
+    /**
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
+     */
     public static StepOpenedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) planId = JsonTree.string(map, "planId");
-        if (planId == null) throw new JsonFormatException("Missing plan_id in StepOpenedEvent");
-
-        var stepId = JsonTree.string(map, "step_id");
-        if (stepId == null) stepId = JsonTree.string(map, "stepId");
-        if (stepId == null) throw new JsonFormatException("Missing step_id in StepOpenedEvent");
-
-        var timestamp = JsonTree.string(map, "timestamp");
-
-        return new StepOpenedEvent(planId, stepId, timestamp != null ? timestamp : "");
+        EventPayloads.requireMembers(EventName.STEP_OPENED, map, TYPE);
+        return new StepOpenedEvent(
+                EventPayloads.string(map, "node_id", TYPE),
+                EventPayloads.string(map, "step_id", TYPE),
+                EventPayloads.integer(map, "firing", TYPE));
     }
 
+    /**
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
+     */
     public static StepOpenedEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) throw new JsonFormatException("Expected JSON object for StepOpenedEvent");
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

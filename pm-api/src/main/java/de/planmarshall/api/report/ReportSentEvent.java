@@ -14,77 +14,71 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a new report is generated and sent to clients ({@code report.sent}).
+ * A report was sent ({@code report.sent}, PM-ARCH-11). The report itself is no member of the event: a
+ * client reads it by its id.
  *
- * @param report the report item
+ * @param reportId the report
+ * @param kind     the report's kind
+ * @param from     who sent it
  */
-public record ReportSentEvent(ReportItem report) {
+public record ReportSentEvent(String reportId, String kind, String from) {
 
-    public static final String EVENT_NAME = "report.sent";
-    private static final String FIELD_REPORT = "report";
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.REPORT_SENT.wire();
 
+    private static final String TYPE = "ReportSentEvent";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public ReportSentEvent {
-        Objects.requireNonNull(report, FIELD_REPORT);
+        Objects.requireNonNull(reportId, "reportId");
+        Objects.requireNonNull(kind, "kind");
+        Objects.requireNonNull(from, "from");
     }
 
     /**
-     * Converts to JSON tree map.
-     *
-     * @return map
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(FIELD_REPORT, report.toMap());
+        map.put("report_id", reportId);
+        map.put("kind", kind);
+        map.put("from", from);
         return map;
     }
 
     /**
-     * Serializes to JSON string.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from a JSON map.
-     *
-     * @param map tree map
-     * @return parsed event
-     * @throws IOException on error
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
     public static ReportSentEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var reportObj = map.get(FIELD_REPORT);
-        if (reportObj == null) {
-            // Check if map itself represents the report item
-            if (map.containsKey("id") && map.containsKey("kind")) {
-                return new ReportSentEvent(ReportItem.fromMap(map));
-            }
-            throw new JsonFormatException("Missing report field in ReportSentEvent");
-        }
-        var rm = JsonTree.asObject(reportObj);
-        if (rm == null) throw new JsonFormatException("Expected JSON object for report in ReportSentEvent");
-        return new ReportSentEvent(ReportItem.fromMap(rm));
+        EventPayloads.requireMembers(EventName.REPORT_SENT, map, TYPE);
+        return new ReportSentEvent(
+                EventPayloads.string(map, "report_id", TYPE),
+                EventPayloads.string(map, "kind", TYPE),
+                EventPayloads.string(map, "from", TYPE));
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param json JSON string
-     * @return parsed event
-     * @throws IOException on error
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
     public static ReportSentEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) {
-            throw new JsonFormatException("Expected JSON object for ReportSentEvent");
-        }
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

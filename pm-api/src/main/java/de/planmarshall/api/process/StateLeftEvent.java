@@ -14,70 +14,74 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a process node is left ({@code state.left}).
+ * A state was left ({@code state.left}, PM-ARCH-11).
  *
- * @param planId          plan identifier
- * @param nodeId          node identifier
- * @param state           terminal state of the node ("done", "failed")
- * @param run             run count
- * @param durationSeconds duration in seconds
+ * @param nodeId  the node of the process
+ * @param stateId the state
+ * @param kind    the state's kind
+ * @param outcome the outcome the state was left with
  */
-public record StateLeftEvent(
-        String planId,
-        String nodeId,
-        String state,
-        int run,
-        long durationSeconds
-) {
-    public static final String EVENT_NAME = "state.left";
+public record StateLeftEvent(String nodeId, String stateId, String kind, String outcome) {
 
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.STATE_LEFT.wire();
+
+    private static final String TYPE = "StateLeftEvent";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public StateLeftEvent {
-        Objects.requireNonNull(planId, "planId");
         Objects.requireNonNull(nodeId, "nodeId");
-        state = state != null ? state : "done";
+        Objects.requireNonNull(stateId, "stateId");
+        Objects.requireNonNull(kind, "kind");
+        Objects.requireNonNull(outcome, "outcome");
     }
 
+    /**
+     * @return the payload with the catalogue's members, in the catalogue's order
+     */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("plan_id", planId);
         map.put("node_id", nodeId);
-        map.put("state", state);
-        map.put("run", run);
-        map.put("duration_seconds", durationSeconds);
+        map.put("state_id", stateId);
+        map.put("kind", kind);
+        map.put("outcome", outcome);
         return map;
     }
 
+    /**
+     * @return the payload as JSON
+     */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
+    /**
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
+     */
     public static StateLeftEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) planId = JsonTree.string(map, "planId");
-        if (planId == null) throw new JsonFormatException("Missing plan_id in StateLeftEvent");
-
-        var nodeId = JsonTree.string(map, "node_id");
-        if (nodeId == null) nodeId = JsonTree.string(map, "nodeId");
-        if (nodeId == null) throw new JsonFormatException("Missing node_id in StateLeftEvent");
-
-        var state = JsonTree.string(map, "state");
-        var runNum = JsonTree.number(map, "run");
-        int run = runNum != null ? runNum.intValue() : 1;
-
-        var durNum = JsonTree.number(map, "duration_seconds");
-        long durationSeconds = durNum != null ? durNum.longValue() : 0L;
-
-        return new StateLeftEvent(planId, nodeId, state != null ? state : "done", run, durationSeconds);
+        EventPayloads.requireMembers(EventName.STATE_LEFT, map, TYPE);
+        return new StateLeftEvent(
+                EventPayloads.string(map, "node_id", TYPE),
+                EventPayloads.string(map, "state_id", TYPE),
+                EventPayloads.string(map, "kind", TYPE),
+                EventPayloads.string(map, "outcome", TYPE));
     }
 
+    /**
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
+     */
     public static StateLeftEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) throw new JsonFormatException("Expected JSON object for StateLeftEvent");
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }
