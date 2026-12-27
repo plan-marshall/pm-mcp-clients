@@ -10,6 +10,7 @@
 package de.planmarshall.operator.overview;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -548,6 +549,38 @@ class OverviewFullScreenAppTest {
 
         await("the broken stream", () -> !app.buildScreen().connected());
         leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("a read that ends after the operator left signals nothing to the terminal")
+    void readAfterLeavingSignalsNothing() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var signals = new AtomicInteger();
+        virtual.terminal().handle(Terminal.Signal.WINCH, _ -> signals.incrementAndGet());
+        app.refreshReports();
+        assertEquals(1, signals.get(), "the open view is drawn again");
+        app.stop();
+
+        app.refreshReports();
+
+        assertAll(
+                            () -> assertEquals(2, requestsOf("/api/v1/reports"), "the read ended"),
+                            () -> assertEquals(1, signals.get(), "the terminal belongs to what runs next"));
+    }
+
+    @Test
+    @DisplayName("a read that ends when the terminal is closed already ends without a failure")
+    void readAfterTheTerminalClosed() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        // As the handler a dialogue's line reader leaves behind: it asks the terminal for its size.
+        virtual.terminal().handle(Terminal.Signal.WINCH, _ -> virtual.terminal().getSize());
+        virtual.close();
+
+        assertDoesNotThrow(app::refreshReports);
+
+        assertEquals(1, requestsOf("/api/v1/reports"));
     }
 
     @Test
@@ -1805,8 +1838,12 @@ class OverviewFullScreenAppTest {
                                 .toList();
             activityJson = ActivityKindsFixture.activity("", entries.toArray(String[]::new));
             openTheActivity();
-            var chosen = app.stack().rows().stream().filter(row -> row.line().contains(second)).findFirst().orElseThrow();
-            assertTrue(app.stack().select(chosen.id()));
+            // The read after the connection may still be on its way to the rows. A key selects under the
+            // monitor of the view; without it the rows of that read could put the selection back.
+            synchronized (app) {
+                var chosen = app.stack().rows().stream().filter(row -> row.line().contains(second)).findFirst().orElseThrow();
+                assertTrue(app.stack().select(chosen.id()));
+            }
             var left = entries.subList(firstLeft - 1, entries.size());
             activityJson = ActivityKindsFixture.activity("", left.toArray(String[]::new));
 

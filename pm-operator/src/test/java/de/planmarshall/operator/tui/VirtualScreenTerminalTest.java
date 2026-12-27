@@ -11,12 +11,19 @@ package de.planmarshall.operator.tui;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
+import org.jline.terminal.Terminal;
+import org.jline.utils.AttributedString;
+import org.jline.utils.Display;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -65,6 +72,57 @@ class VirtualScreenTerminalTest {
             term.typeAhead(keys);
 
             assertEquals(keys.length(), term.terminal().input().available());
+        }
+    }
+
+    @ParameterizedTest(name = "as bytes: {0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("a frame is on the screen once it is whole, and not while its first lines arrive")
+    void showsWholeFrames(boolean asBytes) throws Exception {
+        var line = Generators.letterStrings(30, 40).next();
+        var last = Generators.letterStrings(6, 12).next();
+        try (var term = VirtualScreenTerminal.create(80, 24)) {
+            var terminal = term.terminal();
+
+            for (int row = 0; row < 20; row++) {
+                write(terminal, asBytes, line + "\r\n");
+            }
+            var arrived = term.rawOutput();
+            var whileWritten = term.lines();
+            write(terminal, asBytes, last);
+            if (asBytes) {
+                terminal.output().flush();
+            } else {
+                terminal.flush();
+            }
+            var whole = term.lines();
+
+            assertAll(
+                                () -> assertTrue(arrived.contains(line), "the first lines arrived before the frame ended"),
+                                () -> assertFalse(whileWritten.contains(line), "no line of the unfinished frame is shown"),
+                                () -> assertTrue(whole.containsAll(List.of(line, last)), whole::toString));
+        }
+    }
+
+    private static void write(Terminal terminal, boolean asBytes, String text) throws IOException {
+        if (asBytes) {
+            terminal.output().write(text.getBytes(StandardCharsets.UTF_8));
+        } else {
+            terminal.writer().print(text);
+        }
+    }
+
+    @Test
+    @DisplayName("a frame the display draws is on the screen without another one after it")
+    void showsTheLastFrame() throws Exception {
+        var line = Generators.letterStrings(30, 40).next();
+        try (var term = VirtualScreenTerminal.create(80, 24)) {
+            var display = new Display(term.terminal(), true);
+            display.resize(term.terminal());
+
+            display.update(List.of(new AttributedString(line)), 0);
+
+            assertTrue(term.lines().contains(line), () -> term.lines().toString());
         }
     }
 

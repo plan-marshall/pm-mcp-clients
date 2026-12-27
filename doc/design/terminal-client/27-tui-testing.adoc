@@ -78,8 +78,10 @@ OSC, and the alternate-screen and cursor modes.
 
 The in-memory harness is a JLine `ExternalTerminal` over a scripted `InputStream` and a captured
 `OutputStream`. `type("j")` queues keys, `endOfInput()` ends the script, `resize(...)` raises the
-resize signal, and `screen()` parses what was drawn. `isClosed()` reports whether the JLine terminal
-was closed, which is how an ownership test tells a closed terminal from a borrowed one.
+resize signal, and `screen()` parses what was drawn. It shows whole frames only: what the view is
+still writing appears once the view flushes, so a test never reads half of a new frame. `rawOutput()`
+returns every byte written so far. `isClosed()` reports whether the JLine terminal was closed, which
+is how an ownership test tells a closed terminal from a borrowed one.
 
 The console hand-off is tested here in `PmConsoleHandoffTest`: a provider counts terminal creations,
 so the test asserts that console `plans` creates exactly one terminal, that the scope is set during
