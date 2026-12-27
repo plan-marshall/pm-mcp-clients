@@ -242,7 +242,7 @@ A listing verb prints one JSON document on stdout when it is given `--json`, and
 
 |`plan <plan_id> --json`
 |The plan's process tree; without a plan id, the running plans' list.
-|`GET /api/v1/plans/<plan_id>/process`, or `GET /api/v1/plans`
+|`GET /api/v1/plans/<plan_id>/process`, or the active plans across `GET /api/v1/projects` and `GET /api/v1/projects/<project_id>`
 
 |`plan <plan_id> --time --json`
 |Where the plan's time went: the object `time` as the runtime serves it, nothing computed by the client.

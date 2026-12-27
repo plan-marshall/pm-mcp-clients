@@ -12,7 +12,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc[State Catalogue, Machine Onboarding], link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc[Onboarding Aspects, Part 2], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[CLI, Coordination & Security, Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App]_
 
-Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here. `AGREED` because the speech role it designs is built in the clients and the mock runtime and is not proven against a daemon. The engine carries the role, its states, its methods and its transcription, and the daemon does not: it does not serve `POST /api/v1/transcriptions`. The rest of the document, steps ⑤ to ⑧, is built.
+Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here. `AGREED` because speech transcription (`transcribe`) it designs is built in the clients and the mock runtime and is not proven against a daemon. The engine carries transcription (`transcribe`), its states, its methods and its endpoint, and the daemon does not: it does not serve `POST /api/v1/transcriptions`. The rest of the document, steps ⑤ to ⑧, is built.
 
 [#roles]
 == ⑤ Roles (`roles.review`)
@@ -81,9 +81,9 @@ The advisory of a role, opened in place below its row:
 * Contract gaps: the facts `departure` and `departures[]` (here), `provider_id` (<<providers>>) and `unavailable` (<<plan-defaults>>) are read where the runtime sends them, and no engine specification names them yet. The gap goes to the operator, never filled from the mock.
 
 [#speech]
-=== The Speech Role (`roles.speech`, `roles.speech-consent`, `roles.speech-check`, `roles.speech-write`)
+=== Speech Transcription (`roles.speech`, `roles.speech-consent`, `roles.speech-check`, `roles.speech-write`)
 
-Below the overview, apart from the roles that plan and work, the speech role `transcribe`: how what the operator dictates becomes text (link:chat.adoc#methods[Chat and Voice, The Speech Role]). It is off by default; the overview's _Use the defaults_ leaves it off.
+Below the overview, apart from the roles that plan and work, speech transcription (`transcribe`, which is not a model role of the role set): how what the operator dictates becomes text (link:chat.adoc#methods[Chat and Voice, Speech Transcription]). It is off by default; the overview's _Use the defaults_ leaves it off.
 
 [source,text]
 ----
@@ -436,7 +436,7 @@ The run shows the step bar moving and each step's check lines as they report:
 ----
 
 * A provider whose token is missing stops the run in `providers.credentials` (<<providers-credentials>>) the same way; the automatic run never skips a step for want of a token.
-* *The speech role stays off*: the automatic run takes the default assignment for the planning roles only, leaves the speech role `transcribe` off and asks neither speech consent (link:../shared/consents.adoc#speech[Consents, The Speech Consents]); it is chosen later in the machine settings (link:machine-settings.adoc#speech[Machine Settings, The Speech Role]).
+* *Speech transcription stays off*: the automatic run takes the default assignment for the planning roles only, leaves speech transcription (`transcribe`) off and asks neither speech consent (link:../shared/consents.adoc#speech[Consents, The Speech Consents]); it is chosen later in the machine settings (link:machine-settings.adoc#speech[Machine Settings, Speech Transcription]).
 
 [#auto-result]
 === The Result (`auto.result`)
