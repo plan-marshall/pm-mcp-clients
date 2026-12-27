@@ -1,0 +1,30 @@
+# WS-05: The web app after its second review
+
+epic: ui-improvements-3
+
+## Charter
+
+Every finding of the web review and the agreed design of PLAN-43 is built in the web app, or listed with its reason.
+
+## Scope
+
+- In scope: plans A, B, C, F and G of the design review and 368 findings
+- Out of scope: the timeline, plan E, and what waits for a design
+
+## Plans
+
+| Plan | Status | Notes |
+|------|--------|-------|
+| PLAN-UI3-5-frame-first-call-and-lost-pages | staged | The frame, the first call, and the pages without a target |
+| PLAN-UI3-6-columns-and-shared-controls | staged | Narrow windows and the controls every page uses |
+| PLAN-UI3-7-plan-page-state-process-and-acts | staged | The page of a plan: its state, its process, its holds and its acts |
+| PLAN-UI3-8-time-in-lists-epics-and-reports | staged | Where the time went: running work, epics, ended work and the report |
+| PLAN-UI3-9-decisions-reviews-and-chat | staged | Decisions, reviews and the chat |
+| PLAN-UI3-10-machine-setup-and-settings | staged | Setting up the machine, and its settings |
+| PLAN-UI3-11-projects-starting-work-and-decomposition | staged | Projects, starting work, and the decomposition of an epic |
+| PLAN-UI3-12-system-cleanup-reports-and-designer | staged | System, cleanup, the list of reports, and the process designer |
+| PLAN-UI3-13-the-bear-and-the-last-pass | staged | The bear in its places, the German acts, and the last pass over the web app |
+
+## Sequencing and Surface Notes
+
+- Order: 5 and 6 first; 7, 9, 11 and 12 after 6; 10 after 5; 8 after 7, 9 and 12; 13 last.

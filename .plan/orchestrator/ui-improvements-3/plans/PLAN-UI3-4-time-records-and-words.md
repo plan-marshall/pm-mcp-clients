@@ -1,0 +1,145 @@
+# PLAN-UI3-4: The foundation: the time of a plan on the wire, its words, and a mock that tells the truth
+
+epic: ui-improvements-3
+workstream: WS-04
+
+> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+
+## Objective
+
+The agreed design shows where the time of a plan goes, but neither client reads it: the open waits stand only in `GET /api/v1/plans/{id}`, which no client calls. This plan builds the records, the words and the test data once, so that the web app and the terminal can then be built side by side without writing the same files. No screen changes except where a wrong value is corrected.
+
+## Deliverables
+
+1. **The records of the time**
+   - What: In `pm-api`, read with the streaming parser: the plan's resource with `time` (`now` with `waits[]`, `split[]`, `unmeasured`, `reasons[]`, `phases[]`), the short form of a row (`state_entered_at`, `wait`), the time of an epic and of a completion report, as `02-local-api-resources.adoc#plan-time` of the documentation states them. Figures may have three decimals. An unknown group, reason or kind of `subject` is kept as text and never refused.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
+2. **The words of the time, once for both clients**
+   - What: The keys of `time-texts.adoc` in the area `common`, `en` and `de`, their order and signs; the keys both clients use in `overview`, `epic_view`, `reports` and `plan_view`. This is the agreed exception to the rule that a key comes with its screen: the two client plans follow at once. The sentence of a plan's state is derived in Java and in TypeScript: one table of cases as test data holds both to the same result.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
+3. **Why a step was left out**
+   - What: `PruneReason` knows three reasons, the design thirteen (`plan-route-texts.adoc`), and `typical-run` already serves others. All thirteen are read, with their words.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
+4. **What waits has a title, a review's item its disposition**
+   - What: `NeedsOperatorItem` carries the `title` of a decision (N-1). A review's item is read by `disposition`, not `state`, in `pm-api`, the web client and the mock (L3-1 of PLAN-39); against a real runtime the web app shows no open item today. The five review items of the two scenarios follow.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
+5. **A task's activity page by page**
+   - What: `TaskActivity` gets `next_cursor` and `has_more`, `gap_count` goes; the mock pages and opens the stream at the same cursor (A-1). Both clients read further pages; their screens stay as they are.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
+6. **The mock and the test helper**
+   - What: The fall-through of `handleCompletionRoute` is limited to the routes of the state, so `reports.empty` and `reports.completion-*` answer 404 (L3-5 of PLAN-43). The epic's token figures of `typical-run` are filled in the generator, and the scenario is written again by it. The overlay that served `time` beside the records goes. `scenarioMockFetch.ts` serves the routes of a state.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
+
+### Settle first
+
+- Decided by the operator on 2026-12-27: the German word for a plan the person paused is "pausiert", no longer "angehalten". `time-texts.adoc` and `time.adoc` follow here, and so does `state.plan.paused`.
+- The words for unmeasured time that comes from builds and holds without a record (L3-2 of PLAN-43's landing): two more reasons in `time-texts.adoc`, in the pattern of the ones there.
+- How a row says that a plan is held when its first open wait is another one (L3-3). Asked in `ui-improvements-orchestrator-010` of core and T-2 of the documentation. Without an answer: the row's own `phase_state` says held, and the time is the one of the hold's record.
+
+## Standing Constraints
+
+- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
+- **At most 90 changed files** in a pull request; the estimate is 65. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
+- **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
+- **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
+- **Texts belong to both clients:** a changed key is searched in `pm-web-app` and `pm-operator`, and the tests of both follow. German acts in the du form; words for leaving stay.
+- **Ports:** mock web `21040`, app `21041`. Never stop or reuse a process this worktree did not start.
+- **No new dependency or plugin.** Java 25, no generic exception caught or thrown, JUnit 5 only, input from `Generators`; no timer wait in a test; `svelte/store` stays the state model; no shim and no second spelling.
+- **Zero open Sonar findings** on the new code; `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). A dismissal only on the operator's selection.
+- **Web skills (the operator, 2026-11-29):** load `svelte-core-bestpractices` before the first change to a Svelte file and `modern-web-guidance` before the first change to HTML, CSS or client code (only `search` and `retrieve`, with `DISABLE_TELEMETRY=1`). Where they disagree with this repository, the repository wins.
+- **Parts copied by `cui-workflow`** (rule 7 of the epic) that change here are named in the landing, each with its finding or decision.
+- The main checkouts are never edited; work only in the session's own worktree and branch. Other plans run at the same time.
+
+## Claim Labels
+
+- OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
+- HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 65 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: a real runtime will serve the members of the time as `02-local-api-resources.adoc#plan-time` states them; the engine's side is not built yet — confirm at `origin/main` of `plan-marshall-documentation` (verify-at-outline)
+
+## Expected Surface
+
+The unit test beside each named part belongs to it. New files are named in the deliverables.
+
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/overview/ActivePlanSummary.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/overview/ActiveEpicSummary.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/control/EpicResource.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/report/PlanCompletionReport.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/display/Display.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/process/PruneReason.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/overview/NeedsOperatorItem.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/control/ReviewItemResource.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/process/TaskActivity.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/overview/OverviewRecordsTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/control/ControlResourcesTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/report/ReportRecordsTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/contract/NullableContractTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/display/DisplayTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/process/ProcessTreeTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/overview/NeedsAndFindContractTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/control/ReviewResourceTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/TypicalRunTimeTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/TypicalRunScenarioTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/TypicalRunFiguresTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/RunningWorkScenarioTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/EpicViewScenarioTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/PlanViewScenarioTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/typical-run.json`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/running-work.json`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/fully-onboarded.json`
+- HYPOTHESIS: `pm-mock-runtime/scripts/typical-run/typical_run.py`
+- HYPOTHESIS: `pm-web-app/src/lib/api/client.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/api/client.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/api/scenarioMockFetch.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/api/scenarioMockFetch.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/FindingsReviewModal.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/FindingsReviewModal.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/utils/reviewProposal.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/utils/reviewProposal.test.ts`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/WorkerActivityLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/WorkerActivityStream.java`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/common.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/common.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/overview.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/overview.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/epic_view.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/epic_view.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/reports.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/reports.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/plan_view.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/plan_view.de.properties`
+- HYPOTHESIS: `doc/design/shared/time.adoc`
+- HYPOTHESIS: `doc/design/shared/time-texts.adoc`
+- HYPOTHESIS: `doc/design/shared/time-places.adoc`
+- HYPOTHESIS: `doc/design/shared/plan-route-texts.adoc`
+
+## Dependencies and Sequencing
+
+- Depends on: none
+- Starts after PLAN-40 of `ui-improvements-2` has landed: that plan renames events, adds `plan.wait_changed` and changes the mock engine and the same scenarios. The line above cannot name a plan of another epic. PLAN-UI3-7, -8, -9, -16 and -17 build on this plan.
+
+## Hand-Off Command
+
+```text
+/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-4-time-records-and-words.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec edits repository source and ITS OWN plan directory only. It never creates, edits, or deletes any file under `.plan/orchestrator/`, with the one exception of its own `inbox/{sender}-{seq}` message through the inbox verb; the exception's qualifiers and the sole sanctioned write mechanism are stated in `persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.

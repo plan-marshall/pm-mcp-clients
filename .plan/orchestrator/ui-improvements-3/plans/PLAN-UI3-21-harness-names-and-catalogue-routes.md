@@ -1,0 +1,129 @@
+# PLAN-UI3-21: The verb `harness`, five names, and the catalogues on their specified routes
+
+epic: ui-improvements-3
+workstream: WS-06
+
+> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+
+## Objective
+
+The command is registered as `client` and has to be `harness`; `doc/plans/harness-decision-log-hold-names.adoc` describes this and four more renamings. The catalogue verbs and the mock agree with each other on a form the contract does not have.
+
+## Deliverables
+
+1. **The renamings**
+   - What: As the work package lists them, in its order; it is then closed as its rules say.
+   - Findings:
+     - CR2-292 (minor): Client verbs name neither the harnesses nor the next step
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+2. **The options of the harness verbs**
+   - What: `--scope user|project` on `install`, `update` and `remove`, `--yes` on the first two, refused where enforcement would get weaker (`01-cli-and-installer.adoc#harness-installer`). Whether every subcommand but `status` becomes a request to the runtime is new behaviour: when the routes are not specified, it is named in the landing and not built.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
+3. **The catalogue on its routes**
+   - What: One revision for each file, `PUT` and `DELETE` of a record with its members, `enabled` as a member; terminal and mock in the same change (K-1, `#catalogue-bodies`).
+   - Findings:
+     - CR2-214 (minor): Catalogue members are not set under their record in English
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+4. **A finding of the check has a `code`**
+   - What: In `pm-api`, the mock and the terminal, which writes words for each class.
+   - Findings:
+     - CR2-213 (minor): `config check` ends in bare class names
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+
+### Settle first
+
+- The package names `pm-relay` and `pm-web-e2e`, where no hit was found: search again.
+- `FIELD_DECISIONS` of `PlanCompletionReport` is the report's own name and stays.
+- The web app's catalogue settings wait for a design.
+
+## Standing Constraints
+
+- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
+- **At most 90 changed files** in a pull request; the estimate is 70. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
+- **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
+- **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
+- **Texts belong to both clients:** a changed key is searched in `pm-web-app` and `pm-operator`, and the tests of both follow. German acts in the du form; words for leaving stay.
+- **Ports:** mock web `21210`, app `21211`. Never stop or reuse a process this worktree did not start.
+- **No new dependency or plugin.** Java 25, no generic exception caught or thrown, JUnit 5 only, input from `Generators`; no timer wait in a test; `svelte/store` stays the state model; no shim and no second spelling.
+- **Zero open Sonar findings** on the new code; `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). A dismissal only on the operator's selection.
+- **Transcripts and capture sets** that show a changed line follow in the same pull request; they are written by the harness, never by hand.
+- The main checkouts are never edited; work only in the session's own worktree and branch. Other plans run at the same time.
+
+## Claim Labels
+
+- OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
+- HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 70 files — confirm by counting at the setup (verify-at-outline)
+
+## Expected Surface
+
+The unit test beside each named part belongs to it. New files are named in the deliverables.
+
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConfigCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/EnrolHarnessCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/HarnessDiscovery.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorGate.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PmOperator.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/CatalogueCommand.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/host/HostDetection.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/host/ProfileDocumentReader.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/intent/IntentDecider.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/intent/PlanIntentResource.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/resource/HarnessEnrolmentResource.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/config/ConfigCheckFinding.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/http/MockCatalogueRoutes.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/http/MockConfigRoutes.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/onboarding.json`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/fully-onboarded.json`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/reports-and-system.json`
+- HYPOTHESIS: `pm-web-app/src/lib/api/client.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/api/client.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/PlanIntentPanel.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/PlanIntentPanel.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/api/intentWireCatalogues.test.ts`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/ClientCommandTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/HarnessDiscoveryTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/OperatorGateTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/CatalogueCommandTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/http/MockCatalogueRoutesTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/http/MockConfigRoutesTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/config/ConfigCheckCodecTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/ConfigCommandTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/OnboardingScenarioTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/IntentScenarioTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/intent/IntentContractTest.java`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/operator.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/operator.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/system.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/system.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/settings.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/settings.de.properties`
+- HYPOTHESIS: `doc/design/terminal-client/01-commands.adoc`
+- HYPOTHESIS: `doc/design/terminal-client/08-transcripts-later.adoc`
+
+## Dependencies and Sequencing
+
+- Depends on: PLAN-UI3-10, PLAN-UI3-18
+- It renames in six modules, among them scenarios both setup plans change, so it runs with as little beside it as possible.
+
+## Hand-Off Command
+
+```text
+/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-21-harness-names-and-catalogue-routes.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec edits repository source and ITS OWN plan directory only. It never creates, edits, or deletes any file under `.plan/orchestrator/`, with the one exception of its own `inbox/{sender}-{seq}` message through the inbox verb; the exception's qualifiers and the sole sanctioned write mechanism are stated in `persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.
