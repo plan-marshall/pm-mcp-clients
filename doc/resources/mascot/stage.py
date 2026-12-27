@@ -25,7 +25,7 @@ import marks  # noqa: E402
 import model  # noqa: E402
 import shapes  # noqa: E402
 import traits  # noqa: E402
-from figure import LIGHT  # noqa: E402
+from figure import LIGHT, Part  # noqa: E402
 from scene import Scene, poses  # noqa: E402
 from shapes import Array  # noqa: E402
 
@@ -125,13 +125,14 @@ def _thing(name: str, verts: Array, faces: Array, material: bpy.types.Material, 
     return made
 
 
-def faced(mesh: shapes.Mesh, spin: float) -> None:
-    """Keep a drawn part facing the viewer when the figure is turned: a little wider on the near side, narrower on the far."""
-    middle = np.array([0, -model.FORWARD, 0])
+def faced(part: Part, spin: float, ahead: float) -> None:
+    """Keep a drawn part facing the viewer when the figure is turned; its middle slides toward where the figure looks."""
+    mesh, middle, turned = part.mesh, np.array([0, -ahead, 0]), np.sin(np.radians(spin))
     back = shapes.matrix(yaw=-spin)[:3, :3]
     verts = mesh.verts - middle
-    x, turned = verts[:, 0], np.sin(np.radians(spin))
-    verts[:, 0] = x * (1 - 0.22 * turned * np.clip(x, -1, 1)) + 0.6 * turned * np.clip(1 - (x / 3.5) ** 2, 0, 1)
+    x = verts[:, 0]
+    uneven = 0.22 if part.faced == model.HAT else 0  # the brim is a little wider on the near side, narrower on the far
+    verts[:, 0] = x * (1 - uneven * turned * np.clip(x, -1, 1)) + 0.6 * turned * np.clip(1 - (x / part.faced) ** 2, 0, 1)
     mesh.verts, mesh.normals = verts @ back.T + middle, mesh.normals @ back.T
 
 
@@ -146,13 +147,16 @@ def dress(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene: Sc
     """
     v = marshal.v
     near = {'head': HEAD, 'hat': HEAD, 'star': HEAD, 'board': scene.board.over if scene.board else 0, 'legs': -3.0, 'holster': 0.9}
-    for group, parts in marshal.build().items():
+    built = marshal.build()
+    built['head'] += [(part, marshal.rigid(part.mesh, 'head'), False) for part in marshal.tufts(spin + scene.head[0])]
+    built['body'] += [(part, marshal.trunk(part.mesh.verts), False) for part in marshal.waist(spin)]
+    for group, parts in built.items():
         base = -near.get(group, 0.0)
         for number, (part, weights, live) in enumerate(parts):
             front = base - part.ahead + (abs(np.sin(np.radians(spin))) * EAR_BACK if part.ear else 0)
             mesh, name = part.mesh, f'{group} {number}'
             if spin and part.faced:
-                faced(mesh, spin)
+                faced(part, spin, 0 if group in ('legs', 'feet', 'body', 'holster') else model.FORWARD)
 
             def hang(title: str, verts: Array, faces: Array, material: bpy.types.Material, kept: shapes.Mesh | None,
                      away: float, soft: bool = False) -> None:
@@ -195,10 +199,11 @@ def draw_arms(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene
     v, around = marshal.v, shapes.matrix(yaw=spin)
     chest = around @ _space(bones, 'chest')
     for side, arm in ((-1, scene.left), (1, scene.right)):
-        hole = marshal.armhole(side)
-        hole = shapes.apply_all(chest, hole[hole[:, 1] <= 0.01])[:, [0, 2]]
+        hole = marshal.vest_side(side, chest)
         shoulder = shapes.apply(chest, marshal.shoulder(side))[[0, 2]]
-        joints = ((fit(v, arm.elbow), ELBOW_OUT), (fit(v, arm.at), WRIST_OUT))
+        board = scene.board  # a paw at the clipboard is as far before the body as the clipboard, and stays with it
+        by_it = board and np.hypot(arm.at[0] - board.at[0], arm.at[1] - board.at[2]) < 4.8 * board.size
+        joints = ((fit(v, arm.elbow), ELBOW_OUT), (fit(v, arm.at), -board.at[1] if by_it else WRIST_OUT))
         elbow, wrist = (shapes.apply(around, np.array([x, -out, z]))[[0, 2]] for (x, z), out in joints)
         drawn = limbs.sleeve(shoulder, elbow, wrist, hole, side, v['arm_w'], v['line_w'])
         drawn += limbs.paw(arm.shape, wrist, arm.turn, arm.flip, 1.1 * arm.size * v['paw'], v['line_w'])

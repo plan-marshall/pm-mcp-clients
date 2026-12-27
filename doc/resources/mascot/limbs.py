@@ -64,10 +64,23 @@ class Drawn:
 
 
 def bar(p: Array, one: Array, two: Array, thick: float, thin: float) -> Array:
-    """The distance to a bar with round ends."""
-    way = two - one
-    t = np.clip((p - one) @ way / max(way @ way, 1e-9), 0, 1)
-    return np.linalg.norm(p - one - t[:, None] * way, axis=1) - (thick + (thin - thick) * t)
+    """The distance to a bar with round ends, whose straight sides touch both rounds."""
+    way, lose = two - one, thick - thin
+    long = np.linalg.norm(way)
+    if long <= abs(lose) + 1e-6:  # the smaller round lies in the larger one
+        return np.linalg.norm(p - (one if lose > 0 else two), axis=1) - max(thick, thin)
+    lean = lose / long
+    up = np.sqrt(1 - lean**2)
+    along = (p - one) @ way / long
+    aside = np.abs((p - one) @ np.array([-way[1], way[0]]) / long)
+    at = along * up - aside * lean
+    side = aside * up + along * lean - thick
+    return np.where(at < 0, np.hypot(aside, along) - thick, np.where(at > long * up, np.hypot(aside, along - long) - thin, side))
+
+
+def closed(outline: Array) -> Field:
+    """A form given by its outline."""
+    return lambda p: shapes.outside(p, outline)
 
 
 def join(a: Array, b: Array, soft: float) -> Array:
@@ -163,7 +176,7 @@ def sleeve(shoulder: Array, elbow: Array, wrist: Array, hole: Array, side: int, 
         shoulder: The joint in the body.
         elbow: Where the arm bends.
         wrist: Where the paw begins.
-        hole: The front edge of the armhole, from top to bottom.
+        hole: The edge of the vest where the sleeve comes out, and the side of the body below.
         side: -1 is left in the picture.
         thick: The radius of the arm.
         line: The width of the ink.
@@ -177,7 +190,7 @@ def sleeve(shoulder: Array, elbow: Array, wrist: Array, hole: Array, side: int, 
         top = bar(p, shoulder, elbow, 1.04 * thick, 0.92 * thick)
         edge = np.interp(p[:, 1], hole[order, 1], hole[order, 0] * side)
         top = both(top, 0.94 * (edge - p[:, 0] * side))  # it comes out of the vest there
-        return join(top, bar(p, elbow, end, 0.92 * thick, 0.78 * thick), 0.16)
+        return join(top, bar(p, elbow, end, 0.92 * thick, 0.78 * thick), 0.30)
 
     joints = np.array([shoulder, elbow, end])
     low, high = joints.min(axis=0) - 1.1 * thick, joints.max(axis=0) + 1.1 * thick
@@ -195,7 +208,8 @@ def sleeve(shoulder: Array, elbow: Array, wrist: Array, hole: Array, side: int, 
         ray = elbow + np.linspace(0, 3 * thick, 90)[:, None] * inner
         start = ray[int(np.argmax(field(ray) > 0)) or -1]  # on the edge, in the corner of the bend
         path = np.array([start - thick * (a * inner + b * upper) for a, b in ((0, 0), (0.35, 0.06), (0.72, 0.24))])
-        parts.append(Drawn('sleeve fold', pen(path, 0.8 * line), 0.3))
+        if roll(path[1:2])[0] > 2 * line:  # not where only its tip would look out from under the cuff
+            parts.append(Drawn('sleeve fold', pen(path, 0.8 * line), 0.3))
     parts += [Drawn('cuff ink', ink(cut(roll, roll_low, roll_high, line)), 0.5),
               Drawn('cuff', coloured(roll, roll_low, roll_high, 'shirt', 0.13, 0.04), 0.6)]
     for k, share in enumerate((-0.45, 0.35)):
