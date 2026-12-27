@@ -208,7 +208,7 @@ The changes level follows its own capture: a read that lands while the level is 
 [#ended]
 === An Ended Plan
 
-A plan that has ended, opened from ended work (xref:15-overview.adoc#ended[Ended Work]) or by `plan <plan_id>`, shows as it ended, read from the archive: the header names its outcome (link:../shared/work-actions.adoc#outcomes[How a Plan Ends]), when it ended, and its reason (`Cancelled  Tue 15:44 · the approach is replaced by plan relay-v2`), and below it when it started and how long it ran in all; the route is the plan as it ended, its last round selected; nothing updates, and `a` offers _Chat…_ alone (`fix-relay has ended: its view, and a chat about it`; xref:19-actions.adoc#chat-ended[A Chat About Ended Work]); `c` opens its completion report (link:../shared/completion-report.adoc[Completion Report]), which `plan report <plan_id>` prints.
+A plan that has ended, opened from ended work (xref:15-overview.adoc#ended[Ended Work]) or by `plan <plan_id>`, shows as it ended, read from the archive: the header names its outcome (link:../shared/work-actions.adoc#outcomes[How a Plan Ends]), when it ended, and its reason (`Cancelled  Tue 15:44 · the approach is replaced by plan relay-v2`), and below it when it started and how long it ran in all; the route is the plan as it ended, opened at its last row (link:../shared/plan-view.adoc#position[Plan View, Where It Is]); nothing updates, and `a` offers _Chat…_ alone (`fix-relay has ended: its view, and a chat about it`; xref:19-actions.adoc#chat-ended[A Chat About Ended Work]); `c` opens its completion report (link:../shared/completion-report.adoc[Completion Report]), which `plan report <plan_id>` prints.
 
 [#tree]
 == Printed (`plan`)

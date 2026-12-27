@@ -48,7 +48,7 @@ plan-marshall  What needs you · what runs                     !2 2 h 30 min  �
 * *Paused glyph*: `‖` (`Glyphs.PAUSED`, U+2016) is the single-cell glyph of the paused and the pausing state in every layout; `⏸` is not drawn. A held plan carries `!`, because it waits for the operator.
 * *What stands in which band*: _Needs you_ holds every item with the plan it belongs to; a plan that waits for the operator as a whole is not repeated below it. _Runs now_ holds the plans that go on, one that waits for CI and one in which a decision blocks a single task among them. _Waits_ holds the plans the operator paused that wait for no answer.
 * *Runs now and Waits*: a row is the plan's title, its state with its sign, and at the right end the time this state has lasted (link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence]). From 100 columns a second line follows: the phase with its tasks, the pull request, the whole duration, the epic.
-* *Ended today*: plans that ended today, from the ended-work API, read their outcome, when they ended, their pull request and how long they ran: `merged 01:27 · #398 · ran 4 h 22 min` (how long is left out until the runtime serves it, link:../shared/time-places.adoc#served[The Time of a Plan, Every Place]).
+* *Ended today*: plans that ended today, the last one first, from the ended-work API, read their outcome, when they ended, their pull request and how long they ran: `merged 01:27 · #398 · ran 4 h 22 min` (how long is left out until the runtime serves it, link:../shared/time-places.adoc#served[The Time of a Plan, Every Place]).
 * *Minimum height*: the full-screen view needs at least 20 rows (`TuiLayout.MIN_ROWS`); below 20 rows it does not draw and names the reason `operator.tui.unavailable.too_small`.
 * *Status row*: a refusal, a disabled reason or a dropped-mnemonic note is drawn in the frame's status row — the last line of the body area, above the footer rule, reserved from the scrolling list so the selection and scroll position never hide it. The row belongs to the frame, never to the list's rows, and the next key the view handles clears it; typing at the filter bar and moving inside an open menu leave it standing until then.
 * *List*: one row per project, plan, or epic, the selected one marked `›` (`Glyphs.SELECTION`; ASCII `>`) and drawn inverted; the selection marker is no state glyph, so a selected running row reads `› ▶ running`; it scrolls when it is longer than the screen, with `3 more above` and `5 more below` at its edges, and below the width that fits the words with `↑ 3 more` and `↓ 5 more` (ASCII `^ 3 more`, `v 5 more`). Rows follow a single column grid (<<full-screen-grid>>).
@@ -416,8 +416,9 @@ level.
   longer, so a level leaves out at least as much there, under the same rule.
 
 * *Literal footers at 80, 120 and 200 columns:* every footer is built from the key registry; no level
-  builds its own. The literal lines the footer test asserts (English and German; the overview with 7
-  unread reports, the plan view of a running plan of an epic):
+  builds its own. The literal lines, in English and German, the overview with 7 unread reports, the plan
+  view of a running plan of an epic; the footer test asserts them, and those of the plan view change
+  there with the key `w`, which is not built yet:
 
 [cols="1,1,3",options="header"]
 |===
@@ -752,7 +753,20 @@ link:../../../pm-api/src/main/resources/messages/overview.de.properties[`overvie
 `operator.overview.help.views`, which are in
 link:../../../pm-api/src/main/resources/messages/operator.en.properties[`operator.en.properties`] and
 link:../../../pm-api/src/main/resources/messages/operator.de.properties[`operator.de.properties`]; the packs are the
-source of these texts, and this design does not repeat them.
+source of these texts, and this design does not repeat them. Two are still to be added, for the line of `status` that names the epic of a project's plans:
+
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`operator.status.all_in_epic`
+|all in epic {epic}
+|alle in Epic {epic}
+
+|`operator.status.some_in_epic`
+|{count} of them in epic {epic}
+|{count} davon in Epic {epic}
+|===
 
 Two values above are fragments rather than lines: `operator.overview.where.overview` is the
 `{where}` of `operator.overview.meanwhile` when the operator left the overview itself, and

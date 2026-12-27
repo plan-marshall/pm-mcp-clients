@@ -32,14 +32,14 @@ Which time stands in which place, in which order, and what gives way when the pl
 |the rows of its plans in the same answer; `created_at`
 
 |What waits, a row
-|The question of a decision, and its age: _2 h 30 min_; for a hold what it is about, once that is served, until then the plan’s title
-|the plan, the epic, what it blocks
-|the epic, what it blocks; the question wraps
+|The question of a decision, and at the right end how long it waits: _waits for 2 h 30 min_; for a hold what it is about, once that is served, until then the plan’s title, and _held for 33 min_
+|the plan, the epic, _since 11:45_, what it blocks
+|nothing: the question wraps, how long it waits stands below it, and the second line wraps
 |`since` and `title` of the item
 
 |The list beside a plan or an epic
-|The state in its short form with its time; an epic: _2 of 3 plans wait for you 2 h 30 min_
-|the phase
+|The state in its short form with its time; an epic: _2 wait for you 2 h 30 min_
+|—
 |there is no such list on the phone
 |in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity
 
@@ -92,9 +92,9 @@ Which time stands in which place, in which order, and what gives way when the pl
 |the epic’s `time`: `started_at` `total_seconds` `operator_seconds` `at_least`; its plans’ rows
 
 |Epic, the row of a plan
-|The state with its own time; a shipped plan: how and when it ended, and how long it ran; a deleted plan: that it was shipped, when it was deleted, and no time
-|phase and tasks, and a thin bar of its parts; all bars have one scale
-|the bar, then the phase
+|The state with its own time; an ended plan: how it ended, _merged_; a deleted plan: that it was shipped
+|a thin bar of its parts, all bars on one scale, with the whole duration at its end; a deleted plan: when it was deleted, and that nothing is known of its time any more
+|the bar gets shorter; the whole duration never gives way
 |in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; `plans[]` of the epic’s `time`: `total_seconds` `split[]` `unmeasured`; for a deleted plan its own address
 
 |Report, section _Time_
@@ -184,18 +184,18 @@ Which time stands in which place, in which order, and what gives way when the pl
 |in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; `created_at`
 
 |Epic, head and rows
-|As in the app, without the bar
-|—
-|the second line of a row
+|As in the app, without the bar; an ended plan also says when it ended and how long it ran: _merged 15:59 · ran 31 h 54 min_
+|below the head the epic’s own state; a running plan: _execute 3/5 · #412 · 10 h in all_
+|the epic’s start, then the second line of a row
 |as in the app
 
 |Plan, head
-|As in the app, fixed above the tree; the command that answers stands at the right end
+|As in the app, fixed above the route; the command that answers stands at the right end
 |_execute 7/16 · started 08:05 · 6 h 10 min in all_
 |tokens and change below 100 columns, then the pull request, the start and the whole duration
 |as the head in the app
 
-|Plan, the tree
+|Plan, the route
 |The time in a column of its own at the right end, that of what the line names
 |tasks, or what the round found
 |the cause is cut; the time never
@@ -226,7 +226,7 @@ Which time stands in which place, in which order, and what gives way when the pl
 |in the row: `state_entered_at`, and `wait` with `group` `reason` `since`; its activity; `created_at`
 
 |`plan <id>`
-|The head of the plan’s view, then the tree
+|The head of the plan’s view, then the route
 |—
 |as the view
 |as the view
@@ -331,6 +331,11 @@ The form of the time is specified (link:../../../../plan-marshall-documentation/
 |Whether it has `state_entered_at` and `wait`, as the row in the answer of the project has.
 |The epic
 |The client reads the project’s plans beside it and joins the two by the plan’s id
+
+|The event of a wait
+|`plan.wait_changed`, which carries the short form of a row when a wait opens or closes. It is specified, and nobody sends it yet.
+|Every row of a list
+|The state it was last served, read anew with the next event of the plan; until then a row can name a wait that has ended
 
 |Which open wait is the first
 |A row names one open wait. Where several are open, it has to be the one whose part counts now, and not the one that began first: a question and not the build that still runs beside it.

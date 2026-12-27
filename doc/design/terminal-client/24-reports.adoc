@@ -142,6 +142,7 @@ The keys are keys of navigation, the same in every language, like those of the o
 ----
 pm › plan report offline-queue
 offline-queue · completion report · merged · #412 · today 15:59
+  in ferry-booking › offline-bookings                plan offline-queue
   Outcome        the pull request #412 was merged into main
                  https://github.com/example/ferry-booking/pull/412
   Reason         —
@@ -162,6 +163,7 @@ offline-queue · completion report · merged · #412 · today 15:59
     ‖ paused                                                  47 min  Mon 19:29
     ! references.json changed outside plan-marshall           38 min  Tue 09:54
   by phase: plan report offline-queue --time
+  Change         68 files · +3351 −536 · 3 unplanned
   Deliverables   8 of 8 done
                    done  Store a booking on the device
                    done  Send waiting bookings when the line is back
@@ -175,14 +177,17 @@ offline-queue · completion report · merged · #412 · today 15:59
                  was rebased and is checked again
   Decisions      5
                    Q-033 Which sailings can be booked without a connection?
-                     (you, cli)
-                   Q-036 How long may a booking wait for the line? (you, web)
+                         Those of today and tomorrow · you, cli
+                   Q-036 How long may a booking wait for the line?
+                         Until its sailing departs · you, web
                    Q-041 Which booking wins when two devices took the last
-                     seat? (you, cli)
-                   Q-043 Does the harbour's report count a refused booking? (a
-                     quorum)
+                         seat?
+                         The first one the harbour received · you, cli
+                   Q-043 Does the harbour's report count a refused booking?
+                         No · a quorum
                    Q-047 A test file holds what looks like a real phone number.
-                     What shall happen to it? (you, cli)
+                         What shall happen to it?
+                         Keep it, it is invented · you, cli
   Own calls      2
                    design call         a waiting booking has no number until
                                        the harbour gives one · consistent
@@ -191,6 +196,7 @@ offline-queue · completion report · merged · #412 · today 15:59
                                        limit a minute of delay · ends when the
                                        harbour can be told at once · consistent
   Tokens         ≥ 3.96 M (≥ 3.60 M in · ≥ 0.35 M out)
+                 146 workers · 4 models · 20 of 173 tasks not measured
                  plan report offline-queue --tokens
 pm ›
 ----
@@ -209,6 +215,8 @@ pm ›
     finalize        7  19 h 24 min  z the machine slept 7 h 3 min
 ----
 
+* *The project, the epic and the plan's id* stand below the title, and the change (`report.completion.change`) before the deliverables, as on the page.
+* *A decision* is its id and its question, and below them, indented to the question, the answer with who gave it and where (`report.completion.decision_by`).
 * The states of the deliverables are words (`done`, `not done`, `dropped`), never a glyph alone. Tokens are counted in the number format of link:../shared/texts-and-languages.adoc#numbers[Texts and Languages, Numbers], never in money.
 * *Own calls* and *Change map* are those of link:../shared/completion-report.adoc#layout[Completion Report, Layout], printed in the order the runtime recorded them. The change map's diagram is printed as delivered, its leading spaces kept, in the fixed-width font of the console; it is never redrawn or re-wrapped.
 [source,text]

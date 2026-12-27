@@ -39,6 +39,10 @@ Keys of the area `plan_view` and, for one unit, of the area `designer`, shared b
 |{merges, select, yes {the merge} other {the end of the plan}}, or one more round
 |{merges, select, yes {der Merge} other {das Ende des Plans}} oder eine weitere Runde
 
+|`plan.route.next.phase_again`
+|{merges, select, yes {the merge} other {the end of the plan}}, or execute once more
+|{merges, select, yes {der Merge} other {das Ende des Plans}} oder noch einmal execute
+
 |`plan.route.again`
 |runs again after this
 |läuft danach wieder
@@ -104,8 +108,8 @@ Keys of the area `plan_view` and, for one unit, of the area `designer`, shared b
 |{count, plural, one {# Schritt} other {# Schritte}} fertig, am längsten {name} {duration}
 
 |`plan.route.steps_open`
-|{count, plural, one {# step} other {# steps}} not reached, many run only when something is found
-|{count, plural, one {# Schritt} other {# Schritte}} nicht erreicht, viele laufen nur, wenn etwas gefunden wird
+|{count, plural, one {# step} other {# steps}} not reached{landing, select, yes {, many run only when something is found} other {}}
+|{count, plural, one {# Schritt} other {# Schritte}} nicht erreicht{landing, select, yes {, viele laufen nur, wenn etwas gefunden wird} other {}}
 
 |`plan.route.tasks_done`
 |{count, plural, one {# task} other {# tasks}} done

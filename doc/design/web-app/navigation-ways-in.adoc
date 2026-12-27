@@ -107,7 +107,7 @@ The words of such a link name what it carries along, and the link leads where it
 |Settings
 |Setup of the machine is done: _Machine settings_
 |changes
-|A second plain button: a link in the sentence that says where the answers are changed, to the tab Setup.
+|A second plain button: a link in the sentence that says where the answers are changed, to the Settings.
 
 |Settings
 |What waits: a credential, or a harness bundle of the machine

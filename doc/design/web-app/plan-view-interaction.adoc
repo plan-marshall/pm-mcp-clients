@@ -95,7 +95,7 @@ There are four acts in the process, and none of them stands in for another:
 [#defaults]
 == Opening, Defaults, and Refresh
 
-* On a load without `node=` and without a task in the path, the route opens at the place where the plan is and selects it: the question or the hold that waits for the operator, else the phase whose task runs, with that task marked and in view, else the step that runs; an ended plan selects its last round, and where a running plan neither runs nor waits for anything the last row of the route is selected. In a narrow column nothing is selected; the row where the plan is carries its sign and is in view. Where the details stand beside the route they never open at “select something” while the route has a row. A task opens as a level only when the operator selects it — by its row or by a task's row in the details — and selecting it ends the follow mode (`follow=on`, link:navigation.adoc#url[Navigation, Addresses and History]).
+* On a load without `node=`, without `round=` and without a task in the path, the route opens at the place where the plan is and selects it: the question or the hold that waits for the operator, else the phase whose task runs, with that task marked and in view, else the step that runs; an ended plan selects the last row of its route (link:../shared/plan-view.adoc#position[Plan View, Where It Is]), and where a running plan neither runs nor waits for anything the last row of the route is selected. In a narrow column nothing is selected; the row where the plan is carries its sign and is in view. Where the details stand beside the route they never open at “select something” while the route has a row. A task opens as a level only when the operator selects it — by its row or by a task's row in the details — and selecting it ends the follow mode (`follow=on`, link:navigation.adoc#url[Navigation, Addresses and History]).
 * A refresh (`plan.changed`, `activity.changed`, `phase.changed`, `task.off_track`, `project.work_ended`) keeps the inspected subject when the refreshed process still shows it — matched by task id, by node id and by the number of its round, never by list position. What the operator opened or folded stays; when a new round begins, the one before it folds to its line, unless they had opened it. When the subject disappeared, or became `not_in_plan`, the same fallback order applies deliberately, and the address is replaced.
 * Nodes omitted from the process (`not_in_plan`) stand at the end of all steps, counted by their reason, and are not selectable.
 
@@ -105,7 +105,7 @@ There are four acts in the process, and none of them stands in for another:
 The details of a selected part say only what the process resource and its tasks contain:
 
 * *The head*: the path of the part (`Round 1 › finalize`), its name, and since when it runs, or how often it ran, for how long and from when to when (`7 runs, 30 min, from Mon 16:55 to Tue 14:48`). A part that is not in this plan has its reason, through its catalogue word.
-* *What it waits for*, while it waits: a table with one row for each wait: what (`CI of #214`, a reviewer by name, another plan by its title), how long it has been open, how long it may take, and its last change. Waits beside each other are never added up. A question has its text, since when it waits, what it blocks and the task that asked it; a hold what it is about, since when and for how long. Their acts stand in the section _Now_ and are not offered a second time.
+* *What it waits for*, while it waits: a table with one row for each wait: what (`CI of #214`, a reviewer by name, another plan by its title), how long it has been open, how long it may take, and its last change. Waits beside each other are never added up. While the plan is paused the pause stands alone (_Paused by you_), for nothing that is open beside it lets the plan go on before you start it. A question has its text, since when it waits, what it blocks and the task that asked it; a hold what it is about, since when and for how long. Their acts stand in the section _Now_ and are not offered a second time.
 * *A round*: what was found, with every name in it (each failed check, each reviewer); from when to when it lasted, how it was repaired and against which bound (`sent back for CI, 2 of 3`); the parts of its time as a bar with its list; its longest step; its tasks; and _In the timeline_, which opens the plan's timeline at the beginning of the round.
 * *Tasks*: one row for each task the part carries, those of its steps included: those of the plan below the deliverable they belong to, those of a repair below the round that made them. A row has the glyph of the task's state, its number and its title, its role, its attempt from the second on, and its duration; the harness, the model and the tokens stand with the opened task. Selecting a row opens that task as the next level.
 * *A step that calls a unit*: the steps of that unit, as a diagram up to twelve of them and as rows above that (link:../shared/plan-route.adoc#size[The Route of a Plan, A Diagram or a List]). Selecting one selects it in the list, so the operator can walk down the process from either side.
@@ -153,8 +153,8 @@ The plan's tab is `tab={id}` (`process`, `intent`, `changes`; link:navigation.ad
 
 * *A key per tab*: `node={path}` belongs to _Process_ and `file={path}` to _Changes_ (`/plans/fix-relay?tab=changes&file=pm-relay/pom.xml`), and each is written only while its tab is shown.
 * *Selecting a node* in the route, in all steps or in the details writes `node=` by a replace (`selectPlanNode`); selecting a task writes no `node=` and drops the one a node selected earlier left in the address, together with the node the view remembers for the open plan, so the address never names a node the view no longer shows. A load with `node=` naming a node the process shows opens on that node, ahead of the default order (<<defaults>>); one naming no shown node falls back to it. The node of a load stays the plan's selection whatever read delivers it: when a process event supersedes the initial read, the first read that is accepted applies the address, and a load that names another tab with `tab=intent&node=…` records the node without leaving that tab.
-* *A round* is `round={n}`, written beside `node=` when the selected part belongs to a round, and alone for the round itself (`/plans/fix-relay?round=3`, `/plans/fix-relay?round=3&node=finalize`). An address without it means the latest run of its node, so an address written before the rounds were served still opens. A number the plan has not reached falls back to the default order.
-* *Switching the tab* replaces the address and drops the other tab's key; the view keeps the other tab's selection in memory while the plan stays open, so going back to that tab shows it again — the Changes tab writes the remembered `file=` back into the address it shows, and the Process tab the remembered `node=`. The remembered node belongs to the tab return alone: a fresh open of a plan — its own or another — drops it, so the plan opens on the part the process is at then.
+* *A round* is `round={n}`, written beside `node=` when the selected part belongs to a round, and alone for the round itself (`/plans/fix-relay?round=3`, `/plans/fix-relay?round=3&node=finalize`). A load with `round=` opens on that round, or on its part `node=` names, ahead of the default order. An address without it means the latest run of its node, so an address written before the rounds were served still opens. A number the plan has not reached falls back to the default order.
+* *Switching the tab* replaces the address and drops the other tab's key; the view keeps the other tab's selection in memory while the plan stays open, so going back to that tab shows it again — the Changes tab writes the remembered `file=` back into the address it shows, and the Process tab the remembered `node=` and `round=`, or `round=` alone for a round itself. What is remembered belongs to the tab return alone: a fresh open of a plan — its own or another — drops it, so the plan opens on the part the process is at then.
 * *An object in place* is `open={kind}:{id}` on the plan's own address: `decision` with the decision's id, and `completion-report` with the plan's id (link:navigation.adoc#url[Navigation, Addresses and History]).
 * *A task* is a level (`/plans/{id}/tasks/{task}`) and carries no tab of the plan.
 
@@ -195,6 +195,22 @@ Keys of the area `plan_view`; English and German carry every key. The label of t
 |`plan.view.now`
 |Now
 |Jetzt
+
+|`plan.view.goes_on`
+|It goes on at “{step}”.
+|Es geht bei „{step}“ weiter.
+
+|`plan.view.merge_turn`
+|Plans merge one after the other, and the other one has its turn now.
+|Pläne mergen nacheinander, und der andere ist gerade dran.
+
+|`plan.view.needs_other`
+|This plan needs what that one brings.
+|Dieser Plan braucht, was der andere bringt.
+
+|`plan.view.landed`
+|#{number} is on {branch} since {time}
+|#{number} ist seit {time} auf {branch}
 
 |`plan.view.tasks_done`
 |{done} of {all} tasks
@@ -239,6 +255,34 @@ Keys of the area `plan_view`; English and German carry every key. The label of t
 |`plan.node.last_change`
 |Last change
 |Letzte Änderung
+
+|`plan.node.question`
+|question
+|Frage
+
+|`plan.node.asked_since`
+|Asked {time}, blocks the plan
+|Gestellt {time}, blockiert den Plan
+
+|`plan.node.held_since`
+|Held since {time}, for {duration}. Nothing runs until you resolve the hold.
+|Seit {time} aufgehalten, bisher {duration}. Nichts läuft, bis du das Hemmnis löst.
+
+|`plan.node.run_since`
+|run {run} since {time}
+|Lauf {run} seit {time}
+
+|`plan.node.run_of_step`
+|run {run} of this step
+|Lauf {run} dieses Schritts
+
+|`plan.node.from_to`
+|from {from} to {to}
+|von {from} bis {to}
+
+|`plan.node.failed_build`
+|The failed build
+|Der fehlgeschlagene Build
 
 |`plan.node.found`
 |What was found

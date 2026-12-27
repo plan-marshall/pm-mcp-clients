@@ -23,7 +23,7 @@ The mascot is *decoration on calm surfaces*: screens with little text, one messa
 |===
 |Surface |How |Pose (<<poses>>) |Size
 
-|*Pairing page* (`PairingView`, link:entry.adoc#pairing[Entry, The Pairing Page]), and the same page with the reason of a revoked device (`RevokedView`, link:entry.adoc#revoked[Entry, A Revoked Device])
+|*Pairing page* (`PairingView`, link:entry.adoc#pairing[Entry, The Pairing Page]), and the page of a revoked device (`RevokedView`, link:entry.adoc#revoked[Entry, A Revoked Device]), the same form with the reason above it and with the top bar of a page without a rail
 |The hero: the full figure beside the pairing card on a wide page, the first thing a new operator sees. Hidden where the page is too narrow to hold it beside a whole card, as a phone always is, and where the page's free height is below the figure's. With the reason of a revoked device, quieter: beside the text, never above it, and hidden where the page is too narrow to hold both, the card then taking the width.
 |welcome; access ended with the reason
 |full figure, `280`–`360` px tall; `160`–`200` px with the reason
@@ -43,7 +43,7 @@ The mascot is *decoration on calm surfaces*: screens with little text, one messa
 |all clear; start here; questioning for the page that asks which one
 |bust, `120`–`160` px
 
-|*What does not exist*: an address that leads nowhere, and a plan, an epic, a decision or a project that does not exist (a missing report leaves the list of reports in place, with a notice above it)
+|*What does not exist*: an address that leads nowhere, and a plan, an epic, a decision or a project that does not exist. A report that does not exist has no page of its own: the list of reports stays, with a notice above it
 |The bust above the title, the sentence and the act.
 |questioning
 |bust, `120`–`160` px

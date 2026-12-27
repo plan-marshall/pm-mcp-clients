@@ -19,8 +19,8 @@ Status: `AGREED`. How a browser gets into the web app: the pairing page, the fir
 
 The URL the terminal client opens or shows carries the code in its fragment (`http://127.0.0.1:7420/pair#code=KXQB-MRTN`), which the browser never sends to a server.
 
-* *With a code in the URL*: the page reads it, removes the fragment from the address bar, and redeems it at once: opening the URL the terminal gave is the operator's act. While it redeems it shows one line, `Pairing this browser …`; then the first call follows (<<first-call>>), or, in a browser that was asked before, the app opens (<<after-pairing>>); either shows the note `Paired as Firefox on mbp-oliver` and a link _Rename_ to the paired devices (link:../shared/paired-devices.adoc[Paired Devices]).
-* *A browser that is paired already* does not redeem the code: it opens its start view, and the code expires unused.
+* *With a code in the URL*: the page reads it, removes the fragment from the address bar, and redeems it at once: opening the URL the terminal gave is the operator's act. While it redeems it shows one line, `Pairing this browser …`; then the first call follows (<<first-call>>), or, in a browser that was asked before, the app opens (<<after-pairing>>); either shows the note `Paired as Firefox on mbp-oliver`, and on a machine that is set up a link _Rename_ to the paired devices (link:../shared/paired-devices.adoc[Paired Devices]). On a new machine the link is left out, because the settings open only once the setup is done.
+* *A browser that is paired already* does not redeem the code: it opens its start view, after the first call where it does not keep its two values yet (<<first-call>>), and the code expires unused.
 * *Without a code* (another browser, a cleared storage, the code typed from the terminal), the page asks for it:
 
 [source,text]
@@ -49,7 +49,7 @@ The URL the terminal client opens or shows carries the code in its fragment (`ht
 * The code is accepted with or without the dash and in any case; the button is enabled once eight characters are typed.
 * *The brand block.* Above the heading the page carries the brand icon at `28` px beside the wordmark `plan-marshall`, as the rail head does; where the hero figure is hidden, the icon stands at `64` px above the wordmark (link:brand-mark.adoc#uses[Brand Mark and Mascot, Where the Icon Is Used]).
 * *Nothing but the code.* The page carries neither theme nor language and no rail (<<no-rail>>). It shows what this browser keeps, else the system's theme and the browser's language, and asks for both once the browser is paired (<<first-call>>).
-* *The hero figure.* Beside the card stands the mascot, full figure, `280`–`360` px tall, in the pose `welcome` (the source figure until that pose is accepted). The page is the first screen a buyer sees, and the figure is its one large drawing; it is loaded eagerly, enters with one fade and rise of at most `300 ms` (none with reduced motion), and is decorative: the heading and the sentence say everything. It is hidden on a phone and where the page's free height is below the figure's (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]). While the page shows the reason of a revoked or expired device above the form (<<revoked>>), the figure takes the pose `access-ended` instead (the source figure until that pose is accepted), quieter: `160`–`200` px beside the text.
+* *The hero figure.* Beside the card stands the mascot, full figure, `280`–`360` px tall, in the pose `welcome` (the source figure until that pose is accepted). The page is the first screen a buyer sees, and the figure is its one large drawing; it is loaded eagerly, enters with one fade and rise of at most `300 ms` (none with reduced motion), and is decorative: the heading and the sentence say everything. It is hidden on a phone, where the page is too narrow to hold it beside the card, and where the page's free height is below the figure's (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]). While the page shows the reason of a revoked or expired device above the form (<<revoked>>), the figure takes the pose `access-ended` instead (the source figure until that pose is accepted), quieter: `160`–`200` px beside the text.
 * *Waits on this page* use the neutral `Spinner` (`Pairing this browser …`), never the waiting mark, because the page shows a figure (link:brand-mark.adoc#waiting-uses[Brand Mark and Mascot, The Waiting Mark]).
 * *The QR code.* Once eight code characters are in the field, the page also shows the same pairing URL as a QR code, drawn locally. Its caption names what the code carries and, on the local address, points at the machine's network address, because a phone cannot reach a loopback page.
 * *A code that does not work* (mistyped, used, expired, replaced by a newer one, or the runtime restarted) gets one answer, since the runtime does not say which: the line under the input `A code works once. Get a fresh one in a terminal of the machine.` with the two commands. After too many failed tries the open code stops working even when typed right; the same answer covers it.
@@ -64,7 +64,7 @@ A browser is asked once for its theme and its language: right after its pairing,
 ----
   ✪ plan-marshall
 
-  ✓ Paired as Firefox on mbp-oliver   Rename
+  ✓ Paired as Firefox on mbp-oliver
 
   Set up this browser
   Both apply to this browser only. Later you change them in Settings,
@@ -79,7 +79,8 @@ A browser is asked once for its theme and its language: right after its pairing,
 * *The defaults*: the theme _System_, and the first language of the browser's own list (`navigator.languages`, the order it also sends as `Accept-Language`) that has a pack, else English. A choice applies at once, so the page itself shows it; _Save_ keeps both.
 * *A language without a pack*: English is chosen, and one line under the choice says why (`web.first.page.no_pack`).
 * *The machine's language of the models* is not asked here. It holds for every plan and every browser of the machine, so it is asked where the machine is set up (link:onboarding-step-1.adoc#language[Onboarding, ① Language]). On a machine that is set up the page names it in one line, with the way to the settings.
-* *No figure and no other act*: two choices, one button, and the links _Rename_ and, on a machine that is set up, to the languages of the settings. A browser that leaves the page before _Save_ keeps nothing and is asked again.
+* *No figure and no other act*: two choices and one button; on a machine that is set up also the links _Rename_ and to the languages of the settings.
+* *Left before _Save_*: the browser is paired and keeps neither value, so whatever address of the app it opens next, the first call comes before it.
 
 [cols="2,3",options="header"]
 |===
@@ -91,8 +92,11 @@ A browser is asked once for its theme and its language: right after its pairing,
 |Another browser or a phone on a machine that is set up
 |The first call, with the line that names the language of the models; then the app opens.
 
+|A paired browser that left the page before _Save_
+|The first call again, before the app opens.
+
 |A browser that was asked before (it keeps both values)
-|Nothing; the app opens, and a toast says `Paired as …`, with _Rename_.
+|Nothing; the app opens, and a toast says `Paired as …`, on a machine that is set up with _Rename_.
 
 |A revoked or expired device (<<revoked>>)
 |Nothing on its page, and nothing after it was paired again: the browser still keeps both values.

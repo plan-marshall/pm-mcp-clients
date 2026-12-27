@@ -141,7 +141,7 @@ _Der Plan wartete auf etwas, das niemand aufgezeichnet hat. Der Teil hat seine e
 * *What was not measured* is drawn hollow, with an outline and no fill, in the terminal as `░` (plain `.`): it is time, but no statement about what filled it.
 * *The terminal* colours the sign alone: `!` in the role `attention`, `≡` and `▶` in the role `running`, every other sign in the default foreground (link:../terminal-client/03-dialogues.adoc#terminal[The Terminal Itself]).
 * *Blocked* is said of the first part only: it is the time in which nothing could go on without the operator.
-* *Shares* are whole numbers: each is cut to the whole number below it, and what is left to 100 goes, one each, to the parts with the largest remainders. A part below one per cent reads `under 1 %` and takes no number; the others then add up to 99, or to less where several such parts are more than one per cent together. On a phone the shares are left out, because the bar shows them.
+* *Shares* are whole numbers. A part below one per cent reads `under 1 %` and takes no number. Each of the others is cut to the whole number below it, and what is then missing to the whole number below their own sum goes, one each, to the largest remainders. So the numbers add up to 100, beside a part below one per cent to 99 (of 998 and 2 seconds the first reads `99 %`), or to less where such parts are more than one per cent together. On a phone the shares are left out, because the bar shows them.
 
 [#sentence]
 == The State in One Sentence
@@ -246,7 +246,7 @@ A more exact word is used where the place knows the case:
 |a build runs beside it
 |daneben läuft ein Build
 
-|Less than a minute
+|Less than a minute, and it goes on; one that is over has its seconds: 30 s
 |under 1 min; in the terminal < 1 min
 |unter 1 min; im Terminal < 1 min
 
@@ -357,7 +357,7 @@ The completion report's section _Time_ (link:completion-report.adoc#time[Complet
 [#not-measured]
 === As It Is Recorded Today
 
-The runtime does not record every wait yet: CI, reviewers, the merge queue, another plan and the limit of a provider leave no entry once they are over, and neither does a hold that is not about changed files. The same plan then looks like this, and in a small plan the part that was not measured can be the largest:
+The runtime does not record every wait yet: CI, reviewers, the merge queue, another plan and the limit of a provider leave no entry once they are over, and neither does a hold that is not about changed files. Of such a wait only the entry is missing: the plan's history still says when the plan stood in a state that waits, and for what, so the runtime knows how long this part is and names it. The same plan then looks like this, and in a small plan the part that was not measured can be the largest:
 
 ----
   Ran            31 h 54 min, Mon 08:05 to Tue 15:59
@@ -379,16 +379,16 @@ The runtime does not record every wait yet: CI, reviewers, the merge queue, anot
 [#epic]
 == An Epic
 
-An epic's plans run side by side, so their times are never added. Its head says how many of its plans wait for the operator and since when, its own start and whole duration, and in how much of that at least one plan waited for the operator (`operator_seconds`). In its list each plan has its own state with its own time; in the web app the bars of its plans share one scale, so a longer bar is a longer plan.
+An epic's plans run side by side, so their times are never added. Its head says how many of its plans wait for the operator and since when, its own state, its start, its whole duration, and in how much of that at least one plan waited for the operator (`operator_seconds`); in the terminal the start gives way at 80 columns. In its list each plan has its own state with its own time; in the web app the bars of its plans share one scale, so a longer bar is a longer plan.
 
 ----
   ! 2 of 3 plans wait for you  2 h 30 min
-    manual · 3 of 3 at once · started yesterday 21:05 · 17 h 10 min in all
+    running · manual · 3 of 3 at once · 17 h 10 min in all
     in 6 h 20 min of it a plan waited for you
   ▾ WS-1  Queue   1 shipped · 1 waiting for you
     ✓ Keep the seat map on the device             merged 01:27 · ran 4 h 22 min
     ! Bookings survive a lost connection       waits for you         2 h 30 min
-  ▾ WS-2  Harbour   1 waiting for you · 1 running · 1 staged
+  ▾ WS-2  Harbour   1 running · 1 waiting for you · 1 staged
     ≡ Two devices, one seat                    waits for a build     2 h 26 min
     ! See what is not sent yet                 waits for you         1 h 28 min
     ○ Handbook of the offline mode  staged · after “Bookings survive a lost co…

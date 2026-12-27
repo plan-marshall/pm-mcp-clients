@@ -250,7 +250,7 @@ pm › epic auto relay-hardening off
 [source,text]
 ----
 pm › epic relay-hardening
-relay-hardening · epic · automatic · 3 of 3 at once · needs you: 2
+relay-hardening · epic · running · automatic · 3 of 3 at once · needs you: 2
   1 of 4 plans waits for you 12 min
   started 5 Oct · 6 d 4 h in all · in 9 h 20 min of it a plan waited for you
   in pm-mcp-clients                                         status --project pm-mcp-clients
@@ -288,7 +288,7 @@ relay-hardening · epic · automatic · 3 of 3 at once · needs you: 2
 pm ›
 ----
 
-* *The head*: the title, whether the epic starts its plans by itself (`automatic`, `manual`), how many plans run of how many may (where the resource omits the count, `? of N at once`), and the count of what needs the operator; below it its state as one sentence, which says how many of its plans wait for the operator and since when, then its start, its whole duration and in how much of it a plan waited (link:../shared/time.adoc#epic[The Time of a Plan, An Epic]); below it the epic's project with the command that opens it (`operator.plan.tree.context`, xref:16-plan-view.adoc#plan-view-texts[The Plan View, Texts]); what waits stands first below that, each item as a numbered row of `needs` with its command (xref:04-console.adoc#pushed[What the Runtime Pushes]).
+* *The head*: the title, the state of the epic itself (`running`, `waiting for you`, `held`, `landing`, `ended`), whether it starts its plans by itself (`automatic`, `manual`), how many plans run of how many may (where the resource omits the count, `? of N at once`), and the count of what needs the operator; below it how many of its plans wait for the operator and since when, then its start, its whole duration and in how much of it a plan waited (link:../shared/time.adoc#epic[The Time of a Plan, An Epic]); below it the epic's project with the command that opens it (`operator.plan.tree.context`, xref:16-plan-view.adoc#plan-view-texts[The Plan View, Texts]); what waits stands first below that, each item as a numbered row of `needs` with its command (xref:04-console.adoc#pushed[What the Runtime Pushes]).
 * *The workstreams*: each plan with its status and what it waits for, as link:../shared/epic-view.adoc#layout[Epic View] lists them. A plan that runs says what it does or waits for with the time this state has lasted, then its phase (`waits for you 12 min · refine`); a shipped one when it merged, its pull request and how long it ran. `plan <plan_id>` opens a plan's view.
 * *Sources, landings, findings, watches, events*: the sources as stored; each landing with its pull request and the epic's analysis; the open items with their counts and the review that opens them; the events, newest first, the ten newest in the tree and all of them in the full-screen view.
 * *Tokens*: the sum of the epic's plans and of its own tasks (decompose, landing, review), with the split, as the runtime sums it (link:../shared/epic-view.adoc#layout[Epic View]); a floor with `≥` and the count of tasks not measured where there are any; never money, and no budget of its own. `epic <epic_id> --tokens` prints the figure per plan and the epic's own after the tree, each plan with the command that opens it; in the full-screen view the line opens like a node.

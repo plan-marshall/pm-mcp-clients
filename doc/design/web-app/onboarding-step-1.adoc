@@ -21,7 +21,8 @@ Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction a
 ----
   Choose the language of the models
 
-  A model is told to write it and is given to read it.
+  A model is told to write it and is given to read it. Models do not
+  work equally well in every language.
 
   (•) the same as plan-marshall (Deutsch)
   ( ) English
@@ -31,16 +32,13 @@ Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction a
   Choose another
 
   Words like Pull Request, Commit, Merge and Request stay as they are.
-                                                                [ Why? ]
 
                                                           [ Use Deutsch ]
 ----
 
-* *What the state records*: two values of the machine, the interface language of the terminal client and of the runtime's own texts (`language.interface`) and the language of the models (`language.model`). The web app asks for the second. For the first it proposes the language this browser was given at the first call and says so in one line; _Choose another_ opens its choice in place. The terminal asks for both, because nothing was asked before it.
-* *The default* is _the same as plan-marshall_, which follows a later change of the interface language.
-
-* The screen stays in the language it was shown in until the choice is recorded (`language.record`); every text after it is in the chosen interface language (the sketch is in English to be read here). A browser keeps the language of its first call: that choice overrides the recorded one for this browser.
-* *Why?* shows `onboard.language.choose.model_why` in place: models do not work equally well in every language, and _the same as plan-marshall_ follows a later change.
+* *What the state records*: two values of the machine, the interface language of the terminal client and of the runtime's own texts (`language.interface`) and the language of the models (`language.model`). The web app asks for the second and names the first in one line; _Choose another_ opens its choice in place. The terminal asks for both, because nothing was asked before it.
+* *What is proposed*: in the first run, for the terminal the language this browser shows, for the models _the same as plan-marshall_, which follows a later change of the interface language. A later run proposes what the machine has recorded (link:machine-settings.adoc#aspects[Machine Settings, A Later Run of One Aspect]), whatever this browser shows, and names the language of the terminal without the browser (`onboard.language.choose.terminal_own`).
+* *This browser* stays in the language it keeps, chosen at its first call and changed later in the settings' tab _This browser_ (link:entry.adoc#first-call[Entry, The First Call]): the recorded interface language is that of the terminal client and of the runtime's own texts, from `language.record` on. The sketch is in English to be read here.
 * With two different languages the button reads `Use Deutsch here, English for models`.
 
 .Texts to add
@@ -60,13 +58,13 @@ Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction a
 |the same as plan-marshall ({language})
 |wie plan-marshall ({language})
 
-|`onboard.language.choose.model_why`
-|Models do not work equally well in every language, and “the same as plan-marshall” follows a later change.
-|Modelle arbeiten nicht in jeder Sprache gleich gut, und „wie plan-marshall“ folgt einer späteren Änderung.
-
 |`onboard.language.choose.terminal_same`
 |In the terminal plan-marshall speaks {language} too, as in this browser.
 |Auch im Terminal spricht plan-marshall {language}, wie in diesem Browser.
+
+|`onboard.language.choose.terminal_own`
+|In the terminal plan-marshall speaks {language}.
+|Im Terminal spricht plan-marshall {language}.
 
 |`onboard.language.choose.terminal_other`
 |Choose another

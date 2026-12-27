@@ -101,7 +101,7 @@ The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries 
 * A later run of the harnesses offers the new ones and removes the missing ones (<<harnesses>>).
 * A later change of the credential store moves the tokens (link:onboarding-steps-4-7.adoc#store-move[Onboarding, A Later Change Moves the Tokens]).
 * *Ask the steward…* is the later run of the roles opened directly at the steward's consent (`roles.consent`); after the automatic run, it is where the operator asks a model for the first time.
-* A changed interface language is the language of the terminal client and of the runtime's own texts from then on; a browser keeps the language of its first call (link:entry.adoc#first-call[Entry, The First Call]).
+* A changed interface language is the language of the terminal client and of the runtime's own texts from then on; a browser keeps its own, chosen at its first call and changed later under _This browser_ (link:entry.adoc#first-call[Entry, The First Call]).
 * *⑧ Plans* in a later run also shows the optional posture of a plan (`plan_defaults.posture`: minimal, standard, full), which the first run never asks: unset by default, so that a plan asks it in its start while no level sets it (link:onboarding-steps-4-7.adoc#plan-defaults[Onboarding, ⑧ Plans]).
 * An aspect a project sets for itself is changed in that project's setup, never here; the line says only what the machine provides.
 

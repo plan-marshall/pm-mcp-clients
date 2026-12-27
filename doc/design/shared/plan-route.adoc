@@ -254,7 +254,7 @@ A diagram of a unit helps while a branch and the place it returns to stand on on
 * *The main line* of a unit is the steps a plan goes through when nothing is found. *A side step* is what only another outcome leads to: a repair, a question, a retry. Which outcome of a step goes on when nothing is found is the runtime's to say (<<served>>); a client does not guess it from a name.
 * *The list* shows the main line in a column. A step others leave from names them in its second line, `otherwise replan, remediate-sync-conflict and 2 more`; opened, each side step stands on a row of its own below it with the outcome that leads there, `on conflict`, or with the step it follows, `after review-window-wait`. A step only another entry of the unit reaches stands first.
 * *The diagram* keeps the order of the unit's text, one step below the other, joined by a short line. A way that skips steps runs at the right, a way back at the left, and small arrow heads say where each leads. The ends stand below it, each with the steps it is reached from. The step that is chosen lists its outcomes, each with the step it leads to.
-* *In a plan* the same diagram says what happened: a step that ran has its sign, its time and its outcome (`8 runs, the last one clean`), a step that did not run is dashed and `not needed`, the ways the plan took are solid and stronger and the others dashed, and an end says how often it was reached (`passed 7 runs`).
+* *In a plan* the same diagram says what happened: a step that ran has its sign, its time and its outcome (`8 runs, the last one clean`), a step that did not run is dashed and has the word the runtime gives it, `not reached` or `not needed` (<<steps>>), the ways the plan took are solid and stronger and the others dashed, and an end says how often it was reached (`passed 7 runs`).
 
 [#web-app]
 == In the Web App
@@ -268,7 +268,7 @@ A diagram of a unit helps while a branch and the place it returns to stand on on
 [#terminal]
 == In the Terminal
 
-* *In the full-screen view* the head of the plan stays above the route, and only the route scrolls. From 100 columns a folded round has its second line (<<rounds>>). The view opens with the selection on the place where the plan is, in an ended plan on its last round; `.` leads back to it. `Enter` on _All steps_ opens the template as a level of the view, and `Esc` goes back to the route.
+* *In the full-screen view* the head of the plan stays above the route, and only the route scrolls. From 100 columns a folded round has its second line (<<rounds>>). The view opens with the selection on the place where the plan is, in an ended plan on the last row of its route; `.` leads back to it. `Enter` on _All steps_ opens the template as a level of the view, and `Esc` goes back to the route.
 * *Printed*, for a screen reader, a pipe or a log, each sign has its word beside it, and no line is cut: a long one goes on below itself. A step on the way to a question says `here`, because its time is its own and not that of the question.
 
 ----
