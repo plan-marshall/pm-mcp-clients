@@ -209,6 +209,7 @@ final class ChatRegistry {
     private static final String EVENT_SOURCE_FLAGGED = "source.flagged";
     private static final String LINE_PREFIX = "chat.line.";
     private static final String KEY_ID = "id";
+    private static final String KEY_ADDRESS = "address";
     private static final String KEY_PLAN_ID = "plan_id";
     private static final String KEY_EPIC_ID = "epic_id";
     private static final String KEY_ENTRY_ID = "entry_id";
@@ -897,12 +898,15 @@ final class ChatRegistry {
     }
 
     private void closeDecisionChats(Map<String, Object> payload) {
-        var answeredDecision = decisionId(payload);
-        if (answeredDecision != null) {
-            endWhere(subject -> subject.kind() == ChatSubjectKind.DECISION
-                            && subject.id().endsWith("/" + answeredDecision),
-                    ChatEndedEvent.EndedBy.ANSWERED_ELSEWHERE);
+        var address = JsonTree.string(payload, KEY_ADDRESS);
+        var id = decisionId(payload);
+        if (address == null && id == null) {
+            return;
         }
+        // Another scope can ask a question of the same id: the address says whose was answered.
+        Predicate<String> answered = address != null ? address::equals : subjectId -> subjectId.endsWith("/" + id);
+        endWhere(subject -> subject.kind() == ChatSubjectKind.DECISION && answered.test(subject.id()),
+                ChatEndedEvent.EndedBy.ANSWERED_ELSEWHERE);
     }
 
     private void closeScopeEndedChats(Map<String, Object> payload) {

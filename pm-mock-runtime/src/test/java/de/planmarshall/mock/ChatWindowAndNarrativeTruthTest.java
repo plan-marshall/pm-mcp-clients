@@ -10,6 +10,7 @@
 package de.planmarshall.mock;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -171,9 +172,19 @@ class ChatWindowAndNarrativeTruthTest {
     @Test
     @DisplayName("fixture validation rejects a decision chat whose subject prefix disagrees with the decision's plan")
     void mismatchedDecisionChatBindingRejected() {
-        var scenario = withMismatchedDecisionChat(PLAN, "other-plan", "Q-" + Generators.integers(100, 999).next());
+        var scenario = withDecisionChat(PLAN, "Q-" + Generators.integers(100, 999).next(), "other-plan");
         var config = MockRuntimeConfig.builder().initialScenario(scenario).build();
         assertThrows(IllegalStateException.class, () -> MockRuntime.start(config));
+    }
+
+    @Test
+    @DisplayName("fixture validation takes a decision chat whose plan asks the question, also where a later plan asks one of that id")
+    void decisionChatOfOneOfTwoPlans() {
+        var question = "Q-" + Generators.integers(100, 999).next();
+        var config = MockRuntimeConfig.builder()
+                .initialScenario(withDecisionChat(PLAN, question, PLAN, "other-plan")).build();
+
+        assertDoesNotThrow(() -> MockRuntime.start(config).close());
     }
 
     @Test
@@ -225,14 +236,16 @@ class ChatWindowAndNarrativeTruthTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static Scenario withMismatchedDecisionChat(String chatPlanId, String decisionPlanId, String questionId) {
+    private static Scenario withDecisionChat(String chatPlanId, String questionId, String... decisionPlanIds) {
         var base = new ScenarioRegistry().resolve(StandardScenarios.RUNNING_WORK);
         var stateId = base.start();
         var state = Objects.requireNonNull(base.state(stateId));
         var representation = (Map<String, Object>) copy(state.representation());
         var runtimeNode = (Map<String, Object>) ((Map<String, Object>) representation.get("facts")).get("runtime");
         var control = (Map<String, Object>) runtimeNode.get("control");
-        ((List<Object>) runtimeNode.get("decisions")).add(scopedDecision(questionId, "plan", decisionPlanId));
+        for (var decisionPlanId : decisionPlanIds) {
+            ((List<Object>) runtimeNode.get("decisions")).add(scopedDecision(questionId, "plan", decisionPlanId));
+        }
         ((List<Object>) control.get("chats")).add(decisionRevisionChat("C-mismatch", chatPlanId + "/" + questionId,
                 "Tm-"));
         var states = new LinkedHashMap<>(base.states());

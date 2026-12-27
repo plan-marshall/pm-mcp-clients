@@ -45,6 +45,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.decision.DecisionAnswerRequest;
+import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.decision.DecisionEnvelope;
 import de.planmarshall.api.decision.DecisionInterpretation;
 import de.planmarshall.api.decision.DecisionScope;
@@ -401,6 +402,29 @@ class DecisionsScenarioTest {
         }
 
         @Test
+        @DisplayName("an answer ends the chat of its own decision, not that of another scope with the same id")
+        void endsItsOwnChat() throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var entryId = Generators.letterStrings(4, 10).next();
+                runtime.engine().addDecisionAndBroadcast(ofAnEntry(entryId, "Q-007"));
+                var ofThePlan = "/api/v1/plans/fix-relay/decisions/Q-007";
+                var ofTheEntry = "/api/v1/entries/" + entryId + "/decisions/Q-007";
+                post(runtime, ofThePlan + "/chat", "");
+                post(runtime, ofTheEntry + "/chat", "");
+
+                assertEquals(200, post(runtime, ofTheEntry + "/answer", "{\"revision\":1,\"option\":\"1\"}").status());
+
+                assertAll(
+                        () -> assertFalse(chatAt(runtime, ofThePlan).state().isEnded(), "the plan's chat goes on"),
+                        () -> assertTrue(chatAt(runtime, ofTheEntry).state().isEnded(), "the entry's has ended"));
+            }
+        }
+
+        private static ChatResource chatAt(MockRuntime runtime, String decision) throws Exception {
+            return ChatResource.fromJson(get(runtime, decision + "/chat").bodyText());
+        }
+
+        @Test
         @DisplayName("a decision is served with the project it names, whatever its subject reads like")
         void namedProject() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {
@@ -471,6 +495,64 @@ class DecisionsScenarioTest {
                     () -> assertEquals("relay-hardening/Q-015", ended.get("address")),
                     () -> assertEquals("epic", JsonTree.asObject(ended.get("scope")).get("kind")),
                     () -> assertEquals("web", ended.get("channel")));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"\"scope\":{\"kind\":\"plan\",\"id\":\"fix-relay\"}", "\"address\":\"fix-relay/Q-007\""})
+        @DisplayName("a simulated end closes the decision of the scope it names, of two with one id")
+        void simulatedEndOfOneOfTwo(String named) throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var entryId = Generators.letterStrings(4, 10).next();
+                runtime.engine().addDecisionAndBroadcast(ofAnEntry(entryId, "Q-007"));
+
+                var answer = post(runtime, "/mock/broadcast",
+                        "{\"event\":\"decision.closed\",\"data\":{\"id\":\"Q-007\"," + named + "}}");
+
+                assertAll(
+                        () -> assertEquals(200, answer.status(), answer.bodyText()),
+                        () -> assertEquals(404, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status()),
+                        () -> assertEquals(200,
+                                get(runtime, "/api/v1/entries/" + entryId + "/decisions/Q-007").status()));
+            }
+        }
+
+        @Test
+        @DisplayName("a simulated end that two open decisions fit is refused and closes neither")
+        void simulatedEndOfNoneOfTwo() throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var entryId = Generators.letterStrings(4, 10).next();
+                runtime.engine().addDecisionAndBroadcast(ofAnEntry(entryId, "Q-007"));
+
+                var answer = post(runtime, "/mock/broadcast",
+                        "{\"event\":\"decision.closed\",\"data\":{\"id\":\"Q-007\"}}");
+
+                assertAll(
+                        () -> assertEquals(400, answer.status(), answer.bodyText()),
+                        () -> assertTrue(answer.bodyText().contains("fix-relay/Q-007"), answer.bodyText()),
+                        () -> assertTrue(answer.bodyText().contains(entryId + "/Q-007"), answer.bodyText()),
+                        () -> assertEquals(200, get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").status()),
+                        () -> assertEquals(200,
+                                get(runtime, "/api/v1/entries/" + entryId + "/decisions/Q-007").status()));
+            }
+        }
+
+        @ParameterizedTest(name = "revision {0} is served as {1}")
+        @CsvSource({"2, 2", "1, 1"})
+        @DisplayName("a simulated opening of a newer revision is served as it was announced")
+        void simulatedRevision(int announced, int served) throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var title = Generators.letterStrings(4, 10).next();
+
+                post(runtime, "/mock/broadcast", """
+                        {"event":"decision.opened","data":{"id":"Q-007","revision":%d,"subject":"plan fix-relay",
+                         "title":"%s"}}""".formatted(announced, title));
+
+                var read = DecisionEnvelope.fromJson(
+                        get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").bodyText());
+                assertAll(
+                        () -> assertEquals(served, read.revision()),
+                        () -> assertEquals(announced > 1, title.equals(read.title()), read.title()));
+            }
         }
 
         @ParameterizedTest(name = "{0}")

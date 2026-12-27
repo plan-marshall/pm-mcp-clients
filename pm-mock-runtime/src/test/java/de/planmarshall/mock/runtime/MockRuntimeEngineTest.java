@@ -1286,6 +1286,56 @@ class MockRuntimeEngineTest {
     }
 
     @Test
+    @DisplayName("a jump to a state whose decision says no scope is refused before anything is seeded")
+    void gotoWithADecisionOfNoScope() throws Exception {
+        var question = "Q-" + Generators.integers(1000, 9999).next();
+        var scenarioJson = """
+                {
+                  "format_version": 1,
+                  "name": "scopeless-decision",
+                  "start": "asked",
+                  "states": {
+                    "asked": %s,
+                    "scopeless": %s
+                  }
+                }
+                """.formatted(
+                stateWithDecision("asked", question, "plan", "plan fix-relay"),
+                stateWithDecision("scopeless", question, "entry", "start in pm-mcp-clients"));
+        registry.register(ScenarioLoader.load(scenarioJson, "scopeless-decision"));
+        var path = "/api/v1/plans/fix-relay/decisions/" + question;
+        var auth = Map.of("Authorization", "Bearer " + runtimeToken);
+        try (var live = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.RUNNING_WORK), runtimeToken,
+                deviceSecret)) {
+            live.switchScenario("scopeless-decision");
+            assertEquals(200, send(live, "GET", path, auth, new byte[0], false).status());
+
+            var refused = send(live, "POST", "/mock/goto/scopeless", Map.of(), new byte[0], false);
+
+            assertAll(
+                    () -> assertEquals(500, refused.status(), refused.body()),
+                    () -> assertEquals("state_fixture_invalid", refused.json().get("error")),
+                    () -> assertTrue(refused.body().contains("facts.runtime.decisions"), refused.body()),
+                    () -> assertEquals("asked", live.currentStateId()),
+                    () -> assertEquals(200, send(live, "GET", path, auth, new byte[0], false).status()));
+        }
+    }
+
+    private static String stateWithDecision(String state, String question, String scope, String subject) {
+        return """
+                {
+                  "representation": {
+                    "scope": { "kind": "machine" },
+                    "state": { "state_id": "%s" },
+                    "facts": { "runtime": { "decisions": [
+                      { "id": "%s", "revision": 1, "title": "%s", "scope": "%s", "subject": "%s" }
+                    ] } },
+                    "links": []
+                  }
+                }""".formatted(state, question, Generators.letterStrings(4, 10).next(), scope, subject);
+    }
+
+    @Test
     @DisplayName("goToState rejects malformed designer overrides without clearing state or registry")
     void goToStateRejectsMalformedDesignerOverridesIntact() throws Exception {
         var scenarioJson = """
