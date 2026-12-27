@@ -2,18 +2,18 @@
  * The derived files of the mascot figure and the one place that maps a pose to them
  * (brand-mark-mascot.adoc, Asset Rules and Poses).
  *
- * A surface names a pose and a crop, never a file: `mascotFiles` resolves them here. Until a pose is
- * accepted, every pose maps to the files of the source figure, so accepting a pose changes its row
- * below and no surface. The files are imported through Vite as files of the app's own origin; the
+ * A surface names a pose and a crop, never a file: `mascotFiles` resolves them here. Every pose
+ * still maps to the default marshal, `source`, so giving a state its own pose changes its row below
+ * and no surface. The files are imported through Vite as files of the app's own origin; the
  * build's `assetsInlineLimit: 0` keeps any of them from becoming a `data:` URL.
  */
 
-import bust1xUrl from './mascot-bust-1x.webp?url';
-import bust2xUrl from './mascot-bust-2x.webp?url';
-import full1xUrl from './mascot-full-1x.webp?url';
-import full2xUrl from './mascot-full-2x.webp?url';
+import bust1xUrl from './mascot-source-bust-1x.webp?url';
+import bust2xUrl from './mascot-source-bust-2x.webp?url';
+import full1xUrl from './mascot-source-full-1x.webp?url';
+import full2xUrl from './mascot-source-full-2x.webp?url';
 
-/** The closed set of six poses, in the order of the design: the one source of the union below. */
+/** The poses the surfaces name, in the order of the design: the one source of the union below. */
 export const MASCOT_POSES = [
   'welcome',
   'done',
@@ -44,13 +44,13 @@ export interface MascotFiles {
   readonly height: number;
 }
 
-/** The files of the source figure, which every pose draws until it is accepted. */
+/** The files of the default marshal, who shows the plan under way. */
 const SOURCE_FILES: Readonly<Record<MascotCrop, MascotFiles>> = {
-  full: { src1x: full1xUrl, src2x: full2xUrl, width: 289, height: 360 },
-  bust: { src1x: bust1xUrl, src2x: bust2xUrl, width: 258, height: 200 },
+  full: { src1x: full1xUrl, src2x: full2xUrl, width: 245, height: 360 },
+  bust: { src1x: bust1xUrl, src2x: bust2xUrl, width: 250, height: 200 },
 };
 
-/** The files each pose draws; no pose is accepted yet, so each one draws the source figure. */
+/** The files each pose draws: the default marshal for all of them. */
 const POSE_FILES: Readonly<Record<MascotPose, Readonly<Record<MascotCrop, MascotFiles>>>> = {
   welcome: SOURCE_FILES,
   done: SOURCE_FILES,
@@ -65,7 +65,7 @@ const POSE_FILES: Readonly<Record<MascotPose, Readonly<Record<MascotCrop, Mascot
  *
  * @param pose the pose the surface names
  * @param crop the crop the surface draws
- * @returns the files of the accepted pose, or of the source figure while the pose is not accepted
+ * @returns the files the pose draws
  */
 export function mascotFiles(pose: MascotPose, crop: MascotCrop): MascotFiles {
   return POSE_FILES[pose][crop];

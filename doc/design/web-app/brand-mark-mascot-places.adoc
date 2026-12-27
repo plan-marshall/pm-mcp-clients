@@ -181,7 +181,7 @@ While the machine is out of reach (`network_offline`), a page that could not be 
 
 |At the end of the rail: a faint background, on every page whose own part shows no bear
 |`NavRail`
-|the source bust, faint
+|the bust of `source`, faint
 |It never changes with the state. It closes the rail and fades out with it, in windows from 680 px on.
 
 |An address that leads nowhere

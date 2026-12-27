@@ -89,7 +89,7 @@ python3 files.py
 ----
 +
 It also writes one lossless picture per pose, `1440` px tall, into `doc/resources/mascot/images/`. It stops when an edge of the picture cuts a figure or its dark outline has a gap. The build and the CI never start Blender: `mascotFiles.test.ts` reads the committed files of the app and checks that every pose is complete, the sizes, the cap and the clear edges.
-* *Not used yet*: until its surfaces switch to the files above, the app draws `mascot-full` and `mascot-bust`, made from the picture that was the mascot before the model.
+* *In use*: every surface draws the default marshal, `source`. The poses replace him place by place.
 * *Delivery*: the files are imported through Vite, so they are emitted as files of the app's own origin. The content security policy admits `img-src 'self' blob:` only, and `assetsInlineLimit: 0` (`pm-web-app/vite.config.ts`) keeps Vite from inlining any of them as a `data:` URL. The background of the rail is set by a class in a stylesheet, never by a `style` attribute, which the policy blocks.
 * *Loading*: `loading="lazy"` and `decoding="async"`, with the width and the height set, so nothing shifts as an image arrives. The pairing page loads its figure eagerly, because it is the hero there.
 * *Figures of the disconnected states*: the runtime not reachable and the network listener turned off are shown when the app can no longer reach its origin, so their figure cannot be fetched then. The same holds for an `ErrorState` that says the machine is out of reach. Once the app has started, it fetches both figures of the `searching` pose, the whole one for the two pages and the bust for the `ErrorState`, and holds them as object URLs (`blob:`, which the content security policy admits); all three draw them from there. If the fetch did not complete before the connection was lost, the state shows without its figure — its text says everything.
@@ -278,7 +278,7 @@ The poses are reviewed as one set on a sheet rendered on the real surfaces on th
 [#implementation]
 == Implementation
 
-The app carries the files of every pose and the figure on its surfaces; the surfaces still draw the earlier picture (<<assets>>). The component specifications are in link:components-brand.adoc#mascot-figure[Components, Brand Pieces, MascotFigure] and link:components.adoc#empty-state[Components, EmptyState].
+The app carries the files of every pose and the figure on its surfaces; the surfaces draw the default marshal (<<assets>>). The component specifications are in link:components-brand.adoc#mascot-figure[Components, Brand Pieces, MascotFigure] and link:components.adoc#empty-state[Components, EmptyState].
 
 * `MascotFigure` draws one figure by pose and crop, from the files of <<assets>>, so a surface never names a file (link:components-brand.adoc#mascot-figure[Brand Pieces, MascotFigure]).
 * `EmptyState` takes `mascot` (a pose id), which draws the bust above the title.

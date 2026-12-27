@@ -4,18 +4,19 @@ import path from 'node:path';
 import { get } from 'svelte/store';
 import { render, screen } from '@testing-library/svelte';
 import MascotFigure, { mascotFiguresOnScreen } from './MascotFigure.svelte';
-import { MASCOT_CROPS, MASCOT_POSES } from '../assets/mascot/mascotFiles';
-import bust1xUrl from '../assets/mascot/mascot-bust-1x.webp?url';
-import bust2xUrl from '../assets/mascot/mascot-bust-2x.webp?url';
-import full1xUrl from '../assets/mascot/mascot-full-1x.webp?url';
-import full2xUrl from '../assets/mascot/mascot-full-2x.webp?url';
+import { MASCOT_CROPS, MASCOT_POSES, mascotFiles } from '../assets/mascot/mascotFiles';
+import bust1xUrl from '../assets/mascot/mascot-source-bust-1x.webp?url';
+import bust2xUrl from '../assets/mascot/mascot-source-bust-2x.webp?url';
+import full1xUrl from '../assets/mascot/mascot-source-full-1x.webp?url';
+import full2xUrl from '../assets/mascot/mascot-source-full-2x.webp?url';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { reportBox } from '../test/resizeObserver';
 import { walk } from '../../test/textFiles';
+import { readAlpha } from '../../test/webp';
 
 /**
  * `MascotFigure` (components-brand.adoc, MascotFigure): one decorative figure of the mascot by pose
- * and crop, drawn from the source files until a pose is accepted, sized by its attributes and
+ * and crop, drawn from the files of the default marshal, sized by its attributes and
  * styled by its own stylesheet alone.
  */
 
@@ -25,7 +26,7 @@ const ASSET_DIR = path.resolve(__dirname, '../assets/mascot');
 /** The file size each derived file stays within (brand-mark-mascot.adoc, Asset Rules). */
 const MAX_FILE_BYTES = 60 * 1024;
 
-/** The source files each crop draws while no pose is accepted. */
+/** The files of the default marshal, which every pose draws. */
 const SOURCE_FILES = {
   full: { src1x: full1xUrl, src2x: full2xUrl },
   bust: { src1x: bust1xUrl, src2x: bust2xUrl },
@@ -46,7 +47,7 @@ describe('MascotFigure', () => {
 
   describe('the files', () => {
     it.each(MASCOT_POSES.flatMap((pose) => MASCOT_CROPS.map((crop) => [pose, crop] as const)))(
-      'draws the source files for the pose %s in the crop %s',
+      'draws the default marshal for the pose %s in the crop %s',
       (pose, crop) => {
         render(MascotFigure, { props: { pose, crop, height: 160 } });
         const figure = screen.getByTestId('mascot-figure');
@@ -59,6 +60,15 @@ describe('MascotFigure', () => {
         expect(figure.getAttribute('data-crop')).toBe(crop);
       },
     );
+
+    it.each(MASCOT_CROPS)('names the size the 1x file of the crop %s has', (crop) => {
+      const { width, height } = mascotFiles('welcome', crop);
+      const file = readAlpha(
+        fs.readFileSync(path.join(ASSET_DIR, `mascot-source-${crop}-1x.webp`)),
+      );
+
+      expect([width, height]).toEqual([file.width, file.height]);
+    });
 
     it('draws the full figure when no crop is named', () => {
       render(MascotFigure, { props: { pose: 'welcome', height: 360 } });
@@ -105,12 +115,12 @@ describe('MascotFigure', () => {
 
   describe('the size', () => {
     it.each([
-      ['full', 360, 289],
-      ['full', 288, 231],
-      ['full', 200, 161],
-      ['bust', 200, 258],
-      ['bust', 160, 206],
-      ['bust', 120, 155],
+      ['full', 360, 245],
+      ['full', 288, 196],
+      ['full', 200, 136],
+      ['bust', 200, 250],
+      ['bust', 160, 200],
+      ['bust', 120, 150],
     ] as const)('sets the %s crop at %i px tall to %i px wide', (crop, height, width) => {
       render(MascotFigure, { props: { pose: 'all-clear', crop, height } });
       const figure = screen.getByTestId('mascot-figure');

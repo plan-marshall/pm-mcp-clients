@@ -68,7 +68,7 @@ The mascot palette is five tokens, `--color-mascot-*`. The colour rendering of t
 |The outline.
 |===
 
-The fur and the gold are sampled from the source figure, and they are the values the kind tints are measured against (link:components-tags.adoc#kind-tints[Tags and Kinds, The Three Kind Tints]); that check reads the two tokens. The raster illustration keeps its own pixels: the palette governs the vector drawings only.
+The fur and the gold are sampled from the marshal the icon was drawn after, and they are the values the kind tints are measured against (link:components-tags.adoc#kind-tints[Tags and Kinds, The Three Kind Tints]); that check reads the two tokens. The raster illustration keeps its own pixels: the palette governs the vector drawings only.
 
 [#icon]
 == The Brand Icon: the Marshal Star Badge
@@ -270,11 +270,11 @@ So the badge's outer shape keeps `3:1` as a graphical object in both themes: on 
 [#provenance]
 == Provenance
 
-* *The mascot* is the operator's own work, and the operator holds the right to use it in the product and to modify it — new poses, the icon. The source is `plan-marshall/doc/resources/planmarshall.png` in the repository `plan-marshall` (`1122 × 1402` px, RGBA with a transparent background). It was made with an AI image tool from the operator's own prompt and direction, then selected and edited by the operator (the operator's statement of 2026-11-08).
-* *The source stays where it is.* Only derived files are copied into `pm-web-app` (link:brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]); the `1.4 MB` source PNG is never shipped.
-* *The icon* is new vector artwork drawn by hand for this project from the mascot: a few shapes taken from the figure, not traced, auto-vectorised or resampled. It is the project's own, under the repository's licence.
+* *The mascot* is plan-marshall's own work: a figure built from numbers as a Blender model, written for this project and drawn by its own scripts (link:../../resources/mascot/README.adoc[The Marshal]). The operator chose the figure and accepted every pose (2026-12-27). It follows the look of the marshal the project used before; no picture of that one is shipped or kept here.
+* *The model is the source.* `pm-web-app` gets only the files the model writes (link:brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]).
+* *The icon* is new vector artwork drawn by hand for this project after the mascot: a few shapes taken from the figure, not traced, auto-vectorised or resampled. It is the project's own, under the repository's licence.
 * *The waiting mark* is original line art in the style of the UI icon set, drawn for this project; it shares the provenance row of link:workflow-visual-language.adoc#provenance[Workflow Visual Language, Provenance Table].
-* *The poses* each get a row in link:brand-mark-mascot.adoc#pose-provenance[The Mascot, Provenance of the Poses] — who or which tool made it, and the operator's acceptance — before the pose ships.
+* *The poses* each get a row in link:brand-mark-mascot.adoc#pose-provenance[The Mascot, Provenance of the Poses] — who made it, and the operator's acceptance — before the pose ships.
 * *No third-party mark*: no vendor logo, icon-font glyph, stock icon, or remote asset is copied or referenced.
 
 [#implementation]

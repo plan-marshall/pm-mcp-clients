@@ -86,7 +86,9 @@ What a later change has to respect:
 * a new test that wants a text as expectation carries it literally, or reads it from a module's `.properties` file;
 * a design text section that names keys links its catalogue files instead of restating them, and an unbuilt key goes
   to the document's *Texts to add* table until the plan that implements it moves it;
-* no test is added below `doc/`, and no `doc/` path appears in a test's input.
+* no test is added below `doc/`, and no `doc/` path appears in a test's input. The tests of the
+  marshal's drawing scripts in `doc/resources/mascot/scripts` are an exception: they are run by hand, no build runs
+  them, and they read only their own folder.
 
 Residue: the keys listed in the *Texts to add* tables are owned by the plans that implement them. Until one of those
 plans lands, the key is design text alone and no test asserts it.

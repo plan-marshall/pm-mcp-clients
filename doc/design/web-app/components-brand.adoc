@@ -32,7 +32,7 @@ Source and surface: `pm-web-app/src/lib/components/BrandMark.svelte`, tests in `
 
 image::../../resources/diagrams/web-component-mascot-figure.svg[The two crops of the mascot figure, full and bust, and the bust on its halo in the dark theme,360,align=center]
 
-Draws one figure of the mascot on a calm surface (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]): the full figure or the bust, in one of the eight poses. A surface names a pose, never a file: the piece draws the accepted pose's files, and the source figure's for a pose not yet accepted (link:brand-mark-mascot.adoc#poses[The Mascot, Poses]), so a surface switches to its pose without a change of its own.
+Draws one figure of the mascot on a calm surface (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]): the full figure or the bust, in one of the eight poses. A surface names a pose, never a file: `mascotFiles` maps each pose to its files, for now to those of the default marshal (link:brand-mark-mascot.adoc#poses[The Mascot, Poses]), so a surface gets its pose without a change of its own.
 
 * *Files*: the derived WebP files of `pm-web-app/src/lib/assets/mascot/`, imported through Vite, with a `srcset` of `1×` and `2×` (link:brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]). No `data:` URL and no `style` attribute, which the content security policy blocks.
 * *Loading*: `width` and `height` set from `height` and the crop, `loading="lazy"` and `decoding="async"`; `eager` loads it at once, for the pairing page's hero.

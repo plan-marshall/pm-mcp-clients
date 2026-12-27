@@ -788,7 +788,7 @@ class Figure:
             pen(np.array(points, float) * [high * 0.95, high] + [x, z], curved, width)
 
     def lay_shades(self) -> None:
-        """The shades where parts meet, laid as in the source picture: short, hard, to the lower right."""
+        """The shades where parts meet, short, hard, to the lower right."""
         if self.v['cast'] < 0.05:
             return
         reach = 0.16 + 0.44 * self.v['cast']

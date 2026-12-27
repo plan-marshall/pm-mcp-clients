@@ -60,7 +60,9 @@ describe('NavRail component', () => {
     expect(entries[0]).toHaveTextContent('What waits');
     const count = screen.getByTestId('nav-inbox-btn-count');
     expect(count).toHaveTextContent('! 4');
-    expect(count.querySelector('[data-testid="count-badge"]')).toHaveClass('count-badge--attention');
+    expect(count.querySelector('[data-testid="count-badge"]')).toHaveClass(
+      'count-badge--attention',
+    );
   });
 
   it('keeps the entry visible without a count while nothing waits', () => {
@@ -408,13 +410,13 @@ describe('NavRail component', () => {
       expect(spacer.querySelectorAll('[style]')).toHaveLength(0);
     });
 
-    it('draws the source bust from the stylesheet at 0.18 in the light theme', () => {
+    it('draws the bust of the default marshal from the stylesheet at 0.18 in the light theme', () => {
       const bear = ruleOf(blockOf(stylesheet, BEAR_CONTAINER), '.nav-rail--bear .nav-rail__bear');
 
       expect(bear).toMatch(
-        /image-set\(\s*url\('\.\.\/assets\/mascot\/mascot-bust-1x\.webp'\)\s*1x,/,
+        /image-set\(\s*url\('\.\.\/assets\/mascot\/mascot-source-bust-1x\.webp'\)\s*1x,/,
       );
-      expect(bear).toMatch(/url\('\.\.\/assets\/mascot\/mascot-bust-2x\.webp'\)\s*2x/);
+      expect(bear).toMatch(/url\('\.\.\/assets\/mascot\/mascot-source-bust-2x\.webp'\)\s*2x/);
       expect(bear).toMatch(/opacity:\s*0\.18\s*;/);
       expect(bear).toMatch(/pointer-events:\s*none\s*;/);
       expect(bear).not.toMatch(/animation|transition/);
@@ -432,7 +434,9 @@ describe('NavRail component', () => {
     it('sets aspect-ratio matching the bust crop dimensions in mascotFiles.ts', () => {
       const bear = ruleOf(blockOf(stylesheet, BEAR_CONTAINER), '.nav-rail--bear .nav-rail__bear');
       const bust = mascotFiles('welcome', 'bust');
-      expect(bear).toMatch(new RegExp(`aspect-ratio:\\s*${bust.width}\\s*\\/\\s*${bust.height}\\s*;`));
+      expect(bear).toMatch(
+        new RegExp(`aspect-ratio:\\s*${bust.width}\\s*\\/\\s*${bust.height}\\s*;`),
+      );
     });
 
     it('shows only where the free height below the destinations reaches 260 px', () => {

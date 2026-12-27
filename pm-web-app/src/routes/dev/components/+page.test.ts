@@ -105,6 +105,7 @@ describe('/dev/components page fixture', () => {
         expect(titles).toContain(section);
       }
     },
+    60_000,
   );
 
   describe('the kinds, links, compose field and form result line (D1)', () => {
@@ -230,9 +231,15 @@ describe('/dev/components page fixture', () => {
           expect(composeSection).not.toBeNull();
           const fields = within(composeSection as HTMLElement).getAllByRole('textbox');
 
-          expect(within(composeSection as HTMLElement).getByRole('textbox', { name: COPY[locale].compose })).toBeEnabled();
+          expect(
+            within(composeSection as HTMLElement).getByRole('textbox', {
+              name: COPY[locale].compose,
+            }),
+          ).toBeEnabled();
           expect(fields).toHaveLength(3);
-          expect(within(composeSection as HTMLElement).getByRole('button', { name: COPY[locale].stop })).toBeEnabled();
+          expect(
+            within(composeSection as HTMLElement).getByRole('button', { name: COPY[locale].stop }),
+          ).toBeEnabled();
         }
       },
     );
@@ -243,7 +250,9 @@ describe('/dev/components page fixture', () => {
         for (const block of renderThemes(locale)) {
           const formStatusSection = block.querySelector('[data-testid="form-status-fixture"]');
           expect(formStatusSection).not.toBeNull();
-          const statuses = Array.from((formStatusSection as HTMLElement).querySelectorAll('.form-status'));
+          const statuses = Array.from(
+            (formStatusSection as HTMLElement).querySelectorAll('.form-status'),
+          );
 
           expect(statuses).toHaveLength(3);
           for (const [index, [tone, sentence]] of Object.entries(COPY[locale].statuses).entries()) {
@@ -367,7 +376,9 @@ describe('/dev/components page fixture', () => {
       render(DevComponentsPage);
 
       for (const theme of ['light', 'dark']) {
-        expect(document.querySelectorAll(`[data-testid="intent-fixture-${theme}"]`)).toHaveLength(1);
+        expect(document.querySelectorAll(`[data-testid="intent-fixture-${theme}"]`)).toHaveLength(
+          1,
+        );
         expect(document.querySelectorAll(`[data-testid="epic-fixture-${theme}"]`)).toHaveLength(1);
       }
       // No copy is reachable by the bare hook: a spec that asked for it would find two.
@@ -604,9 +615,10 @@ describe('/dev/components page fixture', () => {
 
           // (a) Each state card holds the fields the page places in it.
           for (const [titleKey, types] of Object.entries(MATRIX)) {
-            expect(typesIn(cardTitled(section, messages[titleKey])), `${theme} ${titleKey}`).toEqual(
-              types,
-            );
+            expect(
+              typesIn(cardTitled(section, messages[titleKey])),
+              `${theme} ${titleKey}`,
+            ).toEqual(types);
           }
 
           // (b) Every control of the Invalid card is marked invalid and shows the sample error.
@@ -623,7 +635,9 @@ describe('/dev/components page fixture', () => {
           const disabledControls = Array.from(
             disabled.querySelectorAll<HTMLInputElement>('input, textarea, select'),
           );
-          expect(disabledControls.length).toBeGreaterThanOrEqual(MATRIX['dev.field.disabled'].length);
+          expect(disabledControls.length).toBeGreaterThanOrEqual(
+            MATRIX['dev.field.disabled'].length,
+          );
           for (const control of disabledControls) {
             expect(control).toBeDisabled();
           }

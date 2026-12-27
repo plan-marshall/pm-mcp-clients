@@ -1,7 +1,7 @@
 """The traits of the mascot: every feature that may vary, as a named number with its range.
 
-A candidate is nothing but a value for each trait. The first value of a trait is the one of the source picture, so an
-empty set of values draws the source bear. Lengths are in units of 100 px of the source picture (`1122` x `1402`).
+A candidate is nothing but a value for each trait. The first value of a trait is the one of the first figure, so an
+empty set of values draws that one and not the marshal, whose values are in `marshal.json`. He is about 14 units high.
 
 This file needs neither Blender nor numpy.
 """
@@ -138,15 +138,15 @@ TRAITS: dict[str, Trait] = {
 
 
 def source_values() -> dict[str, float]:
-    """Return the values of the bear of the source picture."""
+    """Return the values of the first figure."""
     return {name: trait.source for name, trait in TRAITS.items()}
 
 
 def complete(values: Mapping[str, float]) -> dict[str, float]:
-    """Fill a set of values with those of the source picture and check it.
+    """Fill a set of values with those of the first figure and check it.
 
     Args:
-        values: Values by trait name; a trait that is left out takes the source's value.
+        values: Values by trait name; a trait that is left out takes the value of the first figure.
 
     Returns:
         A value for every trait.

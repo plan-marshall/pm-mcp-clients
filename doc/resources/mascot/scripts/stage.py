@@ -316,7 +316,7 @@ def ready(bones: bpy.types.Object) -> None:
     bpy.context.view_layer.objects.active = bones
     bones.select_set(True)
     bpy.ops.object.mode_set(mode='POSE')
-    for mesh in bpy.data.meshes:  # rounded to a thousandth of a pixel of the source, numbers take less room
+    for mesh in bpy.data.meshes:  # rounded to 1/4096 of a unit, numbers take less room
         for name in ('position', 'tone', 'form', 'rim'):
             if layer := mesh.attributes.get(name):
                 key = 'vector' if name == 'position' else 'value'
