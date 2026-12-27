@@ -9795,17 +9795,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (chatRegistry.handleBroadcast(event, data, response)) {
             return;
         }
-        var refusal = ambiguousEnd(event, data);
-        if (refusal == null) {
-            data = applyDecisionEffect(event, data);
-            refusal = PlanChangeCapturedEvent.EVENT_NAME.equals(event) ? applyCapturedChange(data) : null;
-        }
+        var refusal = PlanChangeCapturedEvent.EVENT_NAME.equals(event) ? applyCapturedChange(data)
+                : ambiguousEnd(event, data);
         if (refusal != null) {
             response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
                     KEY_MESSAGE, refusal));
             return;
         }
-        broadcastEvent(event, data);
+        broadcastEvent(event, applyDecisionEffect(event, data));
         response.json(200, Map.of(KEY_STATUS, "broadcasted", KEY_EVENT, event));
     }
 
