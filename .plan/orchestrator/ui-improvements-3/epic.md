@@ -123,3 +123,5 @@ From the two reviews; asked when PLAN-43 is on `main`, because it may settle som
 ## Watches
 
 - PLAN-41, PLAN-42 and PLAN-43 landing in `ui-improvements-2`: when the third is on `main`, run `decompose` here. The questions of the reviews still open then go to the operator in one round, before the plans are written.
+  [2026-12-27: PLAN-41 and PLAN-42 are on `main`; PLAN-43 is open as #995]
+  [keep: open_item — the plan ids belong to `ui-improvements-2` and have no row here]

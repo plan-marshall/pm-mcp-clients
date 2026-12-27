@@ -4,7 +4,7 @@
 
 ## START HERE
 
-**Resume anchor**: PLAN-27 (#968, #979) and PLAN-41 (#988) have landed and are analysed (2026-12-26); their rows stay in the live queue until their landing messages are in the inbox: then analyze drains them and archives both rows. PLAN-39, PLAN-42 and PLAN-43 are running (the operator, 2026-12-25). At the landings of PLAN-42 and PLAN-43: check the result, record the landing, and stage nothing here; the plans that follow are made in the epic ui-improvements-3. PLAN-40 (eight deliverables) is staged and is emitted after PLAN-39 has landed. PLAN-3 is parked. Emitted commands carry no effort argument. The hub has answered everything (R-1 is in the mailbox of PLAN-39, T-1 in that of PLAN-43). Waiting for core: the glyph names with PLAN-CL-13, the time of a plan with PLAN-CL-111. Next: analyze the next landing. Nothing is open for the operator.
+**Resume anchor**: 2026-12-27: PLAN-27, 39, 41 and 42 are analysed and archived, the ledger is reviewed and condensed (generation 4). Running: PLAN-43 (#995). PLAN-40 was read again at 1545b9b91 and corrected (about 140 files, at least two pull requests); its command is emitted once this ledger is on main, running only on the operator's word. NEXT: the landing of PLAN-43 (analyze), then decompose ui-improvements-3. PLAN-3 stays parked. Nothing new is staged in this epic.
 **Phase**: orchestrating
 **Archived**: 40 rows in queue/archive/, 40 files in plans/archive/ and 6 charters in workstreams/archive/
 **Running**:
