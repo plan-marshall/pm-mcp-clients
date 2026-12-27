@@ -1,7 +1,7 @@
 # REQ-6: Message to `pm-mcp-core` — the 24 glyph names of a project's identity mark
 
 epic: ui-improvements-2
-status: FILED 2026-12-23 on the operator's word ("land it in the inbox of pm-mcp-core-closure"), as `ui-improvements-orchestrator-006` (kind finding) in core's epic `pm-mcp-core-closure`, landed in core as PR #1191 (`2ef7b2a7c`). Drafted the same day. Waiting for core: PLAN-CL-13 Deliverable 8 (f).
+status: FILED 2026-12-23 on the operator's word ("land it in the inbox of pm-mcp-core-closure"), as `ui-improvements-orchestrator-006` (kind finding) in core's epic `pm-mcp-core-closure`, landed in core as PR #1191 (`2ef7b2a7c`). Drafted the same day. ANSWERED 2026-12-27: core #1289 (`c39000e9a`) has exactly the 24 names; checked, nothing to change here.
 origin: PLAN-28's landing analysis (`landings/PLAN-28.md`, L1-1 and L1-2), Open Defects G20.
 
 Core was read at its `origin/main` `b8ee2c904`, the clients at `origin/main` `a48da11e`.
