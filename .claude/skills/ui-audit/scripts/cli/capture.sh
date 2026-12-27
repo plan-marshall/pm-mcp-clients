@@ -54,5 +54,5 @@ fi
 WANTED="$(grep -Ev '^[[:space:]]*(#|$)' "$SET_FILE" | wc -l | tr -d ' ')"
 WRITTEN="$(awk -F '\t' '$2 == "OK"' "$RESULTS" | wc -l | tr -d ' ')"
 awk -F '\t' '$2 != "OK" { print "failed: " $1 ": " $4 }' "$RESULTS"
-echo "$SET: $WRITTEN of $WANTED captures written to $SCREENS"
+echo "$SET: $WRITTEN of $WANTED captures written to $SCREENS; binary: $([ -n "$JVM" ] && echo JVM || echo native)"
 [ "$WRITTEN" = "$WANTED" ]

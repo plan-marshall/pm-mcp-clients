@@ -1,6 +1,9 @@
 // Turns rows of rows/cli.json into a capture set for ScreenCaptureIT: one line per row, size and language.
 //
 // usage: node cli/sets.mjs --set NAME [choice] [--sizes 80x24,120x40] [--locales en_US.UTF-8] [--limit N]
+//                           [--env NO_COLOR=1,TERM=dumb] [--pipe]
+//   --env    extra environment of the client for every line (no colour, a dumb terminal)
+//   --pipe   every line runs without a terminal: what a script or a pipe gets
 //   choice   --views | --verbs help,good | --ids a,b | --areas plan,epic | --all     (default --views)
 // writes   $OUT/sets/NAME.txt; cli/capture.sh NAME runs it
 // A row of the part `never` is left out: its call would change the machine the audit runs on.
@@ -31,7 +34,8 @@ else if (flag('areas')) rows = rows.filter((row) => listOf('areas').includes(row
 else if (!flag('all')) rows = rows.filter((row) => row.view);
 rows = rows.slice(0, Number(value('limit', String(rows.length))));
 
-const sizes = listOf('sizes', '80x24,120x40');
+const sizes = flag('pipe') ? ['pipe'] : listOf('sizes', '80x24,120x40');
+const environment = value('env', '-');
 const locales = listOf('locales', 'en_US.UTF-8');
 const field = (text) => {
   if (String(text).includes('|')) throw new Error(`a capture field cannot hold "|": ${text}`);
@@ -41,11 +45,11 @@ const lines = [`# ${set}: ${rows.length} rows of rows/cli.json at ${sizes.join('
 for (const row of rows) {
   for (const size of sizes) {
     for (const locale of locales) {
-      const lang = locale.slice(0, 2);
+      const lang = locale.slice(0, 2).toLowerCase();
       // A step is a string, or one text per language where the key to press is a letter of the language.
       const before = (row.before ?? []).map((step) => (typeof step === 'string' ? step : step[lang])).join(';;');
       const name = `${row.id}__${size}-${lang}`;
-      const base = [name, row.scenario, row.state ?? '-', row.command, row.leave ?? '-', size, locale, '-'];
+      const base = [name, row.scenario, row.state ?? '-', row.command, row.leave ?? '-', size, locale, environment];
       const tail = row.broadcast ? [before || '-', row.broadcast] : before ? [before] : [];
       // The command may be empty (the console), every other field shows "-" for nothing.
       lines.push([...base.map((part, index) => (index === 3 ? part : field(part))), ...tail.map(field)].join(' | '));

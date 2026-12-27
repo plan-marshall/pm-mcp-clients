@@ -1,0 +1,87 @@
+// Checks a round before it is shown: the register is sound, every screen it names has its frame, and every board
+// opens from disk in both themes without an error and with a page in it. With --axe it also runs the contrast rule
+// on every screen, proposed ones included, which is where a new colour pair is caught.
+//
+// usage: node kit/check.mjs <round folder> [--axe]     needs the session (for Playwright of pm-web-e2e); exit 1 on a fault
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const round = process.argv[2] ? path.resolve(process.argv[2]) : undefined;
+const modules = process.env.UI_AUDIT_NODE_MODULES;
+if (!round || !modules) {
+  console.error('usage: node kit/check.mjs <round folder> [--axe]   (with the sourced session)');
+  process.exit(2);
+}
+const faults = [];
+const sandbox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(round, 'boards.js'), 'utf8'), sandbox);
+const { BOARDS: register, CHANGES: changes = {} } = sandbox.window;
+const boards = (register?.groups ?? []).flatMap((group) => group.boards);
+const ids = new Set();
+const asked = new Set();
+for (const board of boards) {
+  if (ids.has(board.id)) faults.push(`board ${board.id}: its id is taken twice`);
+  ids.add(board.id);
+  for (const ask of board.asks ?? []) asked.add(ask);
+  if (!board.cases && !board.text && !board.table) faults.push(`board ${board.id}: neither a screen nor a text`);
+  for (const entry of board.cases ?? []) {
+    for (const size of board.sizes ?? []) {
+      for (const lang of register.languages ?? ['en']) {
+        const file = `frames/${entry.frame}__${size.w}__${lang}.js`;
+        if (!fs.existsSync(path.join(round, file))) faults.push(`board ${board.id}, ${entry.id}: no ${file}`);
+      }
+    }
+    const change = entry.change ?? board.change;
+    if (change && typeof changes[change] !== 'function') faults.push(`board ${board.id}: no change "${change}" in CHANGES`);
+    if (!change && (board.versions ?? []).some(([version]) => version !== 'before')) {
+      faults.push(`board ${board.id}, ${entry.id}: a proposed version without a change shows today's screen twice`);
+    }
+  }
+}
+if (asked.size > 10) faults.push(`${asked.size} choices for the operator: at most ten in a round`);
+
+const { chromium } = await import(`${modules}/playwright/index.mjs`);
+const { default: AxeBuilder } = await import(`${modules}/@axe-core/playwright/dist/index.mjs`);
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+const errors = [];
+page.on('pageerror', (error) => errors.push(String(error)));
+page.on('request', (request) => {
+  if (!request.url().startsWith('file:') && !request.url().startsWith('data:')) errors.push(`loads from outside the folder: ${request.url()}`);
+});
+let screens = 0;
+for (const board of boards) {
+  for (const theme of ['light', 'dark']) {
+    for (const entry of board.cases ?? [undefined]) {
+      errors.length = 0;
+      const choice = new URLSearchParams({ board: board.id, theme, ...(entry ? { case: entry.id } : {}) });
+      await page.goto(`file://${path.join(round, 'index.html')}#${choice}`);
+      await page.reload();
+      await page.waitForSelector('html[data-ready="1"]');
+      for (const frame of page.frames().slice(1)) {
+        await frame.waitForSelector('html[data-ready="1"]', { timeout: 10000 }).catch(() => errors.push(`a screen did not load: ${frame.url().split('#')[1]}`));
+        screens += 1;
+        const empty = await frame.evaluate(() => document.body.children.length === 0 || document.body.innerText.trim().length < 20).catch(() => true);
+        if (empty) errors.push(`an empty screen: ${frame.url().split('#')[1]}`);
+        const shown = await frame.evaluate(() => document.documentElement.dataset.theme).catch(() => '');
+        if (shown !== theme) errors.push(`a screen in ${shown}, asked for ${theme}`);
+      }
+      if (process.argv.includes('--axe') && entry) {
+        for (const frame of page.frames().slice(1)) {
+          const single = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+          await single.goto(frame.url());
+          await single.waitForSelector('html[data-ready="1"]');
+          const result = await new AxeBuilder({ page: single }).withRules(['color-contrast']).analyze();
+          for (const violation of result.violations) errors.push(`contrast: ${violation.nodes.length} places in ${frame.url().split('#')[1]}`);
+          await single.close();
+        }
+      }
+      for (const error of new Set(errors)) faults.push(`board ${board.id} (${theme}): ${error}`);
+    }
+  }
+}
+await browser.close();
+for (const fault of faults) console.log(fault);
+console.log(`${boards.length} boards, ${screens} screens opened from disk in two themes, ${faults.length} faults`);
+process.exit(faults.length > 0 ? 1 : 0);

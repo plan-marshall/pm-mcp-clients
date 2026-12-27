@@ -1,0 +1,123 @@
+/* The viewer's own look: a neutral table for the boards to lie on. It takes nothing from the app's styles, so that
+   a board is never mistaken for the viewer or the viewer for a proposal. */
+:root {
+  color-scheme: light dark;
+  --text: 14px;
+  --line: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+body {
+  margin: 0;
+  font: var(--text) / 1.45 system-ui, sans-serif;
+  background: light-dark(#e9e9e6, #1b1b1b);
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  background: Canvas;
+  border-bottom: 1px solid var(--line);
+
+  & select,
+  & input {
+    font: inherit;
+  }
+
+  & .second {
+    display: none;
+  }
+}
+
+body[data-two='1'] .bar .second {
+  display: inline;
+}
+
+#panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.pane {
+  min-width: 0;
+
+  & h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.15em;
+  }
+}
+
+.asks {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.5em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  font-size: 0.85em;
+}
+
+.notes {
+  max-width: 70ch;
+  margin: 0 0 0.75rem;
+
+  & ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.2rem;
+  }
+}
+
+body[data-notes='0'] .notes {
+  display: none;
+}
+
+.stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+  overflow: auto;
+}
+
+.shot {
+  margin: 0;
+
+  & figcaption {
+    padding-bottom: 0.25rem;
+  }
+
+  & .frame {
+    overflow: hidden;
+    background: Canvas;
+    outline: 1px solid var(--line);
+  }
+
+  & iframe {
+    display: block;
+    border: 0;
+    transform-origin: 0 0;
+  }
+}
+
+table {
+  border-collapse: collapse;
+
+  & th,
+  & td {
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}

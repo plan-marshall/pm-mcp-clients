@@ -1,0 +1,107 @@
+# Cli visual: what a person sees in `pm-operator`
+
+Look at what the terminal shows, as a user. No source file of `pm-operator` is opened and none is named in a
+finding; what a screen makes you suspect about the code goes into **For the other kind**.
+
+## The gate, and the one way in
+
+`pm-operator` refuses a coding agent by design, and the audit does not get round that. Every screen comes from the
+project's capture harness: `ScreenCaptureIT` starts the client on a real pseudo-terminal against the mock, with a
+cleared environment, types the keys of a line and writes what the terminal shows. `scripts/cli/capture.sh` runs it.
+The binary is never started by the audit itself, through a wrapper, or with an environment that hides the caller.
+What only a real terminal application shows is listed for the operator at the end (below), not guessed.
+
+## Rows and matrix per mode
+
+A row is one call of a verb or one state of a view (`rows/cli.json`): the scenario and state of the mock, the
+command, the keys typed before the capture (in steps, each step a screen of its own) and the keys that leave.
+`check-rows.mjs` fails when a verb of the command tree lacks its help or its good call, when a full-screen view
+(`TuiLevel.Kind`) has no row, or when a scenario is shown by no row.
+
+| | `normal` | `full` |
+|---|---|---|
+| Rows | Every verb's help and good call (`--verbs help,good`), every view's resting state (`--views`), and all rows of what changed since the baseline (`git diff --stat <baseline pin>..$COMMIT -- pm-operator/src/main`, by verb and view) | Every row: also the wrong calls, `--json`, the overlays and dialogues, the described screens of design and use cases (each a row, a completeness finding or a `mock limit`) |
+| Sizes | `80x24`, `120x40` | Those and `60x20`, `200x50` |
+| Languages and environments | `en_US.UTF-8` | Also `de_DE.UTF-8`; at `80x24` also `LANG=C` (ASCII), `--env NO_COLOR=1`, `--env TERM=dumb`; and `--pipe` for every verb: what a script gets |
+| Tasks | Five | All |
+| Key table | Not separately | Every key the footer and the help name, on every view, from a fresh start of the view: what the key does against what is promised |
+| Change under the eye, hard content, completion | Only for what changed | All (below) |
+| Native binary | Not run | The resting rows once more with `--native`, in both languages, against the JVM's captures |
+| Both clients | Not compared | Against the newest web visual report (`common.md`) |
+
+## Taking the screens
+
+```bash
+S=.claude/skills/ui-audit/scripts
+node $S/cli/sets.mjs --set views --views                       # writes $OUT/sets/views.txt
+node $S/cli/sets.mjs --set verbs --verbs help,good
+bash $S/cli/capture.sh views && bash $S/cli/capture.sh verbs   # one after the other: each is a build
+node $S/cli/render.mjs views && node $S/cli/compare.mjs views  # pictures, then pictures against the raw output
+node $S/manifest.mjs --sample 30 && node $S/sheets.mjs && node $S/viewer.mjs
+```
+
+`capture.sh` runs the set through the machine's build order, counts the written captures against the lines of the
+set and names every line that failed: a set can end with captures missing, and only the count shows it. It prints
+which binary ran; the JVM is the default, because a native binary left in `target/` would otherwise be used
+unnoticed.
+
+A capture is text and attributes, not a picture: `<name>.txt` is the screen, `<name>.attrs.txt` says which cells are
+bold, dim, reverse or coloured, `<name>.NN.txt` is the screen after step NN of a walk, `<name>.stdout.txt` the whole
+output including what a verb prints on leaving. `render.mjs` draws each screen on a fixed character grid, twice: the
+client sends the sixteen basic colours only and the terminal's theme decides the shade, so one picture is on a dark
+and one on a light palette. The client itself has no theme.
+
+`compare.mjs` replays the raw output in a second terminal, written apart from the project's, and holds every picture
+against it cell by cell. It proves that the text and the attributes of a picture are those the client sent. It does
+not prove the painter, which both sides use: look at pictures too.
+
+## Judging
+
+- Read the text of every capture, not only the sheet: a single wrong character does not show at thumbnail size. Open
+  the pictures for what text cannot say: colour, emphasis, alignment, what is cut at the right edge.
+- Judge against `doc/design/terminal-client/` and `doc/specification/cli-and-security/`, quoted, or against plain
+  reading, and say which.
+- A verb's help is held against its good call: every option the help names exists, the examples run, the words are
+  those of the views.
+- A refusal says what happened, why, and what to do next; hold every wrong call and every refused act against that.
+- Load `a11y-enforcer:contrast` for each colour on both palettes: a dim text on the light palette is the usual
+  failure.
+- Figures are held against what the mock serves (the scenario file is data, not the client's source) and against the
+  same figure on other screens.
+
+## Tasks
+
+Count steps (one call or one key a person chooses; typing a text is one), keys, decisions and the lines a person
+must read to know what to do next. `normal` takes five:
+
+1. See what waits, and answer a question.
+2. See what runs, and follow a plan to a worker's activity.
+3. Start a plan from a description.
+4. Pause a plan and resume it.
+5. Read a report and mark it read.
+
+`full` takes all: the five, and the same from the overview where a view offers it, take a decision in parts, clear a
+hold, start an epic, end a plan, chat with the planning role, find something, enrol a project, onboard the machine
+with everything decided and step by step, change a value of the machine, of a plan and of a project, clean up, pair
+and revoke a device, check the system, restart the runtime; and each kind of source for a plan.
+
+A task is a walk: a row whose `before` holds its keys in steps, so that every step leaves its screen.
+
+## Change under the eye, hard content, completion (`full`; `normal` for what changed)
+
+- **Change:** a row's `broadcast` sends an event or calls a control route of the mock while the client is open: a
+  notice, a question that arrives, the stream lost, the runtime gone.
+- **Hard content:** very long names, many rows, none, one, wide characters, a pasted text.
+- **Completion and the console:** Tab, history, editing keys, a mistyped verb.
+- **Pipe:** `--pipe` runs a verb without a terminal; its output must carry no escape sequence and its exit code is
+  written beside it.
+
+## Not seen, by rule
+
+Say so in the report, in these words: a real terminal application, its fonts and the width it gives a glyph; resizing
+a running view and signals (`Ctrl+Z`, a hang-up), which the harness does not drive; the real runtime, and the runtime
+coming back after it was lost; screen readers.
+
+End the report with **For the operator to look at**: the screens whose verdict depends on a real terminal (wide
+characters, the alternate screen restored on leaving, colour on their own theme), each with its command, so that the
+operator can open them.
