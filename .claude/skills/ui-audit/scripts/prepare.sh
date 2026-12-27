@@ -82,6 +82,16 @@ if [ "$BROWSER" = true ] || { [ "$CLIENT" = cli ] && [ "$KIND" = visual ]; }; th
     fi
 fi
 
+# Where the checkout builds through the machine's build server, the worktree gets the same entry (two generated,
+# git-ignored files), so that a build of this run takes its place in the machine's order.
+if [ -f "$MAIN/.plan/execute-script.py" ]; then
+    mkdir -p "$WT/.plan"
+    cp "$MAIN/.plan/execute-script.py" "$WT/.plan/execute-script.py"
+    if [ -f "$MAIN/.plan/marshal.json" ] && [ ! -f "$WT/.plan/marshal.json" ]; then
+        cp "$MAIN/.plan/marshal.json" "$WT/.plan/marshal.json"
+    fi
+fi
+
 COMMIT="$(git -C "$WT" rev-parse --short HEAD)"
 mkdir -p "$OUT"
 cat > "$OUT/session.env" <<ENV

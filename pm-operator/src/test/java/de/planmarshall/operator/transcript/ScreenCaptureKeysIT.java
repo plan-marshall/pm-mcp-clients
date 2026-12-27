@@ -96,6 +96,22 @@ class ScreenCaptureKeysIT {
     }
 
     @Test
+    @DisplayName("the raw output up to the screen is written apart from the output of leaving the view")
+    void rawOutputEndsAtTheCapturedScreen(@TempDir Path output) throws Exception {
+        var name = Generators.letterStrings(4, 12).next();
+        var capture = ScreenCaptureIT.parse(name + " | running-work | - | plans | q | 80x24 | en_US.UTF-8 | -");
+
+        new ScreenCaptureIT().capture(capture, output);
+
+        var raw = Files.readString(output.resolve(name + ScreenCaptureIT.RAW));
+        var whole = Files.readString(output.resolve(name + ".stdout.txt"));
+        assertAll(
+                            () -> assertFalse(raw.isBlank(), "the raw output up to the screen"),
+                            () -> assertTrue(whole.startsWith(raw), "the whole output starts with it"),
+                            () -> assertTrue(whole.length() > raw.length(), "leaving the view adds output"));
+    }
+
+    @Test
     @DisplayName("a console capture whose event draws nothing fails instead of writing the old screen")
     void eventThatDrawsNothingFailsTheCapture(@TempDir Path output) {
         var name = Generators.letterStrings(4, 12).next();

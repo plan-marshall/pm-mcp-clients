@@ -1,0 +1,57 @@
+// Turns rows of rows/cli.json into a capture set for ScreenCaptureIT: one line per row, size and language.
+//
+// usage: node cli/sets.mjs --set NAME [choice] [--sizes 80x24,120x40] [--locales en_US.UTF-8] [--limit N]
+//   choice   --views | --verbs help,good | --ids a,b | --areas plan,epic | --all     (default --views)
+// writes   $OUT/sets/NAME.txt; cli/capture.sh NAME runs it
+// A row of the part `never` is left out: its call would change the machine the audit runs on.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const OUT = process.env.OUT;
+if (!OUT) throw new Error('OUT is not set: source the session.env that prepare.sh wrote');
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(`--${name}`);
+const value = (name, fallback) => (flag(name) ? args[args.indexOf(`--${name}`) + 1] : fallback);
+const listOf = (name, fallback = '') => (value(name, fallback) ?? '').split(',').filter(Boolean);
+const set = value('set');
+if (!set || !/^[\w.-]+$/.test(set)) {
+  console.error('name the set: --set NAME (letters, digits, dot, hyphen, underscore)');
+  process.exit(2);
+}
+const here = path.dirname(new URL(import.meta.url).pathname);
+const data = JSON.parse(fs.readFileSync(path.join(here, '../../rows/cli.json'), 'utf8'));
+
+let rows = data.rows.filter((row) => row.part !== 'never');
+if (flag('ids')) {
+  const unknown = listOf('ids').filter((id) => !rows.some((row) => row.id === id));
+  if (unknown.length > 0) throw new Error(`no such row: ${unknown.join(', ')}`);
+  rows = listOf('ids').map((id) => rows.find((row) => row.id === id));
+} else if (flag('verbs')) rows = rows.filter((row) => row.verb !== undefined && listOf('verbs').includes(row.part));
+else if (flag('areas')) rows = rows.filter((row) => listOf('areas').includes(row.area));
+else if (!flag('all')) rows = rows.filter((row) => row.view);
+rows = rows.slice(0, Number(value('limit', String(rows.length))));
+
+const sizes = listOf('sizes', '80x24,120x40');
+const locales = listOf('locales', 'en_US.UTF-8');
+const field = (text) => {
+  if (String(text).includes('|')) throw new Error(`a capture field cannot hold "|": ${text}`);
+  return text === '' || text === undefined ? '-' : text;
+};
+const lines = [`# ${set}: ${rows.length} rows of rows/cli.json at ${sizes.join(', ')} in ${locales.join(', ')}`];
+for (const row of rows) {
+  for (const size of sizes) {
+    for (const locale of locales) {
+      const lang = locale.slice(0, 2);
+      // A step is a string, or one text per language where the key to press is a letter of the language.
+      const before = (row.before ?? []).map((step) => (typeof step === 'string' ? step : step[lang])).join(';;');
+      const name = `${row.id}__${size}-${lang}`;
+      const base = [name, row.scenario, row.state ?? '-', row.command, row.leave ?? '-', size, locale, '-'];
+      const tail = row.broadcast ? [before || '-', row.broadcast] : before ? [before] : [];
+      // The command may be empty (the console), every other field shows "-" for nothing.
+      lines.push([...base.map((part, index) => (index === 3 ? part : field(part))), ...tail.map(field)].join(' | '));
+    }
+  }
+}
+fs.mkdirSync(path.join(OUT, 'sets'), { recursive: true });
+fs.writeFileSync(path.join(OUT, 'sets', `${set}.txt`), `${lines.join('\n')}\n`);
+console.log(`${lines.length - 1} captures in ${path.join(OUT, 'sets', `${set}.txt`)}`);

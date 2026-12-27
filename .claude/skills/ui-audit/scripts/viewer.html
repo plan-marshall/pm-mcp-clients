@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- The local viewer of a run's pictures. viewer.mjs copies this file into the run's folder with the manifest
+     inlined, so it opens from disk without a server. Every name is written as text, never as markup. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>UI audit: pictures</title>
+    <style>
+      :root { color-scheme: light dark; --text: 14px; }
+      body { margin: 0; font: var(--text) / 1.4 system-ui, sans-serif; display: grid; grid-template-columns: 22rem 1fr; height: 100vh; }
+      nav { overflow: auto; border-right: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+      header { position: sticky; top: 0; background: Canvas; padding: 0.5rem; display: grid; gap: 0.4rem; }
+      input, select, button { font: inherit; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li button { all: unset; display: block; padding: 0.25rem 0.5rem; cursor: pointer; width: 100%; box-sizing: border-box; }
+      li button:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+      li button[aria-current='true'] { background: Highlight; color: HighlightText; }
+      main { overflow: auto; padding: 0.75rem; display: flex; gap: 0.75rem; align-items: flex-start; background: #808080; }
+      figure { margin: 0; background: Canvas; padding: 0.4rem; flex: none; }
+      figcaption { padding-bottom: 0.3rem; }
+      img { display: block; transform-origin: 0 0; }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Rows">
+      <header>
+        <input id="filter" type="search" placeholder="Filter rows" aria-label="Filter rows" />
+        <label>Left <select id="left"></select></label>
+        <label>Right <select id="right"></select></label>
+        <label>Zoom <input id="zoom" type="range" min="25" max="200" step="25" value="100" /></label>
+        <label>Text size <input id="text" type="range" min="12" max="22" step="2" value="14" /></label>
+        <span id="count"></span>
+      </header>
+      <ul id="rows"></ul>
+    </nav>
+    <main id="stage"></main>
+    <script id="manifest" type="application/json">__MANIFEST__</script>
+    <script>
+      const manifest = JSON.parse(document.getElementById('manifest').textContent);
+      const byRow = new Map();
+      for (const picture of manifest.pictures) {
+        const key = `${picture.client} · ${picture.row}`;
+        byRow.set(key, [...(byRow.get(key) ?? []), picture]);
+      }
+      const label = (picture) => `${picture.variant}${picture.tag ? ` · ${picture.tag}` : ''}`;
+      const variants = [...new Set(manifest.pictures.map(label))];
+      const ids = { filter: 0, left: 0, right: 0, zoom: 0, text: 0, rows: 0, stage: 0, count: 0 };
+      for (const id of Object.keys(ids)) ids[id] = document.getElementById(id);
+      let current = [...byRow.keys()][0];
+
+      for (const select of [ids.left, ids.right]) {
+        for (const variant of select === ids.right ? ['(none)', ...variants] : variants) {
+          const option = document.createElement('option');
+          option.textContent = variant;
+          select.append(option);
+        }
+      }
+      if (variants.length > 1) ids.right.value = variants[1];
+
+      function show() {
+        ids.stage.replaceChildren();
+        for (const wanted of [ids.left.value, ids.right.value]) {
+          const picture = (byRow.get(current) ?? []).find((entry) => label(entry) === wanted);
+          if (!picture) continue;
+          const figure = document.createElement('figure');
+          const caption = document.createElement('figcaption');
+          caption.textContent = `${current} · ${wanted}${picture.sameAs ? ` · same pixels as ${picture.sameAs}` : ''}`;
+          const image = document.createElement('img');
+          image.src = picture.file;
+          image.alt = caption.textContent;
+          image.addEventListener('load', () => {
+            image.style.width = `${(image.naturalWidth * ids.zoom.value) / 100}px`;
+          });
+          figure.append(caption, image);
+          ids.stage.append(figure);
+        }
+      }
+
+      function list() {
+        const needle = ids.filter.value.toLowerCase();
+        ids.rows.replaceChildren();
+        const keys = [...byRow.keys()].filter((key) => key.toLowerCase().includes(needle));
+        for (const key of keys) {
+          const item = document.createElement('li');
+          const button = document.createElement('button');
+          button.textContent = `${key} (${byRow.get(key).length})`;
+          button.setAttribute('aria-current', String(key === current));
+          button.addEventListener('click', () => {
+            current = key;
+            list();
+            show();
+          });
+          item.append(button);
+          ids.rows.append(item);
+        }
+        ids.count.textContent = `${keys.length} of ${byRow.size} rows, ${manifest.pictures.length} pictures, commit ${manifest.commit}`;
+      }
+
+      ids.filter.addEventListener('input', list);
+      for (const control of [ids.left, ids.right, ids.zoom]) control.addEventListener('input', show);
+      ids.text.addEventListener('input', () => document.documentElement.style.setProperty('--text', `${ids.text.value}px`));
+      document.addEventListener('keydown', (event) => {
+        if (event.target.matches('input[type=search]') || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+        const keys = [...byRow.keys()].filter((key) => key.toLowerCase().includes(ids.filter.value.toLowerCase()));
+        const next = keys[keys.indexOf(current) + (event.key === 'ArrowDown' ? 1 : -1)];
+        if (!next) return;
+        event.preventDefault();
+        current = next;
+        list();
+        show();
+      });
+      list();
+      show();
+    </script>
+  </body>
+</html>

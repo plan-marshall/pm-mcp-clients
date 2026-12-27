@@ -7,7 +7,9 @@
 //   options  --limit N        the first N rows of the choice
 //            --axe            run the axe rules on every picture
 //            --controls       also hover and focus every control of the page, one picture each
-//            --full-page      the whole document instead of the window
+//            --window         the window only; without it a picture shows the whole document, except for a row
+//                             marked `window` (a menu or dialogue, which belongs to the window it opened in)
+//            --scrolled       also one picture of every own scroll area of the page, scrolled to its end
 //            --media print | --forced-colors | --reduced-motion      one preference for the whole run
 //            --tag NAME       a suffix for the file names, so that a second pass does not overwrite the first
 // writes   $OUT/shots/<row>__<width>-<lang>-<theme>[-tag].png, $OUT/web-results.jsonl (one line per picture)
@@ -64,7 +66,7 @@ const hashes = new Map();
  * @returns {Promise<{file: string, sameAs?: string}>} the file and the earlier picture with the same pixels
  */
 async function shoot(page, name, options = {}) {
-  const buffer = await page.screenshot({ animations: 'disabled', fullPage: flag('full-page'), ...options });
+  const buffer = await page.screenshot({ animations: 'disabled', fullPage: !flag('window'), ...options });
   const hash = crypto.createHash('sha1').update(buffer).digest('hex');
   const file = `${name}.png`;
   fs.writeFileSync(path.join(shots, file), buffer);
@@ -129,6 +131,36 @@ async function controls(page, base) {
   return states;
 }
 
+/**
+ * Scrolls every own scroll area of the page to its end and takes a picture of the window each time: what lies
+ * below the fold of a list is seen by nobody who looks at the resting picture alone.
+ * @param {import('playwright').Page} page the page
+ * @param {string} base the file name of the row's picture
+ * @returns {Promise<object[]>} one entry per scroll area
+ */
+async function scrolled(page, base) {
+  const count = await page.evaluate(() => {
+    let index = 0;
+    for (const element of document.querySelectorAll('body *')) {
+      const style = getComputedStyle(element);
+      const down = /auto|scroll/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 40;
+      const across = /auto|scroll/.test(style.overflowX) && element.scrollWidth > element.clientWidth + 40;
+      if ((down || across) && element.clientHeight > 40) element.dataset.auditScroll = String((index += 1));
+    }
+    return index;
+  });
+  const out = [];
+  for (let index = 1; index <= count; index += 1) {
+    await page.evaluate((n) => {
+      const element = document.querySelector(`[data-audit-scroll="${n}"]`);
+      element.scrollTo(element.scrollWidth, element.scrollHeight);
+    }, index);
+    await settle(page, { quiet: 120, cap: 1500 });
+    out.push(await shoot(page, `${base}__scrolled-${index}`, { fullPage: false }));
+  }
+  return out;
+}
+
 const rows = chosen();
 const browser = await launch();
 await enter({ scenario: 'fully-onboarded' });
@@ -176,7 +208,7 @@ for (const row of rows) {
         record({ ...entry, refused: `the page shows ${lang}/${theme}/${width}` });
         continue;
       }
-      const shot = await shoot(target, name);
+      const shot = await shoot(target, name, row.window ? { fullPage: false } : {});
       const { text, shown, ...numbers } = measured;
       fs.mkdirSync(path.join(OUT, 'text'), { recursive: true });
       fs.writeFileSync(path.join(OUT, 'text', `${name}.txt`), text);
@@ -191,6 +223,7 @@ for (const row of rows) {
         ...(acts ? { acts } : {}),
         ...(flag('axe') ? { axe: await axe(target) } : {}),
         ...(flag('controls') ? { controls: await controls(target, name) } : {}),
+        ...(flag('scrolled') ? { scrolled: await scrolled(target, name) } : {}),
       });
       written += 1;
     } catch (error) {

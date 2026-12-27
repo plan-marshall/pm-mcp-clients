@@ -64,8 +64,9 @@ import picocli.CommandLine;
  * test writes the screen text, the cell attributes and the raw output below
  * {@code target/screens/{set}/} or, with {@code -Dpm.screens.out}, below that directory. A capture
  * that names keys to type before it shows the state those keys opened, and also writes the screen as it
- * was before them. Keys in several steps, separated by {@code ;;}, write one screen per step, and a line
- * whose size is {@code pipe} runs without a terminal.
+ * was before them. Every screen is written with the raw output up to it as {@code .raw.txt}, for the
+ * last one without the part the exit keys add. Keys in several steps, separated by {@code ;;},
+ * write one screen per step, and a line whose size is {@code pipe} runs without a terminal.
  *
  * <p>{@code -Dpm.screens.dir} reads the set from a directory outside the tree, and every run writes
  * {@code results.tsv} beside its captures: one line per capture, so that a count of the set against it
@@ -97,6 +98,8 @@ class ScreenCaptureIT {
     /** The size of a line that runs without a terminal. */
     private static final String PIPE = "pipe";
     private static final String OUTPUT_DIR = "screens";
+    /** Names the raw output up to a written screen; for the last one, the exit keys' part left out. */
+    static final String RAW = ".raw.txt";
     /** Names the screen as it was before the keys a line types before its capture. */
     private static final String BEFORE = ".before";
     /** What an entry of the broadcast field starts with when it names a control route, not a body. */
@@ -413,9 +416,13 @@ class ScreenCaptureIT {
                             capture.name() + " exited with " + process.exitValue());
     }
 
-    /** Writes the visible screen and its cell attributes as they are now. */
+    /**
+     * Writes the visible screen and its cell attributes as they are now, and the raw output up to
+     * that screen: a second terminal can replay it and must arrive at the same screen.
+     */
     private static void writeScreen(PtySession session, Path output, String name) throws IOException {
         var screen = session.screen();
+        Files.writeString(output.resolve(name + RAW), session.rawOutput(), StandardCharsets.UTF_8);
         Files.writeString(output.resolve(name + ".txt"), String.join("\n", screen.lines()) + "\n",
                             StandardCharsets.UTF_8);
         Files.writeString(output.resolve(name + ".attrs.txt"), attributes(screen), StandardCharsets.UTF_8);

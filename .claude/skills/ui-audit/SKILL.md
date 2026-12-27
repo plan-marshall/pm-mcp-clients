@@ -1,219 +1,155 @@
 ---
 name: ui-audit
-description: Read-only audit of the pm-web-app UI against svelte-core-bestpractices, modern-web-guidance and frontend-design, statically and rendered in the browser, in an own worktree on a free port block; files one report into the orchestrator inbox of the epic ui-improvements-2. Use when the operator asks to audit, review or check the web UI against these skills, or to repeat the UI audit.
+description: Read-only audit of one client of this repository, the web app (pm-web-app) or the terminal client (pm-operator), either of what a person sees (visual) or of its code (code), in an own worktree, ending in one report with numbered findings and plan clusters. Use whenever the operator asks to audit, review, assess or check the UI, the web app, the terminal client, the screens, the look, the usability or the UI code, to repeat an earlier UI audit or review, or to see what changed since one, also when they do not say "audit". Not for fixing a finding, for one failing test or badge (theme-readability), or for proposing a new design (ui-design).
 ---
 
-# UI Audit of `pm-web-app`
+# UI Audit
 
-A read-only audit of the web app against three lenses, run directly by the operator in Claude Code. It changes no
-source, test, design document, configuration or ledger file, opens no pull request and adds no dependency. Its one
-ledger write is the inbox message of step 7. Everything else goes under `.plan/temp/ui-audit/<date>/` of the main
-checkout.
+One call audits one client in one kind and writes one report. It looks and reports; it changes nothing. A capable
+session runs it alone, directly for the operator, and a real run takes hours: the arguments decide how many.
 
-Arguments (optional, as `key=value`): `scenarios=` (default `running-work,reports-and-system,designer,onboarding`),
-`baseline=` (an earlier report; default: the newest archived `ui-audit-*` inbox message, step 6), `browser=off` (static
-audit only).
-
-The rules of this repository (`CLAUDE.md` Web Standards, `AGENTS.md`) and the agreed design in `doc/design/` WIN over
-every skill. A skill's advice that contradicts them is never a defect: it is a design question (step 5), and only when
-it is not settled already (step 0).
-
-## 0. Prepare: an own worktree, a free port block, the settled questions
-
-Run from the main checkout:
-
-```bash
-.claude/skills/ui-audit/scripts/prepare.sh            # with browser=off: prepare.sh --no-browser
-source .plan/temp/ui-audit/<date>/session.env
+```
+/ui-audit <web|cli> <visual|code> [normal|full] [epic=<slug>] [baseline=<report|none>] [scope=<...>]
 ```
 
-It fetches `origin`, creates the detached worktree `.plan/local/worktrees/ui-audit-<date>` at `origin/main`, picks the
-first port block of the audit range (`29900`, `29910`, … `29990`: mock `+0`, app `+1`) whose two ports are both free,
-and writes `.plan/temp/ui-audit/<date>/session.env` (`MAIN`, `WT`, `OUT`, `COMMIT`, `PM_MOCK_WEB_PORT`,
-`PM_WEB_PORT`). It stops if the worktree exists, if `lsof` is missing, or if no block is free (`--no-browser` takes no
-ports, for a static audit); a failure after the worktree was made removes it again; never reuse a worktree you did not create, never
-stop a process you did not start, never take a port it did not hand out. Other projects on this machine use the same
-range, so a block that was free in one run can be taken in the next.
-
-`source` the session file in every shell; the later scripts act on the session in `$OUT` (or the file given as their
-argument) and never guess another one. Every read, build, start and stop runs from `$WT`; the start/stop scripts keep
-their PID and port files under `$WT/*/target/`, so they act on this audit's processes only. Never run `./mvnw install`
-or `deploy` (they overwrite the shared `~/.m2` SNAPSHOTs the running plans build against). Never use `7420`/`5173`.
-
-Read first: `CLAUDE.md` (Web Standards), `AGENTS.md` (Ports, Browser checks),
-`pm-web-app/doc/developer/modern-web-guidance.adoc`, `doc/design/README.adoc` and the index of `doc/design/web-app/`.
-
-**Settled questions are not raised again.** Before writing a design question, read the decisions of 2026-11-29 in the
-archived ledger (`grep -n "DQ-" .plan/archived-orchestrators/ui-improvements/epic.md`), later ones under `## Decisions` of
-`.plan/orchestrator/ui-improvements-2/epic.md` (both on `origin/main`), and the design's `#operator-decisions`.
-As of 2026-11-29 the operator settled (the ledger is the authority, this list is a reminder):
-
-| Subject | Decision |
+| Argument | Meaning |
 |---|---|
-| Browser-support target | _Baseline widely available_ (design and `build.target`); a newer feature needs a fallback |
-| Dialogs | native `<dialog>.showModal()` behind `Dialog`'s API; menus stay scripted until popover is widely available |
-| Light dismiss | non-modal panels close on an outside click or focus leaving; dialogs on Escape and cancel only |
-| Focus ring | box-shadow ring plus `outline: 2px solid transparent`; `:focus-visible` on button-like controls |
-| Layout | the viewport decides the frame; a part inside a column, side column or workspace uses `@container` |
-| Reduced motion | every duration `0ms`; `Spinner` stops and shows its catalogue label |
-| State | `svelte/store` stays the app's model; no rune-class migration |
-| Svelte 5 | a planned migration: snippets for the templates, `{@attach}` for `use:` |
-| Rail tooltips | a hidden label is the control's name tooltip (not an advisory) |
-| Theme | the inline script sets `color-scheme`, accepts only light/dark; no `light-dark()` |
-| Toast | four seconds, paused while focus or pointer is inside |
-| Forms | submit disabled with `disabledReason`; `:user-invalid` for styling only |
-| Durations and dates | catalogue unit marks; a moment of an earlier year shows its year |
-| stylelint | in place, run by `npm run lint`; no sanitizer, no hover cards (`title` only) |
+| `web` or `cli` | The client: the web app `pm-web-app`, or the terminal client `pm-operator`. Required. |
+| `visual` or `code` | The kind: what a person sees and does, or what the source says. Required. |
+| `normal` or `full` | The mode. `normal` is the default: the resting state of everything and what changed since the baseline. `full` is every row in every variant. |
+| `epic=` | The orchestrator epic whose inbox gets the report. Default: the one active epic. |
+| `baseline=` | The earlier report of the same client and kind to compare with. Default: the newest one filed. `none` compares with nothing. |
+| `scope=` | A part instead of the whole: views (`/plans/[id]`), verbs (`plan add`), files or directories, or `changed` (what changed since the baseline). |
 
-A finding that a settled decision already calls for is a defect against that decision, not a design question.
+## Before anything starts
 
-## 1. Load the three lenses
+Settle the call first; none of this costs a worktree.
 
-- `svelte-core-bestpractices` (Skill tool).
-- `modern-web-guidance` (Skill tool). Every call with the telemetry off:
-  `DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest search "<2-5 words>"`, then `… retrieve "<id>"`. Never
-  `set-allow-volatile-features`, `set-allow-origin-trials` or a `.mwgrc`. A guide is a pattern for plain HTML/CSS/JS:
-  judge the Svelte code by its intent. Measure a recommended feature against the browser target and name its Baseline
-  status; below the target it needs a fallback or stays a design question.
-- `frontend-design:frontend-design` (Skill tool), measured against the design system of `doc/design/`. Its push for a
-  new aesthetic is never a finding.
+- **Client and kind are both named, each once.** They have no default, because the four audits differ in cost by an
+  order of magnitude and in what they may touch. Ask for a missing one with the question dialog, one question, the
+  choices spelled out. Never guess it from the conversation.
+- **Visual or code, never both.** A call that names both kinds (`web visual code`, "look at the screens and the
+  code") starts no audit: answer with the two calls to make and say which to run first if the operator wants a
+  recommendation (visual, as its findings tell the code audit where to read). The reason is below under _Visual or
+  code_.
+- **The epic.** The active epics are the directories of `.plan/orchestrator/` on `origin/main`
+  (`git ls-tree --name-only origin/main .plan/orchestrator/`). One: use it. Several and no `epic=`: ask which. None:
+  the report is not filed, and the last line says so.
+- **What it needs is there.** `references/common.md` lists the skills each audit calls. Check that each is in this
+  session's skill list before the run; name a missing one to the operator and ask whether to go on without it. Its
+  part is then marked `not judged: <skill> missing` in the report. A missing skill is never replaced from memory:
+  what it would have said is not known.
 
-## 2. Static audit, in parallel
+## Which parts to load
 
-Split `$WT/pm-web-app/src` into seven areas, one read-only sub-agent each (they load the three skills, read production
-files, use tests only to confirm a behaviour, and return findings as text in the schema of step 5; you write the files):
+Read `references/common.md` and the one file of the call, and no other: the other three describe work this call must
+not do, and reading them invites it.
 
-1. `lib/shell`, `lib/navigation`, `routes/**` (without `routes/dev`), `lib/templates`
-2. `lib/components` A–L, `lib/icons`
-3. `lib/components` M–Z
-4. `lib/views` (without `onboarding`), `lib/chat` — every file, including `views/*.ts` and `chat/types.ts`
-5. `lib/views/onboarding`, `lib/forms`
-6. `lib/stores`, `lib/api`, `lib/utils`, `lib/display`, `lib/actions`, `lib/start`, `lib/i18n`, `lib/*.ts`, `app.html`
-7. global CSS and tokens (`src/**/*.css` and the cross-cutting patterns of every `<style>` block)
+| Call | Read |
+|---|---|
+| `web visual` | `references/common.md`, `references/web-visual.md` |
+| `web code` | `references/common.md`, `references/web-code.md` |
+| `cli visual` | `references/common.md`, `references/cli-visual.md` |
+| `cli code` | `references/common.md`, `references/cli-code.md` |
 
-Each sub-agent checks, per lens:
-- **Svelte:** derived state in `$effect`; effects that should be handlers; props read once; `$state` vs `$state.raw`;
-  legacy syntax; unkeyed or index-keyed `{#each}` over changing lists; missing cleanup; `bind:` misuse.
-- **Modern Web Guidance:** the platform feature a component rebuilds by hand (dialogs, popovers, menus, tabs,
-  disclosure, form validation, IME-safe Enter, copy, date/number formatting, storage access, streams), focus
-  management and the accessibility patterns; cite the guide id retrieved.
-- **Frontend design:** token bypasses, reimplemented design-system components, inconsistent states, uppercase labels,
-  emoji, own page widths, more than one primary per screen, brand colour outside its three uses.
+## Visual or code
 
-And for every candidate MAJOR, before it is written:
-- **Reachable?** Find the caller that renders it (a component with no opener is dead
-  code, not a user-facing defect).
-- **Already acknowledged?** `doc/design/web-app/components.adoc#layers` and the design's other "still drawn by hand" or
-  "what goes" lists name known debt; mark such a finding `design-acknowledged` in the Conflicts column.
-- **The exact failure.** Name the WCAG criterion that actually fails (an `aria-hidden` icon with no text is 1.1.1, not
-  colour alone 1.4.1).
+A visual audit judges what a person sees: it opens no source file of the client and names none in a finding. A code
+audit judges the source: it starts no app, takes no picture and drives no terminal. They are kept apart because each
+spoils the other. Whoever has read the component explains the screen instead of seeing it, and whoever has seen the
+screen reads the code looking for the cause of one picture instead of reading it.
 
-## 3. `legacy-scan` outside every git checkout
+What one kind suspects of the other goes into the report's list **For the other kind**: a visual audit writes "the
+count in the rail and on the page differ: one of them is computed twice" without looking; a code audit writes "this
+branch can show an empty list without its message: look at `/reports` with no reports". The other audit takes the
+list as its first rows.
 
-```bash
-.claude/skills/ui-audit/scripts/legacy-scan.sh "$OUT/session.env"
-```
+Each of the four audits has its own id series, its own baseline and its own report (`references/common.md`).
 
-It copies `$WT/pm-web-app/src` to a fresh `mktemp -d` directory, checks that it is not inside a git checkout, runs
-`DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest legacy-scan` there and writes `$OUT/legacy-scan.json`, then
-removes the copy. It fails when the scanner gives no readable result. Check every match against its `keepWhen`/`dropWhen` rubric; report matches, kept, dropped, and how
-many files the scanner read.
+## The order of the steps
 
-## 4. Browser pass
+1. **Prepare.** From the main checkout:
 
-Skip with `browser=off`, or when the Claude in Chrome tools are not available (say so; never invent a rendered finding).
+   ```bash
+   .claude/skills/ui-audit/scripts/prepare.sh <web|cli> <visual|code> <normal|full>
+   source .plan/temp/ui-audit/<date>-<client>-<kind>-<mode>/session.env
+   ```
 
-Start, from `$WT` (`source` the env file first):
+   It fetches `origin`, makes a detached worktree at `origin/main` (`$WT`), takes a free port block of the audit
+   range when the run shows the web app, and writes the session file. `$OUT` is the run's folder: the report, the
+   pictures and every note go there and nowhere else. The commit it prints is the pin: the report names it, and
+   every quoted line of code or design is the line at the pin.
+2. **Check the row lists** (visual only): `node .claude/skills/ui-audit/scripts/check-rows.mjs "$WT"`. It holds
+   `rows/web.json` and `rows/cli.json` against the routes, scenarios, verbs and views of the tree. A finding here is
+   repaired in the report's first section ("the row list is stale: …") and the run goes on with the rows that fit; a
+   stale list is never worked around by editing it in the audit.
+3. **Read what wins** and the baseline (`references/common.md`, _What wins_ and _Baseline and old ids_).
+4. **Do the audit** of the call, as its reference file says. Note the time at the start and at the end.
+5. **Second look**: every blocker and major is checked by a fresh sub-agent that gets the claim and the evidence, not
+   the reasoning (`references/common.md`).
+6. **Write the report** in the form of `references/common.md`, then check it:
+   `node .claude/skills/ui-audit/scripts/check-report.mjs "$OUT/report.md"`. Repair what it names; a report that
+   fails the check is not filed.
+7. **File it** when an epic is known:
 
-```bash
-./pm-mock-runtime/start.sh --scenario <scenario> --web-port "$PM_MOCK_WEB_PORT"
-./pm-web-app/start.sh -p "$PM_WEB_PORT" -m "$PM_MOCK_WEB_PORT"
-```
+   ```bash
+   cd "$MAIN" && python3 .plan/execute-script.py plan-marshall:plan-orchestrator:orchestrator inbox write \
+     --slug <epic> --sender-type orchestrator --sender-id ui-audit-<date>-<client>-<kind> --kind finding \
+     --payload-file "$OUT/inbox.md"
+   ```
 
-Confirm `$WT/pm-web-app/target/pm-web-app.port` reads `$PM_WEB_PORT`, then pair with the `Paired:` code (or
-`POST http://127.0.0.1:$PM_MOCK_WEB_PORT/mock/pairing`) as `http://localhost:$PM_WEB_PORT/pair#code=<CODE>`; never the
-`Network:` URL. Switch scenarios by `./pm-mock-runtime/stop.sh` and a new start on the same port.
+   `inbox.md` is short: the verdict, the counts per severity, the clusters with their findings, and the path of the
+   report. The report itself and its pictures stay under `$OUT`. Do not land the ledger; the orchestrator drains the
+   message.
+8. **Finish**: `.claude/skills/ui-audit/scripts/finish.sh "$OUT/session.env"`. It stops the processes started from
+   `$WT`, checks that the ports are free and removes the worktree without forcing. Then say in a few lines: the
+   verdict, the counts, the clusters, what was not looked at, the duration, the path of the report and whether it was
+   filed.
 
-**Widths through a frame, not the window.** The browser window refuses widths below about 500 px and may stop growing
-(at 1000 px, for example). Load every width through the same-origin frame of `scripts/viewport-frame.js` (run it
-with the page's JavaScript tool: `uiAuditFrame(390, 844, '/plans/…')`), which also keeps measurements exact. Record in
-the report which widths were seen through the frame.
+## Modes
 
-**The coverage matrix is filled, not sampled.** Walk each view in every cell of the matrix and keep the table in the
-report; an empty cell is named with its reason.
+`normal` and `full` write the same report form with the same id series, so that a `normal` run after a `full` one
+continues it. What differs is how much is looked at, and the report says how much:
 
-| | en light | en dark | de light | de dark |
-|---|---|---|---|---|
-| 1440 | all views | all views | all views | all views |
-| 768 (the tablet edge) | shell, plan, designer, system | — | shell, plan, designer, system | — |
-| 390 | all views | — | all views | onboarding, plan, chat |
+- A **visual** run counts rows and pictures: how many rows the list has, how many were taken, how many pictures were
+  opened at full size and how many were seen on a sheet only.
+- A **code** run counts files: `full` reads every production file of the client and states the number read against
+  the number that exist; `normal` reads the files changed since the last code report of this client and their
+  callers. With no earlier code report there is nothing to be `normal` against: say so and ask whether to run `full`.
 
-Views: what waits, running work, projects, a plan (process, task level, intent, chat), an epic, decisions, reports
-with one report opened, system, the process designer, settings, and the onboarding **through every step** (not the
-first only). Also emulate where the tools allow: forced colours, reduced motion, and keyboard-only use (Tab, Escape,
-focus after every step and dialog). What could not be emulated is listed; findings that rest only on code for such a
-condition say so.
+`scope=` narrows either mode and is named in the report's head, so that nobody reads a part as the whole.
 
-One screenshot per rendered finding under `$OUT/shots/`, named `{UA-id}-{view}-{locale}-{theme}-{width}.png`.
+## What never happens
 
-Stop with `.claude/skills/ui-audit/scripts/finish.sh --stop-only "$OUT/session.env"` once the walk is over.
+- **Nothing is changed.** No source, test, design document, configuration or ledger file, no commit, no pull
+  request, no dependency. The one write outside `$OUT` is the inbox message. A defect found on the way is a finding.
+- **Nothing leaves the machine.** No upload, no hosted page, no artifact, no pasted picture. The viewer opens from
+  disk. Pictures are never committed.
+- **Nobody else's worktree, port or process.** Only the worktree `prepare.sh` made and the processes started from
+  it. Never the default ports `5173` and `7420`, which belong to the operator's own running app. A port that is
+  taken blocks the run; it is never freed by stopping a process this run did not start.
+- **No `mvnw install` and no `deploy`.** The audit builds what it needs to look, in its own worktree.
+- **The operator gate of `pm-operator` stays closed.** The client refuses a coding agent by design. The terminal
+  audit drives it only through the project's capture harness (`ScreenCaptureIT`, by
+  `scripts/cli/capture.sh`), never by starting the binary itself, by a wrapper, or by an environment that hides who
+  is calling.
+- **A taste is never a finding.** A finding says what a person cannot do, read or trust, or which agreed rule a line
+  breaks, with evidence. "I would have done it differently" is not one.
+- **No question is decided for the operator.** Where the design is silent or contradicts itself, the report asks
+  (`references/common.md`, _Questions for the operator_).
 
-## 5. The report
+## The tools
 
-Write `$OUT/report.md`:
+All under `.claude/skills/ui-audit/scripts/`; each says its usage in its first lines. They need the sourced session.
 
-```
-# UI audit <date>: pm-web-app against Modern Web Guidance, frontend design and Svelte best practice
-
-Commit: <sha>. Session: direct Claude Code, operator. Baseline: <earlier report or "none">.
-Lenses: svelte-core-bestpractices, modern-web-guidance (<guide ids retrieved>), frontend-design:frontend-design.
-Coverage: <files per area, and the files not read>; legacy-scan <matches/kept/dropped, files read>;
-browser: the coverage matrix (filled), the widths seen through the frame, the conditions emulated or not.
-
-## Summary
-| Lens | MAJOR | MINOR | NIT | Design questions |   (and against the baseline: new / still open / fixed)
-
-## Clusters
-One subsection per cluster: what it is, how many places, the shape of one fix, the files.
-
-## Findings
-| ID | Status vs baseline | Lens | Rule | Sev | File:line | Evidence (verified / reasoned / rendered: shot) | What is wrong, one scenario | Proposed change | Conflicts (CLAUDE.md / doc/design / design-acknowledged / settled DQ / none) | Below target (Baseline status) |
-
-## Fixed since the baseline
-The baseline's ids no longer found, one line each with the evidence.
-
-## Design questions
-Only questions not settled (step 0). Each one ready for the operator: the question in one line; the skill's position
-and the repository's, with `file:line`; numbered proposals (the last is "leave it open"); the recommended one with a
-confidence in percent and why; what it depends on.
-
-## Not findings
-The patterns checked and found fine, and the guides that did not apply, one line each.
-```
-
-Severity: **MAJOR** a user-visible defect or an accessibility failure on a reachable path (keyboard trap, missing focus
-return, unlabelled control, contrast, a double action, a broken layout); **MINOR** a wrong pattern with a real but small
-effect; **NIT** style. A visual squeeze or a one-off scroll is MINOR, not MAJOR.
-
-## 6. Compare with the baseline
-
-Unless `baseline=none`, take the newest earlier report: the newest file under
-`.plan/orchestrator/ui-improvements-2/inbox/archive/ui-audit-*/` on `origin/main`, or, when there is none yet, under
-`.plan/archived-orchestrators/ui-improvements/inbox/archive/ui-audit-2026-11-29/`. Keep its `UA-` ids for the same
-defect (same rule, same place) and mark each finding `new`, `still open` or `regressed`; list the baseline's findings
-that are gone under "Fixed since the baseline", each re-checked at the cited place. New findings take ids after the
-baseline's highest.
-
-## 7. File it and clean up
-
-```bash
-cd "$MAIN" && python3 .plan/execute-script.py plan-marshall:plan-orchestrator:orchestrator inbox write \
-  --slug ui-improvements-2 --sender-type orchestrator --sender-id ui-audit-<date> --kind finding \
-  --payload-file ".plan/temp/ui-audit/<date>/report.md"
-.claude/skills/ui-audit/scripts/finish.sh "$OUT/session.env"
-```
-
-`finish.sh` stops the app and the mock started from `$WT` (only a recorded PID whose process runs from `$WT`), checks the block's two ports are free, and removes the
-worktree without forcing (a worktree with changes is reported, not removed: the audit wrote into it by mistake). Then
-say in one line: the message filed, the counts per severity, the design questions, the coverage cells left empty, and
-that nothing else was written. Do not land the ledger; the orchestrator drains the message.
+| Tool | For |
+|---|---|
+| `prepare.sh`, `finish.sh` | The run's worktree, ports and session; stopping and removing them |
+| `check-rows.mjs` | The row lists against the tree |
+| `web/capture.mjs`, `web/keys.mjs` | Pictures with measurements of web rows; keyboard walks |
+| `cli/sets.mjs`, `cli/capture.sh` | Capture sets from terminal rows; running them through the harness |
+| `cli/render.mjs`, `cli/compare.mjs` | Pictures of terminal captures; pictures against a replay of the raw output |
+| `manifest.mjs`, `sheets.mjs`, `viewer.mjs` | What was written and what is missing; contact sheets; the local viewer |
+| `legacy-scan.sh` | The old-pattern scan of `modern-web-guidance` for the web code audit |
+| `viewport-frame.js` | A frame of an exact width for the hand walk in Chrome |
+| `check-report.mjs` | The report against its form |
