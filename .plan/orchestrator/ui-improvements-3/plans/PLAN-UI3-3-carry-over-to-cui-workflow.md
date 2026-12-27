@@ -94,8 +94,8 @@ All paths are in `cuioss/cui-workflow`.
 
 ## Dependencies and Sequencing
 
-- Depends on: none
-- That line is for the script only: the plans this one waits for are not staged yet. The row is `parked`, and `decompose` writes the ids of the web plans that change an extracted part into it.
+- Depends on: PLAN-UI3-5, PLAN-UI3-6, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-13
+- The web plans of this epic. PLAN-UI3-13 runs last and hands over the list of changed originals.
 - Before `PM-2`: then the web app takes packages that already look as it does, and each repair is made there once.
 
 ## Hand-Off Command

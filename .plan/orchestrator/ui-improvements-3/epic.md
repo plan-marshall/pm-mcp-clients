@@ -127,6 +127,37 @@ By the operator on 2026-12-27, through the dialog; every answer is the recommend
 | A window that gets too small | the open view stays and shows one line with the size it needs | a terminal plan (CR2-345) |
 | Missing designs | first, with `/ui-design` once PLAN-UI3-1 has landed: the timeline (f), the decisions of a plan (d), the harness bundles (a), the escalation of a role (b); then (c) and (e) | design runs, each accepted by the operator before it is built |
 
+### How the plans were cut, 2026-12-27
+
+On the operator's word ("yes"). Nine read-only sub-agents located 776 findings in the code at `a279b859f` (`located/`): 742 open, 5 unclear, 18 replaced by a decision or the agreed design, 11 already repaired. The other 16 the reviews had listed as not worth a plan. Each of the 747 stands in exactly one deliverable, checked by script. Ten plans for each client, PLAN-UI3-4 counted for both.
+
+| Plan | What | Files (estimate) | After |
+|---|---|---|---|
+| 4 | The foundation: the time of a plan on the wire, its words, and a mock that tells the truth | 65 | PLAN-40 |
+| 5 | The frame, the first call, and the pages without a target | 65 | – |
+| 6 | Narrow windows and the controls every page uses | 70 | – |
+| 7 | The page of a plan: its state, its process, its holds and its acts | 75 | 4, 6 |
+| 8 | Where the time went: running work, epics, ended work and the report | 75 | 7, 9, 12 |
+| 9 | Decisions, reviews and the chat | 65 | 4, 6 |
+| 10 | Setting up the machine, and its settings | 80 | 5 |
+| 11 | Projects, starting work, and the decomposition of an epic | 70 | 6 |
+| 12 | System, cleanup, the list of reports, and the process designer | 75 | 6 |
+| 13 | The bear in its places, the German acts, and the last pass over the web app | 75 | 2, 5, 7, 8, 9, 10, 11, 12 |
+| 14 | What is done is what the person chose: acts, answers, reviews and the chat | 70 | – |
+| 15 | Printed output holds together, and a refusal says what to do | 80 | 14 |
+| 16 | The overview, and the page of a plan: its state and its process | 75 | 4, 15 |
+| 17 | Where the time went: epics, reports, system and cleanup in the terminal | 75 | 16 |
+| 18 | Setting up the machine and a project, and changing the settings | 75 | 15 |
+| 19 | Projects, and starting a plan or an epic | 60 | 18 |
+| 20 | The console: Tab, history, notices and help | 55 | 17 |
+| 21 | The verb `harness`, five names, and the catalogues on their specified routes | 70 | 10, 18 |
+| 22 | One word for one thing, and the help in both languages | 85 | 13, 14, 15, 16, 17, 18, 19, 20, 21 |
+
+- Correction: C and D do not start at once, as noted before. No client reads the list of open waits, so PLAN-UI3-4 comes first.
+- PLAN-UI3-10, -15 and -22 are estimated above 75 (rule 3). Each names what becomes its second part above 90.
+- **Not in any plan, and beyond the ten:** the timeline (plan G 4 and 5), the decisions of a plan with their log, the harness bundles, the escalation of a role (each needs its design first); `kit` (the design is complete, the bodies of its routes are specified nowhere); the export of the log of decisions (no transcript, no route for its audit found); plan E (waits for the engine); the web app's catalogue settings. The operator decides whether they come on top of the ten.
+- `located/` is a lead, written without running anything.
+
 ## Queue annotations
 
 - PLAN-UI3-1 (staged 2026-12-26 on the operator's word) — WS-01, ports 21010/21011, five deliverables, about 40 files: `ui-audit` reworked (web or cli, visual or code, normal or full) and the new `ui-design` (optimize, add, rethink), both made with `skill-creator`. It reads the scripts and boards of PLAN-41, PLAN-42 and PLAN-43 and shares `ScreenCaptureIT.java` and `27-tui-testing.adoc` with PLAN-27. All four have landed (2026-12-27): free to emit.
@@ -146,11 +177,14 @@ By the operator on 2026-12-27, through the dialog; every answer is the recommend
 - 2026-12-27 — The operator: the order stays: the web plans here, then PLAN-UI3-3, then the web app on the shared viewer (`PM-2`).
 - 2026-12-27 — The operator answered the collected questions of both reviews; the table is in _The collected questions, answered_.
 
+- 2026-12-27 — The operator: "yes" to cutting and staging the web and terminal plans: PLAN-UI3-4 to PLAN-UI3-22, three new workstreams (WS-04 to WS-06).
+
 ## Open Defects
 
 ## Watches
 
-- All three inputs, PLAN-41, PLAN-42 and PLAN-43, are on `main` since 2026-12-27: `decompose` is due, the collected questions are answered.
-  [keep: open_item — closes with `decompose`; the plan ids belong to `ui-improvements-2` and have no row here]
+- What the agreed work still has no plan for: the timeline, the decisions of a plan, the harness bundles, the escalation of a role, `kit`, the export of the log of decisions, plan E, the web app's catalogue settings. Trigger: a design accepted, or a contract answered.
+  [keep: open_item — each becomes a plan on the operator's word]
+
 - `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. The ledger there says that a message about it was queued in the inbox of `ui-improvements-2` on 2026-12-25; no such message is in this ledger or its history. Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.
   [keep: open_item — found 2026-12-27, needs the operator's word]
