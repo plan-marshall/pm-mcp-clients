@@ -73,3 +73,15 @@ poses/<pose>.py   what a pose says           >  the parts  >  Blender  >  the pi
 * *Same scale for all*: every picture shows the same height, from just below the ground to above the hat. Poses can be exchanged without the marshal growing or jumping. Only the width differs.
 * *Nothing cut off*: the command stops when an edge of a picture touches the figure.
 * *For the app*: `files.py` can also write the small files into `pm-web-app/src/lib/assets/mascot/`, a full figure and a bust per pose. Their sizes are stated in link:../../../design/web-app/brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]. They are not copied into `images/`.
+
+[#movement]
+== Movement: a Proposal
+
+Nothing moves today. A trial let him wave for a second and a half, drawn at twelve pictures a second, and it looks right in Chrome and in the engine of Safari. What the app would need, if it is wanted:
+
+* *A change of the design first*: today it allows one entrance of at most `300 ms` on two pages, and never a moving marshal beside data (link:../../../design/web-app/brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]).
+* *Once, not without end*: wave when the page opens, then stand still. What moves for longer than five seconds needs a way to stop it.
+* *The still picture where reduced motion is asked for.*
+* *Animated WebP*: its edges are clean on light and dark. A GIF is five times as large, and its edge is jagged.
+* *A higher size cap, or fewer moving parts*: the trial takes 179 KB at 360 px, three times the cap of a still picture.
+* *A better blink*: the white dot in the eye has to go when the lid is down.
