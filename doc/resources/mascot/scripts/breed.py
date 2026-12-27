@@ -22,7 +22,7 @@ import page
 import traits
 from traits import ASPECTS, TRAITS
 
-SWITCHES = ('shirt', 'trousers', 'belt', 'holster', 'scarf')
+SWITCHES = ('shirt', 'trousers', 'belt', 'holster')
 VISIBLE = 1.0  # two candidates nearer than this look the same at 200 px
 AMOUNTS = (0.05, 0.09, 0.07, 0.12)
 BOLD = 0.24
@@ -176,6 +176,22 @@ def push(values: Mapping[str, float], base: Mapping[str, float], aspects: Mappin
     return result
 
 
+def settle(choice: Choice, frozen: Mapping[str, int]) -> dict[str, int]:
+    """Say which candidate each frozen aspect comes from, once a choice has opened some and frozen others.
+
+    Raises:
+        ValueError: An aspect is frozen, but the choice names no candidate it could come from.
+    """
+    result = {aspect: number for aspect, number in frozen.items() if aspect not in choice.open}
+    best = choice.favourite or next(iter(choice.keep), None)
+    for aspect in choice.freeze:
+        origin = choice.take.get(aspect, best)
+        if origin is None:
+            raise ValueError(f'To freeze {aspect}, choose a favourite or say which candidate it comes from')
+        result[aspect] = origin
+    return result
+
+
 def next_generation(family: Sequence[Candidate], choice: Choice, frozen: Mapping[str, int], seed: int,
                     size: int = 7) -> list[Candidate]:
     """Breed the next generation; the same seed gives the same one.
@@ -189,7 +205,12 @@ def next_generation(family: Sequence[Candidate], choice: Choice, frozen: Mapping
 
     Returns:
         The best one unchanged, children of the chosen parents, and a bold one last.
+
+    Raises:
+        ValueError: Every aspect is frozen.
     """
+    if set(frozen) >= set(ASPECTS):
+        raise ValueError('Every aspect is frozen, so nothing is left to vary; open one')
     rng = random.Random(seed)
     known = {candidate.number: candidate for candidate in family}
     kept = [number for number in dict.fromkeys((choice.favourite, *choice.keep)) if number is not None]
@@ -245,9 +266,9 @@ class Family:
         if not file.exists():
             return cls(folder)
         data = json.loads(file.read_text(encoding='utf-8'))
-        # a trait that is younger than a candidate had no effect on it, which is its lowest value
+        # a trait that is younger than a candidate had no effect on it, which is its lowest value; one that is gone is left out
         young = {name: trait.low for name, trait in TRAITS.items()}
-        people = [Candidate(**{**entry, 'parents': tuple(entry['parents']), 'values': {**young, **entry['values']}})
+        people = [Candidate(**{**entry, 'parents': tuple(entry['parents']), 'values': {**young, **{k: v for k, v in entry['values'].items() if k in young}}})
                   for entry in data['candidates']]
         return cls(folder, people, data['choices'], data['frozen'])
 
@@ -298,10 +319,7 @@ def _start(family: Family, hand: Path) -> int:
 def _next(family: Family, options: argparse.Namespace) -> int:
     text = options.choice.read_text(encoding='utf-8')
     choice = read_choice(text)
-    for aspect in choice.open:
-        family.frozen.pop(aspect, None)
-    for aspect in choice.freeze:
-        family.frozen[aspect] = choice.take.get(aspect, choice.favourite or choice.keep[0])
+    family.frozen = settle(choice, family.frozen)
     children = next_generation(family.candidates, choice, family.frozen, options.seed, options.size)
     if options.hand:  # changes by hand, by the place in the generation: what the words of the choice ask for
         for place, change in json.loads(options.hand.read_text(encoding='utf-8')).items():

@@ -56,7 +56,6 @@ TRAITS: dict[str, Trait] = {
     'foot_w': _t('shape', 1.20, 0.8, 1.8, 'smaller feet', 'bigger feet'),
     'foot_h': _t('shape', 0.98, 0.5, 1.4, 'flatter feet', 'higher feet'),
     'arm_w': _t('shape', 0.84, 0.5, 1.2, 'thinner arms', 'thicker arms'),
-    'arm_len': _t('shape', 4.10, 2.4, 5.6, 'shorter arms', 'longer arms'),
     'paw': _t('shape', 1.00, 0.6, 1.3, 'smaller paws', 'bigger paws'),
     'tuft': _t('shape', 0.60, 0.0, 1.0, 'smaller cheek tufts', 'bigger cheek tufts'),
     # Ears
@@ -102,7 +101,6 @@ TRAITS: dict[str, Trait] = {
     'trousers': _t('clothes', 1.0, 0.0, 1.0, 'no trousers, the coat shows', 'trousers'),
     'belt': _t('clothes', 1.0, 0.0, 1.0, 'no belt', 'a belt'),
     'holster': _t('clothes', 1.0, 0.0, 1.0, 'no holster', 'a holster'),
-    'scarf': _t('clothes', 0.0, 0.0, 1.0, 'no neckerchief', 'a neckerchief'),
     'buckle': _t('clothes', 0.5, 0.0, 1.0, 'thinner line round the buckle', 'thicker line round the buckle'),
     'holster_size': _t('clothes', 1.10, 0.8, 1.4, 'smaller holster', 'bigger holster'),
     'holster_x': _t('clothes', 0.0, 0.0, 1.0, 'holster at the side', 'holster further to the front'),
@@ -131,7 +129,6 @@ TRAITS: dict[str, Trait] = {
     'blaze': _t('colours', 0.0, 0.0, 1.0, 'narrower light stripe on the face', 'wider light stripe on the face'),
     'patch': _t('colours', 0.0, 0.0, 1.0, 'smaller dark patch', 'bigger dark patch'),
     'patch_dark': _t('colours', 0.5, 0.0, 1.0, 'lighter patch colour', 'darker patch colour'),
-    'whorl': _t('colours', 0.0, 0.0, 1.0, 'no whorl in the coat', 'a whorl in the coat'),
 }
 
 

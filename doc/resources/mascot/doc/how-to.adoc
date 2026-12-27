@@ -93,7 +93,7 @@ Change its number in `marshal.json`. `traits.py` lists each feature with its low
 python3 files.py --images --to /some/folder my-pose
 ----
 +
-The command stops when an edge cuts the figure, and names the edge. Then widen `wide`, or lower what stands out.
+The command stops when an edge cuts the figure, and names the edge. Then widen `wide`, or lower what stands out. It also stops when bright pixels show at the edge of the figure: a line is missing there.
 
 . Look at it at 300 % and at 120 px, on a light and on a dark page. Neither half of an arm should be longer than about two units.
 . When it is right, run the command without `--to`. Add the pose to `PICTURES` and to a row in `gallery.html`, and to the table in link:design.adoc#poses[Design, The Poses].
@@ -128,7 +128,7 @@ python3 breed.py start --family /some/folder --hand first.json     # the first c
 python3 breed.py next --family /some/folder --choice choice.txt    # the next ones, from the text the page copied
 ----
 
-`first.json` is a list of candidates. Each has a `line`, its name in the family tree, and its `values`; a feature that is not named gets its usual value:
+`first.json` is a list of candidates. Each has a `line`, its name in the family tree, and its `values`; a feature that is not named gets the value `traits.py` gives it, which is that of the first figure and not that of the marshal:
 
 [source,json]
 ----
@@ -139,6 +139,8 @@ Each run writes a page into the folder. Pick on it, copy its text into `choice.t
 
 [#tests]
 == Run the Tests
+
+These tests are for whoever changes the scripts; the build of the repository does not run them.
 
 [source,bash]
 ----

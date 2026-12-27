@@ -76,26 +76,23 @@ def grid(points: Array, around: bool = True) -> Mesh:
     return Mesh(verts, _unit(normals.reshape(-1, 3)), faces)
 
 
-def loft(z: Array, wide: Array, deep: Array, power: float = 2.2, x: Array | None = None, y: Array | None = None,
-         cols: int = 128) -> Mesh:
+def loft(z: Array, wide: Array, deep: Array, power: float = 2.2, cols: int = 128) -> Mesh:
     """Stack rounded cross-sections: half width and half depth at each height, from the bottom up."""
     turn = np.linspace(0, 2 * np.pi, cols, endpoint=False)
     c, s = np.cos(turn), np.sin(turn)
     ex = np.sign(c) * np.abs(c) ** (2 / power)
     ey = np.sign(s) * np.abs(s) ** (2 / power)
-    px = np.outer(wide, ex) + (0 if x is None else np.asarray(x)[:, None])
-    py = np.outer(deep, ey) + (0 if y is None else np.asarray(y)[:, None])
+    px = np.outer(wide, ex)
+    py = np.outer(deep, ey)
     pz = np.repeat(np.asarray(z)[:, None], cols, axis=1)
     return grid(np.stack([px, py, pz], axis=-1))
 
 
-def ellipsoid(centre: Sequence[float], radii: Sequence[float], power: float = 2.0, rows: int = 48,
-              cols: int = 96) -> Mesh:
-    """A ball, stretched, or squared with a power above 2."""
+def ellipsoid(centre: Sequence[float], radii: Sequence[float], rows: int = 48, cols: int = 96) -> Mesh:
+    """A ball, stretched."""
     lat = np.linspace(-np.pi / 2, np.pi / 2, rows)
-    ring = np.maximum(np.cos(lat), 0) ** (2 / power)
-    rise = np.sign(np.sin(lat)) * np.abs(np.sin(lat)) ** (2 / power)
-    mesh = loft(rise * radii[2], ring * radii[0], ring * radii[1], power, cols=cols)
+    ring, rise = np.maximum(np.cos(lat), 0), np.sin(lat)
+    mesh = loft(rise * radii[2], ring * radii[0], ring * radii[1], 2.0, cols=cols)
     mesh.verts = mesh.verts + np.asarray(centre, float)
     return mesh
 
@@ -276,8 +273,8 @@ def move(mesh: Mesh, matrix: Array) -> Mesh:
 
 
 def matrix(shift: Sequence[float] = (0, 0, 0), yaw: float = 0, roll: float = 0, pitch: float = 0,
-           scale: float = 1, about: Sequence[float] = (0, 0, 0)) -> Array:
-    """Turn about a point, then shift; angles in degrees.
+           scale: float = 1) -> Array:
+    """Turn, then shift; angles in degrees.
 
     `yaw` turns to the right of the picture, `roll` tips to the right of the picture, `pitch` bows toward the viewer.
     """
@@ -287,7 +284,7 @@ def matrix(shift: Sequence[float] = (0, 0, 0), yaw: float = 0, roll: float = 0, 
     turn_x = np.array([[1, 0, 0], [0, np.cos(c), -np.sin(c)], [0, np.sin(c), np.cos(c)]])
     m = np.eye(4)
     m[:3, :3] = scale * turn_y @ turn_z @ turn_x
-    m[:3, 3] = np.asarray(about, float) + np.asarray(shift, float) - m[:3, :3] @ np.asarray(about, float)
+    m[:3, 3] = shift
     return m
 
 

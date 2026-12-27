@@ -1,7 +1,10 @@
 """Tests of the breeding: `python3 -m unittest test_breed` in this folder; needs neither Blender nor numpy."""
 
+import json
 import random
+import tempfile
 import unittest
+from pathlib import Path
 
 import breed
 import traits
@@ -85,6 +88,32 @@ class ChoiceTest(unittest.TestCase):
             breed.read_choice('MARSHAL generation 2\ntail: from 9\n')
 
 
+class SettleTest(unittest.TestCase):
+    def test_freezes_from_the_named_one_or_the_best_one_and_opens_again(self) -> None:
+        choice = Choice(1, favourite=4, keep=(6,), take={'ears': 6}, freeze=('ears', 'eyes'), open=('hat',))
+        self.assertEqual({'line': 2, 'ears': 6, 'eyes': 4}, breed.settle(choice, {'line': 2, 'hat': 3}))
+
+    def test_says_that_a_frozen_aspect_needs_a_candidate(self) -> None:
+        with self.assertRaisesRegex(ValueError, 'eyes'):
+            breed.settle(Choice(1, freeze=('eyes',)), {})
+
+
+class FamilyTest(unittest.TestCase):
+    def test_reads_a_candidate_with_a_trait_that_is_gone_and_without_one_that_is_new(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            family = breed.Family(Path(folder), [candidate(1, 0.5)])
+            family.save()
+            file = Path(folder) / 'family.json'
+            data = json.loads(file.read_text(encoding='utf-8'))
+            values = data['candidates'][0]['values']
+            values['gone'] = 1.0
+            del values['ear_len']
+            file.write_text(json.dumps(data), encoding='utf-8')
+            read = breed.Family.load(Path(folder)).candidates[0].values
+        self.assertEqual(read, traits.complete(read))
+        self.assertEqual(traits.TRAITS['ear_len'].low, read['ear_len'])
+
+
 class GenerationTest(unittest.TestCase):
     def setUp(self) -> None:
         self.family = [candidate(number, 0.1 * number) for number in range(1, 9)]
@@ -116,6 +145,10 @@ class GenerationTest(unittest.TestCase):
         for k, one in enumerate(children):
             for two in children[k + 1 :]:
                 self.assertGreaterEqual(breed.distance(one.values, two.values), breed.VISIBLE)
+
+    def test_says_that_nothing_is_left_to_vary_when_all_is_frozen(self) -> None:
+        with self.assertRaisesRegex(ValueError, 'frozen'):
+            breed.next_generation(self.family, self.choice, dict.fromkeys(traits.ASPECTS, 4), seed=7)
 
     def test_the_same_seed_gives_the_same_generation(self) -> None:
         first = breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7)

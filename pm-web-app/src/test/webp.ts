@@ -1,9 +1,8 @@
 /**
- * Reads what a test needs of a WebP file: its size, and the pixels of what is stored without loss.
+ * Reads what a test needs of a lossy WebP file: its size and its transparency.
  *
- * A lossless file holds all its pixels that way (`VP8L`). A lossy one holds its colours as `VP8`,
- * which is not read here, and its transparency beside them without loss (`ALPH`). The format is
- * RFC 9649; the names below follow it.
+ * The colours (`VP8`) are not read. The transparency (`ALPH`) lies beside them, stored as the green
+ * part of a picture without loss. The format is RFC 9649; the names below follow it.
  */
 
 /** The size of a picture, in px. */
@@ -15,11 +14,6 @@ export interface Size {
 /** The transparency of a picture: one value a pixel, row by row, `0` is clear and `255` is solid. */
 export interface Alpha extends Size {
   readonly alpha: Uint8Array;
-}
-
-/** A picture stored without loss: `0xAARRGGBB` a pixel, row by row. */
-export interface Pixels extends Size {
-  readonly argb: Uint32Array;
 }
 
 /** Reads bits, the lowest of each byte first. */
@@ -76,14 +70,24 @@ class PrefixCode {
 
 const LENGTH_ORDER = [17, 18, 0, 1, 2, 3, 4, 5, 16, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
-function readLengths(bits: Bits, alphabet: number): Uint8Array {
+/** Reads the lengths of a code of one or two symbols, which are named one by one. */
+function readFewLengths(bits: Bits, alphabet: number): Uint8Array {
   const lengths = new Uint8Array(alphabet);
-  if (bits.read(1) === 1) {
-    const two = bits.read(1) === 1;
-    lengths[bits.read(bits.read(1) === 1 ? 8 : 1)] = 1;
-    if (two) lengths[bits.read(8)] = 1;
-    return lengths;
-  }
+  const two = bits.read(1) === 1;
+  lengths[bits.read(bits.read(1) === 1 ? 8 : 1)] = 1;
+  if (two) lengths[bits.read(8)] = 1;
+  return lengths;
+}
+
+/** How often the length of a symbol above 15 is repeated. */
+function readTimes(bits: Bits, symbol: number): number {
+  if (symbol === 16) return 3 + bits.read(2);
+  return symbol === 17 ? 3 + bits.read(3) : 11 + bits.read(7);
+}
+
+function readLengths(bits: Bits, alphabet: number): Uint8Array {
+  if (bits.read(1) === 1) return readFewLengths(bits, alphabet);
+  const lengths = new Uint8Array(alphabet);
   const ofLengths = new Uint8Array(19);
   const count = 4 + bits.read(4);
   for (let index = 0; index < count; index++) ofLengths[LENGTH_ORDER[index]] = bits.read(3);
@@ -97,9 +101,7 @@ function readLengths(bits: Bits, alphabet: number): Uint8Array {
       lengths[symbol++] = read;
       if (read > 0) previous = read;
     } else {
-      const times = [() => 3 + bits.read(2), () => 3 + bits.read(3), () => 11 + bits.read(7)][
-        read - 16
-      ]();
+      const times = readTimes(bits, read);
       lengths.fill(read === 16 ? previous : 0, symbol, symbol + times);
       symbol += times;
     }
@@ -130,24 +132,40 @@ function blocks(size: number, bits: number): number {
   return (size + (1 << bits) - 1) >> bits;
 }
 
+/** Reads the five codes of each block of a picture, and answers which of them a pixel uses. */
+function readCodes(
+  bits: Bits,
+  { width, height }: Size,
+  main: boolean,
+  cached: number,
+): (at: number) => PrefixCode[] {
+  const size = main && bits.read(1) === 1 ? bits.read(3) + 2 : 0;
+  const across = blocks(width, size);
+  const groupOf =
+    size > 0
+      ? readImage(bits, across, blocks(height, size), false).map((pixel) => (pixel >> 8) & 0xffff)
+      : new Uint32Array(1);
+  const last = groupOf.reduce((a, b) => Math.max(a, b), 0);
+  const groups = Array.from({ length: 1 + last }, () =>
+    [280 + cached, 256, 256, 256, 40].map(
+      (alphabet) => new PrefixCode(readLengths(bits, alphabet)),
+    ),
+  );
+  if (size === 0) return () => groups[0];
+  return (at) => groups[groupOf[((at / width) >> size) * across + ((at % width) >> size)]];
+}
+
+/** How far back a copy begins. */
+function distanceBack(code: number, width: number): number {
+  if (code > NEAR.length) return code - NEAR.length;
+  const { left, up } = NEAR[code - 1];
+  return Math.max(1, left + up * width);
+}
+
 function readImage(bits: Bits, width: number, height: number, main: boolean): Uint32Array {
   const cacheBits = bits.read(1) === 1 ? bits.read(4) : 0;
   const cache = new Uint32Array(cacheBits > 0 ? 1 << cacheBits : 0);
-  const groupBits = main && bits.read(1) === 1 ? bits.read(3) + 2 : 0;
-  const across = blocks(width, groupBits);
-  const groupOf =
-    groupBits > 0
-      ? readImage(bits, across, blocks(height, groupBits), false).map(
-          (pixel) => (pixel >> 8) & 0xffff,
-        )
-      : undefined;
-  const groups = Array.from(
-    { length: 1 + (groupOf?.reduce((a, b) => Math.max(a, b), 0) ?? 0) },
-    () =>
-      [280 + cache.length, 256, 256, 256, 40].map(
-        (alphabet) => new PrefixCode(readLengths(bits, alphabet)),
-      ),
-  );
+  const codesOf = readCodes(bits, { width, height }, main, cache.length);
   const image = new Uint32Array(width * height);
   const keep = (at: number, pixel: number): void => {
     image[at] = pixel;
@@ -155,17 +173,14 @@ function readImage(bits: Bits, width: number, height: number, main: boolean): Ui
   };
   let at = 0;
   while (at < image.length) {
-    const block = ((at / width) >> groupBits) * across + ((at % width) >> groupBits);
-    const [green, red, blue, alpha, distance] = groups[groupOf?.[block] ?? 0];
+    const [green, red, blue, alpha, distance] = codesOf(at);
     const symbol = green.read(bits);
     if (symbol < 256) {
       const [r, b, a] = [red.read(bits), blue.read(bits), alpha.read(bits)];
       keep(at++, ((a << 24) | (r << 16) | (symbol << 8) | b) >>> 0);
     } else if (symbol < 280) {
       const length = readCount(bits, symbol - 256);
-      const code = readCount(bits, distance.read(bits));
-      const near = NEAR[code - 1];
-      const back = near ? Math.max(1, near.left + near.up * width) : code - NEAR.length;
+      const back = distanceBack(readCount(bits, distance.read(bits)), width);
       for (let index = 0; index < length && at < image.length; index++)
         keep(at, image[at++ - back]);
     } else {
@@ -282,12 +297,12 @@ function undoColour(factors: Uint32Array, bits: number, width: number): Undo {
 
 function undoPalette(colours: Uint32Array, bits: number, width: number, height: number): Undo {
   const packed = blocks(width, bits);
-  const each = 8 >> bits;
+  const depth = 8 >> bits;
   return (image) =>
     new Uint32Array(width * height).map((_, at) => {
       const x = at % width;
       const holder = image[Math.floor(at / width) * packed + (x >> bits)] >> 8;
-      const index = (holder >> ((x & ((1 << bits) - 1)) * each)) & ((1 << each) - 1);
+      const index = (holder >> ((x & ((1 << bits) - 1)) * depth)) & ((1 << depth) - 1);
       return colours[index] ?? 0;
     });
 }
@@ -332,20 +347,17 @@ function chunks(file: Uint8Array): Map<string, Uint8Array> {
   return found;
 }
 
-/**
- * Reads a WebP file that is stored without loss.
- *
- * @param file the bytes of the file
- * @returns its pixels
- */
-export function readLossless(file: Uint8Array): Pixels {
-  const data = chunks(file).get('VP8L');
-  if (data?.[0] !== 0x2f) throw new Error('not a lossless WebP file');
-  const bits = new Bits(data.subarray(1));
-  const width = bits.read(14) + 1;
-  const height = bits.read(14) + 1;
-  bits.read(4); // whether it has transparency, and the version
-  return { width, height, argb: readStream(bits, width, height) };
+/** Each value was stored as its difference to the ones beside it: to the left, above, or both. */
+function undoFilter(alpha: Uint8Array, width: number, filter: number): void {
+  if (filter === 0) return;
+  for (let at = 1; at < alpha.length; at++) {
+    const [left, top] = [alpha[at - 1], alpha[at - width]];
+    let guess: number;
+    if (at < width) guess = left;
+    else if (at % width === 0) guess = top;
+    else guess = [0, left, top, clamp(left + top - alpha[at - width - 1])][filter];
+    alpha[at] += guess;
+  }
 }
 
 /**
@@ -363,21 +375,11 @@ export function readAlpha(file: Uint8Array): Alpha {
   const data = parts.get('ALPH');
   if (data === undefined) return { width, height, alpha: new Uint8Array(width * height).fill(255) };
   const packed = (data[0] & 3) === 1;
-  const filter = (data[0] >> 2) & 3;
   const alpha = packed
     ? Uint8Array.from(readStream(new Bits(data.subarray(1)), width, height), (pixel) =>
         part(pixel, 8),
       )
     : Uint8Array.from(data.subarray(1, 1 + width * height));
-  if (filter > 0) {
-    for (let at = 1; at < alpha.length; at++) {
-      const [left, top] = [alpha[at - 1], alpha[at - width]];
-      let guess: number;
-      if (at < width) guess = left;
-      else if (at % width === 0) guess = top;
-      else guess = [0, left, top, clamp(left + top - alpha[at - width - 1])][filter];
-      alpha[at] += guess;
-    }
-  }
+  undoFilter(alpha, width, (data[0] >> 2) & 3);
   return { width, height, alpha };
 }

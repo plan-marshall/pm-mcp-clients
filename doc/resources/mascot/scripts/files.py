@@ -23,7 +23,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 APP = HERE.parents[3] / 'pm-web-app/src/lib/assets/mascot'
 FULL = (-0.90, 14.20)  # from below a clipboard on the floor to above the highest hat; the same scale and ground for all
-TOP = 14.20
 SIZES = {'full': 360, 'bust': 200}  # the height at 1x
 CAP = 60 * 1024  # bytes a file of the app may have
 QUALITY = (80, 70, 60, 50, 40)  # the first one that stays under the cap
@@ -36,7 +35,7 @@ RUNS = 3  # how many times Blender runs side by side
 def frames(scene: Scene) -> dict[str, tuple[float, float, float, float]]:
     """What the camera sees of a pose: left, low, wide, high."""
     left, right = scene.wide
-    return {'full': (left, FULL[0], right - left, FULL[1] - FULL[0]), 'bust': (left, scene.bust, right - left, TOP - scene.bust)}
+    return {'full': (left, FULL[0], right - left, FULL[1] - FULL[0]), 'bust': (left, scene.bust, right - left, FULL[1] - scene.bust)}
 
 
 def draw(names: list[str], small: list[str], folder: Path) -> None:

@@ -143,13 +143,13 @@ function draw() {
   const at = window.scrollY;
   if (D.generation) {
     $('main').replaceChildren(el('div', { className: 'layout' },
-      el('aside', { className: 'card source' }, el('h3', { textContent: 'Source' }), el('button', { className: 'big', type: 'button', ariaLabel: 'Look at the source closely', onclick: () => view(0) }, el('img', { src: 'source.png', alt: 'The source picture' })),
+      el('aside', { className: 'card source' }, ...(D.source ? [el('h3', { textContent: 'Source' }), el('button', { className: 'big', type: 'button', ariaLabel: 'Look at the source closely', onclick: () => view(0) }, el('img', { src: 'source.png', alt: 'The source picture' }))] : []),
         el('p', { className: 'note', textContent: 'Click a picture to see it large beside any other.' })),
       el('div', {}, el('div', { className: 'cards' }, ...here.map(card)), ...chooser())));
   } else $('main').replaceChildren(tree());
   refresh(); window.scrollTo(0, at);
 }
-function options(select, chosen) { select.replaceChildren(el('option', { value: 0, textContent: 'Source' }), ...D.candidates.map((c) => el('option', { value: c.number, textContent: `${c.number} (generation ${c.generation})` }))); select.value = chosen; }
+function options(select, chosen) { select.replaceChildren(...(D.source ? [el('option', { value: 0, textContent: 'Source' })] : []), ...D.candidates.map((c) => el('option', { value: c.number, textContent: `${c.number} (generation ${c.generation})` }))); select.value = chosen; if (select.selectedIndex < 0) select.selectedIndex = 0; }
 function show() { $('pa').firstChild.src = src(byNumber($('a').value)); $('pb').firstChild.src = src(byNumber($('b').value)); document.documentElement.style.setProperty('--zoom', `${$('zoom').value}vh`); }
 function view(n) { options($('a'), S.best && S.best !== n && byNumber(S.best) ? S.best : 0); options($('b'), n || (here[0] ? here[0].number : 1)); show(); $('viewer').showModal(); }
 for (const id of ['a', 'b', 'zoom']) $(id).oninput = show;

@@ -17,7 +17,6 @@
     "foot_w": 1.2,
     "foot_h": 0.98,
     "arm_w": 0.84,
-    "arm_len": 4.2,
     "paw": 1.0,
     "tuft": 0.6,
     "ear_len": 1.25,
@@ -58,7 +57,6 @@
     "trousers": 1.0,
     "belt": 1.0,
     "holster": 1.0,
-    "scarf": 0.0,
     "buckle": 1.0,
     "holster_size": 1.4,
     "holster_x": 0.7,
@@ -83,7 +81,6 @@
     "fur_light": 0.45,
     "blaze": 0.0,
     "patch": 0.0,
-    "patch_dark": 0.5,
-    "whorl": 0.0
+    "patch_dark": 0.5
   }
 }

@@ -6,7 +6,7 @@
 with `--jobs jobs.json`, a list of `{"pose": name, "out": file}`, each with these if wanted: `"high"`, the height in px;
 `"frame"`, what the camera sees, as `[left, low, wide, high]` in units of the figure; `"spin"`, the whole figure turned by
 that many degrees; `"values"`, the values of another candidate; `"whole"`, to fail when an edge of the picture cuts the
-figure; `"blend"`.
+figure or its line has a gap; `"blend"`.
 """
 
 import argparse
@@ -207,6 +207,8 @@ def draw_arms(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene
         joints = ((fit(v, arm.elbow), ELBOW_OUT), (fit(v, arm.at), -board.at[1] if by_it else WRIST_OUT))
         elbow, wrist = (shapes.apply(around, np.array([x, -out, z]))[[0, 2]] for (x, z), out in joints)
         drawn = limbs.sleeve(shoulder, elbow, wrist, hole, side, v['arm_w'], v['line_w'])
+        if spin:  # the fold starts in the bend of the elbow only where it is seen from the front
+            drawn = [one for one in drawn if one.name != 'sleeve fold']
         drawn += limbs.paw(arm.shape, wrist, arm.turn, arm.flip, 1.1 * arm.size * v['paw'], v['line_w'])
         for one in drawn:
             before = arm.front or arm.paw_front and one.name.startswith(('paw', 'cuff'))
@@ -285,23 +287,28 @@ def draw(values: dict[str, float], scene: Scene, job: dict) -> None:
         skin.part(f'mark {number}', part, -model.FAR)
     stage.render.filepath = job['out']
     bpy.ops.render.render(write_still=True)
-    if job.get('whole') and (cut := cut_at(job['out'])):
-        raise ValueError(f"{job['pose']} is cut off at the {cut}: change its `wide`, or lower what stands out")
+    if job.get('whole') and (wrong := flaw(job['out'])):
+        raise ValueError(f"{job['pose']} {wrong}")
     if job.get('blend'):
         ready(bones)
         bpy.ops.wm.save_as_mainfile(filepath=job['blend'], compress=True)
 
 
-def cut_at(file: str) -> str:
-    """The edges of a picture that the figure touches."""
+def flaw(file: str) -> str:
+    """What is wrong at the edge of a figure: an edge of the picture cuts it, or its line has a gap."""
     picture = bpy.data.images.load(file)
     wide, high = picture.size
     seen = np.empty(wide * high * 4, dtype=np.float32)
     picture.pixels.foreach_get(seen)
     bpy.data.images.remove(picture)
-    seen = seen.reshape(high, wide, 4)[:, :, 3] > 0.03  # from the lowest row up
+    seen = seen.reshape(high, wide, 4)  # from the lowest row up
+    soft = (seen[:, :, 3] > 0.03) & (seen[:, :, 3] < 0.97)
+    if bright := np.count_nonzero(seen[soft][:, :3].max(axis=1) > 0.31):
+        return f'has {bright} bright pixels at its edge, where a line should run'
+    seen = seen[:, :, 3] > 0.03
     edges = {'left': seen[:, 0], 'right': seen[:, -1], 'bottom': seen[0], 'top': seen[-1]}
-    return ' and the '.join(name for name, edge in edges.items() if edge.any())
+    cut = ' and the '.join(name for name, edge in edges.items() if edge.any())
+    return f'is cut off at the {cut}: change its `wide`, or lower what stands out' if cut else ''
 
 
 def ready(bones: bpy.types.Object) -> None:
@@ -316,7 +323,8 @@ def ready(bones: bpy.types.Object) -> None:
                 values = np.empty(len(layer.data) * (3 if name == 'position' else 1), dtype=np.float32)
                 layer.data.foreach_get(key, values)
                 layer.data.foreach_set(key, np.round(values * 4096) / 4096)
-    bpy.context.scene.render.filepath = '//marshal.png'
+    for place in ('-' * 1000, '//marshal.png'):  # a text writes over what stood there and not only before it
+        bpy.context.scene.render.filepath = place
     for screen in bpy.data.screens:
         for area in screen.areas:
             view = area.spaces.active
@@ -325,7 +333,7 @@ def ready(bones: bpy.types.Object) -> None:
                 view.region_3d.view_perspective = 'CAMERA'
             for space in area.spaces:
                 if space.type == 'FILE_BROWSER' and space.params:
-                    space.params.directory = b'-' * 200  # it writes over what stood there and not only before it
+                    space.params.directory = b'-' * 1000
                     space.params.directory = b'//'
 
 

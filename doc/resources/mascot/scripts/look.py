@@ -1,6 +1,6 @@
 """The look of a drawing: flat colours in hard steps, and an ink line round every part.
 
-Nothing here is lit. A material picks one of up to three colours by a number that `figure.py` gave each point, and the
+Nothing here is lit. A material picks one of up to four colours by a number that `figure.py` gave each point, and the
 line is a shell of ink: a thick one behind each group, a thin one round the parts inside it.
 """
 

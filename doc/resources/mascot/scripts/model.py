@@ -126,8 +126,7 @@ class Marshal:
         spine, chest = smooth(0.3, 1.5, z), smooth(1.7, 3.2, z)
         return {'hips': 1 - spine, 'spine': spine * (1 - chest), 'chest': spine * chest}
 
-    @staticmethod
-    def drape(parts: list[Part], ground: list[Mesh], near: float = 0.45, line: float = 0.095) -> None:
+    def drape(self, parts: list[Part], ground: list[Mesh], near: float = 0.45) -> None:
         """Lay drawn lines and flat pieces on the surface behind them, one over the other."""
         verts = np.vstack([mesh.verts for mesh in ground])
         starts = np.cumsum([0, *(len(mesh.verts) for mesh in ground)])
@@ -141,7 +140,7 @@ class Marshal:
                 continue
             layers = [mesh]
             if mesh.flat and part.shell:  # its line is a piece of its own, which lies on the surface as well
-                edge = Mesh(rimmed(mesh, line), mesh.normals, mesh.faces, flat=True, swell=mesh.swell, inside=mesh.inside)
+                edge = Mesh(rimmed(mesh, self.v['line_in']), mesh.normals, mesh.faces, flat=True, swell=mesh.swell, inside=mesh.inside)
                 parts.insert(next(k for k, one in enumerate(parts) if one is part), Marshal.ink(edge))
                 part.shell = part.outer = False
                 layers.insert(0, edge)

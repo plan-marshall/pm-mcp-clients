@@ -89,6 +89,9 @@ class SleeveTest(unittest.TestCase):
                 self.assertGreater((upper[:, 0] - edge).min(), -0.05)  # it does not run over the vest
 
 
+LONGEST = 2.1  # half an arm
+
+
 class PosesTest(unittest.TestCase):
     """No pose stretches an arm."""
 
@@ -99,8 +102,8 @@ class PosesTest(unittest.TestCase):
             for side, arm in ((-1, scene.left), (1, scene.right)):
                 elbow, wrist = np.array(arm.elbow), np.array(arm.at)
                 with self.subTest(pose=name, side=side):
-                    self.assertLessEqual(np.linalg.norm(elbow - joint * [side, 1]), v['arm_len'] / 2 + 0.005)
-                    self.assertLessEqual(np.linalg.norm(wrist - elbow), v['arm_len'] / 2 + 0.005)
+                    self.assertLessEqual(np.linalg.norm(elbow - joint * [side, 1]), LONGEST + 0.005)
+                    self.assertLessEqual(np.linalg.norm(wrist - elbow), LONGEST + 0.005)
 
 
 if __name__ == '__main__':

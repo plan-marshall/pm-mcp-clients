@@ -14,11 +14,11 @@ from scene import Face
 from shapes import Array, Mesh
 
 BASE = 0.3
-# the left foot of the source picture, in halves of its length and in its height, and the lines between its toes
+# the left foot, in halves of its length and in its height, and the lines between its toes
 FOOT = [(-1.0, 0.40), (-0.94, 0.62), (-0.81, 0.81), (-0.61, 0.95), (-0.34, 1.0), (-0.04, 0.95), (0.26, 0.83), (0.55, 0.71),
         (0.82, 0.63), (0.97, 0.58), (1.0, 0.43), (0.94, 0.30), (0.75, 0.18), (0.42, 0.07), (0.02, 0.02), (-0.20, 0.0),
         (-0.40, 0.01), (-0.50, 0.03), (-0.64, 0.035), (-0.77, 0.075), (-0.86, 0.13), (-0.96, 0.22)]
-# the holster of the source picture, from the middle of its opening: the rim, the pocket below it, the grip above
+# the holster, from the middle of its opening: the rim, the pocket below it, the grip above
 POCKET_RIM = [(-0.42, 0.12), (-0.26, -0.01), (-0.04, -0.08), (0.19, -0.07), (0.41, 0.03)]
 POCKET = [(0.41, 0.03), (0.42, -0.27), (0.38, -0.65), (0.33, -1.0), (0.25, -1.22), (0.11, -1.31), (-0.06, -1.29),
           (-0.19, -1.18), (-0.30, -0.89), (-0.365, -0.39), (-0.42, 0.12)]
@@ -283,7 +283,7 @@ class Figure:
         rise = v['smile'] * pose.smile
         join = low + v['cleft'] * 0.34 * v['muz_h']
         tip = pose.mouth_tip
-        self.build_teeth(g, join, low)
+        self.build_teeth(g, join)
         g.line(shapes.stroke(self.on_face([(0, nz - 1.30 * v['nose_h']), (0, join)], lift + 0.02), self.pen * 1.15,
                              (1, 1)))
         bow = np.linspace(-1, 1, 11)
@@ -312,7 +312,7 @@ class Figure:
             g.line(shapes.stroke(self.on_face([(-0.20, chin + 0.03), (0, chin), (0.20, chin + 0.03)], lift, 10),
                                  self.pen * 0.8, (0.4, 0.4)))
 
-    def build_teeth(self, g: Group, join: float, low: float) -> None:
+    def build_teeth(self, g: Group, join: float) -> None:
         size = self.v['teeth']
         if size < 0.06:
             return
