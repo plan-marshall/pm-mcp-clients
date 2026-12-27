@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.nayuki.qrcodegen.QrCode;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -22,10 +23,14 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import org.jline.reader.LineReader;
@@ -59,7 +64,14 @@ import picocli.CommandLine;
  * test writes the screen text, the cell attributes and the raw output below
  * {@code target/screens/{set}/} or, with {@code -Dpm.screens.out}, below that directory. A capture
  * that names keys to type before it shows the state those keys opened, and also writes the screen as it
- * was before them.
+ * was before them. Keys in several steps, separated by {@code ;;}, write one screen per step, and a line
+ * whose size is {@code pipe} runs without a terminal.
+ *
+ * <p>{@code -Dpm.screens.dir} reads the set from a directory outside the tree, and every run writes
+ * {@code results.tsv} beside its captures: one line per capture, so that a count of the set against it
+ * shows a capture that is missing. {@code -Dpm.screens.keepGoing=true} records a failed line there and
+ * does not fail the set, {@code -Dpm.screens.workers} runs several captures at a time, and
+ * {@code -Dpm.screens.resume=true} leaves out the lines an earlier run recorded as written.
  *
  * <p>It is selected by {@code -Dpm.screens={set}} and skipped without it, so the ordinary
  * integration-test lane pays nothing for it. The command line is documented in
@@ -72,7 +84,18 @@ class ScreenCaptureIT {
 
     private static final String PROPERTY = "pm.screens";
     private static final String OUTPUT_PROPERTY = "pm.screens.out";
+    private static final String SET_DIR_PROPERTY = "pm.screens.dir";
+    private static final String KEEP_GOING_PROPERTY = "pm.screens.keepGoing";
+    private static final String WORKERS_PROPERTY = "pm.screens.workers";
+    private static final String RESUME_PROPERTY = "pm.screens.resume";
     private static final String RESOURCE_DIR = "screen-captures";
+    /** One line per capture of a run: name, {@code OK} or {@code FAIL}, milliseconds, message. */
+    static final String RESULTS = "results.tsv";
+    private static final String OK = "OK";
+    /** Separates the steps of the keys before a capture: each step writes a screen of its own. */
+    private static final String STEP = ";;";
+    /** The size of a line that runs without a terminal. */
+    private static final String PIPE = "pipe";
     private static final String OUTPUT_DIR = "screens";
     /** Names the screen as it was before the keys a line types before its capture. */
     private static final String BEFORE = ".before";
@@ -114,6 +137,34 @@ class ScreenCaptureIT {
     String keys, int columns, int rows, String locale, Map<String, String> environment,
     String beforeKeys, String broadcast, int expectedExit, boolean declaresExit, String timing,
     String afterBroadcast, String beforeBroadcast) {
+
+        /** @return whether the line runs without a terminal, its size being {@code pipe} */
+        boolean piped() {
+            return columns == 0;
+        }
+    }
+
+    /**
+     * How one capture of a run ended.
+     *
+     * @param failure what ended it, {@code null} for a capture that was written
+     */
+    record Result(String name, long millis, Throwable failure) {
+
+        boolean ok() {
+            return failure == null;
+        }
+
+        String line() {
+            var message = ok() ? "" : String.valueOf(failure.getMessage()).replaceAll("\\s+", " ");
+            return String.join("\t", name, ok() ? OK : "FAIL", Long.toString(millis), message);
+        }
+    }
+
+    /** Writes the files of one capture below the output directory. */
+    @FunctionalInterface
+    interface Runner {
+        void run(Capture capture, Path output) throws Exception;
     }
 
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
@@ -128,7 +179,10 @@ class ScreenCaptureIT {
                             "-D" + PROPERTY + "={set} selects the screen-capture set");
         NativeRequirements.requireScript();
 
-        var captures = readSet(setName);
+        var setDir = System.getProperty(SET_DIR_PROPERTY);
+        var captures = setDir != null && !setDir.isBlank()
+                            ? readSetFile(Path.of(setDir, setName + ".txt"))
+                            : readSet(setName);
         assertFalse(captures.isEmpty(), "the capture set " + setName + " is empty");
         var selected = System.getProperty(OUTPUT_PROPERTY);
         var output = selected != null && !selected.isBlank()
@@ -136,8 +190,77 @@ class ScreenCaptureIT {
                             : Path.of("target", OUTPUT_DIR, setName);
         Files.createDirectories(output);
 
-        // A line that fails does not keep the others from being written.
-        assertAll(setName, captures.stream().map(capture -> () -> capture(capture, output)));
+        var done = Boolean.getBoolean(RESUME_PROPERTY) ? recordedAsWritten(output) : Set.<String>of();
+        var results = runSet(captures, output, Integer.getInteger(WORKERS_PROPERTY, 1), done, this::capture);
+        if (!Boolean.getBoolean(KEEP_GOING_PROPERTY)) {
+            // A line that fails does not keep the others from being written.
+            assertAll(setName, results.stream().filter(result -> !result.ok()).map(result -> () -> {
+                throw result.failure();
+            }));
+        }
+    }
+
+    /**
+     * Runs the captures and records each in {@value #RESULTS} of the output directory.
+     *
+     * @param workers how many captures run at a time; each has its own runtime and terminal
+     * @param done    the names an earlier run recorded as written, which are left out and keep their line
+     * @return the results of the captures that ran, in the order of the set
+     * @throws IOException if the results cannot be written
+     */
+    static List<Result> runSet(List<Capture> captures, Path output, int workers, Set<String> done, Runner runner)
+                        throws IOException {
+        var pending = captures.stream().filter(capture -> !done.contains(capture.name())).toList();
+        List<Result> results;
+        if (workers <= 1) {
+            results = pending.stream().map(capture -> run(capture, output, runner)).toList();
+        } else {
+            try (var pool = Executors.newFixedThreadPool(workers)) {
+                var running = pending.stream()
+                                    .map(capture -> CompletableFuture.supplyAsync(() -> run(capture, output, runner), pool))
+                                    .toList();
+                results = running.stream().map(CompletableFuture::join).toList();
+            }
+        }
+        var lines = new ArrayList<String>();
+        done.stream().sorted().forEach(name -> lines.add(String.join("\t", name, OK, "0", "")));
+        results.forEach(result -> lines.add(result.line()));
+        Files.writeString(output.resolve(RESULTS), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+        return results;
+    }
+
+    private static Result run(Capture capture, Path output, Runner runner) {
+        var start = System.nanoTime();
+        Throwable failure = null;
+        try {
+            runner.run(capture, output);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            failure = interrupted;
+        } catch (Exception | AssertionError failed) {
+            failure = failed;
+        }
+        return new Result(capture.name(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), failure);
+    }
+
+    /**
+     * @param output the output directory of an earlier run
+     * @return the names its {@value #RESULTS} records as written; empty when there is none
+     * @throws IOException if the file cannot be read
+     */
+    static Set<String> recordedAsWritten(Path output) throws IOException {
+        var file = output.resolve(RESULTS);
+        if (!Files.exists(file)) {
+            return Set.of();
+        }
+        var written = new HashSet<String>();
+        for (var line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            var fields = line.split("\t", -1);
+            if (fields.length >= 2 && OK.equals(fields[1])) {
+                written.add(fields[0]);
+            }
+        }
+        return Set.copyOf(written);
     }
 
     void capture(Capture capture, Path output) throws Exception {
@@ -149,6 +272,10 @@ class ScreenCaptureIT {
             MockMachine.recordLiveRuntime(runtime);
             for (var state : capture.states()) {
                 runtime.goToState(state);
+            }
+            if (capture.piped()) {
+                runPiped(runtime, capture, output);
+                return;
             }
             try (var session = start(runtime, capture)) {
                 var consoleCapture = capture.command().isEmpty();
@@ -198,11 +325,7 @@ class ScreenCaptureIT {
                 assertFalse(session.rawOutput().isEmpty(), capture.name() + " wrote nothing to the terminal");
                 if (!capture.beforeKeys().isEmpty()) {
                     writeScreen(session, output, capture.name() + BEFORE);
-                    var drawn = session.rawOutput().length();
-                    var exits = session.screen().alternation().exits();
-                    DialogueHarness.type(session, capture.beforeKeys());
-                    assertTrue(awaitRedraw(session, drawn, exits, capture.beforeKeys()),
-                                        capture.name() + " did not redraw after its keys within " + READY_TIMEOUT);
+                    typeBeforeKeys(session, capture, output);
                     // The exit keys follow the capture: a short pause keeps a lone Esc in the keys
                     // that opened this state from being read together with the exit key.
                     LockSupport.parkNanos(EXIT_PAUSE.toNanos());
@@ -231,6 +354,63 @@ class ScreenCaptureIT {
                 }
             }
         }
+    }
+
+    /**
+     * Types the keys before the capture. Keys in one step must redraw the screen, as the capture is the
+     * state they opened. Keys in several steps are a walk: each step writes {@code {name}.NN.txt} with its
+     * attributes, and {@code {name}.steps.txt} says how much each step drew, so that a key that does
+     * nothing is recorded as such and does not fail the line.
+     */
+    private static void typeBeforeKeys(PtySession session, Capture capture, Path output)
+                        throws IOException, InterruptedException {
+        var steps = capture.beforeKeys().split(STEP);
+        var log = new StringBuilder();
+        for (var index = 0; index < steps.length; index++) {
+            var step = steps[index];
+            var drawn = session.rawOutput().length();
+            var exits = session.screen().alternation().exits();
+            DialogueHarness.type(session, step);
+            if (steps.length == 1) {
+                assertTrue(awaitRedraw(session, drawn, exits, step),
+                                    capture.name() + " did not redraw after its keys within " + READY_TIMEOUT);
+                return;
+            }
+            var graceEnd = System.nanoTime() + BROADCAST_GRACE.toNanos();
+            while (session.rawOutput().length() == drawn && System.nanoTime() < graceEnd) {
+                LockSupport.parkNanos(POLL.toNanos());
+            }
+            var drew = session.rawOutput().length() > drawn;
+            assertTrue(!drew || awaitRedraw(session, drawn, exits, step),
+                                capture.name() + " did not settle after step " + (index + 1) + " within " + READY_TIMEOUT);
+            var number = "%02d".formatted(index + 1);
+            writeScreen(session, output, capture.name() + "." + number);
+            log.append(number).append('\t').append(escaped(step)).append('\t')
+                                .append(session.rawOutput().length() - drawn).append('\n');
+        }
+        Files.writeString(output.resolve(capture.name() + ".steps.txt"), log.toString(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Runs the verb without a terminal: its input is empty, and what it prints, what it writes as errors
+     * and how it leaves are {@code {name}.out.txt}, {@code {name}.err.txt} and {@code {name}.exit.txt}.
+     */
+    private void runPiped(MockRuntime runtime, Capture capture, Path output) throws IOException, InterruptedException {
+        var builder = new ProcessBuilder(binary.with(capture.command().toArray(String[]::new)))
+                            .redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")))
+                            .redirectOutput(output.resolve(capture.name() + ".out.txt").toFile())
+                            .redirectError(output.resolve(capture.name() + ".err.txt").toFile());
+        builder.environment().clear();
+        builder.environment().putAll(environment(runtime, capture));
+        var process = builder.start();
+        if (!process.waitFor(READY_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
+            process.destroyForcibly();
+            throw new AssertionError(capture.name() + " did not exit within " + READY_TIMEOUT);
+        }
+        Files.writeString(output.resolve(capture.name() + ".exit.txt"), process.exitValue() + "\n",
+                            StandardCharsets.UTF_8);
+        assertTrue(!capture.declaresExit() || capture.expectedExit() == process.exitValue(),
+                            capture.name() + " exited with " + process.exitValue());
     }
 
     /** Writes the visible screen and its cell attributes as they are now. */
@@ -300,6 +480,11 @@ class ScreenCaptureIT {
     }
 
     private PtySession start(MockRuntime runtime, Capture capture) throws IOException {
+        return PtySession.start(binary.with(capture.command().toArray(String[]::new)), environment(runtime, capture),
+                            Path.of("").toAbsolutePath(), capture.columns(), capture.rows());
+    }
+
+    private static Map<String, String> environment(MockRuntime runtime, Capture capture) {
         var environment = new HashMap<String, String>();
         // A PTY test clears the environment: the operator gate refuses a coding agent by design
         // (PM-SEC-3), and the harness is the only thing allowed to run the operator here.
@@ -311,8 +496,7 @@ class ScreenCaptureIT {
         environment.put("PATH", "/usr/bin:/bin");
         environment.put("XDG_STATE_HOME", runtime.base().resolve("xdg-state").toString());
         environment.putAll(capture.environment());
-        return PtySession.start(binary.with(capture.command().toArray(String[]::new)), environment,
-                            Path.of("").toAbsolutePath(), capture.columns(), capture.rows());
+        return environment;
     }
 
     /**
@@ -488,16 +672,28 @@ class ScreenCaptureIT {
             if (in == null) {
                 throw new IOException("Missing capture set " + resource);
             }
-            var captures = new ArrayList<Capture>();
-            for (var line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
-                var trimmed = line.strip();
-                if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                    continue;
-                }
+            return parseSet(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    /**
+     * @param file a capture set outside the class path, as {@code -Dpm.screens.dir} names its directory
+     * @return the captures of the set, in file order
+     * @throws IOException if the set cannot be read
+     */
+    static List<Capture> readSetFile(Path file) throws IOException {
+        return parseSet(Files.readString(file, StandardCharsets.UTF_8));
+    }
+
+    private static List<Capture> parseSet(String text) {
+        var captures = new ArrayList<Capture>();
+        for (var line : text.split("\n")) {
+            var trimmed = line.strip();
+            if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
                 captures.add(parse(trimmed));
             }
-            return captures;
         }
+        return captures;
     }
 
     /**
@@ -510,7 +706,7 @@ class ScreenCaptureIT {
             throw new IllegalArgumentException(
                                 "A capture line names 8 fields and up to 6 optional ones, got " + fields.length + ": " + line);
         }
-        var size = fields[5].strip().split("x");
+        var size = PIPE.equals(fields[5].strip()) ? new String[] {"0", "0"} : fields[5].strip().split("x");
         if (size.length != 2) {
             throw new IllegalArgumentException("A capture size is COLUMNSxROWS: " + fields[5].strip());
         }
@@ -586,6 +782,13 @@ class ScreenCaptureIT {
             return "";
         }
         return raw.replace("\\n", "\n").replace("\\t", "\t").replace("\\e", "\u001b")
-                            .replace("\\c", "\u0003");
+                            .replace("\\c", "\u0003").replace("\\d", "\u0004").replace("\\b", "\u007f")
+                            .replace("\\s", " ");
+    }
+
+    /** The reverse of {@link #keys(String)}, for the record of a walk. */
+    private static String escaped(String keys) {
+        return keys.replace("\n", "\\n").replace("\t", "\\t").replace("\u001b", "\\e")
+                            .replace("\u0003", "\\c").replace("\u0004", "\\d").replace("\u007f", "\\b");
     }
 }

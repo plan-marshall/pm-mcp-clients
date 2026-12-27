@@ -10,6 +10,7 @@
 package de.planmarshall.operator.transcript;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +21,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,13 +32,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * What {@link ScreenCaptureIT} writes for a line that names keys before the capture
- * (27-tui-testing.adoc#screen-captures). It runs in every build of the integration tests, unlike the
+ * What {@link ScreenCaptureIT} writes for a line that names keys before the capture, in one step or in
+ * several, for a line without a terminal, and for a run of a set (27-tui-testing.adoc#screen-captures). It runs in every build of the integration tests, unlike the
  * capture sets, which are selected by a property.
  */
-@DisplayName("pm-operator screen captures: the keys before a capture")
+@DisplayName("pm-operator screen captures: the keys before a capture, a line without a terminal, a run")
 @EnableGeneratorController
 @EnabledOnOs({OS.MAC, OS.LINUX})
 class ScreenCaptureKeysIT {
@@ -101,6 +108,103 @@ class ScreenCaptureKeysIT {
         assertAll(
                             () -> assertTrue(String.valueOf(failure.getMessage()).contains("drew nothing"), failure.getMessage()),
                             () -> assertFalse(Files.exists(output.resolve(name + ".txt"))));
+    }
+
+    @Test
+    @DisplayName("keys in several steps write one screen per step, and a step that draws nothing is recorded")
+    void keysInStepsWriteAScreenPerStep(@TempDir Path output) throws Exception {
+        var name = Generators.letterStrings(4, 12).next();
+        var capture = ScreenCaptureIT.parse(name + " | fully-onboarded | - |  | \\cexit\\n | 80x24 | en_US.UTF-8 | - | sta;;tus");
+
+        new ScreenCaptureIT().capture(capture, output);
+
+        var first = read(output, name + ".01.txt");
+        var second = read(output, name + ".02.txt");
+        var steps = read(output, name + ".steps.txt").split("\n");
+        assertAll(
+                            () -> assertTrue(first.stripTrailing().endsWith("\u203a sta"), "after the first step: " + first),
+                            () -> assertTrue(second.stripTrailing().endsWith("\u203a " + TYPED), "after the second step: " + second),
+                            () -> assertEquals(second, read(output, name + ".txt"), "the capture is the last step"),
+                            () -> assertTrue(Files.exists(output.resolve(name + ".02.attrs.txt"))),
+                            () -> assertEquals(2, steps.length, "one line per step"),
+                            () -> assertTrue(steps[0].startsWith("01\tsta\t"), steps[0]));
+    }
+
+    @Test
+    @DisplayName("a line whose size is pipe runs without a terminal and writes what it printed and how it left")
+    void pipedLineRunsWithoutATerminal(@TempDir Path output) throws Exception {
+        var name = Generators.letterStrings(4, 12).next();
+        var capture = ScreenCaptureIT.parse(name + " | fully-onboarded | - | status | - | pipe | en_US.UTF-8 | - | - | - | 0");
+
+        new ScreenCaptureIT().capture(capture, output);
+
+        var printed = read(output, name + ".out.txt");
+        assertAll(
+                            () -> assertFalse(printed.isBlank(), "the verb printed nothing"),
+                            () -> assertFalse(printed.contains("\u001b"), "no escape sequence without a terminal: " + printed),
+                            () -> assertEquals("0", read(output, name + ".exit.txt").strip()),
+                            () -> assertFalse(Files.exists(output.resolve(name + ".txt")), "a piped line has no screen"));
+    }
+
+    @Test
+    @DisplayName("a set outside the tree is read from its file, comments and blank lines left out")
+    void setOutsideTheTreeIsRead(@TempDir Path directory) throws Exception {
+        var first = Generators.letterStrings(4, 12).next();
+        var second = first + Generators.letterStrings(1, 4).next();
+        var file = directory.resolve("outside.txt");
+        Files.writeString(file, "# a comment\n\n" + first + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | -\n"
+                            + second + " | running-work | - | plans | q | pipe | de_DE.UTF-8 | NO_COLOR=1 | \\d\\b\\sx\n", StandardCharsets.UTF_8);
+
+        var captures = ScreenCaptureIT.readSetFile(file);
+
+        assertAll(
+                            () -> assertEquals(List.of(first, second), captures.stream().map(ScreenCaptureIT.Capture::name).toList()),
+                            () -> assertFalse(captures.get(0).piped()),
+                            () -> assertTrue(captures.get(1).piped()),
+                            () -> assertEquals("\u0004\u007f x", captures.get(1).beforeKeys(), "Ctrl+D, Delete, a space"));
+    }
+
+    @ParameterizedTest(name = "{0} at a time")
+    @ValueSource(ints = {1, 3})
+    @DisplayName("a run records every capture, and a failed line keeps the others")
+    void runRecordsEveryCapture(int workers, @TempDir Path output) throws Exception {
+        var failing = Generators.letterStrings(4, 12).next();
+        var captures = Stream.of("a" + failing, failing, "z" + failing)
+                            .map(name -> ScreenCaptureIT.parse(name + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | -"))
+                            .toList();
+
+        var results = ScreenCaptureIT.runSet(captures, output, workers, Set.of(), (capture, _) -> {
+            if (capture.name().equals(failing)) {
+                throw new AssertionError(failing + " did\tnot settle");
+            }
+        });
+
+        var recorded = read(output, ScreenCaptureIT.RESULTS).split("\n");
+        assertAll(
+                            () -> assertEquals(List.of(true, false, true), results.stream().map(ScreenCaptureIT.Result::ok).toList()),
+                            () -> assertEquals(3, recorded.length, "one line per capture"),
+                            () -> assertTrue(recorded[0].startsWith("a" + failing + "\tOK\t"), recorded[0]),
+                            () -> assertTrue(recorded[1].startsWith(failing + "\tFAIL\t"), recorded[1]),
+                            () -> assertTrue(recorded[1].endsWith("\t" + failing + " did not settle"), recorded[1]),
+                            () -> assertEquals(Set.of("a" + failing, "z" + failing), ScreenCaptureIT.recordedAsWritten(output)));
+    }
+
+    @Test
+    @DisplayName("a resumed run leaves out what an earlier run wrote and keeps its line")
+    void resumedRunLeavesOutWhatWasWritten(@TempDir Path output) throws Exception {
+        var written = Generators.letterStrings(4, 12).next();
+        var open = written + Generators.letterStrings(1, 4).next();
+        var captures = Stream.of(written, open)
+                            .map(name -> ScreenCaptureIT.parse(name + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | -"))
+                            .toList();
+        var ran = new ArrayList<String>();
+
+        ScreenCaptureIT.runSet(captures, output, 1, Set.of(written), (capture, _) -> ran.add(capture.name()));
+
+        assertAll(
+                            () -> assertEquals(List.of(open), ran),
+                            () -> assertEquals(Set.of(written, open), ScreenCaptureIT.recordedAsWritten(output)),
+                            () -> assertEquals(Set.of(), ScreenCaptureIT.recordedAsWritten(output.resolve("none"))));
     }
 
     private static String read(Path output, String name) throws IOException {
