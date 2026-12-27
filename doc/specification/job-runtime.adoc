@@ -27,7 +27,7 @@ The module of this repository that implements a part of this family, with the ro
 Specification it carries (link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc[Module
 Structure Specification], `Specified in`):
 
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-exec[`pm-exec`]: parts 01
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-exec[`pm-exec`]: parts 01
   and 02, the launcher's own sections
 
 == Parts

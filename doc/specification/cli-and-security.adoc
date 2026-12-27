@@ -26,22 +26,22 @@ The modules of this repository that implement a part of this family, with the ro
 Specification each carries (link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc[Module
 Structure Specification], `Specified in`):
 
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-relay[`pm-relay`]:
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-relay[`pm-relay`]:
   part 01, the `pm-mcp` binary (the worker relay `serve --job`)
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-operator[`pm-operator`]:
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-operator[`pm-operator`]:
   part 01, the `pm-operator` binary with its entry and console, its command tree, what it sends, its part of the
   pairing, the harness bundle installer and the bundle drift notice; part 02, the credential acts and the operator channel with the operator acts
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-api[`pm-api`]: part 01,
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-api[`pm-api`]: part 01,
   the CLI implementation the two binaries share (the socket client, the on-demand start procedure, the read-only file
   codec with the drift checks) and the bundle drift notice
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-web-app[`pm-web-app`]:
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-web-app[`pm-web-app`]:
   part 03, the web app with its diagrams, the chat's text, voice input and the pairing page
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-web-e2e[`pm-web-e2e`]:
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-web-e2e[`pm-web-e2e`]:
   part 03, the browser end-to-end tests of the web app, with its accessibility and readability checks
 
 The operator channel of part 02 is shared: `pm-operator` and the web app take the acts and run the checks of the
 terminal client, and the daemon module
-link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-mcp-server[`pm-mcp-server`]
+link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-mcp-server[`pm-mcp-server`]
 of `plan-marshall-mcp` serves the operator endpoints, executes, validates and audits each act with its channel, and
 offers no act to a model. The section stays here, where the act list of both clients is stated
 (link:../../../plan-marshall-documentation/doc/specification/cli-and-security.adoc#_modules[the daemon's `Modules`

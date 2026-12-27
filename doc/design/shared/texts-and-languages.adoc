@@ -9,7 +9,7 @@ _Shared by both clients: link:../terminal-client/README.adoc[Terminal Client], l
 
 _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-3[UC-ONB-3]; every use case with a screen or a terminal dialogue_
 
-_Relies on: link:../../../../plan-marshall-documentation/doc/specification/module-structure.adoc#i18n[Module Structure, Languages and Internationalisation]_
+_Relies on: link:../../../../plan-marshall-documentation/doc/specification/module-structure/03-packages-runtime-and-server.adoc#i18n[Module Structure, Languages and Internationalisation]_
 
 Status: `AGREED`.
 

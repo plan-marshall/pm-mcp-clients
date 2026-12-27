@@ -65,6 +65,8 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-ARCH-7[PM-ARCH-7
 
 Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the `runtime` verbs and `drain`), link:../pm-operator/src/main/java/de/planmarshall/operator/RuntimeCommand.java[`RuntimeCommand`], link:../pm-api/src/main/java/de/planmarshall/api/control/HoldKind.java[`HoldKind`] and link:../pm-api/src/main/java/de/planmarshall/api/overview/NeedsOperatorKind.java[`NeedsOperatorKind`] (the hold `overdue` with what it awaits, beside `stalled`, on the wire, in the needs and in the console's notice)
 
+Documentation: link:../../plan-marshall-documentation/doc/concepts/runtime-lifecycle.adoc[Concepts § Runtime Lifecycle], link:../../plan-marshall-documentation/doc/user/operator.adoc[User Guide § Operating the Runtime]
+
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/RuntimeUpgradeCheckTest.java[`RuntimeUpgradeCheckTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorD4FindingsTest.java[`OperatorD4FindingsTest`], link:../pm-api/src/test/java/de/planmarshall/api/control/ControlRecordsTest.java[`ControlRecordsTest`], link:../pm-api/src/test/java/de/planmarshall/api/overview/NeedsAndFindContractTest.java[`NeedsAndFindContractTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/ControlScenarioTest.java[`ControlScenarioTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/PmOperatorProcessIT.java[`PmOperatorProcessIT`] (`detachedStart`, `killedDuringStart`, `runtimeFreeVerbLeavesTheTree`, `runtimeStopLeavesTheTree`), link:../pm-operator/src/test/java/de/planmarshall/operator/PmOperatorTest.java[`PmOperatorTest`] (`Status`: a dead process that left its record, with and without its token, and one that does not answer), link:../pm-relay/src/test/java/de/planmarshall/relay/PmMcpProcessIT.java[`PmMcpProcessIT`] (`startsNoRuntime`), link:../pm-operator/src/test/java/de/planmarshall/operator/DirectFileAccessTest.java[`DirectFileAccessTest`] (the files read without the runtime)
 
 [#PM-ARCH-8]
@@ -76,6 +78,24 @@ Implementation: link:../pm-relay/src/main/java/de/planmarshall/relay/[`pm-relay`
 
 Verified by: link:../pm-relay/src/test/java/de/planmarshall/relay/[the tests of `pm-relay`]
 
+[#PM-ARCH-9]
+=== PM-ARCH-9: Runtime Metrics
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-ARCH-9[PM-ARCH-9]
+
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/SystemCommand.java[`SystemCommand`] (`pm-operator system`), link:../pm-web-app/[`pm-web-app`] (System view against mock/API)
+
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/SystemCommandTest.java[`SystemCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/SystemFullScreenTest.java[`SystemFullScreenTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/SystemLifecycleLineTest.java[`SystemLifecycleLineTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/SystemViewConsistencyTest.java[`SystemViewConsistencyTest`]
+
+[#PM-ARCH-10]
+=== PM-ARCH-10: One Cleanup of Work History & Automatic Removal of Residue
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-ARCH-10[PM-ARCH-10]
+
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/CleanupCommand.java[`CleanupCommand`] (`pm-operator cleanup`), link:../pm-web-app/[`pm-web-app`] (cleanup acts)
+
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/CleanupCommandTest.java[`CleanupCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/CleanupDurationsKindsTest.java[`CleanupDurationsKindsTest`]
+
 [#PM-ARCH-11]
 === PM-ARCH-11: The Operator's Two Clients & Their Contract
 
@@ -86,6 +106,15 @@ Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`], lin
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/overview/BackKeyContractTest.java[`BackKeyContractTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/tui/FooterDesignTest.java[`FooterDesignTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/actions/MnemonicCollisionTest.java[`MnemonicCollisionTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/tui/HelpOverlayTest.java[`HelpOverlayTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/overview/KeysOnEveryLevelTest.java[`KeysOnEveryLevelTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/overview/OverviewKeysTest.java[`OverviewKeysTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/overview/ProjectsOverviewLevelTest.java[`ProjectsOverviewLevelTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/planview/PlanViewLevelTest.java[`PlanViewLevelTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/tui/TuiLayoutTest.java[`TuiLayoutTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/tui/PlanActionsMenuLayoutTest.java[`PlanActionsMenuLayoutTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/tui/TuiInputTest.java[`TuiInputTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java[`ScreenCaptureIT`], link:../pm-operator/src/test/java/de/planmarshall/operator/ConsolePromptTest.java[`ConsolePromptTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/ConsoleTextsTest.java[`ConsoleTextsTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/ConsoleCompleterTest.java[`ConsoleCompleterTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/CompletionCommandTest.java[`CompletionCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/TooNarrowTextTest.java[`TooNarrowTextTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/UsageHintsTest.java[`UsageHintsTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/transcript/AttributeColourCheckIT.java[`AttributeColourCheckIT`], link:../pm-operator/src/test/java/de/planmarshall/operator/DegradationTest.java[`DegradationTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/AsciiOutputTest.java[`AsciiOutputTest`], link:../pm-web-e2e/[`pm-web-e2e`]; everything that waits and finding work by name: link:../pm-api/src/test/java/de/planmarshall/api/overview/NeedsAndFindContractTest.java[`NeedsAndFindContractTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/NeedsAndFindScenarioTest.java[`NeedsAndFindScenarioTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/NeedsCommandTest.java[`NeedsCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/FindCommandTest.java[`FindCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/transcript/NeedsIT.java[`NeedsIT`], link:../pm-operator/src/test/java/de/planmarshall/operator/transcript/FindIT.java[`FindIT`], link:../pm-web-app/src/lib/views/InboxView.test.ts[`InboxView.test.ts`], link:../pm-web-app/src/lib/shell/CommandPalette.test.ts[`CommandPalette.test.ts`], link:../pm-web-e2e/tests/inbox.spec.js[`inbox.spec.js`]; the code a plan changed: link:../pm-api/src/test/java/de/planmarshall/api/changes/PlanChangesContractTest.java[`PlanChangesContractTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/PlanChangesScenarioTest.java[`PlanChangesScenarioTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/planview/ChangesLevelTest.java[`ChangesLevelTest`], link:../pm-web-app/src/lib/components/PlanChanges.test.ts[`PlanChanges.test.ts`], link:../pm-web-e2e/tests/plan-changes.spec.js[`plan-changes.spec.js`]; the identity marks: link:../pm-api/src/test/java/de/planmarshall/api/identity/IdentityMarkWireTest.java[`IdentityMarkWireTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/IdentityMarkScenarioTest.java[`IdentityMarkScenarioTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/IdentityMarkTerminalTest.java[`IdentityMarkTerminalTest`], link:../pm-web-app/src/lib/components/ProjectMark.test.ts[`ProjectMark.test.ts`], link:../pm-web-app/src/lib/components/EpicMark.test.ts[`EpicMark.test.ts`], link:../pm-web-app/src/lib/components/IdentityMarkEditor.test.ts[`IdentityMarkEditor.test.ts`], link:../pm-web-e2e/tests/identity-marks.spec.js[`identity-marks.spec.js`]; the keyboard shortcuts: link:../pm-web-app/src/lib/components/shortcuts.test.ts[`shortcuts.test.ts`], link:../pm-web-app/src/lib/components/ShortcutHelp.test.ts[`ShortcutHelp.test.ts`], link:../pm-web-app/src/lib/views/viewShortcuts.test.ts[`viewShortcuts.test.ts`], link:../pm-web-e2e/tests/keyboard.spec.js[`keyboard.spec.js`]
 
 == link:../../plan-marshall-documentation/doc/requirements/02-workflow.adoc[Workflow]
+
+[#PM-WF-10]
+=== PM-WF-10: Phase 1–4 Planning Invariants, Lane Ratchet & Artifact Gates
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-10[PM-WF-10]
+
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java[`PlanCommand`] (`PlanCommand.AddCommand`, starting a plan with sources and start dialogue)
+
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/PlanCommandTest.java[`PlanCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/StartDialogueProjectTest.java[`StartDialogueProjectTest`]
 
 [#PM-WF-12]
 === PM-WF-12: Question Records vs Operator Overrides
@@ -105,6 +134,15 @@ Implementation: none in this repository (the engine of `pm-mcp-core` and the dae
 
 Verified by: none in this repository
 
+[#PM-WF-15]
+=== PM-WF-15: Epic Creation, Server-Started Plans & Cross-Plan Merge Mutex
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-15[PM-WF-15]
+
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/EpicCommand.java[`EpicCommand`], link:../pm-operator/src/main/java/de/planmarshall/operator/DecomposeCommand.java[`DecomposeCommand`], link:../pm-web-app/[`pm-web-app`] (epic view and decomposition review)
+
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/EpicCommandTest.java[`EpicCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/DecomposeCommandTest.java[`DecomposeCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/EpicDecompositionDialogueKeysTest.java[`EpicDecompositionDialogueKeysTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/EpicViewFullScreenTest.java[`EpicViewFullScreenTest`]
+
 [#PM-WF-18]
 === PM-WF-18: Question Recommendation Score & Decision Quorum
 
@@ -119,7 +157,7 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/AnswerLo
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-19[PM-WF-19]
 
-Implementation: none in this repository
+Implementation: link:specification/cli-and-security/02-operator-channel.adoc#operator-decision-log-export[`pm-operator decision-log export`] is specified in `pm-operator`, not yet implemented in Java
 
 Verified by: none in this repository
 
@@ -146,9 +184,11 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tes
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-22[PM-WF-22]
 
-Implementation: link:../pm-api/src/main/java/de/planmarshall/api/designer/[`pm-api` `designer`] (the units, the building blocks and the findings), link:../pm-web-app/src/lib/views/ProcessDesigner.svelte[`ProcessDesigner.svelte`], link:../pm-web-app/src/lib/components/BlockPalette.svelte[`BlockPalette.svelte`], link:../pm-web-app/src/lib/components/WorkflowValidationResults.svelte[`WorkflowValidationResults.svelte`]; the terminal client has no validation of a unit file
+Implementation: link:../pm-api/src/main/java/de/planmarshall/api/designer/[`pm-api` `designer`] (the units, the building blocks and the findings), link:../pm-web-app/src/lib/views/ProcessDesigner.svelte[`ProcessDesigner.svelte`], link:../pm-web-app/src/lib/components/BlockPalette.svelte[`BlockPalette.svelte`], link:../pm-web-app/src/lib/components/WorkflowValidationResults.svelte[`WorkflowValidationResults.svelte`]; the terminal client does not yet implement unit-file validation or workflow-catalogue listing
 
 Verified by: link:../pm-api/src/test/java/de/planmarshall/api/designer/DesignerRecordsTest.java[`DesignerRecordsTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/DesignerScenarioTest.java[`DesignerScenarioTest`], link:../pm-web-app/src/lib/views/ProcessDesigner.test.ts[`ProcessDesigner.test.ts`], link:../pm-web-e2e/tests/designer.spec.js[`designer.spec.js`]
+
+Documentation: link:../pm-web-app/doc/developer/modern-web-guidance.adoc[Web App Developer Guide]
 
 [#PM-WF-23]
 === PM-WF-23: Operator Acts on Plans and Epics
@@ -164,9 +204,18 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tes
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-24[PM-WF-24]
 
-Implementation: link:../pm-web-app/[`pm-web-app`], link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`], link:../pm-operator/src/main/java/de/planmarshall/operator/WorkChatDialogue.java[`WorkChatDialogue`], link:../pm-operator/src/main/java/de/planmarshall/operator/ChatStreamFollower.java[`ChatStreamFollower`], link:../pm-operator/src/main/java/de/planmarshall/operator/HeldPrompt.java[`HeldPrompt`] (the prompt of a decision whose chat holds its answers, which ends with the hold); the speech role: link:../pm-api/src/main/java/de/planmarshall/api/speech/[`pm-api` `speech`] (the contract of the methods and of `POST /api/v1/transcriptions`), link:../pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/SpeechRegistry.java[`SpeechRegistry`] (the mock runtime), link:../pm-web-app/src/lib/views/onboarding/SpeechScreen.svelte[`SpeechScreen.svelte`], link:../pm-web-app/src/lib/views/onboarding/SpeechLine.svelte[`SpeechLine.svelte`], link:../pm-operator/src/main/java/de/planmarshall/operator/dialogue/SpeechDialogue.java[`SpeechDialogue`]; the web app's microphone: link:../pm-web-app/src/lib/components/VoiceInput.svelte[`VoiceInput.svelte`], link:../pm-web-app/src/lib/voice/[`voice/`] (the recorder, the methods, the insertion), link:../pm-web-app/src/lib/stores/projectSpeech.ts[`projectSpeech.ts`] (the methods a project allows), link:../pm-web-app/src/lib/views/BrowserSettingsView.svelte[`BrowserSettingsView.svelte`] (the method and the language of this browser); nothing of it is proven against the engine and the daemon
+Implementation: link:../pm-web-app/[`pm-web-app`], link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`], link:../pm-operator/src/main/java/de/planmarshall/operator/WorkChatDialogue.java[`WorkChatDialogue`], link:../pm-operator/src/main/java/de/planmarshall/operator/ChatStreamFollower.java[`ChatStreamFollower`], link:../pm-operator/src/main/java/de/planmarshall/operator/HeldPrompt.java[`HeldPrompt`] (the prompt of a decision whose chat holds its answers, which ends with the hold); speech transcription (`transcribe`): link:../pm-api/src/main/java/de/planmarshall/api/speech/[`pm-api` `speech`] (the contract of the methods and of `POST /api/v1/transcriptions`), link:../pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/SpeechRegistry.java[`SpeechRegistry`] (the mock runtime), link:../pm-web-app/src/lib/views/onboarding/SpeechScreen.svelte[`SpeechScreen.svelte`], link:../pm-web-app/src/lib/views/onboarding/SpeechLine.svelte[`SpeechLine.svelte`], link:../pm-operator/src/main/java/de/planmarshall/operator/dialogue/SpeechDialogue.java[`SpeechDialogue`]; the web app's microphone: link:../pm-web-app/src/lib/components/VoiceInput.svelte[`VoiceInput.svelte`], link:../pm-web-app/src/lib/voice/[`voice/`] (the recorder, the methods, the insertion), link:../pm-web-app/src/lib/stores/projectSpeech.ts[`projectSpeech.ts`] (the methods a project allows), link:../pm-web-app/src/lib/views/BrowserSettingsView.svelte[`BrowserSettingsView.svelte`] (the method and the language of this browser); nothing of it is proven against the engine and the daemon
 
-Verified by: link:../pm-web-app/src/lib/components/ChatPanel.test.ts[`ChatPanel.test.ts`], link:../pm-web-e2e/[`pm-web-e2e`], link:../pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java[`WorkChatDialogueTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/ChatReadBackTypeAheadTest.java[`ChatReadBackTypeAheadTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/AnswerLosesNothingTest.java[`AnswerLosesNothingTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/transcript/ChatDialogueIT.java[`ChatDialogueIT`]; the speech role: link:../pm-api/src/test/java/de/planmarshall/api/speech/SpeechContractTest.java[`SpeechContractTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/SpeechRoleScenarioTest.java[`SpeechRoleScenarioTest`], link:../pm-web-app/src/lib/views/onboarding/SpeechScreen.test.ts[`SpeechScreen.test.ts`], link:../pm-web-app/src/lib/views/SettingsView.speech.test.ts[`SettingsView.speech.test.ts`], link:../pm-web-e2e/tests/speech-role.spec.js[`speech-role.spec.js`], link:../pm-operator/src/test/java/de/planmarshall/operator/SpeechRoleWalkTest.java[`SpeechRoleWalkTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/ConsentWithdrawTest.java[`ConsentWithdrawTest`]; the web app's microphone: link:../pm-web-app/src/lib/voice/recorder.test.ts[`recorder.test.ts`], link:../pm-web-app/src/lib/voice/microphone.test.ts[`microphone.test.ts`], link:../pm-web-app/src/lib/voice/insertText.test.ts[`insertText.test.ts`], link:../pm-web-app/src/lib/voice/preferences.test.ts[`preferences.test.ts`], link:../pm-web-app/src/lib/components/VoiceInput.test.ts[`VoiceInput.test.ts`], link:../pm-web-app/src/lib/stores/projectSpeech.test.ts[`projectSpeech.test.ts`], link:../pm-web-app/src/lib/api/client.transcribe.test.ts[`client.transcribe.test.ts`], link:../pm-web-app/src/lib/csp.test.ts[`csp.test.ts`], link:../pm-web-e2e/tests/voice.spec.js[`voice.spec.js`]
+Verified by: link:../pm-web-app/src/lib/components/ChatPanel.test.ts[`ChatPanel.test.ts`], link:../pm-web-e2e/[`pm-web-e2e`], link:../pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java[`WorkChatDialogueTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/ChatReadBackTypeAheadTest.java[`ChatReadBackTypeAheadTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/AnswerLosesNothingTest.java[`AnswerLosesNothingTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/transcript/ChatDialogueIT.java[`ChatDialogueIT`]; speech transcription (`transcribe`): link:../pm-api/src/test/java/de/planmarshall/api/speech/SpeechContractTest.java[`SpeechContractTest`], link:../pm-mock-runtime/src/test/java/de/planmarshall/mock/SpeechRoleScenarioTest.java[`SpeechRoleScenarioTest`], link:../pm-web-app/src/lib/views/onboarding/SpeechScreen.test.ts[`SpeechScreen.test.ts`], link:../pm-web-app/src/lib/views/SettingsView.speech.test.ts[`SettingsView.speech.test.ts`], link:../pm-web-e2e/tests/speech-role.spec.js[`speech-role.spec.js`], link:../pm-operator/src/test/java/de/planmarshall/operator/SpeechRoleWalkTest.java[`SpeechRoleWalkTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/ConsentWithdrawTest.java[`ConsentWithdrawTest`]; the web app's microphone: link:../pm-web-app/src/lib/voice/recorder.test.ts[`recorder.test.ts`], link:../pm-web-app/src/lib/voice/microphone.test.ts[`microphone.test.ts`], link:../pm-web-app/src/lib/voice/insertText.test.ts[`insertText.test.ts`], link:../pm-web-app/src/lib/voice/preferences.test.ts[`preferences.test.ts`], link:../pm-web-app/src/lib/components/VoiceInput.test.ts[`VoiceInput.test.ts`], link:../pm-web-app/src/lib/stores/projectSpeech.test.ts[`projectSpeech.test.ts`], link:../pm-web-app/src/lib/api/client.transcribe.test.ts[`client.transcribe.test.ts`], link:../pm-web-app/src/lib/csp.test.ts[`csp.test.ts`], link:../pm-web-e2e/tests/voice.spec.js[`voice.spec.js`]
+
+[#PM-WF-25]
+=== PM-WF-25: Plan Behaviour Axes & Plan Overrides
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-25[PM-WF-25]
+
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java[`PlanCommand`] (`PlanCommand.SettingsCommand`, `pm-operator plan settings`), link:../pm-web-app/[`pm-web-app`] (plan settings dialogue)
+
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/PlanCommandTest.java[`PlanCommandTest`]
 
 [#PM-WF-26]
 === PM-WF-26: Machine Onboarding & the Machine Scope
@@ -266,6 +315,8 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CRED-3[PM-CRED-3
 
 Implementation: Not implemented in this repository: the file store, its permissions and the check of its paths are the runtime's; the `credentials` verbs only send it their requests.
 
+Verified by: none in this repository (verified in `pm-mcp-core` and `plan-marshall-mcp`)
+
 [#PM-CRED-4]
 === PM-CRED-4: Operator-Only Secret Entry & Zero Model Exposure
 
@@ -302,6 +353,8 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-2[PM-SEC-2]
 
 Implementation: Not implemented in this repository: resolving, canonicalising and confining a path is the runtime's. link:../pm-operator/src/main/java/de/planmarshall/operator/ProjectCommand.java[`ProjectCommand`] only sends the checkout path the operator names.
 
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ProjectCommandTest.java[`ProjectCommandTest`] (passes operator-named checkout path; path confinement itself is verified in `pm-mcp-core`)
+
 [#PM-SEC-3]
 === PM-SEC-3: Operator Channel Isolation (Operator CLI & Paired Web Devices)
 
@@ -325,7 +378,7 @@ Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-5[PM-SEC-5]
 
-Implementation: link:../pm-exec/src/main/java/de/planmarshall/exec/[`pm-exec`]
+Implementation: link:../pm-exec/src/main/java/de/planmarshall/exec/[`pm-exec`] (currently enforces `LinuxConfinement` Landlock filesystem ruleset + `PR_SET_NO_NEW_PRIVS` and environment sanitization; seccomp filter, Landlock ABI 9 `RESOLVE_UNIX` scopes, network namespace / egress proxy enforcement, macOS Seatbelt confinement, and helper-group cleanup on runtime EOF remain for Milestone 4)
 
 Verified by: link:../pm-exec/src/test/java/de/planmarshall/exec/[the tests of `pm-exec`]
 
@@ -510,6 +563,15 @@ Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the
 
 Verified by: link:../pm-api/src/test/java/de/planmarshall/api/host/HarnessIntegrationTableTest.java[`HarnessIntegrationTableTest`], link:../pm-api/src/test/java/de/planmarshall/api/host/HostDetectionTest.java[`HostDetectionTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorGateTest.java[`OperatorGateTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorGateScopeTest.java[`OperatorGateScopeTest`]
 
+[#PM-CLIENT-5]
+=== PM-CLIENT-5: Versioned Harness Profile Schema & Override Hierarchy
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CLIENT-5[PM-CLIENT-5]
+
+Implementation: link:../pm-api/src/main/java/de/planmarshall/api/host/ProfileDocumentReader.java[`ProfileDocumentReader`] (reads shipped profiles under `classpath:/profiles/` and machine overrides), link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (harness list/profile display)
+
+Verified by: link:../pm-api/src/test/java/de/planmarshall/api/host/HarnessIntegrationTableTest.java[`HarnessIntegrationTableTest`], link:../pm-api/src/test/java/de/planmarshall/api/host/HostDetectionTest.java[`HostDetectionTest`]
+
 == link:../../plan-marshall-documentation/doc/requirements/14-implementation.adoc[Implementation]
 
 [#PM-IMPL-4]
@@ -531,6 +593,15 @@ Implementation: none in this repository (the stores of `pm-mcp-core` carry it)
 Verified by: none in this repository
 
 == link:../../plan-marshall-documentation/doc/requirements/15-extensions-and-recipes.adoc[Extensions and Recipes]
+
+[#PM-EXT-4]
+=== PM-EXT-4: Recipes as Workflows
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-4[PM-EXT-4]
+
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/RecipeCommand.java[`RecipeCommand`] (`pm-operator recipe run`)
+
+Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/RecipeCommandTest.java[`RecipeCommandTest`]
 
 [#PM-EXT-6]
 === PM-EXT-6: Configuration Split by Owner Class (Team, Operator, Server State)

@@ -5,6 +5,11 @@
 
 link:../README.adoc[Review] » CLI Review
 
+[NOTE]
+====
+*HISTORICAL / SUPERSEDED (2026-10-25)*: Point-in-time review snapshot against an earlier CLI implementation (then counting 37 terminal use cases; now 43 total in link:../../../../plan-marshall-documentation/doc/UseCases.adoc[Use Cases]). Its findings and plans have been superseded by link:../../design/README.adoc[Design] and link:../../specification/cli-and-security/01-cli-and-installer.adoc[CLI Specification].
+====
+
 Date: 2026-10-25. Subject: the terminal client `pm-operator`: its verbs, its console (`pm ›`), its full-screen views
 and its dialogues. Reviewer: Claude (Opus 5.5), on request of the operator. The review of the web app is in
 link:../README.adoc[the parent folder]; this review uses the same method and the same structure.

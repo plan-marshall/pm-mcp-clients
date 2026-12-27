@@ -30,17 +30,17 @@ The modules of this repository that implement a part of this family, with the ro
 Specification each carries (link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc[Module
 Structure Specification], `Specified in`):
 
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-api[`pm-api`]: part 06,
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-api[`pm-api`]: part 06,
   the event catalogue of the event streams and the hidden-character rule of its
   encoder; the local API its socket client implements (its on-demand start is specified in
   link:cli-and-security/01-cli-and-installer.adoc#cli-daemon-access[CLI, Coordination & Security, part 01])
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-relay[`pm-relay`]: part
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-relay[`pm-relay`]: part
   03, the relay rules; part 05, the MCP endpoint its integration tests run against
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-operator[`pm-operator`]:
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-operator[`pm-operator`]:
   part 05, the scenarios its integration tests run against
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-mock-runtime[`pm-mock-runtime`]:
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-mock-runtime[`pm-mock-runtime`]:
   part 05, the mock runtime
-* link:../../../plan-marshall-documentation/doc/specification/module-structure.adoc#module-pm-web-e2e[`pm-web-e2e`]:
+* link:../../../plan-marshall-documentation/doc/specification/module-structure/01-repositories-and-modules.adoc#module-pm-web-e2e[`pm-web-e2e`]:
   part 05, the mock runtime its browser tests start
 
 == Parts
