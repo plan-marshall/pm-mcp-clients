@@ -533,9 +533,9 @@ class TypicalRunFiguresTest {
             });
 
             assertEquals(List.of(PLAN + ": Q-033 was answered where nobody answers",
-                    PLAN + ": Q-036 was answered where nobody answers",
-                    PLAN + ": Q-043 was answered where nobody answers",
-                    PLAN + ": its own calls are [design, shortcut], not shortcuts and then design calls"),
+                            PLAN + ": Q-036 was answered where nobody answers",
+                            PLAN + ": Q-043 was answered where nobody answers",
+                            PLAN + ": its own calls are [design, shortcut], not shortcuts and then design calls"),
                     records(answers));
         }
 
