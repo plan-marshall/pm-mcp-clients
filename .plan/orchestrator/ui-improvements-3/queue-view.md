@@ -4,20 +4,21 @@
 
 ## START HERE
 
-**Resume anchor**: 2026-12-27: all three inputs are on main, the collected questions are answered (table in epic.md), REQ-10 is filed. PLAN-UI3-2 runs (#1007 is its first part); PLAN-UI3-1 is emitted, running only on the operator's word. NEXT: decompose: at most ten plans for the web app and ten for the terminal, at most 90 files per pull request, joined by files. The four designs (timeline, decisions of a plan, harness bundles, escalation of a role) follow PLAN-UI3-1. PLAN-UI3-3 is parked until the web plans have landed; decompose writes their ids into it.
+**Resume anchor**: 2026-12-27: PLAN-UI3-1 and PLAN-UI3-2 run (#1007 is the first part of UI3-2). All three inputs are on main, the collected questions are answered (table in epic.md), REQ-10 is merged. NEXT, on the operator's word: decompose: at most ten plans for the web app and ten for the terminal, at most 90 files per pull request, joined by files. The four designs (timeline, decisions of a plan, harness bundles, escalation of a role) follow PLAN-UI3-1. PLAN-UI3-3 is parked until the web plans have landed; decompose writes their ids into it.
 **Phase**: orchestrating
 **Archived**: 1 rows in queue/archive/, 1 files in plans/archive/ and 0 charters in workstreams/archive/
 **Running**:
+- PLAN-UI3-1 (WS-01)
 - PLAN-UI3-2 (WS-02)
 **Parked**:
 - PLAN-UI3-3 (WS-03)
 **Queue** (staged, in order):
-1. PLAN-UI3-1 (WS-01)
+- (empty)
 
 ## Ordered Queue
 
 | # | Plan | Workstream | Status | Surface (expected) | Lane |
 |---|------|------------|--------|--------------------|------|
-| 1 | PLAN-UI3-1 | WS-01 | staged | .claude/skills/theme-readability/SKILL.md; .claude/skills/ui-audit/SKILL.md; .claude/skills/ui-audit/references/cli-code.md; .claude/skills/ui-audit/references/cli-visual.md; .claude/skills/ui-audit/references/common.md; .claude/skills/ui-audit/references/web-code.md; .claude/skills/ui-audit/references/web-visual.md; .claude/skills/ui-audit/scripts/finish.sh; .claude/skills/ui-audit/scripts/legacy-scan.sh; .claude/skills/ui-audit/scripts/prepare.sh; .claude/skills/ui-audit/scripts/session-file.sh; .claude/skills/ui-audit/scripts/viewport-frame.js; .claude/skills/ui-design/SKILL.md; .claude/skills/ui-design/references/add.md; .claude/skills/ui-design/references/boards.md; .claude/skills/ui-design/references/optimize.md; .claude/skills/ui-design/references/rethink.md; AGENTS.md; CLAUDE.md; doc/design/terminal-client/27-tui-testing.adoc; pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java | runbook |
+| 1 | PLAN-UI3-1 | WS-01 | running | .claude/skills/theme-readability/SKILL.md; .claude/skills/ui-audit/SKILL.md; .claude/skills/ui-audit/references/cli-code.md; .claude/skills/ui-audit/references/cli-visual.md; .claude/skills/ui-audit/references/common.md; .claude/skills/ui-audit/references/web-code.md; .claude/skills/ui-audit/references/web-visual.md; .claude/skills/ui-audit/scripts/finish.sh; .claude/skills/ui-audit/scripts/legacy-scan.sh; .claude/skills/ui-audit/scripts/prepare.sh; .claude/skills/ui-audit/scripts/session-file.sh; .claude/skills/ui-audit/scripts/viewport-frame.js; .claude/skills/ui-design/SKILL.md; .claude/skills/ui-design/references/add.md; .claude/skills/ui-design/references/boards.md; .claude/skills/ui-design/references/optimize.md; .claude/skills/ui-design/references/rethink.md; AGENTS.md; CLAUDE.md; doc/design/terminal-client/27-tui-testing.adoc; pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java | runbook |
 | 2 | PLAN-UI3-2 | WS-02 | running | doc/design/web-app/brand-mark-mascot.adoc; doc/resources/mascot/README.adoc; doc/resources/mascot/breed.py; doc/resources/mascot/figure.py; doc/resources/mascot/look.py; doc/resources/mascot/masters/*.webp; doc/resources/mascot/poses/*.py; doc/resources/mascot/render.py; doc/resources/mascot/rig.py; doc/resources/mascot/test_breed.py; doc/resources/mascot/traits.py; pm-web-app/src/lib/assets/mascot/*.webp; pm-web-app/src/lib/assets/mascot/mascotFiles.test.ts | runbook |
 | 3 | PLAN-UI3-3 | WS-03 | parked | (prose) | plan-marshall |
