@@ -129,13 +129,15 @@ final class HeldPrompt {
         var terminal = reader.getTerminal();
         var previousInt = terminal.handle(Terminal.Signal.INT, Terminal.SignalHandler.SIG_IGN);
         var input = Thread.ofPlatform().daemon(true).name("held-prompt-input").start(this::readInput);
-        Thread.ofPlatform().daemon(true).name("held-prompt-events").start(this::watch);
+        var watcher = Thread.ofPlatform().daemon(true).name("held-prompt-events").start(this::watch);
         try {
             awaitEnd();
         } finally {
             finished.set(true);
             over.countDown();
             closeFollowed();
+            // A request for the events the runtime has not answered yet ends with its thread.
+            watcher.interrupt();
             ChatStreamFollower.joinInputThread(terminal, input, previousInt);
         }
         var entered = line;

@@ -898,8 +898,9 @@ final class ChatRegistry {
     }
 
     private void closeDecisionChats(Map<String, Object> payload) {
-        var address = JsonTree.string(payload, KEY_ADDRESS);
         var id = decisionId(payload);
+        var said = JsonTree.string(payload, KEY_ADDRESS);
+        var address = said != null ? said : addressIn(payload, id);
         if (address == null && id == null) {
             return;
         }
@@ -907,6 +908,17 @@ final class ChatRegistry {
         Predicate<String> answered = address != null ? address::equals : subjectId -> subjectId.endsWith("/" + id);
         endWhere(subject -> subject.kind() == ChatSubjectKind.DECISION && answered.test(subject.id()),
                 ChatEndedEvent.EndedBy.ANSWERED_ELSEWHERE);
+    }
+
+    /** @return the address of the decision by the scope the event names, or {@code null} where it names none */
+    private static @Nullable String addressIn(Map<String, Object> payload, @Nullable String id) {
+        var scope = JsonTree.object(payload, KEY_SCOPE);
+        if (scope == null || id == null) {
+            return null;
+        }
+        var scopeId = MACHINE_SCOPE_ID.equals(JsonTree.string(scope, KEY_KIND)) ? MACHINE_SCOPE_ID
+                : firstNonNull(JsonTree.string(scope, KEY_ID), JsonTree.string(scope, "project_id"));
+        return scopeId == null ? null : scopeId + "/" + id;
     }
 
     private void closeScopeEndedChats(Map<String, Object> payload) {

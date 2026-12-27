@@ -420,6 +420,32 @@ class DecisionsScenarioTest {
             }
         }
 
+        @ParameterizedTest(name = "{0} {1}")
+        @CsvSource({"plan, storage-v2, , true, true", "plan, fix-relay, , false, true", "entry, ent-41, , true, false",
+                "workspace, , pm-mcp-clients, true, true", "machine, , , true, true"})
+        @DisplayName("an answer in a scope ends the chat of that scope alone, also where the decision is not open")
+        void endsTheChatOfItsScope(String kind, @Nullable String id, @Nullable String project, boolean planGoesOn,
+                boolean entryGoesOn) throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var ofThePlan = "/api/v1/plans/fix-relay/decisions/Q-907";
+                var ofTheEntry = "/api/v1/entries/ent-41/decisions/Q-907";
+                post(runtime, ofThePlan + "/chat", "");
+                post(runtime, ofTheEntry + "/chat", "");
+                var scope = new LinkedHashMap<String, Object>();
+                scope.put("kind", kind);
+                scope.put("id", id);
+                scope.put("project_id", project);
+
+                var answer = post(runtime, "/mock/broadcast", JsonTree.write(Map.of("event", "decision.answered",
+                        "data", Map.of("id", "Q-907", "scope", scope))));
+
+                assertAll(
+                        () -> assertEquals(200, answer.status(), answer.bodyText()),
+                        () -> assertEquals(planGoesOn, !chatAt(runtime, ofThePlan).state().isEnded(), "the plan's"),
+                        () -> assertEquals(entryGoesOn, !chatAt(runtime, ofTheEntry).state().isEnded(), "the entry's"));
+            }
+        }
+
         private static ChatResource chatAt(MockRuntime runtime, String decision) throws Exception {
             return ChatResource.fromJson(get(runtime, decision + "/chat").bodyText());
         }
