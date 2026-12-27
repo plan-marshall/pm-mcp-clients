@@ -1,13 +1,35 @@
-"""What a pose says: where the paws are, how the body is turned, what the face does, what lies about."""
+"""What a pose says: where the paws are, how the body is turned, what the face does, what lies about.
 
+Places are `(x, z)` in the picture of the marshal, 1 unit is 100 px of the source picture: `x` goes right from the middle,
+`z` up from the ground. "Left" and "right" mean the left and the right of the picture.
+"""
+
+import importlib.util
 from dataclasses import dataclass, field
+from pathlib import Path
 
-from rig import Pose
+POSES = Path(__file__).resolve().parent / 'poses'
+
+
+@dataclass(frozen=True, slots=True)
+class Face:
+    """What the face does, and what is ticked on the plan; the defaults are the calm smile of the source picture."""
+
+    look: tuple[float, float] = (0.0, 0.0)  # where the eyes go: right, up
+    lids: float = 0.0  # 1 is half closed
+    brow_left: tuple[float, float] = (0.0, 0.0)  # raised by, tipped by
+    brow_right: tuple[float, float] = (0.0, 0.0)
+    brow_len: float = 1.0
+    smile: float = 1.0  # below 0 the corners hang
+    mouth_width: float = 1.0
+    mouth_open: float = 0.0  # above 0 a small round mouth
+    mouth_tip: float = 0.0
+    ticks: int = 4  # how many of the six steps of the plan are done
 
 
 @dataclass(frozen=True, slots=True)
 class Paw:
-    """Where an arm bends, where its paw is and which shape the paw has; places are `(x, z)` in the picture."""
+    """Where an arm bends, where its paw is and which shape the paw has."""
 
     elbow: tuple[float, float]
     at: tuple[float, float]  # the wrist
@@ -20,21 +42,41 @@ class Paw:
 
 
 @dataclass(frozen=True, slots=True)
+class Board:
+    """Where the clipboard is; `turn` is (yaw, roll, pitch), and a yaw of 180 shows its back."""
+
+    at: tuple[float, float, float]  # to the right, toward the back, up
+    turn: tuple[float, float, float] = (0, 0, 0)
+    size: float = 0.9
+    over: float = 0  # how far it is drawn before where it is: 6 lies over the chin
+
+
+@dataclass(frozen=True, slots=True)
 class Scene:
-    """One pose of the skeleton; angles are (yaw, roll, pitch): to the right, tipped to the right, bowed forward."""
+    """One pose; turns are (yaw, roll, pitch): to the right, tipped to the right, bowed forward, in degrees."""
 
     left: Paw
     right: Paw
-    face: Pose = field(default_factory=Pose)
-    board: tuple[tuple[float, float, float], tuple[float, float, float], float] | None = None  # place, turn, size
-    board_over: float = 0  # the same for the clipboard
-    root: tuple[float, float, float] = (0, 0, 0)
+    face: Face = field(default_factory=Face)
+    board: Board | None = None
     spine: tuple[float, float, float] = (0, 0, 0)
     chest: tuple[float, float, float] = (0, 0, 0)
     head: tuple[float, float, float] = (0, 0, 0)
     hat: tuple[float, float, float] = (0, 0, 0)
     hat_shift: tuple[float, float, float] = (0, 0, 0)
-    shoulders: tuple[float, float] = (0, 0)  # raised by, in degrees
     star: bool = True  # the star on the hat
     holster: bool = True  # a clipboard held on that side hides it
     marks: tuple[tuple[str, float, float, float, float], ...] = ()  # comic marks: name, x, z, size, tipped by
+    wide: tuple[float, float] = (-5.6, 4.6)  # what a picture shows, from the left to the right
+    bust: float = 3.9  # how far down the bust goes
+
+
+def poses(spare: bool = True) -> dict[str, Scene]:
+    """Read every pose by its name, a file each; the spare ones lie in a folder of their own."""
+    found = {}
+    for file in sorted(POSES.glob('**/*.py' if spare else '*.py')):
+        spec = importlib.util.spec_from_file_location(f'pose_{file.stem}', file)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        found[file.stem.replace('_', '-')] = module.SCENE
+    return found

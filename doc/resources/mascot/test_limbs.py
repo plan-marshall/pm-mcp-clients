@@ -1,5 +1,6 @@
 """Tests of the drawn arms and paws. They need numpy, not Blender itself: run them with the Python inside Blender."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -10,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
 import limbs  # noqa: E402
+from scene import poses  # noqa: E402
 
 LINE, THICK = 0.15, 0.84
 HOLE = np.array([[2.2, 8.0], [2.0, 7.0], [2.3, 6.0]])
@@ -85,6 +87,20 @@ class SleeveTest(unittest.TestCase):
                 upper = p[p[:, 1] > 6.6]
                 edge = np.interp(upper[:, 1], HOLE[::-1, 1], HOLE[::-1, 0])
                 self.assertGreater((upper[:, 0] - edge).min(), -0.05)  # it does not run over the vest
+
+
+class PosesTest(unittest.TestCase):
+    """No pose stretches an arm."""
+
+    def test_no_part_of_an_arm_is_longer_than_the_arm_allows(self) -> None:
+        v = json.loads((Path(__file__).resolve().parent / 'marshal.json').read_text(encoding='utf-8'))['values']
+        joint = np.array([0.90 * v['shoulder_w'], v['leg_len'] + 0.735 * v['torso_h']])
+        for name, scene in poses().items():
+            for side, arm in ((-1, scene.left), (1, scene.right)):
+                elbow, wrist = np.array(arm.elbow), np.array(arm.at)
+                with self.subTest(pose=name, side=side):
+                    self.assertLessEqual(np.linalg.norm(elbow - joint * [side, 1]), v['arm_len'] / 2 + 0.005)
+                    self.assertLessEqual(np.linalg.norm(wrist - elbow), v['arm_len'] / 2 + 0.005)
 
 
 if __name__ == '__main__':

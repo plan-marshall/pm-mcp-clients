@@ -1,15 +1,14 @@
-"""The star is handed back, politely."""
+"""Does not know why the door is shut: open paws, the clipboard on the floor."""
 
-from rig import Arm, Board, Pose
+from scene import Board, Face, Paw, Scene
 
-POSE = Pose(
-    left=Arm(hang=16, bend=26, paw='relax', turn=-60),
-    right=Arm(at=(1.72, 0.49), paw='up', turn=8, elbow=-95),
-    board=Board(at=(-1.02, 0.30), roll=8, back=True, size=0.80, squeeze=0.62, behind_arm=True),
-    turn=8,
-    head_turn=4,
-    star_on_hat=False,
-    star_in_paw='right',
-    smile=0.7,
-    mouth_width=0.8,
+SCENE = Scene(
+    left=Paw(elbow=(-3.40, 5.30), at=(-3.86, 6.26), shape='offer', turn=163, flip=True),
+    right=Paw(elbow=(3.40, 5.30), at=(3.86, 6.26), shape='offer', turn=17),
+    board=Board(at=(4.2, -3.2, 1.5), turn=(0, 20, -36), size=0.74),
+    head=(3, 8, 0),
+    hat_shift=(0, 0, 0.28),
+    face=Face(look=(0.1, 0.1), smile=0.0, mouth_open=1.0, brow_len=1.45, brow_left=(0.14, 0.05), brow_right=(0.14, 0.05)),
+    marks=(('?', 5.0, 11.7, 0.95, 14),),
+    wide=(-6.2, 6.5),
 )

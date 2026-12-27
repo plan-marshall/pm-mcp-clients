@@ -46,7 +46,7 @@ pre { background: var(--card); border: 1px solid var(--edge); border-radius: 10p
   <h1 id="title"></h1>
   <nav class="row" id="nav" aria-label="Generations"></nav>
   <div class="row">
-    <button id="pose" aria-pressed="false">With clipboard</button>
+    <button id="pose" aria-pressed="false">With the plan</button>
     <button id="theme" aria-pressed="false">Dark page</button>
     <button id="less" aria-label="Smaller text">A−</button><button id="more" aria-label="Larger text">A+</button>
   </div>
@@ -67,7 +67,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const LINES = { close: 'close to the source', pig: 'guinea pig', surprise: 'surprise', bold: 'bold' };
 const store = `marshal-${D.generation}`;
-let pose = 'plain';
+let pose = 'welcome';
 const here = D.candidates.filter((c) => c.generation === D.generation);
 const S = Object.assign({ best: null, keep: [], out: [], take: {}, push: {}, mark: {}, words: '' }, read());
 function read() { try { return JSON.parse(localStorage.getItem(store)) || {}; } catch { return {}; } }
@@ -157,7 +157,7 @@ $('close').onclick = () => $('viewer').close();
 $('shade').onclick = () => { const on = $('pa').classList.toggle('dark'); $('pb').classList.toggle('dark', on); $('shade').setAttribute('aria-pressed', String(on)); };
 let locked = false;
 $('pa').onscroll = () => { if (!locked) { locked = true; $('pb').scrollTo($('pa').scrollLeft, $('pa').scrollTop); requestAnimationFrame(() => { locked = false; }); } };
-$('pose').onclick = () => { pose = pose === 'plain' ? 'source' : 'plain'; $('pose').setAttribute('aria-pressed', String(pose === 'source')); draw(); };
+$('pose').onclick = () => { pose = pose === 'welcome' ? 'source' : 'welcome'; $('pose').setAttribute('aria-pressed', String(pose === 'source')); draw(); };
 $('theme').onclick = () => { const dark = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; $('theme').setAttribute('aria-pressed', String(dark)); };
 let size = 1; const resize = (by) => { size = Math.min(1.8, Math.max(0.8, size + by)); document.documentElement.style.setProperty('--size', size); };
 $('less').onclick = () => resize(-0.1); $('more').onclick = () => resize(0.1);

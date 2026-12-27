@@ -1,7 +1,6 @@
 """The figure: every part of the mascot, built from the values of a candidate and a pose.
 
-`build` returns groups in the order they are drawn, the farthest first. Each group is drawn on a layer of its own, so
-parts of different groups never cut through each other; within a group the parts lie in real space.
+The bear stands straight, seen from the front. `model.py` hangs the parts on the skeleton, `limbs.py` draws the arms.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -10,9 +9,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 import letters
-import paws
 import shapes
-from rig import Pose, Skeleton
+from scene import Face
 from shapes import Array, Mesh
 
 BASE = 0.3
@@ -95,10 +93,12 @@ def _curve(points: Sequence[tuple[float, float]]) -> Callable[[Array], Array]:
 class Figure:
     """Builds the groups of one candidate in one pose."""
 
-    def __init__(self, v: Mapping[str, float], pose: Pose) -> None:
+    def __init__(self, v: Mapping[str, float], pose: Face) -> None:
         self.v = v
         self.pose = pose
-        self.bones = Skeleton(v, pose)
+        self.hip = v['leg_len']
+        self.neck = self.hip + v['torso_h']
+        self.chin = self.neck - v['sink']
         self.groups: dict[str, Group] = {}
         self.pen = v['line_in']
         self.sides = _curve([(-0.45, 0.72 * v['hip_w']), (-0.2, 0.95 * v['hip_w']), (0.0, v['hip_w']),
@@ -132,20 +132,6 @@ class Figure:
         size = reach * (0.55 + 0.9 * self.v['shade'])
         moved = points + np.array(way) * (size * edge)[:, None]
         return np.clip(-4 * shapes.outside(moved, outline), -1.2, BASE)
-
-    def lower(self, mesh: Mesh, line: Array, thick: Array, cut: float) -> Array:
-        """The same shade on a round body along a line: what lies farther to the lower right than `cut` radii."""
-        p = mesh.verts
-        fine, rough = np.linspace(0, 1, 160), np.linspace(0, 1, len(line))
-        thick = np.interp(fine, rough, thick)
-        line = np.column_stack([np.interp(fine, rough, line[:, k]) for k in range(3)])
-        gap = np.linalg.norm(p[:, None, [0, 2]] - line[None][:, :, [0, 2]], axis=-1)
-        near = gap.argmin(axis=1)
-        aside = ((p - line[near])[:, [0, 2]] @ np.array([0.50, -0.87])) / thick[near]
-        along = near / len(line) + 0.02 * p[:, 0]
-        tick = 0.16 * np.maximum(0, 1 - ((along * 4.3 + 0.35) % 1) / 0.14)
-        wave = 0.05 * np.sin(11 * along + 0.6) - tick
-        return np.clip(2.6 * (cut - 0.45 * (self.v['shade'] - 0.5) - aside + wave), -1.2, BASE)
 
     # --- the head -------------------------------------------------------------------------------------------------
 
@@ -188,7 +174,7 @@ class Figure:
     @property
     def head(self) -> Array:
         """The space of the head: the chin at the origin."""
-        return self.bones.head @ shapes.matrix(shift=(0, 0, self.bones.chin))
+        return shapes.matrix(shift=(0, 0, self.chin))
 
     def decal(self, outline: Array, x: float, z: float, lift: float, height: float = 0.0,
               base: Array | None = None, spot: Array | None = None) -> Mesh:
@@ -214,8 +200,7 @@ class Figure:
         skull = shapes.loft(z, wide, wide * 0.85, 2.2, cols=160)
         skull.marks = self.coat(skull.verts)
         local = skull.verts
-        skull = shapes.move(skull, self.head_still)
-        skull.verts[:, 1] += 2.5 * abs(self.bones.slide)  # behind the face, which does turn
+        skull = shapes.move(skull, self.head)
         skull.tone = self.plain(skull)
         if v['core'] > 0.05:
             side = np.column_stack([wide, z])[1:-1]
@@ -266,8 +251,7 @@ class Figure:
                 mesh = shapes.puff(outline)
                 mesh.verts[:, 1] += 0.0
                 mesh.tone = np.full(len(mesh.verts), BASE)
-                moved = shapes.move(mesh, self.head_still)
-                moved.verts[:, 1] += 2.5 * abs(self.bones.slide)
+                moved = shapes.move(mesh, self.head)
                 g.add(moved, 'dark' if side > 0 and v['patch'] > 0.45 else 'fur', shell=False)
 
     def build_ears(self) -> None:
@@ -394,43 +378,14 @@ class Figure:
     # --- the hat --------------------------------------------------------------------------------------------------
 
     @property
-    def head_still(self) -> Array:
-        """The space of the head without its turn to the side, for what keeps its form."""
-        return self.bones.head_still @ shapes.matrix(shift=(0, 0, self.bones.chin))
-
-    @property
-    def hat_still(self) -> Array:
-        """The space of the hat without its turn to the side."""
-        return self.head_still @ np.linalg.inv(self.head) @ self.hat
-
-    def slid(self, x: Array) -> Array:
-        """Where a place of the hat goes when the head turns: the middle slides most, the far side draws in."""
-        return x + self.bones.slide * (0.60 * np.clip(1 - (x / 3.5) ** 2, 0, 1) - 0.14 * np.abs(x))
-
-    @property
     def hat(self) -> Array:
         """The space of the hat: the middle of the front brim's lower edge at the origin."""
-        v, pose = self.v, self.pose
-        at = (0.14 + pose.hat_shift[0], 0, v['hat_z'] * v['head_h'] + pose.hat_shift[1])
-        return self.head @ shapes.matrix(shift=at, roll=v['hat_tilt'] + pose.hat_tip, scale=v['hat_size'])
+        v = self.v
+        return self.head @ shapes.matrix(shift=(0.14, 0, v['hat_z'] * v['head_h']), roll=v['hat_tilt'], scale=v['hat_size'])
 
     def build_hat(self) -> None:
         """Crown, band, brim and star."""
         v = self.v
-        back = self.group('hat_back')
-        lobe = np.array([(-1.70, 0.80), (-1.95, 0.96), (-2.36, 1.24), (-2.80, 1.45), (-3.17, 1.36), (-3.41, 1.05),
-                         (-3.46, 0.70), (-3.36, 0.30), (-3.10, -0.15), (-2.76, -0.45), (-2.36, -0.55), (-1.6, -0.2)])
-        for side in (-1, 1):
-            o = shapes.spline(self.brim(lobe) * [-side, 1], 90, closed=True)
-            o[:, 0] = self.slid(o[:, 0])
-            mesh = shapes.puff(o, 0.55)
-            mesh.verts[:, 1] += 0.4
-            edge = mesh.verts - mesh.verts.mean(axis=0)
-            outer = edge[:, 0] * side + 0.35 * edge[:, 2]
-            mesh.tone = np.where(mesh.inside > 0, BASE - 6 * (0.875 - mesh.inside), -1)  # a rolled edge, lit
-            mesh.tone = np.clip(np.minimum(mesh.tone, 2.0 * (outer + 0.35)), -0.2, BASE)
-            back.add(shapes.move(mesh, self.hat_still), 'hat')
-
         g = self.group('hat')
         t = np.linspace(0, np.pi / 2, 46)
         tall = 2.42 * v['hat_tall']
@@ -439,17 +394,17 @@ class Figure:
         z = 0.36 + tall * rise
         crown = shapes.loft(z, wide, wide * 0.88, 2.0, cols=160)
         x, height = crown.verts[:, 0], (crown.verts[:, 2] - 0.36) / tall
-        crown.verts[:, 2] -= v['hat_dent'] * np.exp(-(((x - 0.6 * self.bones.slide) / 0.46) ** 2)) * np.clip((height - 0.55) / 0.45, 0, 1) ** 1.5
+        crown.verts[:, 2] -= v['hat_dent'] * np.exp(-((x / 0.46) ** 2)) * np.clip((height - 0.55) / 0.45, 0, 1) ** 1.5
         crown.verts[:, 2] -= 0.10 * np.clip((np.abs(x) - 0.95) / 0.6, 0, 1) ** 2 * height
         foot = np.interp(np.abs(crown.verts[:, 0]), [0, 0.95, 1.93], [0.30, 0.36, 0.86])
         crown.verts[:, 2] = np.maximum(crown.verts[:, 2], foot)
         crown = shapes.grid(crown.verts.reshape(46, 160, 3))
         x, height, front = crown.verts[:, 0], crown.verts[:, 2] / tall, crown.verts[:, 1] < 0
-        crown = shapes.move(crown, self.hat_still)
+        crown = shapes.move(crown, self.hat)
         crown.tone = crown.normals @ LIGHT - self.dusk
         if v['core'] > 0.05:  # the two dents of a felt hat, and the shade that runs down its right side
             for at, lean in ((-1.12, 0.32), (1.16, -0.32)):
-                u = (x - at - 0.9 * self.bones.slide - lean * (height - 0.72)) / 0.21
+                u = (x - at - lean * (height - 0.72)) / 0.21
                 dent = np.hypot(u, (height - 0.72) / 0.24) + 0.10 * np.sin(14 * height)
                 crown.tone = np.where(front, np.minimum(crown.tone, np.clip(3 * (dent - 1), -0.35, 2)), crown.tone)
         g.add(crown, 'hat', shell=False)
@@ -457,14 +412,12 @@ class Figure:
         ring = np.stack([np.column_stack([1.97 * w * np.sin(around), -1.97 * 0.88 * w * np.cos(around),
                                           np.full(100, h) + 0.34 * np.abs(np.sin(around)) ** 2.2])
                          for h, w in ((0.30, 1.0), (0.74, 0.975))])
-        band = shapes.move(shapes.grid(ring, around=False), self.hat_still)
+        band = shapes.move(shapes.grid(ring, around=False), self.hat)
         band.tone = np.full(len(band.verts), BASE)
         g.add(band, 'band', shell=False, outer=False)
-        g.line(shapes.move(shapes.stroke(ring[1][18:82] * [1.005, 1.02, 1], self.pen * 0.8, count=70), self.hat_still))
+        g.line(shapes.move(shapes.stroke(ring[1][18:82] * [1.005, 1.02, 1], self.pen * 0.8, count=70), self.hat))
         self.build_brim(g)
-        if self.pose.star_on_hat:
-            base = self.hat
-            self.build_star(self.group('star'), base, np.array([-0.02, -1.5, 1.36 * v['hat_tall']]), v['star'])
+        self.build_star(self.group('star'), self.hat, np.array([-0.02, -1.5, 1.36 * v['hat_tall']]), v['star'])
 
     def brim(self, points: Array) -> Array:
         """Widen and turn up what lies outside the crown; points of the left side or of both."""
@@ -488,17 +441,17 @@ class Figure:
             whole = np.array(half + [(-x, z) for x, z in half[-2::-1]])
             line = self.brim(shapes.spline(whole, 81))
             y = -2.15 * np.sqrt(np.maximum(0.06, 1 - (line[:, 0] / (2.95 * max(1.0, self.v['brim_w']))) ** 2))
-            lines.append(np.column_stack([self.slid(line[:, 0]), y, line[:, 1]]))
+            lines.append(np.column_stack([line[:, 0], y, line[:, 1]]))
         rows = [lines[0] * (1 - t) + lines[1] * t - [0, 0.12 * np.sin(np.pi * t), 0] for t in np.linspace(0, 1, 9)]
         mesh = shapes.grid(np.stack(rows), around=False)
         share = np.repeat(np.linspace(0, 1, 9), 81)
         mesh.tone = BASE - 1.6 * np.clip(share - 0.80, 0, 1) - 1.0 * np.clip(0.18 - share, 0, 1)
         mesh.form = 0.55 - 0.8 * np.abs(share - 0.55)
         mesh.rim = (0.16 - np.abs(share - 0.16)) * self.v['rim']
-        g.add(shapes.move(mesh, self.hat_still), 'hat', shell=False)
+        g.add(shapes.move(mesh, self.hat), 'hat', shell=False)
         width = 1.15 * self.v['line_w']
-        g.line(shapes.move(shapes.stroke(lines[0] - [0, 0.2, 0], width, (0.25, 0.25), 90), self.hat_still))
-        g.line(shapes.move(shapes.stroke(lines[1][14:67] - [0, 0.2, 0], self.pen * 1.1, (0.7, 0.7), 80), self.hat_still))
+        g.line(shapes.move(shapes.stroke(lines[0] - [0, 0.2, 0], width, (0.25, 0.25), 90), self.hat))
+        g.line(shapes.move(shapes.stroke(lines[1][14:67] - [0, 0.2, 0], self.pen * 1.1, (0.7, 0.7), 80), self.hat))
 
     def bevel(self, mesh: Mesh, edge: float = 0.86) -> None:
         """Give a flat piece a cut edge: light at the upper left, dark at the lower right."""
@@ -543,19 +496,6 @@ class Figure:
             p[:, 1] += -0.10 * size + 0.03 * size * (1 - (p[:, 0] / (0.67 * size)) ** 2)
             g.line(self.pen_on(p * scale, curved, 0.052 * size * scale, base, spot, 0.42))
 
-    def build_star_in_paw(self) -> None:
-        """The star of the hat, resting on an open paw."""
-        name = self.pose.star_in_paw
-        if not name:
-            return
-        side, arm = (-1, self.pose.left) if name == 'left' else (1, self.pose.right)
-        v = self.v
-        size = v['star'] * v['hat_size'] * 0.92
-        aim = np.radians(arm.turn)
-        at = self.bones.arm(side)[2] * [1, 0, 1]
-        at = at + np.array([np.cos(aim), 0, np.sin(aim)]) * 0.98 * v['paw'] + [0, 0, 0.20 * v['paw'] + 0.80 * size]
-        self.build_star(self.group('star_paw'), shapes.matrix(shift=at, roll=4), np.zeros(3), size)
-
     def pen_on(self, points: Array, curved: bool, width: float, base: Array, spot: Array, lift: float) -> Mesh:
         """A pen stroke on a flat thing; straight strokes keep their corners."""
         if curved:
@@ -582,7 +522,7 @@ class Figure:
         """The point of the front of the body over a place in the picture."""
         wide = float(self.body_width(share)) + out
         y = -0.8 * wide * max(0.0, 1 - min(1.0, abs(x) / wide) ** 2.2) ** (1 / 2.2)
-        return shapes.apply(self.bones.body, (x, y, self.bones.hip + share * self.v['torso_h']))
+        return np.array([x, y, self.hip + share * self.v['torso_h']])
 
     def front(self, x: float, share: float) -> float:
         """How far the front of the body lies before its middle, in the space of the body."""
@@ -592,7 +532,7 @@ class Figure:
     def build_body(self) -> None:
         """The trunk with shirt, vest and belt."""
         v, g = self.v, self.group('body')
-        hip, tall = self.bones.hip, v['torso_h']
+        hip, tall = self.hip, v['torso_h']
         dressed = v['trousers'] >= 0.5
         low = 0.0 if dressed else -(hip - 0.30) / tall
         share = low + (1.02 - low) * (1 - np.cos(np.linspace(0, np.pi / 2, 100)))
@@ -606,7 +546,7 @@ class Figure:
             x, z = trunk.verts[:, 0], (trunk.verts[:, 2] - hip) / tall
             trunk.marks['light'] = 1 - np.hypot(x / (0.72 * v['belly_w']), (z - 0.32) / 0.62) + np.where(
                 trunk.verts[:, 1] < 0, 0, -9)
-        g.add(shapes.move(trunk, self.bones.body), 'shirt' if shirt else 'fur', shell=False)
+        g.add(trunk, 'shirt' if shirt else 'fur', shell=False)
         self.build_vest(g)
         if shirt:
             self.build_shirt(g)
@@ -622,7 +562,7 @@ class Figure:
 
     def build_vest(self, g: Group) -> None:
         v = self.v
-        hip, tall = self.bones.hip, v['torso_h']
+        hip, tall = self.hip, v['torso_h']
         share = np.linspace(min(0.55 / tall, 0.13) if v['belt'] >= 0.5 else 0.0, 1.0, 60)
         wide = self.body_width(share) + 0.07
         begin = np.arcsin(np.clip(self.vest_edge(share) / wide, 0, 0.98) ** (2.2 / 2))
@@ -638,16 +578,16 @@ class Figure:
         mesh = shapes.grid(points, around=False)
         if mesh.normals[len(mesh.normals) // 2 + cols // 4] @ mesh.verts[len(mesh.verts) // 2 + cols // 4] < 0:
             mesh.normals, mesh.faces = -mesh.normals, mesh.faces[:, ::-1]
-        g.add(shapes.move(mesh, self.bones.body), 'vest', shell=False)
+        g.add(mesh, 'vest', shell=False)
         for edge in (points[:, 0], points[:, -1]):
-            path = np.array([shapes.apply(self.bones.body, p) for p in edge[::3]]) - [0, 0.12, 0]
+            path = edge[::3] - [0, 0.12, 0]
             g.line(shapes.stroke(path, self.pen * 1.3, (1, 1), 60))
         if v['detail'] >= 0.3:
             for at in (7, -8):
-                path = np.array([shapes.apply(self.bones.body, p) for p in points[:, at][2:-3:3]]) - [0, 0.10, 0]
+                path = points[:, at][2:-3:3] - [0, 0.10, 0]
                 self.seam(g, path, 'vest_line')
         if v['belt'] < 0.5:
-            path = np.array([shapes.apply(self.bones.body, p) for p in points[0]]) - [0, 0.12, 0]
+            path = points[0] - [0, 0.12, 0]
             for piece in (path[: cols // 4 + 2 : 2], path[: -cols // 4 - 2 : -2]):
                 g.line(shapes.stroke(piece, self.pen * 1.3, (1, 1)))
 
@@ -675,24 +615,23 @@ class Figure:
         o = shapes.rounded(np.asarray(corners, float) * [1, tall], radius, 6)
         mesh = shapes.puff(o)
         mesh.verts[:, 1] = [self.front(x, z / tall) for x, z in zip(mesh.verts[:, 0], mesh.verts[:, 2])]
-        m = self.bones.body
-        mesh.verts = (mesh.verts + [0, 0, self.bones.hip]) @ m[:3, :3].T + m[:3, 3]
+        mesh.verts = mesh.verts + [0, 0, self.hip]
         mesh.verts[:, 1] += 0.02 * (mesh.normals[:, 1] > -0.5) - lift
         mesh.tone = np.full(len(mesh.verts), BASE)
         return g.add(mesh, colour, outer=False)
 
     def build_belt(self, g: Group) -> None:
         v = self.v
-        hip, tall = self.bones.hip, v['torso_h']
+        hip, tall = self.hip, v['torso_h']
         high = min(0.62, 0.14 * tall)
         z = np.linspace(-0.04, high, 8)
         wide = self.body_width(z / tall) + 0.05
         belt = shapes.loft(hip + z, wide, 0.8 * wide, 2.2, cols=160)
-        g.add(shapes.move(belt, self.bones.body), 'belt', shell=False)
+        g.add(belt, 'belt', shell=False)
         for ring in (0, -1):  # a line all round along the lower and the upper edge, as wide as the belt is there
             around = np.full(4, wide[ring] + 0.04)
             line = shapes.loft(hip + z[ring] + 0.65 * self.pen * np.linspace(-1, 1, 4), around, 0.8 * around, 2.2, cols=160)
-            g.line(shapes.move(line, self.bones.body))
+            g.line(line)
             g.parts[-1].laid = True
         for x in (0.95, 1.35, 1.75):
             at = self.on_body(x, 0.5 * high / tall, 0.25)
@@ -728,7 +667,7 @@ class Figure:
         g = self.group('holster')
         side = float(self.body_width(0.02))
         x = side - 0.10 - 0.75 * v['holster_x']
-        base = shapes.apply(self.bones.body, (x, 0.8 * self.front(x, 0.05), self.bones.hip + 0.42))
+        base = np.array([x, 0.8 * self.front(x, 0.05), self.hip + 0.42])
         size = v['holster_size']
 
         def lay(points: Sequence[tuple[float, float]], y: float) -> Array:
@@ -762,45 +701,39 @@ class Figure:
 
     def build_legs(self) -> None:
         """Legs and feet, with or without trousers."""
-        v, bones = self.v, self.bones
+        v, hip = self.v, self.hip
         dressed = v['trousers'] >= 0.5
         cloth = 'trousers' if dressed else 'fur'
         g = self.group('legs')
         apart = max(0.97 * v['hip_w'] - v['leg_w'], v['leg_w'] + 0.12) - (0 if dressed else 0.35)
-        top = bones.hip + 0.25
-        whole = bones.whole
+        top = hip + 0.25
         if dressed:
             z = np.linspace(-0.42 * v['leg_len'], 0.3, 30)
             wide = np.maximum(self.body_width(z / v['torso_h']), apart + v['leg_w'] * 0.9)
             fade = np.sqrt(np.clip((z + 0.42 * v['leg_len']) / 0.5, 0, 1))
-            seat = shapes.loft(bones.hip + z, wide * (0.8 + 0.2 * fade), 0.75 * wide * (0.3 + 0.7 * fade), 2.6, cols=120)
+            seat = shapes.loft(hip + z, wide * (0.8 + 0.2 * fade), 0.75 * wide * (0.3 + 0.7 * fade), 2.6, cols=120)
             aside = seat.verts[:, 0] / wide.max()
-            seat = shapes.move(seat, whole)
             seat.tone = 0.3 - 2.0 * np.clip(aside - 0.55, 0, 1)
             g.add(seat, cloth, shell=False)
-            crease = [(0.0, -0.9, bones.hip - 0.10 * v['leg_len']), (0.04, -0.9, bones.hip - 0.24 * v['leg_len']),
-                      (-0.02, -0.9, bones.hip - 0.40 * v['leg_len'])]
-            fly = shapes.move(shapes.stroke(crease, self.pen, (0.4, 1)), whole)
+            crease = [(0.0, -0.9, hip - 0.10 * v['leg_len']), (0.04, -0.9, hip - 0.24 * v['leg_len']),
+                      (-0.02, -0.9, hip - 0.40 * v['leg_len'])]
+            fly = shapes.stroke(crease, self.pen, (0.4, 1))
             fly.verts[:, 1] -= 2.5
             g.line(fly)
         for side in (-1, 1):
-            shift = self.pose.feet[0 if side < 0 else 1]
-            x = side * apart + shift
+            x = side * apart
             ankle = 0.72 * v['foot_h']
-            # a foot and the folds are drawn: they follow the leg when the figure turns, and keep their form
-            still = shapes.matrix(shift=shapes.apply(whole, (x, 0, 0)) - [x, 0, 0])
-            path = [(side * apart, 0, top), (x, 0, (top + ankle) / 2), (x, 0, ankle)]
-            path = [*path[:2], (x, 0, ankle + 0.42 * v['foot_h']), (x, 0, ankle + 0.16 * v['foot_h']), path[2]]
+            path = [(x, 0, z) for z in (top, (top + ankle) / 2, ankle + 0.42 * v['foot_h'], ankle + 0.16 * v['foot_h'], ankle)]
             hem = 1.05 if dressed else 0.98
             leg = shapes.tube(path, np.array([1, 0.99, 0.96, hem, hem * 0.98]) * v['leg_w'], flat=0.9, count=50,
                               cap=0.12)
-            g.add(shapes.move(leg, whole), cloth, shell=False)
+            g.add(leg, cloth, shell=False)
             if dressed and v['detail'] >= 0.3:
                 for edge, long in ((-1, 0.55), (1, 0.42)):
                     at = x + edge * 0.97 * v['leg_w']
                     z = ankle + (0.52 if edge * side > 0 else 0.60) * v['foot_h']
                     fold = [(at, -3, z), (at - edge * long * 0.5, -3, z + 0.07), (at - edge * long, -3, z + 0.02)]
-                    g.line(shapes.move(shapes.stroke(fold, self.pen, (1, 0.2), 16), still))
+                    g.line(shapes.stroke(fold, self.pen, (1, 0.2), 16))
             foot = self.group('feet')
             fx = x + side * 0.17 * v['foot_w']
             h, w = v['foot_h'], v['foot_w']
@@ -808,7 +741,6 @@ class Figure:
             low = np.array([fx, v['line_w']])
             mesh = shapes.puff(shapes.spline(np.array(FOOT) * out, 150, closed=True) + low, 0.8, rings=54)
             p = (mesh.verts[:, [0, 2]] - low) / out
-            mesh = shapes.move(mesh, still)
             self.lay_flat(mesh, 0.13 * h)
             heel = 1 - np.hypot((p[:, 0] + 0.31) / 0.84, (p[:, 1] - 0.55) / 0.62)
             mesh.tone = np.where(p[:, 0] > -0.31, np.minimum(mesh.tone, np.clip(3 * heel, -0.35, BASE)), mesh.tone)
@@ -816,19 +748,18 @@ class Figure:
             for toe in TOES:
                 line = np.array(toe) * out + low
                 line = np.column_stack([line[:, 0], np.full(len(line), -1.4), line[:, 1]])
-                foot.line(shapes.move(shapes.wedge(line, 1.15 * v['line_w']), still))
+                foot.line(shapes.wedge(line, 1.15 * v['line_w']))
         if dressed and v['cast'] >= 0.05:
             self.shape_trousers(g, apart)
 
     def shape_trousers(self, g: Group, apart: float) -> None:
         """The light on the trousers: one island on each leg and one over the seat, shade between them."""
-        v, hip = self.v, self.bones.hip
+        v, hip = self.v, self.hip
         tall = hip - 0.72 * v['foot_h']
-        back = np.linalg.inv(self.bones.whole)
         for part in g.parts:
             if part.colour == 'ink':
                 continue
-            p = part.mesh.verts @ back[:3, :3].T + back[:3, 3]
+            p = part.mesh.verts
             side = np.where(p[:, 0] < 0, -1.0, 1.0)
             u = (np.abs(p[:, 0]) - apart) * side / v['leg_w']
             middle = hip - 0.68 * tall
@@ -838,172 +769,7 @@ class Figure:
             light = np.maximum(island * 1.5, seat * 2)
             part.mesh.tone = np.clip(light + 0.6 * (0.5 - v['cast']), -0.2, BASE)
 
-    # --- arms, paws and the clipboard -----------------------------------------------------------------------------
-
-    def board_frame(self) -> tuple[Array, float]:
-        """Where the clipboard is, and its scale."""
-        board = self.pose.board
-        size = self.v['board'] * board.size
-        spot = self.bones.place(board.at)
-        if not board.back:  # the plan never hides the face
-            spot[2] = min(spot[2], self.bones.chin + 0.22 * self.v['head_h'] - 2.87 * size)
-            spot[2] = max(spot[2], 2.87 * size + 0.5)
-        return shapes.matrix(shift=spot, roll=board.roll + self.pose.lean), size
-
-    def build_arm(self, side: int) -> None:
-        """One arm with its sleeve and its paw."""
-        v = self.v
-        arm = self.pose.left if side < 0 else self.pose.right
-        name = 'left' if side < 0 else 'right'
-        wrist, turn = None, arm.turn
-        if arm.grip:
-            frame, size = self.board_frame()
-            wrist = shapes.apply(frame, (arm.at[0] * 2.1 * size, 0, arm.at[1] * 2.87 * size))
-            turn = arm.turn - self.pose.board.roll
-        shoulder, elbow, wrist = self.bones.arm(side, wrist)
-        thick = v['arm_w']
-        g = self.group(f'arm_{name}')
-        sleeved = v['shirt'] >= 0.5
-        aim = np.array([np.cos(np.radians(turn)), 0, np.sin(np.radians(turn))])
-        fore = (wrist - elbow) * [1, 0, 1]  # the forearm as the picture shows it; the cuff sits square on it
-        seen = float(np.linalg.norm(fore))
-        fore = fore / seen if seen > 0.35 * v['arm_len'] / 2 else aim
-        end = wrist - fore * 0.10 * v['paw']
-        cloth = 'shirt' if sleeved else 'fur'
-        hem = end - fore * 0.40 * thick if sleeved else end
-        upper, lower = (shoulder - elbow) * [1, 0, 1], (hem - elbow) * [1, 0, 1]
-        upper, lower = upper / max(np.linalg.norm(upper), 1e-6), lower / max(np.linalg.norm(lower), 1e-6)
-        sharp = min(1.0, float(np.linalg.norm(upper + lower)))  # 0 for a straight arm, 1 for a well bent one
-        line, share = self.sleeve_line(shoulder, elbow, hem, 1 - sharp)
-        thickness = thick * np.interp(share, [0, 0.35, 0.8, 1.2, 2], [0.92, 0.96, 1.04, 1.04, 0.80])
-        first = int(np.searchsorted(share, 0.62))
-        pit = shapes.apply(self.bones.body, (0, 0, self.bones.hip + 0.53 * v['torso_h']))
-        near = (share > 0.6) & (share < 1.2) & (line[:, 2] < pit[2] + 0.3)  # an upper arm close to the body draws the armpit in
-        inner = np.min(side * (line[near, 0] - pit[0]) - thickness[near], initial=9.0) / v['shoulder_w']
-        low = float(np.clip(inner + 0.05, 0.72, 0.90))
-        joint = self.build_shoulder(side, line[: first + 1], thickness[first], low)
-        parts = [joint] + [shapes.tube(line[k : k + 2], thickness[k : k + 2], flat=0.8, count=4, cols=48)
-                 for k in range(first, len(line) - 1)]
-        rings = joint.verts.reshape(-1, 48, 3)  # the shade follows the middle of the joint, not of the bone inside it
-        middle = np.vstack([rings.mean(axis=1), line[first + 1 :]])
-        around = np.concatenate([np.linalg.norm(rings[:, 0] - rings[:, 24], axis=1) / 2, thickness[first + 1 :]])
-        hangs = np.clip((line[0, 2] - line[first, 2]) / np.linalg.norm(line[first] - line[0]) / 0.4 - 1, 0, 1)
-        for k, mesh in enumerate(parts, first - 1):
-            cut = 0.66 + 0.7 * hangs * np.clip((1.05 - share[k]) / 0.3, 0, 1)  # no shade under the armpit of an arm that hangs
-            mesh.tone = self.lower(mesh, middle, around, cut) if v['core'] > 0.05 else self.plain(mesh)
-            g.add(mesh, cloth, shell=False)
-        forms = [np.vstack([rings[:, 0], rings[::-1, 24]])[:, [0, 2]], *(shapes.hull(m.verts[:, [0, 2]]) for m in parts[1:])]
-        self.build_fold(g, shoulder, elbow, end, thick, forms)
-        if sleeved:
-            up = np.array([-fore[2], 0, fore[0]])
-            b = np.linspace(-1, 1, 15)[:, None]
-            bow = 0.10 * (1 - b * b)
-            front = end + thick * (fore * (0.16 + bow) + up * 0.86 * b)
-            back = end + thick * (fore * (bow - 0.46) + up * 0.86 * b)
-            cuff = shapes.puff(np.vstack([front, back[::-1]])[:, [0, 2]], 0.80 * thick, rings=40)
-            cuff.verts[:, 1] += min(elbow[1], wrist[1]) - 0.10
-            self.lay_flat(cuff, 0.30 * thick, 0, (0.10, -0.99))
-            g.add(cuff, 'shirt', shell=False)
-            hole = self.armhole(side, 60, low) * [1, 0, 1]
-            step = np.gradient(hole, axis=0)
-            beside = np.column_stack([step[:, 2], np.zeros(60), -step[:, 0]]) * side  # toward the chest, as the outline lies
-            hole = hole + beside / np.linalg.norm(beside, axis=1)[:, None] * 0.5 * v['line_w'] * np.linspace(0, 1, 60)[:, None]
-            over = [shapes.outside(hole[:, [0, 2]], form) < -0.03 for form in (*forms[1:], shapes.rim_of(cuff))]
-            hidden = np.flatnonzero(np.any(over, axis=0)[10:])  # an arm across the body covers the rest of the armhole
-            hole = hole[: hidden[0] + 10] if len(hidden) else hole
-            g.line(shapes.stroke(hole - [0, 1.5, 0], self.pen * 1.5, (1, 0.8), 50))
-            if v['detail'] >= 0.3:
-                ahead = [0, min(elbow[1], wrist[1]) - 1.3, 0]
-                self.seam(g, back * [1, 0, 1] + ahead, 'shirt_line')
-                low = up if up[2] < 0 else -up
-                if abs(up[2]) > 0.4:  # the button sits on the lower edge
-                    g.line(shapes.ellipsoid((end - fore * 0.12 * thick + low * 0.62 * thick) * [1, 0, 1] + ahead,
-                                            (0.065, 0.03, 0.05), rows=10, cols=16))
-        hand = self.group(f'paw_{name}')
-        mesh, wedges = paws.paw(arm.paw, v['paw'], arm.flip)
-        frame = shapes.matrix(shift=(wrist + aim * 0.12 * v['paw']) * [1, 0, 1], roll=-turn)
-        mesh = shapes.move(mesh, frame)
-        self.lay_flat(mesh, 0.19 * v['paw'])
-        hand.add(mesh, 'dark' if side > 0 and v['patch'] > 0.7 else 'fur', shell=False)
-        for line in wedges:
-            hand.line(shapes.move(shapes.wedge(line, 1.10 * v['line_w']), frame))
-
-    def armhole(self, side: int, count: int = 25, low: float = 0.90) -> Array:
-        """The edge of the vest a sleeve comes out of, on the body, from the strap down to the armpit.
-
-        Args:
-            side: -1 for the left arm, 1 for the right one.
-            count: How many points.
-            low: How far out the armpit lies, in shares of the shoulder.
-        """
-        wide, tall = self.v['shoulder_w'], self.v['torso_h']
-        points = []
-        for across, share in ((None, 0.905), (0.85, 0.80), (min(0.80, low + 0.02), 0.68), (low, 0.53)):
-            edge = float(self.body_width(share)) + 0.07
-            x = edge if across is None else across * wide
-            points.append(shapes.apply(self.bones.body, (side * x, self.front(x, share), self.bones.hip + share * tall)))
-        return shapes.spline(points, count)
-
-    def build_shoulder(self, side: int, bone: Array, radius: float, low: float = 0.90) -> Mesh:
-        """The sleeve from the armhole to the upper arm, one surface that ends exactly in both.
-
-        Args:
-            side: -1 for the left arm, 1 for the right one.
-            bone: The middle of the upper arm, from the joint to where the round sleeve begins.
-            radius: Half the width of the sleeve there.
-            low: Where the armpit lies, as `armhole` takes it.
-        """
-        way = (bone[-1] - bone[-2]) * [1, 0, 1]
-        way /= np.linalg.norm(way)
-        up = np.array([-way[2], 0, way[0]]) * side
-        turn = np.linspace(0, 2 * np.pi, 48, endpoint=False)
-        a = np.cos(turn)
-        hole = self.armhole(side, 41, low) * [1, 0, 1]
-        start = np.column_stack([np.interp(-a, np.linspace(-1, 1, 41), hole[:, k]) for k in range(3)])
-        stop = bone[-1] * [1, 0, 1] + a[:, None] * up * radius
-        lean = shapes.apply(self.bones.body, (0, 0, 1)) - shapes.apply(self.bones.body, (0, 0, 0))
-        out = np.array([lean[2], 0, -lean[0]]) * side
-        top, low = 0.9 * out - 0.35 * lean + 0.7 * way, 0.4 * out + 0.9 * way
-        top, low = top / np.linalg.norm(top), low / np.linalg.norm(low)
-        leave = (top * (1 + a[:, None]) + low * (1 - a[:, None])) / 2
-        far = np.linalg.norm(stop - start, axis=1)[:, None]
-        rows = []
-        for t in np.linspace(0, 1, 22):
-            flat = ((2 * t**3 - 3 * t**2 + 1) * start + (t**3 - 2 * t**2 + t) * leave * far
-                    + (3 * t**2 - 2 * t**3) * stop + (t**3 - t**2) * way * far)
-            depth = np.array([0, 1, 0]) * (bone[-1][1] * t - 0.8 * radius * np.sin(turn)[:, None])
-            rows.append(flat + depth)
-        mesh = shapes.grid(np.stack(rows))
-        middle = np.repeat(np.stack(rows).mean(axis=1), 48, 0)
-        if np.sum(mesh.normals * (mesh.verts - middle)) < 0:
-            mesh.normals, mesh.faces = -mesh.normals, mesh.faces[:, ::-1]
-        return mesh
-
-    @staticmethod
-    def sleeve_line(shoulder: Array, elbow: Array, hem: Array, soft: float) -> tuple[Array, Array]:
-        """The middle of a sleeve: two straight bones, and a curve from one to the other where the arm bends little.
-
-        Args:
-            shoulder: The joint at the body.
-            elbow: The elbow.
-            hem: The end of the sleeve.
-            soft: How much of each bone the curve takes, from 0 to 1.
-
-        Returns:
-            The points, and where each lies: 0 at the shoulder, 1 at the elbow, 2 at the hem.
-        """
-        ways = [shoulder - elbow, hem - elbow]
-        long = [max(float(np.linalg.norm(way)), 1e-6) for way in ways]
-        cut = [(0.04 + 0.8 * soft) * size for size in long]
-        start, stop = (elbow + way / size * c for way, size, c in zip(ways, long, cut))
-        t = np.linspace(0, 1, 13)[:, None]
-        round_it = (1 - t) ** 2 * start + 2 * t * (1 - t) * elbow + t**2 * stop
-        s = np.linspace(0, 1, 9)[:-1, None]
-        line = np.vstack([shoulder + (start - shoulder) * s, round_it, (stop + (hem - stop) * (1 - s[::-1]))])
-        share = np.concatenate([s[:, 0] * (1 - cut[0] / long[0]),
-                                np.linspace(1 - cut[0] / long[0], 1 + cut[1] / long[1], 13),
-                                1 + cut[1] / long[1] + (1 - cut[1] / long[1]) * (1 - s[::-1, 0])])
-        return line, share
+    # --- lines, shades and the clipboard --------------------------------------------------------------------------
 
     def lay_flat(self, mesh: Mesh, reach: float, ticks: float = 0.7,
                  way: tuple[float, float] = (0.50, -0.87)) -> None:
@@ -1012,57 +778,18 @@ class Figure:
         mesh.tone = self.crescent(spots, outline, reach, ticks, way)
         mesh.rim = 0.035 * self.v['rim'] + shapes.outside(spots, outline)
 
-    def build_fold(self, g: Group, shoulder: Array, elbow: Array, end: Array, thick: float, forms: list[Array]) -> None:
-        """The crease on the inside of a bent arm; `forms` are the outlines of the pieces of its sleeve."""
-        a, b = (shoulder - elbow) * [1, 0, 1], (end - elbow) * [1, 0, 1]  # as the picture shows them
-        if np.linalg.norm(b) < 0.36 * self.v['arm_len']:  # the forearm comes toward the viewer and hides the crease
-            return
-        elbow = elbow * [1, 0, 1]
-        a, b = a / max(np.linalg.norm(a), 1e-6), b / max(np.linalg.norm(b), 1e-6)
-        if a @ b < -0.75:
-            return
-        inward = a + b
-        inward /= max(np.linalg.norm(inward), 1e-6)
-        ways = np.linspace(0, 2.6 * thick, 80)  # from the elbow inward to where the sleeve ends in the picture
-        covered = np.any([shapes.outside((elbow + ways[:, None] * inward)[:, [0, 2]], form) < 0 for form in forms], axis=0)
-        start = elbow + inward * ways[len(ways) - 1 if covered.all() else max(int(np.argmin(covered)) - 1, 0)]
-        reach = float(np.linalg.norm((end - elbow) * [1, 0, 1])) - 0.46 * thick
-        if (start - elbow) @ b > 0.80 * reach:  # a folded arm: the crease is the upper edge of the forearm
-            aside = inward - b * (inward @ b)
-            aside /= max(float(np.linalg.norm(aside)), 1e-6)
-            path = [elbow + b * reach * t + aside * thick * w for t, w in ((1 + 0.74 * thick / reach, 0.90), (1.0, 0.86), (0.72, 0.86), (0.42, 0.72))]
-            g.line(shapes.stroke(np.array(path) - [0, 1.6, 0], self.pen * 1.3, (1, 0.3), 24))
-            if self.v['detail'] >= 0.3:
-                self.seam(g, np.array(path[2:]) - aside * 0.26 * thick - [0, 1.5, 0], 'shirt_line')
-            return
-        across = np.array([-inward[2], 0, inward[0]])
-        path = [start, start - inward * 0.32 * thick + across * 0.05, start - inward * 0.62 * thick + across * 0.14]
-        g.line(shapes.stroke(np.array(path) - [0, 1.6, 0], self.pen * 1.2, (1, 0.3), 20))
-        if self.v['detail'] >= 0.3 and self.v['shirt'] >= 0.5:
-            for turn, long in ((0.36, 0.62), (-0.34, 0.78)):
-                fold = [start - inward * 0.10 * thick + across * turn * 0.7 * thick,
-                        start - inward * 0.55 * long * thick + across * turn * 1.0 * thick,
-                        start - inward * 1.10 * long * thick + across * turn * 1.05 * thick]
-                self.seam(g, np.array(fold) - [0, 1.5, 0], 'shirt_line')
-
     def seam(self, g: Group, path: Array, colour: str) -> None:
         """A seam or a fold: a thin line in a darker tone of the cloth."""
         mesh = shapes.stroke(path, self.pen * 0.75, (0.35, 0.35), 30)
         mesh.tone = np.full(len(mesh.verts), BASE)
         g.add(mesh, colour, shell=False, outer=False)
 
-    def build_board(self) -> None:
-        """The clipboard, its front with the plan or its back."""
-        board = self.pose.board
-        if board is None:
-            return
-        g = self.group('board')
-        frame, size = self.board_frame()
-        spot = np.zeros(3)
-        squeeze = np.array([size * board.squeeze, size])
+    def build_board(self, back: bool = False) -> None:
+        """The clipboard round the origin, its front with the plan or its back."""
+        g, size, here = self.group('board back' if back else 'board'), self.v['board'], np.eye(4)
 
         def flat(outline: Array, colour: str, lift: float, tone: float = 0.3, shell: bool = True) -> None:
-            mesh = shapes.move(shapes.puff(np.asarray(outline, float) * squeeze), frame)
+            mesh = shapes.puff(np.asarray(outline, float) * size)
             mesh.verts[:, 1] -= lift
             mesh.tone = np.full(len(mesh.verts), tone)
             if colour != 'paper':
@@ -1070,15 +797,15 @@ class Figure:
             g.add(mesh, colour, shell)
 
         def pen(points: Array, curved: bool, width: float) -> None:
-            g.line(self.pen_on(np.asarray(points, float) * squeeze, curved, width * size, frame, spot, 0.9))
+            g.line(self.pen_on(np.asarray(points, float) * size, curved, width * size, here, np.zeros(3), 0.9))
 
         flat(shapes.rounded([(-2.1, -2.87), (2.1, -2.87), (2.1, 2.87), (-2.1, 2.87)], 0.24), 'board', 0.0)
-        if not board.back:
+        if not back:
             flat(shapes.rounded([(-1.78, -2.52), (1.78, -2.52), (1.78, 2.45), (-1.78, 2.45)], 0.05), 'paper', 0.2)
         dome = [(-0.98, 2.42), (0.98, 2.42), (0.98, 2.76), (0.86, 2.88), (0.50, 2.90), (0.42, 3.22), (0.16, 3.42),
                 (-0.16, 3.42), (-0.42, 3.22), (-0.50, 2.90), (-0.86, 2.88), (-0.98, 2.76)]
-        flat(shapes.rounded(dome, 0.12), 'steel', 0.4 if not board.back else -0.3)
-        if board.back:
+        flat(shapes.rounded(dome, 0.12), 'steel', -0.3 if back else 0.4)
+        if back:
             return
         ring = np.linspace(0, 2 * np.pi, 25)
         pen(np.column_stack([0.11 * np.cos(ring), 3.10 + 0.11 * np.sin(ring)]), True, 0.07)
@@ -1086,9 +813,9 @@ class Figure:
         pen([(-0.92, 1.36), (0.92, 1.42)], False, 0.045)
         for k, word in enumerate(('Solution', 'Implement', 'Test', 'Verify', 'Push', 'Report')):
             z = 0.76 - 0.62 * k
-            x = -1.28 + 0.0 * k
+            x = -1.28
             pen([(x, z), (x + 0.38, z), (x + 0.38, z + 0.38), (x, z + 0.38), (x, z)], False, 0.045)
-            if k < board.ticks:
+            if k < self.pose.ticks:
                 pen([(x + 0.08, z + 0.20), (x + 0.17, z + 0.08), (x + 0.44, z + 0.46)], False, 0.06)
             self.write(pen, word, x + 0.66, z + 0.05, 0.34, 0.05)
 
@@ -1099,49 +826,25 @@ class Figure:
         for curved, points in letters.strokes(text):
             pen(np.array(points, float) * [high * 0.95, high] + [x, z], curved, width)
 
-    def build(self) -> list[Group]:
-        """Build everything and put it in the order it is drawn, the farthest first."""
-        self.build_hat()
-        self.build_head()
-        self.build_legs()
-        self.build_body()
-        self.build_holster()
-        self.build_arm(-1)
-        self.build_arm(1)
-        self.build_board()
-        self.build_star_in_paw()
-        self.lay_shades()
-        return [self.groups[name] for name in self.order() if name in self.groups]
-
     def lay_shades(self) -> None:
         """The shades where parts meet, laid as in the source picture: short, hard, to the lower right."""
         if self.v['cast'] < 0.05:
             return
         reach = 0.16 + 0.44 * self.v['cast']
         slant, down = np.array([-0.55, 0.83]), np.array([0.0, 1.0])
-        self.shade(('head',), ('body', 'arm_left', 'arm_right', 'ears'), down * reach * (0.6 + 0.6 * self.v['chin']))
-        self.shade(('arm_left', 'arm_right'), ('body', 'holster', 'legs'), slant * reach * 0.8)
+        self.shade(('head',), ('body', 'ears'), down * reach * (0.6 + 0.6 * self.v['chin']))
         self.shade(('body',), ('legs',), down * reach * 0.8)
         self.shade(('holster',), ('legs',), slant * reach * 0.7)
-        self.shade(('legs',), ('feet',), down * reach * 0.6)
         self.shade(('star',), ('hat',), slant * reach * 0.35)
-        if self.pose.board:
-            self.shade(('board',), ('body', 'legs', 'arm_right', 'head'), slant * reach * 0.7)
-        self.shade(('paw_left', 'paw_right'), ('board', 'body', 'legs'), slant * reach * 0.5)
 
     def shade(self, over: Sequence[str], under: Sequence[str], shift: Array) -> None:
         """Darken what lies close behind the outline of other groups."""
-        order = self.order()
         for name in over:
             if name not in self.groups:
                 continue
-            parts = [p for p in self.groups[name].parts if p.outer]
-            if name.startswith('arm'):  # a sleeve is a chain of short pieces that overlap
-                parts = parts[::5] + parts[-1:]
-            bands = [shapes.rim_of(p.mesh) if name.startswith('paw') else shapes.hull(p.mesh.verts[:, [0, 2]])
-                     for p in parts]
+            bands = [shapes.hull(p.mesh.verts[:, [0, 2]]) for p in self.groups[name].parts if p.outer]
             for target in under:
-                if target not in self.groups or order.index(target) > order.index(name):
+                if target not in self.groups:
                     continue
                 for part in self.groups[target].parts:
                     if part.colour == 'ink':
@@ -1154,44 +857,4 @@ class Figure:
                             far[near] = np.minimum(far[near], shapes.outside(spots[near], band))
                     part.mesh.tone = np.minimum(part.mesh.tone, np.clip(3 * far, -0.2, None))
 
-    def order(self) -> list[str]:
-        """The layers of this pose, the farthest first."""
-        pose = self.pose
-        behind, middle, front, top = [], [], [], []
-        for name, arm in (('left', pose.left), ('right', pose.right)):
-            sleeve, paw = f'arm_{name}', f'paw_{name}'
-            if arm.grip:
-                behind.append(sleeve)
-                top.append(paw)
-            elif arm.over_head:
-                top.extend((sleeve, paw))
-            elif arm.hang is not None:  # a hanging paw comes out of its sleeve
-                middle.extend((paw, sleeve))
-            elif arm.front:
-                middle.append(sleeve)
-                front.append(paw)
-            else:
-                behind.extend((sleeve, paw))
-        board = ['board'] if pose.board else []
-        order = ['hat_back', 'ears']
-        if pose.board and pose.board.behind_body:
-            order += board
-            board = []
-        order += [name for name in behind if name.startswith('arm') and not self.held(name)]
-        order += ['legs', 'feet', 'body', 'holster'] if self.v['trousers'] >= 0.5 else ['legs', 'body', 'feet']
-        order += [name for name in behind if name not in order]
-        if pose.board and pose.board.behind_arm:
-            order += board
-            board = []
-        order += [*middle, 'head', 'hat', 'star', *board, 'star_paw', *front, *top]
-        return order
 
-    def held(self, name: str) -> bool:
-        """Whether an arm holds the clipboard by its edge."""
-        arm = self.pose.left if name.endswith('left') else self.pose.right
-        return arm.grip
-
-
-def build(values: Mapping[str, float], pose: Pose) -> list[Group]:
-    """Build the figure of a candidate in a pose."""
-    return Figure(values, pose).build()

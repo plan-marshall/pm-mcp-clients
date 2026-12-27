@@ -184,18 +184,22 @@ def sleeve(shoulder: Array, elbow: Array, wrist: Array, hole: Array, side: int, 
     across = np.array([-fore[1], fore[0]])
     middle = wrist - 0.45 * fore  # the cuff reaches round the end of the paw, which lies in it
     wide = 0.74 * thick
-    band = [(middle - wide * across, middle - 0.09 * fore, 0.32, 0.36), (middle - 0.09 * fore, middle + wide * across, 0.36, 0.32)]
+    fold = middle - 0.09 * fore
+    band = [(middle - wide * across, fold, 0.32, 0.36), (fold, middle + wide * across, 0.36, 0.32)]
     roll, roll_low, roll_high = _bars(band, 0.05)
-    parts = [Drawn('sleeve ink', ink(cut(field, low, high, line)), 0.0), Drawn('sleeve', coloured(field, low, high, 'shirt', 0.20, 0.05), 0.1)]
+    parts = [Drawn('sleeve ink', ink(cut(field, low, high, line)), 0.0),
+             Drawn('sleeve', coloured(field, low, high, 'shirt', 0.20, 0.05), 0.1)]
     bend = fore - upper
     if np.linalg.norm(bend) > 0.5:  # folds that run from the inner side of the elbow
         inner = bend / np.linalg.norm(bend)
         ray = elbow + np.linspace(0, 3 * thick, 90)[:, None] * inner
         start = ray[int(np.argmax(field(ray) > 0)) or -1]  # on the edge, in the corner of the bend
-        path = np.array([start, start - 0.35 * thick * inner - 0.06 * thick * upper, start - 0.72 * thick * inner - 0.24 * thick * upper])
+        path = np.array([start - thick * (a * inner + b * upper) for a, b in ((0, 0), (0.35, 0.06), (0.72, 0.24))])
         parts.append(Drawn('sleeve fold', pen(path, 0.8 * line), 0.3))
-    parts += [Drawn('cuff ink', ink(cut(roll, roll_low, roll_high, line)), 0.5), Drawn('cuff', coloured(roll, roll_low, roll_high, 'shirt', 0.13, 0.04), 0.6)]
+    parts += [Drawn('cuff ink', ink(cut(roll, roll_low, roll_high, line)), 0.5),
+              Drawn('cuff', coloured(roll, roll_low, roll_high, 'shirt', 0.13, 0.04), 0.6)]
     for k, share in enumerate((-0.45, 0.35)):
         from_here = middle + share * thick * across - 0.24 * fore
-        parts.append(Drawn(f'cuff fold {k}', pen(np.array([from_here, from_here + 0.16 * fore + 0.05 * across, from_here + 0.30 * fore + 0.02 * across]), 0.55 * line, 'shirt_line'), 0.8))
+        path = np.array([from_here + a * fore + b * across for a, b in ((0, 0), (0.16, 0.05), (0.30, 0.02))])
+        parts.append(Drawn(f'cuff fold {k}', pen(path, 0.55 * line, 'shirt_line'), 0.8))
     return parts

@@ -258,13 +258,13 @@ class Family:
         draft.write_text(json.dumps(data, indent=1), encoding='utf-8')
         draft.replace(self.folder / 'family.json')
 
-    def draw(self, generation: int, poses: Sequence[str] = ('source', 'plain'), high: int = 1100) -> None:
+    def draw(self, generation: int, poses: Sequence[str] = ('source', 'welcome'), high: int = 1100) -> None:
         """Draw the pictures of a generation in a few runs of Blender at a time."""
         folder = self.folder / f'g{generation:02d}'
         folder.mkdir(parents=True, exist_ok=True)
         jobs = [{'values': c.values, 'pose': pose, 'out': str(folder / f'c{c.number:03d}-{pose}.png'), 'high': high}
                 for c in self.candidates if c.generation == generation for pose in poses]
-        script = Path(__file__).resolve().parent / 'render.py'
+        script = Path(__file__).resolve().parent / 'stage.py'
 
         def run(part: int) -> None:
             file = folder / f'jobs-{part}.json'

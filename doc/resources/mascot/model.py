@@ -1,8 +1,7 @@
-"""The marshal as a Blender model: a skeleton of bones, and a skin that follows them.
+"""The marshal as a Blender model: a skeleton of bones, and the parts that follow them.
 
 All parts lie in one space. `x` points right in the picture, `z` up, and a smaller `y` is nearer to the viewer. The bear
-is built once, standing with its arms held away from the body; a pose then only moves bones. The forearm follows the
-hand by inverse kinematics, so in Blender a paw can be pulled where it should be and the arm comes along.
+is built once, standing straight; a pose then moves the bones. The arms are not here: a cartoon draws them, in `limbs.py`.
 """
 
 from collections.abc import Mapping, Sequence
@@ -14,13 +13,15 @@ from mathutils.bvhtree import BVHTree
 
 import shapes
 from figure import BASE, FOOT, TOES, Figure, Part
-from rig import Board, Pose
+from scene import Face
 from shapes import Array, Mesh
 
 FORWARD = 1.15  # how far the head sits in front of the neck
 SIDES = {-1: 'L', 1: 'R'}  # left and right in the picture
 FAR = 60.0  # how far behind the figure its outline lies
+OVER = {'ink': 0.05, 'white': 0.12, 'gold': 0.07}  # what is drawn over what on a surface
 Weights = dict[str, Array]
+
 
 def smooth(low: float, high: float, at: Array | float) -> Array:
     """0 below `low`, 1 above `high`, a soft step between."""
@@ -57,16 +58,12 @@ def outward(mesh: Mesh) -> Mesh:
 class Marshal:
     """The parts of the bear with their bones, before Blender sees them."""
 
-    def __init__(self, v: Mapping[str, float], pose: Pose) -> None:
+    def __init__(self, v: Mapping[str, float], face: Face) -> None:
         self.v = v
-        still = Pose(board=Board(at=(0.0, 0.5), roll=0, ticks=pose.board.ticks if pose.board else 4),
-                     look=pose.look, lids=pose.lids, brow_len=pose.brow_len, brow_left=pose.brow_left, brow_right=pose.brow_right,
-                     smile=pose.smile, mouth_width=pose.mouth_width, mouth_open=pose.mouth_open, mouth_tip=pose.mouth_tip)
-        self.figure = Figure(v, still)
-        self.hip, self.neck = self.figure.bones.hip, self.figure.bones.neck
+        self.figure = Figure(v, face)
+        self.hip, self.neck = self.figure.hip, self.figure.neck
         self.parts: dict[str, list[tuple[Part, Weights, bool]]] = {}
         self.bones: dict[str, tuple[Array, Array, str]] = {}
-        self.axes: dict[int, tuple[Array, Array, Array]] = {}
         self.quiet: list[Mesh] = []  # what has an outline only against the background
         self.build_bones()
 
@@ -80,33 +77,14 @@ class Marshal:
         bone['hips'] = (np.array([0, 0, hip]), np.array([0, 0, hip + 1.1]), 'root')
         bone['spine'] = (bone['hips'][1], np.array([0, 0, hip + 2.6]), 'hips')
         bone['chest'] = (bone['spine'][1], np.array([0, 0, neck - 0.35]), 'spine')
-        chin = self.figure.bones.chin
+        chin = self.figure.chin
         bone['head'] = (np.array([0, -0.3 * FORWARD, chin + 0.45]), np.array([0, -FORWARD, chin + 0.68 * v['head_h']]), 'chest')
         bone['hat'] = (np.array([0, -FORWARD, chin + v['hat_z'] * v['head_h']]),
                        np.array([0, -FORWARD, chin + v['hat_z'] * v['head_h'] + 2.2]), 'head')
         bone['star'] = (np.array([0.12, -FORWARD - 2.2, bone['hat'][0][2] + 1.36 * v['hat_tall']]),
                         np.array([0.12, -FORWARD - 2.2, bone['hat'][0][2] + 1.36 * v['hat_tall'] + 0.9]), 'hat')
         bone['board'] = (np.array([0, -4.0, hip + 0.5 * v['torso_h']]), np.array([0, -4.0, hip + 0.5 * v['torso_h'] + 1.5]), 'root')
-        half = v['arm_len'] / 2
         for side, name in SIDES.items():
-            shoulder = np.array([side * 0.90 * v['shoulder_w'], 0.0, hip + 0.735 * v['torso_h']])
-            down = np.array([side * np.sin(np.radians(48)), 0.10, -np.cos(np.radians(48))])
-            down /= np.linalg.norm(down)
-            fore = np.array([side * np.sin(np.radians(44)), -0.16, -np.cos(np.radians(44))])
-            fore /= np.linalg.norm(fore)
-            elbow = shoulder + down * half
-            wrist = elbow + fore * half
-            bone[f'shoulder.{name}'] = (np.array([side * 0.5, 0, neck - 0.6]), shoulder, 'chest')
-            bone[f'arm.{name}'] = (shoulder, elbow, f'shoulder.{name}')
-            bone[f'forearm.{name}'] = (elbow, wrist, f'arm.{name}')
-            back = np.array([side * np.cos(np.radians(44)), 0, np.sin(np.radians(44))])  # the back of the paw
-            back -= fore * (back @ fore)
-            back /= np.linalg.norm(back)
-            thumb = np.cross(back, fore)
-            thumb *= -np.sign(thumb[1])  # the thumbs point forward
-            self.axes[side] = (fore, thumb, back)
-            size = v['paw']
-            bone[f'hand.{name}'] = (wrist, wrist + fore * 0.8 * size, f'forearm.{name}')
             leg = max(0.97 * v['hip_w'] - v['leg_w'], v['leg_w'] + 0.12) * side
             bone[f'leg.{name}'] = (np.array([leg, 0, hip]), np.array([leg, -0.05, 0.55 * hip]), 'root')
             bone[f'shin.{name}'] = (bone[f'leg.{name}'][1], np.array([leg, 0, 0.6 * v['foot_h']]), f'leg.{name}')
@@ -143,7 +121,8 @@ class Marshal:
         lift = 0.03
         for part in list(parts):
             mesh = part.mesh
-            if part.laid or any(mesh is one for one in ground) or not (mesh.flat or part.colour == 'ink' or not part.shell and not part.outer):
+            drawn = mesh.flat or part.colour == 'ink' or not part.shell and not part.outer
+            if part.laid or not drawn or any(mesh is one for one in ground):
                 continue
             layers = [mesh]
             if mesh.flat and part.shell:  # its line is a piece of its own, which lies on the surface as well
@@ -158,7 +137,7 @@ class Marshal:
                 if np.isnan(deep).all():
                     continue
                 floats = np.nan_to_num(layer.verts[:, 1] < deep + near, nan=False)
-                over = lift + (0 if layer.flat else 0.05 if part.colour == 'ink' else 0.12 if part.colour == 'white' else 0.07 if part.colour == 'gold' else 0) + 0.02 * np.maximum(0, -layer.normals[:, 1])
+                over = lift + (0 if layer.flat else OVER.get(part.colour, 0)) + 0.02 * np.maximum(0, -layer.normals[:, 1])
                 lost = np.isnan(deep) & floats.any()
                 layer.verts[:, 1] = np.where(floats, deep - over, layer.verts[:, 1])
                 layer.verts[lost, 1] = np.nanmax(deep) - lift
@@ -187,7 +166,7 @@ class Marshal:
                 mesh.form, mesh.rim = np.full(len(mesh.verts), 0.40), np.full(len(mesh.verts), -1.0)
         for part in (*parts, *f.groups['ears'].parts):  # broad cheeks, less wide under the hat
             mesh = part.mesh
-            mesh.verts[:, 0] *= 1.02 - 0.09 * smooth(0.40, 0.90, (mesh.verts[:, 2] - f.bones.chin) / v['head_h'])
+            mesh.verts[:, 0] *= 1.02 - 0.09 * smooth(0.40, 0.90, (mesh.verts[:, 2] - f.chin) / v['head_h'])
         parts = f.groups['ears'].parts
         self.drape(parts, [p.mesh for p in parts if p.colour == 'fur'])
         parts = f.groups['body'].parts
@@ -256,7 +235,7 @@ class Marshal:
             if mesh.normals[:, 2].mean() * up < 0:
                 mesh.normals, mesh.faces = -mesh.normals, mesh.faces[:, ::-1]
             share = np.repeat(np.linspace(0, 1, 24), 180)
-            place = f.hat_still
+            place = f.hat
             mesh = shapes.move(mesh, place)
             mesh.verts = mesh.verts + [0, -FORWARD, 0]
             mesh.tone = np.clip(BASE - 6 * (0.90 - share), -0.2, BASE) if up < 0 else np.clip(BASE - 4 * (0.8 - share), -0.2, BASE)
@@ -300,22 +279,19 @@ class Marshal:
     def build_board(self) -> None:
         """The clipboard with a front and a back, one behind the other."""
         f = self.figure
-        frame, _ = f.board_frame()
         home = self.bones['board'][0]
-        back = Figure(self.v, Pose(board=Board(at=(0.0, 0.5), roll=0, back=True)))
-        back.build_board()
-        away, _ = back.board_frame()
+        f.build_board(back=True)
         plate = f.groups['board'].parts[0].mesh
-        o = shapes.apply_all(np.linalg.inv(frame), plate.verts[plate.inside >= 1][: int(np.sum(plate.inside >= 1)) // 2])
+        o = plate.verts[plate.inside >= 1][: int(np.sum(plate.inside >= 1)) // 2]
         rows = [np.column_stack([o[:, 0] * k, np.full(len(o), y), o[:, 2] * k])
                 for k, y in ((0.02, -0.15), (0.985, -0.15), (1, -0.12), (1, 0.12), (0.985, 0.15), (0.02, 0.15))]
         slab = outward(shapes.grid(np.stack(rows)))
         slab.verts = slab.verts + home
         self.add('board', Part(slab, 'board'), self.rigid(slab, 'board'))
-        for source, start, turn in ((f, frame, 0), (back, away, 180)):
-            place = shapes.matrix(shift=home, yaw=turn) @ np.linalg.inv(start)
+        for group, turn in (('board', 0), ('board back', 180)):
+            place = shapes.matrix(shift=home, yaw=turn)
             layer = 0.17
-            for part in source.groups['board'].parts:
+            for part in f.groups[group].parts:
                 pieces = [part]
                 if part.colour == 'steel':  # the clip has its own line
                     pieces.insert(0, self.ink(Mesh(rimmed(part.mesh, self.v['line_in']), part.mesh.normals, part.mesh.faces)))
@@ -324,6 +300,10 @@ class Marshal:
                     piece.mesh.verts[:, 1] = -layer - 0.004 * np.maximum(0, -piece.mesh.normals[:, 1])
                     mesh = shapes.move(piece.mesh, place)
                     self.add('board', Part(mesh, piece.colour, False, False), self.rigid(mesh, 'board'))
+
+    def shoulder(self, side: int) -> Array:
+        """The joint of an arm; `side` is -1 on the left and 1 on the right."""
+        return np.array([side * 0.90 * self.v['shoulder_w'], 0.0, self.hip + 0.735 * self.v['torso_h']])
 
     def armhole(self, side: int, count: int = 48) -> Array:
         """The edge of the vest a sleeve comes out of, all the way round, on the surface of the body."""
@@ -337,7 +317,7 @@ class Marshal:
 
 
 def armature(marshal: Marshal) -> bpy.types.Object:
-    """Create the skeleton, with a handle for each paw that the arm follows."""
+    """Create the skeleton."""
     data = bpy.data.armatures.new('skeleton')
     thing = bpy.data.objects.new('skeleton', data)
     bpy.context.scene.collection.objects.link(thing)
@@ -348,46 +328,13 @@ def armature(marshal: Marshal) -> bpy.types.Object:
         bone.head, bone.tail = Vector(head), Vector(tail)
         if parent:
             bone.parent = data.edit_bones[parent]
-    for side, name in SIDES.items():
-        head, tail, _ = marshal.bones[f'hand.{name}']
-        grip = data.edit_bones.new(f'paw_handle.{name}')
-        grip.head, grip.tail = Vector(head), Vector(tail)
-        grip.roll = data.edit_bones[f'hand.{name}'].roll
-        grip.use_deform = False
-        elbow = marshal.bones[f'arm.{name}'][1]
-        pole = data.edit_bones.new(f'elbow_handle.{name}')
-        pole.head = Vector(elbow + np.array([side * 1.2, 3.0, -1.2]))
-        pole.tail = pole.head + Vector((0, 0, 0.6))
-        pole.use_deform = False
-    bpy.ops.object.mode_set(mode='POSE')
-    for name in SIDES.values():
-        fore = thing.pose.bones[f'forearm.{name}']
-        follow = fore.constraints.new('IK')
-        follow.target, follow.subtarget = thing, f'paw_handle.{name}'
-        follow.pole_target, follow.pole_subtarget = thing, f'elbow_handle.{name}'
-        follow.chain_count = 2
-        follow.pole_angle = _pole_angle(data.bones[f'arm.{name}'], data.bones[f'forearm.{name}'],
-                                        data.bones[f'elbow_handle.{name}'].head_local)
-        turn = thing.pose.bones[f'hand.{name}'].constraints.new('COPY_ROTATION')
-        turn.target, turn.subtarget = thing, f'paw_handle.{name}'
     bpy.ops.object.mode_set(mode='OBJECT')
-    data.display_type = 'OCTAHEDRAL'
     thing.show_in_front = True
     return thing
 
 
-def _pole_angle(upper: bpy.types.Bone, lower: bpy.types.Bone, pole: Vector) -> float:
-    """The angle at which the elbow of the standing figure already points at its handle."""
-    along = upper.tail_local - upper.head_local
-    normal = (lower.tail_local - upper.head_local).cross(pole - upper.head_local)
-    aim = normal.cross(along)
-    x = upper.matrix_local.to_3x3() @ Vector((1, 0, 0))
-    angle = x.angle(aim)
-    return -angle if x.cross(aim).angle(along) < 1 else angle
-
-
 def place(thing: bpy.types.Object, name: str, matrix: Array) -> None:
-    """Put a handle or a held thing at a place in the space of the figure."""
+    """Put a held thing at a place in the space of the figure."""
     thing.pose.bones[name].matrix = Matrix(np.asarray(matrix, float).tolist())
     bpy.context.view_layer.update()
 

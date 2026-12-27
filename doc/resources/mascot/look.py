@@ -10,10 +10,9 @@ from collections.abc import Mapping
 import bpy
 import numpy as np
 
-from figure import Group, Part
+from figure import Part
 from shapes import Array, Mesh
 
-LAYER = 40.0  # room between two groups, along the line of sight
 FIXED = {
     'ink': '1F130A', 'white': 'FFFFFF', 'tooth': 'FFF9EC', 'cream': 'F6D9A4', 'nose': 'CC6A58', 'hat': '6E330B',
     'band': '43200C', 'gold': 'F2A833', 'shirt': 'D6A86C', 'vest': '6D310A', 'belt': '7A3A14', 'holster': 'A14C1A',
@@ -50,7 +49,7 @@ def palette(v: Mapping[str, float]) -> dict[str, tuple[float, float, float]]:
 
 
 class Look:
-    """Turns the groups of a figure into what Blender draws."""
+    """Turns the parts of a figure into what Blender draws."""
 
     def __init__(self, v: Mapping[str, float]) -> None:
         self.v = v
@@ -182,27 +181,10 @@ class Look:
             self.materials['shell'] = material
         return self.materials['shell']
 
-    def draw(self, groups: list[Group]) -> None:
-        """Create the objects of all groups, the first one farthest away."""
-        for rank, group in enumerate(groups):
-            away = -rank * LAYER
-            for number, part in enumerate(group.parts):
-                self.part(f'{group.name}.{number}', part, away)
-
     def part(self, name: str, part: Part, away: float) -> None:
-        """Create one part with its lines."""
-        mesh, v = part.mesh, self.v
-        shift = np.array([0, away, 0])
-        _object(name, mesh.verts + shift, mesh.faces, self.material(part.colour, tuple(mesh.marks)), mesh)
-        if part.shell:
-            if mesh.flat or mesh.swell is not None:  # an ink shape close behind the part
-                _object(f'{name}.in', self.swollen(mesh, v['line_in']) + shift + [0, 1.6 * v['line_in'], 0], mesh.faces,
-                        self.material('ink', ()))
-            else:
-                _object(f'{name}.in', self.swollen(mesh, v['line_in']) + shift, mesh.faces[:, ::-1], self.shell())
-        if part.outer:
-            behind = shift + [0, 0.4 * LAYER, 0]
-            _object(f'{name}.out', self.swollen(mesh, v['line_w'], whole=True) + behind, mesh.faces, self.material('ink', ()))
+        """Create one flat part; its ink is a part of its own."""
+        mesh = part.mesh
+        _object(name, mesh.verts + [0, away, 0], mesh.faces, self.material(part.colour, tuple(mesh.marks)), mesh)
 
     def swollen(self, mesh: Mesh, width: float, whole: bool = False) -> Array:
         """Push a surface outward by the width of the line, a little more on the shaded side.

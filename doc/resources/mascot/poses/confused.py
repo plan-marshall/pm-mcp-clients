@@ -1,19 +1,14 @@
-"""Something went wrong, and the marshal reads its own list again."""
+"""Does not get on: the head tilted, one paw at the temple, one near the chin."""
 
-from rig import Arm, Board, Pose
+from scene import Face, Paw, Scene
 
-POSE = Pose(
-    left=Arm(at=(-1.32, 0.45), to_head=True, paw='relax', turn=46, flip=True, over_head=True, elbow=190),
-    right=Arm(at=(1.10, -0.25), paw='grip', turn=180, grip=True),
-    board=Board(at=(0.10, 0.36), roll=5, back=True, size=0.80),
-    shoulders=0.15,
-    head_tip=-8,
-    hat_tip=7,
-    hat_shift=(0.12, 0.16),
-    look=(0.3, -0.9),
-    brow_left=(0.16, 0.05),
-    brow_right=(-0.06, -0.08),
-    smile=0.35,
-    mouth_width=0.62,
-    mouth_tip=0.07,
+SCENE = Scene(
+    left=Paw(elbow=(-3.75, 6.10), at=(-3.05, 7.75), shape='fist', turn=82, flip=True, front=True),
+    right=Paw(elbow=(3.39, 4.94), at=(2.05, 6.20), shape='fist', turn=118, front=True),
+    head=(0, -14, 0),
+    hat=(0, 5, 0),
+    hat_shift=(0.1, 0, 0.30),
+    face=Face(look=(0.0, 0.2), smile=-0.75, mouth_width=0.72, mouth_tip=0.10, brow_len=1.5, brow_left=(0.05, 0.17), brow_right=(0.08, -0.13)),
+    marks=(('whirl', 4.95, 12.4, 1.0, 0), ('!', 5.0, 9.6, 0.95, 14)),
+    wide=(-4.9, 6.1),
 )
