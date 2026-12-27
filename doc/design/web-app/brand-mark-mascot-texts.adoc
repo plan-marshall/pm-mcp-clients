@@ -12,7 +12,7 @@ Status: `AGREED`. A part of link:brand-mark-mascot.adoc[The Mascot]: one text fo
 
 The marshal of the app comes from a model of his own, not from an image tool. What the accepted poses show is stated in link:brand-mark-mascot.adoc#pose-briefs[The Mascot, Briefs per Pose]; where a text here differs, that table counts.
 
-Every text asks for the whole figure. The app's busts are not cut from it: the model draws them on their own.
+Every text asks for the whole figure, and some name the line where a bust would be cut from the tool's picture. That holds for a picture of the image tool only: the app's busts are not cut from the whole figure, the model draws them on their own.
 
 [#text-welcome]
 == `welcome`
