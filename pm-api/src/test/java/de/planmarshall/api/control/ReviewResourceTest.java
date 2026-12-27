@@ -20,10 +20,13 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -42,8 +45,14 @@ class ReviewResourceTest {
         return Generators.nonBlankStrings().next();
     }
 
+    /** Every kind the client knows, and one it does not. */
+    private static Stream<String> kinds() {
+        return Stream.concat(Stream.of(ReviewProposal.Kind.values()).map(ReviewProposal.Kind::wireValue),
+                Stream.of("merge"));
+    }
+
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"keep", "drop", "promote", "move_to_watches", "merge"})
+    @MethodSource("kinds")
     @DisplayName("Should carry an item's proposal with its kind and rationale, also one of an unknown kind")
     void shouldCarryTheProposal(String kind) throws Exception {
         var proposal = Map.<String, Object>of("kind", kind, "rationale", text());
@@ -55,7 +64,7 @@ class ReviewResourceTest {
 
     @Test
     @DisplayName("Should read an item whose proposal is not made yet, and one without a rationale, as without one")
-    void shouldReadAMissingProposal() throws Exception {
+    void shouldReadAMissingProposal() {
         var none = new HashMap<String, Object>();
         none.put("item_id", text());
         none.put("proposal", null);
@@ -66,17 +75,16 @@ class ReviewResourceTest {
                         .toMap().containsKey("proposal")));
     }
 
-    @ParameterizedTest(name = "{0}: answered {1}, decided {2}")
-    @CsvSource({"keep, true, true", "drop, true, true", "move_to_watches, true, false", "promote, true, false",
-            "merge, false, false"})
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("kinds")
     @DisplayName("Should answer a known proposal, and decide the item only where it needs no plan and no trigger")
-    void shouldAnswerTheProposal(String kind, boolean answered, boolean decided) {
+    void shouldAnswerTheProposal(String kind) {
         var item = new ReviewItemResource(text(), null, text(), List.of(), text(), null, null,
                 new ReviewProposal(kind, text()), text());
 
         assertAll(
-                () -> assertEquals(answered, item.hasProposalToAnswer()),
-                () -> assertEquals(decided, item.isDecidedByItsProposal()));
+                () -> assertEquals(!"merge".equals(kind), item.hasProposalToAnswer()),
+                () -> assertEquals(Set.of("keep", "drop").contains(kind), item.isDecidedByItsProposal()));
     }
 
     @Test
@@ -115,12 +123,11 @@ class ReviewResourceTest {
         assertEquals(opener, ReviewResource.fromMap(map).instructionOpener());
     }
 
-    @ParameterizedTest(name = "{0}")
-    @CsvSource({"KEEP, keep", "DROP, drop", "PROMOTE, promote", "EDIT, edit", "INSTRUCT, instruct", "ACCEPT, accept",
-            "INSTRUCT_AGAIN, instruct_again", "DISCARD, discard", "STAGE, stage", "BACK, back"})
+    @Test
     @DisplayName("Should name each act as the route does")
-    void shouldNameTheActs(ReviewItemAction action, String wireValue) {
-        assertEquals(wireValue, action.wireValue());
+    void shouldNameTheActs() {
+        assertEquals(List.of("keep", "drop", "promote", "edit", "instruct", "accept", "instruct_again", "discard", "stage",
+                "back"), Stream.of(ReviewItemAction.values()).map(ReviewItemAction::wireValue).toList());
     }
 
     private static ReviewItemResource item(String id, String state) {

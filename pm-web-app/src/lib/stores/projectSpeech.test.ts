@@ -67,28 +67,34 @@ describe('the methods a project allows', () => {
     expect(known()).toBeUndefined();
   });
 
-  it.each(['project.changed', 'machine.settings_changed', 'onboarding.step_completed', 'reset'])(
-    'are read again on %s',
-    async (event) => {
-      vi.spyOn(apiClient, 'request').mockRejectedValue(new Error('network_offline'));
-      vi.spyOn(apiClient, 'getProjectSpeechMethods')
-        .mockResolvedValueOnce(['local', 'browser'])
-        .mockResolvedValue(['local']);
-      await ensureProjectMethods('docs');
-      handleRuntimeEvent(event, {});
-      await vi.waitFor(() => expect(known()).toEqual(['local']));
-    },
-  );
+  it.each([
+    'settings.changed',
+    'project.changed',
+    'machine.settings_changed',
+    'onboarding.step_completed',
+    'reset',
+  ])('are read again on %s', async (event) => {
+    vi.spyOn(apiClient, 'request').mockRejectedValue(new Error('network_offline'));
+    vi.spyOn(apiClient, 'getProjectSpeechMethods')
+      .mockResolvedValueOnce(['local', 'browser'])
+      .mockResolvedValue(['local']);
+    await ensureProjectMethods('docs');
+    handleRuntimeEvent(event, {});
+    await vi.waitFor(() => expect(known()).toEqual(['local']));
+  });
 
-  it('stay as they were read last where a later read fails', async () => {
+  it('are unread where a later read fails, and are read again when a field asks', async () => {
     const read = vi
       .spyOn(apiClient, 'getProjectSpeechMethods')
-      .mockResolvedValueOnce(['local'])
-      .mockRejectedValue(new Error('network_offline'));
+      .mockResolvedValueOnce(['browser'])
+      .mockRejectedValueOnce(new Error('network_offline'))
+      .mockResolvedValue(['local']);
     await ensureProjectMethods('docs');
     readProjectMethodsAgain();
-    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
-    await Promise.resolve();
+    await vi.waitFor(() => expect(known()).toBe('unread'));
+
+    await ensureProjectMethods('docs');
+    expect(read).toHaveBeenCalledTimes(3);
     expect(known()).toEqual(['local']);
   });
 

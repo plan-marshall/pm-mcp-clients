@@ -41,6 +41,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -1120,6 +1121,50 @@ class SpeechRoleScenarioTest {
                 assertEquals(List.of("browser"), session.methods(project).get("value"));
                 assertNotAllowed(session, session.transcribe(SpeechMethod.LOCAL, project, null, speech()),
                         "The project does not allow the method local");
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("announces a change of a project's methods, also that the project takes them back")
+        void shouldAnnounceAChangeOfAProjectsMethods() throws Exception {
+            var path = "/api/v1/config/project/transcribe.methods?project=" + Generators.letterStrings(5, 9).next();
+            try (var session = Session.onboarding()) {
+                session.allowBrowserAndLocal();
+                try (var exchange = session.client.open(HttpRequest.get("/api/v1/events")
+                        .withHeader("Authorization", session.auth))) {
+                    var events = exchange.events();
+                    var written = session.json(session.send(HttpRequest.json("PUT", path,
+                            "{\"value\":[\"browser\"],\"revision\":0}")));
+                    var put = events.next();
+                    session.send(HttpRequest.json("DELETE", path, "{\"revision\":" + written.get("revision") + "}"));
+                    var deleted = events.next();
+
+                    for (var event : Arrays.asList(put, deleted)) {
+                        assertNotNull(event);
+                        var data = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(event.data())));
+                        assertAll(
+                                () -> assertEquals("settings.changed", event.event()),
+                                () -> assertEquals("project", data.get("level")),
+                                () -> assertEquals(List.of("transcribe.methods"), data.get("keys")));
+                    }
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("forgets what was written for a project when it jumps to a state")
+        void shouldForgetAWrittenValueOnAJump() throws Exception {
+            var project = Generators.letterStrings(5, 9).next();
+            try (var session = Session.onboarding()) {
+                session.allowBrowserAndLocal();
+                session.send(HttpRequest.json("PUT", "/api/v1/config/project/transcribe.methods?project=" + project,
+                        "{\"value\":[\"browser\"],\"revision\":0}"));
+                assertEquals("project", session.methods(project).get("origin"));
+
+                session.runtime.goToState(REVIEW);
+
+                assertEquals("machine", session.methods(project).get("origin"));
             }
         }
 

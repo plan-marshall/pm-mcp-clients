@@ -1541,6 +1541,7 @@ const STREAM_EVENTS: ReadonlySet<string> = new Set(['stream.closed', 'listener.c
 const RECORD_EVENTS: ReadonlySet<string> = new Set([
   'onboarding.step_completed',
   'machine.settings_changed',
+  'settings.changed',
 ]);
 
 /** The cleanup events the store follows: who decided the deletion, and when it is done. */
@@ -1825,7 +1826,7 @@ runtimeStore.subscribe((state) => {
  * @param event the name of the event
  */
 function handleProjectViewEvent(event: string): void {
-  // A project's own settings are announced as a change of the project.
+  // A project enrolled again can come with other settings.
   if (event === 'project.changed') readProjectMethodsAgain();
   const marks = changesIdentityMark(event) ? 1 : 0;
   runtimeStore.update((s) => ({
@@ -1866,6 +1867,9 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     readProjectMethodsAgain();
   } else if (event === 'machine.settings_changed') {
     void readChangedMachineSettings();
+    readProjectMethodsAgain();
+  } else if (event === 'settings.changed') {
+    // A value of the configuration was written or taken back at a level: a project's methods too.
     readProjectMethodsAgain();
   } else if (event === 'needs_operator.changed') {
     // The list of what waits is the shell's count and the start page's rows: it follows every

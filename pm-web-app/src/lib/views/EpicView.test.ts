@@ -803,6 +803,24 @@ describe('EpicView component', () => {
       expect(screen.queryByText(/taken/)).not.toBeInTheDocument();
     });
 
+    it('says that the review shown is from before where it cannot be read again after the act', async () => {
+      const review = reviewOf(['keep', 'keep']);
+      answerActs(async (act) => {
+        if (act !== ACCEPT) return [];
+        vi.spyOn(apiClient, 'getEpicReview').mockRejectedValue(new Error('network_offline'));
+        return { left_open: [] };
+      });
+
+      await takeTheRemaining('findings', review);
+
+      expect(await screen.findByTestId('review-notice')).toHaveTextContent(
+        'The review could not be read again and stands as it was before. Close it and open it again.',
+      );
+      expect(await screen.findByTestId('review-remaining-told')).toHaveTextContent(
+        '2 proposals taken',
+      );
+    });
+
     it('takes them for the review they were confirmed in when another one is opened meanwhile', async () => {
       const review = reviewOf(['keep', 'keep']);
       const watches = reviewOf(['promote'], 'watches');

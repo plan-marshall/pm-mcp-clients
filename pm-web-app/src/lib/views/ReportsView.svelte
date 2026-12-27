@@ -523,19 +523,21 @@
     if (!isMounted || (requestedReportId && $runtimeStore.selectedReportId !== requestedReportId)) return;
 
     if (requestedReportId && !requestedReport) {
-      unresolvableReportNotice = $t('operator.reports.not_found', { id: requestedReportId });
-      announceNavigation(unresolvableReportNotice);
-      writeAddress({ route: 'reports' }, 'replace');
-      runtimeStore.update((s) => ({ ...s, selectedReportId: null, currentRoute: 'reports' }));
+      stayAtTheList($t('operator.reports.not_found', { id: requestedReportId }));
     } else if (requestedReport) {
       if (requestedReport.subject_deleted) {
-        unresolvableReportNotice = $t('report.detail.deleted_by_cleanup', {
-          item: subjectLabelOf(requestedReport),
-          date: reportDay(requestedReport),
-        });
-        announceNavigation(unresolvableReportNotice);
-        writeAddress({ route: 'reports' }, 'replace');
-        runtimeStore.update((s) => ({ ...s, selectedReportId: null, currentRoute: 'reports' }));
+        stayAtTheList(
+          $t('report.detail.deleted_by_cleanup', {
+            item: subjectLabelOf(requestedReport),
+            date: reportDay(requestedReport),
+          }),
+        );
+      } else if (!viewOfDetail(requestedReport.detail)) {
+        stayAtTheList(
+          $t(requestedReport.detail ? 'operator.reports.detail_unreadable' : 'operator.reports.no_detail', {
+            id: requestedReport.id,
+          }),
+        );
       } else {
         void openDetail(requestedReport);
       }
@@ -546,6 +548,14 @@
       }
     }
   });
+
+  /** Shows the list with the reason why the report of the address does not open. */
+  function stayAtTheList(reason: string): void {
+    unresolvableReportNotice = reason;
+    announceNavigation(reason);
+    writeAddress({ route: 'reports' }, 'replace');
+    runtimeStore.update((s) => ({ ...s, selectedReportId: null, currentRoute: 'reports' }));
+  }
 
   onDestroy(() => {
     isMounted = false;
@@ -1067,12 +1077,14 @@
   async function openDetail(item: ReportItem) {
     if (item.subject_deleted) return;
     const detail = viewOfDetail(item.detail);
+    // Nothing opens, so nothing is read: _Mark read_ is the act of such a report.
+    if (!detail) return;
 
     // Opening the details reads the report, in the same act. The list beside the detail keeps the
     // row it read in place, so it does not lose its selection.
-    void markRead(item, detail?.view === 'completion');
+    void markRead(item, detail.view === 'completion');
 
-    switch (detail?.view) {
+    switch (detail.view) {
       case 'completion':
         showDetail(detail.id, item.id);
         break;

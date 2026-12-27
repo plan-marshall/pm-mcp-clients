@@ -3254,6 +3254,7 @@ describe('the runtime events the store matches', () => {
       'epic.mark_changed',
       'onboarding.step_completed',
       'machine.settings_changed',
+      'settings.changed',
       'needs_operator.changed',
       'reset',
     ];

@@ -400,7 +400,7 @@ final class ReviewDialogue {
                         throws IOException {
         var current = review;
         do {
-            var words = askWords(wording.question());
+            var words = askWords(current, wording.question());
             if (words.isBlank()) {
                 return current;
             }
@@ -513,10 +513,14 @@ final class ReviewDialogue {
         prompt.raw(Style.Role.MUTED, "    " + Glyphs.RUNNING + "  " + what);
     }
 
-    private String askWords(String key) {
-        // The leave key leaves here as at every prompt: nothing is sent (03-dialogues.adoc#keys).
-        var words = prompt.askInline("  " + text(key) + StartPrompt.SUFFIX, STATE_ID, text(key), epicId);
-        leaveIf(words);
+    /** Asks the operator's words; an instruction that stands open takes nothing else, so empty ones are asked again. */
+    private String askWords(ReviewResource review, String key) {
+        String words;
+        do {
+            // The leave key leaves here as at every prompt: nothing is sent (03-dialogues.adoc#keys).
+            words = prompt.askInline("  " + text(key) + StartPrompt.SUFFIX, STATE_ID, text(key), epicId);
+            leaveIf(words);
+        } while (words.isBlank() && review.instructionOpener() == null);
         return words;
     }
 
@@ -632,7 +636,7 @@ final class ReviewDialogue {
     }
 
     /** Asks why an item is dropped; {@code Enter} takes the reason a refused act was given before. */
-    private String askReason(String question, String before) throws IOException {
+    private String askReason(String question, String before) {
         var reason = prompt.askRaw(question, STATE_ID, text("control.review.drop"), epicId);
         leaveIf(reason);
         return reason.isBlank() ? before : reason;

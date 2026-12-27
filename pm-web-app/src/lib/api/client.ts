@@ -1052,21 +1052,27 @@ export interface SeenProposal {
   version: string;
 }
 
+/** The kinds of proposal this app knows, as `pm-api`'s `ReviewProposal.Kind` names them. */
+export const REVIEW_PROPOSAL_KINDS = ['keep', 'drop', 'promote', 'move_to_watches'] as const;
+
 /** The acts on one item of a register under review; each is the last segment of its route. */
-export type ReviewItemAction =
-  | 'keep'
-  | 'drop'
-  | 'promote'
-  | 'edit'
-  | 'instruct'
-  | 'accept'
-  | 'instruct_again'
-  | 'discard'
-  | 'stage'
-  | 'back';
+export const REVIEW_ITEM_ACTIONS = [
+  'keep',
+  'drop',
+  'promote',
+  'edit',
+  'instruct',
+  'accept',
+  'instruct_again',
+  'discard',
+  'stage',
+  'back',
+] as const;
+export type ReviewItemAction = (typeof REVIEW_ITEM_ACTIONS)[number];
 
 /** What makes a watch be checked again: the epic's next landing, or the default branch moving on. */
-export type WatchTrigger = 'landing' | 'base_advanced';
+export const WATCH_TRIGGERS = ['landing', 'base_advanced'] as const;
+export type WatchTrigger = (typeof WATCH_TRIGGERS)[number];
 
 /** A plan the planning role drafts for a promoted item. */
 export interface DraftedPlan {

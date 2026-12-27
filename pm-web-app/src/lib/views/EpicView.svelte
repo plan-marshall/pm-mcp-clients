@@ -915,6 +915,9 @@
             ? $t('control.review.remaining_conflict')
             : $t('control.review.failed', { reason: reasonOf(failure) });
       }
+      if (taken && !isReadAgain && isShown(opened)) {
+        reviewNotice = $t('control.review.not_read_again');
+      }
       if (taken) await loadEpic(false).catch(() => {});
     });
     return taken;

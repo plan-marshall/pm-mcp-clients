@@ -19,6 +19,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.project.BeingAddedProject;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.operator.OperatorGate;
+import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorUrlUtil;
 
 /**
@@ -104,7 +105,7 @@ public final class ProjectOnboardingSource implements StateDialogue.Source {
                             path + LINKS + OperatorUrlUtil.encodePathSegment(linkId), JsonTree.write(body)))
                             : runtime.send(HttpRequest.json("POST", path, JsonTree.write(body)));
         if (response.status() != 200) {
-            throw new IOException("the project setup answered HTTP " + response.status());
+            throw new OperatorRefusedException("project setup", response);
         }
         return StateDialogue.fromJson(response.bodyText(), TOTAL_STEPS, true);
     }

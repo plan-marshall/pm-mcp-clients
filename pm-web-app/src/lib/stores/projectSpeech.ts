@@ -22,7 +22,11 @@ export const projectMethodsStore: Readable<ReadonlyMap<string, ProjectMethods>> 
 /** The latest read of each project that asked. Only its answer is taken. */
 const reads = new Map<string, { underWay: boolean }>();
 
-/** Reads a project's methods. A read that fails leaves what an earlier one answered. */
+/**
+ * Reads a project's methods. A read that fails leaves them unread, also where an earlier one was
+ * answered: the project may have left a method out since, and the browser's own recognition asks the
+ * runtime nothing.
+ */
 async function load(project: string): Promise<void> {
   const read = { underWay: true };
   reads.set(project, read);
@@ -30,7 +34,7 @@ async function load(project: string): Promise<void> {
   try {
     answer = (await apiClient.getProjectSpeechMethods(project)) ?? 'machine';
   } catch {
-    answer = get(known).get(project) ?? 'unread';
+    answer = 'unread';
   }
   read.underWay = false;
   if (reads.get(project) === read) known.update((all) => new Map(all).set(project, answer));

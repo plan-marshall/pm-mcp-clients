@@ -70,6 +70,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 @DisplayName("control dialogues and client")
 @EnabledOnOs({OS.MAC, OS.LINUX})
+@EnableGeneratorController
 class ControlDialoguesTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"),
@@ -113,7 +114,7 @@ class ControlDialoguesTest {
                          "decided":0,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"open","version":"sha256:1",
+                            "trust":"trusted","state":"open",
                             "proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
@@ -1113,10 +1114,12 @@ class ControlDialoguesTest {
     @Test
     @DisplayName("the remaining review proposals are accepted once")
     void reviewRemaining() throws Exception {
-        var two = REVIEW.replace("\"total\":1", "\"total\":2").replace("]}", "," +
+        var version = Generators.letterStrings(8, 16);
+        var two = REVIEW.replace("\"trust\":\"trusted\",", "\"trust\":\"trusted\",\"version\":\"" + version.next() + "\",")
+                            .replace("\"total\":1", "\"total\":2").replace("]}", "," +
                             "{\"item_id\":\"F-2\",\"register\":\"findings\",\"statement\":\"Second\"," +
                             "\"rules\":[],\"origin\":\"landing\",\"trust\":\"trusted\",\"state\":\"open\"," +
-                            "\"version\":\"sha256:2\"," +
+                            "\"version\":\"" + version.next() + "\"," +
                             "\"proposal\":{\"kind\":\"keep\",\"rationale\":\"still true\"}}]}");
         serve((request, response) -> {
             var path = request.target();
