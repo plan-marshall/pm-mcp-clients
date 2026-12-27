@@ -534,7 +534,7 @@ public final class OverviewFullScreenApp {
         var plan = pendingAnswerPlanId;
         pendingAnswerPlanId = null;
         if (plan != null) {
-            PmOperator.execute(context, out, out, "questions", "--plan", plan);
+            PmOperator.execute(context, out, out, "questions", OPTION_PLAN, plan);
         }
     }
 

@@ -1779,7 +1779,7 @@ final class WorkChatDialogue {
      * @return the address across scopes
      */
     private String decisionAddress(String named) {
-        return named.indexOf('/') > 0 ? named : ownerId() + "/" + named;
+        return named.contains("/") ? named : ownerId() + "/" + named;
     }
 
     private void showHoldStatus(String id, ChatLoopState loop) {
