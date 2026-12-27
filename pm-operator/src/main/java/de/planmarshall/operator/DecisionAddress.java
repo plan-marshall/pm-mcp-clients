@@ -39,7 +39,7 @@ public record DecisionAddress(@Nullable DecisionScope scope, String scopeId, Str
     private static final String MACHINE = "machine";
 
     /** @return the full form, {@code <scope_id>/<question_id>} */
-    String address() {
+    public String address() {
         return scopeId.isEmpty() ? id : scopeId + "/" + id;
     }
 

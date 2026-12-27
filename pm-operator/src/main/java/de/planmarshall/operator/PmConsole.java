@@ -735,13 +735,13 @@ public final class PmConsole {
         }
         var entry = snapshot.entry(number);
         if (entry == null) {
-            return joinArgs(args);
+            return OverviewFormatting.commandLine(args);
         }
         var item = entry.item();
         if (ANSWER.equals(args.getFirst())) {
             var derived = OverviewFormatting.needsItemCommand(item);
             if (derived.size() < 2 || !ANSWER.equals(derived.getFirst())) {
-                return joinArgs(args);
+                return OverviewFormatting.commandLine(args);
             }
             args.set(index, derived.get(1));
         } else {
@@ -749,11 +749,11 @@ public final class PmConsole {
                                 ? item.plan().id()
                                 : NeedsListSession.idOf(item);
             if (planId.isBlank()) {
-                return joinArgs(args);
+                return OverviewFormatting.commandLine(args);
             }
             args.set(index, planId);
         }
-        return joinArgs(args);
+        return OverviewFormatting.commandLine(args);
     }
 
     private static int numberedArgumentIndex(List<String> args) {
@@ -804,21 +804,6 @@ public final class PmConsole {
             }
         }
         return true;
-    }
-
-    private static String joinArgs(List<String> args) {
-        var line = new StringBuilder();
-        for (var arg : args) {
-            if (!line.isEmpty()) {
-                line.append(' ');
-            }
-            if (arg.isEmpty() || arg.chars().anyMatch(c -> Character.isWhitespace(c) || c == '"' || c == '\\')) {
-                line.append('"').append(arg.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
-            } else {
-                line.append(arg);
-            }
-        }
-        return line.toString();
     }
 
     private @Nullable String refuseStaleAndReprint(NeedsListSession.@Nullable Snapshot snapshot,

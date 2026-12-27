@@ -737,7 +737,7 @@ public final class ConsoleNotice {
         var place = id.isBlank() ? null : new WorkLocation(id, null, null);
         var item = new NeedsOperatorItem(kind, null, kind == NeedsOperatorKind.SETUP ? place : null,
                             epic ? place : null, epic ? null : place, null, "nothing");
-        return String.join(" ", OverviewFormatting.needsItemCommand(item));
+        return OverviewFormatting.commandLine(OverviewFormatting.needsItemCommand(item));
     }
 
     private static String withoutLevel(String scope) {

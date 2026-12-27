@@ -44,6 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The command of an item of what waits is one derivation: the line {@code needs} prints and the act
@@ -53,6 +54,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 @EnableGeneratorController
 @DisplayName("What waits: ! runs the command needs prints")
 class NeedsItemCommandsTest {
+
+    private static final String SCOPE = "pln-" + Generators.letterStrings(4, 8).next();
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
 
@@ -125,6 +128,7 @@ class NeedsItemCommandsTest {
                             .replace("{epic}", epicId)
                             .replace("{project}", projectId)
                             .replace("{decision}", decisionId);
+        var run = testCase.decision() ? "answer " + SCOPE + "/" + decisionId : expected;
         var app = app();
         var ran = new ArrayList<List<String>>();
         app.verbRunner(args -> {
@@ -138,8 +142,8 @@ class NeedsItemCommandsTest {
                             () -> assertEquals(expected, OverviewFormatting.formatNeedsItemCommand(item),
                                                 "the printed command follows the design"),
                             () -> assertEquals(1, ran.size(), ran.toString()),
-                            () -> assertEquals(expected, String.join(" ", ran.getFirst()),
-                                                "! runs what the row prints"),
+                            () -> assertEquals(run, String.join(" ", ran.getFirst()),
+                                                "! runs what the row prints, a decision by its full address"),
                             () -> assertEquals(OverviewFormatting.needsItemCommand(item), ran.getFirst())
         );
     }
@@ -165,7 +169,7 @@ class NeedsItemCommandsTest {
         var epic = new WorkLocation(epicId, null, null);
         var project = new WorkLocation(projectId, null, null);
         var items = List.of(
-                            item(kind, "/api/v1/plans/fix-relay/decisions/" + decisionId, project, epic, plan, "plan"),
+                            item(kind, "/api/v1/plans/" + SCOPE + "/decisions/" + decisionId, project, epic, plan, "plan"),
                             item(kind, "/api/v1/plans/" + planId, null, null, plan, "plan"),
                             item(kind, "/api/v1/epics/" + epicId, null, epic, null, "epic"),
                             item(kind, null, project, null, null, "nothing"),
@@ -199,11 +203,76 @@ class NeedsItemCommandsTest {
     @DisplayName("a decision takes its id from the item's own link, never from a store of its own")
     void decisionTakesItsIdFromTheLink() {
         var decisionId = Generators.letterStrings(4, 12).next();
-        var item = item(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/" + decisionId,
+        var item = item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + SCOPE + "/decisions/" + decisionId,
                             new WorkLocation(Generators.letterStrings(4, 12).next(), null, null), null,
                             new WorkLocation(Generators.letterStrings(4, 12).next(), null, null), "plan");
 
-        assertEquals("answer " + decisionId, OverviewFormatting.formatNeedsItemCommand(item));
+        assertAll(
+                            () -> assertEquals("answer " + decisionId, OverviewFormatting.formatNeedsItemCommand(item)),
+                            () -> assertEquals(List.of("answer", SCOPE + "/" + decisionId),
+                                                OverviewFormatting.needsItemCommand(item)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/api/v1/unknown/%s/decisions/%s", "/api/v1/decisions/%2$s"})
+    @DisplayName("a link whose scope cannot be read opens the list of the open questions, never an id alone")
+    void unreadableLink(String route) {
+        var link = route.formatted(Generators.letterStrings(4, 12).next(), Generators.letterStrings(4, 12).next());
+
+        assertEquals(List.of("questions"), OverviewFormatting.needsItemCommand(
+                            item(NeedsOperatorKind.DECISION, link, null, null, null, "plan")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"%20", "%22", "%5C", "%09"})
+    @DisplayName("the printed command reads back as the command that is run, whatever the id holds")
+    void printedCommandReadsBack(String encoded) {
+        var id = Generators.letterStrings(4, 12).next() + encoded + Generators.letterStrings(4, 12).next();
+        var decision = item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + SCOPE + "/decisions/" + id, null, null, null,
+                            "plan");
+        var command = OverviewFormatting.needsItemCommand(decision);
+
+        assertAll(
+                            () -> assertEquals(command, PmConsole.parseArgs(OverviewFormatting.commandLine(command))),
+                            () -> assertEquals(List.of("answer", OverviewFormatting.printedId(decision)),
+                                                PmConsole.parseArgs(OverviewFormatting.formatNeedsItemCommand(decision))));
+    }
+
+    @Test
+    @DisplayName("the printed list writes no control character an id holds")
+    void printedRowHoldsNoControlCharacter() {
+        var id = Generators.letterStrings(4, 12).next();
+        var decision = item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + SCOPE + "/decisions/" + id + "%1B%5B2J", null,
+                            null, null, "plan");
+
+        var row = OverviewFormatting.printedNeedsRow(1, decision, "en", Clock.systemUTC(), 120);
+
+        assertAll(
+                            () -> assertTrue(row.contains("answer " + id), row),
+                            () -> assertFalse(row.contains("\u001b"), row));
+    }
+
+    @Test
+    @DisplayName("the printed list writes the short form where it is unique and the full form where it is not")
+    void sharedIdsArePrintedInFull() {
+        var shared = Generators.letterStrings(4, 12).next();
+        var alone = shared + "-" + Generators.letterStrings(4, 12).next();
+        var other = Generators.letterStrings(4, 12).next();
+        var items = List.of(
+                            item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + SCOPE + "/decisions/" + shared, null, null,
+                                                null, "plan"),
+                            item(NeedsOperatorKind.WAIVER, "/api/v1/epics/" + other + "/decisions/" + shared, null, null, null,
+                                                "epic"),
+                            item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + other + "/decisions/" + alone, null, null, null,
+                                                "plan"));
+
+        var rows = OverviewFormatting.printedNeedsRows(items, 1, "en", Clock.systemUTC(), 200, false).stream()
+                            .map(TestText::plain).map(String::stripTrailing).toList();
+
+        assertAll(
+                            () -> assertTrue(rows.get(0).endsWith("answer " + SCOPE + "/" + shared), rows.toString()),
+                            () -> assertTrue(rows.get(1).endsWith("answer " + other + "/" + shared), rows.toString()),
+                            () -> assertTrue(rows.get(2).endsWith("answer " + alone), rows.toString()));
     }
 
     @Test
@@ -296,7 +365,7 @@ class NeedsItemCommandsTest {
 
     private static @Nullable String linkOf(Case testCase, String planId, String epicId, String decisionId) {
         if (testCase.decision()) {
-            return "/api/v1/plans/fix-relay/decisions/" + decisionId;
+            return "/api/v1/plans/" + SCOPE + "/decisions/" + decisionId;
         }
         // A decision whose link names its place, not the decision: the command is the list of the
         // open questions, never a bare answer the verb refuses.

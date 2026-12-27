@@ -110,14 +110,30 @@ function planRefHref(id: string, fallbackSubject?: ChatSubject | null): string {
   return id ? `/plans/${encodeURIComponent(id)}` : '/overview';
 }
 
+/**
+ * A decision's id is unique within its scope only, so an id alone means the scope the chat is about; an
+ * address (`<scope id>/<question id>`) names its own.
+ *
+ * @param id the id or the address the reference names
+ * @param subject the subject the reference or its chat is about
+ * @returns the address across scopes, or the id alone where no scope is known
+ */
+function decisionAddressIn(id: string, subject?: ChatSubject | null): string {
+  if (id.includes('/') || !subject) return id;
+  if (subject.kind !== 'decision') return `${subject.id}/${id}`;
+  const slash = subject.id.lastIndexOf('/');
+  return slash > 0 ? `${subject.id.slice(0, slash)}/${id}` : id;
+}
+
 function decisionRefHref(id: string, fallbackSubject?: ChatSubject | null): string {
-  if (fallbackSubject?.kind === 'plan' && id) {
-    return `/plans/${encodeURIComponent(fallbackSubject.id)}?open=${openQueryParam('decision', id)}&chat=open`;
+  if (!id) return '/decisions';
+  const address = decisionAddressIn(id, fallbackSubject);
+  // Of the subjects only a plan shows a decision in place, beside its chat.
+  const slash = address.lastIndexOf('/');
+  if (fallbackSubject?.kind === 'plan' && address.slice(0, slash) === fallbackSubject.id) {
+    return `/plans/${encodeURIComponent(fallbackSubject.id)}?open=${openQueryParam('decision', address.slice(slash + 1))}&chat=open`;
   }
-  if (fallbackSubject?.kind === 'epic' && id) {
-    return `/epics/${encodeURIComponent(fallbackSubject.id)}?open=${openQueryParam('decision', id)}&chat=open`;
-  }
-  return id ? `/decisions/${encodeURIComponent(id)}` : '/decisions';
+  return `/decisions/${encodeURIComponent(address)}`;
 }
 
 function taskRefHref(id: string, target?: ChatSubject | null): string {

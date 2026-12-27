@@ -1582,10 +1582,22 @@ describe('chat store and follow lifecycle', () => {
     expect(hrefForTurnRef({ kind: 'decision', id: 'Q-2' }, { kind: 'plan', id: 'p-1' })).toBe(
       '/plans/p-1?open=decision:Q-2&chat=open',
     );
+    expect(hrefForTurnRef({ kind: 'decision', id: 'p-1/Q-2' }, { kind: 'plan', id: 'p-1' })).toBe(
+      '/plans/p-1?open=decision:Q-2&chat=open',
+    );
     expect(hrefForTurnRef({ kind: 'decision', id: 'Q-2' }, { kind: 'epic', id: 'e-1' })).toBe(
-      '/epics/e-1?open=decision:Q-2&chat=open',
+      '/decisions/e-1%2FQ-2',
     );
     expect(hrefForTurnRef({ kind: 'decision', id: 'Q-2' })).toBe('/decisions/Q-2');
+    expect(hrefForTurnRef({ kind: 'decision', id: 'Q-2' }, { kind: 'entry', id: 'e-7' })).toBe(
+      '/decisions/e-7%2FQ-2',
+    );
+    expect(hrefForTurnRef({ kind: 'decision', id: 'Q-2' }, { kind: 'decision', id: 'p-1/Q-1' })).toBe(
+      '/decisions/p-1%2FQ-2',
+    );
+    expect(hrefForTurnRef({ kind: 'decision', id: 'other/Q-2' }, { kind: 'plan', id: 'p-1' })).toBe(
+      '/decisions/other%2FQ-2',
+    );
     expect(
       hrefForTurnRef(
         { kind: 'decision', id: 'Q-2', subject: { kind: 'plan', id: 'other' } },

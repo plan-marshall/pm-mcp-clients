@@ -467,8 +467,9 @@ class OverviewFullScreenAppTest {
         }
 
         assertEquals(List.of("plan pln-landing", "answer WR-2", "epic epc-stalled"), printed);
-        assertEquals(printed, ran.stream().map(words -> String.join(" ", words)).toList(),
-                            "! runs what the row prints, and nothing else");
+        assertEquals(List.of("plan pln-landing", "answer fix-relay/WR-2", "epic epc-stalled"),
+                            ran.stream().map(words -> String.join(" ", words)).toList(),
+                            "! runs what the row prints, a decision by its full address, and nothing else");
     }
 
     private static String rowOf(OverviewFullScreenApp app, String title) {

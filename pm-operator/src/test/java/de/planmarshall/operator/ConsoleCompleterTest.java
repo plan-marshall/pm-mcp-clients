@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -23,6 +24,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jline.reader.Candidate;
 import org.jline.reader.CompletingParsedLine;
 import org.jline.reader.LineReader;
@@ -159,6 +161,29 @@ class ConsoleCompleterTest {
                                                     candidates.toString())
             );
         }
+    }
+
+    @Test
+    @DisplayName("answer completes an id two scopes have by the address of each")
+    void sharedAnswerIds() throws Exception {
+        var one = Generators.letterStrings(4, 8).next();
+        var other = one + "-" + Generators.letterStrings(4, 8).next();
+        var id = Generators.letterStrings(4, 8).next();
+        var fx = fixture(false, decisionAfter("plans/" + one, id) + decisionAfter("plans/" + other, id)
+                            + decisionAfter("unknown/" + one, id));
+        var runtime = fx.runtime();
+        try (runtime) {
+            var ids = complete(fx.completer(), "answer ").stream().filter(c -> !c.value().startsWith("-")).toList();
+
+            assertEquals(Set.of("Q-007", "WR-2", one + "/" + id, other + "/" + id), Set.copyOf(values(ids)),
+                                "one whose scope cannot be read has no address to complete");
+        }
+    }
+
+    /** Ends the item before it and begins a decision, whose end is that of the item the suffix is written into. */
+    private static String decisionAfter(String scope, String id) {
+        return "\"},\"blocks\":\"plan\"},{\"kind\":\"decision\",\"link\":\"/api/v1/" + scope + "/decisions/" + id
+                            + "\",\"plan\":{\"id\":\"fix-relay\",\"title\":\"" + Generators.letterStrings(4, 8).next();
     }
 
     @Test

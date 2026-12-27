@@ -739,7 +739,13 @@ final class WorkChatDialogue {
      */
     private boolean namesStatusTarget(String line, ChatLoopState loop) {
         var id = line.substring(openKey().length() + 1).trim();
-        return loop.statusTargets.containsKey(id);
+        return statusTarget(id, loop) != null;
+    }
+
+    /** @return the target a status line named, by its id as it is kept or, of a decision, by its id alone */
+    private @Nullable OpenTarget statusTarget(String id, ChatLoopState loop) {
+        var target = loop.statusTargets.get(id);
+        return target != null ? target : loop.statusTargets.get(decisionAddress(id));
     }
 
     private String escapedMessage(String first) {
@@ -1722,7 +1728,7 @@ final class WorkChatDialogue {
     }
 
     private boolean openTarget(@Nullable String id, ChatLoopState loop) {
-        var target = id != null ? loop.statusTargets.get(id) : loop.lastStatusTarget;
+        var target = id != null ? statusTarget(id, loop) : loop.lastStatusTarget;
         if (target == null) {
             prompt.line("operator.actions.chat.nothing_to_open", Map.of());
             return false;
@@ -1760,14 +1766,26 @@ final class WorkChatDialogue {
         var parts = new ArrayList<String>();
         parts.add(OutputSafety.stripControlSequences(id));
         parts.add(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.status.open", Map.of()));
-        var envelope = client.decision(id);
+        var address = decisionAddress(id);
+        var envelope = client.decision(address);
         if (envelope != null) {
             parts.add(DecisionBlockWords.text(prompt.locale(), envelope.blocks()));
         }
         printStatusLine(Glyphs.DIAMOND, String.join(DOT, parts), openHint());
-        var target = new OpenTarget("decision", id, null);
-        loop.statusTargets.put(id, target);
+        var target = new OpenTarget("decision", address, null);
+        loop.statusTargets.put(address, target);
         loop.lastStatusTarget = target;
+    }
+
+    /**
+     * A decision's id is unique within its scope only, so an id alone is one of the scope the chat is
+     * about, and never the one another scope has under the same id.
+     *
+     * @param named the id or the address across scopes a line names
+     * @return the address across scopes
+     */
+    private String decisionAddress(String named) {
+        return named.contains("/") ? named : ownerId() + "/" + named;
     }
 
     private void showHoldStatus(String id, ChatLoopState loop) {

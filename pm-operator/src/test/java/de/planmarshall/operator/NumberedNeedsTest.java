@@ -111,7 +111,7 @@ class NumberedNeedsTest {
             var rewritten = fx.console.resolveNumberedArgument("answer 6", new PrintWriter(fx.rendered, true),
                                 fx.terminal);
 
-            assertEquals("answer Q-007", rewritten);
+            assertEquals("answer fix-relay/Q-007", rewritten);
             assertEquals("answer Q-007", fx.console.resolveNumberedArgument("answer Q-007",
                                                     new PrintWriter(fx.rendered, true), fx.terminal),
                                 "an id is always accepted");
