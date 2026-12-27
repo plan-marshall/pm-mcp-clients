@@ -1,0 +1,52 @@
+= The Marshal
+:toc: macro
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+
+The mascot of plan-marshall: a bear with a cowboy hat, a gold star and a clipboard. He is a Blender model built from numbers and drawn as a cartoon. Every picture of him in this folder comes from that one model.
+
+To see him, open link:gallery.html[the image gallery] in a browser. It needs no server.
+
+toc::[]
+
+== What Is Where
+
+[cols="1,3",options="header"]
+|===
+|Place |Content
+
+|link:gallery.html[`gallery.html`]
+|All pictures on one page, light and dark, with a view at 300 %.
+
+|`images/`
+|The final pictures: one per pose, 1440 px high, lossless, with a transparent background. The default marshal also turned by 25° to both sides.
+
+|`blend/`
+|`marshal.blend`, the default marshal to open in Blender.
+
+|`scripts/`
+|The model, the poses and the commands. The model is the source; `images/` and `blend/` are written from it.
+
+|`doc/`
+|The three documents below.
+|===
+
+== Documents
+
+* link:doc/design.adoc[Design]: who he is, what never changes, how the model is built.
+* link:doc/lessons.adoc[Lessons]: what did not work, and what does.
+* link:doc/how-to.adoc[How-Tos]: look at him in Blender, change a colour, add a pose, draw everything again.
+
+Where the app shows him, and what each pose means there, is stated in link:../../design/web-app/brand-mark-mascot.adoc[Design: Web App, The Mascot].
+
+== Draw Everything Again
+
+[source,bash]
+----
+cd doc/resources/mascot/scripts
+python3 files.py --images
+----
+
+This takes about a minute and writes `images/` and `blend/`. The link:doc/how-to.adoc#needs[How-Tos] say what must be installed.

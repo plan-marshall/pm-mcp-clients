@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The marshal: image gallery</title>
+<style>
+  /* the two page colours are those of the app, pm-web-app/src/styles/tokens.css */
+  :root { color-scheme: light; --page: #f7f7f5; --ink: #16181d; --soft: #575c66; --line: #d3d4cf; --raised: #fff; --act: #a8480a; }
+  :root.dark { color-scheme: dark; --page: #0e1116; --ink: #e8eaee; --soft: #a3aab5; --line: #2d333d; --raised: #161b22; --act: #ffa04d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main, .bar > div { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+  main { padding-bottom: 72px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 28px 0 8px; }
+  h2 { font-size: 21px; margin: 52px 0 4px; scroll-margin-top: 72px; }
+  p { margin: 4px 0 16px; max-width: 70ch; }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+  .bar { position: sticky; top: 0; z-index: 1; background: var(--page); border-bottom: 1px solid var(--line); }
+  .bar > div, .bar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding-block: 8px; }
+  .act { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+  .act[aria-pressed='true'] { border-color: var(--act); box-shadow: inset 0 0 0 1px var(--act); }
+  .end { margin-left: auto; }
+  .row { display: grid; gap: 28px 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+  figure { margin: 0; min-width: 0; }
+  figcaption { margin-top: 6px; font-size: 15px; color: var(--soft); }
+  figcaption b { color: var(--ink); }
+  .picture { display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; cursor: zoom-in; }
+  .picture img { display: block; width: 100%; height: 340px; object-fit: contain; }
+  .large .picture img { height: 460px; }
+  .bust .picture img { width: auto; max-width: 100%; height: 200px; margin: 0 auto; object-fit: cover; object-position: top; }
+  .strip { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .strip img { height: 120px; }
+  dialog { width: 96vw; height: 94vh; max-width: none; max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--page); color: var(--ink); }
+  dialog[open] { display: flex; flex-direction: column; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); }
+  .view { flex: 1; min-height: 0; overflow: auto; }
+  .view img { display: block; margin: auto; }
+  .view.fit img { width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+<div class="bar"><div>
+  <nav aria-label="Sections"><a href="#default">Default</a><a href="#turned">Turned</a><a href="#poses">Poses</a><a href="#busts">Busts</a><a href="#spare">Spare poses</a><a href="#small">Small</a><a href="README.adoc">Documents</a></nav>
+  <button class="act end" id="dark" aria-pressed="false">Dark page</button>
+</div></div>
+<main>
+  <h1>The marshal: image gallery</h1>
+  <p>Nine poses and two spare ones, all drawn from one model. Click a picture to see it at 100 % or 300 %.</p>
+
+  <h2 id="default">The default marshal</h2>
+  <p>The clipboard shows a plan under way: four of six steps are ticked.</p>
+  <div class="row large" data-row="source"></div>
+
+  <h2 id="turned">Turned by 25°</h2>
+  <p>The lines stay whole and smooth from both sides.</p>
+  <div class="row large" data-row="source-turned-left source-turned-right"></div>
+
+  <h2 id="poses">The poses</h2>
+  <div class="row" data-row="poses"></div>
+
+  <h2 id="busts">Head and shoulders</h2>
+  <p>The same pictures, cut as the app shows them where there is little room.</p>
+  <div class="row bust" data-row="busts"></div>
+
+  <h2 id="spare">Spare poses</h2>
+  <p>Two further ideas for “all clear”, kept for other states. The app gets no files of them until a state uses them.</p>
+  <div class="row" data-row="spare"></div>
+
+  <h2 id="small">120 pixels high</h2>
+  <p>On white and on the light and dark page colours of the app.</p>
+  <div class="strip" style="background: #fff"></div>
+  <div class="strip" style="background: #f7f7f5"></div>
+  <div class="strip" style="background: #0e1116"></div>
+</main>
+
+<dialog aria-label="Picture">
+  <div class="tools">
+    <button class="act" data-zoom="0">Fit</button><button class="act" data-zoom="1">100 %</button><button class="act" data-zoom="3">300 %</button>
+    <b id="name"></b><button class="act end" id="close">Close</button>
+  </div>
+  <div class="view" role="region" aria-label="The picture, to scroll" tabindex="0"><img alt=""></div>
+</dialog>
+
+<script>
+  const BUSTS = {"access-ended": 1.2764, "all-clear": 1.1111, "confused": 1.1055, "done": 0.9951, "questioning": 1.1558, "searching": 0.9648, "source": 1.25, "hat-off": 0, "thumbs-up": 0, "start-here": 0.995, "welcome": 1.0151}; // written by scripts/files.py: every pose, with the width of its bust for its height; 0 is a spare one
+  // what is said below a picture; the poses stand in this order, one without words comes last
+  const WORDS = {
+    'source': 'Used wherever no other pose fits.',
+    'welcome': 'Greets someone who has just arrived.',
+    'done': 'All six steps are ticked.',
+    'all-clear': 'Nothing waits: he leans on the finished plan.',
+    'start-here': 'Points down to where to begin.',
+    'searching': 'Looks out from under the brim.',
+    'access-ended': 'Open paws, the plan lies on the floor.',
+    'confused': 'Something failed and he does not get on.',
+    'questioning': 'What was asked for is not there.',
+    'thumbs-up': 'Thumb up, one paw at the belt.',
+    'hat-off': 'Lifts his hat.',
+  };
+  const TURNED = { 'source-turned-left': 'Turned to the left', 'source-turned-right': 'Turned to the right' };
+  const ALL = [...new Set([...Object.keys(WORDS), ...Object.keys(BUSTS)])].filter((name) => name in BUSTS);
+  const APP = ALL.filter((name) => BUSTS[name]);
+  const ROWS = {
+    poses: APP.filter((name) => name !== 'source'),
+    busts: APP,
+    spare: ALL.filter((name) => !BUSTS[name]),
+  };
+  const HIGH = 360; // the height of a full figure at 100 %, in pixels
+  const one = (what) => document.querySelector(what);
+  const all = (what) => [...document.querySelectorAll(what)];
+  const file = (name) => `images/mascot-${name}.webp`;
+  const make = (tag, rest, ...inner) => { const made = Object.assign(document.createElement(tag), rest); made.append(...inner); return made; };
+
+  for (const row of all('[data-row]')) {
+    for (const name of ROWS[row.dataset.row] ?? row.dataset.row.split(' ')) {
+      const title = TURNED[name] ?? name, words = WORDS[name];
+      const image = make('img', { src: file(name), alt: title });
+      if (row.classList.contains('bust')) image.style.aspectRatio = BUSTS[name];
+      const button = make('button', { className: 'picture', type: 'button' }, image);
+      button.addEventListener('click', () => open(name));
+      const caption = make('figcaption', {}, make('b', { textContent: title }));
+      if (words && !row.classList.contains('bust')) caption.append(` ${words}`);
+      row.append(make('figure', {}, button, caption));
+    }
+  }
+  for (const strip of all('.strip')) strip.append(...APP.map((name) => make('img', { src: file(name), alt: `${name}, small` })));
+
+  const dialog = one('dialog'), view = one('.view'), large = one('.view img');
+  function zoom(times) {
+    for (const button of all('[data-zoom]')) button.setAttribute('aria-pressed', Number(button.dataset.zoom) === times);
+    view.classList.toggle('fit', times === 0);
+    large.style.height = times ? `${HIGH * times}px` : '';
+    view.scrollTo((view.scrollWidth - view.clientWidth) / 2, 0);
+  }
+  function open(name) {
+    large.src = file(name);
+    large.alt = one('#name').textContent = TURNED[name] ?? name;
+    dialog.showModal();
+    zoom(0);
+  }
+  for (const button of all('[data-zoom]')) button.addEventListener('click', () => zoom(Number(button.dataset.zoom)));
+  one('#close').addEventListener('click', () => dialog.close());
+  one('#dark').addEventListener('click', (event) => {
+    event.currentTarget.setAttribute('aria-pressed', document.documentElement.classList.toggle('dark'));
+  });
+</script>
+</body>
+</html>

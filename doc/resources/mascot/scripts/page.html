@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root { --page: #f6f4ef; --card: #fff; --ink: #221a13; --soft: #665a4e; --edge: #d8d0c4; --act: #9a4a08; --on: #fff; --size: 1; color-scheme: light; }
+:root[data-theme="dark"] { --page: #14171c; --card: #1d2128; --ink: #ece7df; --soft: #b0a79b; --edge: #3a404a; --act: #f0a04c; --on: #1a1208; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: calc(16px * var(--size))/1.45 system-ui, sans-serif; }
+header, main { padding: 16px 24px; max-width: 2200px; margin: auto; }
+header { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; }
+h1 { font-size: 1.45em; margin: 0; } h2 { font-size: 1.15em; margin: 28px 0 10px; }
+button, select, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 6px 12px; min-height: 36px; }
+button { cursor: pointer; } button[aria-pressed="true"], button.main { background: var(--act); color: var(--on); border-color: var(--act); }
+:focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+a { color: var(--act); }
+.layout { display: grid; grid-template-columns: minmax(220px, 20%) 1fr; gap: 20px; align-items: start; }
+.source { position: sticky; top: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 2px solid var(--edge); border-radius: 14px; padding: 12px; }
+.card.best { border-color: var(--act); } .card.out { opacity: .5; }
+.card h3 { margin: 0; font-size: 1.25em; display: flex; gap: 10px; align-items: baseline; }
+.line { font-size: .75em; font-weight: 400; color: var(--soft); }
+.big { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.big img { width: 100%; display: block; }
+.small { border-radius: 10px; overflow: hidden; margin: 6px 0; }
+.small span { display: flex; align-items: end; justify-content: center; }
+.small .l { background: #fff; } .small .d { background: #14171c; }
+.words { color: var(--soft); margin: 6px 0; padding-left: 20px; } .base { margin: 6px 0 0; } .note { margin: 4px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+table { border-collapse: collapse; background: var(--card); border-radius: 12px; } td, th { text-align: left; padding: 6px 12px; border-bottom: 1px solid var(--edge); }
+textarea { width: 100%; min-height: 90px; } #text { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; }
+dialog { width: 96vw; max-width: none; height: 94vh; max-height: none; border: 1px solid var(--edge); border-radius: 14px; background: var(--card); color: var(--ink); padding: 12px; }
+dialog[open] { display: flex; flex-direction: column; gap: 10px; } dialog::backdrop { background: #000a; }
+.pair { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pane { overflow: auto; border-radius: 10px; background: #fff; } .pane.dark { background: #14171c; } .pane img { display: block; margin: auto; height: var(--zoom, 74vh); max-width: none; }
+.tree { display: grid; gap: 18px; } .gen { display: flex; flex-wrap: wrap; gap: 10px; }
+.gen figure { margin: 0; width: 150px; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 6px; } .gen img { width: 100%; } .gen figcaption { font-size: .85em; }
+pre { background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 10px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <nav class="row" id="nav" aria-label="Generations"></nav>
+  <div class="row">
+    <button id="pose" aria-pressed="false">With the plan</button>
+    <button id="theme" aria-pressed="false">Dark page</button>
+    <button id="less" aria-label="Smaller text">A−</button><button id="more" aria-label="Larger text">A+</button>
+  </div>
+</header>
+<main id="main"></main>
+<dialog id="viewer" aria-label="Compare two">
+  <div class="row">
+    <label>Left <select id="a"></select></label><label>Right <select id="b"></select></label>
+    <label>Size <input id="zoom" type="range" min="40" max="320" value="74"></label>
+    <button id="shade" aria-pressed="false">Dark</button><button id="close" class="main">Close</button>
+  </div>
+  <div class="pair"><div class="pane" id="pa"><img alt=""></div><div class="pane" id="pb"><img alt=""></div></div>
+</dialog>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const LINES = { close: 'close to the source', pig: 'guinea pig', surprise: 'surprise', bold: 'bold' };
+const store = `marshal-${D.family}-${D.generation}`;
+let pose = 'welcome';
+const here = D.candidates.filter((c) => c.generation === D.generation);
+const S = Object.assign({ best: null, keep: [], out: [], take: {}, push: {}, mark: {}, words: '' }, read());
+function read() { try { return JSON.parse(localStorage.getItem(store)) || {}; } catch { return {}; } }
+function save() { try { localStorage.setItem(store, JSON.stringify(S)); } catch { /* the choice lasts as long as the page */ } }
+const src = (c) => (c ? `${c.folder}/c${String(c.number).padStart(3, '0')}-${pose}.png` : 'source.png');
+const byNumber = (n) => D.candidates.find((c) => c.number === Number(n));
+
+function text() {
+  const lines = [`MARSHAL generation ${D.generation} of family ${D.family} after ${D.choices.length} choices`];
+  if (S.best) lines.push(`favourite: ${S.best}`);
+  if (S.keep.length) lines.push(`keep: ${S.keep.join(', ')}`);
+  if (S.out.length) lines.push(`out: ${S.out.join(', ')}`);
+  for (const a of Object.keys(D.aspects)) {
+    const wish = [S.take[a] && `from ${S.take[a]}`, S.push[a], S.mark[a]].filter(Boolean);
+    if (wish.length) lines.push(`${a}: ${wish.join(', ')}`);
+  }
+  if (S.words.trim()) lines.push(`words: ${S.words.trim()}`);
+  return lines.join('\n');
+}
+function toggle(label, on, act) { const b = el('button', { type: 'button', textContent: label, onclick: act }); b.setAttribute('aria-pressed', String(on)); return b; }
+function flip(list, n) { const i = list.indexOf(n); if (i < 0) list.push(n); else list.splice(i, 1); }
+
+function card(c) {
+  const n = c.number;
+  const image = (size) => el('img', { src: src(c), width: size, height: size, alt: '', loading: 'lazy' });
+  const root = el('article', { className: `card${S.best === n ? ' best' : ''}${S.out.includes(n) ? ' out' : ''}` },
+    el('h3', {}, String(n), el('span', { className: 'line', textContent: LINES[c.line] || c.line })),
+    el('button', { className: 'big', type: 'button', ariaLabel: `Look at ${n} closely`, onclick: () => view(n) }, el('img', { src: src(c), alt: `Candidate ${n}` })),
+    el('div', { className: 'small' }, el('span', { className: 'l' }, image(200), image(120)), el('span', { className: 'd' }, image(200), image(120))));
+  if (c.note) root.append(el('p', { className: 'note', textContent: c.note }));
+  if (c.parents.length) root.append(el('p', { className: 'base', textContent: `Parents: ${c.parents.join(' and ')}` }));
+  root.append(el('p', { className: 'base', textContent: `${c.base}:` }), el('ul', { className: 'words' }, ...(c.words.length ? c.words : ['no difference to see']).map((w) => el('li', { textContent: w }))));
+  root.append(el('div', { className: 'row' },
+    toggle('Favourite', S.best === n, () => { S.best = S.best === n ? null : n; S.out = S.out.filter((x) => x !== n); draw(); }),
+    toggle('Keep as parent', S.keep.includes(n), () => { flip(S.keep, n); S.out = S.out.filter((x) => x !== n); draw(); }),
+    toggle('Out', S.out.includes(n), () => { flip(S.out, n); S.keep = S.keep.filter((x) => x !== n); if (S.best === n) S.best = null; draw(); })));
+  return root;
+}
+function aspects() {
+  const rows = Object.entries(D.aspects).map(([key, name]) => {
+    const pick = el('select', { ariaLabel: `${name} from`, onchange: (e) => { S.take[key] = Number(e.target.value) || undefined; refresh(); } },
+      el('option', { value: '', textContent: 'as it comes' }), ...here.map((c) => el('option', { value: c.number, textContent: `from ${c.number}`, selected: S.take[key] === c.number })));
+    const push = (way) => toggle(way === 'more' ? 'More' : 'Less', S.push[key] === way, () => { S.push[key] = S.push[key] === way ? undefined : way; draw(); });
+    const mark = D.frozen[key] ? 'open' : 'freeze';
+    return el('tr', {}, el('th', { scope: 'row', textContent: name }), el('td', {}, pick), el('td', {}, el('span', { className: 'row' }, push('more'), push('less'))),
+      el('td', {}, toggle(mark === 'open' ? `Open again (frozen from ${D.frozen[key]})` : 'Freeze', S.mark[key] === mark, () => { S.mark[key] = S.mark[key] === mark ? undefined : mark; draw(); })));
+  });
+  return el('table', {}, el('thead', {}, el('tr', {}, ...['Aspect', 'Take it', 'Further from the source', 'Settled'].map((t) => el('th', { scope: 'col', textContent: t })))), el('tbody', {}, ...rows));
+}
+function refresh() { save(); if ($('text')) $('text').value = text(); }
+function chooser() {
+  const words = el('textarea', { value: S.words, ariaLabel: 'In your own words', placeholder: 'Anything else, in your own words', oninput: (e) => { S.words = e.target.value; refresh(); } });
+  const copy = el('button', { className: 'main', type: 'button', textContent: 'Copy the choice', onclick: async () => {
+    const box = $('text'); box.select();
+    try { await navigator.clipboard.writeText(box.value); } catch { document.execCommand('copy'); }
+    copy.textContent = 'Copied. Paste it into the session.'; } });
+  return [el('h2', { textContent: 'By aspect' }), aspects(), el('h2', { textContent: 'In your own words' }), words,
+    el('h2', { textContent: 'Your choice' }), el('textarea', { id: 'text', readOnly: true, value: text(), ariaLabel: 'The choice as text' }), copy];
+}
+function tree() {
+  const gens = [];
+  for (let g = 1; g <= D.last; g += 1) {
+    const said = D.choices.filter((c) => c.generation === g);
+    gens.push(el('section', {}, el('h2', {}, el('a', { href: `generation-${g}.html`, textContent: `Generation ${g}` })),
+      el('div', { className: 'gen' }, ...D.candidates.filter((c) => c.generation === g).map((c) => el('figure', {},
+        el('button', { className: 'big', type: 'button', ariaLabel: `Look at ${c.number} closely`, onclick: () => view(c.number) }, el('img', { src: src(c), alt: '', loading: 'lazy' })),
+        el('figcaption', {}, el('strong', { textContent: String(c.number) }), ` ${LINES[c.line] || c.line}${c.parents.length ? `, from ${c.parents.join(' and ')}` : ''}`)))),
+      ...said.map((c) => el('pre', { textContent: c.text }))));
+  }
+  return el('div', { className: 'tree' }, ...gens);
+}
+function draw() {
+  const at = window.scrollY;
+  const controls = () => [...$('main').querySelectorAll('button, select, textarea')];
+  const focused = controls().indexOf(document.activeElement); // the same controls come back, in the same order
+  if (D.generation) {
+    $('main').replaceChildren(el('div', { className: 'layout' },
+      el('aside', { className: 'card source' }, ...(D.source ? [el('h3', { textContent: 'Source' }), el('button', { className: 'big', type: 'button', ariaLabel: 'Look at the source closely', onclick: () => view(0) }, el('img', { src: 'source.png', alt: 'The source picture' }))] : []),
+        el('p', { className: 'note', textContent: 'Click a picture to see it large beside any other.' })),
+      el('div', {}, el('div', { className: 'cards' }, ...here.map(card)), ...chooser())));
+  } else $('main').replaceChildren(tree());
+  refresh(); window.scrollTo(0, at);
+  if (focused >= 0) controls()[focused].focus({ preventScroll: true });
+}
+function options(select, chosen) { select.replaceChildren(...(D.source ? [el('option', { value: 0, textContent: 'Source' })] : []), ...D.candidates.map((c) => el('option', { value: c.number, textContent: `${c.number} (generation ${c.generation})` }))); select.value = chosen; if (select.selectedIndex < 0) select.selectedIndex = 0; }
+function show() { $('pa').firstChild.src = src(byNumber($('a').value)); $('pb').firstChild.src = src(byNumber($('b').value)); document.documentElement.style.setProperty('--zoom', `${$('zoom').value}vh`); }
+function view(n) { options($('a'), S.best && S.best !== n && byNumber(S.best) ? S.best : 0); options($('b'), n); show(); $('viewer').showModal(); }
+for (const id of ['a', 'b', 'zoom']) $(id).oninput = show;
+$('close').onclick = () => $('viewer').close();
+$('shade').onclick = () => { const on = $('pa').classList.toggle('dark'); $('pb').classList.toggle('dark', on); $('shade').setAttribute('aria-pressed', String(on)); };
+let locked = false;
+$('pa').onscroll = () => { if (!locked) { locked = true; $('pb').scrollTo($('pa').scrollLeft, $('pa').scrollTop); requestAnimationFrame(() => { locked = false; }); } };
+$('pose').onclick = () => { pose = pose === 'welcome' ? 'source' : 'welcome'; $('pose').setAttribute('aria-pressed', String(pose === 'source')); draw(); };
+$('theme').onclick = () => { const dark = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; $('theme').setAttribute('aria-pressed', String(dark)); };
+let size = 1; const resize = (by) => { size = Math.min(1.8, Math.max(0.8, size + by)); document.documentElement.style.setProperty('--size', size); };
+$('less').onclick = () => resize(-0.1); $('more').onclick = () => resize(0.1);
+$('title').textContent = document.title;
+$('nav').append(el('a', { href: 'index.html', textContent: 'Family tree' }), ...Array.from({ length: D.last }, (_, i) => el('a', { href: `generation-${i + 1}.html`, textContent: `Generation ${i + 1}` })));
+draw();
+</script>
+</body>
+</html>

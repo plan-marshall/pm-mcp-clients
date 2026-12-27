@@ -10,6 +10,8 @@ link:../README.adoc[Design] » link:README.adoc[Web App] » link:brand-mark.adoc
 
 Status: `AGREED`. A part of link:brand-mark-mascot.adoc[The Mascot]: one text for each pose, its whole brief. The part `POSE` says what the figure does, how it looks and what it must not do; it holds whatever draws the picture. The other parts are for an image tool, which takes a text whole, together with the reference picture `planmarshall.png` (link:brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]). A picture that does not match the reference (another hat, a neckerchief, a pencil) is not this bear and is not taken.
 
+The marshal of the app comes from a model of his own, not from an image tool. What the accepted poses show is stated in link:brand-mark-mascot.adoc#pose-briefs[The Mascot, Briefs per Pose]; where a text here differs, that table counts.
+
 A bust is cut from the picture of the whole figure, so every text asks for the whole figure.
 
 [#text-welcome]
