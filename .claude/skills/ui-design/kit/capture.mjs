@@ -61,7 +61,11 @@ async function grab() {
     styles.push([id, await inline(text, sheet.href ?? location.href)]);
   }
   const body = document.body.cloneNode(true);
-  for (const node of body.querySelectorAll('script, noscript')) node.remove();
+  for (const node of body.querySelectorAll('script, noscript, iframe, object, embed')) node.remove();
+  for (const node of body.querySelectorAll('[href^="javascript:" i], [action^="javascript:" i]')) {
+    node.removeAttribute('href');
+    node.removeAttribute('action');
+  }
   const live = [...document.body.querySelectorAll('input, textarea, select')];
   [...body.querySelectorAll('input, textarea, select')].forEach((copy, index) => {
     const original = live[index];
@@ -74,8 +78,10 @@ async function grab() {
     for (const attribute of [...node.attributes]) if (attribute.name.startsWith('on')) node.removeAttribute(attribute.name);
   }
   for (const image of body.querySelectorAll('img[src]')) {
-    const data = await inline(`url(${image.getAttribute('src')})`, location.href);
-    image.setAttribute('src', data.slice(5, -2));
+    const source = image.getAttribute('src');
+    if (source.startsWith('data:')) continue;
+    const data = /^url\("(data:[^"]+)"\)$/.exec(await inline(`url(${source})`, location.href))?.[1];
+    if (data) image.setAttribute('src', data);
   }
   return {
     frame: { html: body.innerHTML, bodyClass: document.body.className, title: document.title, url: location.pathname + location.search, height: document.documentElement.scrollHeight },

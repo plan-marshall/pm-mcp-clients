@@ -14,7 +14,10 @@ if (!file) {
 }
 const tree = process.argv.includes('--tree') ? process.argv[process.argv.indexOf('--tree') + 1] : process.env.WT;
 const folder = path.dirname(path.resolve(file));
+// A long report may keep the findings' bodies in findings.md beside it; both are read as one.
+const beside = path.join(folder, 'findings.md');
 const text = fs.readFileSync(file, 'utf8');
+const whole = fs.existsSync(beside) && path.resolve(file) !== beside ? `${text}\n${fs.readFileSync(beside, 'utf8')}` : text;
 const SEVERITIES = ['blocker', 'major', 'minor', 'polish'];
 const SERIES = { 'web-visual': 'WV', 'web-code': 'WC', 'cli-visual': 'CV', 'cli-code': 'CC' };
 const faults = [];
@@ -23,18 +26,24 @@ const head = (name) => new RegExp(`^${name}:\\s*(.+)$`, 'mi').exec(text)?.[1].tr
 const audit = head('Audit');
 const series = SERIES[(audit ?? '').split(/\s+/).slice(0, 2).join('-')];
 if (!series) faults.push('the head names no "Audit: <web|cli> <visual|code> <normal|full>"');
-for (const name of ['Commit', 'Verdict', 'Counts', 'Duration', 'Looked at']) {
+const required = ['Commit', 'Verdict', 'Counts', 'Duration', 'Looked at', 'Baseline'];
+// A normal run and a scoped one say what they left out, so that nobody reads a part as the whole.
+if (/\bnormal\b/.test(audit ?? '') || head('Scope')) required.push('Not looked at');
+for (const name of required) {
   if (!head(name)) faults.push(`the head has no "${name}:" line`);
 }
 
 // A finding: "### WV-012 · major · title", then its lines up to the next heading.
 const findings = [];
-const blocks = text.split(/^(?=#{2,3} )/m);
+const blocks = whole.split(/^(?=#{2,3} )/m);
+const bodied = new Set(blocks.filter((b) => /^- Where:/m.test(b)).map((b) => /^### ([A-Z]{2}-\d{3}) /.exec(b)?.[1]));
 for (const block of blocks) {
   const match = /^### ([A-Z]{2})-(\d{3}) · (\w+) · (.+)$/m.exec(block.split('\n')[0]);
   if (!match) continue;
   const [, prefix, number, severity, title] = match;
   const id = `${prefix}-${number}`;
+  // The heading alone, repeated in report.md for a finding whose body is in findings.md, is not a second finding.
+  if (bodied.has(id) && !/^- Where:/m.test(block)) continue;
   const line = (name) => new RegExp(`^- ${name}:\\s*(.+)$`, 'm').exec(block)?.[1].trim();
   findings.push({ id, number: Number(number), severity, cluster: line('Cluster') });
   if (series && prefix !== series) faults.push(`${id}: the series of this audit is ${series}`);
@@ -49,12 +58,19 @@ for (const block of blocks) {
     if (!there) faults.push(`${id}: evidence ${cited} is neither in the report's folder nor in the tree`);
   }
 }
+// Ids are kept across runs and findings are ordered by severity, so neither order nor a start at 1 is asked for.
+// Only a first run of a series (Baseline: none) must use 1..n without a gap.
 const seen = new Set();
-findings.forEach((finding, index) => {
+for (const finding of findings) {
   if (seen.has(finding.id)) faults.push(`${finding.id}: the id is taken twice`);
   seen.add(finding.id);
-  if (finding.number !== index + 1) faults.push(`${finding.id}: the series has a gap or is out of order here`);
-});
+}
+if (/^none\b/i.test(head('Baseline') ?? '')) {
+  const numbers = new Set(findings.map((finding) => finding.number));
+  for (let n = 1; n <= findings.length; n += 1) {
+    if (!numbers.has(n)) faults.push(`a first run numbers its findings 1 to ${findings.length}: ${series}-${String(n).padStart(3, '0')} is missing`);
+  }
+}
 
 const counted = Object.fromEntries(SEVERITIES.map((s) => [s, findings.filter((f) => f.severity === s).length]));
 const stated = Object.fromEntries(

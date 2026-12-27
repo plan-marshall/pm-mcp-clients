@@ -2,6 +2,7 @@
 // and no row names one the tree does not have. A list that went stale fails here, before a run spends an hour on it.
 // usage: node check-rows.mjs [<tree root>]     exit 1 with one line per finding
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const ROUTES = 'pm-web-app/src/routes';
@@ -164,7 +165,8 @@ export function checkScenarios(web, cli, tree) {
   return found;
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+// Run as a command (also through a link or a path with a space), not when imported.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const here = path.dirname(new URL(import.meta.url).pathname);
   const root = path.resolve(process.argv[2] ?? path.join(here, '../../../..'));
   const list = (name) => JSON.parse(fs.readFileSync(path.join(here, '../rows', `${name}.json`), 'utf8')).rows;

@@ -47,7 +47,9 @@ for (const row of rows) {
     for (const locale of locales) {
       const lang = locale.slice(0, 2).toLowerCase();
       // A step is a string, or one text per language where the key to press is a letter of the language.
-      const before = (row.before ?? []).map((step) => (typeof step === 'string' ? step : step[lang])).join(';;');
+      // The client speaks German for a German locale and English for every other one (C, POSIX, another language).
+      const spoken = lang === 'de' ? 'de' : 'en';
+      const before = (row.before ?? []).map((step) => (typeof step === 'string' ? step : step[spoken])).join(';;');
       const name = `${row.id}__${size}-${lang}`;
       const base = [name, row.scenario, row.state ?? '-', row.command, row.leave ?? '-', size, locale, environment];
       const tail = row.broadcast ? [before || '-', row.broadcast] : before ? [before] : [];

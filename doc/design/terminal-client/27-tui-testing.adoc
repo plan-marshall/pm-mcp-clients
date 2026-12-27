@@ -206,7 +206,9 @@ blank lines and lines that start with `#` are left out there too.
 
 |columns x rows
 |The pinned terminal size, or `pipe` for a line that runs without a terminal: the verb's standard
-input is empty, and its standard output, its standard error and its exit code are written apart
+input is empty, and its standard output, its standard error and its exit code are written apart.
+Such a line types no key and sends no broadcast: its fields for them are not read. `0x0` means the same
+as `pipe` and is no terminal size
 
 |locale
 |The `LANG` of the child
@@ -298,7 +300,8 @@ cost the others. Without it every failure of the set fails the test, after all l
 |Runs `n` captures at a time, each with a mock and a terminal of its own. The default is 1.
 
 |`-Dpm.screens.resume=true`
-|Leaves out the lines `results.tsv` of an earlier run into the same directory records as written.
+|Leaves out the lines `results.tsv` of an earlier run into the same directory records as written. The file is
+written when a run ends, so a run that was killed leaves none and is taken again from its first line.
 |===
 
 The screen is captured only once something was drawn: a full-screen view enters the alternate

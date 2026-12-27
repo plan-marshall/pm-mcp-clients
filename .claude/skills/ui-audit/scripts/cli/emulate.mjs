@@ -3,6 +3,7 @@
 // screen reader cannot pass as a correct picture. It shares no code with cli/grid.js on purpose.
 // usage: node cli/emulate.mjs <raw output file> <COLUMNSxROWS>      prints the screen
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const BLANK = [' ', '-'];
 const LINE_DRAWING = { q: '─', x: '│', l: '┌', k: '┐', m: '└', j: '┘', t: '├', u: '┤' };
@@ -232,7 +233,8 @@ export function replay(raw, columns, rows) {
   return terminal.screen;
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+// Run as a command (also through a link or a path with a space), not when imported.
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const [columns, rows] = (process.argv[3] ?? '').split('x').map(Number);
   if (!process.argv[2] || !columns || !rows) {
     console.error('usage: node cli/emulate.mjs <raw output file> <COLUMNSxROWS>');

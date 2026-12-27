@@ -8,12 +8,14 @@ const OUT = process.env.OUT;
 const modules = process.env.UI_AUDIT_NODE_MODULES;
 if (!OUT || !modules) throw new Error('source the session.env that prepare.sh wrote');
 const { chromium } = await import(`${modules}/playwright/index.mjs`);
-const by = process.argv.includes('--by') ? process.argv[process.argv.indexOf('--by') + 1] : 'row';
+// Default: a web row's variants on one sheet; terminal captures by size and language, as a terminal row is one capture.
+const by = process.argv.includes('--by') ? process.argv[process.argv.indexOf('--by') + 1] : undefined;
 const { pictures } = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8'));
 
 const groups = new Map();
 for (const picture of pictures) {
-  const key = by === 'variant' ? `${picture.client}-${picture.variant}` : `${picture.client}-${picture.row}`;
+  const grouping = by ?? (picture.client === 'cli' ? 'variant' : 'row');
+  const key = grouping === 'variant' ? `${picture.client}-${picture.variant}` : `${picture.client}-${picture.row}`;
   groups.set(key, [...(groups.get(key) ?? []), picture]);
 }
 const sheets = path.join(OUT, 'sheets');

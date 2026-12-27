@@ -47,7 +47,12 @@ if (ids.length > 0) {
     [path.join(here, 'capture.mjs'), round, '--ids', ids.join(','), '--widths', widths.join(','), '--langs', langs.join(',')],
     { stdio: 'inherit' },
   );
-  if (done.status !== 0) process.exit(done.status ?? 1);
+  if (done.status !== 0) {
+    // A round whose capture failed was never shown: take it away, so that the next call does not copy it.
+    fs.rmSync(round, { recursive: true, force: true });
+    console.error(`the capture failed, ${round} was not made: are the mock and the app of the session running?`);
+    process.exit(done.status ?? 1);
+  }
 }
 
 const register = path.join(round, 'boards.js');
@@ -75,6 +80,7 @@ if (fs.existsSync(register)) {
 //   sizes              [{ id, w, h }]
 //   change             the name of the function in CHANGES that draws every version but 'before'
 //   text: [], table: { head: [], rows: [[]] }     a board that is read instead of a screen
+//   pictures: [{ title, file }]                    pictures lying in this folder, side by side (terminal screens)
 window.BOARDS = {
   subject: ${JSON.stringify(subject)},
   round: ${number},

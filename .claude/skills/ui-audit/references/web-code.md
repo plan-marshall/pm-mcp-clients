@@ -43,11 +43,9 @@ meant, snippets against the old slot syntax, attachments against `use:`.
 
 **Then the platform.** Load `modern-web-guidance` for what a component rebuilds by hand that the platform has:
 dialogs, popovers, menus, tabs, disclosure, form validation, Enter during composition, copy, date and number
-formatting, storage, streams, focus handling. Every call with telemetry off:
-`DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest search "<two to five words>"`, then `… retrieve "<id>"`;
-never its switches for volatile features or origin trials, and no `.mwgrc`. A guide describes plain HTML, CSS and
-script: judge the Svelte code by the guide's intent, cite the guide's id, and name the feature's Baseline status
-against the browser target. Below the target it needs a fallback or is a question, not a finding.
+formatting, storage, streams, focus handling. Use it as the skill says, with
+`DISABLE_TELEMETRY=1` in front of every call and its search and retrieve only. Take from it the guide's id to cite
+and the feature's Baseline status, held against the project's browser target. Below the target it needs a fallback or is a question, not a finding.
 
 Run the old-pattern scan once: `.claude/skills/ui-audit/scripts/legacy-scan.sh "$OUT/session.env"`. It copies the
 source outside every git checkout, scans it and writes `$OUT/legacy-scan.json`. Hold every match against its

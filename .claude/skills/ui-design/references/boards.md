@@ -60,13 +60,15 @@ proposal.
 A terminal screen is a grid of characters, so its board is one too. Capture today's screens with
 `../ui-audit/scripts/cli/sets.mjs` and `capture.sh`, draw them with `cli/render.mjs` (dark and light palette), and
 write a proposed screen as the same grid: text and attributes at 80x24 and 120x40, in the client's own glyphs and
-its sixteen colours, held against the width of every line. Show them as a `table` or `text` board with the pictures
-beside it, today next to proposed. The client is never started by hand.
+its sixteen colours, held against the width of every line. Copy the pictures into the round's folder and
+show them as a board with `pictures: [{ title, file }]`, today next to proposed; a proposed grid is drawn to a
+picture with the same `cli/grid.js` the audit draws with, so both are in one hand. The client is never started by hand.
 
 ## Checking a round before it is shown
 
 `check.mjs` fails on: an id taken twice, a screen without its capture, a proposed version without a change, more
-than ten choices, a page error, a file loaded from outside the folder, an empty screen, a wrong theme. `--axe` adds
+than ten choices, a page error, a file loaded from outside the folder, an empty screen, a screen whose drawn background does not fit the
+theme asked for, a picture that is not in the folder. `--axe` adds
 the contrast rule on every screen. Then look at each board yourself, in both themes and both widths, as the operator
 will: a check that passes says nothing about a proposal that is ugly or wrong.
 

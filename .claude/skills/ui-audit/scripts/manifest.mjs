@@ -17,9 +17,14 @@ const lines = (file) =>
 const pictures = [];
 const gaps = [];
 
-// The web run: one JSON line per picture.
+// The web run: one JSON line per try of a picture. The last try counts: a row that failed and was taken again is
+// no gap, and a picture taken twice is listed once.
+const tries = new Map();
 for (const line of lines(path.join(OUT, 'web-results.jsonl'))) {
   const entry = JSON.parse(line);
+  tries.set(`${entry.row} ${entry.width}-${entry.lang}-${entry.theme}-${entry.tag ?? ''}`, entry);
+}
+for (const entry of tries.values()) {
   const name = `${entry.row} ${entry.width}-${entry.lang}-${entry.theme}${entry.tag ? `-${entry.tag}` : ''}`;
   if (entry.failed) gaps.push(`failed: ${name}: ${entry.failed}`);
   else if (entry.refused) gaps.push(`refused: ${name}: ${entry.refused}`);

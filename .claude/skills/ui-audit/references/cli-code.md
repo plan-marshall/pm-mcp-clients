@@ -12,7 +12,8 @@ specification is right and the difference is at most a question.
 No installed skill covers picocli or JLine, and what a model remembers of them mixes versions. So:
 
 1. Read the versions from the build, not from memory: `version.jline` in `pm-operator/pom.xml`; picocli is managed by
-   the parent (`./mvnw -q -pl pm-operator dependency:list -DincludeGroupIds=info.picocli,org.jline`, run in `$WT`).
+   the parent POM (`~/.m2/repository/de/planmarshall/pm-mcp-parent/<version>/*.pom`, the version `pom.xml` names).
+   No build is run for it.
 2. Read that version's documentation: the user manual of the release (picocli: `https://picocli.info/` and the
    release's `docs/` in its repository tag; JLine: the wiki and Javadoc of its tag) and, for anything a finding
    rests on, the annotated source of the API in the jar the build resolved (`~/.m2/repository/info/picocli/picocli/<version>/`,

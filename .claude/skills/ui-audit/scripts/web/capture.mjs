@@ -51,7 +51,11 @@ function chosen() {
   return rows.slice(0, Number(value('limit') ?? rows.length));
 }
 
-const tag = value('tag') ? `-${value('tag')}` : '';
+// A preference pass names its pictures after the preference, so that it never overwrites the plain ones.
+const label =
+  value('tag') ??
+  [flag('forced-colors') && 'forced', flag('reduced-motion') && 'still', value('media')].filter(Boolean).join('-');
+const tag = label ? `-${label}` : '';
 const shots = path.join(OUT, 'shots');
 fs.mkdirSync(shots, { recursive: true });
 const results = path.join(OUT, 'web-results.jsonl');
@@ -175,11 +179,13 @@ let written = 0;
 let failed = 0;
 let refused = 0;
 let last;
+const unfit = rows.filter((row) => row.widths && !variants.some((v) => row.widths.includes(v.width)));
+for (const row of unfit) console.log(`not taken: ${row.id} is a row of ${row.widths.join(', ')} px only`);
 
 for (const row of rows) {
   for (const variant of row.widths ? variants.filter((v) => row.widths.includes(v.width)) : variants) {
     const name = `${row.id}__${variant.width}-${variant.lang}-${variant.theme}${tag}`;
-    const entry = { row: row.id, route: row.route, ...variant, tag: value('tag') ?? '' };
+    const entry = { row: row.id, route: row.route, ...variant, tag: label };
     const started = Date.now();
     try {
       // The mock is entered again when the scenario or state changes, and before every row that acts on it.
@@ -234,7 +240,7 @@ for (const row of rows) {
 }
 await browser.close();
 console.log(
-  `${rows.length} rows at ${variants.length} variants against ${APP}: ${written} pictures, ` +
+  `${rows.length - unfit.length} rows at ${variants.length} variants against ${APP} (${unfit.length} fit no chosen width): ${written} pictures, ` +
     `${refused} refused, ${failed} failed; results in ${results}`,
 );
 process.exit(failed + refused > 0 ? 1 : 0);

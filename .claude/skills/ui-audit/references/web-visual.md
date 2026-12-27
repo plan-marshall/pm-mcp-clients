@@ -11,14 +11,14 @@ tree has no row. Rows marked `rest` are the resting state of a route.
 
 | | `normal` | `full` |
 |---|---|---|
-| Rows | Every resting row; for the views changed since the baseline (`git diff --stat <baseline pin>..$COMMIT -- pm-web-app/src`, by route), all their rows: overlays, states, errors | Every row of the list, and the screens the design and the use cases describe that the list does not hold (each becomes a row, a completeness finding or a `mock limit`) |
+| Rows | Every resting row; for the views changed since the baseline (`git diff --stat <baseline pin>..$COMMIT -- pm-web-app/src`: only the names of the changed files are read, `routes/<route>` and `lib/views/<view>` name the view; a change that names none counts for every view), all their rows: overlays, states, errors | Every row of the list, and the screens the design and the use cases describe that the list does not hold (each becomes a row, a completeness finding or a `mock limit`) |
 | Variants | `1440:en:light` and `390:en:dark` | Sixteen a row: 1440, 1024, 768, 390 in `en` and `de`, light and dark |
 | Controls | Not separately | `--controls`: hover and focus of every control, disabled where it is |
 | Preferences | None | One pass each with `--forced-colors`, `--media print`, `--reduced-motion` over the resting rows |
 | Scrolled parts | `--scrolled` on the resting rows | `--scrolled` on all |
 | Tasks | Five by mouse, one by keyboard | All, by mouse, by keyboard and at 390, and each kind of source for a plan and an epic |
 | Change under the eye, hard content | Only for the changed views | All (below) |
-| Server | The dev server (`pm-web-app/start.sh`): less to wait for, and `/dev/components` exists. Said in the report. | Offer the production build (`vite preview`) when the operator wants the shipped styles; else the dev server |
+| Server | The dev server (`pm-web-app/start.sh`): less to wait for, and `/dev/components` exists. Said in the report. | The dev server |
 | Pages for another device | Not taken | The rows that pair or open from another device, through the mock's network address when the machine has one, else `not pictured` with that reason |
 
 With `scope=` the rows are those of the named views.
@@ -50,8 +50,7 @@ node $S/manifest.mjs --sample 30 && node $S/sheets.mjs && node $S/viewer.mjs
 
 What the tool already guarantees, so that the audit does not redo it: it waits for the page to settle and never for a
 time; it refuses a picture whose language, theme or width is not the one asked for; a row that acts on the mock is
-entered afresh, and what the mock recorded of the act (`GET /mock/acts`) is kept with the row; a row marked `held`
-runs on a copy of its scenario without the steps that advance by themselves, so a passing state stays; a row marked
+entered afresh, and what the mock recorded of the act (`GET /mock/acts`) is kept with the row; a row marked
 `window` (a menu) is cut to the window it opened in; equal pixels of two pictures are named. Each line of
 `web-results.jsonl` holds the measurements: sideways overflow, text past the edge, clipped text, own sideways
 scrollers, the axe rules a picture cannot be trusted for, the console and every failed request.
@@ -117,7 +116,7 @@ every key the help overlay lists does what it says.
   and restored (`/mock/stream/drop`, `/restore`), an act is refused, an answer is slow or fails, two tabs, Back and
   Forward, reload in the middle of a form, a double click on an act, language and theme switched mid-task.
 - **Hard content:** very long names, many rows, none, one, a string that cannot break, 200 % and 400 % zoom.
-- A state that passes within a moment is shown by a `held` row or watched over time, never judged from one still.
+- A state that passes within a moment is watched over time (the hand walk), never judged from one still.
 
 ## Not seen, by rule
 

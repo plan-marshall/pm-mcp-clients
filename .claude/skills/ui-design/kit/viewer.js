@@ -51,6 +51,21 @@
       }
       section.append(table);
     }
+    if (board.pictures?.length) {
+      // Pictures that lie in the round's folder, side by side: terminal screens today and as proposed.
+      const row = el('div', undefined, 'stage');
+      for (const picture of board.pictures) {
+        const figure = el('figure', undefined, 'shot');
+        figure.append(el('figcaption', picture.title));
+        const image = el('img');
+        image.src = picture.file;
+        image.alt = picture.title;
+        image.style.width = `${Number(state.zoom) * 2}%`;
+        figure.append(image);
+        row.append(figure);
+      }
+      section.append(row);
+    }
     const shown = (board.cases ?? []).find((entry) => entry.id === state.case) ?? board.cases?.[0];
     if (!shown) return section;
     const stage = el('div', undefined, 'stage');

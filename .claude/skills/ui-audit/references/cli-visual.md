@@ -20,7 +20,7 @@ command, the keys typed before the capture (in steps, each step a screen of its 
 
 | | `normal` | `full` |
 |---|---|---|
-| Rows | Every verb's help and good call (`--verbs help,good`), every view's resting state (`--views`), and all rows of what changed since the baseline (`git diff --stat <baseline pin>..$COMMIT -- pm-operator/src/main`, by verb and view) | Every row: also the wrong calls, `--json`, the overlays and dialogues, the described screens of design and use cases (each a row, a completeness finding or a `mock limit`) |
+| Rows | Every verb's help and good call (`--verbs help,good`), every view's resting state (`--views`), and all rows of what changed since the baseline (`git diff --stat <baseline pin>..$COMMIT -- pm-operator/src/main`: only the names of the changed files are read, a `<Verb>Command` or a view's package names the verb or view; a change that names none counts for all) | Every row: also the wrong calls, `--json`, the overlays and dialogues, the described screens of design and use cases (each a row, a completeness finding or a `mock limit`) |
 | Sizes | `80x24`, `120x40` | Those and `60x20`, `200x50` |
 | Languages and environments | `en_US.UTF-8` | Also `de_DE.UTF-8`; at `80x24` also `LANG=C` (ASCII), `--env NO_COLOR=1`, `--env TERM=dumb`; and `--pipe` for every verb: what a script gets |
 | Tasks | Five | All |
@@ -40,7 +40,7 @@ node $S/cli/sets.mjs --set verbs --verbs help,good
 node $S/cli/sets.mjs --set changed --ids V-plan-add.help,VIEW-overview  # rows by id: what changed, or a scope
 bash $S/cli/capture.sh views && bash $S/cli/capture.sh verbs   # one after the other: each is a build
 node $S/cli/render.mjs views && node $S/cli/compare.mjs views  # pictures, then pictures against the raw output
-node $S/manifest.mjs --sample 30 && node $S/sheets.mjs && node $S/viewer.mjs
+node $S/manifest.mjs --sample 30 && node $S/sheets.mjs && node $S/viewer.mjs   # sheets: terminal pictures by size and language
 ```
 
 `capture.sh` runs the set through the machine's build order, counts the written captures against the lines of the

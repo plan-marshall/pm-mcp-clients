@@ -24,7 +24,10 @@ for (const board of boards) {
   if (ids.has(board.id)) faults.push(`board ${board.id}: its id is taken twice`);
   ids.add(board.id);
   for (const ask of board.asks ?? []) asked.add(ask);
-  if (!board.cases && !board.text && !board.table) faults.push(`board ${board.id}: neither a screen nor a text`);
+  if (!board.cases && !board.text && !board.table && !board.pictures) faults.push(`board ${board.id}: neither a screen nor a text`);
+  for (const picture of board.pictures ?? []) {
+    if (!fs.existsSync(path.join(round, picture.file))) faults.push(`board ${board.id}: no picture ${picture.file}`);
+  }
   for (const entry of board.cases ?? []) {
     for (const size of board.sizes ?? []) {
       for (const lang of register.languages ?? ['en']) {
@@ -64,8 +67,16 @@ for (const board of boards) {
         screens += 1;
         const empty = await frame.evaluate(() => document.body.children.length === 0 || document.body.innerText.trim().length < 20).catch(() => true);
         if (empty) errors.push(`an empty screen: ${frame.url().split('#')[1]}`);
-        const shown = await frame.evaluate(() => document.documentElement.dataset.theme).catch(() => '');
-        if (shown !== theme) errors.push(`a screen in ${shown}, asked for ${theme}`);
+        // The theme is read from what is drawn, not from the attribute the replay set: the page's background is
+        // dark in the dark theme and light in the light one.
+        const light = await frame
+          .evaluate(() => {
+            const paint = (node) => getComputedStyle(node).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+            const [r, g, b, a = 1] = [document.body, document.documentElement].map(paint).find((c) => (c[3] ?? 1) > 0) ?? [255, 255, 255];
+            return a > 0 && (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5;
+          })
+          .catch(() => undefined);
+        if (light !== (theme === 'light')) errors.push(`a screen drawn ${light ? 'light' : 'dark'}, asked for ${theme}`);
       }
       if (process.argv.includes('--axe') && entry) {
         for (const frame of page.frames().slice(1)) {

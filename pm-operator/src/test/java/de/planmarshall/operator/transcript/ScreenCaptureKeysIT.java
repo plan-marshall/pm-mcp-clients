@@ -37,8 +37,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * What {@link ScreenCaptureIT} writes for a line that names keys before the capture, in one step or in
- * several, for a line without a terminal, and for a run of a set (27-tui-testing.adoc#screen-captures). It runs in every build of the integration tests, unlike the
- * capture sets, which are selected by a property.
+ * several, for a line without a terminal, and for a run of a set (27-tui-testing.adoc#screen-captures). It runs
+ * in every build of the integration tests, unlike the capture sets, which are selected by a property.
  */
 @DisplayName("pm-operator screen captures: the keys before a capture, a line without a terminal, a run")
 @EnableGeneratorController
@@ -127,7 +127,7 @@ class ScreenCaptureKeysIT {
     }
 
     @Test
-    @DisplayName("keys in several steps write one screen per step, and a step that draws nothing is recorded")
+    @DisplayName("keys in several steps write one screen per step, and each step is recorded")
     void keysInStepsWriteAScreenPerStep(@TempDir Path output) throws Exception {
         var name = Generators.letterStrings(4, 12).next();
         var capture = ScreenCaptureIT.parse(name + " | fully-onboarded | - |  | \\cexit\\n | 80x24 | en_US.UTF-8 | - | sta;;tus");
@@ -168,8 +168,9 @@ class ScreenCaptureKeysIT {
         var first = Generators.letterStrings(4, 12).next();
         var second = first + Generators.letterStrings(1, 4).next();
         var file = directory.resolve("outside.txt");
-        Files.writeString(file, "# a comment\n\n" + first + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | -\n"
-                            + second + " | running-work | - | plans | q | pipe | de_DE.UTF-8 | NO_COLOR=1 | \\d\\b\\sx\n", StandardCharsets.UTF_8);
+        Files.write(file, List.of("# a comment", "",
+                first + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | -",
+                second + " | running-work | - | plans | q | pipe | de_DE.UTF-8 | NO_COLOR=1 | \\d\\b\\sx"), StandardCharsets.UTF_8);
 
         var captures = ScreenCaptureIT.readSetFile(file);
 
