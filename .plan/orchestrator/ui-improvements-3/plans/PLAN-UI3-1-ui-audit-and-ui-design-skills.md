@@ -116,7 +116,7 @@ Three runs have shown how to look at the clients and how to design with the oper
 ## Dependencies and Sequencing
 
 - Depends on: none
-- It reads the scripts, boards and reports of PLAN-41, PLAN-42 and PLAN-43 of the epic `ui-improvements-2`, so it starts best when all three have landed; the orchestrator holds the emit until then unless the operator says otherwise. PLAN-27 of that epic also changes `27-tui-testing.adoc` and `ScreenCaptureIT.java`, and adds `ScreenCaptureKeysIT.java` (#979): it has landed; keep both classes.
+- It reads the scripts, boards and reports of PLAN-41, PLAN-42 and PLAN-43 of the epic `ui-improvements-2`. All three have landed (2026-12-27, the last as #995), and so has PLAN-27, which changed `27-tui-testing.adoc` and `ScreenCaptureIT.java` and added `ScreenCaptureKeysIT.java` (#979): keep both classes. Read `ui-improvements-2/landings/PLAN-43.md` too. The scripts `docs/run.py`, `docs/run_paths.py` and `shift.py` in `.plan/temp/03_design_review/scripts` wrote into a worktree that is gone: never run them.
 
 ## Hand-Off Command
 

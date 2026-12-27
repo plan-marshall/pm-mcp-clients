@@ -4,7 +4,7 @@
 
 ## START HERE
 
-**Resume anchor**: 2026-12-27: the inputs of PLAN-27, 39, 41 and 42 are in epic.md; PLAN-UI3-2 runs; PLAN-UI3-1 is staged, corrected at 1545b9b91 and waits for PLAN-43 (#995) of ui-improvements-2. NEXT, when PLAN-43 is on main: analyze it, put the collected questions to the operator in one round, emit PLAN-UI3-1, then decompose: at most ten plans for the web app and ten for the terminal, at most 90 files per pull request, joined by files. PLAN-UI3-3 (the copied parts in cui-workflow) is parked until the web plans have landed; decompose writes their ids into it. This ledger change is committed and not landed yet.
+**Resume anchor**: 2026-12-27: all three inputs (PLAN-41, 42, 43) are on main and their results in epic.md. PLAN-UI3-2 runs (#1007 is its first part). NEXT: emit PLAN-UI3-1, put the collected questions to the operator, then decompose: at most ten plans for the web app and ten for the terminal, at most 90 files per pull request, joined by files. PLAN-UI3-3 (the copied parts in cui-workflow) is parked until the web plans have landed; decompose writes their ids into it.
 **Phase**: orchestrating
 **Archived**: 1 rows in queue/archive/, 1 files in plans/archive/ and 0 charters in workstreams/archive/
 **Running**:
