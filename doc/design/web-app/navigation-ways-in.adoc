@@ -134,6 +134,11 @@ The words of such a link name what it carries along, and the link leads where it
 |stays
 |The one act of the page, and carries the project.
 
+|What waits
+|An address that leads nowhere: _What waits_
+|stays
+|The one act of the page.
+
 |Decisions
 |Reports: opening the report of a decision
 |changes
