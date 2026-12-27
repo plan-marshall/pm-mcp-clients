@@ -4844,15 +4844,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (slash <= 0 || slash == subjectId.length() - 1) {
             return;
         }
-        var subjectPlan = subjectId.substring(0, slash);
+        var subjectScope = subjectId.substring(0, slash);
         var questionId = subjectId.substring(slash + 1);
-        var named = decisions.stream().filter(decision -> decision.id().equals(questionId)).toList();
-        var ofOtherPlans = named.stream().filter(decision -> decision.scope() == DecisionScope.PLAN)
-                .map(MockRuntimeEngine::scopeIdOf).filter(plan -> !plan.equals(subjectPlan)).toList();
-        if (!named.isEmpty() && ofOtherPlans.size() == named.size()) {
+        var asking = decisions.stream().filter(decision -> decision.id().equals(questionId))
+                .map(MockRuntimeEngine::scopeIdOf).toList();
+        if (!asking.isEmpty() && !asking.contains(subjectScope)) {
             throw new IllegalStateException("Malformed " + PATH_CONTROL_CHATS + ": decision chat '"
-                    + subjectId + "' names plan '" + subjectPlan + "', but decision '" + questionId
-                    + "' names plan '" + String.join("', '", ofOtherPlans) + "'");
+                    + subjectId + "' names the scope '" + subjectScope + "', but decision '" + questionId
+                    + "' is asked by '" + String.join("', '", asking) + "'");
         }
     }
 

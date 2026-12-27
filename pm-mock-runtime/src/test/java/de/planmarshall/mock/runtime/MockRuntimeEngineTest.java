@@ -1328,6 +1328,22 @@ class MockRuntimeEngineTest {
         }
     }
 
+    @Test
+    @DisplayName("a decision chat is refused where only other scopes ask the question, an epic among them")
+    void decisionChatOfNoneOfTwoScopes() {
+        var question = "Q-" + Generators.integers(1000, 9999).next();
+        registry.register(ScenarioLoader.load(decisionScenario(List.of(
+                decisionState("decisions.asked", List.of("fix-relay/" + question), List.of(
+                        decision(question, "plan", "plan storage-v2"),
+                        decision(question, "epic", "epic relay-hardening"))))), DECISION_SCENARIO));
+        try (var live = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.RUNNING_WORK), runtimeToken,
+                     deviceSecret)) {
+            var refused = assertThrows(IllegalStateException.class, () -> live.switchScenario(DECISION_SCENARIO));
+
+            assertTrue(refused.getMessage().contains("fix-relay/" + question), refused.getMessage());
+        }
+    }
+
     private static String decisionScenario(List<Map<String, Object>> states) {
         var byId = new LinkedHashMap<String, Object>();
         for (var state : states) {

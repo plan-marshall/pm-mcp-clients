@@ -560,6 +560,9 @@ class AnswerLosesNothingTest {
 
                 assertTrue(awaitExit(code), terminal.rawOutput());
                 assertTrue(out.toString().contains("Left Q-007. Nothing was sent."), out.toString());
+                assertTrue(waitFor(() -> Thread.getAllStackTraces().keySet().stream()
+                                    .noneMatch(thread -> "held-prompt-events".equals(thread.getName()))),
+                                    "the request for the events ends with the prompt");
             } finally {
                 left.countDown();
             }
