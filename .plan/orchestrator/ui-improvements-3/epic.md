@@ -97,7 +97,7 @@ The seven plans A to G are agreed in content. What `decompose` adds to each, evi
 
 | Plan | Add or settle first |
 |---|---|
-| A, controls and first call | the way from _What waits_ to a credential and a bundle of the machine; a browser that keeps only one of its two values; the leftovers of the old controls (minor 9); the report of a closed decision in both clients |
+| A, controls and first call | the way from _What waits_ to a credential and a bundle of the machine; a browser that keeps only one of its two values; the leftovers of the old controls (minor 9); the report of a closed decision in both clients; the web address of a decision does not say whether its scope is a plan or an epic (#998), so one id for both opens neither |
 | B, the bear | after PLAN-UI3-2; the bust follows the texts ("below the chest"); three places missing in the table |
 | C and D, a plan's state and process | several waits side by side come from the mock only (L3-1): build for one and for many; the designer's link: head or acts; left-out parts selectable or not; the short words of a node; the width of the German state |
 | E, rounds | waits for the engine, unchanged |
@@ -110,18 +110,22 @@ The seven plans A to G are agreed in content. What `decompose` adds to each, evi
 - Seen in the code: the title of the terminal's window is written without the line reader's lock (`PmConsole.updateWindowTitle`); `reports open` marks a report without a detail as read; both clients print the word `cli` of the wire.
 - For the report: waivers, accepted failures, follow-up plans and the balance of the fixes are served and shown nowhere; the message has the list.
 
-### Questions for the operator, collected for one round
+### The collected questions, answered
 
-From the two reviews. PLAN-43 is on `main` and settled one half of question 6: a paused plan is "paused by you", what needs you "waits for you".
+By the operator on 2026-12-27, through the dialog; every answer is the recommended side.
 
-1. The form of German button labels ("Speichern" or "Speichere").
-2. Who writes the words the runtime serves: evidence labels, reasons, summaries of the setup (web 2, terminal 8).
-3. What the page of an ended pairing offers.
-4. Where the delete button of the cleanup page stands.
-5. Where the log of decisions, its export and the diagram of changes belong; whether the terminal gets `kit` (web 6, terminal 5).
-6. Terminal words: does "hold" also mean the operator's pause; "release" for lifting a hold and for giving up a project.
-7. What an open view of the terminal does when the window gets too small.
-8. The order of the missing designs, six with the timeline (L3-4 of PLAN-43).
+| Question | Answer | Follows in |
+|---|---|---|
+| German button labels | the du form everywhere ("Speichere", "Starte den Plan"); the short words for leaving stay ("Abbrechen", "Zurück", "Schließen", "Später") | the plans on texts; `texts-and-languages.adoc:93,99,100` follows, "Erneut versuchen" too |
+| Words with two meanings | "hold" only for a condition that stops a plan, the operator's own act is "pause"; "Unblock" for lifting a hold, "Release" only for a project; the terminal's key reads `! what needs you` / `! was dich braucht` | both clients and `doc/design/shared/`; replaces two word choices of the first terminal review and `! what waits` in the documents of PLAN-43 |
+| Who writes the words the runtime serves | the clients: the runtime serves a key with its values | clients and mock here; what core and the daemon must serve is listed by the plan that takes it and filed on the operator's word |
+| The log of decisions | web app: a part of Intent | the design (d) below |
+| The diagram of changes | not now; the use cases say so | a sentence in `plan-marshall-documentation` |
+| Terminal verbs never built | build `kit` and the export of the log of decisions; `waive`, `decline`, `unwaive` and `waivers` go from the list, `answer` does their work | a terminal plan. `01-cli-and-installer.adoc` lists them again since #1009: read it first |
+| The page of an ended pairing | the reason, a field for a new code, the command to copy | the web plan with `entry.adoc` and `paired-devices.adoc` |
+| The delete button of the cleanup page | on the page, plain; red only in the confirmation | the web plan with cleanup; `view-layouts.adoc:95` follows |
+| A window that gets too small | the open view stays and shows one line with the size it needs | a terminal plan (CR2-345) |
+| Missing designs | first, with `/ui-design` once PLAN-UI3-1 has landed: the timeline (f), the decisions of a plan (d), the harness bundles (a), the escalation of a role (b); then (c) and (e) | design runs, each accepted by the operator before it is built |
 
 ## Queue annotations
 
@@ -139,12 +143,14 @@ From the two reviews. PLAN-43 is on `main` and settled one half of question 6: a
 - 2026-12-26 — The operator: "why the numbering?. Use a new prefix and start with one". The two staged plans are renamed; the row PLAN-44, already on `main`, is closed as superseded by `PLAN-UI3-1`.
 - 2026-12-26 — The operator on PLAN-UI3-2: "There must be an interaction with me proposing differente aspect s / versions, some kind of genetic approach"; and "do both. My instinct is to be very close, but eventually you suprise me. Making it less a bear and more a guniea pig would come closer to my initial idea." The first generation has three lines: close, guinea pig, surprise.
 - 2026-12-27 — The operator: parts of the user interface are being extracted to `cui-workflow`; when the new design and the fixes are done here, the same is done for the extracted parts, as a separate plan: PLAN-UI3-3. The order that follows: web plans here, PLAN-UI3-3, then the web app on the shared packages (`PM-2`).
+- 2026-12-27 — The operator: the order stays: the web plans here, then PLAN-UI3-3, then the web app on the shared viewer (`PM-2`).
+- 2026-12-27 — The operator answered the collected questions of both reviews; the table is in _The collected questions, answered_.
 
 ## Open Defects
 
 ## Watches
 
-- All three inputs, PLAN-41, PLAN-42 and PLAN-43, are on `main` since 2026-12-27: `decompose` is due, after the collected questions are answered.
+- All three inputs, PLAN-41, PLAN-42 and PLAN-43, are on `main` since 2026-12-27: `decompose` is due, the collected questions are answered.
   [keep: open_item — closes with `decompose`; the plan ids belong to `ui-improvements-2` and have no row here]
 - `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. The ledger there says that a message about it was queued in the inbox of `ui-improvements-2` on 2026-12-25; no such message is in this ledger or its history. Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.
   [keep: open_item — found 2026-12-27, needs the operator's word]
