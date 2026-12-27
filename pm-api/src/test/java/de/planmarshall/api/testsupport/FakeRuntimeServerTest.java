@@ -29,7 +29,9 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -127,6 +129,38 @@ class FakeRuntimeServerTest {
             fixture.close();
 
             assertTrue(readToEnd(channel).contains("event: late\ndata: " + data));
+        }
+    }
+
+    @Test
+    @DisplayName("a client that connects while the server closes is answered or ended, and never left waiting")
+    void noClientIsLeftWaiting() throws Exception {
+        for (var round = 0; round < 100; round++) {
+            var fixture = RuntimeFixture.create();
+            fixture.start((_, response) -> response.json(200, "{}"));
+            var closed = new AtomicBoolean();
+            var clients = IntStream.range(0, 3)
+                    .mapToObj(_ -> Thread.ofPlatform().daemon().start(() -> exchangeUntil(closed, fixture)))
+                    .toList();
+            // Long enough for the clients to connect again and again, each round a little longer.
+            LockSupport.parkNanos(TimeUnit.MICROSECONDS.toNanos(200L + 5L * round));
+
+            fixture.close();
+            closed.set(true);
+
+            for (var client : clients) {
+                assertTrue(client.join(Duration.ofSeconds(5)), "a client waits for a server that is gone, round " + round);
+            }
+        }
+    }
+
+    private static void exchangeUntil(AtomicBoolean closed, RuntimeFixture fixture) {
+        while (!closed.get()) {
+            try {
+                exchange(fixture);
+            } catch (IOException _) {
+                // The server is closed, or ended the connection when it closed.
+            }
         }
     }
 
