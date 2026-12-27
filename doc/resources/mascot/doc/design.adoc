@@ -1,0 +1,75 @@
+= The Marshal: Design
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+
+link:../README.adoc[The Marshal] » Design
+
+[#figure]
+== The Figure
+
+The marshal is a calm, friendly bear who looks after a plan. These things never change from pose to pose:
+
+* the brown cowboy hat with the gold star that reads MARSHALL;
+* the brown vest over a shirt with rolled-up sleeves, the belt with its buckle, the holster, the blue trousers, the bare feet;
+* the orange coat as the leading colour;
+* the clipboard with the plan. Its six steps are Solution, Implement, Test, Verify, Push and Report. It may be tucked away, lie on the floor or be missing where a pose needs both paws;
+* the proportions, the line and the light;
+* that he is a drawing, not a picture of a 3D model.
+
+The proportions, the face and the colours were bred: candidates were shown side by side, the operator picked, and the next candidates came from the picks. Number 29 was chosen. Its values are in `scripts/marshal.json`.
+
+[#poses]
+== The Poses
+
+[cols="1,3,2",options="header"]
+|===
+|Pose |What he does |What it echoes
+
+|`source` |Shows the plan with four of six steps ticked. |A plan under way; the default wherever no other pose fits
+|`welcome` |Waves, the clipboard under his arm. |Someone has just arrived
+|`done` |Shows the plan with all six steps ticked. |Finished
+|`all-clear` |Leans on the finished plan. |Nothing waits
+|`start-here` |Points down with one paw. |Begin here
+|`searching` |Looks out from under the brim, one paw above his eyes. |Something cannot be reached
+|`access-ended` |Opens both paws; the plan lies on the floor, a question mark stands beside him. |The access is gone
+|`confused` |Tilts his head, one paw at the temple, with a whirl and an exclamation mark. |Something failed
+|`questioning` |Holds a paw to his chin between two question marks. |What was asked for is not there
+|===
+
+Two spare poses, `thumbs-up` and `hat-off`, are kept in `scripts/poses/spare/`. The app gets no files of them until a state uses them.
+
+[#model]
+== How the Model Is Built
+
+[source,text]
+----
+marshal.json      the values of the figure  \
+poses/<pose>.py   what a pose says           >  the parts  >  Blender  >  the pictures
+                                            /   figure.py     model.py    files.py
+                                                limbs.py      stage.py
+                                                marks.py
+----
+
+* *Numbers, not modelling by hand*: `traits.py` names the features, each with its range. Every shape is worked out from them, so a feature is changed by a number and all poses follow.
+* *Bones for the body*: hips, spine, chest, head, hat, star, clipboard and legs follow a skeleton. The body bends with it.
+* *Arms and paws are drawn*: a pose says where the elbow and the wrist are, and which of seven paws is used. `limbs.py` draws the sleeve and the paw as flat shapes with one outline each. They have no bones.
+* *Some parts face the viewer*: fur, feet, holster, waist and hat brim are shaped for the angle he is seen from. His lines stay whole when he is turned by up to 25°.
+* *Parts lie in layers*: the camera has no perspective, so a part can be moved toward it without looking different. That is how a paw always lies cleanly over the clipboard.
+
+[#look]
+== How the Drawing Look Is Made
+
+* *Ink*: a dark shape behind each part, a little larger than it. The outer line is thicker than the lines inside, and it swells slightly on the shaded side.
+* *Colour*: a few steps from shade to light, with a fine paper grain. Blender's lights are not used: the light is a number at each point of the figure.
+* *Depth*: a narrow light edge inside the line, and a darker step where one part lies on another. The operator asked for “a little more 3d like the original”; this is how far that goes.
+* *Letters*: strokes of our own in `letters.py`, so no font is needed.
+
+[#files]
+== The Files
+
+* *Same scale for all*: every picture shows the same height, from just below the ground to above the hat. Poses can be exchanged without the marshal growing or jumping. Only the width differs.
+* *Nothing cut off*: the command stops when an edge of a picture touches the figure.
+* *For the app*: `files.py` can also write the small files into `pm-web-app/src/lib/assets/mascot/`, a full figure and a bust per pose. Their sizes are stated in link:../../../design/web-app/brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]. They are not copied into `images/`.

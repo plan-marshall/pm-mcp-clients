@@ -1,0 +1,154 @@
+= The Marshal: How-Tos
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+
+link:../README.adoc[The Marshal] » How-Tos
+
+All commands run in `doc/resources/mascot/scripts`. `/some/folder` stands for a folder of your own outside the repository.
+
+[#needs]
+== What Must Be Installed
+
+* Blender 5.3 (made with 5.3.1), as `blender` on the path. No add-on is needed.
+* `cwebp` for the pictures, `zstd` to pack the Blender file.
+* Python 3.10 or newer, without further packages.
+
+[#render]
+== Draw the Pictures
+
+[source,bash]
+----
+python3 files.py --images                      # all pictures and the Blender file, about a minute
+python3 files.py --images welcome done         # only these poses
+python3 files.py --images --to /some/folder    # into another folder, to try something
+python3 files.py                               # the files of the app as well
+----
+
+`marshal.blend` and the turned pictures are written whenever `source` is among the poses.
+
+[#open]
+== Look at Him in Blender
+
+Open `blend/marshal.blend`. He appears as the drawing, seen by the camera, with his bones ready to be moved.
+
+* Click a bone, press `R` and move the mouse to turn it. The bones are `root`, `hips`, `spine`, `chest`, `head`, `hat`, `star`, `board` and those of the legs.
+* The arms and paws have no bones and stay where they are; see link:design.adoc#model[Design, How the Model Is Built].
+* Press `0` on the number pad to get back to the view of the camera.
+* From the side he looks like layers of paper. That is intended: he is made for the view from the front, up to 25° to each side.
+
+What you change there is only for looking. The next run of `files.py` writes the file again from the scripts.
+
+[#colour]
+== Change a Colour
+
+* The coat: `fur_hue`, `fur_sat` and `fur_light` in `marshal.json`.
+* Everything else: the table `FIXED` in `look.py`, as hex values such as `'vest': '6D310A'`.
+
+The shades of a part follow its colour by themselves. Then draw the pictures again.
+
+[#feature]
+== Change a Feature
+
+Change its number in `marshal.json`. `traits.py` lists each feature with its lowest and highest value, and says in words what less and more of it do.
+
+[#pose]
+== Add a Pose
+
+. Copy the pose that comes closest, for example `poses/welcome.py` to `poses/my_pose.py`. The name of the file is the name of the pose, with `-` for `_`.
+. Change the numbers. Places are `(x, z)`: `x` goes right from the middle of the body, `z` goes up from the ground, and he is about 14 high. “Left” and “right” are those of the picture. `scene.py` describes every setting.
++
+[cols="1,3",options="header"]
+|===
+|Part |What to set
+
+|`left`, `right`
+|A `Paw`: `elbow` and `at` (the wrist); `shape`, one of `wave`, `offer`, `fist`, `point`, `thumb`, `hold` and `flat`; `turn`, where the fingers point (`0` right, `90` up); `flip=True` puts the thumb on the other side; `front=True` draws the arm over the head.
+
+|`face`
+|A `Face`: where the eyes look, the lids, the brows, the smile, and `ticks`, the number of steps ticked on the plan.
+
+|`board`
+|A `Board`: where the clipboard is and how it is turned. Leave it out for a pose without one.
+
+|`head`, `hat`, `chest`, `spine`
+|Turns in degrees: to the right, tipped to the right, bowed forward.
+
+|`marks`
+|Comic marks: `'!'`, `'?'` or `'whirl'`, each with its place, size and tilt.
+
+|`wide`
+|How far the picture reaches to the left and to the right.
+
+|`bust`
+|How far down the bust reaches.
+|===
+
+. Draw it into a folder of your own:
++
+[source,bash]
+----
+python3 files.py --images --to /some/folder my-pose
+----
++
+The command stops when an edge cuts the figure, and names the edge. Then widen `wide`, or lower what stands out.
+
+. Look at it at 300 % and at 120 px, on a light and on a dark page. Neither half of an arm should be longer than about two units.
+. When it is right, run the command without `--to`. Add the pose to `PICTURES` and to a row in `gallery.html`, and to the table in link:design.adoc#poses[Design, The Poses].
+
+A pose that no state of the app uses yet goes into `poses/spare/`. Which poses the app has is decided in link:../../../design/web-app/brand-mark-mascot.adoc#poses[The Mascot, Poses], not here.
+
+[#turn]
+== See Him From Another Angle
+
+Write a list such as this one into `jobs.json`, with the angle in degrees as `spin`:
+
+[source,json]
+----
+[{"pose": "welcome", "out": "/some/folder/welcome.png", "high": 1440, "spin": 25}]
+----
+
+Then draw it:
+
+[source,bash]
+----
+blender -b --factory-startup --python-exit-code 1 --python stage.py -- --jobs jobs.json
+----
+
+[#breed]
+== Breed Another Figure
+
+`breed.py` shows candidates side by side and makes the next ones from what was picked.
+
+[source,bash]
+----
+python3 breed.py start --family /some/folder --hand first.json     # the first candidates, written by hand
+python3 breed.py next --family /some/folder --choice choice.txt    # the next ones, from the text the page copied
+----
+
+`first.json` is a list of candidates. Each has a `line`, its name in the family tree, and its `values`; a feature that is not named gets its usual value:
+
+[source,json]
+----
+[{"line": "bear", "values": {"brim_w": 1.2}}, {"line": "big hat", "values": {"hat_size": 1.2}}]
+----
+
+Each run writes a page into the folder. Pick on it, copy its text into `choice.txt`, and run the second command. The marshal himself is drawn from `marshal.json` only.
+
+[#tests]
+== Run the Tests
+
+[source,bash]
+----
+python3 -m unittest test_breed
+blender -b --factory-startup --python-exit-code 1 --python test_model.py
+----
+
+`test_limbs.py` needs numpy, which the Python inside Blender has. On a Mac:
+
+[source,bash]
+----
+/Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.13 test_limbs.py
+----

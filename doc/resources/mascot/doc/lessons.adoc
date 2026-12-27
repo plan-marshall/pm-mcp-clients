@@ -1,0 +1,47 @@
+= The Marshal: Lessons
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+
+link:../README.adoc[The Marshal] » Lessons
+
+What was tried on the way to the marshal, and what to do because of it.
+
+[#correct]
+== A Correct Model Is Not Yet a Good Drawing
+
+* *Round heads look wrong*: with true depth the head became a ball, and the operator preferred the drawn face. The head is now one outline without ball shading. Keep the face flat.
+* *Arms and fingers with bones look wrong*: the joints were right, but the paws lost their fingers. Arms and paws are now drawn shapes, laid over the places where the joints would be.
+* *Joints must still be thought of*: the first arms were bent tubes without an elbow, and the operator saw it at once. Every pose names an elbow and a wrist, and no half of an arm is longer than about two units.
+* *A sleeve needs an armhole*: a sleeve laid on the vest looked detached. It now begins at the edge of the vest.
+* *Turning breaks lines*: a line that is clean from the front can tear at 25°. Parts such as the hat brim, the fur and the feet are shaped again for each angle.
+
+[#face]
+== Faces
+
+* *All features must say the same*: a smile under worried brows reads as a mistake. Set brows, eyes and mouth together, and look at the face alone.
+* *Marks help at small sizes*: at 120 px a question mark or a whirl is read before the face is. Give a mark a colour that shows on a dark page; the first whirl was lost there.
+
+[#rejected]
+== Tried and Left Out
+
+* *Blender's Line Art*: it also outlined every letter, so MARSHALL became blobs. It showed seams between body parts and drew all lines equally thick.
+* *Filters over the drawing* (grain, wear, tin sign, comic dots): the operator decided against them.
+* *Another animal*: guinea pigs were bred beside the bears and dropped after the first round.
+
+[#checking]
+== Checking
+
+* *Look at three sizes*: 300 % shows torn lines and corners, 120 px shows whether the pose reads, and a real page of the app shows whether it fits.
+* *Look on dark pages too*: dark lines and brown marks sink into them.
+* *Let the command find cut edges*: the hat of `hat-off` was cut at the top, and it was found late, on the gallery page. `files.py` now stops for it.
+* *Compare two runs*: the same model must give the same picture. Compare the files byte by byte.
+
+[#working]
+== Working With the Operator
+
+* *Show pictures side by side and ask for a pick*: “17, a little less shadow under the chin” is quicker and clearer than a description.
+* *Change what was named and hold the rest*: a feature that was praised is kept as it is in the next round.
+* *Keep every candidate*: ideas that were not picked can serve later, as the two spare poses show.
