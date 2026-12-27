@@ -163,9 +163,9 @@ The drawings of the icon are the reference the app's files follow (<<implementat
 |`28` px, colour, no plate; the wordmark `plan-marshall` at `--text-md`, weight `600`
 |`BrandMark` beside the visible wordmark (link:README.adoc#shell[Web App, The App Shell]). The collapsed rail (`64` px) shows the same `28` px icon alone, with the wordmark as its accessible name.
 
-|Header before onboarding
+|Top bar of a page without a rail
 |`28` px, colour, beside the wordmark
-|The header the onboarding shows until the machine is set up (link:onboarding.adoc#frame[Onboarding, Frame]).
+|The onboarding (link:onboarding.adoc#frame[Onboarding, Frame]) and every other page that leads nowhere yet: a revoked device, the network listener turned off, a runtime that is not reachable (link:entry.adoc#no-rail[Entry, Pages without the Rail]).
 
 |Pairing page
 |`28` px, colour, beside the wordmark while the hero figure shows; `64` px above the wordmark where the figure is hidden (a phone, or too little height)
@@ -180,7 +180,7 @@ The drawings of the icon are the reference the app's files follow (<<implementat
 |Forced colours and print; any new monochrome use is recorded here first.
 |===
 
-* *Not used*: the empty states (they take the mascot figure or a UI icon, link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]), the top bar, object pages, list rows, dialogs and toasts.
+* *Not used*: the empty states (they take the mascot figure or a UI icon, link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]), the top bar of a page with a rail, object pages, list rows, dialogs and toasts.
 * *The icon is the sign, not a figure*: it does not count as the one mascot figure a screen may show (link:brand-mark-mascot.adoc#poses[The Mascot, Poses]).
 
 [#favicon]

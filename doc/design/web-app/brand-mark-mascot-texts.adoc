@@ -221,7 +221,7 @@ POSE: looking out for something that is out of reach
 - It must not: look lost, worried or comic, or hold a magnifier, a telescope, a map, a lantern or a plug.
 
 WHERE IT IS SHOWN
-On the page that says the machine cannot be reached, and on the page that says its access from the network is turned off. Shown as the whole figure, 160 to 200 pixels tall, to the left of a text. So the body turns a little to the right, toward it.
+On the page that says the machine cannot be reached, and on the page that says its access from the network is turned off. Shown as the whole figure, 160 to 200 pixels tall, to the left of a text. So the body turns a little to the right, toward it. Also above the message of a page that could not be loaded because the machine is out of reach. There it is shown 120 to 160 pixels tall above a title, cut just below the chest from this same picture. So everything that tells the pose lies in the upper half of the picture and in the middle four fifths of its width.
 
 FILE
 planmarshall-searching.png
@@ -307,7 +307,7 @@ POSE: something went wrong and the bear does not know how to go on
 - It must not: look sad, ashamed, frightened, ill, angry or silly, shrug at the viewer, or have tears, spirals, stars round the head, smoke or anything broken.
 
 WHERE IT IS SHOWN
-Above the message of a page that exists but could not be loaded, unless the machine itself is out of reach. Shown 120 to 160 pixels tall above a title, cut just below the chest from this same picture. So everything that tells the pose lies in the upper half of the picture and in the middle four fifths of its width.
+Above the message of a page that exists but could not be loaded, unless the machine itself is out of reach, and above that of a step of the setup the web app has no page for. Shown 120 to 160 pixels tall above a title, cut just below the chest from this same picture. So everything that tells the pose lies in the upper half of the picture and in the middle four fifths of its width.
 
 FILE
 planmarshall-confused.png

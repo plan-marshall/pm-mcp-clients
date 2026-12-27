@@ -360,7 +360,7 @@ Projects, two rows
 
 The head of a plan
    ▤ Plan  Fix Relay Transport
-   fix-relay  PR #214  Zeitleiste
+   fix-relay  PR #214  Verlauf
 
 A decision
    ◇ Entscheidung  Drop the legacy endpoints   fix-relay   ▶ execute · implement

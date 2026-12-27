@@ -39,7 +39,7 @@ Every text of the screens above is a key of the message catalogue (link:../share
 |the title `onboard.<step>.consent.title`; the fields `common.consent.field.looks_for`, `.in`, `.runs`, `.never`, `.tokens` with the values of the step's consent keys; `common.consent.tokens.none`, `.estimate`, `.estimate_runs`, `.unknown`; the choice `common.consent.yes`, `common.consent.yes_remember`; `common.consent.no`, `common.consent.nothing_done`, `common.consent.once_only`, `common.consent.remembered` with the kind's title `common.consent.kind.<kind>` (link:../shared/consents.adoc#texts[Consents, Texts]); the primary button is the step's consent action (`onboard.harness.consent.action`)
 
 |xref:onboarding-step-1.adoc#language[language]
-|`onboard.language.choose.model_title`, `.model_intro`, `.model_same`, `.model_why`, `.terminal_same`, `.terminal_other`, `.glossary_note`, `.action_both`, `.action_split`; `onboard.language.name.<locale>`
+|`onboard.language.choose.model_title`, `.model_intro`, `.model_same`, `.model_why`, `.terminal_same`, `.terminal_other`, `.glossary_note`, `.action_one`, `.action_split`; `onboard.language.name.<locale>`
 
 |xref:onboarding.adoc#ecosystems[ecosystems]
 |the keys of link:../shared/kit.adoc#texts[The Kit, Texts]

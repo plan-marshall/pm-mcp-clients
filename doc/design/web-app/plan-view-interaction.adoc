@@ -204,9 +204,17 @@ Keys of the area `plan_view`; English and German carry every key. The label of t
 |Inspect this part
 |Diesen Teil ansehen
 
+|`plan.node.select.title`
+|Show the details of this part
+|Zeige die Details dieses Teils
+
+|`plan.view.toggle_node.title`
+|Expand or collapse this part; the details stay as they are
+|Klappe diesen Teil auf oder zu; die Details bleiben, wie sie sind
+
 |`plan.node.narrative`
 |Details of this part
-|Einzelheiten zu diesem Teil
+|Details zu diesem Teil
 
 |`plan.node.child_tasks`
 |Tasks
@@ -254,7 +262,7 @@ Keys of the area `plan_view`; English and German carry every key. The label of t
 
 |`plan.node.in_timeline`
 |In the timeline
-|In der Zeitleiste
+|Im Verlauf
 
 |`plan.process.all_steps`
 |All steps

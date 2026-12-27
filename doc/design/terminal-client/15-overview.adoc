@@ -48,7 +48,7 @@ plan-marshall  What needs you · what runs                     !2 2 h 30 min  �
 * *Paused glyph*: `‖` (`Glyphs.PAUSED`, U+2016) is the single-cell glyph of the paused and the pausing state in every layout; `⏸` is not drawn. A held plan carries `!`, because it waits for the operator.
 * *What stands in which band*: _Needs you_ holds every item with the plan it belongs to; a plan that waits for the operator as a whole is not repeated below it. _Runs now_ holds the plans that go on, one that waits for CI and one in which a decision blocks a single task among them. _Waits_ holds the plans the operator paused that wait for no answer.
 * *Runs now and Waits*: a row is the plan's title, its state with its sign, and at the right end the time this state has lasted (link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence]). From 100 columns a second line follows: the phase with its tasks, the pull request, the whole duration, the epic.
-* *Ended today*: plans that ended today, from the ended-work API, read their outcome, when they ended, their pull request and how long they ran: `merged 00:39 · #398 · ran 3 h 34 min` (how long is left out until the runtime serves it, link:../shared/time-places.adoc#served[The Time of a Plan, Every Place]).
+* *Ended today*: plans that ended today, from the ended-work API, read their outcome, when they ended, their pull request and how long they ran: `merged 01:27 · #398 · ran 4 h 22 min` (how long is left out until the runtime serves it, link:../shared/time-places.adoc#served[The Time of a Plan, Every Place]).
 * *Minimum height*: the full-screen view needs at least 20 rows (`TuiLayout.MIN_ROWS`); below 20 rows it does not draw and names the reason `operator.tui.unavailable.too_small`.
 * *Status row*: a refusal, a disabled reason or a dropped-mnemonic note is drawn in the frame's status row — the last line of the body area, above the footer rule, reserved from the scrolling list so the selection and scroll position never hide it. The row belongs to the frame, never to the list's rows, and the next key the view handles clears it; typing at the filter bar and moving inside an open menu leave it standing until then.
 * *List*: one row per project, plan, or epic, the selected one marked `›` (`Glyphs.SELECTION`; ASCII `>`) and drawn inverted; the selection marker is no state glyph, so a selected running row reads `› ▶ running`; it scrolls when it is longer than the screen, with `3 more above` and `5 more below` at its edges, and below the width that fits the words with `↑ 3 more` and `↓ 5 more` (ASCII `^ 3 more`, `v 5 more`). Rows follow a single column grid (<<full-screen-grid>>).
@@ -122,10 +122,10 @@ By plan:
 ----
 plan-marshall  Running work · ferry-booking · by plan                                                 !2 2 h 30 min  ▶1
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-›   Bookings survive a lost connection                                                 ! waits for you       2 h 30 min
-      execute 7/16 · 6 h 10 min in all · in Bookings without a connection
-    See what is not sent yet                                                           ! waits for you       1 h 28 min
+›   See what is not sent yet                                                           ! waits for you       1 h 28 min
       outline · 1 h 45 min in all · in Bookings without a connection
+    Bookings survive a lost connection                                                 ! waits for you       2 h 30 min
+      execute 7/16 · 6 h 10 min in all · in Bookings without a connection
     Two devices, one seat                                                              ≡ waits for a build   2 h 26 min
       execute 2/4 · 5 h 20 min in all · in Bookings without a connection
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -138,10 +138,10 @@ By epic:
 plan-marshall  Running work · ferry-booking · by epic                                                 !2 2 h 30 min  ▶1
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 › ◇ Bookings without a connection                                              ! 2 of 3 plans wait for you   2 h 30 min
-      Bookings survive a lost connection                                               ! waits for you       2 h 30 min
-        execute 7/16 · 6 h 10 min in all
       See what is not sent yet                                                         ! waits for you       1 h 28 min
         outline · 1 h 45 min in all
+      Bookings survive a lost connection                                               ! waits for you       2 h 30 min
+        execute 7/16 · 6 h 10 min in all
       Two devices, one seat                                                            ≡ waits for a build   2 h 26 min
         execute 2/4 · 5 h 20 min in all
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -688,12 +688,12 @@ Needs you · 2
            See what is not sent yet                                answer Q-042
 
 ! 2  ferry-booking · 3 plans · 1 epic
+     See what is not sent yet                  ! waits for you      1 h 28 min
+       outline · 1 h 45 min in all
      Bookings survive a lost connection        ! waits for you      2 h 30 min
        execute 7/16 · 6 h 10 min in all
      Two devices, one seat                     ≡ waits for a build  2 h 26 min
        execute 2/4 · 5 h 20 min in all
-     See what is not sent yet                  ! waits for you      1 h 28 min
-       outline · 1 h 45 min in all
        all in epic Bookings without a connection
 ----
 

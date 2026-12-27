@@ -24,7 +24,7 @@ The mascot is *decoration on calm surfaces*: screens with little text, one messa
 |Surface |How |Pose (<<poses>>) |Size
 
 |*Pairing page* (`PairingView`, link:entry.adoc#pairing[Entry, The Pairing Page]), and the same page with the reason of a revoked device (`RevokedView`, link:entry.adoc#revoked[Entry, A Revoked Device])
-|The hero: the full figure beside the pairing card on a wide page, the first thing a new operator sees. Hidden where the page is too narrow to hold it beside a whole card — the width of the page, not of the viewport, because the expanded rail takes `232` px of it; a phone is always too narrow — and where the page's free height is below the figure's. With the reason of a revoked device, quieter: beside the text, never above it, and hidden where the page is too narrow to hold both, the card then taking the width.
+|The hero: the full figure beside the pairing card on a wide page, the first thing a new operator sees. Hidden where the page is too narrow to hold it beside a whole card, as a phone always is, and where the page's free height is below the figure's. With the reason of a revoked device, quieter: beside the text, never above it, and hidden where the page is too narrow to hold both, the card then taking the width.
 |welcome; access ended with the reason
 |full figure, `280`–`360` px tall; `160`–`200` px with the reason
 
@@ -50,11 +50,11 @@ The mascot is *decoration on calm surfaces*: screens with little text, one messa
 
 |*What could not be loaded*, where the message fills the page or the main column (`ErrorState`, link:components.adoc#error-state[Components, ErrorState])
 |The bust above the title in place of the icon.
-|confused
+|confused; searching while the machine is out of reach
 |bust, `120`–`160` px
 
 |*Terminal states*: `ListenerOffView`, the runtime not reachable (link:entry.adoc#after-pairing[Entry])
-|The full figure, quieter: smaller, beside the text, never above it. Hidden where the page is too narrow to hold both (the width of the page, not of the viewport), the text then taking the width.
+|The full figure, quieter: smaller, beside the text, never above it. Hidden where the page is too narrow to hold both, the text then taking the width.
 |searching
 |full figure, `160`–`200` px
 
@@ -141,7 +141,7 @@ The mascot comes as a *small, closed set of eight poses*. Each belongs to one ki
 |`searching`
 |Looking out under the hat brim, a hand above the eyes
 |Out of reach, no connection
-|The runtime not reachable, the network listener turned off
+|The runtime not reachable, the network listener turned off; a page that could not be loaded while the machine is out of reach
 
 |`access-ended`
 |The star badge held out, calm
@@ -151,7 +151,7 @@ The mascot comes as a *small, closed set of eight poses*. Each belongs to one ki
 |`confused`
 |One paw at the head, reading its own clipboard
 |Something went wrong, and the app does not know how to go on
-|A page that exists and could not be loaded, unless the machine is out of reach
+|A page that exists and could not be loaded, unless the machine is out of reach; a step of the setup the web app has no page for
 
 |`questioning`
 |One paw open, palm up: which one do you mean?
@@ -261,4 +261,4 @@ The app carries the source files and the figure on its surfaces; a pose follows 
 * `ErrorState` takes `whole` where the message fills the page or the main column; it then draws the bust of the pose its code chooses in place of the icon (<<surfaces>>).
 * The pairing hero, the terminal states and the onboarding figures place a `MascotFigure`; the bear of the rail is a class of `NavRail` with the hiding rules of <<rail-bear>>.
 * The pages that stand a figure beside text — the pairing page, the revoked device, the network listener turned off and the runtime not reachable — decide "too narrow" by a container query on the page, whose own width never depends on its content, not by a media query on the viewport.
-* A browser check in German and English, light and dark, at `1280` px and on the phone, covers every surface. For the bear of the rail and the pairing hero it also takes a desktop height below each one's threshold (hidden) and one with enough height (shown), the rail expanded and collapsed. A page longer than the window is scrolled to its end: the rail stands whole, with its last destination in view. For the pairing hero it also takes a desktop width whose page, beside the expanded rail, is too narrow for it (`900` px: the hero hidden, the command rows whole).
+* A browser check in German and English, light and dark, at `1280` px and on the phone, covers every surface. For the bear of the rail and the pairing hero it also takes a desktop height below each one's threshold (hidden) and one with enough height (shown), the rail expanded and collapsed. A page longer than the window is scrolled to its end: the rail stands whole, with its last destination in view. For the pairing hero it also takes a desktop width that is too narrow for it (`780` px: the hero hidden, the command rows whole).

@@ -88,7 +88,7 @@ How the app is organised and how one moves from one part to another and back. Un
 |link:../shared/needs-and-find.adoc[What Waits, and Going to Work by Name] (link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-7[UC-PLN-7], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-8[UC-PLN-8]). Where they live: the list as the start page (`/`) and the first rail entry with its total, the find panel over the current view behind the top bar's search button (`Ctrl+K`, `/`), as link:needs-and-find.adoc[What Waits and Find] says
 
 |A plan
-|link:../shared/plan-view.adoc[Plan View] (link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1]) with link:plan-view-interaction.adoc[Plan View Interaction] for its tabs Process, Intent and Changes and the tree/narrative selection semantics; a plan's reference to its epic is a link
+|link:../shared/plan-view.adoc[Plan View] (link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1]) with link:plan-view-interaction.adoc[Plan View Interaction] for its tabs Process, Intent and Changes and for what a selection shows; a plan's reference to its epic is a link
 
 |An epic
 |link:../shared/epic-view.adoc[Epic View] (link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-5[UC-PLN-5]), with its tabs Plans, Intent, Landings, Reviews and Events
@@ -251,7 +251,7 @@ Every field and every button draws its frame from the same tokens, so a field an
 
 The content is bounded by the page template a view sits on (link:view-density-and-filtering.adoc#templates[View Density and Filtering, Page Templates]): a lens on the triage template, the column engine, at the full width of its container, which it shows as the column window of link:navigation.adoc#window[Navigation] — list columns of `220` to `320px`, an object column of at least `480px`, the window by the width table there; an object on a page of its own and the dashboard template at `1440px`, centred; the wizard template at `720px`. Every template pads the page by `--space-6` and by `--space-3` on the phone (below `480px`). A view sets no page width of its own.
 
-The other two-column views (the sources beside the start's chat) split at `2fr 1fr` on the desktop; the plan's tree and its narrative follow their own rule (link:plan-view-interaction.adoc#layout[Plan View Interaction]). A column that carries a live stream (chat, activity) keeps its own scroll and never pushes the page.
+The other two-column views (the sources beside the start's chat) split at `2fr 1fr` on the desktop; the plan's route and its details follow their own rule (link:plan-view-interaction.adoc#layout[Plan View Interaction]). A column that carries a live stream (chat, activity) keeps its own scroll and never pushes the page.
 
 [#breakpoints]
 === Responsive Breakpoints
@@ -266,7 +266,7 @@ The other two-column views (the sources beside the start's chat) split at `2fr 1
 
 |Tablet
 |`768px` to `1279px`
-|The header wraps to a second row; two-column views keep both columns but at `1fr 1fr`, and a lens shows the columns its width table names; a wide table may drop its least important column, never its identifying one; the plan's tree and its narrative follow the `720px` rule of link:plan-view-interaction.adoc#layout[Plan View Interaction].
+|The header wraps to a second row; two-column views keep both columns but at `1fr 1fr`, and a lens shows the columns its width table names; a wide table may drop its least important column, never its identifying one; the plan's route and its details follow the `720px` rule of link:plan-view-interaction.adoc#layout[Plan View Interaction].
 
 |Phone
 |< `768px`
@@ -496,4 +496,4 @@ Every view and every object has one canonical address, in one scheme: path segme
 |Opened from the rail, from a project's setup, from the head of a plan with its project, from a phase or a sub-workflow of its process, and from a unit in the machine settings; `?project={id}`, and with a unit open `&unit=` and `&level=` (link:process-designer.adoc#entry[Process Designer, Where It Opens]).
 |===
 
-On any address of a lens, `open={kind}:{id}` opens an object in place and `chat=open` the chat beside its object. An old address of a moved view — `/decisions?decision={id}`, `/reports?plan={id}`, `/projects?project={id}`, `/settings/machine`, `/settings/browser`, `/epics/decompose` — is replaced by its address in this scheme when it is opened; `/projects/onboard` is the page of a project whose id is `onboard`, and the onboarding runs live at `/projects/onboarding` and `/projects/onboarding/{id}`. A route that is not one of these opens the overview for a paired, onboarded browser and the pairing page otherwise; it never opens a blank page. The address bar is written as link:navigation.adoc#url[Navigation, Addresses and History] says — a push for a change of depth or of lens, a replace for a sibling, a mode, a tab and every selection the app makes on its own — and read on `popstate`, so Back and Forward move between views without a reload. A pairing code in the fragment is redeemed before the first write and never rewritten into the history (link:entry.adoc#after-pairing[Entry, Where the App Opens]).
+On any address of a lens, `open={kind}:{id}` opens an object in place and `chat=open` the chat beside its object. An old address of a moved view — `/decisions?decision={id}`, `/reports?plan={id}`, `/projects?project={id}`, `/settings/machine`, `/settings/browser`, `/epics/decompose` — is replaced by its address in this scheme when it is opened; `/projects/onboard` is the page of a project whose id is `onboard`, and the onboarding runs live at `/projects/onboarding` and `/projects/onboarding/{id}`. An address that is not one of these opens a page that says so (link:entry.adoc#unknown-address[Entry, An Address That Leads Nowhere]), and never a blank one. The address bar is written as link:navigation.adoc#url[Navigation, Addresses and History] says — a push for a change of depth or of lens, a replace for a sibling, a mode, a tab and every selection the app makes on its own — and read on `popstate`, so Back and Forward move between views without a reload. A pairing code in the fragment is redeemed before the first write and never rewritten into the history (link:entry.adoc#after-pairing[Entry, Where the App Opens]).

@@ -13,6 +13,8 @@ Status: `AGREED`. A part of link:brand-mark-mascot.adoc[The Mascot]: every place
 [#with-figure]
 == With a Figure
 
+While the machine is out of reach (`network_offline`), a page that could not be loaded shows `searching`, whatever pose its row names.
+
 [cols="4,3,3,4",options="header"]
 |===
 |Place |In the code |Pose |Why
@@ -147,6 +149,16 @@ Status: `AGREED`. A part of link:brand-mark-mascot.adoc[The Mascot]: every place
 |`access-ended`
 |The browser may pair again.
 
+|Setting up the machine: where it stands could not be loaded
+|`OnboardingView`
+|`confused`
+|Nothing else is on the page.
+
+|Setting up the machine: a step the web app has no page for
+|`MissingScreen`
+|`confused`
+|Nothing else is on the page; the step is answered in the terminal.
+
 |System, Cleanup: nothing is due
 |`CleanupView`
 |`all-clear`
@@ -202,271 +214,101 @@ These places keep their icon, or their one plain sentence.
 |===
 |Place |In the code |Why
 
-|Epic, tab Intent
-|`EpicIntentPanel`, `ErrorState`
-|One tab of a page that is shown.
-
-|Plan, tab Changes: the list of files
-|`PlanChanges`, `ErrorState`
-|One tab of a page that is shown.
-
-|Plan, tab Changes: one file
-|`PlanChanges`, `ErrorState`
-|One tab of a page that is shown.
-
-|The list beside an open plan or epic
-|`WorkListColumn`, `ErrorState`
-|A list column; the plan beside it is shown.
-
-|Decisions, above the list
-|`DecisionView`, `ErrorState`
-|Stands above data that is still shown.
-
-|Adopting an epic: the form
-|`EpicAdoptView`, `ErrorState`
-|Belongs to a form.
-
-|An epic's decomposition: an act failed
-|`EpicDecompositionView`, `ErrorState`
-|Stands above data that is still shown.
-
-|An epic's decomposition: a dialogue
-|`EpicDecompositionView`, `ErrorState`
-|Inside a panel or a dialogue.
-
-|Epic: one part beside its data
-|`EpicView`, `ErrorState`
-|One section of a page that is shown.
-
-|Running work: the list of projects
-|`OverviewView`, `ErrorState`
-|A list column; the work beside it is shown.
-
-|Plan: a reload failed
-|`PlanView`, `ErrorState`
-|Stands above data that is still shown.
-
-|Plan, tab Intent
-|`PlanView`, `ErrorState`
-|One tab of a page that is shown.
-
-|Plan, tab Outline
-|`PlanView`, `ErrorState`
-|One tab of a page that is shown.
-
-|Projects: a reload failed
-|`ProjectExplorerView`, `ErrorState`
-|Stands above data that is still shown.
-
-|Project: its work
-|`ProjectExplorerView`, `ErrorState`
-|One section of a page that is shown.
-
-|Project: its ended work
-|`ProjectExplorerView`, `ErrorState`
-|One section of a page that is shown.
-
-|Project: its settings
-|`ProjectExplorerView`, `ErrorState`
-|One section of a page that is shown.
-
-|Project: its workflow units
-|`ProjectExplorerView`, `ErrorState`
-|One section of a page that is shown.
-
-|Project: the steps of its setup
-|`ProjectExplorerView`, `ErrorState`
-|One section of a page that is shown.
-
-|Reports, above the list
-|`ReportsView`, `ErrorState`
-|Stands above data that is still shown.
-
-|Settings: workflow units
-|`SettingsView`, `ErrorState`
-|One section of a page that is shown.
-
-|Settings: devices
-|`SettingsView`, `ErrorState`
-|One section of a page that is shown.
-
-|The notice that live updates have stopped
-|the frame of the app, `ErrorState`
-|A notice above a page that is shown.
-
-|Process Designer: the palette has no blocks
-|`BlockPalette`, `EmptyState`
-|Inside a panel or a dialogue.
-
-|Reports: no match
-|`ReportsView`, `EmptyState`
-|An empty search result: the words typed are the reason, not the state of the work.
-
-|Process Designer: no block matches
-|`BlockPalette`
-|An empty search result: the words typed are the reason, not the state of the work.
-
-|Chat: nothing said yet
-|`Chat`
-|Inside a panel or a dialogue.
-
-|Review of findings: none
-|`FindingsReviewModal`
-|Inside a panel or a dialogue.
-
-|Review of findings: none chosen
-|`FindingsReviewModal`
-|Inside a panel or a dialogue.
-
-|Choice of a lesson: none
-|`LessonPicker`
-|Inside a panel or a dialogue.
-
-|Plan: a step without activity
-|`NodeNarrative`
-|One section of a page that is shown.
-
-|Plan, tab Changes: not captured
-|`PlanChanges`
-|One tab of a page that is shown.
-
-|List of shortcuts: none
-|`ShortcutHelp`
-|Inside a panel or a dialogue.
-
-|Search: nothing found
-|`CommandPalette`
-|An empty search result: the words typed are the reason, not the state of the work.
-
-|Cleanup: an item without a preview
-|`CleanupView`
-|One section of a page that is shown.
-
-|Cleanup: nothing is kept
-|`CleanupView`
-|One tab of a page that is shown.
-
-|Report: no deliverables
-|`CompletionReportView`
-|One section of a page that is shown.
-
-|A report that does not exist, or that was cleaned up
-|`ReportsView`
-|A notice above the list of reports, which is still shown.
-
-|Decisions: no match
-|`DecisionView`
-|An empty search result: the words typed are the reason, not the state of the work.
-
-|An epic's decomposition: a field without a value
-|`EpicDecompositionView`
-|One section of a page that is shown.
-
-|Epic: no sources
-|`EpicView`
-|One tab of a page that is shown.
-
-|Epic: nothing has landed
-|`EpicView`
-|One tab of a page that is shown.
-
-|Epic: no analysis of a landing
-|`EpicView`
-|One section of a page that is shown.
-
-|Epic: no events
-|`EpicView`
-|One tab of a page that is shown.
-
-|Epic: no match
-|`EpicView`
-|An empty search result: the words typed are the reason, not the state of the work.
-
-|Running work: no project has any
-|`OverviewView`
-|A list column; the page beside it says where to begin.
-
-|Ended work: nothing has ended
-|`OverviewView`
-|An empty record: it neither says that all is well nor where to begin.
-
-|Ended work: no match
-|`OverviewView`
-|An empty search result: the words typed are the reason, not the state of the work.
-
-|Plan: a step without activity
-|`PlanView`
-|One section of a page that is shown.
-
-|Plan: a task without activity
-|`PlanView`
-|One section of a page that is shown.
-
-|Plan, tab Intent: none written
-|`PlanView`
-|One tab of a page that is shown.
-
-|Process Designer: no signature
-|`ProcessDesigner`
-|One section of a page that is shown.
-
-|Projects: no match
-|`ProjectExplorerView`
-|An empty search result: the words typed are the reason, not the state of the work.
-
-|Project: no work
-|`ProjectExplorerView`
-|One section of a page that is shown.
-
-|Project: nothing has ended
-|`ProjectExplorerView`
-|One section of a page that is shown.
-
-|Project: no settings of its own
-|`ProjectExplorerView`
-|One section of a page that is shown.
-
-|Project: no workflow units
-|`ProjectExplorerView`
-|One section of a page that is shown.
-
-|Adding a project: nothing said yet
-|`ProjectOnboardingView`
-|Inside a panel or a dialogue.
-
-|Settings: a tab without entries
-|`SettingsView`
-|One tab of a page that is shown.
-
-|Settings: no workflow units
-|`SettingsView`
-|One section of a page that is shown.
-
-|Settings: no devices
-|`SettingsView`
-|One section of a page that is shown.
-
-|Settings: no credentials
-|`SettingsView`
-|One tab of a page that is shown.
-
-|Settings: no consents
-|`SettingsView`
-|One tab of a page that is shown.
-
-|System: a check that has not run
-|`SystemView`
-|One section of a page that is shown.
-
-|System: nothing runs
-|`SystemView`
-|One section of a page that is shown.
-
-|System: no workers
-|`SystemView`
-|One section of a page that is shown.
-
-|System: no models
-|`SystemView`
-|One section of a page that is shown.
+|Epic, tab Intent |`EpicIntentPanel`, `ErrorState` |One tab of a page that is shown.
+|Plan, tab Changes: the list of files |`PlanChanges`, `ErrorState` |One tab of a page that is shown.
+|Plan, tab Changes: one file |`PlanChanges`, `ErrorState` |One tab of a page that is shown.
+|The list beside an open plan or epic |`WorkListColumn`, `ErrorState` |A list column; the plan beside it is shown.
+|Decisions, above the list |`DecisionView`, `ErrorState` |Stands above data that is still shown.
+|Adopting an epic: the form |`EpicAdoptView`, `ErrorState` |Belongs to a form.
+|An epic's decomposition: an act failed |`EpicDecompositionView`, `ErrorState` |Stands above data that is still shown.
+|An epic's decomposition: a dialogue |`EpicDecompositionView`, `ErrorState` |Inside a panel or a dialogue.
+|Epic: one part beside its data |`EpicView`, `ErrorState` |One section of a page that is shown.
+|Running work: the list of projects |`OverviewView`, `ErrorState` |A list column; the work beside it is shown.
+|Plan: a reload failed |`PlanView`, `ErrorState` |Stands above data that is still shown.
+|Plan, tab Intent |`PlanView`, `ErrorState` |One tab of a page that is shown.
+|Plan, tab Intent: the outline |`PlanView`, `ErrorState` |One section of a page that is shown.
+|Projects: a reload failed |`ProjectExplorerView`, `ErrorState` |Stands above data that is still shown.
+|Project: its work |`ProjectExplorerView`, `ErrorState` |One section of a page that is shown.
+|Project: its ended work |`ProjectExplorerView`, `ErrorState` |One section of a page that is shown.
+|Project: its settings |`ProjectExplorerView`, `ErrorState` |One section of a page that is shown.
+|Project: its workflow units |`ProjectExplorerView`, `ErrorState` |One section of a page that is shown.
+|Project: the steps of its setup |`ProjectExplorerView`, `ErrorState` |One section of a page that is shown.
+|Reports, above the list |`ReportsView`, `ErrorState` |Stands above data that is still shown.
+|Settings: workflow units |`SettingsView`, `ErrorState` |One section of a page that is shown.
+|Settings: devices |`SettingsView`, `ErrorState` |One section of a page that is shown.
+|The notice that live updates have stopped |the frame of the app, `ErrorState` |A notice above a page that is shown.
+|Process Designer: the palette has no blocks |`BlockPalette`, `EmptyState` |Inside a panel or a dialogue.
+|Reports: no match |`ReportsView`, `EmptyState` |An empty search result: the words typed are the reason, not the state of the work.
+|Setting up the machine: no harness was found |`HarnessNoneScreen` |A step of the setup: it shows its checks and the way on.
+|Setting up the machine: a harness is not ready |`HarnessBlockedScreen` |A step of the setup: it shows its checks and the way on.
+|Setting up the machine: every harness failed its check |`HarnessChooseScreen` |A step of the setup: it shows its checks and the way on.
+|Setting up the machine: the harnesses could not be checked |`ProbeFailedScreen` |A step of the setup: it shows its checks and the way on.
+|Setting up the machine: a provider could not be verified |`ProvidersFailedScreen` |A step of the setup: it shows its checks and the way on.
+|Setting up the machine: no store for the tokens is available |`AspectChoice` |A step of the setup: it shows its checks and the way on.
+|Setting up the machine: no model of a harness is allowed |`ModelsChoice` |A step of the setup: it shows its checks and the way on.
+|Plan, tab Intent: the builder check has not run, or has no question |`BuilderCheckList` |One section of a page that is shown.
+|Chat: nothing matches the reference |`Chat` |An empty search result: the words typed are the reason, not the state of the work.
+|Epic, tab Intent: no record |`EpicIntentPanel` |One tab of a page that is shown.
+|Epic, tab Intent: a reload failed |`EpicIntentPanel` |Stands above data that is still shown.
+|Choosing a mark: the proposed one could not be read |`IdentityMarkChoice` |Belongs to a form.
+|Starting from local changes: the preview could not be read |`LocalChangesDiffPreview` |Inside a panel or a dialogue.
+|Plan, tab Intent: the outline is not written yet |`OutlinePanel` |One section of a page that is shown.
+|Plan, tab Intent: no non-goals |`PlanIntentPanel` |One section of a page that is shown.
+|Starting from a lesson: it names what no longer exists |`PremiseEvidenceView` |Inside a panel or a dialogue.
+|Dictation: nothing was heard, or it was not turned into text |`VoiceInput` |A line at its control.
+|Archiving an epic: the check could not be read |`WorkControlPanel` |Inside a panel or a dialogue.
+|Process Designer: no block matches |`BlockPalette` |An empty search result: the words typed are the reason, not the state of the work.
+|Chat: nothing said yet |`Chat` |Inside a panel or a dialogue.
+|Review of findings: none |`FindingsReviewModal` |Inside a panel or a dialogue.
+|Review of findings: none chosen |`FindingsReviewModal` |Inside a panel or a dialogue.
+|Choice of a lesson: none |`LessonPicker` |Inside a panel or a dialogue.
+|Plan: a step without activity |`NodeNarrative` |One section of a page that is shown.
+|Plan, tab Changes: not captured |`PlanChanges` |One tab of a page that is shown.
+|List of shortcuts: none |`ShortcutHelp` |Inside a panel or a dialogue.
+|Search: nothing found |`CommandPalette` |An empty search result: the words typed are the reason, not the state of the work.
+|Cleanup: an item without a preview |`CleanupView` |One section of a page that is shown.
+|Cleanup: nothing is kept |`CleanupView` |One tab of a page that is shown.
+|Report: no deliverables |`CompletionReportView` |One section of a page that is shown.
+|A report that does not exist, or that was cleaned up |`ReportsView` |A notice above the list of reports, which is still shown.
+|Decisions: no match |`DecisionView` |An empty search result: the words typed are the reason, not the state of the work.
+|An epic's decomposition: a field without a value |`EpicDecompositionView` |One section of a page that is shown.
+|Epic: no sources |`EpicView` |One tab of a page that is shown.
+|Epic: nothing has landed |`EpicView` |One tab of a page that is shown.
+|Epic: no analysis of a landing |`EpicView` |One section of a page that is shown.
+|Epic: no events |`EpicView` |One tab of a page that is shown.
+|Epic: no match |`EpicView` |An empty search result: the words typed are the reason, not the state of the work.
+|Epic: a reload failed |`EpicView` |Stands above data that is still shown.
+|Running work: no project has any |`OverviewView` |A list column; the page beside it says where to begin.
+|Ended work: nothing has ended |`OverviewView` |An empty record: it neither says that all is well nor where to begin.
+|Ended work: no match |`OverviewView` |An empty search result: the words typed are the reason, not the state of the work.
+|Plan: a step without activity |`PlanView` |One section of a page that is shown.
+|Plan: a task without activity |`PlanView` |One section of a page that is shown.
+|Plan, tab Intent: none written |`PlanView` |One tab of a page that is shown.
+|Plan, tab Intent: a reload failed |`PlanView` |Stands above data that is still shown.
+|Process Designer: no signature |`ProcessDesigner` |One section of a page that is shown.
+|Process Designer: no front matter |`ProcessDesigner` |One section of a page that is shown.
+|Process Designer: a draft is back and its units could not be loaded |`ProcessDesigner` |A notice above the draft.
+|Process Designer: a file or a text that cannot be read |`ProcessDesigner` |Belongs to a form.
+|Projects: no match |`ProjectExplorerView` |An empty search result: the words typed are the reason, not the state of the work.
+|Project: no work |`ProjectExplorerView` |One section of a page that is shown.
+|Project: nothing has ended |`ProjectExplorerView` |One section of a page that is shown.
+|Project: no settings of its own |`ProjectExplorerView` |One section of a page that is shown.
+|Project: its settings were saved and could not be read again |`ProjectExplorerView` |Stands above data that is still shown.
+|Project: no workflow units |`ProjectExplorerView` |One section of a page that is shown.
+|Adding a project: nothing said yet |`ProjectOnboardingView` |Inside a panel or a dialogue.
+|Adding a project: its mark could not be read |`ProjectOnboardingView` |Belongs to a form.
+|Adding a project: no build environment yet |`ProjectOnboardingView` |One section of a page that is shown.
+|Starting work: an issue that cannot be read |`StartView` |Belongs to a form.
+|Starting work: a pull request that cannot be read |`StartView` |Belongs to a form.
+|Starting work: the project has no recipe |`StartView` |One section of a page that is shown.
+|Starting work: the project has no free lesson |`StartView` |One section of a page that is shown.
+|Settings: a tab without entries |`SettingsView` |One tab of a page that is shown.
+|Settings: no workflow units |`SettingsView` |One section of a page that is shown.
+|Settings: no devices |`SettingsView` |One section of a page that is shown.
+|Settings: no credentials |`SettingsView` |One tab of a page that is shown.
+|Settings: no consents |`SettingsView` |One tab of a page that is shown.
+|System: a check that has not run |`SystemView` |One section of a page that is shown.
+|System: nothing runs |`SystemView` |One section of a page that is shown.
+|System: no workers |`SystemView` |One section of a page that is shown.
+|System: no models |`SystemView` |One section of a page that is shown.
 |===

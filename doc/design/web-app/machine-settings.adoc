@@ -82,7 +82,7 @@ The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries 
 
 |`web.settings.languages.web`
 |The web app has a language of its own, set under {tab}
-|Die Web-App hat eine eigene Sprache, unter {tab}
+|Die Sprache der Web-App stellst du unter {tab} ein
 
 |`web.settings.browser.language_web`
 |Language of the web app
@@ -90,7 +90,7 @@ The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries 
 
 |`web.settings.browser.languages_machine`
 |The terminal and the models have languages of their own, set under {tab}
-|Das Terminal und die Modelle haben eigene Sprachen, unter {tab}
+|Die Sprachen des Terminals und der Modelle stellst du unter {tab} ein
 |===
 
 [#aspects]

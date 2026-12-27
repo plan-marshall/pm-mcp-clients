@@ -92,7 +92,7 @@ A browser is asked once for its theme and its language: right after its pairing,
 |The first call, with the line that names the language of the models; then the app opens.
 
 |A browser that was asked before (it keeps both values)
-|Nothing; the app opens with the note `Paired as …`.
+|Nothing; the app opens, and a toast says `Paired as …`, with _Rename_.
 
 |A revoked or expired device (<<revoked>>)
 |Nothing on its page, and nothing after it was paired again: the browser still keeps both values.
@@ -208,6 +208,29 @@ After pairing and the first call, and on every later visit, the app asks the run
 == Pages without the Rail
 
 A page that leads nowhere yet has no rail and no bottom bar: the pairing page and the first call, the page of a revoked device, the network listener turned off, a runtime that is not reachable, and the onboarding. The brand icon and the wordmark stand in its top bar, without a breadcrumb and without the search; the pairing page has no top bar and carries them above its heading.
+
+[#unknown-address]
+== An Address That Leads Nowhere
+
+An address that is not one of the app's (link:README.adoc#routes[Web App, Addresses]) has a page of its own for a paired browser on a machine that is set up; any other browser gets the pairing page or the onboarding. The page keeps the rail, in which no destination is marked. It shows the mascot as `questioning` (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]), one sentence and one act, _What waits_, the name of the lens it opens.
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`web.nowhere.page.title`
+|There is no such page
+|Diese Seite gibt es nicht
+
+|`web.nowhere.page.intro`
+|Check the address, or begin with what waits for you.
+|Prüfe die Adresse, oder beginne mit dem, was auf dich wartet.
+
+|`web.nowhere.page.trail`
+|Unknown address
+|Unbekannte Adresse
+|===
 
 [#texts]
 == Texts

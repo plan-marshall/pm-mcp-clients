@@ -141,7 +141,7 @@ _Der Plan wartete auf etwas, das niemand aufgezeichnet hat. Der Teil hat seine e
 * *What was not measured* is drawn hollow, with an outline and no fill, in the terminal as `░` (plain `.`): it is time, but no statement about what filled it.
 * *The terminal* colours the sign alone: `!` in the role `attention`, `≡` and `▶` in the role `running`, every other sign in the default foreground (link:../terminal-client/03-dialogues.adoc#terminal[The Terminal Itself]).
 * *Blocked* is said of the first part only: it is the time in which nothing could go on without the operator.
-* *Shares* are whole numbers: each is cut to the whole number below it, and what is left to 100 goes, one each, to the parts with the largest remainders. A part below one per cent reads `under 1 %` and takes no number, so the others then add up to a little less than 100. On a phone the shares are left out, because the bar shows them.
+* *Shares* are whole numbers: each is cut to the whole number below it, and what is left to 100 goes, one each, to the parts with the largest remainders. A part below one per cent reads `under 1 %` and takes no number; the others then add up to 99, or to less where several such parts are more than one per cent together. On a phone the shares are left out, because the bar shows them.
 
 [#sentence]
 == The State in One Sentence

@@ -49,7 +49,7 @@ A plan of the land lane calls fewer phases; the land lane is a choice of phases,
 * *The plan*: its phases, those of the seven `init`, `refine`, `outline`, `plan`, `execute`, `sanity-check`, `finalize` that the plan unit calls, in the order they ran, each with its state; the ones still to come are named in one line (link:plan-route.adoc#route[The Route of a Plan, What Happened, in Its Order]). What its composition left out (another lane, a step the project does not need) stands at the end of all steps, counted by its reason (link:plan-route.adoc#steps[The Route of a Plan, All Steps]).
 * *A phase, a sub-workflow*: its workflow, opened below it: the states the plan passed in it, a call opening the same way, through every level of nesting; the states it did not pass are one line, and stand one by one in all steps.
 * *A leaf*: a state that calls nothing; opening it shows what runs or ran in it (<<leaf>>).
-* A level shows its nodes one line each; what the line cannot hold (times, counts) is the next line, or one step away.
+* A level shows its nodes one line each, with their time at the right end (link:plan-route.adoc#route[The Route of a Plan, What Happened, in Its Order]); what the line cannot hold is the next line, or one step away.
 
 [#tabs]
 === The Tabs of the Web App
@@ -144,7 +144,7 @@ A leaf shows what runs or ran in it:
 
 * *A job*: its kind, its status, since when it runs or how long it ran, a running job against its budget (`6 min · at most 30 min`), its outcome; a job that waits for a build slot says so (`waits for a build slot`).
 * *What it waits for outside this machine* (the checks, the analysis, each reviewer, the merge queue): one line per wait, with how long it has lasted, the expected time where the runtime serves one, and the last observed change (`CI of #214 7 min · expected 15 min · last change 17:41`). Waits that last at the same time are never added up (link:time.adoc#rules[The Time of a Plan, How the Figures Behave]). Past its bound the wait goes on and the plan carries `! overdue` (link:work-actions.adoc#holds[What Holds a Plan]).
-* *Tasks* (a state that hands work to workers): one line per task with its number and its title (`TASK-024 Split the method that holds the payment`), the tasks of one origin together (link:plan-route.adoc#words[The Route of a Plan, The Words]); one step deeper its role, the worker serving it (harness and model), its attempt against its re-offer budget (`attempt 2 of 3`), its status, and its outcome, and `off track` where the server judged its worker so; how many tasks of how many are done; a task opens what its worker does (<<worker>>), with its kit one step away (link:kit.adoc#task-kit[The Kit, A Task's Kit]).
+* *Tasks* (a state that hands work to workers): one line per task with its number and its title (`TASK-030 Split the method that holds the payment`), the tasks of one origin together (link:plan-route.adoc#words[The Route of a Plan, The Words]); one step deeper its role, the worker serving it (harness and model), its attempt against its re-offer budget (`attempt 2 of 3`), its status, and its outcome, and `off track` where the server judged its worker so; how many tasks of how many are done; a task opens what its worker does (<<worker>>), with its kit one step away (link:kit.adoc#task-kit[The Kit, A Task's Kit]).
 * *A finalize step*: its outcome and its firings (`fired 2×: failure, then done`).
 * *A state that waits for the operator*: what waits (a decision, a waiver request), and the way into it.
 * Its times: when it was entered and left, for each run.
@@ -275,7 +275,7 @@ What happened in the plan, in order, one line per entry, as the runtime merges i
   fix-relay › timeline
   13:58:02  state      execute.envelope left: done · 41 min
   13:59:40  job        build · passed · 1 min 38 s of 20 min
-  14:00:05  task       TASK-7 commit-message · attempt 1 of 3 · submitted
+  14:00:05  task       TASK-003 Close the reader on every path · attempt 1 of 3 · submitted
   14:01:12  step       finalize.push fired: done
   14:02:30  wait       the checks of #214 · expected 15 min
   14:49:31  hold       overdue · no change of the checks for 47 min
@@ -286,7 +286,7 @@ What happened in the plan, in order, one line per entry, as the runtime merges i
 * *A line per day* stands between the entries of two days, so that no time is read as one of another day.
 * *Short steps are folded*: steps of five seconds or less that follow each other are one line with their number and their time, which opens in place. In a long run they are four of ten entries and answer no question on their own.
 * *One part of the time*: a choice leaves only the entries of one part (link:time.adoc#parts[The Time of a Plan, The Parts]), all waits for the operator for example.
-* *Read only*: the timeline offers no act; each entry with a node of the process leads to that node in the process (the rail or the outline).
+* *Read only*: the timeline offers no act; each entry with a node of the process leads to that node in the process, in its round where it belongs to one.
 * *Live*: while it is shown, it follows the plan's events and adds what happens at its end; an ended plan shows its timeline as it ended.
 
 [#position]

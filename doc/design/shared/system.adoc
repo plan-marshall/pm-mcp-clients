@@ -19,7 +19,7 @@ Every figure comes from the runtime's metrics: named counters, gauges, and timer
 == The System View
 
 ----
-  System                                                             !1 ▶3 ‖2
+  System                                                      !1 12 min  ▶3  ‖2
   ─────────────────────────────────────────────────────────────────────────────
   Runtime   pm-mcpd 0.9.1 · build 2026-10-02 (a1b2c3d)        0.10.0 available
             running since today 08:14 · 6 h 12 min

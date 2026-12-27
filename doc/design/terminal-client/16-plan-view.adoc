@@ -100,13 +100,15 @@ plan-marshall  … › Bookings survive a lost connection             !1 24 min 
 === A Task
 
 ----
-  ▶ Round 3  6 comments of the reviewers                                 48 min
-    ✓ finalize  sent back for the reviewers, 2 of 3                      40 min
-    ▶ execute  1 of 3 tasks                                               8 min
-      ✓ TASK-023 Close the statement in every path                        4 min
-›     ▶ TASK-024 Split the method that holds the payment, attempt 2     < 1 min
-          implement · claude sonnet-5.6 · attempt 2 of 3 · tokens 4.2 k
-      ○ TASK-025 Cover the payment that times out
+  ▶ Round 3  6 comments of the reviewers                             1 h 11 min
+      most of it: models worked 35 min, CI and reviews 26 min
+    ✓ finalize  sent back for the reviewers, 2 of 3                      59 min
+    ▶ execute  1 of 6 tasks                                              11 min
+      ✓ TASK-025 Send in one transaction                                  7 min
+›     ▶ TASK-026 Test a crash between two bookings                        4 min
+          implement · claude sonnet-5.6 · attempt 1 · tokens 34 k
+      ○ TASK-027 Take the time zone of the harbour
+      ○ 3 more tasks
 ----
 
 `Space` on a task shows its role, its worker, its attempt and its tokens in a line below it; `Enter` opens what its worker does (<<activity>>).
@@ -206,7 +208,7 @@ The changes level follows its own capture: a read that lands while the level is 
 [#ended]
 === An Ended Plan
 
-A plan that has ended, opened from ended work (xref:15-overview.adoc#ended[Ended Work]) or by `plan <plan_id>`, shows as it ended, read from the archive: the header names its outcome, when it ended, and its reason (`Cancelled  Tue 15:44 · the approach is replaced by plan relay-v2`), and below it when it started and how long it ran in all; the outcomes of link:../shared/work-actions.adoc#outcomes[How a Plan Ends]); the route is the plan as it ended, its last round selected; nothing updates, and `a` offers _Chat…_ alone (`fix-relay has ended: its view, and a chat about it`; xref:19-actions.adoc#chat-ended[A Chat About Ended Work]); `c` opens its completion report (link:../shared/completion-report.adoc[Completion Report]), which `plan report <plan_id>` prints.
+A plan that has ended, opened from ended work (xref:15-overview.adoc#ended[Ended Work]) or by `plan <plan_id>`, shows as it ended, read from the archive: the header names its outcome (link:../shared/work-actions.adoc#outcomes[How a Plan Ends]), when it ended, and its reason (`Cancelled  Tue 15:44 · the approach is replaced by plan relay-v2`), and below it when it started and how long it ran in all; the route is the plan as it ended, its last round selected; nothing updates, and `a` offers _Chat…_ alone (`fix-relay has ended: its view, and a chat about it`; xref:19-actions.adoc#chat-ended[A Chat About Ended Work]); `c` opens its completion report (link:../shared/completion-report.adoc[Completion Report]), which `plan report <plan_id>` prints.
 
 [#tree]
 == Printed (`plan`)
