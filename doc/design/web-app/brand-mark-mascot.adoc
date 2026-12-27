@@ -178,8 +178,6 @@ These keep the mascot from spoiling the design:
 
 What each pose shows, as the operator accepted it, and what it must not do. Where it stands is in <<poses>>; every pose also keeps <<pose-rules>>.
 
-The link:brand-mark-mascot-texts.adoc[texts of the poses] were written for an image tool before the model existed. Where a text and this table differ, the table counts.
-
 [cols="1,4,3",options="header"]
 |===
 |Pose |Shows |Must not
