@@ -30,6 +30,7 @@ from shapes import Array  # noqa: E402
 HERE = Path(__file__).resolve().parent
 HEAD = 4.0  # how far the head is drawn before where it is
 ELBOW_OUT, WRIST_OUT = 0.6, 1.6  # how far before the shoulder both joints are, seen when the figure turns
+EAR_BACK = 2.4  # how far an ear stays behind the line round the head when the figure turns
 ARM, ARM_FRONT = 3.2, 11.0  # how far before the body an arm is drawn, and one that lies over the head
 
 
@@ -120,18 +121,34 @@ def _thing(name: str, verts: Array, faces: Array, material: bpy.types.Material, 
     return made
 
 
-def dress(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene: Scene, ink: bool = True) -> None:
+def faced(mesh: shapes.Mesh, spin: float) -> None:
+    """Keep a drawn part facing the viewer when the figure is turned: a little wider on the near side, narrower on the far."""
+    middle = np.array([0, -model.FORWARD, 0])
+    back = shapes.matrix(yaw=-spin)[:3, :3]
+    verts = mesh.verts - middle
+    x, turned = verts[:, 0], np.sin(np.radians(spin))
+    verts[:, 0] = x * (1 - 0.22 * turned * np.clip(x, -1, 1)) + 0.6 * turned * np.clip(1 - (x / 3.5) ** 2, 0, 1)
+    mesh.verts, mesh.normals = verts @ back.T + middle, mesh.normals @ back.T
+
+
+def dress(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene: Scene, ink: bool = True, spin: float = 0.0) -> None:
     """Hang all parts on the skeleton, each with its line.
+
+    The fur of the cheeks and the brim of the hat are drawn for the viewer and keep facing them when the figure is turned
+    by `spin`, as a cartoon does it.
 
     The camera looks along `y` without perspective, so a part can be moved toward it unseen. A drawing puts the head over
     the collar; here it comes forward by that much, and its line stays whole.
     """
     v = marshal.v
-    near = {'head': HEAD, 'hat': HEAD, 'star': HEAD, 'board': scene.board_over}
+    near = {'head': HEAD, 'hat': HEAD, 'star': HEAD, 'board': scene.board_over, 'legs': -3.0, 'holster': 0.9}
     for group, parts in marshal.build().items():
-        front = -near.get(group, 0.0) if ink else 0.0
+        base = -near.get(group, 0.0) if ink else 0.0
         for number, (part, weights, live) in enumerate(parts):
+            front = base - (part.ahead if ink else 0) + (abs(np.sin(np.radians(spin))) * EAR_BACK if part.ear else 0)
             mesh, name = part.mesh, f'{group} {number}'
+            if spin and part.faced:
+                faced(mesh, spin)
 
             def hang(title: str, verts: Array, faces: Array, material: bpy.types.Material, kept: shapes.Mesh | None,
                      away: float, soft: bool = False) -> None:
@@ -149,6 +166,8 @@ def dress(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene: Sc
                     hang(f'{name} round', whole, mesh.faces, skin.material('ink', ()), None, front + (0.45 if mesh.flat else 0.75))
                 if mesh.flat and group != 'head':
                     hang(f'{name} line', skin.swollen(mesh, width) + [0, 1.6 * v['line_in'], 0], mesh.faces, skin.material('ink', ()), None, front)
+                elif live:  # a form with dents: its line is the whole form, larger and farther back
+                    hang(f'{name} line', skin.swollen(mesh, width, whole=True), mesh.faces, skin.material('ink', ()), None, front + 0.7)
                 elif not mesh.flat:
                     hang(f'{name} line', skin.swollen(mesh, width), mesh.faces[:, ::-1], skin.shell(), None, front)
             if part.outer:
@@ -262,7 +281,7 @@ def draw(values: dict[str, float], scene: Scene, job: dict) -> None:
     bones = model.armature(marshal)
     view = job.get('view', 'drawing')
     skin = Skin(values)
-    dress(marshal, bones, skin, scene, view == 'drawing')
+    dress(marshal, bones, skin, scene, view == 'drawing', job.get('spin', 0))
     away = [name for name, there in (('board ', scene.board), ('star ', scene.star), ('holster ', scene.holster)) if not there]
     for thing in [t for t in bpy.data.objects if t.name.startswith(tuple(away))]:
         bpy.data.objects.remove(thing)

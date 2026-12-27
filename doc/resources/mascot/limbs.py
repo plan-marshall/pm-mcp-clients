@@ -76,6 +76,11 @@ def join(a: Array, b: Array, soft: float) -> Array:
     return b + (a - b) * h - soft * h * (1 - h)
 
 
+def both(a: Array, b: Array) -> Array:
+    """Where two forms overlap; ink round the corner they make is round."""
+    return np.minimum(np.maximum(a, b), 0) + np.hypot(np.maximum(a, 0), np.maximum(b, 0))
+
+
 def cut(field: Field, low: Array, high: Array, grow: float = 0.0) -> Mesh:
     """Cut a flat piece out of the plane where the field is below `grow`."""
     low, high = low - grow - 2 * STEP, high + grow + 2 * STEP
@@ -171,7 +176,7 @@ def sleeve(shoulder: Array, elbow: Array, wrist: Array, hole: Array, side: int, 
     def field(p: Array) -> Array:
         top = bar(p, shoulder, elbow, 1.04 * thick, 0.92 * thick)
         edge = np.interp(p[:, 1], hole[order, 1], hole[order, 0] * side)
-        top = np.maximum(top, 0.94 * (edge - p[:, 0] * side))  # it comes out of the vest there
+        top = both(top, 0.94 * (edge - p[:, 0] * side))  # it comes out of the vest there
         return join(top, bar(p, elbow, end, 0.92 * thick, 0.78 * thick), 0.16)
 
     joints = np.array([shoulder, elbow, end])

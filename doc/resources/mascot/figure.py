@@ -38,6 +38,10 @@ class Part:
     colour: str
     shell: bool = True  # drawn round by the thin line
     outer: bool = True  # drawn round by the thick line of its group
+    ear: bool = False  # stays behind the head
+    laid: bool = False  # a line that already lies on its surface
+    ahead: float = 0.0  # how far it is drawn before the parts of its group
+    faced: bool = False  # drawn for the viewer: it keeps facing them when the figure is turned
 
 
 @dataclass(slots=True)
@@ -255,7 +259,7 @@ class Figure:
                 z = share * v['head_h']
                 x = side * float(self.head_width(z))
                 tip = np.array([x + side * 0.50 * size * long, z - 0.38 * size])
-                top, low = np.array([x - side * 0.10, z + 0.75 * size]), np.array([x - side * 0.22, z - 0.50 * size])
+                top, low = np.array([x - side * 0.26, z + 0.75 * size]), np.array([x - side * 0.22, z - 0.50 * size])
                 upper = shapes.spline([top, (top + tip) / 2 + [-side * 0.10 * size, -0.06 * size], tip], 14)
                 lower = shapes.spline([tip, (low + tip) / 2 + [-side * 0.04 * size, -0.10 * size], low], 14)
                 outline = np.vstack([upper, lower[1:], [[x - side * 0.5, z]]])
@@ -685,13 +689,11 @@ class Figure:
         wide = self.body_width(z / tall) + 0.05
         belt = shapes.loft(hip + z, wide, 0.8 * wide, 2.2, cols=160)
         g.add(shapes.move(belt, self.bones.body), 'belt', shell=False)
-        turn = np.linspace(-np.pi, 0, 61)
-        c, sn = np.cos(turn), np.sin(turn)
-        for ring in (0, -1):  # along the lower and the upper edge, as wide as the belt is there
-            path = np.column_stack([wide[ring] * np.sign(c) * np.abs(c) ** (2 / 2.2),
-                                    -0.8 * wide[ring] * np.abs(sn) ** (2 / 2.2) - 0.12, np.full(61, hip + z[ring])])
-            path = np.array([shapes.apply(self.bones.body, point) for point in path])
-            g.line(shapes.stroke(path, self.pen * 1.3, (1, 1), 90))
+        for ring in (0, -1):  # a line all round along the lower and the upper edge, as wide as the belt is there
+            around = np.full(4, wide[ring] + 0.04)
+            line = shapes.loft(hip + z[ring] + 0.65 * self.pen * np.linspace(-1, 1, 4), around, 0.8 * around, 2.2, cols=160)
+            g.line(shapes.move(line, self.bones.body))
+            g.parts[-1].laid = True
         for x in (0.95, 1.35, 1.75):
             at = self.on_body(x, 0.5 * high / tall, 0.25)
             g.line(shapes.ellipsoid(at, (0.05, 0.03, 0.05), rows=10, cols=16))

@@ -143,7 +143,7 @@ class Marshal:
         lift = 0.03
         for part in list(parts):
             mesh = part.mesh
-            if any(mesh is one for one in ground) or not (mesh.flat or part.colour == 'ink' or not part.shell and not part.outer):
+            if part.laid or any(mesh is one for one in ground) or not (mesh.flat or part.colour == 'ink' or not part.shell and not part.outer):
                 continue
             layers = [mesh]
             if mesh.flat and part.shell:  # its line is a piece of its own, which lies on the surface as well
@@ -182,6 +182,7 @@ class Marshal:
             mesh = part.mesh
             if part.colour == 'fur' and mesh.flat:  # the fur of the cheeks lies before the line round the head
                 mesh.verts[:, 1] = -0.55
+                part.faced = True
             if part.colour in ('fur', 'cream'):
                 mesh.form, mesh.rim = np.full(len(mesh.verts), 0.40), np.full(len(mesh.verts), -1.0)
         for part in (*parts, *f.groups['ears'].parts):  # broad cheeks, less wide under the hat
@@ -197,13 +198,18 @@ class Marshal:
         for name in ('head', 'ears'):
             for part in f.groups[name].parts:
                 part.mesh.verts = part.mesh.verts + ahead + [0, 0.95 if name == 'ears' else 0, 0]
+                part.ear = name == 'ears'
                 self.add('head', part, self.rigid(part.mesh, 'head'))
-        for part in f.groups['hat'].parts:
+        for number, part in enumerate(f.groups['hat'].parts):
             part.mesh.verts = part.mesh.verts + ahead
+            part.faced = number > 2  # the front of the brim with its two lines; crown and band turn
+            if number == 3:  # its outline runs out where it meets the sides of the brim
+                part.mesh.normals = part.mesh.normals * np.tile(smooth(0.0, 0.2, 1 - np.abs(np.linspace(-1, 1, 81))), 9)[:, None]
             self.add('hat', part, self.rigid(part.mesh, 'hat'))
         self.build_brim()
         for part in f.groups['star'].parts:
             part.mesh.verts = part.mesh.verts + ahead + [0, -0.70, 0]
+            part.faced = True
             self.add('star', part, self.rigid(part.mesh, 'star'))
         for part in f.groups['body'].parts:
             self.add('body', part, self.trunk(part.mesh.verts))
@@ -214,7 +220,7 @@ class Marshal:
 
     def build_holster(self) -> None:
         """The holster hangs on the belt and has a thickness."""
-        parts, whole = self.figure.groups['holster'].parts, []
+        parts, whole, pocket = self.figure.groups['holster'].parts, [], False
         for part in parts:
             if part.colour in ('grip', 'holster', 'paper'):
                 middle = part.mesh.verts[:, 1].mean()
@@ -222,6 +228,8 @@ class Marshal:
                 mesh.verts = mesh.verts + [0, middle - 0.55, 0]
                 part.mesh = mesh
                 whole.append(mesh)
+                pocket = pocket or part.colour == 'holster'
+            part.ahead = 0.9 if pocket else 0.0
         self.drape(parts, whole, 2.0)
         for part in parts:
             solid = any(part.mesh is mesh for mesh in whole)
@@ -254,14 +262,14 @@ class Marshal:
             mesh.tone = np.clip(BASE - 6 * (0.90 - share), -0.2, BASE) if up < 0 else np.clip(BASE - 4 * (0.8 - share), -0.2, BASE)
             mesh.rim = np.where(share > 0.93, 0.02, -1.0)
             self.quiet.append(mesh)
-            self.add('hat', Part(mesh, 'hat'), self.rigid(mesh, 'hat'))
+            self.add('hat', Part(mesh, 'hat', faced=True), self.rigid(mesh, 'hat'))
 
     def build_legs(self) -> None:
         """Trousers and feet; the feet are full bodies here."""
         v, f = self.v, self.figure
         for part in f.groups['legs'].parts:
             z = part.mesh.verts[:, 2]
-            part.mesh.verts[:, :2] *= (1 - 0.05 * smooth(self.hip - 0.12, self.hip + 0.05, z))[:, None]
+            part.mesh.verts[:, :2] *= (1 - 0.015 * smooth(self.hip - 0.12, self.hip + 0.05, z))[:, None]
             aside = part.mesh.verts[:, 0]
             top = smooth(0.45 * self.hip, 0.95 * self.hip, z)
             right = smooth(-0.35, 0.35, aside)
