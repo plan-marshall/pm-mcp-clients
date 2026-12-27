@@ -239,10 +239,7 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
 
         await page.goto('/projects');
         await expect(page.locator('.project-row').first()).toBeVisible();
-        expectSharedEdge(
-          await dotLefts(page, '.project-row'),
-          `${where}: projects state dots`,
-        );
+        expectSharedEdge(await dotLefts(page, '.project-row'), `${where}: projects state dots`);
 
         await page.goto('/projects/pm-mcp-clients');
         await expect(page.getByTestId('project-page')).toBeVisible();
@@ -322,12 +319,18 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/plans/fix-relay');
     await expect(page.getByTestId('plan-view')).toBeVisible();
-    const wide = await page.evaluate(() => {
-      const ground = document.querySelector('.work-list-column')?.getBoundingClientRect() ?? null;
-      const view = document.querySelector('[data-testid="plan-view"]')?.getBoundingClientRect() ?? null;
-      return { groundBottom: ground?.bottom ?? 0, viewBottom: view?.bottom ?? 0 };
-    });
-    expect(Math.abs(wide.groundBottom - wide.viewBottom)).toBeLessThanOrEqual(2);
+    // The column is drawn once the plan's project is known, after the view: measure until both stand.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const bottom = (selector) =>
+            document.querySelector(selector)?.getBoundingClientRect().bottom ?? Infinity;
+          const ground = bottom('.work-list-column');
+          const view = bottom('[data-testid="plan-view"]');
+          return Number.isFinite(ground + view) ? Math.abs(ground - view) : Infinity;
+        }),
+      )
+      .toBeLessThanOrEqual(2);
   });
 
   test('hides work list column on phone, shows Up there, and displays bottom bar', async ({
