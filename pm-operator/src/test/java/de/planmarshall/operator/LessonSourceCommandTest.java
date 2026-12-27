@@ -206,6 +206,7 @@ class LessonSourceCommandTest {
         assertAll(
                             () -> assertEquals(1, code),
                             () -> assertFalse(err.toString().isBlank(), "the refusal is said"),
+                            () -> assertEquals(List.of(), releases(server)),
                             () -> assertTrue(server.requests().stream().noneMatch(request -> request.target().contains(id)),
                                                 server.requests().toString()));
     }

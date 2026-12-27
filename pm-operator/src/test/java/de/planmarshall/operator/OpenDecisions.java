@@ -11,9 +11,10 @@ package de.planmarshall.operator;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import de.planmarshall.api.decision.DecisionRoutes;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 
@@ -25,10 +26,6 @@ import de.planmarshall.api.testsupport.FakeRuntimeServer;
 public final class OpenDecisions {
 
     private static final String LIST = "/api/v1/decisions";
-
-    /** The wire name of the scope of each collection of the local API. */
-    private static final Map<String, String> SCOPES = Map.of("plans", "plan", "epics", "epic", "entries", "entry",
-                        "projects", "setup", "machine", "machine");
 
     private OpenDecisions() {
         // Factory only
@@ -51,15 +48,12 @@ public final class OpenDecisions {
     }
 
     private static Map<String, Object> listed(String path) {
-        var segments = List.of(path.split("/"));
-        var collection = segments.get(3);
-        var id = segments.getLast();
-        var scopeId = "machine".equals(collection) ? collection : segments.get(4);
+        var address = Objects.requireNonNull(DecisionRoutes.addressIn(path), path);
         var decision = new LinkedHashMap<String, Object>();
-        decision.put("id", id);
-        decision.put("scope", SCOPES.get(collection));
-        decision.put("address", scopeId + "/" + id);
-        decision.put("title", id);
+        decision.put("id", address.questionId());
+        decision.put("scope", address.scope().value());
+        decision.put("address", address.scopeId() + "/" + address.questionId());
+        decision.put("title", address.questionId());
         return decision;
     }
 }

@@ -191,7 +191,7 @@ The decision changed: a third option was added. Please answer again.
 * _None fits_ (`x`) is offered only where the decision names a role that asked it, which can ask anew, or where a quorum is declared that can vote again; a decision a server rule raised, a quorum escalated, or the setup's workflow asked, with no quorum declared, shows no `x)` and stays open until it is answered (link:../shared/decisions.adoc[Decisions]). Where offered, it closes the decision as withdrawn, with the note where `m)` added one before; the role that asked thinks again and asks anew as a new decision, announced like any other with the one it replaces (`decision.outcome.asked_anew`).
 * No decision expires: the plan waits until the operator answers it, and `questions` shows since when.
 * *Refused answers*, each printed with the decision as it stands, read again after the refusal, and never as an error of the console (one that is closed or cannot be read is left out, and the refusal stands alone): `conflict` (an answer to an older revision: the changed decision is printed with what changed, as above, and asks again); `already_answered` (the other client was first: the line of xref:04-console.adoc#answered-elsewhere[Answered Elsewhere] says where and how); `invalid_answer` (the answer the runtime refuses, with its reason at the part) and `dependency_unanswered` (a part whose dependency is still open, named at the part) keep the decision open at its prompt (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#api-error-codes[Local API Error Codes]). Own words of the refused answer stand at `w` again where their part is unchanged; words for a part that changed are dropped.
-* An act whose connection breaks before the runtime's answer arrived is neither taken nor refused for the console. It says so and leaves with exit code 1: `The connection broke: it is not known whether the answer to Q-007 was taken. answer Q-007 shows it as it stands.` (`operator.decision.act_unknown`), in the dialogue and in the direct form. A runtime that could not be started or whose token could not be read was sent nothing, and is told as the failure it is.
+* An act whose connection breaks before the runtime's answer arrived is neither taken nor refused for the console. It says so and leaves with exit code 1: `The connection broke: it is not known whether the answer to Q-007 was taken. answer Q-007 shows it only while it is still open.` (`operator.decision.act_unknown`), in the dialogue and in the direct form. A runtime that could not be started or whose token could not be read was sent nothing, and is told as the failure it is.
 * _Later_ reads the decision first: one that was closed meanwhile is told as closed (`Q-007 is closed. Nothing was sent.`), and one that cannot be read as unreadable (`operator.decision.unreadable`), never as open.
 * What was typed while the decision, a waiver's request included, was read again or its answer was refused is discarded before it is asked again: an `Enter` accepts no recommendation, and a `y` waives no request, that was not on the screen.
 
@@ -465,8 +465,8 @@ The prompts and result lines only the terminal has; what both clients show is `d
 |empfohlen: {option}
 
 |`operator.decision.act_unknown`
-|The connection broke: it is not known whether the answer to {id} was taken. answer {id} shows it as it stands.
-|Die Verbindung ist abgebrochen: Es ist nicht bekannt, ob die Antwort auf {id} angenommen wurde. answer {id} zeigt den Stand.
+|The connection broke: it is not known whether the answer to {id} was taken. answer {id} shows it only while it is still open.
+|Die Verbindung ist abgebrochen: Es ist nicht bekannt, ob die Antwort auf {id} angenommen wurde. Nur solange {id} offen ist, zeigt answer {id} den Stand.
 
 |`operator.decision.interpret_failed`
 |Your words could not be read ({reason}). Choose an option, or press w: they are offered again.

@@ -83,14 +83,14 @@ final class HeldPrompt {
     private final AtomicBoolean givenUp = new AtomicBoolean();
     private volatile End end = End.RELEASED;
     private volatile @Nullable String line;
-    private volatile String halfTyped;
+    private final AtomicReference<String> halfTyped;
 
     private HeldPrompt(Supplier<@Nullable HttpExchange> source, LineReader reader, String prompt, String prefill,
                         BooleanSupplier released) {
         this.source = source;
         this.reader = reader;
         this.prompt = prompt;
-        this.halfTyped = prefill;
+        this.halfTyped = new AtomicReference<>(prefill);
         this.released = released;
     }
 
@@ -154,7 +154,7 @@ final class HeldPrompt {
         if (end == End.LEFT || Thread.currentThread().isInterrupted()) {
             throw new StartPrompt.StartLeftException();
         }
-        return new Outcome(null, halfTyped);
+        return new Outcome(null, halfTyped.get());
     }
 
     private void awaitEnd() {
@@ -243,13 +243,13 @@ final class HeldPrompt {
     /** The interrupt has two senders, the operator and the end of the hold, as at the chat's writing prompt. */
     private void readLine() {
         try {
-            line = reader.readLine(prompt, null, (Character) null, halfTyped);
+            line = reader.readLine(prompt, null, (Character) null, halfTyped.get());
         } catch (UserInterruptException e) {
             if (!finished.get() || givenUp.get()) {
                 end = End.INTERRUPTED;
             } else {
                 var partial = e.getPartialLine();
-                halfTyped = partial == null ? "" : partial;
+                halfTyped.set(partial == null ? "" : partial);
                 end = End.RELEASED;
             }
         } catch (EndOfFileException | IOError _) {

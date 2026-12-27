@@ -159,7 +159,7 @@ class RuntimeClientTest {
 
         @Test
         @DisplayName("says that the token cannot be read, and not that no runtime is running")
-        void unreadableToken() throws Exception {
+        void unreadableToken() {
             // A name the file system refuses: the token below it is neither absent nor insecure.
             var base = fixture.paths().runtimeToken().resolveSibling("t".repeat(300));
             var paths = new MachinePaths(base, fixture.paths().os());

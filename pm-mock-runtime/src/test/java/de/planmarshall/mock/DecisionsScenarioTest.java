@@ -10,10 +10,12 @@
 package de.planmarshall.mock;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -24,6 +26,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.locks.LockSupport;
 
 
 import org.jspecify.annotations.Nullable;
@@ -32,6 +37,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.function.ThrowingConsumer;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -375,6 +381,98 @@ class DecisionsScenarioTest {
             }
         }
 
+        @Test
+        @DisplayName("two scopes ask a question of the same id, and each is answered at its own path")
+        void sameIdInTwoScopes() throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var entryId = Generators.letterStrings(4, 10).next();
+                runtime.engine().addDecisionAndBroadcast(ofAnEntry(entryId, "Q-007"));
+                var ofThePlan = "/api/v1/plans/fix-relay/decisions/Q-007";
+                var ofTheEntry = "/api/v1/entries/" + entryId + "/decisions/Q-007";
+
+                assertAll(
+                        () -> assertEquals(200, get(runtime, ofThePlan).status()),
+                        () -> assertEquals(200, get(runtime, ofTheEntry).status()));
+                assertEquals(200, post(runtime, ofTheEntry + "/answer", "{\"revision\":1,\"option\":\"1\"}").status());
+                assertAll(
+                        () -> assertEquals(200, get(runtime, ofThePlan).status(), "the plan's stays open"),
+                        () -> assertEquals(404, get(runtime, ofTheEntry).status()));
+            }
+        }
+
+        @Test
+        @DisplayName("a decision is served with the project it names, whatever its subject reads like")
+        void namedProject() throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var project = Generators.letterStrings(4, 10).next();
+                runtime.engine().addDecisionAndBroadcast(DecisionEnvelope.fromMap(Map.of("id", "Q-907", "scope", "epic",
+                        "title", Generators.letterStrings(4, 10).next(), "subject", "epic relay-hardening",
+                        "project", project)));
+
+                var read = get(runtime, "/api/v1/epics/relay-hardening/decisions/Q-907");
+
+                assertEquals(project, DecisionEnvelope.fromJson(read.bodyText()).project());
+            }
+        }
+
+        @Test
+        @DisplayName("a decision that does not say which entry asked it is refused")
+        void entryWithoutItsId() throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var nameless = DecisionEnvelope.fromMap(Map.of("id", "Q-041", "scope", "entry",
+                        "title", Generators.letterStrings(4, 10).next(), "subject", "start in pm-mcp-clients"));
+                var engine = runtime.engine();
+
+                assertThrows(IllegalArgumentException.class, () -> engine.addDecisionAndBroadcast(nameless));
+            }
+        }
+
+        @Test
+        @DisplayName("a simulated opening that says only its subject is announced as the runtime announces it")
+        void simulatedOpening() throws Exception {
+            var opened = eventData("decision.opened", runtime -> post(runtime, "/mock/broadcast", """
+                    {"event":"decision.opened","data":{"id":"Q-907","revision":1,"subject":"plan storage-v2"}}"""));
+            var decision = JsonTree.asObject(opened.get("decision"));
+
+            assertAll(opened.toString(),
+                    () -> assertEquals("storage-v2/Q-907", opened.get("address")),
+                    () -> assertEquals("plan", JsonTree.asObject(opened.get("scope")).get("kind")),
+                    () -> assertEquals("storage-v2/Q-907", decision.get("address")),
+                    () -> assertEquals("plan", decision.get("scope")));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"{\"channel\":\"web\"}", "{\"id\":\"Q-907\",\"channel\":\"web\"}",
+                "{\"id\":\"Q-907\",\"scope\":\"setup\",\"channel\":\"web\"}"})
+        @DisplayName("a simulated opening that names no decision is announced as it was written and opens nothing")
+        void simulatedNothing(String data) throws Exception {
+            var opened = eventData("decision.opened", runtime -> {
+                var answer = post(runtime, "/mock/broadcast", "{\"event\":\"decision.opened\",\"data\":" + data + "}");
+                assertEquals(200, answer.status(), answer.bodyText());
+                assertFalse(get(runtime, "/api/v1/decisions").bodyText().contains("Q-907"));
+            });
+
+            assertAll(opened.toString(),
+                    () -> assertEquals("web", opened.get("channel")),
+                    () -> assertNull(opened.get("address")));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"decision.answered", "decision.closed"})
+        @DisplayName("a simulated end that says only the id is announced with the scope of the open decision, and closes it")
+        void simulatedEnd(String name) throws Exception {
+            var ended = eventData(name, runtime -> {
+                post(runtime, "/mock/broadcast",
+                        "{\"event\":\"" + name + "\",\"data\":{\"id\":\"Q-015\",\"channel\":\"web\"}}");
+                assertEquals(404, get(runtime, "/api/v1/epics/relay-hardening/decisions/Q-015").status());
+            });
+
+            assertAll(ended.toString(),
+                    () -> assertEquals("relay-hardening/Q-015", ended.get("address")),
+                    () -> assertEquals("epic", JsonTree.asObject(ended.get("scope")).get("kind")),
+                    () -> assertEquals("web", ended.get("channel")));
+        }
+
         @ParameterizedTest(name = "{0}")
         @CsvSource({"Q-007, plan, fix-relay", "Q-015, epic, relay-hardening", "Q-031, project, pm-mcp-clients"})
         @DisplayName("a search names what asked it, never its subject as a plan")
@@ -492,6 +590,49 @@ class DecisionsScenarioTest {
                         () -> assertEquals("conflict", JsonTree.string(body, "error")),
                         () -> assertEquals(2, JsonTree.integer(body, "revision")),
                         () -> assertEquals(200, get(runtime, path + id).status(), "it stays open"));
+            }
+        }
+
+        @ParameterizedTest(name = "{0} {1}")
+        @CsvSource({"answer, 1.5", "answer, 4294967297", "withdraw, 1.5", "withdraw, 4294967297"})
+        @DisplayName("an act that names a revision that is no whole number of the range is refused and records nothing")
+        void noWholeRevision(String act, String revision) throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var path = "/api/v1/plans/fix-relay/decisions/Q-007";
+
+                var refused = post(runtime, path + "/" + act, "{\"revision\":" + revision + ",\"option\":\"1\"}");
+
+                assertAll(
+                        () -> assertEquals(400, refused.status()),
+                        () -> assertEquals(ApiErrorCode.INVALID_ARGUMENTS,
+                                ApiErrorCode.fromWireOrNull(errorOf(refused))),
+                        () -> assertEquals(200, get(runtime, path).status(), "it stays open"));
+            }
+        }
+
+        @Test
+        @DisplayName("an answer never takes a revision that was published while it was read")
+        void revisionPublishedMeanwhile() throws Exception {
+            try (var runtime = MockRuntime.start(STATE); var other = Executors.newSingleThreadExecutor()) {
+                var path = "/api/v1/plans/fix-relay/decisions/Q-007";
+                var first = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(get(runtime, path).body())));
+                var changed = new LinkedHashMap<>(first);
+                changed.put("revision", 2);
+                var next = DecisionEnvelope.fromMap(changed);
+                for (var i = 0; i < 150; i++) {
+                    runtime.engine().addDecisionAndBroadcast(DecisionEnvelope.fromMap(first));
+                    var together = new CyclicBarrier(2);
+                    var published = other.submit(() -> {
+                        together.await();
+                        LockSupport.parkNanos(Generators.integers(0, 600_000).next());
+                        runtime.engine().addDecisionAndBroadcast(next);
+                        return true;
+                    });
+                    together.await();
+                    post(runtime, path + "/answer", "{\"revision\":1,\"option\":\"1\"}");
+                    assertTrue(published.get());
+                    assertEquals(200, get(runtime, path).status(), "revision 2 stays open, in round " + i);
+                }
             }
         }
 
@@ -680,6 +821,11 @@ class DecisionsScenarioTest {
 
     /** @return the data of the first event of that name after the decision at the path was answered */
     private static Map<String, Object> eventData(String name, String path, String answer) throws Exception {
+        return eventData(name, runtime -> assertEquals(200, post(runtime, path + "/answer", answer).status()));
+    }
+
+    /** @return the data of the first event of that name after the act */
+    private static Map<String, Object> eventData(String name, ThrowingConsumer<MockRuntime> act) throws Exception {
         try (var runtime = MockRuntime.start(STATE)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
@@ -687,7 +833,7 @@ class DecisionsScenarioTest {
                 assertTrue(exchange.isEventStream());
                 var sse = exchange.events();
 
-                assertEquals(200, post(runtime, path + "/answer", answer).status());
+                assertDoesNotThrow(() -> act.accept(runtime));
 
                 // The stream stays open, so a missing event would block the read: the wait is bounded, and
                 // leaving the try closes the exchange, which ends a read still waiting.

@@ -1344,9 +1344,7 @@ public final class AnswerCommand implements Callable<Integer> {
                 if (current == null) {
                     return closedMeanwhile(session, envelope, showing.refused());
                 }
-                if (hasChanged(envelope, current)) {
-                    keepWhatStillApplies(envelope, current);
-                }
+                keepWhatStillApplies(envelope, current);
                 if (sayWhatChanged(session, envelope, current, showing.refused())) {
                     walk.restart();
                 }
@@ -1372,8 +1370,14 @@ public final class AnswerCommand implements Callable<Integer> {
         return current.revision() != shown.revision() || !current.parts().equals(shown.parts());
     }
 
-    /** Drops what was typed for the decision as it was: only the words of a part that stands unchanged stay. */
+    /**
+     * Drops what was typed for the decision as it was, where it changed: only the words of a part that stands
+     * unchanged stay.
+     */
     private void keepWhatStillApplies(DecisionEnvelope shown, DecisionEnvelope current) {
+        if (!hasChanged(shown, current)) {
+            return;
+        }
         halfTyped = "";
         var unchanged = effectiveParts(current).stream().filter(effectiveParts(shown)::contains)
                             .map(DecisionPart::partId).toList();
@@ -2786,16 +2790,16 @@ public final class AnswerCommand implements Callable<Integer> {
      */
     private @Nullable DecisionInterpretation interpreted(DialogueSession session, DecisionEnvelope envelope,
                         String words) {
-        String reason;
+        String cause;
         try {
             return interpret(session, envelope, words);
         } catch (OperatorRefusedException refused) {
-            reason = withoutFinalStop(OutputSafety.stripControlSequences(refused.message(session.locale())));
+            cause = withoutFinalStop(OutputSafety.stripControlSequences(refused.message(session.locale())));
         } catch (IOException _) {
-            reason = getMessage(session.locale(), "operator.decision.interpret_no_answer");
+            cause = getMessage(session.locale(), "operator.decision.interpret_no_answer");
         }
         session.out().println(MessageCatalogue.format(session.locale(), "operator.decision.interpret_failed",
-                            Map.of(REASON_KEY, reason)));
+                            Map.of(REASON_KEY, cause)));
         session.out().flush();
         return null;
     }

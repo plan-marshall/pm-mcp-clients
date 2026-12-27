@@ -52,7 +52,8 @@ class DialogueHarnessActsTest {
     @DisplayName("an act without a body member reads with the empty body, an act with one with its text")
     void absentBodyReadsEmpty() throws Exception {
         var path = "/api/v1/plans/" + Generators.letterStrings(4, 12).next() + "/pause";
-        var decisionPath = "/api/v1/plans/fix-relay/decisions/" + Generators.letterStrings(4, 12).next();
+        var decisionPath = "/api/v1/plans/" + Generators.letterStrings(4, 12).next() + "/decisions/"
+                            + Generators.letterStrings(4, 12).next();
         var state = Generators.letterStrings(4, 12).next();
         var text = "{\"answer\":\"" + Generators.letterStrings(4, 24).next() + "\"}";
         var withBody = act(decisionPath, state);
@@ -67,7 +68,8 @@ class DialogueHarnessActsTest {
     @Test
     @DisplayName("an act whose body member is null reads with the empty body")
     void nullBodyReadsEmpty() throws Exception {
-        var path = "/api/v1/plans/fix-relay/decisions/" + Generators.letterStrings(4, 12).next();
+        var path = "/api/v1/plans/" + Generators.letterStrings(4, 12).next() + "/decisions/"
+                            + Generators.letterStrings(4, 12).next();
         var state = Generators.letterStrings(4, 12).next();
         var act = act(path, state);
         act.put("body", null);

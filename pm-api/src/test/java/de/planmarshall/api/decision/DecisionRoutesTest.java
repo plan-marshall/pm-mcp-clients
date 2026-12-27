@@ -11,12 +11,14 @@ package de.planmarshall.api.decision;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -54,6 +56,26 @@ class DecisionRoutesTest {
     void encodes() {
         assertEquals("/api/v1/plans/a%2Fb/decisions/c%20d",
                 DecisionRoutes.decision(DecisionScope.PLAN, "a/b", "c d"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(DecisionScope.class)
+    @DisplayName("a path reads back as the scope and the ids it was built from")
+    void readsBack(DecisionScope scope) {
+        var scopeId = scope == DecisionScope.MACHINE ? "machine" : Generators.letterStrings(3, 12).next() + "/ a";
+        var id = Generators.letterStrings(3, 12).next() + " b";
+
+        assertEquals(new DecisionRoutes.Address(scope, scopeId, id),
+                DecisionRoutes.addressIn(DecisionRoutes.decision(scope, scopeId, id)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/api/v1/decisions", "/api/v1/decisions/Q-1", "/api/v1/plans/p/decisions",
+            "/api/v1/plans/p/decisions/Q-1/chat", "/api/v1/projects/p/decisions/Q-1", "/api/v1/plans/p",
+            "/api/v1/plans/%zz/decisions/Q-1"})
+    @DisplayName("a path that is no decision's names none")
+    void namesNone(String path) {
+        assertNull(DecisionRoutes.addressIn(path));
     }
 
     @ParameterizedTest(name = "\"{0}\"")

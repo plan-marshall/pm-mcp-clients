@@ -79,6 +79,11 @@ class AnswerLosesNothingTest {
 
     private final String planId = "pln-" + lower();
     private final String projectId = "prj-" + lower();
+    private final String title = "ttl-" + lower();
+    private final String question = "qst-" + lower() + "?";
+    private final String rationale = "rsn-" + lower();
+    private final String firstLabel = "one-" + lower();
+    private final String secondLabel = "two-" + lower();
     private final CopyOnWriteArrayList<String> posted = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<String> interpreted = new CopyOnWriteArrayList<>();
     private final AtomicBoolean closed = new AtomicBoolean();
@@ -166,7 +171,7 @@ class AnswerLosesNothingTest {
                 writing.set(false);
                 ended.countDown();
 
-                await(terminal, "2) Rebase onto main", 3);
+                await(terminal, "2) " + secondLabel, 3);
                 await(terminal, "m) add a note", 2);
                 terminal.type("1\n");
                 assertTrue(awaitExit(code), terminal.rawOutput());
@@ -681,7 +686,7 @@ class AnswerLosesNothingTest {
             assertAll(
                                 () -> assertEquals(0, code, text + err),
                                 () -> assertTrue(text.contains(line), text),
-                                () -> assertTrue(text.lastIndexOf("2) Rebase onto main") > text.indexOf(line), text),
+                                () -> assertTrue(text.lastIndexOf("2) " + secondLabel) > text.indexOf(line), text),
                                 () -> assertEquals(List.of(words, words), interpreted, text),
                                 () -> assertEquals(1, posted.size(), posted.toString()),
                                 () -> assertEquals(words, member(posted.getFirst(), "words"), posted.toString()));
@@ -703,7 +708,7 @@ class AnswerLosesNothingTest {
             } else {
                 var revised = decision(posted.isEmpty() || !"conflict".equals(error) ? 1 : 2, null);
                 answer(request, response, posted.isEmpty() || sameQuestion ? revised
-                                    : revised.replace("How should the conflict be resolved?", "Which branch is kept?"));
+                                    : revised.replace(question, "new-" + lower() + "?"));
             }
         }, decisionPath(QUESTION)));
 
@@ -758,8 +763,8 @@ class AnswerLosesNothingTest {
 
     @ParameterizedTest(name = "{0}: {2}")
     @CsvSource(delimiter = '|', value = {
-                        "en | Q-007 | 1   | The connection broke: it is not known whether the answer to Q-007 was taken.",
-                        "de | Q-007 | 1   | Die Verbindung ist abgebrochen: Es ist nicht bekannt, ob die Antwort auf Q-007 angenommen wurde.",
+                        "en | Q-007 | 1   | The connection broke: it is not known whether the answer to Q-007 was taken. answer Q-007 shows it only while it is still open.",
+                        "de | Q-007 | 1   | Die Verbindung ist abgebrochen: Es ist nicht bekannt, ob die Antwort auf Q-007 angenommen wurde. Nur solange Q-007 offen ist, zeigt answer Q-007 den Stand.",
                         "en | Q-007 | x,  | The connection broke: it is not known whether the answer to Q-007 was taken.",
                         "en | WR-2  | y,r | The connection broke: it is not known whether the answer to WR-2 was taken."})
     @DisplayName("an act whose connection breaks says that it is not known whether it was taken")
@@ -878,20 +883,21 @@ class AnswerLosesNothingTest {
                             .formatted(band);
         return """
                             {
-                              "id": "%1$s", "revision": %5$d, "title": "Resolve rebase conflict",
+                              "id": "%1$s", "revision": %5$d, "title": "%6$s",
                               "subject": "plan %2$s", "scope": "plan", "asking_phase": "execute",
                               "asking_role": "implement", "blocks": "plan", "reversibility": "reversible",
                               "plan": "%2$s", "project": "%3$s", "is_waiver": false,
                               "parts": [{
-                                "part_id": "1", "question": "How should the conflict be resolved?",
+                                "part_id": "1", "question": "%7$s",
                                 "recommendation": "2", "recommending_role": "implement",
-                                "recommendation_rationale": "Keeps history linear",
+                                "recommendation_rationale": "%8$s",
                                 "allow_own_words": true, "allow_note": true,
-                                "options": [{"key": "1", "label": "Merge main into the branch"%4$s},
-                                            {"key": "2", "label": "Rebase onto main"%4$s}]
+                                "options": [{"key": "1", "label": "%9$s"%4$s},
+                                            {"key": "2", "label": "%10$s"%4$s}]
                               }]
                             }
-                            """.formatted(QUESTION, planId, projectId, support, revision);
+                            """.formatted(QUESTION, planId, projectId, support, revision, title, question, rationale,
+                            firstLabel, secondLabel);
     }
 
     private String waiver(int revision, String reason) {
@@ -912,12 +918,12 @@ class AnswerLosesNothingTest {
                              "state":"%s","context":{"knows":[],"as_of":"2026-10-19T10:00:05Z"},
                              "turns":[
                                {"turn_id":"T-1","kind":"message","author":"operator","status":"complete",
-                                "format":"plain","untrusted":false,"text":"What does a rebase mean?",
+                                "format":"plain","untrusted":false,"text":"%s",
                                 "steps":[],"refs":[],"at":"2026-10-19T10:00:00Z"},
                                {"turn_id":"T-8","kind":"message","author":"implement","status":"%s",
                                 "format":"plain","untrusted":false,"model":"sonnet","text":"",
                                 "steps":[],"refs":[],"at":"2026-10-19T10:00:05Z"}]}
-                            """.formatted(planId, QUESTION, writing.get() ? "chat.reply" : "chat.turn",
+                            """.formatted(planId, QUESTION, writing.get() ? "chat.reply" : "chat.turn", lower(),
                             writing.get() ? "streaming" : "complete");
     }
 

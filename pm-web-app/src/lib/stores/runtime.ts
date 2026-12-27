@@ -17,7 +17,6 @@ import {
 import {
   decisionKeyOf,
   decisionOfEvent,
-  decisionPathOf,
   scopedDecisionId,
   type AddressedDecision,
 } from '../api/decisionAddress';
@@ -1347,10 +1346,8 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
     },
 
     decisionClosed(closed: AddressedDecision): void {
-      const path = decisionPathOf(closed);
-      burst = burst.filter((decision) =>
-        path === null ? decision.id !== closed.id : decisionKeyOf(decision) !== path,
-      );
+      const key = decisionKeyOf(closed);
+      burst = burst.filter((decision) => decisionKeyOf(decision) !== key);
     },
   };
 }

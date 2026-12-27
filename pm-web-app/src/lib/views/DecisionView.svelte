@@ -2277,6 +2277,8 @@
     <EvidenceView evidence={dec.evidence} titleLevel={2} />
   {/if}
 
+  {@render revisedNotice(dec)}
+
   <div class="waiver-form">
     <TextArea
       value={waiverReasons[decisionKeyOf(dec)] ?? ''}
@@ -2284,7 +2286,7 @@
       hint={$t('decision.waiver.reason_required')}
       rows={2}
       testid="waiver-reason"
-      dictation={{ project: dec.project, subject: dec.id }}
+      dictation={{ project: dec.project, subject: decisionKeyOf(dec) }}
       oninput={(event) => (waiverReasons[decisionKeyOf(dec)] = event.currentTarget.value)}
     />
   </div>
@@ -2316,6 +2318,14 @@
   </footer>
 {/snippet}
 
+{#snippet revisedNotice(dec: DecisionEnvelope)}
+  {#if revisedNotices[decisionKeyOf(dec)]}
+    <p class="decision-revised" data-testid="decision-revised-{dec.id}" role="status">
+      {revisedNotices[decisionKeyOf(dec)]}
+    </p>
+  {/if}
+{/snippet}
+
 {#snippet standardDetail(dec: DecisionEnvelope)}
   {@render decisionHead(dec)}
 
@@ -2323,11 +2333,7 @@
     <p class="decision-description" data-model-text>{dec.description}</p>
   {/if}
 
-  {#if revisedNotices[decisionKeyOf(dec)]}
-    <p class="decision-revised" data-testid="decision-revised-{dec.id}" role="status">
-      {revisedNotices[decisionKeyOf(dec)]}
-    </p>
-  {/if}
+  {@render revisedNotice(dec)}
 
   {#if dec.evidence && Object.keys(dec.evidence).length > 0}
     <EvidenceView evidence={dec.evidence} titleLevel={2} />

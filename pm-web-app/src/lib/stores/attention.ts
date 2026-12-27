@@ -253,7 +253,8 @@ function targetOfLink(link: string | null): string | null {
       idIn(link, '/entries/') ??
       idIn(link, '/projects/') ??
       (link.includes('/machine/') ? MACHINE_ID : null);
-    return `/decisions/${encodeURIComponent(scope === null ? decision : `${scope}/${decision}`)}`;
+    const id = scope === null ? decision : `${scope}/${decision}`;
+    return `/decisions/${encodeURIComponent(id)}`;
   }
   if (plan) return `/plans/${encodeURIComponent(plan)}`;
   if (epic) return `/epics/${encodeURIComponent(epic)}`;

@@ -2173,6 +2173,16 @@ describe('the decision announcer', () => {
     expect(shown.map((notification) => notification.title)).toEqual(['two asks a decision']);
   });
 
+  it('keeps a decision of a known scope in the burst when a close names no scope', () => {
+    const view = announcer();
+    view.decisionOpened({ id: 'Q-001', scope: 'plan', address: 'one/Q-001', subject: 'plan one' });
+
+    view.decisionClosed({ id: 'Q-001' });
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['one asks a decision']);
+  });
+
   it('makes one notification for three decisions within one second, which opens the list', () => {
     // Arrange
     const view = announcer();

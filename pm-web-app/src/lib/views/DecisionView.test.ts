@@ -1529,6 +1529,24 @@ describe('DecisionView component', () => {
         expect(document.querySelectorAll('.decisions-tree [data-decision-id="dec-101"]')).toHaveLength(2);
       });
 
+      it('keeps a reason dictated for one waiver out of the other', async () => {
+        const { stopIn } = allowDictation();
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          mockWaiver,
+          { ...mockWaiver, plan: 'storage-v2', subject: 'plan storage-v2' },
+        ]);
+        render(DecisionView);
+        await openTitled('fix-relay asks for a waiver');
+        const { answer } = await stopIn(screen.getByTestId('waiver-reason'));
+
+        await openTitled('storage-v2 asks for a waiver');
+        answer();
+
+        const reason = screen.getByTestId('waiver-reason');
+        await waitFor(() => expect(microphoneOf(reason)).not.toBeNull());
+        expect(reason).toHaveValue('');
+      });
+
       it('drops only the one that was answered', async () => {
         const emit = captureEvents();
         const reads = vi.mocked(apiClient.getDecisions);
@@ -1785,6 +1803,23 @@ describe('DecisionView component', () => {
         'Nothing was sent: this version does not know the scope of the decision. Reload the web app.',
       );
       expect(request.mock.calls.filter(([method]) => method === 'POST')).toEqual([]);
+    });
+
+    it('says that a waiver request changed when its answer is refused, and keeps the reason', async () => {
+      const revised = { ...mockWaiver, revision: 2, waiver_reason: 'The classes are generated anew' };
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValueOnce([mockWaiver]).mockResolvedValue([revised]);
+      vi.spyOn(apiClient, 'answerDecision').mockRejectedValue(new Error('conflict'));
+      const detail = await renderOpen('WR-001');
+      const reason = 'The gate is wrong for generated code';
+      await fireEvent.input(within(detail).getByLabelText('Your reason'), { target: { value: reason } });
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decline' }));
+
+      expect(await screen.findByTestId('decision-revised-WR-001')).toHaveTextContent(
+        'The decision changed: the decision was revised. Please answer again.',
+      );
+      expect(screen.getByTestId('decision-detail')).toHaveTextContent('The classes are generated anew');
+      expect(screen.getByLabelText('Your reason')).toHaveValue(reason);
     });
 
     it('says why a waiver answer failed and keeps the request', async () => {

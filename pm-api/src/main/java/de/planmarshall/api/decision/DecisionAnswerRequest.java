@@ -123,13 +123,13 @@ public record DecisionAnswerRequest(
      *
      * @param map tree map
      * @return parsed request
-     * @throws JsonFormatException if the answer names no revision: it is not known then what it answers
+     * @throws JsonFormatException if the answer names no whole revision: it is not known then what it answers
      */
     public static DecisionAnswerRequest fromMap(Map<String, Object> map) throws JsonFormatException {
         Objects.requireNonNull(map, "map");
-        var revision = JsonTree.integer(map, FIELD_REVISION);
+        var revision = JsonTree.positiveInteger(map, FIELD_REVISION);
         if (revision == null) {
-            throw new JsonFormatException("Missing revision in DecisionAnswerRequest");
+            throw new JsonFormatException("No revision in DecisionAnswerRequest");
         }
         var channel = JsonTree.string(map, "channel");
         var device = JsonTree.string(map, "device");
