@@ -277,12 +277,11 @@
 
   /**
    * Finds the decision an address names: by its address across scopes, or by its id alone. Two scopes
-   * can ask a question of the same id; the id alone then names the one the list served first, so that
-   * one arriving later never takes the place of the one that is shown.
+   * can ask a question of the same id; the id alone then names none of them, and the list shows both.
    *
    * @param list the decisions to search
    * @param id the id or the address across scopes
-   * @returns the decision, or `null` when the list holds none
+   * @returns the decision, or `null` when the list holds none or the id alone names several
    */
   function namedDecision(list: readonly DecisionEnvelope[], id: string): DecisionEnvelope | null {
     const named = list.filter(
@@ -290,12 +289,7 @@
     );
     // An address names its decision before the project of another one does.
     const exact = named.find((dec) => dec.id !== id && scopedDecisionId(dec) === id);
-    if (exact || named.length < 2) return exact ?? named[0] ?? null;
-    for (const key of seenKeys) {
-      const first = named.find((dec) => decisionKeyOf(dec) === key);
-      if (first) return first;
-    }
-    return named[0];
+    return exact ?? (named.length === 1 ? named[0] : null);
   }
 
   /** @returns whether a decision is the plan's; one whose scope is not known is not another plan's */
@@ -317,20 +311,13 @@
     return resolved?.id === id || [...seenKeys].some((key) => everNamed.get(key)?.includes(id));
   }
 
-  /** The id a decision's address carries: with its scope where another open decision has the same id. */
-  function routeIdOf(dec: DecisionEnvelope): string {
-    return decisions.some((other) => other.id === dec.id && !isSame(other, dec))
-      ? scopedDecisionId(dec)
-      : dec.id;
-  }
-
   function isSame(one: DecisionEnvelope | null, other: DecisionEnvelope): boolean {
     return one !== null && decisionKeyOf(one) === decisionKeyOf(other);
   }
 
   /** The address a decision opens at. */
   function hrefOf(dec: DecisionEnvelope): string {
-    return `/decisions/${encodeURIComponent(routeIdOf(dec))}`;
+    return `/decisions/${encodeURIComponent(scopedDecisionId(dec))}`;
   }
 
   /**
@@ -1865,7 +1852,7 @@
       inPlace.onClose();
       return;
     }
-    const id = dec === null ? null : routeIdOf(dec);
+    const id = dec === null ? null : scopedDecisionId(dec);
     activeId = id;
     resolved = dec === null || id === null ? null : { id, key: decisionKeyOf(dec) };
     if (id === null) {

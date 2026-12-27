@@ -149,7 +149,7 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
       'data-decision-id',
       successor,
     );
-    await expect(page).toHaveURL(new RegExp(`/decisions/${successor}$`));
+    await expect(page).toHaveURL(new RegExp(`/decisions/[^/]+%2F${successor}$`));
   });
 
   test('a decision answered from the console says where it was answered', async ({ page, request }) => {

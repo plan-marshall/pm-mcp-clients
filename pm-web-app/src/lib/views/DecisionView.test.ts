@@ -734,7 +734,7 @@ describe('DecisionView component', () => {
       const detail = await openDecision();
 
       expect(detail).toHaveTextContent('Select merge strategy');
-      expect(window.location.pathname).toBe('/decisions/dec-101');
+      expect(decodeURIComponent(window.location.pathname)).toBe('/decisions/fix-relay/dec-101');
     });
 
     it('opens a decision the route names after a reload', async () => {
@@ -781,7 +781,7 @@ describe('DecisionView component', () => {
       const detail = await screen.findByTestId('decision-detail');
       expect(detail).toHaveTextContent('plan fix-relay asks for a waiver');
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
-      expect(window.location.pathname).toBe('/decisions/WR-001');
+      expect(decodeURIComponent(window.location.pathname)).toBe('/decisions/fix-relay/WR-001');
     });
 
     it('shows the not-found block in the detail place for an unknown decision id', async () => {
@@ -1069,7 +1069,7 @@ describe('DecisionView component', () => {
       expect(outcomeLine).toHaveTextContent('Decided: Rebase onto main');
       const next = await screen.findByTestId('decision-detail');
       expect(next).toHaveTextContent('fix-relay asks for a waiver');
-      expect(window.location.pathname).toBe('/decisions/WR-001');
+      expect(decodeURIComponent(window.location.pathname)).toBe('/decisions/fix-relay/WR-001');
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
     });
 
@@ -1087,7 +1087,7 @@ describe('DecisionView component', () => {
       expect(outcomeLine).toHaveTextContent('Decided: Rebase onto main');
       const next = await switchTo('WR-001');
       expect(next).toHaveTextContent('fix-relay asks for a waiver');
-      expect(window.location.pathname).toBe('/decisions/WR-001');
+      expect(decodeURIComponent(window.location.pathname)).toBe('/decisions/fix-relay/WR-001');
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
     });
 
@@ -1149,7 +1149,7 @@ describe('DecisionView component', () => {
 
       // The answer's reload drops the middle decision; the next one after it is the waiver.
       await switchTo('WR-001');
-      expect(window.location.pathname).toBe('/decisions/WR-001');
+      expect(decodeURIComponent(window.location.pathname)).toBe('/decisions/fix-relay/WR-001');
     });
 
 
@@ -1211,7 +1211,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       await switchTo('dec-c');
-      expect(window.location.pathname).toBe('/decisions/dec-c');
+      expect(decodeURIComponent(window.location.pathname)).toBe('/decisions/fix-relay/dec-c');
     });
 
     it('names the answer when its event arrives before the request resolves', async () => {
@@ -1496,24 +1496,52 @@ describe('DecisionView component', () => {
         );
       });
 
-      it('opens the one its address names, and the first one for the id alone', async () => {
+      it('opens the one its address names', async () => {
         runtimeStore.update((s) => ({
           ...s,
           currentRoute: 'decision',
           selectedDecisionId: 'storage-v2/dec-101',
         }));
+
         render(DecisionView);
+
         await waitFor(() =>
           expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
         );
+      });
 
-        await act(() =>
-          runtimeStore.update((s) => ({ ...s, selectedDecisionId: 'dec-101' })),
-        );
+      it('opens none for the id alone, and the list shows both', async () => {
+        window.history.replaceState(null, '', '/decisions/dec-101');
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'dec-101',
+        }));
+
+        render(DecisionView);
+
+        await waitFor(() => expect(window.location.pathname).toBe('/decisions'));
+        expect(screen.queryByTestId('decision-detail')).not.toBeInTheDocument();
+        expect(document.querySelectorAll('.decisions-tree [data-decision-id="dec-101"]')).toHaveLength(2);
+      });
+
+      it('keeps the one its id alone named when another scope asks one of the same id', async () => {
+        const emit = captureEvents();
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([here]);
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'dec-101',
+        }));
+        render(DecisionView);
+        await screen.findByTestId('decision-detail');
+
+        await emit('decision.opened', { decision: there });
 
         await waitFor(() =>
-          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
+          expect(document.querySelectorAll('.decisions-tree [data-decision-id="dec-101"]')).toHaveLength(2),
         );
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
       });
 
       it('keeps the answer to the one when the other is revised', async () => {
@@ -1644,6 +1672,7 @@ describe('DecisionView component', () => {
 
       it('goes back to the list, never to the other one, when the one shown by its id leaves', async () => {
         const emit = captureEvents();
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([here]);
         runtimeStore.update((s) => ({
           ...s,
           currentRoute: 'decision',
@@ -1676,6 +1705,7 @@ describe('DecisionView component', () => {
 
       it('stays at the one shown while the filter hides it and the other one is closed', async () => {
         const emit = captureEvents();
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([here]);
         runtimeStore.update((s) => ({
           ...s,
           currentRoute: 'decision',
@@ -1685,6 +1715,7 @@ describe('DecisionView component', () => {
         await waitFor(() =>
           expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
         );
+        await emit('decision.opened', { decision: there });
         await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'store' } });
 
         await emit('decision.closed', { id: 'dec-101', scope: scopeOf('storage-v2') });
