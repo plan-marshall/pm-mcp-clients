@@ -256,7 +256,7 @@
     {"id": "V-runtime-uninstall.never", "area": "runtime", "verb": "runtime uninstall", "part": "never", "why": "registers or removes the service on the machine the audit runs on; its help and its refusal are shown", "scenario": "reports-and-system", "command": "runtime uninstall"},
     {"id": "V-runtime-uninstall.wrong", "area": "runtime", "verb": "runtime uninstall", "part": "wrong", "scenario": "reports-and-system", "command": "runtime uninstall --no-such-option"},
     {"id": "V-drain.help", "area": "runtime", "verb": "drain", "part": "help", "scenario": "reports-and-system", "command": "drain --help"},
-    {"id": "V-drain.good", "area": "runtime", "verb": "drain", "part": "good", "scenario": "reports-and-system", "state": "system.running", "command": "drain", "leave": "\\c"},
+    {"id": "V-drain.never", "area": "runtime", "verb": "drain", "part": "never", "why": "signals the process of the runtime, which in the capture harness is the mock inside the test's own process: the run ends there (seen twice, exit 143); its help and its refusal are shown", "scenario": "reports-and-system", "command": "drain"},
     {"id": "V-drain.wrong", "area": "runtime", "verb": "drain", "part": "wrong", "scenario": "reports-and-system", "command": "drain --no-such-option"},
     {"id": "V-cleanup.help", "area": "cleanup", "verb": "cleanup", "part": "help", "scenario": "reports-and-system", "command": "cleanup --help"},
     {"id": "V-cleanup.good", "area": "cleanup", "verb": "cleanup", "part": "good", "scenario": "reports-and-system", "state": "cleanup.preview", "command": "cleanup", "leave": "\\c"},
