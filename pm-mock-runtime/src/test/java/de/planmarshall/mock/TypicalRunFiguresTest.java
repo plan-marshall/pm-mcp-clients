@@ -124,8 +124,10 @@ class TypicalRunFiguresTest {
     private static final String TASKS_TOTAL = "tasks_total";
     private static final String TITLE = "title";
     private static final String TOKENS = "tokens_so_far";
+    private static final String TOKEN_USAGE = "token_usage";
     private static final String TOTAL = "total_seconds";
     private static final String UNCAPPED = "uncapped_reason";
+    private static final String UNMEASURED_REASON = "unmeasured_reason";
     private static final String VALUE = "value";
     private static final String WAIT = "wait";
     private static final String WORKERS = "workers_count";
@@ -147,6 +149,11 @@ class TypicalRunFiguresTest {
             "policy.analysis.fix_used", "/remediation-analysis.apply-fix",
             "policy.merge-conflict.fix_used", "/remediation-merge.apply-fix",
             "replan_budget", "/replan.gather");
+    /** The kinds of the calls a plan makes on its own, in the order the runtime gives them. */
+    private static final List<String> OWN_CALL_KINDS = List.of(SHORTCUT, "design");
+    /** Why the engine has no tokens of a task. */
+    private static final Set<String> UNMEASURED_REASONS = Set.of("not_reported_by_harness", "output_unparsed",
+            "terminated");
     /** The parts a report divides its tokens into, each of them all tokens. */
     private static final List<String> TOKENS_BY = List.of("by_phase", "by_role", "by_model");
     /** The figures of a report's tokens, and what each is called in a line of a part. */
@@ -461,7 +468,7 @@ class TypicalRunFiguresTest {
         void otherParts() {
             var answers = served(MERGED).with(process(PLAN), process -> add(child(process, TOKENS), "input"))
                     .with(EPIC, epic -> add(child(child(epic, "tokens"), "total"), "output"))
-                    .with(report(PLAN), report -> add(children(child(report, "token_usage"), "by_role").getFirst(),
+                    .with(report(PLAN), report -> add(children(child(report, TOKEN_USAGE), "by_role").getFirst(),
                             INPUT_TOKENS));
 
             assertEquals(List.of(PLAN + ": its input and output are " + fault + " tokens more",
@@ -509,7 +516,7 @@ class TypicalRunFiguresTest {
         @DisplayName("a report that counts more attempts without a product than there were")
         void otherWaste() {
             var answers = served(MERGED).with(report(PLAN), report -> add(
-                    children(child(report, "token_usage"), "waste_records").getFirst(), "tasks_count"));
+                    children(child(report, TOKEN_USAGE), "waste_records").getFirst(), "tasks_count"));
 
             assertEquals(List.of(PLAN + ": 3 attempts brought nothing, the report says " + (3 + fault)),
                     reports(answers));
@@ -528,7 +535,25 @@ class TypicalRunFiguresTest {
             assertEquals(List.of(PLAN + ": Q-033 was answered where nobody answers",
                     PLAN + ": Q-036 was answered where nobody answers",
                     PLAN + ": Q-043 was answered where nobody answers",
-                    PLAN + ": its own calls are [design, shortcut], a shortcut comes first"), records(answers));
+                    PLAN + ": its own calls are [design, shortcut], not shortcuts and then design calls"),
+                    records(answers));
+        }
+
+        @Test
+        @DisplayName("a report with a decision, a call and a reason the runtime does not know, one without own calls")
+        void unknownRecords() {
+            var answers = served(MERGED).with(report(PLAN), report -> {
+                decision(report, CHANNEL, "web").put(DEVICE, "");
+                decision(report, "by", "quorum").put("by", invented);
+                children(report, OWN_CALLS).getLast().put(KIND, invented);
+                child(report, TOKEN_USAGE).put(UNMEASURED_REASON, invented);
+            }).with(report(BESIDE), report -> report.remove(OWN_CALLS));
+
+            assertEquals(List.of(PLAN + ": Q-036 was answered where nobody answers",
+                    PLAN + ": Q-043 was answered where nobody answers",
+                    PLAN + ": its own calls are [shortcut, " + invented + "], not shortcuts and then design calls",
+                    PLAN + ": " + invented + " is no reason for a task without tokens",
+                    BESIDE + ": its own calls are [], not shortcuts and then design calls"), records(answers));
         }
 
         private static Map<String, Object> decision(Map<String, Object> report, String name, String value) {
@@ -887,7 +912,7 @@ class TypicalRunFiguresTest {
         }
         compareInputAndOutput("the epic", child(child(answers.get(EPIC), "tokens"), "total"), found);
         for (var item : children(answers.get(ENDED_WORK), ITEMS)) {
-            var usage = child(answers.get(report(text(item, "id"))), "token_usage");
+            var usage = child(answers.get(report(text(item, "id"))), TOKEN_USAGE);
             for (var part : TOKENS_BY) {
                 TOKEN_FIGURES.forEach((figure, inTheLine) -> {
                     var more = children(usage, part).stream().mapToLong(line -> seconds(line, inTheLine)).sum()
@@ -974,7 +999,7 @@ class TypicalRunFiguresTest {
                 found.add("%s: %d decisions, the process has %d".formatted(id, records, decided));
             }
             var withoutProduct = tasksOfThePlan(process).stream().mapToLong(task -> seconds(task, "attempt") - 1).sum();
-            var wasted = children(child(report, "token_usage"), "waste_records").stream()
+            var wasted = children(child(report, TOKEN_USAGE), "waste_records").stream()
                     .filter(waste -> "no_product".equals(text(waste, "waste_class")))
                     .mapToLong(waste -> seconds(waste, "tasks_count")).sum();
             if (wasted != withoutProduct) {
@@ -984,7 +1009,7 @@ class TypicalRunFiguresTest {
         return found;
     }
 
-    /** What a report records of its plan's decisions, in the form and in the order the runtime gives them. */
+    /** What a report records of its plan, in the words, the form and the order the runtime gives them. */
     private static List<String> records(Answers answers) {
         var found = new ArrayList<String>();
         for (var item : children(answers.get(ENDED_WORK), ITEMS)) {
@@ -993,20 +1018,35 @@ class TypicalRunFiguresTest {
             children(report, DECISION_RECORDS).stream().filter(decision -> !namesItsPlace(decision)).forEach(decision ->
                     found.add("%s: %s was answered where nobody answers".formatted(id, text(decision, "id"))));
             var kinds = children(report, OWN_CALLS).stream().map(call -> text(call, KIND)).toList();
-            var shortcuts = kinds.stream().filter(SHORTCUT::equals).count();
-            if (kinds.lastIndexOf(SHORTCUT) >= shortcuts) {
-                found.add("%s: its own calls are %s, a shortcut comes first".formatted(id, kinds));
+            var known = kinds.stream().filter(OWN_CALL_KINDS::contains)
+                    .sorted(Comparator.comparingInt(OWN_CALL_KINDS::indexOf)).toList();
+            if (!report.containsKey(OWN_CALLS) || !kinds.equals(known)) {
+                found.add("%s: its own calls are %s, not shortcuts and then design calls".formatted(id, kinds));
+            }
+            var usage = child(report, TOKEN_USAGE);
+            var reason = String.valueOf(usage.get(UNMEASURED_REASON));
+            var complete = seconds(usage, "tasks_measured") == seconds(usage, TASKS_TOTAL);
+            if (!complete && !UNMEASURED_REASONS.contains(reason)) {
+                found.add("%s: %s is no reason for a task without tokens".formatted(id, reason));
             }
         }
         return found;
     }
 
-    /** The operator answers in the terminal, which is no device, or on a paired device. A quorum has no place. */
+    /** The operator answers in the terminal, which is no device, or on a paired device. Nobody else has a place. */
     private static boolean namesItsPlace(Map<String, Object> decision) {
-        if (!"operator".equals(text(decision, "by"))) {
-            return !decision.containsKey(CHANNEL) && !decision.containsKey(DEVICE);
+        return switch (text(decision, "by")) {
+            case "operator", "delegated" -> isAPlace(decision);
+            case "quorum", "withdrawn" -> !decision.containsKey(CHANNEL) && !decision.containsKey(DEVICE);
+            default -> false;
+        };
+    }
+
+    private static boolean isAPlace(Map<String, Object> decision) {
+        if ("cli".equals(decision.get(CHANNEL))) {
+            return !decision.containsKey(DEVICE);
         }
-        return text(decision, CHANNEL).equals(decision.containsKey(DEVICE) ? "web" : "cli");
+        return "web".equals(decision.get(CHANNEL)) && decision.get(DEVICE) instanceof String name && !name.isBlank();
     }
 
     /** The places of a process an answer of the operator or of a quorum is recorded for. */

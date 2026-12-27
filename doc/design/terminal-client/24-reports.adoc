@@ -26,7 +26,7 @@ What a report is, what it shows, and how it is read is link:../shared/reports.ad
 * *A report's id* is the one the runtime gives it (`rep-0142`); `Tab` completes the ids of the unread ones.
 * `reports` without a project prints every project's; `--project .` the project of the working directory.
 * `reports read --all` reads the unread list first, in the console and as one shell command alike, and marks read the ids that list carried (link:../shared/reports.adoc#read[Reports, Reading a Report]); it keeps no listing of its own to read from. It prints how many it read; with no unread report it prints `0 reports marked read.` and marks nothing. A report that arrived since the list was read stays unread. When more unread reports remain beyond that first page it says so and points at the list, which now starts with them: `2 older unread reports remain. Run reports to see the unread list.` (`operator.reports.read_all.older`).
-* `reports open` maps the local-API path of the report's `detail` (link:../shared/reports.adoc#wire-detail[Reports, The Wire Shape]) to the read verb of its view and runs it (`plan`, `epic`, `project`: `/api/v1/plans/<plan_id>/completion` to `plan report <plan_id>`, `/api/v1/plans/<plan_id>` to `plan <plan_id>`, `/api/v1/plans/<plan_id>/tasks/<task_id>/activity` to `plan <plan_id> --activity <task_id>`, `/api/v1/epics/<epic_id>` to `epic <epic_id>`, `/api/v1/projects/<project_id>` to `project <project_id>`, and the path of a decision below a plan or an epic to that `plan` or `epic`), and refuses every other detail — the cleanup, a decision of a project, a start or the machine, a text that is no path — as `operator.reports.open_refused` without reading the report. A `system.cleanup_due` report (`detail` `/api/v1/system/cleanup`) is therefore refused by `reports open`: to act on it, run the verb `cleanup` directly (xref:26-cleanup.adoc[Cleanup]). It reads the report in the same act as the view it ran. A report without a detail, or with one the client cannot read, says so (`operator.reports.no_detail`, `operator.reports.detail_unreadable`) and stays unread, as in the web app; `reports read <report_id>` marks it read.
+* `reports open` maps the local-API path of the report's `detail` (link:../shared/reports.adoc#wire-detail[Reports, The Wire Shape]) to the read verb of its view and runs it (`plan`, `epic`, `project`: `/api/v1/plans/<plan_id>/completion` to `plan report <plan_id>`, `/api/v1/plans/<plan_id>` to `plan <plan_id>`, `/api/v1/plans/<plan_id>/tasks/<task_id>/activity` to `plan <plan_id> --activity <task_id>`, `/api/v1/epics/<epic_id>` to `epic <epic_id>`, `/api/v1/projects/<project_id>` to `project <project_id>`, and the path of a decision below a plan or an epic to that `plan` or `epic`), and refuses every other detail — the cleanup, a decision of a project, a start or the machine, a text that is no path — as `operator.reports.open_refused` without reading the report. A `system.cleanup_due` report (`detail` `/api/v1/system/cleanup`) is therefore refused by `reports open`: to act on it, run the verb `cleanup` directly (xref:26-cleanup.adoc[Cleanup]). It reads the report in the same act as the view it ran. A report without a detail says so (`operator.reports.no_detail`), and so does one the client cannot read at all (`operator.reports.detail_unreadable`); both stay unread, as in the web app, and `reports read <report_id>` marks them read.
 * Marking read a report that is already read, here or in another client, is no error: `rep-0142 was already read.` (`operator.reports.already_read`); an id that is no report of this machine is refused (`operator.reports.not_found`).
 * `plan report` on a plan that has not ended is refused with its state (`fix-relay is running; its completion report follows when it ends`).
 
@@ -136,7 +136,7 @@ The keys are keys of navigation, the same in every language, like those of the o
 [#completion]
 == A Completion Report
 
-`plan report <plan_id>` prints link:../shared/completion-report.adoc[Completion Report] into the scrollback; in the full-screen view `c` on an ended plan's view opens it as a level (xref:16-plan-view.adoc#ended[The Plan View, An Ended Plan]), and `Esc` goes back. In the level `w` shows and hides the phases of the time and `t` the tokens by phase, role and model, as in the plan view (xref:16-plan-view.adoc#full-screen-keys[The Plan View, Keys]).
+`plan report <plan_id>` prints link:../shared/completion-report.adoc[Completion Report] into the scrollback; in the full-screen view `c` on an ended plan's view opens it as a level (xref:16-plan-view.adoc#ended[The Plan View, An Ended Plan]), and `Esc` goes back. In the level `w` shows and hides the phases of the time and `t` the tokens by phase, role and model; in the plan view the same keys show the parts of the time and the tokens by phase and role (xref:16-plan-view.adoc#full-screen-keys[The Plan View, Keys]).
 
 [source,text]
 ----
@@ -306,7 +306,7 @@ The texts of the reports are those of link:../shared/reports.adoc#texts[Reports,
 
 |`operator.reports.longest`
 |Longest waits
-|Am längsten
+|Längste Wartezeiten
 
 |`operator.reports.time_hint`
 |by phase: plan report {plan} --time

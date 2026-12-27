@@ -201,7 +201,7 @@ def completion(plan):
             "duration_seconds": int(plan.total), "workers_count": len(plan.run.attempts),
             "models_count": len({task["model"] for task in plan.run.tasks}),
             "tasks_measured": tokens["tasks_measured"], "tasks_total": tokens["tasks_total"],
-            "is_floor": tokens["floor"], "unmeasured_reason": "the harness reports no usage",
+            "is_floor": tokens["floor"], "unmeasured_reason": "not_reported_by_harness",
             "by_phase": plan.usage_by(lambda task: STATES[task["node"].split("/")[0]].phase),
             "by_role": plan.usage_by(lambda task: task["role"]),
             "by_model": plan.usage_by(lambda task: f"{task['harness']}:{task['model']}"),

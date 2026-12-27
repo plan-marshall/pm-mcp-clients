@@ -283,4 +283,4 @@ This key changes its text, because the column also says how long the work ran:
 |Beendet, Dauer
 |===
 
-They replace `overview.time.*`, `plan.view.state_for`, `plan.view.waits_for_decision`, `plan.leaf.job_waits_slot`, `operator.plan.state.duration`, the paused part of `report.completion.ran_value`, and the duration in `report.completion.tokens_value`, because the report says it in _Ran_. The terminal writes `< 1 min` for a span below a minute that still runs, which needs no word.
+They replace `overview.time.*`, `plan.view.state_for`, `plan.view.waits_for_decision`, `plan.leaf.job_waits_slot`, `operator.plan.state.duration`, the paused part of `report.completion.ran_value`, and `report.completion.tokens_value`: that line has the tokens alone, and the duration stands in _Ran_. The terminal writes `< 1 min` for a span below a minute that still runs, which needs no word.

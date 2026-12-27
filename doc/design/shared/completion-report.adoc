@@ -139,7 +139,7 @@ link:../../../pm-api/src/main/resources/messages/reports.en.properties[`reports.
 link:../../../pm-api/src/main/resources/messages/reports.de.properties[`reports.de.properties`]; the packs are the
 source of these texts, and this design does not repeat them.
 
-The reasons a task was not measured and the cause classes are texts of their closed lists, keys `report.tokens.unmeasured_reason.<reason>` and `report.tokens.cause.<cause_class>`; the figures use `common.tokens.*` (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]). The parts of the time and the longest waits use `common.time.*` (link:time-texts.adoc#texts[The Time of a Plan, Its Texts]).
+The reasons a task was not measured and the cause classes are texts of their closed lists, keys `report.tokens.unmeasured_reason.<reason>` and `report.tokens.cause.<cause_class>`; the figures use `common.tokens.*` (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]). The parts of the time and the longest waits use `common.time.*` (link:time-texts.adoc#texts[The Time of a Plan, Its Texts]); in the terminal the heading of the waits is `operator.reports.longest`.
 
 .Texts to add or to change
 [cols="3,3,3",options="header"]
@@ -157,6 +157,18 @@ The reasons a task was not measured and the cause classes are texts of their clo
 |`report.completion.decision_by`
 |{by, select, operator {you, {channel}{device, select, none {} other { ({device})}}} delegated {left to the plan} quorum {a quorum} withdrawn {withdrawn} other {{by}}}
 |{by, select, operator {du, {channel}{device, select, none {} other { ({device})}}} delegated {dem Plan überlassen} quorum {ein Quorum} withdrawn {zurückgezogen} other {{by}}}
+
+|`report.completion.own_call_kind`
+|{kind, select, design {design call} shortcut {shortcut} other {{kind}}}
+|{kind, select, design {Entwurfsentscheidung} shortcut {Abkürzung} other {{kind}}}
+
+|`report.tokens.unmeasured_reason.not_reported_by_harness`
+|their harness reports no usage
+|ihr Harness meldet keinen Verbrauch
+
+|`report.tokens.unmeasured_reason.output_unparsed`
+|their output could not be read
+|ihre Ausgabe ließ sich nicht lesen
 
 |`report.tokens.cause.benign`
 |ended normally
