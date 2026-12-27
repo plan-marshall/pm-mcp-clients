@@ -4,7 +4,7 @@ epic: ui-improvements-2
 workstream: WS-04
 pr: #968 (part 1, merge commit `561138de3`, 76 files, +2663 −1317) and #979 (part 2, merge commit `1cdf12a30`, 97 files, +2872 −1098, merged 2026-12-26)
 
-> Landing record, analysed 2026-12-26 (the operator: "analyze") from the pull requests, git, CI, SonarCloud and two read-only three-layer leaves, one per part. The landing message of the lane was not filed yet; its draft was read as a lead only. Points marked CHECKED were re-read by the orchestrator at `cb0ce7ce8`; everything else is leaf-only or lane-reported. Nothing was run.
+> Landing record, analysed 2026-12-26 (the operator: "analyze") from the pull requests, git, CI, SonarCloud and two read-only three-layer leaves, one per part. The landing message `rb-27-terminal-tests-captures-traceability-001` came afterwards (drained 2026-12-27); it confirms the reading and adds the points under _From the message_. Points marked CHECKED were re-read by the orchestrator at `cb0ce7ce8`; everything else is leaf-only or lane-reported. Nothing was run.
 
 ## Deliverable Fidelity vs Spec
 
@@ -70,4 +70,10 @@ Disclosed: the overview's behaviour after a lost connection (`SnapshotRecovery`)
 ## Follow-Ups
 
 - L3-1 to L3-3, L3-5, L1-1 and L2-1 to L2-6: input of `ui-improvements-3`, for its plans of the terminal client. L3-4 is the design; nothing owed.
-- Owed: the lane's landing message. The row is archived after it is drained.
+
+## From the message (drained 2026-12-27, lane-reported)
+
+- States without a capture, because the mock has none: `store.move`, `cleanup.running`, `cleanup.completed`, `cleanup.residues`, `reports.all-read`. The web app has no screen for `store.unavailable`.
+- The malformed time (L3-2) also concerns `ActivePlanSummary`, `ActiveEpicSummary` and `EndedWorkItem`.
+- For the operator: a bundle entry the operator changed has no way out without `--force`, which the code does not have. It belongs to the verb `harness` of `ui-improvements-3`.
+- The console says "Lost the connection to the runtime (unknown)" when the runtime names no reason. `OperatorGateScopeTest` needs ten minutes and more on a loaded machine.

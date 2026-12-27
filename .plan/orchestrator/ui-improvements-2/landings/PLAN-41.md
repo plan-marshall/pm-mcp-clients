@@ -4,7 +4,7 @@ epic: ui-improvements-2
 workstream: WS-08
 pr: #988 (merge commit `cb0ce7ce8`, 7 files, +6922 −0), merged through the merge queue 2026-12-26
 
-> Landing record, analysed 2026-12-26 (the operator: "analyze") from the pull request, the report, its pictures and one read-only leaf that recounted the report and compared a sample with pictures and code. The landing message of the lane was not filed yet; its draft was read as a lead only. Points marked CHECKED were re-read by the orchestrator.
+> Landing record, analysed 2026-12-26 (the operator: "analyze") from the pull request, the report, its pictures and one read-only leaf that recounted the report and compared a sample with pictures and code. The landing message `rb-41-second-web-ui-review-001` came afterwards (drained 2026-12-27) and agrees with the draft that was read. Points marked CHECKED were re-read by the orchestrator.
 
 ## Deliverable Fidelity vs Spec
 
@@ -51,4 +51,4 @@ pr: #988 (merge commit `cb0ce7ce8`, 7 files, +6922 −0), merged through the mer
 ## Follow-Ups
 
 - Everything goes to `ui-improvements-3`; nothing is staged here (the operator, 2026-12-26).
-- Owed: the lane's landing message. The row is archived after it is drained.
+- The rules the run found missing for a pull request that holds documents only are in the lane since #993.

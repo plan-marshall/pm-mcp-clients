@@ -39,10 +39,10 @@ The operator, 2026-12-26: "For each, web and CLI create a maximum of 5-10 plans:
 | Source | State on 2026-12-26 | Where |
 |---|---|---|
 | PLAN-41, web review | landed 2026-12-26 (#988): 389 findings (1 blocker, 34 major), 13 proposed clusters; what to correct while planning, and which of its 7 questions are still open, is in `ui-improvements-2/landings/PLAN-41.md` | `ui-improvements-2/reviews/02-second-ui-review/` |
-| PLAN-42, terminal review | running | `ui-improvements-2/reviews/02-second-cli-review/` |
+| PLAN-42, terminal review | landed 2026-12-27 (#994): 403 findings (42 major, 39 still open), 11 proposed clusters; corrections and the state of its 8 questions in `ui-improvements-2/landings/PLAN-42.md` | `ui-improvements-2/reviews/02-second-cli-review/` |
 | PLAN-43, design review | running; the operator agreed to all ten recommendations and to the 7 proposed plans (A to G) on 2026-12-26; the design documents follow | `.plan/temp/03_design_review/`, then `doc/design/` |
 | Four defects the operator saw, 2026-12-25 | WR2-181, WR2-018, WR2-179, and WR2-039 in part: the overlapping titles need the general repair, 20 rules in 15 files | `ui-improvements-2/epic.md`, Open Defects |
-| PLAN-27, what it left in the terminal | landed 2026-12-26; list below | _From the landing of PLAN-27_ |
+| PLAN-27 and PLAN-39, what they left | landed 2026-12-26 and 2026-12-27; lists below | _From the landing of PLAN-27_, _From the landing of PLAN-39_ |
 | Answered wire questions, 2026-12-26 | free to be planned; list below | _Wire forms that are answered_ |
 | Document review, 2026-12-25 | drained 2026-12-26; list below | _From the document review_ |
 
@@ -79,6 +79,29 @@ For the plans of the terminal client; evidence in `ui-improvements-2/landings/PL
 4. False or incomplete sentences: the exit codes of `q` (`01-commands.adoc:297`), the credential verbs (`02-operator-channel.adoc:16`), `web` alone (`01-cli-and-installer.adoc:61`), the Javadoc of `killedDuringStart`, the evidence of PM-DIST-1.
 5. `web qr` still counts as an operator act (`OperatorActs.java:86`).
 6. The new capture sets hold 80x24 nearly alone; 120x40 and 200x50 are asked for.
+
+### From the landing of PLAN-39
+
+Evidence in `ui-improvements-2/landings/PLAN-39.md`.
+
+1. **Major, both clients and the mock: a review's item has `disposition`, not `state`** (L3-1). Against a runtime that keeps to the contract the web app shows no open item.
+2. **Major, both: a drafted plan can be staged under another item** (L3-2). The contract's draft names no item; ask its owner, and keep the act off where the client does not know the item.
+3. **Major, terminal: the line after a broken connection names a question without its scope** (L3-3), and **`answer <id> <option>` sends without the confirmation the design has** (L3-4). Both belong to the plan that takes cluster 1 of the terminal review, "what is done is what the person chose".
+4. Minor: L3-5 to L3-8, L3-10, L3-11, and seven false sentences in the design.
+5. Four questions to the contract's owner (the draft's item, `commit_refused`, the chat of a turn, the kind of a scope), not filed yet.
+
+### Questions for the operator, collected for one round
+
+From the two reviews; asked when PLAN-43 is on `main`, because it may settle some.
+
+1. The form of German button labels ("Speichern" or "Speichere").
+2. Who writes the words the runtime serves: evidence labels, reasons, summaries of the setup (web 2, terminal 8).
+3. What the page of an ended pairing offers.
+4. Where the delete button of the cleanup page stands.
+5. Where the log of decisions, its export and the diagram of changes belong; whether the terminal gets `kit` (web 6, terminal 5).
+6. Terminal words: does "hold" also mean the operator's pause; "release" for lifting a hold and for giving up a project; "waits" for paused plans and for what needs you.
+7. What an open view of the terminal does when the window gets too small.
+8. The order of the five missing designs.
 
 ## Queue annotations
 
