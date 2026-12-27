@@ -4,7 +4,7 @@
 
 ## START HERE
 
-**Resume anchor**: 2026-12-27: cut. PLAN-UI3-4 to -22 are staged (table in epic.md); each open finding of both reviews stands in one of them. PLAN-UI3-1 and -2 run, with PLAN-40 of ui-improvements-2 three of four slots are taken. NEXT: land the ledger on the operator's word, then emit PLAN-UI3-6 (it has the blocker), after it -14 and -5 as slots get free; -4 after PLAN-40. The four designs follow PLAN-UI3-1. PLAN-UI3-22 needs two answers on German words before its emit.
+**Resume anchor**: 2026-12-27: cut. PLAN-UI3-4 to -22 are staged (table in epic.md); each open finding of both reviews stands in one of them. PLAN-UI3-1 and -2 run, with PLAN-40 of ui-improvements-2 three of four slots are taken. PLAN-UI3-6 is the next to be emitted (the operator's word), once the ledger is on main; after it -14 and -5 as slots get free; -4 after PLAN-40. The four designs follow PLAN-UI3-1 and come on top of the ten plans per client.
 **Phase**: orchestrating
 **Archived**: 1 rows in queue/archive/, 1 files in plans/archive/ and 0 charters in workstreams/archive/
 **Running**:

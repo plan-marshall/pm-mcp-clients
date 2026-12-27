@@ -72,13 +72,11 @@ About 400 descriptions of commands and options are English on a German screen, a
 
 - For CR2-119, CR2-342, CR2-379 and CR2-399 the shared glossary (`texts-and-languages.adoc`) decides first; the catalogues follow it.
 - `draining` is "stops when the work is done" / "stoppt, sobald die Arbeit fertig ist"; `25-system.adoc:299` follows (CR2-310).
-- The operator's answers on the German word for a paused plan and on the form of the terminal's acts, see _Open questions_.
 
-### Open questions
+### Answered by the operator, 2026-12-27
 
-- Which German word stands for a plan the person paused: "pausiert" or "angehalten" (CR2-160, CR2-277).
-- Whether the du form of the acts also holds for the terminal's menus, or whether those keep the infinitive (CR2-354).
-- Both are put to the operator before this plan is emitted; if this section still stands at the start, ask first.
+- A plan the person paused is "pausiert"; "angehalten" goes in both clients (CR2-160). "aufgehalten" stays the word for a hold.
+- The du form also holds for the terminal's action menus: "Starte den Plan" (CR2-354). The words for leaving stay.
 
 ## Standing Constraints
 

@@ -125,6 +125,8 @@ By the operator on 2026-12-27, through the dialog; every answer is the recommend
 | The page of an ended pairing | the reason, a field for a new code, the command to copy | the web plan with `entry.adoc` and `paired-devices.adoc` |
 | The delete button of the cleanup page | on the page, plain; red only in the confirmation | the web plan with cleanup; `view-layouts.adoc:95` follows |
 | A window that gets too small | the open view stays and shows one line with the size it needs | a terminal plan (CR2-345) |
+| The German word for a paused plan | "pausiert" in both clients; "aufgehalten" stays for a hold | PLAN-UI3-4 for the words of the time, PLAN-UI3-22 for the rest |
+| The terminal's action menus | the du form too | PLAN-UI3-22, with the shared texts of PLAN-UI3-13 |
 | Missing designs | first, with `/ui-design` once PLAN-UI3-1 has landed: the timeline (f), the decisions of a plan (d), the harness bundles (a), the escalation of a role (b); then (c) and (e) | design runs, each accepted by the operator before it is built |
 
 ### How the plans were cut, 2026-12-27
@@ -155,7 +157,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - Correction: C and D do not start at once, as noted before. No client reads the list of open waits, so PLAN-UI3-4 comes first.
 - PLAN-UI3-10, -15 and -22 are estimated above 75 (rule 3). Each names what becomes its second part above 90.
-- **Not in any plan, and beyond the ten:** the timeline (plan G 4 and 5), the decisions of a plan with their log, the harness bundles, the escalation of a role (each needs its design first); `kit` (the design is complete, the bodies of its routes are specified nowhere); the export of the log of decisions (no transcript, no route for its audit found); plan E (waits for the engine); the web app's catalogue settings. The operator decides whether they come on top of the ten.
+- **Not in any plan, and beyond the ten:** the timeline (plan G 4 and 5), the decisions of a plan with their log, the harness bundles, the escalation of a role (each needs its design first); `kit` (the design is complete, the bodies of its routes are specified nowhere); the export of the log of decisions (no transcript, no route for its audit found); plan E (waits for the engine); the web app's catalogue settings. The operator, 2026-12-27: they come on top of the ten, each as a plan of its own or joined to one not started yet, below 90 files.
 - `located/` is a lead, written without running anything.
 
 ## Queue annotations
@@ -178,6 +180,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - 2026-12-27 — The operator answered the collected questions of both reviews; the table is in _The collected questions, answered_.
 
 - 2026-12-27 — The operator: "yes" to cutting and staging the web and terminal plans: PLAN-UI3-4 to PLAN-UI3-22, three new workstreams (WS-04 to WS-06).
+- 2026-12-27 — The operator: land, then PLAN-UI3-6 first; what waits for a design or a contract comes on top of the ten plans; "pausiert"; the du form also in the terminal's menus.
 
 ## Open Defects
 
