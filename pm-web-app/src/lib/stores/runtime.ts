@@ -1563,6 +1563,7 @@ const STREAM_EVENTS: ReadonlySet<string> = new Set(['stream.closed', 'listener.c
 const RECORD_EVENTS: ReadonlySet<string> = new Set([
   'onboarding.step_completed',
   'machine.settings_changed',
+  'settings.changed',
 ]);
 
 /** The cleanup events the store follows: who decided the deletion, and when it is done. */
@@ -1847,7 +1848,7 @@ runtimeStore.subscribe((state) => {
  * @param event the name of the event
  */
 function handleProjectViewEvent(event: string): void {
-  // A project's own settings are announced as a change of the project.
+  // A project enrolled again can come with other settings.
   if (event === 'project.changed') readProjectMethodsAgain();
   const marks = changesIdentityMark(event) ? 1 : 0;
   runtimeStore.update((s) => ({
@@ -1860,6 +1861,25 @@ function handleProjectViewEvent(event: string): void {
   // only the read carries a mark: the list is read again, as every view reads its own record.
   void handleNeedsOperatorChanged();
   void readCurrentEpicResourceAgain();
+}
+
+/**
+ * Reads again what an onboarding step or a changed setting may have changed: a project's own speech
+ * methods come with each of them, since a value can be written at any level of the configuration.
+ *
+ * @param event the name of the event
+ */
+function handleRecordEvent(event: string): void {
+  readProjectMethodsAgain();
+  if (event === 'onboarding.step_completed') {
+    void loadOnboardingState();
+    // The roles step records the methods of the speech role, also where no consent changed: a
+    // settings view that holds the role reads it again.
+    // A first read still under way counts too: its answer may be from before the step.
+    if (speechRoleIsAsked()) void loadMachineSpeech();
+  } else if (event === 'machine.settings_changed') {
+    void readChangedMachineSettings();
+  }
 }
 
 export function handleRuntimeEvent(event: string, data: unknown): void {
@@ -1879,16 +1899,8 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
     handleProjectViewEvent(event);
-  } else if (event === 'onboarding.step_completed') {
-    void loadOnboardingState();
-    // The roles step records the methods of the speech role, also where no consent changed: a
-    // settings view that holds the role reads it again.
-    // A first read still under way counts too: its answer may be from before the step.
-    if (speechRoleIsAsked()) void loadMachineSpeech();
-    readProjectMethodsAgain();
-  } else if (event === 'machine.settings_changed') {
-    void readChangedMachineSettings();
-    readProjectMethodsAgain();
+  } else if (RECORD_EVENTS.has(event)) {
+    handleRecordEvent(event);
   } else if (event === 'needs_operator.changed') {
     // The list of what waits is the shell's count and the start page's rows: it follows every
     // change the runtime announces, whoever resolved the item.

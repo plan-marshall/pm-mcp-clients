@@ -1,11 +1,12 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import type {
-    DraftedPlan,
-    ReviewItem,
-    ReviewReadBack,
-    ReviewResource,
-    WatchTrigger,
+  import {
+    WATCH_TRIGGERS,
+    type DraftedPlan,
+    type ReviewItem,
+    type ReviewReadBack,
+    type ReviewResource,
+    type WatchTrigger,
   } from '../api/client';
   import {
     hasKnownProposal,
@@ -25,11 +26,11 @@
     leftOpen: number;
   }
 
-  /** The triggers a new watch is offered, with their words. */
-  const TRIGGERS: Array<[WatchTrigger, string]> = [
-    ['landing', 'control.review.trigger_landing'],
-    ['base_advanced', 'control.review.trigger_base'],
-  ];
+  /** The words of the triggers a new watch is offered. */
+  const TRIGGER_WORDS: Record<WatchTrigger, string> = {
+    landing: 'control.review.trigger_landing',
+    base_advanced: 'control.review.trigger_base',
+  };
 
   /**
    * The review of a register (work-actions.adoc § #review): the items beside the one shown, the item
@@ -104,8 +105,11 @@
   const refusedReasons = new Map<string, string>();
   /** Whether the operator is asked what makes the new watch be checked again. */
   let askingTrigger = $state(false);
-  /** The item a change or a plan was asked for last, which its read-back and its draft belong to. */
-  let workedOn = $state<string | null>(null);
+  /**
+   * The item a change or a plan was asked for last, which its read-back and its draft belong to, with
+   * the review it is of: they wait in that review, also while it is closed.
+   */
+  let asked = $state.raw<{ review: string; itemId: string } | null>(null);
   /** What was taken of the remaining proposals, which the lines on it tell. */
   let remaining = $state.raw<(Remaining & { withoutProposal: number }) | null>(null);
   /** Counts the drafts forgotten, so that an answer that comes after one is not told. */
@@ -117,6 +121,8 @@
   let openItems = $derived(review?.items.filter((item) => item.state === 'open') ?? []);
   let proposedCount = $derived(openItems.filter(hasProposalToAnswer).length);
   let decidedCount = $derived(openItems.filter(isDecidedByItsProposal).length);
+  let shownReview = $derived(`${epicId}/${register}`);
+  let workedOn = $derived(asked?.review === shownReview ? asked.itemId : null);
   let isWorkedOn = $derived(workedOn === null || workedOn === selectedId);
   let drafted: DraftedPlan | null = $derived(review?.drafted_plan ?? null);
   let readBack: ReviewReadBack | null = $derived(review?.read_back ?? null);
@@ -129,7 +135,6 @@
       // A close — whether the modal's own or a parent's — forgets the selection, so the next open
       // selects its own first open item instead of a decided one it still remembers.
       selectedId = null;
-      workedOn = null;
       refusedReasons.clear();
       resetDraft();
       return;
@@ -246,9 +251,9 @@
   async function acceptRemaining(): Promise<void> {
     confirmingRemaining = false;
     const withoutProposal = openItems.length - proposedCount;
-    const asked = forgotten;
+    const askedAt = forgotten;
     const taken = await onAcceptRemaining();
-    if (taken && asked === forgotten) remaining = { ...taken, withoutProposal };
+    if (taken && askedAt === forgotten) remaining = { ...taken, withoutProposal };
   }
 
   function edit(): void {
@@ -271,10 +276,11 @@
     act: (itemId: string, ...words: Words) => void | Promise<boolean>,
     ...words: Words
   ): Promise<void> {
-    const before = workedOn;
-    workedOn = itemId;
+    const before = asked;
+    const now = { review: shownReview, itemId };
+    asked = now;
     const taken = await act(itemId, ...words);
-    if (taken === false && workedOn === itemId) workedOn = before;
+    if (taken === false && asked === now) asked = before;
   }
 
   /** Has a plan drafted for the item, or shows the one that waits. */
@@ -454,7 +460,7 @@
         {#if askingTrigger}
           <div class="review-modal__actions" data-testid="review-trigger">
             <p id="review-trigger-question">{$t('control.review.trigger')}</p>
-            {#each TRIGGERS as [trigger, words] (trigger)}
+            {#each WATCH_TRIGGERS as trigger (trigger)}
               <Button
                 variant="secondary"
                 aria-describedby="review-trigger-question"
@@ -462,7 +468,7 @@
                 disabled={busy}
                 on:click={() => watch(trigger)}
               >
-                {$t(words)}
+                {$t(TRIGGER_WORDS[trigger])}
               </Button>
             {/each}
           </div>

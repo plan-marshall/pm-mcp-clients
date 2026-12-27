@@ -3,15 +3,21 @@
  * it (work-actions.adoc § #review).
  */
 
-import type { ReviewItem, ReviewItemAction, ReviewResource, SeenProposal } from '../api/client';
+import {
+  REVIEW_PROPOSAL_KINDS,
+  type ReviewItem,
+  type ReviewItemAction,
+  type ReviewResource,
+  type SeenProposal,
+} from '../api/client';
 
 /** The closed set of the kinds; one of another name counts as no proposal. */
-const KINDS = ['keep', 'drop', 'promote', 'move_to_watches'];
+const KINDS: ReadonlySet<string> = new Set(REVIEW_PROPOSAL_KINDS);
 
 /** An item's proposal where it is of a known kind and says why; one without its reason is none. */
 function knownProposal(item: ReviewItem): ReviewItem['proposal'] {
   const proposal = item.proposal;
-  return proposal && KINDS.includes(proposal.kind) && proposal.rationale?.trim() ? proposal : null;
+  return proposal && KINDS.has(proposal.kind) && proposal.rationale?.trim() ? proposal : null;
 }
 
 /** @param item an item @returns whether it has a proposal this app knows */
@@ -25,7 +31,7 @@ export function hasKnownProposal(item: ReviewItem): boolean {
  *     the version it was seen at
  */
 export function hasProposalToAnswer(item: ReviewItem): boolean {
-  return hasKnownProposal(item) && Boolean(item.version);
+  return hasKnownProposal(item) && Boolean(item.version?.trim());
 }
 
 /**

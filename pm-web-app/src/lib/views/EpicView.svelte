@@ -201,12 +201,22 @@
   let unsubscribeEvents: (() => void) | null = null;
 
   let reviewRegister = $state<'findings' | 'watches'>('findings');
-  let review = $state<ReviewResource | null>(null);
+  let review = $state.raw<ReviewResource | null>(null);
+  /** The review an act could not read again; as long as it is shown, it may not be how things stand. */
+  let notReadAgain = $state.raw<ReviewResource | null>(null);
   let reviewOpen = $state(false);
   /** The reviews an act is under way for; one can run on while another review is opened. */
   let busyReviews = $state.raw<OpenedReview[]>([]);
   const reviewBusy = $derived(busyReviews.some(isShown));
   let reviewNotice = $state('');
+  const reviewNotices = $derived(
+    [
+      reviewNotice,
+      review && review === notReadAgain ? $t('control.review.not_read_again') : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
 
   let reviewChat = $state<ChatReadBack | null>(null);
   let reviewChatOpen = $state(false);
@@ -778,7 +788,8 @@
       if (isShown(opened)) review = answer;
       return true;
     } catch {
-      // The review stays as it was read last, under the line that names the refused act.
+      // The review stays as it was read last, and a line says so until it is read or answered again.
+      if (isShown(opened)) notReadAgain = review;
       return false;
     }
   }
@@ -1440,7 +1451,7 @@
   {review}
   open={reviewOpen}
   busy={reviewBusy}
-  notice={reviewNotice}
+  notice={reviewNotices}
   onKeep={keepItem}
   onDrop={dropItem}
   onPromote={promoteItem}

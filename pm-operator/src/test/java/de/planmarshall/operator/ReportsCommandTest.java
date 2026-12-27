@@ -50,6 +50,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import picocli.CommandLine.Command;
+
 @DisplayName("ReportsCommand")
 @EnableGeneratorController
 class ReportsCommandTest {
@@ -583,8 +585,14 @@ class ReportsCommandTest {
                                                 "GET /api/v1/projects/" + project), requests));
     }
 
+    /** The acts {@code project} has a command for, by the command's name. */
+    private static Stream<String> projectActs() {
+        return Stream.of(ProjectCommand.class.getAnnotation(Command.class).subcommands())
+                            .map(command -> command.getAnnotation(Command.class).name());
+    }
+
     @ParameterizedTest(name = "project {0}")
-    @ValueSource(strings = {"add", "setup", "release", "unenrol", "favourite"})
+    @MethodSource("projectActs")
     @DisplayName("reports open runs no act of a project, whatever id the detail names")
     void reportsOpenRunsNoActOfAProject(String act) throws Exception {
         var reportId = "rep-" + Generators.integers(1000, 9999).next();

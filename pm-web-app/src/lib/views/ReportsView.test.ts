@@ -3278,6 +3278,29 @@ describe('ReportsView component', () => {
       expect(window.location.pathname).toBe('/reports/rep-0142');
     });
 
+    it.each([
+      ['a detail that names no view', '/api/v1/runtime', 'has a detail this client cannot read.'],
+      ['no detail', null, 'has no detail to open.'],
+    ])('leaves a report with %s unread when its address is opened, and says so', async (_which, detail, line) => {
+      const report = normaliseReportItem({ ...mockReports[0], detail });
+      const markRead = vi.spyOn(apiClient, 'markReportRead');
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        items: [report],
+        unread_count: 1,
+        has_older: false,
+        older_count: 0,
+      });
+      window.history.replaceState(null, '', `/reports/${report.id}`);
+      runtimeStore.update((s) => ({ ...s, currentRoute: 'report', selectedReportId: report.id }));
+
+      render(ReportsView);
+
+      expect(await screen.findByTestId('unresolvable-report-notice')).toHaveTextContent(line);
+      expect(markRead).not.toHaveBeenCalled();
+      expect(window.location.pathname).toBe('/reports');
+      expect(document.querySelectorAll('.report-card')).toHaveLength(1);
+    });
+
     it('shows notice for an unresolvable report', async () => {
       window.history.replaceState(null, '', '/reports/rep-non-existent');
       vi.spyOn(apiClient, 'getReport').mockResolvedValue(null as unknown as ReportItem);

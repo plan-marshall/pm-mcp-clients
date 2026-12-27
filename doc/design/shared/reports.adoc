@@ -197,7 +197,7 @@ A report's detail is the view its kind leads to (<<kinds>>): opening it reads th
 * *A plan that ended* leads to its completion report, from which its plan view as it ended is one step (link:completion-report.adoc[Completion Report]).
 * *A subject that has ended since* (a report of a plan's start, read after the plan has ended): the detail opens as it ended, read-only, from the archive (link:plan-view.adoc#ended[An Ended Plan], link:epic-view.adoc#layout[Epic View]), with the line `relay-docs has ended (merged, 2 d ago); this is how it ended.` (`overview.ended.as_it_ended`).
 * *A subject deleted by the cleanup*: where the operator has deleted the subject in a cleanup (link:cleanup.adoc#deleting[Cleanup, What Deleting Does]), the report stays as it was written, its detail is offered disabled with its reason (`relay-docs was deleted on 13 Oct`), and _Mark read_ remains.
-* *A report without a detail* offers _Mark read_ alone.
+* *A report without a detail*, or with one the client does not know, offers _Mark read_ alone. In the web app its address shows the list with the reason (`operator.reports.no_detail`, `operator.reports.detail_unreadable`), and the report stays unread.
 
 [#safety]
 == Untrusted Text

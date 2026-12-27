@@ -503,6 +503,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String DECISION_OPENED = EventName.DECISION_OPENED.wire();
     private static final String DECISION_ANSWERED = EventName.DECISION_ANSWERED.wire();
     private static final String DECISION_CLOSED = EventName.DECISION_CLOSED.wire();
+    private static final String SETTINGS_CHANGED = EventName.SETTINGS_CHANGED.wire();
     private static final String PATH_CONNECTION_STATUS = "/api/v1/status/connection";
     private static final String PATH_STATUS = "/api/v1/status";
     private static final String PATH_LAN_LISTENER = "/api/v1/web/listeners/lan";
@@ -2358,12 +2359,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         DesignerRegistry.validateSeed(scenario, stateId);
         var operatorDecisions = openOperatorCreatedDecisions();
         catalogueRoutes.clear();
+        configRoutes.clear();
         var previousStateId = this.fixtureStateId.get();
         this.fixtureStateId.set(stateId);
         try {
             seedStateFixtures();
         } catch (IllegalStateException failure) {
             this.fixtureStateId.set(previousStateId);
+            configRoutes.clear();
             seedStateFixtures();
             broadcastRemovedDecisions(operatorDecisions);
             throw failure;
@@ -3264,7 +3267,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || handleOnboardingRoutes(request, response, isWeb)
                 || handleMachineSettingsRoutes(request, response)
                 || handleConfigCheckRoute(request, response)
-                || handleConfigRoutes(request, response)
+                || handleConfigRoutes(request, response, isWeb)
                 || catalogueRoutes.handle(request, response)
                 || handleEnrolmentRoutes(request, response)
                 || refuseTamperedEnrolment(request, response)
@@ -10939,8 +10942,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         handleOnboardingState(response);
     }
 
-    private boolean handleConfigRoutes(MockHttpRequest request, MockHttpResponse response) throws IOException {
-        return configRoutes.handle(request, response, machineConfigValues(), planProjects());
+    private boolean handleConfigRoutes(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
+        return configRoutes.handle(request, response, machineConfigValues(), planProjects(),
+                change -> broadcastEvent(SETTINGS_CHANGED, Map.of(
+                        "level", change.level().wire(),
+                        "keys", List.of(change.key()),
+                        "revision", change.revision(),
+                        KEY_CHANNEL, isWeb ? CHANNEL_WEB : CHANNEL_CLI)));
     }
 
     private boolean handleConfigCheckRoute(MockHttpRequest request, MockHttpResponse response) throws IOException {

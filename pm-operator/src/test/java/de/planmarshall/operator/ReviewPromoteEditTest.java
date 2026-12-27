@@ -78,6 +78,8 @@ class ReviewPromoteEditTest {
     private String statement;
     private String rule;
     private String ruleAfter;
+    private String version;
+    private String rationale;
     private String draftedPlan;
     private String deliverable;
     private String deliverableAfter;
@@ -104,6 +106,8 @@ class ReviewPromoteEditTest {
         origin = words();
         objective = words();
         surface = words();
+        version = words();
+        rationale = words();
     }
 
     @AfterEach
@@ -116,9 +120,9 @@ class ReviewPromoteEditTest {
         return """
                             {"item_id":"F-1","register":"findings","statement":"%s",
                              "rules":["%s"],"origin":"%s",
-                             "trust":"trusted","state":"%s","version":"sha256:1",
-                             "proposal":{"kind":"promote","rationale":"two modules"}}"""
-                            .formatted(statement, rule, origin, state);
+                             "trust":"trusted","state":"%s","version":"%s",
+                             "proposal":{"kind":"promote","rationale":"%s"}}"""
+                            .formatted(statement, rule, origin, state, version, rationale);
     }
 
     /** The plan the planning role drafted from the item. */
@@ -290,13 +294,13 @@ class ReviewPromoteEditTest {
     @CsvSource(delimiter = '|', value = {
                         "in the drafted plan | p,e | PROMOTE,EDIT | b | BACK",
                         "in the item         | e   | EDIT         |   |"})
-    @DisplayName("refused words are asked again, since the open instruction offers nothing else, and are not opened twice")
+    @DisplayName("refused words are asked again, also after empty ones, since the open instruction offers nothing else, and are not opened twice")
     void refusedWordsAreAskedAgain(String what, String keys, String opening, String leaving, String left) throws Exception {
         var server = serve(INSTRUCT);
         var first = words();
         var second = words();
 
-        run("en_US.UTF-8", keys.replace(',', '\n') + "\n" + first + "\n" + second + "\nx\n"
+        run("en_US.UTF-8", keys.replace(',', '\n') + "\n" + first + "\n\n" + second + "\nx\n"
                             + (leaving == null ? "" : leaving + "\n") + "q\n");
 
         var expected = Stream.of(opening + ",INSTRUCT,INSTRUCT,DISCARD" + (left == null ? "" : "," + left))
@@ -525,7 +529,7 @@ class ReviewPromoteEditTest {
                         response.json(409, "{\"error\":{\"code\":\"" + code + "\",\"message\":\"the ledger moved\"}}");
                         return;
                     }
-                    response.json(200, "{\"left_open\":[" + leftOpen() + "]}");
+                    response.json(200, "{\"left_open\":[" + leftOpen(request.bodyText()) + "]}");
                     return;
                 }
                 if (path.contains("/items/")) {
@@ -544,10 +548,13 @@ class ReviewPromoteEditTest {
             });
         }
 
-        /** Takes what is kept or dropped, and names the items that need a plan or a trigger. */
-        private String leftOpen() {
+        /** Takes what is kept or dropped of the items sent, and names those that need a plan or a trigger. */
+        private String leftOpen(String sent) {
             var left = new ArrayList<String>();
             for (var item : kinds.entrySet()) {
+                if (!sent.contains("\"item_id\":\"" + item.getKey() + "\"")) {
+                    continue;
+                }
                 if ("keep".equals(item.getValue()) || "drop".equals(item.getValue())) {
                     states.put(item.getKey(), "keep".equals(item.getValue()) ? "kept" : "dropped");
                 } else if ("promote".equals(item.getValue()) || "move_to_watches".equals(item.getValue())) {
@@ -706,6 +713,8 @@ class ReviewPromoteEditTest {
 
             assertAll(
                                 () -> assertEquals(List.of(acceptRemaining("findings", "F-2")), acts(server)),
+                                () -> assertEquals("open", states.get("F-1")),
+                                () -> assertTrue(plain().contains("1 of 2 decided"), plain()),
                                 () -> assertTrue(out.toString().contains("1 item has no proposal to take and stays open."),
                                                     out.toString()));
         }

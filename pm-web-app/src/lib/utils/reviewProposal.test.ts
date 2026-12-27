@@ -35,7 +35,7 @@ describe('the proposal of a review item', () => {
     expect(isDecidedByItsProposal(item(kind))).toBe(decided);
   });
 
-  it.each([undefined, null, ''])(
+  it.each([undefined, null, '', '  '])(
     'is not answered without the version it was seen at (%o)',
     (version) => {
       expect(hasProposalToAnswer({ ...item('keep'), version })).toBe(false);

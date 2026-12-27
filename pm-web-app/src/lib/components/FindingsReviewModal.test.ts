@@ -503,6 +503,34 @@ describe('FindingsReviewModal component', () => {
     expect(onDiscardReadBack.mock.calls).toEqual([['F-0004']]);
   });
 
+  it('keeps a read-back at its item when the review is closed and opened again, and in its register', async () => {
+    const twoOpen = {
+      ...review,
+      items: review.items.map((item) => ({ ...item, state: 'open' })),
+      read_back: { kind: 'statement', before: 'before', after: 'after' },
+    } as ReviewResource;
+    const props = { epicId: 'relay-hardening', review: twoOpen, open: true };
+    const { rerender } = render(FindingsReviewModal, { props });
+    await fireEvent.click(screen.getByTestId('review-item-F-0005'));
+    await fireEvent.click(screen.getByTestId('review-edit'));
+    await fireEvent.input(screen.getByTestId('review-instruction'), {
+      target: { value: 'name the transport' },
+    });
+    await fireEvent.click(screen.getByTestId('review-instruct'));
+
+    await rerender({ ...props, open: false });
+    await rerender(props);
+    expect(screen.getByTestId('review-item-F-0004')).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByTestId('review-read-back')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('review-item-F-0005'));
+    expect(screen.getByTestId('review-read-back')).toBeInTheDocument();
+
+    await rerender({ ...props, open: false });
+    await rerender({ ...props, register: 'watches' });
+    expect(screen.getByTestId('review-item-F-0004')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('review-read-back')).toBeInTheDocument();
+  });
+
   it('leaves the draft and the read-back at their item where an act on another one is refused', async () => {
     const twoOpen = { ...drafted, items: review.items.map((item) => ({ ...item, state: 'open' })) };
     const props = {
