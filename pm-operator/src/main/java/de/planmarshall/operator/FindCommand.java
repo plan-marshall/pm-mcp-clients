@@ -367,10 +367,20 @@ public final class FindCommand implements Callable<Integer> {
         return switch (match.kind()) {
             case PLAN -> OPEN_PLAN + " " + id;
             case EPIC -> OPEN_EPIC + " " + id;
-            case DECISION -> OPEN_DECISION + " " + id;
+            case DECISION -> OPEN_DECISION + " " + decisionAddress(match);
             case REPORT -> OPEN_REPORT + " " + OPEN_REPORT_VERB + " " + id;
             case PROJECT -> OPEN_PROJECT + " " + OPEN_PROJECT_FILTER + " " + id;
         };
+    }
+
+    /**
+     * A decision's id is unique within its scope only. The plan or the epic that asked it is the scope; a
+     * match that names neither does not say whether its project's setup or an entry asked, so its id stands
+     * alone and {@code answer} names the candidates where several have it.
+     */
+    private static String decisionAddress(FindMatch match) {
+        var scope = match.plan() != null ? match.plan() : match.epic();
+        return scope == null ? match.id() : scope.id() + "/" + match.id();
     }
 
     /**

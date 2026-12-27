@@ -250,9 +250,12 @@
   const activeDecision = $derived.by(() => {
     if (activeId === null) return null;
     const known = resolved;
-    return known?.id === activeId && known.planId === inPlace?.planId
-      ? (decisions.find((dec) => decisionKeyOf(dec) === known.key) ?? null)
-      : namedDecision(decisions, activeId);
+    if (known?.id === activeId && known.planId === inPlace?.planId) {
+      return decisions.find((dec) => decisionKeyOf(dec) === known.key) ?? null;
+    }
+    // Before the first read has ended, an id alone may name one more than an event has brought so far.
+    if (isLoading && !hasShownDecisions && !activeId.includes('/')) return null;
+    return namedDecision(decisions, activeId);
   });
 
   $effect(() => {
@@ -270,8 +273,7 @@
   });
 
   /**
-   * The decisions the list has served, in the order they came, so one that never arrived is not
-   * mistaken for one that left.
+   * The decisions the list has served, so one that never arrived is not mistaken for one that left.
    */
   const seenKeys = new Set<string>();
 
@@ -289,7 +291,10 @@
     );
     // An address names its decision before the project of another one does.
     const exact = named.find((dec) => dec.id !== id && scopedDecisionId(dec) === id);
-    return exact ?? (named.length === 1 ? named[0] : null);
+    if (exact || named.length < 2) return exact ?? named[0] ?? null;
+    // In place, the one known to be the plan's goes before one whose scope is not known.
+    const own = inPlace ? named.filter((dec) => dec.plan === inPlace.planId) : [];
+    return own.length === 1 ? own[0] : null;
   }
 
   /** @returns whether a decision is the plan's; one whose scope is not known is not another plan's */

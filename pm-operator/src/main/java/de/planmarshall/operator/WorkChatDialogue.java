@@ -739,7 +739,13 @@ final class WorkChatDialogue {
      */
     private boolean namesStatusTarget(String line, ChatLoopState loop) {
         var id = line.substring(openKey().length() + 1).trim();
-        return loop.statusTargets.containsKey(id);
+        return statusTarget(id, loop) != null;
+    }
+
+    /** @return the target a status line named, by its id as it is kept or, of a decision, by its id alone */
+    private @Nullable OpenTarget statusTarget(String id, ChatLoopState loop) {
+        var target = loop.statusTargets.get(id);
+        return target != null ? target : loop.statusTargets.get(decisionAddress(id));
     }
 
     private String escapedMessage(String first) {
@@ -1722,7 +1728,7 @@ final class WorkChatDialogue {
     }
 
     private boolean openTarget(@Nullable String id, ChatLoopState loop) {
-        var target = id != null ? loop.statusTargets.get(id) : loop.lastStatusTarget;
+        var target = id != null ? statusTarget(id, loop) : loop.lastStatusTarget;
         if (target == null) {
             prompt.line("operator.actions.chat.nothing_to_open", Map.of());
             return false;
@@ -1767,7 +1773,7 @@ final class WorkChatDialogue {
         }
         printStatusLine(Glyphs.DIAMOND, String.join(DOT, parts), openHint());
         var target = new OpenTarget("decision", address, null);
-        loop.statusTargets.put(id, target);
+        loop.statusTargets.put(address, target);
         loop.lastStatusTarget = target;
     }
 

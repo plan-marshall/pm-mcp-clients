@@ -1544,6 +1544,53 @@ describe('DecisionView component', () => {
         expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
       });
 
+      it('opens none for the id alone while the list is read, although an event brought one of them', async () => {
+        const emit = captureEvents();
+        let served: (list: DecisionEnvelope[]) => void = () => {};
+        vi.mocked(apiClient.getDecisions).mockReturnValue(new Promise((resolve) => (served = resolve)));
+        window.history.replaceState(null, '', '/decisions/dec-101');
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'dec-101',
+        }));
+        render(DecisionView);
+
+        await emit('decision.opened', { decision: there });
+        expect(screen.queryByTestId('decision-detail')).not.toBeInTheDocument();
+        served([here, there]);
+
+        await waitFor(() => expect(window.location.pathname).toBe('/decisions'));
+        expect(screen.queryByTestId('decision-detail')).not.toBeInTheDocument();
+      });
+
+      it("opens the plan's own in place beside one whose scope is not known", async () => {
+        const onClose = vi.fn();
+        const unknown = { ...there, scope: 'orbit', plan: undefined, address: undefined };
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([unknown, here]);
+
+        render(DecisionView, {
+          props: { inPlace: { id: 'dec-101', planId: 'fix-relay', onClose } },
+        });
+
+        expect(await screen.findByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+        expect(onClose).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['a setup', { scope: 'setup', project: 'pm-mcp-clients' }, 'pm-mcp-clients/dec-101'],
+        ['the machine', { scope: 'machine' }, 'machine/dec-101'],
+      ])('writes the scope of %s into the address also where none was served', async (_name, scope, path) => {
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          { ...there, plan: undefined, project: undefined, address: undefined, ...scope },
+        ]);
+
+        render(DecisionView);
+        await openTitled('Select the store');
+
+        expect(decodeURIComponent(window.location.pathname)).toBe(`/decisions/${path}`);
+      });
+
       it('keeps the answer to the one when the other is revised', async () => {
         const emit = captureEvents();
         render(DecisionView);

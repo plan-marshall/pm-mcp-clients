@@ -2192,6 +2192,36 @@ class WorkChatDialogueTest {
                                                     outcome.target()));
         }
 
+        @ParameterizedTest(name = "{0} {1}")
+        @CsvSource({"epic, relay-hardening, /api/v1/epics/relay-hardening/decisions/Q-007",
+                            "entry, e-7, /api/v1/entries/e-7/decisions/Q-007",
+                            "plan-decision, storage-v2/Q-001, /api/v1/plans/storage-v2/decisions/Q-007"})
+        @DisplayName("an id alone in the chat of an epic, an entry or a decision is one of that scope")
+        void decisionOfTheChatsScope(String kind, String subject, String path) throws Exception {
+            var scope = subject.contains("/") ? subject.substring(0, subject.indexOf('/')) : subject;
+            sideBodies.put(path, ENVELOPE.replace("\"blocks\":\"plan\"", "\"blocks\":\"nothing\""));
+
+            var outcome = runWithReply(kind, subject, "{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
+                                "/api/v1/plans/fix-relay/decisions/Q-007", "o\n");
+
+            assertAll(
+                                () -> assertTrue(outcome.text().contains("\u25c6 Q-007 \u00b7 open \u00b7 blocks nothing"),
+                                                    outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", scope + "/Q-007", null),
+                                                    outcome.target()));
+        }
+
+        @ParameterizedTest(name = "named {0}, typed {1}")
+        @CsvSource({"fix-relay/Q-007, Q-007", "Q-007, fix-relay/Q-007"})
+        @DisplayName("o takes the id alone and the address, however the line named the decision")
+        void openByEitherForm(String ref, String typed) throws Exception {
+            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"" + ref + "\"}", ENVELOPE,
+                                "/api/v1/plans/fix-relay/decisions/Q-007", "o " + typed + "\n");
+
+            assertEquals(new WorkChatDialogue.OpenTarget("decision", "fix-relay/Q-007", null), outcome.target(),
+                                outcome.text());
+        }
+
         @Test
         @DisplayName("an id alone that only another scope has open is never shown as that one")
         void decisionOfAnotherScopeOnly() throws Exception {
@@ -2465,7 +2495,11 @@ class WorkChatDialogueTest {
         }
 
         private Run runWithReply(String ref, String decisionBody, String sidePath, String after) throws Exception {
-            var subject = "fix-relay";
+            return runWithReply("plan", "fix-relay", ref, decisionBody, sidePath, after);
+        }
+
+        private Run runWithReply(String kind, String subject, String ref, String decisionBody, String sidePath,
+                            String after) throws Exception {
             var path = new AtomicInteger();
             var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
                                 + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
@@ -2509,7 +2543,7 @@ class WorkChatDialogueTest {
                 var fixed = fixedContext(term);
                 term.type("ask\n\n" + after);
                 term.endOfInput();
-                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
+                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), kind, subject, false, false);
             }
             return new Run(TestText.plain(out.toString()), outcome.openTarget());
         }

@@ -126,16 +126,14 @@ function decisionAddressIn(id: string, subject?: ChatSubject | null): string {
 }
 
 function decisionRefHref(id: string, fallbackSubject?: ChatSubject | null): string {
-  if (id.includes('/')) return `/decisions/${encodeURIComponent(id)}`;
-  if (fallbackSubject?.kind === 'plan' && id) {
-    return `/plans/${encodeURIComponent(fallbackSubject.id)}?open=${openQueryParam('decision', id)}&chat=open`;
+  if (!id) return '/decisions';
+  const address = decisionAddressIn(id, fallbackSubject);
+  // Of the subjects only a plan shows a decision in place, beside its chat.
+  const slash = address.lastIndexOf('/');
+  if (fallbackSubject?.kind === 'plan' && address.slice(0, slash) === fallbackSubject.id) {
+    return `/plans/${encodeURIComponent(fallbackSubject.id)}?open=${openQueryParam('decision', address.slice(slash + 1))}&chat=open`;
   }
-  if (fallbackSubject?.kind === 'epic' && id) {
-    return `/epics/${encodeURIComponent(fallbackSubject.id)}?open=${openQueryParam('decision', id)}&chat=open`;
-  }
-  return id
-    ? `/decisions/${encodeURIComponent(decisionAddressIn(id, fallbackSubject))}`
-    : '/decisions';
+  return `/decisions/${encodeURIComponent(address)}`;
 }
 
 function taskRefHref(id: string, target?: ChatSubject | null): string {

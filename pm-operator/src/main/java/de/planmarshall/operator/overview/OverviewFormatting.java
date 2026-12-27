@@ -635,7 +635,8 @@ public final class OverviewFormatting {
      * @return resolving command string
      */
     public static String formatNeedsItemCommand(NeedsOperatorItem item) {
-        return formatNeedsItemCommand(item, Set.of());
+        var command = needsItemCommand(item);
+        return CMD_ANSWER.equals(command.getFirst()) ? CMD_ANSWER + " " + printedId(item) : String.join(" ", command);
     }
 
     /**
@@ -647,17 +648,15 @@ public final class OverviewFormatting {
      * @return resolving command string
      */
     static String formatNeedsItemCommand(NeedsOperatorItem item, Set<String> sharedIds) {
-        var command = needsItemCommand(item);
-        var id = printedId(item);
-        return CMD_ANSWER.equals(command.getFirst()) && !sharedIds.contains(id)
-                            ? CMD_ANSWER + " " + id : String.join(" ", command);
+        return sharedIds.contains(printedId(item)) ? String.join(" ", needsItemCommand(item))
+                            : formatNeedsItemCommand(item);
     }
 
     /**
      * @param items the items of one list
      * @return the ids that decisions of several scopes have in it
      */
-    static Set<String> sharedDecisionIds(List<NeedsOperatorItem> items) {
+    public static Set<String> sharedDecisionIds(List<NeedsOperatorItem> items) {
         var addresses = new HashMap<String, Set<String>>();
         for (var item : items) {
             var command = needsItemCommand(item);
@@ -1031,7 +1030,11 @@ public final class OverviewFormatting {
         return line.length();
     }
 
-    static String printedId(NeedsOperatorItem item) {
+    /**
+     * @param item the needs-operator item
+     * @return the id of its decision or waiver alone, or an empty string where it names none
+     */
+    public static String printedId(NeedsOperatorItem item) {
         if (item.kind() != NeedsOperatorKind.DECISION && item.kind() != NeedsOperatorKind.WAIVER) {
             return "";
         }
@@ -1098,11 +1101,8 @@ public final class OverviewFormatting {
         if (address != null) {
             return List.of(CMD_ANSWER, address.scopeId() + "/" + address.questionId());
         }
-        if (link != null && link.contains("/decisions/")) {
-            return List.of(CMD_ANSWER, link.substring(link.lastIndexOf('/') + 1));
-        }
-        // A link to the place the decision belongs to names no decision id: the list of the open
-        // questions is the command that opens it, never a bare `answer` the verb refuses.
+        // A link that names no decision in a scope opens the list of the open questions, never a bare
+        // `answer` the verb refuses, nor an id another scope can have too.
         return List.of("questions");
     }
 

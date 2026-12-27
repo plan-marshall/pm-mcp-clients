@@ -495,6 +495,23 @@ class FindCommandTest {
             );
         }
 
+        @Test
+        @DisplayName("opens a decision by the scope the match names, and by its id where it names none")
+        void opensADecisionInItsScope() {
+            var project = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
+            var epic = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
+            var plan = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
+            var id = Generators.letterStrings(4, 12).next();
+
+            assertAll(
+                                () -> assertEquals("answer " + plan.id() + "/" + id, FindCommand.openCommand(
+                                                    new FindMatch(FindKind.DECISION, id, "t", project, epic, plan, false, null))),
+                                () -> assertEquals("answer " + epic.id() + "/" + id, FindCommand.openCommand(
+                                                    new FindMatch(FindKind.DECISION, id, "t", project, epic, null, false, null))),
+                                () -> assertEquals("answer " + id, FindCommand.openCommand(
+                                                    new FindMatch(FindKind.DECISION, id, "t", project, null, null, false, null))));
+        }
+
         private static String expectedCommand(FindKind kind) {
             return switch (kind) {
                 case PLAN -> "plan id-1";

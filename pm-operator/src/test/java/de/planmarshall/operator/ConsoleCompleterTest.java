@@ -162,6 +162,19 @@ class ConsoleCompleterTest {
     }
 
     @Test
+    @DisplayName("answer completes an id two scopes have by the address of each")
+    void sharedAnswerIds() throws Exception {
+        var fx = fixture(false, "\"},\"blocks\":\"plan\"},{\"kind\":\"decision\","
+                            + "\"link\":\"/api/v1/plans/storage-v2/decisions/Q-007\",\"plan\":{\"id\":\"storage-v2\",\"title\":\"Store");
+        var runtime = fx.runtime();
+        try (runtime) {
+            var ids = complete(fx.completer(), "answer ").stream().filter(c -> !c.value().startsWith("-")).toList();
+
+            assertEquals(List.of("fix-relay/Q-007", "storage-v2/Q-007", "WR-2"), values(ids));
+        }
+    }
+
+    @Test
     @DisplayName("plan completes its sub-verbs and live plan ids, what waits first, then what runs, then the rest")
     void planIdsWaitingFirst() throws Exception {
         var fx = fixture();

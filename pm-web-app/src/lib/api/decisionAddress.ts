@@ -70,7 +70,18 @@ export function decisionScopePath(scope: DecisionScope): string {
 export function scopedDecisionId(decision: AddressedDecision): string {
   if (decision.address?.includes('/')) return decision.address;
   const scope = decisionScopeOf(decision);
-  return scope !== null && 'id' in scope ? `${scope.id}/${decision.id}` : decision.id;
+  return scope === null ? decision.id : `${idOfScope(scope)}/${decision.id}`;
+}
+
+function idOfScope(scope: DecisionScope): string {
+  switch (scope.kind) {
+    case 'workspace':
+      return scope.projectId;
+    case 'machine':
+      return MACHINE_ID;
+    default:
+      return scope.id;
+  }
 }
 
 /**

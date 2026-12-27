@@ -779,7 +779,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         private static TuiRow needRow(NeedsOperatorItem item, @Nullable Integer number, Set<String> sharedIds,
                             String locale, Clock clock) {
             var act = MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of());
-            var id = idOf(item);
+            var id = OverviewFormatting.printedId(item);
             var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
             var scope = scopeOf(item, locale);
             var age = item.since() == null ? "" : Display.duration(locale, item.since(), clock);
@@ -797,18 +797,6 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                                 .command(command)
                                 .build();
             return TuiRow.laidOut(rowIdOf(item), layout, null, true, true);
-        }
-
-        private static String idOf(NeedsOperatorItem item) {
-            if (item.kind() != NeedsOperatorKind.DECISION && item.kind() != NeedsOperatorKind.WAIVER) {
-                return "";
-            }
-            var link = item.link();
-            if (link == null || link.isBlank() || !link.contains("/decisions/") && !link.contains("/waivers/")) {
-                return "";
-            }
-            var slash = link.lastIndexOf('/');
-            return slash >= 0 && slash + 1 < link.length() ? link.substring(slash + 1) : link;
         }
 
         private static String scopeOf(NeedsOperatorItem item, String locale) {
@@ -845,7 +833,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             if (!act.equalsIgnoreCase(label)) {
                 parts.add(act);
             }
-            var id = idOf(oldest);
+            var id = OverviewFormatting.printedId(oldest);
             if (!id.isBlank()) {
                 parts.add(id);
             }

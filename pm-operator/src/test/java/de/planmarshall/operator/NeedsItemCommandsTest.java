@@ -44,6 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The command of an item of what waits is one derivation: the line {@code needs} prints and the act
@@ -210,6 +211,14 @@ class NeedsItemCommandsTest {
                             () -> assertEquals("answer " + decisionId, OverviewFormatting.formatNeedsItemCommand(item)),
                             () -> assertEquals(List.of("answer", SCOPE + "/" + decisionId),
                                                 OverviewFormatting.needsItemCommand(item)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/api/v1/unknown/x/decisions/Q-7", "/api/v1/decisions/Q-7"})
+    @DisplayName("a link whose scope cannot be read opens the list of the open questions, never an id alone")
+    void unreadableLink(String link) {
+        assertEquals(List.of("questions"), OverviewFormatting.needsItemCommand(
+                            item(NeedsOperatorKind.DECISION, link, null, null, null, "plan")));
     }
 
     @Test
