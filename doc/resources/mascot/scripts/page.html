@@ -65,8 +65,8 @@ pre { background: var(--card); border: 1px solid var(--edge); border-radius: 10p
 const D = JSON.parse(document.getElementById('data').textContent);
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const LINES = { close: 'close to the source', pig: 'guinea pig', surprise: 'surprise', bold: 'bold' };
-const store = `marshal-${D.family}-${D.generation}`;
+const LINES = { close: 'close to the first figure', pig: 'guinea pig', surprise: 'surprise', bold: 'bold' };
+const store = `marshal-${D.family}-${D.generation}-${D.choices.length}`; // marks made before the last choice are not taken up again
 let pose = 'welcome';
 const here = D.candidates.filter((c) => c.generation === D.generation);
 const S = Object.assign({ best: null, keep: [], out: [], take: {}, push: {}, mark: {}, words: '' }, read());
@@ -115,7 +115,7 @@ function aspects() {
     return el('tr', {}, el('th', { scope: 'row', textContent: name }), el('td', {}, pick), el('td', {}, el('span', { className: 'row' }, push('more'), push('less'))),
       el('td', {}, toggle(mark === 'open' ? `Open again (frozen from ${D.frozen[key]})` : 'Freeze', S.mark[key] === mark, () => { S.mark[key] = S.mark[key] === mark ? undefined : mark; draw(); })));
   });
-  return el('table', {}, el('thead', {}, el('tr', {}, ...['Aspect', 'Take it', 'Further from the source', 'Settled'].map((t) => el('th', { scope: 'col', textContent: t })))), el('tbody', {}, ...rows));
+  return el('table', {}, el('thead', {}, el('tr', {}, ...['Aspect', 'Take it', 'Further from the first figure', 'Settled'].map((t) => el('th', { scope: 'col', textContent: t })))), el('tbody', {}, ...rows));
 }
 function refresh() { save(); if ($('text')) $('text').value = text(); }
 function chooser() {
@@ -145,14 +145,14 @@ function draw() {
   const focused = controls().indexOf(document.activeElement); // the same controls come back, in the same order
   if (D.generation) {
     $('main').replaceChildren(el('div', { className: 'layout' },
-      el('aside', { className: 'card source' }, ...(D.source ? [el('h3', { textContent: 'Source' }), el('button', { className: 'big', type: 'button', ariaLabel: 'Look at the source closely', onclick: () => view(0) }, el('img', { src: 'source.png', alt: 'The source picture' }))] : []),
+      el('aside', { className: 'card source' }, ...(D.source ? [el('h3', { textContent: 'To compare' }), el('button', { className: 'big', type: 'button', ariaLabel: 'Look at the picture to compare closely', onclick: () => view(0) }, el('img', { src: 'source.png', alt: 'The picture to compare with' }))] : []),
         el('p', { className: 'note', textContent: 'Click a picture to see it large beside any other.' })),
       el('div', {}, el('div', { className: 'cards' }, ...here.map(card)), ...chooser())));
   } else $('main').replaceChildren(tree());
   refresh(); window.scrollTo(0, at);
   if (focused >= 0) controls()[focused].focus({ preventScroll: true });
 }
-function options(select, chosen) { select.replaceChildren(...(D.source ? [el('option', { value: 0, textContent: 'Source' })] : []), ...D.candidates.map((c) => el('option', { value: c.number, textContent: `${c.number} (generation ${c.generation})` }))); select.value = chosen; if (select.selectedIndex < 0) select.selectedIndex = 0; }
+function options(select, chosen) { select.replaceChildren(...(D.source ? [el('option', { value: 0, textContent: 'To compare' })] : []), ...D.candidates.map((c) => el('option', { value: c.number, textContent: `${c.number} (generation ${c.generation})` }))); select.value = chosen; if (select.selectedIndex < 0) select.selectedIndex = 0; }
 function show() { $('pa').firstChild.src = src(byNumber($('a').value)); $('pb').firstChild.src = src(byNumber($('b').value)); document.documentElement.style.setProperty('--zoom', `${$('zoom').value}vh`); }
 function view(n) { options($('a'), S.best && S.best !== n && byNumber(S.best) ? S.best : 0); options($('b'), n); show(); $('viewer').showModal(); }
 for (const id of ['a', 'b', 'zoom']) $(id).oninput = show;

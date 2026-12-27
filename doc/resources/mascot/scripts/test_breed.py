@@ -152,6 +152,16 @@ class FamilyTest(unittest.TestCase):
             self.assertEqual(names, sorted(file.name for file in place.iterdir()))
             self.assertEqual(['g01'], [file.name for file in Path(folder).iterdir()])
 
+    def test_begins_a_family_only_once(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            hand = Path(folder) / 'first.json'
+            hand.write_text('[{"line": "bear", "values": {}}]', encoding='utf-8')
+            family = breed.Family(Path(folder))
+            self.assertEqual(1, breed._start(family, hand))
+            with self.assertRaisesRegex(ValueError, 'already'):
+                breed._start(family, hand)
+            self.assertEqual(1, len(family.candidates))
+
     def test_only_one_command_at_a_time_works_on_a_family(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             with breed.alone(Path(folder)):

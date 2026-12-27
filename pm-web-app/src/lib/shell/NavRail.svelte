@@ -392,19 +392,19 @@
   }
 
   /*
-   * The rail-foot bear: the source bust as a faint background, as wide as the rail and anchored to
-   * the bottom of the free height, its box ending --space-2 above the foot. It shows only with the
-   * class on the rail and where the free height reaches 260 px; it never moves.
+   * The rail-foot bear: the bust of the default marshal as a faint background, as wide as the rail
+   * and anchored to the bottom of the free height, its box ending --space-2 above the foot. It shows
+   * only with the class on the rail and where the free height reaches 260 px; it never moves.
    */
   @container rail-free (min-height: 260px) {
     .nav-rail--bear .nav-rail__bear {
       position: absolute;
       inset-inline: calc(-1 * var(--space-2));
       inset-block-end: calc(var(--space-2) - var(--space-4));
-      aspect-ratio: 258 / 200;
+      aspect-ratio: 250 / 200;
       background: image-set(
-          url('../assets/mascot/mascot-bust-1x.webp') 1x,
-          url('../assets/mascot/mascot-bust-2x.webp') 2x
+          url('../assets/mascot/mascot-source-bust-1x.webp') 1x,
+          url('../assets/mascot/mascot-source-bust-2x.webp') 2x
         )
         bottom center / 100% auto no-repeat;
       opacity: 0.18;

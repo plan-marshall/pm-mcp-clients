@@ -1,6 +1,6 @@
 """What a pose says: where the paws are, how the body is turned, what the face does, what lies about.
 
-Places are `(x, z)` in the picture of the marshal, 1 unit is 100 px of the source picture: `x` goes right from the middle,
+Places are `(x, z)` in the picture of the marshal, who is about 14 units high: `x` goes right from the middle,
 `z` up from the ground. "Left" and "right" mean the left and the right of the picture.
 """
 
@@ -13,7 +13,7 @@ POSES = Path(__file__).resolve().parent / 'poses'
 
 @dataclass(frozen=True, slots=True)
 class Face:
-    """What the face does, and what is ticked on the plan; the defaults are the calm smile of the source picture."""
+    """What the face does, and what is ticked on the plan; the defaults are the calm smile of the default marshal."""
 
     look: tuple[float, float] = (0.0, 0.0)  # where the eyes go: right, up
     lids: float = 0.0  # 1 is half closed
