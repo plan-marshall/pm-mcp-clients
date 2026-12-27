@@ -259,11 +259,13 @@ These places keep their icon, or their one plain sentence.
 |Plan, tab Intent: no non-goals |`PlanIntentPanel` |One section of a page that is shown.
 |Starting from a lesson: it names what no longer exists |`PremiseEvidenceView` |Inside a panel or a dialogue.
 |Dictation: nothing was heard, or it was not turned into text |`VoiceInput` |A line at its control.
+|Dictation: what the project allows could not be read |`VoiceInput` |A line at its control.
 |Archiving an epic: the check could not be read |`WorkControlPanel` |Inside a panel or a dialogue.
 |Process Designer: no block matches |`BlockPalette` |An empty search result: the words typed are the reason, not the state of the work.
 |Chat: nothing said yet |`Chat` |Inside a panel or a dialogue.
 |Review of findings: none |`FindingsReviewModal` |Inside a panel or a dialogue.
 |Review of findings: none chosen |`FindingsReviewModal` |Inside a panel or a dialogue.
+|Review of findings: it could not be read again after an act |`EpicView` |Inside a panel or a dialogue.
 |Choice of a lesson: none |`LessonPicker` |Inside a panel or a dialogue.
 |Plan: a part without tasks |`NodeNarrative` |One section of a page that is shown.
 |Plan, tab Changes: not captured |`PlanChanges` |One tab of a page that is shown.
