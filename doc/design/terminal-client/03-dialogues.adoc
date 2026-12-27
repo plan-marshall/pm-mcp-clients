@@ -433,13 +433,9 @@ A refused request is printed as a `✗` line with the text of its error code fro
 |`&`
 |a wait for another plan
 
-|`█`
-|`#`
-|time that was measured, in a bar
-
-|`░`
-|`.`
-|time that was not measured, in a bar
+|`█`, `░`
+|`#`, `.`
+|in a bar, the time that was measured and the time that was not
 
 |`×`
 |`x`
