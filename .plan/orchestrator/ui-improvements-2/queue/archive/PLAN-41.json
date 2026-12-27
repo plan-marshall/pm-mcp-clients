@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-41",
+  "slug": "second-web-ui-review",
+  "workstream": "WS-08",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "41-second-web-ui-review",
+  "pr": "988",
+  "landing": "landings/PLAN-41.md",
+  "seq": 41
+}

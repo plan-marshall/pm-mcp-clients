@@ -53,7 +53,7 @@ Three runs have shown how to look at the clients and how to design with the oper
    - Skills: pm-plugin-development:plugin-architecture, pm-dev-frontend:css
    - Done when: each way names its input, its rounds, its questions and its results; an empty board page can be made from the kit in one command and shows a real screen of the app in both themes; the stop before `doc/design/` is changed is in the skill as a rule for all three ways (evidence order: `none`).
 5. **Tried, measured, and the old references follow**
-   - What: (a) With `skill-creator`, which made both skills (Standing Constraints), write their test calls, run them and improve the skills by the results: at least the four pairs of the audit, a call that names both kinds and one that names none, the three design ways, and three requests that must **not** start either skill. (b) Run for real, each as a run of its own: `web visual normal`, `cli visual normal`, `web code full` and `cli code full` on today's `main` to the end. The two visual reports are not filed; the two code reports are, because no code audit is in the results of the reviews, and the orchestrator plans from them. Then and each design way on one small subject up to its first round of boards; correct what did not work. The two `visual full` calls are run on ten rows each, the two `code normal` calls on a small `scope=`. (c) `/skill-doctor`: run `claude -p "/skill-doctor"` before and after. It reports usage and context cost and neither creates nor checks a skill, so its two outputs show only that the skills are loaded and what their listing costs; put both rows in the landing. (d) `CLAUDE.md`, `AGENTS.md`, `theme-readability` and the design documents name the new calls where they name the old skill.
+   - What: (a) With `skill-creator`, which made both skills (Standing Constraints), write their test calls, run them and improve the skills by the results: at least the four pairs of the audit, a call that names both kinds and one that names none, the three design ways, and three requests that must **not** start either skill. (b) Run for real, each as a run of its own: `web visual normal`, `cli visual normal`, `web code full` and `cli code full` on today's `main` to the end. The two visual reports are not filed; the two code reports are, because no code audit is in the results of the reviews, and the orchestrator plans from them. Then and each design way on one small subject up to its first round of boards; correct what did not work. The two `visual full` calls are run on ten rows each, the two `code normal` calls on a small `scope=`. (c) `/skill-doctor`: run `claude -p "/skill-doctor"` before and after. It reports usage and context cost and neither creates nor checks a skill, so its two outputs show only that the skills are loaded and what their listing costs; put both rows in the landing. (d) `CLAUDE.md`, `AGENTS.md`, `theme-readability` and the design documents name the new calls where they name the old skill (at `1545b9b91` none of the first three does).
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-documents:ref-documentation
    - Done when: every test call has its result, and every one that failed was repaired and run again; the four real runs have a complete report with their duration stated; `/skill-doctor` lists both skills; a search of the tree finds no reference to an argument or path that is gone (evidence order: `none`).
@@ -76,11 +76,16 @@ Three runs have shown how to look at the clients and how to design with the oper
 ## Claim Labels
 
 - OBSERVED: `ui-audit` has 219 lines and five scripts, is web only, and names the epic `ui-improvements-2` in its text and its inbox call — read 2026-12-26 at `origin/main`
+  - verdict: corroborated | checked_at: 1545b9b91 | by: ui-improvements-3/cleanup | rescoped: n/a | evidence: 219 lines, five scripts, SKILL.md:48,201,211
 - OBSERVED: PLAN-41 used of `ui-audit` "its browser pass and its list of settled questions" and left out its audit of the code on purpose; it did not look at printing and forced colours — its `README.md`
+  - verdict: corroborated | checked_at: 1545b9b91 | by: ui-improvements-3/cleanup | rescoped: n/a | evidence: reviews/02-second-ui-review/README.md:84,100
 - OBSERVED: `claude -p "/skill-doctor"` prints a table of the skills loaded in the session with source, context cost, uses and last use; it takes no skill as input — run 2026-12-26
-- OBSERVED: the board kit of PLAN-43 is 23 files and a picture folder in `kit/`, of which `app.css` (16801 lines) is a copy of the app's styles — counted 2026-12-26
-- OBSERVED: `ScreenCaptureIT` is at `pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`; PLAN-42 used a class of its own, `SecondReviewIT.java` (430 lines), kept outside the tree
-- OBSERVED: `pm-operator/src/main` imports picocli in 36 files and has 105 `@Command`, 256 `@Option`, 69 `@Parameters`, 103 `@Spec`, 5 `@Mixin` and no `@ArgGroup`; JLine is 4.7.1 — counted 2026-12-26 on `main`
+- OBSERVED: the board kit of PLAN-43 is 24 files and a picture folder in `kit/`, of which `app.css` (16804 lines) is a copy of the app's styles — counted 2026-12-26
+  - verdict: corroborated | checked_at: 1545b9b91 | by: ui-improvements-3/cleanup | rescoped: n/a | evidence: counts corrected to 24 files and 16804 lines
+- OBSERVED: `ScreenCaptureIT` is at `pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`; PLAN-42 used a class of its own, `SecondReviewIT.java` (463 lines), kept outside the tree
+  - verdict: corroborated | checked_at: 1545b9b91 | by: ui-improvements-3/cleanup | rescoped: n/a | evidence: path holds, count corrected to 463 lines
+- OBSERVED: `pm-operator/src/main` imports picocli in 36 files and has 105 `@Command`, 259 `@Option`, 69 `@Parameters`, 103 `@Spec`, 5 `@Mixin` and no `@ArgGroup`; JLine is 4.7.1 — counted 2026-12-26 on `main`
+  - verdict: corroborated | checked_at: 1545b9b91 | by: ui-improvements-3/cleanup | rescoped: n/a | evidence: counted again, @Option corrected to 259
 - HYPOTHESIS: what `SecondReviewIT` adds fits into `ScreenCaptureIT` without making its present sets slower — confirm in Deliverable 3 (verify-at-outline)
 - HYPOTHESIS: the kit can read the app's built CSS at run time — confirm in Deliverable 4 (verify-at-outline)
 
@@ -111,7 +116,7 @@ Three runs have shown how to look at the clients and how to design with the oper
 ## Dependencies and Sequencing
 
 - Depends on: none
-- It reads the scripts, boards and reports of PLAN-41, PLAN-42 and PLAN-43 of the epic `ui-improvements-2`, so it starts best when all three have landed; the orchestrator holds the emit until then unless the operator says otherwise. PLAN-27 of that epic also changes `27-tui-testing.adoc` and `ScreenCaptureIT.java`, and adds `ScreenCaptureKeysIT.java` (#979): start after it has landed, or rebase and keep both.
+- It reads the scripts, boards and reports of PLAN-41, PLAN-42 and PLAN-43 of the epic `ui-improvements-2`, so it starts best when all three have landed; the orchestrator holds the emit until then unless the operator says otherwise. PLAN-27 of that epic also changes `27-tui-testing.adoc` and `ScreenCaptureIT.java`, and adds `ScreenCaptureKeysIT.java` (#979): it has landed; keep both classes.
 
 ## Hand-Off Command
 
