@@ -161,7 +161,7 @@ The first line of a running plan is what it does or waits for, how long that has
     finalize, round 1 · started 08:05 · 10 h in all · #412
 ----
 
-* *Which wait speaks*: the one whose part counts the present second (<<rules>>), so the sentence and the parts never disagree. What is open beside it is named after it, a build beside a decision for example.
+* *Which wait speaks*: the one whose part counts the present second (<<rules>>), so the sentence and the parts never disagree. What is open beside it is named after it: a build or a pause in the head itself, every other wait (CI, a reviewer, another plan) where the plan is in its process, on a line of its own below the one that speaks.
 * *Several waits of one part*: the time is that of the oldest, the expected time that of the one that may take longest. One step deeper each stands on a line of its own with its time, its expected time and its last change.
 * *A row of a list* says the same sentence with its time and no more. It is drawn from what its row carries: `wait` with its `group`, its `reason` and its `since`; `state_entered_at` where nothing waits; and the plan's activity, which alone says `also paused`. So it names no expected time and nothing that runs beside a question, an external wait is always `waits for CI and reviews`, and a build is known only as a wait (`waits for a build`). The plan's own page says the rest.
 * *Whose decision*: `waits for your decision` stands on the plan's own page and in the web app's Running Work, whose rows say what kind of item waits (`needs_operator`). Every other row, in an epic, in the list beside a page and in the terminal, says `waits for you`.

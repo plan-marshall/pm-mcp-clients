@@ -140,9 +140,9 @@ The words of such a link name what it carries along, and the link leads where it
 |The one act of the page.
 
 |Decisions
-|Reports: opening the report of a decision that belongs to no plan, epic or project
+|Reports: opening the report of a decision that belongs to no plan and no epic
 |changes
-|Opens the list: open the decision the report is about, closed as it is by now (link:../shared/reports.adoc#wire-detail[Reports, The Wire Shape]).
+|Opens the list for one of a start and nothing for one of a project or of the machine: open the decision the report is about, closed as it is by now (link:../shared/reports.adoc#wire-detail[Reports, The Wire Shape]).
 
 |System
 |Cleanup: _System_ above the title

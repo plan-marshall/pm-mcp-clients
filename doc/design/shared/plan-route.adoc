@@ -42,7 +42,7 @@ A large plan tries to land again and again: the checks, the analysis or the revi
 ----
 
 * *One line for each part of the way*, the newest last: the planning phases that are over as one line, the first `execute`, the first `sanity-check`, then one line for each round (<<rounds>>). A planning phase the plan still stands in has a line of its own and is open.
-* *Where the plan is* stands last and is open: the phase, the step, and what runs or is waited for in it, down to the task, the question or each single wait.
+* *Where the plan is* stands last and is open: the phase, the step, and what runs or is waited for in it, down to the task, the question or each single wait, the one that speaks for the plan first (link:time.adoc#sentence[The Time of a Plan, The State in One Sentence]).
 * *The time* stands in a column of its own at the right end and is never cut; the text gives way (link:time.adoc#rules[The Time of a Plan, How the Figures Behave]). It is the time of what the line names: of this round, of this phase in this round, of this step. `run 3` has the time of that run; `3 runs` and `×3` have the time of all of them.
 * *What follows* is one line that names every phase still to come, and no step, no number of steps and no time: `Then sanity-check, and round 4 with finalize`, or `Then the repair, and round 6` once something is found and how it is repaired is not decided. A plan that does not merge itself names no merge there.
 * *The path to a question or a hold that waits for the operator* carries `!` on every level, and nothing on it says `running`; the path to anything else carries `▶`.
