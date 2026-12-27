@@ -5,7 +5,8 @@
 `--blend marshal.blend` also saves the figure as a file of Blender, to look at it there. Several pictures go into one run
 with `--jobs jobs.json`, a list of `{"pose": name, "out": file}`, each with these if wanted: `"high"`, the height in px;
 `"frame"`, what the camera sees, as `[left, low, wide, high]` in units of the figure; `"spin"`, the whole figure turned by
-that many degrees; `"values"`, the values of another candidate; `"blend"`.
+that many degrees; `"values"`, the values of another candidate; `"whole"`, to fail when an edge of the picture cuts the
+figure; `"blend"`.
 """
 
 import argparse
@@ -284,21 +285,48 @@ def draw(values: dict[str, float], scene: Scene, job: dict) -> None:
         skin.part(f'mark {number}', part, -model.FAR)
     stage.render.filepath = job['out']
     bpy.ops.render.render(write_still=True)
+    if job.get('whole') and (cut := cut_at(job['out'])):
+        raise ValueError(f"{job['pose']} is cut off at the {cut}: change its `wide`, or lower what stands out")
     if job.get('blend'):
         ready(bones)
-        bpy.ops.wm.save_as_mainfile(filepath=job['blend'])
+        bpy.ops.wm.save_as_mainfile(filepath=job['blend'], compress=True)
+
+
+def cut_at(file: str) -> str:
+    """The edges of a picture that the figure touches."""
+    picture = bpy.data.images.load(file)
+    wide, high = picture.size
+    seen = np.empty(wide * high * 4, dtype=np.float32)
+    picture.pixels.foreach_get(seen)
+    bpy.data.images.remove(picture)
+    seen = seen.reshape(high, wide, 4)[:, :, 3] > 0.03  # from the lowest row up
+    edges = {'left': seen[:, 0], 'right': seen[:, -1], 'bottom': seen[0], 'top': seen[-1]}
+    return ' and the '.join(name for name, edge in edges.items() if edge.any())
 
 
 def ready(bones: bpy.types.Object) -> None:
-    """Let the file open as the drawing, seen by the camera, with its bones ready to be turned."""
+    """Let the file open as the drawing, seen by the camera, with its bones ready to be turned; it is small and names no folder."""
     bpy.context.view_layer.objects.active = bones
     bones.select_set(True)
     bpy.ops.object.mode_set(mode='POSE')
+    for mesh in bpy.data.meshes:  # rounded to a thousandth of a pixel of the source, numbers take less room
+        for name in ('position', 'tone', 'form', 'rim'):
+            if layer := mesh.attributes.get(name):
+                key = 'vector' if name == 'position' else 'value'
+                values = np.empty(len(layer.data) * (3 if name == 'position' else 1), dtype=np.float32)
+                layer.data.foreach_get(key, values)
+                layer.data.foreach_set(key, np.round(values * 4096) / 4096)
+    bpy.context.scene.render.filepath = '//marshal.png'
     for screen in bpy.data.screens:
-        for area in (area for area in screen.areas if area.type == 'VIEW_3D'):
+        for area in screen.areas:
             view = area.spaces.active
-            view.shading.type = 'RENDERED'
-            view.region_3d.view_perspective = 'CAMERA'
+            if view.type == 'VIEW_3D':
+                view.shading.type = 'RENDERED'
+                view.region_3d.view_perspective = 'CAMERA'
+            for space in area.spaces:
+                if space.type == 'FILE_BROWSER' and space.params:
+                    space.params.directory = b'-' * 200  # it writes over what stood there and not only before it
+                    space.params.directory = b'//'
 
 
 def main(arguments: list[str]) -> None:
