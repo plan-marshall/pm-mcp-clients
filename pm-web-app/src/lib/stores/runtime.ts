@@ -14,6 +14,7 @@ import {
   type EpicResource,
   type IdentityMarkRecord,
 } from '../api/client';
+import { forgetProjectMethods, readProjectMethodsAgain } from './projectSpeech';
 import {
   matchPath,
   SETTINGS_TABS,
@@ -513,6 +514,7 @@ function readAfterTheStreamCameBack(): void {
   // A method of the speech role may have been withdrawn while the stream was away, or its first read
   // may have failed with the connection.
   if (speechRoleIsAsked()) void loadMachineSpeech();
+  readProjectMethodsAgain();
 }
 
 /**
@@ -1539,6 +1541,7 @@ const STREAM_EVENTS: ReadonlySet<string> = new Set(['stream.closed', 'listener.c
 const RECORD_EVENTS: ReadonlySet<string> = new Set([
   'onboarding.step_completed',
   'machine.settings_changed',
+  'settings.changed',
 ]);
 
 /** The cleanup events the store follows: who decided the deletion, and when it is done. */
@@ -1823,6 +1826,8 @@ runtimeStore.subscribe((state) => {
  * @param event the name of the event
  */
 function handleProjectViewEvent(event: string): void {
+  // A project enrolled again can come with other settings.
+  if (event === 'project.changed') readProjectMethodsAgain();
   const marks = changesIdentityMark(event) ? 1 : 0;
   runtimeStore.update((s) => ({
     ...s,
@@ -1834,6 +1839,25 @@ function handleProjectViewEvent(event: string): void {
   // only the read carries a mark: the list is read again, as every view reads its own record.
   void handleNeedsOperatorChanged();
   void readCurrentEpicResourceAgain();
+}
+
+/**
+ * Reads again what an onboarding step or a changed setting may have changed: a project's own speech
+ * methods come with each of them, since a value can be written at any level of the configuration.
+ *
+ * @param event the name of the event
+ */
+function handleRecordEvent(event: string): void {
+  readProjectMethodsAgain();
+  if (event === 'onboarding.step_completed') {
+    void loadOnboardingState();
+    // The roles step records the methods of the speech role, also where no consent changed: a
+    // settings view that holds the role reads it again.
+    // A first read still under way counts too: its answer may be from before the step.
+    if (speechRoleIsAsked()) void loadMachineSpeech();
+  } else if (event === 'machine.settings_changed') {
+    void readChangedMachineSettings();
+  }
 }
 
 export function handleRuntimeEvent(event: string, data: unknown): void {
@@ -1853,14 +1877,8 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
     handleProjectViewEvent(event);
-  } else if (event === 'onboarding.step_completed') {
-    void loadOnboardingState();
-    // The roles step records the methods of the speech role, also where no consent changed: a
-    // settings view that holds the role reads it again.
-    // A first read still under way counts too: its answer may be from before the step.
-    if (speechRoleIsAsked()) void loadMachineSpeech();
-  } else if (event === 'machine.settings_changed') {
-    void readChangedMachineSettings();
+  } else if (RECORD_EVENTS.has(event)) {
+    handleRecordEvent(event);
   } else if (event === 'needs_operator.changed') {
     // The list of what waits is the shell's count and the start page's rows: it follows every
     // change the runtime announces, whoever resolved the item.
@@ -2365,8 +2383,10 @@ export async function stepOnboarding(
     // A refused step leaves the state as it is; the refusal is shown, so the operator sees why the
     // act did nothing instead of a screen that silently ignores the click. A newer outcome that
     // already landed supersedes this refusal; an older one does not.
-    if (seq >= onboardingAppliedSeq) {
-      onboardingRefusalSeq = seq;
+    if (seq < onboardingAppliedSeq) return;
+    const refusedAt = errorCodeOf(err) === 'conflict' ? await rereadOnboardingState() : seq;
+    if (refusedAt >= onboardingAppliedSeq) {
+      onboardingRefusalSeq = refusedAt;
       const fallback = get(t)('onboard.error.step_refused');
       runtimeStore.update((s) => ({
         ...s,
@@ -2374,6 +2394,23 @@ export async function stepOnboarding(
       }));
     }
   }
+}
+
+/**
+ * Reads the state again after a step made against an older revision of it (`conflict`): the screen
+ * would otherwise keep what the runtime no longer asks, and every further answer would be refused.
+ * A read that fails leaves the state as it is; the refusal is shown either way.
+ *
+ * @returns the sequence number the read was asked under, which the refusal is noted for
+ */
+async function rereadOnboardingState(): Promise<number> {
+  const seq = beginOnboardingRequest();
+  try {
+    applyOnboardingState(await apiClient.getOnboardingState(), seq);
+  } catch {
+    // The refusal the caller shows says what to do.
+  }
+  return seq;
 }
 
 /** A caught value as the reason a wrapper shows: its code's sentence without its own full stop. */
@@ -2483,6 +2520,7 @@ function speechRoleIsAsked(): boolean {
  */
 function forgetMachineSpeech(): void {
   speechReads += 1;
+  forgetProjectMethods();
   runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
 }
 

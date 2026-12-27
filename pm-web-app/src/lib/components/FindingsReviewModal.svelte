@@ -1,12 +1,36 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import type { DraftedPlan, ReviewItem, ReviewReadBack, ReviewResource } from '../api/client';
+  import {
+    WATCH_TRIGGERS,
+    type DraftedPlan,
+    type ReviewItem,
+    type ReviewReadBack,
+    type ReviewResource,
+    type WatchTrigger,
+  } from '../api/client';
+  import {
+    hasKnownProposal,
+    hasProposalToAnswer,
+    isDecidedByItsProposal,
+  } from '../utils/reviewProposal';
   import Dialog from './Dialog.svelte';
   import Button from './Button.svelte';
   import Compose from './Compose.svelte';
   import VoiceInput from './VoiceInput.svelte';
   import TextField from './TextField.svelte';
   import StatusLabel from './StatusLabel.svelte';
+
+  /** How many proposals were sent, and how many of their items stay open. */
+  interface Remaining {
+    sent: number;
+    leftOpen: number;
+  }
+
+  /** The words of the triggers a new watch is offered. */
+  const TRIGGER_WORDS: Record<WatchTrigger, string> = {
+    landing: 'control.review.trigger_landing',
+    base_advanced: 'control.review.trigger_base',
+  };
 
   /**
    * The review of a register (work-actions.adoc § #review): the items beside the one shown, the item
@@ -27,15 +51,24 @@
     open?: boolean;
     busy?: boolean;
     notice?: string;
-    onKeep?: (itemId: string, as: 'finding' | 'watch') => void;
-    onDrop?: (itemId: string, reason: string) => void;
-    onPromote?: (itemId: string, instruction?: string) => void;
-    onEdit?: (itemId: string, instruction: string) => void;
-    onAcceptReadBack?: () => void;
-    onInstructAgain?: () => void;
-    onDiscardReadBack?: () => void;
-    onStagePlan?: () => void;
-    onAcceptRemaining?: () => void;
+    /** Keeps the item; a finding that becomes a watch comes with what makes it be checked again. */
+    onKeep?: (itemId: string, as: 'finding' | 'watch', trigger?: WatchTrigger) => void;
+    /** Drops the item; `false` says that the drop was refused, and the typed reason then stays. */
+    onDrop?: (itemId: string, reason: string) => void | Promise<boolean>;
+    /** Has a plan drafted for the item; `false` says that the act was refused. */
+    onPromote?: (itemId: string) => void | Promise<boolean>;
+    /**
+     * Sends the operator's words on what to change in the item, or in the plan drafted for it; `false`
+     * says that they were refused.
+     */
+    onInstruct?: (itemId: string, text: string) => void | Promise<boolean>;
+    onAcceptReadBack?: (itemId: string) => void;
+    onDiscardReadBack?: (itemId: string) => void;
+    onStagePlan?: (itemId: string) => void;
+    /** Returns from the drafted plan to its item and stages nothing. */
+    onBack?: (itemId: string) => void;
+    /** Accepts the remaining proposals; answers what was taken, or `null` where nothing was. */
+    onAcceptRemaining?: () => void | Promise<Remaining | null>;
     onCommit?: () => void;
     onChat?: (itemId: string | null) => void;
     onClose?: () => void;
@@ -52,11 +85,11 @@
     onKeep = () => {},
     onDrop = () => {},
     onPromote = () => {},
-    onEdit = () => {},
+    onInstruct = () => {},
     onAcceptReadBack = () => {},
-    onInstructAgain = () => {},
     onDiscardReadBack = () => {},
     onStagePlan = () => {},
+    onBack = () => {},
     onAcceptRemaining = () => {},
     onCommit = () => {},
     onChat = () => {},
@@ -68,11 +101,29 @@
   let editing = $state(false);
   let promoting = $state(false);
   let confirmingRemaining = $state(false);
+  /** The reason typed for each drop the runtime refused, by the item, offered again with it. */
+  const refusedReasons = new Map<string, string>();
+  /** Whether the operator is asked what makes the new watch be checked again. */
+  let askingTrigger = $state(false);
+  /**
+   * The item a change or a plan was asked for last, which its read-back and its draft belong to, with
+   * the review it is of: they wait in that review, also while it is closed.
+   */
+  let asked = $state.raw<{ review: string; itemId: string } | null>(null);
+  /** What was taken of the remaining proposals, which the lines on it tell. */
+  let remaining = $state.raw<(Remaining & { withoutProposal: number }) | null>(null);
+  /** Counts the drafts forgotten, so that an answer that comes after one is not told. */
+  let forgotten = 0;
 
   let selected = $derived<ReviewItem | null>(
     review?.items.find((item) => item.item_id === selectedId) ?? null,
   );
   let openItems = $derived(review?.items.filter((item) => item.state === 'open') ?? []);
+  let proposedCount = $derived(openItems.filter(hasProposalToAnswer).length);
+  let decidedCount = $derived(openItems.filter(isDecidedByItsProposal).length);
+  let shownReview = $derived(`${epicId}/${register}`);
+  let workedOn = $derived(asked?.review === shownReview ? asked.itemId : null);
+  let isWorkedOn = $derived(workedOn === null || workedOn === selectedId);
   let drafted: DraftedPlan | null = $derived(review?.drafted_plan ?? null);
   let readBack: ReviewReadBack | null = $derived(review?.read_back ?? null);
 
@@ -84,6 +135,7 @@
       // A close — whether the modal's own or a parent's — forgets the selection, so the next open
       // selects its own first open item instead of a decided one it still remembers.
       selectedId = null;
+      refusedReasons.clear();
       resetDraft();
       return;
     }
@@ -112,9 +164,23 @@
     return state === 'promoted' ? 'success' : 'neutral';
   }
 
+  /** What the planning role proposes for an item, in the catalogue's word. */
+  function proposalWord(item: ReviewItem): string {
+    return $t('control.review.proposal_kind', { kind: item.proposal?.kind ?? 'none' });
+  }
+
+  /** An item's proposal in the confirmation: whether it stays open, and the planning role's reason. */
+  function proposalLine(item: ReviewItem): string {
+    const parts = [proposalWord(item)];
+    if (!isDecidedByItsProposal(item)) parts.push($t('control.review.stays_open'));
+    if (item.proposal && hasKnownProposal(item)) parts.push(item.proposal.rationale);
+    return parts.join(' · ');
+  }
+
   function select(item: ReviewItem): void {
     selectedId = item.item_id;
     resetDraft();
+    dropReason = refusedReasons.get(item.item_id) ?? '';
   }
 
   /** Forgets the words, the panels and the confirmations of the item selected before. */
@@ -123,6 +189,9 @@
     editing = false;
     promoting = false;
     confirmingRemaining = false;
+    askingTrigger = false;
+    remaining = null;
+    forgotten += 1;
   }
 
   function keepAs(): 'finding' | 'watch' {
@@ -136,60 +205,122 @@
     return keepAs() === 'finding' ? 'watch' : 'finding';
   }
 
+  function keep(): void {
+    askingTrigger = false;
+    if (selected) onKeep(selected.item_id, keepAs());
+  }
+
+  /**
+   * Moves the item to the other register; what becomes a watch is asked for its trigger first, and a
+   * second press takes the question back.
+   */
+  function move(): void {
+    if (!selected) return;
+    if (moveTo() === 'watch') {
+      askingTrigger = !askingTrigger;
+    } else {
+      onKeep(selected.item_id, 'finding');
+    }
+  }
+
+  function watch(trigger: WatchTrigger): void {
+    askingTrigger = false;
+    if (selected) onKeep(selected.item_id, 'watch', trigger);
+  }
+
   function close(): void {
     selectedId = null;
     resetDraft();
     onClose();
   }
 
-  function drop(): void {
+  async function drop(): Promise<void> {
     if (!selected || !dropReason.trim()) return;
-    onDrop(selected.item_id, dropReason.trim());
-    dropReason = '';
+    askingTrigger = false;
+    const itemId = selected.item_id;
+    const reason = dropReason.trim();
+    if ((await onDrop(itemId, reason)) === false) {
+      refusedReasons.set(itemId, reason);
+      return;
+    }
+    refusedReasons.delete(itemId);
+    // Another item may be selected by now, with a reason of its own.
+    if (selectedId === itemId) dropReason = '';
+  }
+
+  async function acceptRemaining(): Promise<void> {
+    confirmingRemaining = false;
+    const withoutProposal = openItems.length - proposedCount;
+    const askedAt = forgotten;
+    const taken = await onAcceptRemaining();
+    if (taken && askedAt === forgotten) remaining = { ...taken, withoutProposal };
   }
 
   function edit(): void {
+    askingTrigger = false;
     promoting = false;
     editing = true;
   }
 
-  /** Sends the operator's words for the item: the wrapper of `Edit` and `Instruct again`. */
+  /** Sends the operator's words on the item or on the plan drafted for it. */
   function instruct(text: string): void {
-    if (!selected || !text.trim()) return;
-    onEdit(selected.item_id, text.trim());
-    editing = true;
+    if (selected && text.trim()) void workOn(selected.item_id, onInstruct, text.trim());
   }
 
-  /** Starts the promotion: the button asks for a draft, with no words of the operator's. */
+  /**
+   * Sends an act whose read-back or draft belongs to the item. One that is refused leaves them where
+   * they were.
+   */
+  async function workOn<Words extends string[]>(
+    itemId: string,
+    act: (itemId: string, ...words: Words) => void | Promise<boolean>,
+    ...words: Words
+  ): Promise<void> {
+    const before = asked;
+    const now = { review: shownReview, itemId };
+    asked = now;
+    const taken = await act(itemId, ...words);
+    if (taken === false && asked === now) asked = before;
+  }
+
+  /** Has a plan drafted for the item, or shows the one that waits. */
   function promote(): void {
     if (!selected) return;
+    askingTrigger = false;
     editing = false;
-    onPromote(selected.item_id, undefined);
     promoting = true;
-  }
-
-  /** Asks the planning role to draft the plan again: only the words the operator typed count. */
-  function redraft(text: string): void {
-    if (!selected || !text.trim()) return;
-    onPromote(selected.item_id, text.trim());
-    promoting = true;
+    if (!drafted || !isWorkedOn) void workOn(selected.item_id, onPromote);
   }
 
   function acceptReadBack(): void {
-    onAcceptReadBack();
+    if (selected) onAcceptReadBack(selected.item_id);
     editing = false;
   }
 
   function discardReadBack(): void {
-    onDiscardReadBack();
+    if (selected) onDiscardReadBack(selected.item_id);
     editing = false;
   }
 
   function stagePlan(): void {
-    onStagePlan();
+    if (selected) onStagePlan(selected.item_id);
+    promoting = false;
+  }
+
+  function leaveDraft(): void {
+    if (selected) onBack(selected.item_id);
     promoting = false;
   }
 </script>
+
+{#snippet stillOpen(leftOpen: number, withoutProposal: number)}
+  {#if leftOpen > 0}
+    <p>{$t('control.review.remaining_left', { count: leftOpen })}</p>
+  {/if}
+  {#if withoutProposal > 0}
+    <p>{$t('control.review.remaining_none', { count: withoutProposal })}</p>
+  {/if}
+{/snippet}
 
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
   <VoiceInput target={field} {project} subject={selected?.item_id} />
@@ -213,6 +344,17 @@
   {#if notice}
     <p class="review-modal__notice" data-testid="review-notice" role="alert">{notice}</p>
   {/if}
+
+  <div role="status">
+    {#if remaining}
+      <div class="review-modal__told" data-testid="review-remaining-told">
+        <p>
+          {$t('control.review.remaining_taken', { count: remaining.sent - remaining.leftOpen })}
+        </p>
+        {@render stillOpen(remaining.leftOpen, remaining.withoutProposal)}
+      </div>
+    {/if}
+  </div>
 
   <div class="review-modal__host">
     <div class="review-modal__body">
@@ -269,9 +411,11 @@
           </dd>
           <dt>{$t('control.review.origin')}</dt>
           <dd data-testid="review-origin">{selected.origin}</dd>
-          {#if selected.proposal}
+          {#if selected.proposal && hasKnownProposal(selected)}
             <dt>{$t('control.review.proposal')}</dt>
-            <dd data-testid="review-proposal">{selected.proposal}</dd>
+            <dd data-testid="review-proposal">
+              {proposalWord(selected)} · {selected.proposal.rationale}
+            </dd>
           {/if}
         </dl>
 
@@ -280,7 +424,7 @@
             variant="secondary"
             data-testid="review-keep"
             disabled={busy}
-            on:click={() => onKeep(selected!.item_id, keepAs())}
+            on:click={keep}
           >
             {$t('control.review.keep_finding', { register })}
           </Button>
@@ -288,7 +432,7 @@
             variant="secondary"
             data-testid="review-move"
             disabled={busy}
-            on:click={() => onKeep(selected!.item_id, moveTo())}
+            on:click={move}
           >
             {$t('control.review.keep_watch', { register })}
           </Button>
@@ -312,6 +456,23 @@
             {$t('control.review.chat')}
           </Button>
         </div>
+
+        {#if askingTrigger}
+          <div class="review-modal__actions" data-testid="review-trigger">
+            <p id="review-trigger-question">{$t('control.review.trigger')}</p>
+            {#each WATCH_TRIGGERS as trigger (trigger)}
+              <Button
+                variant="secondary"
+                aria-describedby="review-trigger-question"
+                data-testid={`review-trigger-${trigger}`}
+                disabled={busy}
+                on:click={() => watch(trigger)}
+              >
+                {$t(TRIGGER_WORDS[trigger])}
+              </Button>
+            {/each}
+          </div>
+        {/if}
 
         <div class="review-modal__drop">
           <TextField
@@ -346,7 +507,7 @@
           {/key}
         {/if}
 
-        {#if readBack}
+        {#if readBack && isWorkedOn}
           <div class="review-modal__read-back" data-testid="review-read-back">
             <h4 class="review-modal__subtitle">{$t('control.review.read_back')}</h4>
             {#if readBack.before}
@@ -359,6 +520,7 @@
               <Button
                 variant="secondary"
                 data-testid="review-read-back-accept"
+                disabled={busy}
                 on:click={acceptReadBack}
               >
                 {$t('control.review.accept_change')}
@@ -366,16 +528,15 @@
               <Button
                 variant="secondary"
                 data-testid="review-read-back-instruct"
-                on:click={() => {
-                  onInstructAgain();
-                  editing = true;
-                }}
+                disabled={busy}
+                on:click={() => (editing = true)}
               >
                 {$t('control.review.instruct_again')}
               </Button>
               <Button
                 variant="secondary"
                 data-testid="review-read-back-discard"
+                disabled={busy}
                 on:click={discardReadBack}
               >
                 {$t('control.review.discard')}
@@ -384,7 +545,7 @@
           </div>
         {/if}
 
-        {#if promoting && drafted}
+        {#if promoting && drafted && isWorkedOn}
           {#key selected.item_id}
             <div class="review-modal__draft" data-testid="review-drafted-plan">
               <h4 class="review-modal__subtitle">{$t('control.review.draft_plan')}</h4>
@@ -404,7 +565,7 @@
                 submitTestid="review-plan-redraft"
                 disabled={busy}
                 tools={microphone}
-                onsend={redraft}
+                onsend={instruct}
               />
               <div class="review-modal__actions">
                 <Button
@@ -418,7 +579,8 @@
                 <Button
                   variant="ghost"
                   data-testid="review-plan-back"
-                  on:click={() => (promoting = false)}
+                  disabled={busy}
+                  on:click={leaveDraft}
                 >
                   {$t('control.review.back')}
                 </Button>
@@ -431,9 +593,22 @@
       {/if}
 
       {#if confirmingRemaining}
-        <p class="review-modal__confirm" data-testid="review-remaining-confirm">
-          {$t('control.review.accept_remaining_confirm', { count: openItems.length })}
-        </p>
+        <div class="review-modal__confirm" data-testid="review-remaining-confirm">
+          <ul class="review-modal__rules list-rows">
+            {#each openItems as item (item.item_id)}
+              <li>
+                <span class="mono">{item.item_id}</span>
+                {item.statement}
+                <span class="review-modal__proposal">{proposalLine(item)}</span>
+              </li>
+            {/each}
+          </ul>
+          {#if decidedCount > 0}
+            <p>{$t('control.review.accept_remaining_confirm', { count: decidedCount })}</p>
+          {:else}
+            {@render stillOpen(proposedCount, openItems.length - proposedCount)}
+          {/if}
+        </div>
       {/if}
     </section>
     </div>
@@ -444,16 +619,16 @@
       {$t('common.action.close')}
     </Button>
     {#if confirmingRemaining}
-      <Button
-        variant="secondary"
-        data-testid="review-remaining-yes"
-        on:click={() => {
-          confirmingRemaining = false;
-          onAcceptRemaining();
-        }}
-      >
-        {$t('control.review.accept')}
-      </Button>
+      {#if decidedCount > 0}
+        <Button
+          variant="secondary"
+          data-testid="review-remaining-yes"
+          disabled={busy}
+          on:click={acceptRemaining}
+        >
+          {$t('control.review.accept')}
+        </Button>
+      {/if}
       <Button
         variant="ghost"
         data-testid="review-remaining-no"
@@ -465,10 +640,13 @@
       <Button
         variant="secondary"
         data-testid="review-accept-remaining"
-        disabled={busy || openItems.length === 0}
-        on:click={() => (confirmingRemaining = true)}
+        disabled={busy || proposedCount === 0}
+        on:click={() => {
+          remaining = null;
+          confirmingRemaining = true;
+        }}
       >
-        {$t('control.review.accept_remaining', { count: openItems.length })}
+        {$t('control.review.accept_remaining', { count: proposedCount })}
       </Button>
     {/if}
     <Button variant="primary" data-testid="review-commit" disabled={busy} on:click={onCommit}>
@@ -625,6 +803,16 @@
     margin: 0;
   }
 
+  .review-modal__told p {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  .review-modal__proposal {
+    display: block;
+    color: var(--color-text-secondary);
+  }
+
   .review-modal__confirm {
     flex: 1 1 100%;
     margin: var(--space-3) 0 0 0;
@@ -637,6 +825,8 @@
     background-color: var(--color-danger-subtle);
     color: var(--color-danger);
     font-size: var(--text-sm);
+    /* One line for each refused act. */
+    white-space: pre-line;
   }
 
   .review-modal__empty {

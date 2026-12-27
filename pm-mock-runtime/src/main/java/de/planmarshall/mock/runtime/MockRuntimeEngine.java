@@ -199,6 +199,7 @@ import de.planmarshall.api.source.lesson.LessonReleaseResult;
 import de.planmarshall.api.source.lesson.LessonRetirementNotice;
 import de.planmarshall.api.source.lesson.PremiseEvidenceKind;
 import de.planmarshall.api.source.lesson.UnclaimedLessonSummary;
+import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechRole;
 import de.planmarshall.api.start.ConfinedRoot;
 import de.planmarshall.api.start.EntryKind;
@@ -497,6 +498,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String DECISION_OPENED = EventName.DECISION_OPENED.wire();
     private static final String DECISION_ANSWERED = EventName.DECISION_ANSWERED.wire();
     private static final String DECISION_CLOSED = EventName.DECISION_CLOSED.wire();
+    private static final String SETTINGS_CHANGED = EventName.SETTINGS_CHANGED.wire();
     private static final String PATH_CONNECTION_STATUS = "/api/v1/status/connection";
     private static final String PATH_STATUS = "/api/v1/status";
     private static final String PATH_LAN_LISTENER = "/api/v1/web/listeners/lan";
@@ -734,6 +736,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SEGMENT_HOLDS = "/holds";
     private static final String SEGMENT_HOLDS_PATH = "/holds/";
     private static final String SEGMENT_DECOMPOSITION = "/decomposition";
+    private static final String SEGMENT_REGISTERS = "/registers/";
     private static final String PATH_EPICS_PREFIX = "/api/v1/epics/";
     private static final String SUFFIX_INTENT = "/intent";
     private static final String SUFFIX_OUTLINE = "/outline";
@@ -1124,7 +1127,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             public void remember(ConsentKind kind, @Nullable String provider, String channel) {
                 rememberConsent(kind, provider, channel);
             }
-        }, timing);
+        }, project -> configRoutes.projectValue(project, SpeechRole.CONFIG_KEY_METHODS), timing);
         setScenario(scenario);
     }
 
@@ -1856,7 +1859,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         initDefaultLessonSource();
         designer.init(currentScenario.get(), fixtureStateId.get());
         var speechFixture = runtimeFixtureOf(currentScenario.get(), SpeechRegistry.STATE_CHOOSE);
-        speechRegistry.init(speechFixture != null ? JsonTree.asObject(speechFixture.get(SpeechRole.MEMBER)) : null);
+        var speech = speechFixture != null ? JsonTree.asObject(speechFixture.get(SpeechRole.MEMBER)) : null;
+        speechRegistry.init(speech);
+        var narrowed = speech != null ? JsonTree.asObject(speech.get(CONST_PROJECTS)) : null;
+        if (narrowed != null) {
+            narrowed.forEach((project, methods) -> configRoutes.seedProjectValue(project,
+                    SpeechRole.CONFIG_KEY_METHODS, methods));
+        }
         seedSpeechConsents();
     }
 
@@ -2343,12 +2352,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         DesignerRegistry.validateSeed(scenario, stateId);
         var operatorDecisions = openOperatorCreatedDecisionIds();
         catalogueRoutes.clear();
+        configRoutes.clear();
         var previousStateId = this.fixtureStateId.get();
         this.fixtureStateId.set(stateId);
         try {
             seedStateFixtures();
         } catch (IllegalStateException failure) {
             this.fixtureStateId.set(previousStateId);
+            configRoutes.clear();
             seedStateFixtures();
             broadcastRemovedDecisions(operatorDecisions);
             throw failure;
@@ -3251,7 +3262,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || handleOnboardingRoutes(request, response, isWeb)
                 || handleMachineSettingsRoutes(request, response)
                 || handleConfigCheckRoute(request, response)
-                || handleConfigRoutes(request, response)
+                || handleConfigRoutes(request, response, isWeb)
                 || catalogueRoutes.handle(request, response)
                 || handleEnrolmentRoutes(request, response)
                 || refuseTamperedEnrolment(request, response)
@@ -6872,12 +6883,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
 
-        if (path.endsWith("/review")) {
-            handleGetReview(request, response, controlSubjectId(path, PATH_EPICS_PREFIX, "/review"));
+        var epicId = path.substring(PATH_EPICS_PREFIX.length());
+        var registers = epicId.indexOf(SEGMENT_REGISTERS);
+        if (registers > 0) {
+            var register = epicId.substring(registers + SEGMENT_REGISTERS.length());
+            if (register.isEmpty() || register.contains("/")) {
+                return false;
+            }
+            handleGetReview(response, epicId.substring(0, registers), register);
             return true;
         }
 
-        var epicId = path.substring(PATH_EPICS_PREFIX.length());
         if (!epicId.isEmpty() && !epicId.contains("/")) {
             handleGetEpicResource(response, epicId);
             return true;
@@ -7581,16 +7597,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private void handleGetReview(MockHttpRequest request, MockHttpResponse response, String epicId)
-            throws IOException {
-        var register = queryValue(request, "register");
-        var wanted = register != null && !register.isBlank() ? register : FIELD_FINDINGS;
+    private void handleGetReview(MockHttpResponse response, String epicId, String register) throws IOException {
         synchronized (controlLock) {
-            var review = controlReviews.get(reviewKey(epicId, wanted));
+            var review = controlReviews.get(reviewKey(epicId, register));
             if (review == null) {
                 response.json(404, Map.of(KEY_ERROR, epicKnownUnderControlLock(epicId)
                                 ? ERR_TARGET_NOT_FOUND : ERR_SCOPE_NOT_FOUND,
-                        KEY_MESSAGE, "No " + wanted + " review for epic: " + epicId));
+                        KEY_MESSAGE, "No " + register + " review for epic: " + epicId));
                 return;
             }
             response.json(200, review.toMap());
@@ -8100,7 +8113,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return new ReportItem(
                 rep.id(), rep.from(), rep.kind(), rep.subject(), rep.subjectParams(),
                 rep.body(), rep.createdAt(), rep.sentAt(), Instant.now(),
-                isWeb ? "web" : "cli", isWeb ? "iPad" : KEY_TERMINAL, rep.detailLink()
+                isWeb ? "web" : "cli", isWeb ? "iPad" : KEY_TERMINAL, rep.detail()
         );
     }
 
@@ -10909,8 +10922,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         handleOnboardingState(response);
     }
 
-    private boolean handleConfigRoutes(MockHttpRequest request, MockHttpResponse response) throws IOException {
-        return configRoutes.handle(request, response, machineConfigValues(), planProjects());
+    private boolean handleConfigRoutes(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
+        return configRoutes.handle(request, response, machineConfigValues(), planProjects(),
+                change -> broadcastEvent(SETTINGS_CHANGED, Map.of(
+                        "level", change.level().wire(),
+                        "keys", List.of(change.key()),
+                        "revision", change.revision(),
+                        KEY_CHANNEL, isWeb ? CHANNEL_WEB : CHANNEL_CLI)));
     }
 
     private boolean handleConfigCheckRoute(MockHttpRequest request, MockHttpResponse response) throws IOException {
@@ -10958,6 +10977,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private Map<String, Object> machineConfigValues() {
         var values = new LinkedHashMap<String, Object>();
+        values.put(SpeechRole.CONFIG_KEY_METHODS,
+                speechRegistry.role().allowed().stream().map(SpeechMethod::wireValue).toList());
         synchronized (onboardingLock) {
             values.put("language.interface", machineLanguageInterface);
             values.put("language.model", machineLanguageModel);

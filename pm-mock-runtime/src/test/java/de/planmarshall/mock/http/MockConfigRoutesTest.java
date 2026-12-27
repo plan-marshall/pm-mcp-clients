@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.config.ConfigOrigin;
 
 /**
  * The mock's configuration routes on their own: the three the transport table keeps, the level and
@@ -123,6 +125,23 @@ class MockConfigRoutesTest {
                 () -> assertTrue(read.body().contains("\"value\":\"" + nearerValue + "\""), read.body()),
                 () -> assertTrue(read.body().contains("\"origin\":\"project\""), read.body()),
                 () -> assertTrue(read.body().contains("\"overrides\":\"machine\""), read.body()));
+    }
+
+    @Test
+    @DisplayName("tells of the change of a write it took, and of none of one it refused")
+    void tellsOfATakenWriteOnly() throws Exception {
+        var routes = new MockConfigRoutes();
+        var target = PATH + "/machine/custom." + Generators.letterStrings(2, 6).next();
+        var changes = new ArrayList<MockConfigRoutes.Change>();
+
+        var taken = query(routes, "PUT", target, "{\"value\":true,\"revision\":0}", Map.of(), Map.of(), changes);
+        var stale = query(routes, "PUT", target, "{\"value\":false,\"revision\":0}", Map.of(), Map.of(), changes);
+
+        assertAll(
+                () -> assertEquals(200, taken.status(), taken.body()),
+                () -> assertEquals(409, stale.status(), stale.body()),
+                () -> assertEquals(List.of(new MockConfigRoutes.Change(ConfigOrigin.MACHINE,
+                        target.substring(target.lastIndexOf('/') + 1), 1)), changes));
     }
 
     @Test
@@ -346,9 +365,15 @@ class MockConfigRoutesTest {
 
     private static Answer query(MockConfigRoutes routes, String method, String target, String body,
             Map<String, Object> machineValues, Map<String, String> planProjects) throws IOException {
+        return query(routes, method, target, body, machineValues, planProjects, new ArrayList<>());
+    }
+
+    private static Answer query(MockConfigRoutes routes, String method, String target, String body,
+            Map<String, Object> machineValues, Map<String, String> planProjects, List<MockConfigRoutes.Change> changes)
+            throws IOException {
         var out = new ByteArrayOutputStream();
         var served = routes.handle(request(method, target, body), new MockHttpResponse(out), machineValues,
-                planProjects);
+                planProjects, changes::add);
         assertTrue(served, method + " " + target + " is one of the configuration routes");
         var raw = out.toString(StandardCharsets.UTF_8);
         var statusLine = raw.substring(0, raw.indexOf('\r'));

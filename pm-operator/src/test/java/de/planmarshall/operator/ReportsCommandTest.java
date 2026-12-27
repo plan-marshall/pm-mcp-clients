@@ -28,11 +28,14 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Stream;
 
 import de.planmarshall.api.MachinePaths;
+import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.StandardScenarios;
@@ -45,6 +48,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import picocli.CommandLine.Command;
 
 @DisplayName("ReportsCommand")
 @EnableGeneratorController
@@ -555,25 +561,72 @@ class ReportsCommandTest {
     }
 
     @Test
-    @DisplayName("reports open executes command when detail is present in json")
-    void reportsOpenDelegatesToDetail() throws Exception {
+    @DisplayName("reports open shows the project a report's detail names, and marks the report read")
+    void reportsOpenShowsTheProject() throws Exception {
         var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        var project = Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        var requests = new CopyOnWriteArrayList<String>();
         fixture.start((request, response) -> {
-            if (("/api/v1/reports/" + reportId).equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, """
-                                    {"id":"%s","detail":"status"}
-                                    """.formatted(reportId));
-            } else if (("/api/v1/reports/" + reportId + "/read").equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else if ("/api/v1/status".equals(request.target())) {
-                response.json(200, "{\"status\":\"ok\"}");
+            requests.add(request.method() + " " + request.target());
+            if (request.target().endsWith("/projects/" + project)) {
+                response.json(200, "{\"project_id\":\"%s\",\"display_name\":\"%s\"}".formatted(project, project));
             } else {
-                response.send(404, null, "");
+                response.json(200, "{\"id\":\"%s\",\"detail\":\"/api/v1/projects/%s\"}".formatted(reportId, project));
             }
         });
 
         int code = execute("reports", "open", reportId);
-        assertEquals(0, code);
+
+        assertAll(
+                            () -> assertEquals(0, code, out + err.toString()),
+                            () -> assertTrue(out.toString().contains(project), out.toString()),
+                            () -> assertEquals(List.of("GET /api/v1/reports/" + reportId,
+                                                "POST /api/v1/reports/" + reportId + "/read",
+                                                "GET /api/v1/projects/" + project), requests));
+    }
+
+    /** The acts {@code project} has a command for, by the command's name. */
+    private static Stream<String> projectActs() {
+        return Stream.of(ProjectCommand.class.getAnnotation(Command.class).subcommands())
+                            .map(command -> command.getAnnotation(Command.class).name());
+    }
+
+    @ParameterizedTest(name = "project {0}")
+    @MethodSource("projectActs")
+    @DisplayName("reports open runs no act of a project, whatever id the detail names")
+    void reportsOpenRunsNoActOfAProject(String act) throws Exception {
+        var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        var requests = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            response.json(200, "{\"id\":\"%s\",\"detail\":\"/api/v1/projects/%s\"}".formatted(reportId, act));
+        });
+
+        int code = execute("reports", "open", reportId);
+
+        assertAll(
+                            () -> assertEquals(1, code, out + err.toString()),
+                            () -> assertEquals(List.of("GET /api/v1/reports/" + reportId), requests));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"status", "plan report fix-relay", "plans/fix-relay/completion"})
+    @DisplayName("reports open runs no detail that is no local-API path, and leaves the report unread")
+    void reportsOpenRunsNoDetailThatIsNoPath(String detail) throws Exception {
+        var reportId = "rep-" + Generators.integers(1000, 9999).next();
+        var requests = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            response.json(200, "{\"id\":\"%s\",\"detail\":\"%s\"}".formatted(reportId, detail));
+        });
+
+        int code = execute("reports", "open", reportId);
+
+        assertAll(
+                            () -> assertEquals(1, code, out + err.toString()),
+                            () -> assertEquals("Report " + reportId + " names " + detail
+                                                + ", which reports open does not run.", err.toString().trim()),
+                            () -> assertEquals(List.of("GET /api/v1/reports/" + reportId), requests));
     }
 
     @Test
@@ -586,7 +639,7 @@ class ReportsCommandTest {
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/plans/p-relay")),
                             () -> assertEquals(List.of("epic", "e-1"),
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/epics/e-1")),
-                            () -> assertEquals(List.of("projects", "--filter", "pm-mcp-clients"),
+                            () -> assertEquals(List.of("project", "pm-mcp-clients"),
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/projects/pm-mcp-clients")),
                             () -> assertEquals(List.of("/api/v1/system/cleanup"),
                                                 ReportsCommand.OpenCommand.detailArgs("/api/v1/system/cleanup")),
@@ -595,7 +648,7 @@ class ReportsCommandTest {
                             () -> assertEquals(List.of("plan", "report", "fix-relay"),
                                                 ReportsCommand.OpenCommand.detailArgs(
                                                                     "/api/v1/plans/fix-relay/completion?view=1")),
-                            () -> assertEquals(List.of("status"), ReportsCommand.OpenCommand.detailArgs("status")));
+                            () -> assertEquals(List.of(), ReportsCommand.OpenCommand.detailArgs("status")));
     }
 
     @Test
@@ -603,11 +656,12 @@ class ReportsCommandTest {
     void reportsOpenAcceptsNoContentMarkRead() throws Exception {
         fixture.start((request, response) -> {
             if ("GET".equals(request.method()) && "/api/v1/reports/rep-8".equals(request.target())) {
-                response.json(200, "{\"id\":\"rep-8\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}");
+                response.json(200, "{\"id\":\"rep-8\",\"kind\":\"plan.ended\",\"subject\":\"s\","
+                                    + "\"detail\":\"/api/v1/plans/fix-relay/completion\"}");
             } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-8/read".equals(request.target())) {
                 response.send(204, null, "");
-            } else if ("GET".equals(request.method()) && "/api/v1/status".equals(request.target())) {
-                response.json(200, "{\"status\":\"ok\"}");
+            } else if ("GET".equals(request.method()) && "/api/v1/plans/fix-relay/completion".equals(request.target())) {
+                response.json(200, "{\"plan\":\"fix-relay\",\"outcome\":\"merged\",\"from\":\"pm-mcp-clients > fix-relay\",\"deliverables\":[]}");
             } else {
                 response.send(404, null, "");
             }
@@ -623,11 +677,12 @@ class ReportsCommandTest {
     void reportsOpenRefusesWhenMarkReadFails() throws Exception {
         fixture.start((request, response) -> {
             if ("GET".equals(request.method()) && "/api/v1/reports/rep-9".equals(request.target())) {
-                response.json(200, "{\"id\":\"rep-9\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"status\"}");
+                response.json(200, "{\"id\":\"rep-9\",\"kind\":\"plan.ended\",\"subject\":\"s\","
+                                    + "\"detail\":\"/api/v1/plans/fix-relay/completion\"}");
             } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-9/read".equals(request.target())) {
                 response.json(500, "{\"error\":\"internal_fault\"}");
-            } else if ("GET".equals(request.method()) && "/api/v1/status".equals(request.target())) {
-                response.json(200, "{\"status\":\"ok\"}");
+            } else if ("GET".equals(request.method()) && "/api/v1/plans/fix-relay/completion".equals(request.target())) {
+                response.json(200, "{\"plan\":\"fix-relay\",\"outcome\":\"merged\",\"from\":\"pm-mcp-clients > fix-relay\",\"deliverables\":[]}");
             } else {
                 response.send(404, null, "");
             }
@@ -651,7 +706,7 @@ class ReportsCommandTest {
                                      "kind":"plan.ended","subject":"ended: merged (#214)",
                                      "subject_params":{"plan":"fix-relay","outcome":"merged (#214)"},
                                      "created_at":"2026-10-16T11:25:00Z","sent_at":"2026-10-16T11:25:00Z",
-                                     "detail_link":"/api/v1/plans/fix-relay/completion"}
+                                     "detail":"/api/v1/plans/fix-relay/completion"}
                                     """);
             } else if ("POST".equals(request.method()) && "/api/v1/reports/rep-0142/read".equals(request.target())) {
                 response.json(200, "{\"marked_count\":1}");
@@ -697,6 +752,32 @@ class ReportsCommandTest {
             assertAll(
                                 () -> assertEquals(0, code, text + err.toString()),
                                 () -> assertTrue(text.contains("fix-relay"), text),
+                                () -> assertTrue(text.contains("merged"), text));
+        }
+    }
+
+    @Test
+    @DisplayName("reports open follows the detail the mock's own answer names as a local-API path")
+    void reportsOpenFollowsTheDetailOfTheMocksAnswer() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.FULLY_ONBOARDED)) {
+            var environment = new HashMap<String, String>();
+            environment.put(MachinePaths.ENV_BASE, runtime.base().toString());
+            var self = ProcessHandle.current();
+            var start = self.info().startInstant().orElseThrow();
+            Files.writeString(runtime.paths().runtimeRecord(),
+                                "{\"pid\":" + self.pid() + ",\"start_instant\":\"" + start + "\"}",
+                                StandardCharsets.UTF_8);
+            var context = new OperatorContext(environment, tempDir, true);
+            var answer = context.runtime(true).send(HttpRequest.get("/api/v1/reports/rep-0142")).bodyText();
+            var report = JsonTree.asObject(JsonTree.parse(answer));
+
+            int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                                "reports", "open", "rep-0142");
+            var text = TestText.plain(out.toString());
+
+            assertAll(
+                                () -> assertEquals("/api/v1/plans/fix-relay/completion", report.get("detail"), answer),
+                                () -> assertEquals(0, code, text + err),
                                 () -> assertTrue(text.contains("merged"), text));
         }
     }
@@ -817,7 +898,7 @@ class ReportsCommandTest {
                                           "kind": "plan.ended",
                                           "subject": "Ended: merged (#214)",
                                           "body": "3 of 3 deliverables · 2 h 40 min",
-                                          "detail": "plan report fix-relay",
+                                          "detail": "/api/v1/plans/fix-relay/completion",
                                           "created": "today 11:20"
                                         },
                                         {

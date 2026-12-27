@@ -64,7 +64,7 @@ class ReportsPrintedWidthTest {
                                        "subject":"relay-token-store started by relay-hardening (2 of 3 at once)",
                                        "created_at":"2026-10-16T11:21:00Z",
                                        "body":"This is a longer body text that wraps across multiple lines in the report card body preview, demonstrating that overflowing body text is clamped to one line until the operator toggles the body display control.",
-                                       "detail_link":"/api/v1/plans/relay-token-store"}
+                                       "detail":"/api/v1/plans/relay-token-store"}
                                     ],"unread_count":1,"has_older":false,"older_count":0}
                                     """);
             } else {

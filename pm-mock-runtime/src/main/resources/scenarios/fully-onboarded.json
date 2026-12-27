@@ -2302,7 +2302,11 @@
                           "origin": "landing of relay-reconnect (#211) \u00b7 2 days ago",
                           "trust": "trusted",
                           "state": "open",
-                          "proposal": "Promote to a plan: it needs a change across two modules"
+                          "version": "sha256:41d0febf7b63b945f579bc675bf699c97beb9de17234d48adbaf05f8b32febf9",
+                          "proposal": {
+                            "kind": "promote",
+                            "rationale": "it needs a change across two modules"
+                          }
                         },
                         {
                           "item_id": "F-0005",
@@ -2313,7 +2317,8 @@
                           ],
                           "origin": "review comment of #212",
                           "trust": "untrusted",
-                          "state": "kept"
+                          "state": "kept",
+                          "version": "sha256:0f1f5e62e0402e9005f40775a7ba46af4564bb2a19a85b5fb689a7554ded8478"
                         },
                         {
                           "item_id": "F-0006",
@@ -2322,7 +2327,8 @@
                           "rules": [],
                           "origin": "the plan's own review",
                           "trust": "trusted",
-                          "state": "dropped"
+                          "state": "dropped",
+                          "version": "sha256:a82948f3faea56916b1367b076ffc9cb997a6ecd9535d74ae6c3bbbd17b36f01"
                         }
                       ],
                       "decided": 2,
@@ -2343,7 +2349,8 @@
                           ],
                           "origin": "the epic's review",
                           "trust": "trusted",
-                          "state": "watch"
+                          "state": "watch",
+                          "version": "sha256:f40ffa8477ea9098c57f4b6c09241b6a0055c57fab91811625b5fc8ca9e4dab0"
                         },
                         {
                           "item_id": "W-0002",
@@ -2352,7 +2359,8 @@
                           "rules": [],
                           "origin": "a later review",
                           "trust": "trusted",
-                          "state": "kept"
+                          "state": "kept",
+                          "version": "sha256:0e5017ee945ce4b76da7b8df29217fee624293b7cdb80da1b7310f31fb294508"
                         }
                       ],
                       "decided": 2,
@@ -3634,7 +3642,7 @@
                 },
                 "created_at": "2026-10-16T11:25:00Z",
                 "sent_at": "2026-10-16T11:25:00Z",
-                "detail_link": "/api/v1/plans/fix-relay/completion"
+                "detail": "/api/v1/plans/fix-relay/completion"
               },
               {
                 "id": "rep-0143",
@@ -3654,7 +3662,7 @@
                 },
                 "created_at": "2026-10-16T11:21:00Z",
                 "sent_at": "2026-10-16T11:21:00Z",
-                "detail_link": "/api/v1/plans/relay-token-store"
+                "detail": "/api/v1/plans/relay-token-store"
               },
               {
                 "id": "rep-0144",
@@ -3672,7 +3680,7 @@
                 },
                 "created_at": "2026-10-16T11:21:00Z",
                 "sent_at": "2026-10-16T11:21:00Z",
-                "detail_link": "/api/v1/epics/relay-hardening"
+                "detail": "/api/v1/epics/relay-hardening"
               },
               {
                 "id": "rep-0145",
@@ -3687,7 +3695,7 @@
                 },
                 "created_at": "2026-10-16T09:00:00Z",
                 "sent_at": "2026-10-16T09:00:00Z",
-                "detail_link": "/api/v1/system/cleanup"
+                "detail": "/api/v1/system/cleanup"
               },
               {
                 "id": "rep-0146",
@@ -3702,7 +3710,7 @@
                 },
                 "created_at": "2026-10-15T18:40:00Z",
                 "sent_at": "2026-10-15T18:40:00Z",
-                "detail_link": "/api/v1/decisions/Q-009"
+                "detail": "/api/v1/decisions/Q-009"
               },
               {
                 "id": "rep-0139",
@@ -3718,7 +3726,7 @@
                 },
                 "created_at": "2026-10-16T09:02:00Z",
                 "sent_at": "2026-10-16T09:02:00Z",
-                "detail_link": "/api/v1/plans/docs-typo/completion",
+                "detail": "/api/v1/plans/docs-typo/completion",
                 "read_at": "2026-10-16T10:00:00Z",
                 "read_channel": "web",
                 "read_device": "Primary Desktop Browser"

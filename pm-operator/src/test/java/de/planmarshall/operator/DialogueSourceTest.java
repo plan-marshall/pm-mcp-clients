@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.onboarding.OnboardingAspect;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.dialogue.OnboardingSource;
 import de.planmarshall.operator.dialogue.ProjectOnboardingSource;
@@ -173,6 +174,21 @@ class DialogueSourceTest {
                             () -> assertEquals("set", linkOf(bodies.getFirst())),
                             () -> assertTrue(bodies.getFirst().contains("\"name\":\"Ada\""), bodies.getFirst()),
                             () -> assertTrue(bodies.getFirst().contains("\"link\":\"set\""), bodies.getFirst()));
+    }
+
+    @Test
+    @DisplayName("an answer the runtime refuses is a refusal with its code, not a state that could not be read")
+    void refusedOnboardingAnswerNamesItsCode() throws Exception {
+        fixture.start((request, response) -> response.json(409, "{\"error\":\"conflict\"}"));
+        var context = context();
+        var machine = new OnboardingSource(context.runtime(true), context.gate());
+        var project = new ProjectOnboardingSource(context.runtime(true), context.gate(), "cui-parent");
+
+        assertAll(
+                            () -> assertEquals(ApiErrorCode.CONFLICT, assertThrows(OperatorRefusedException.class,
+                                                () -> machine.choose("yes_remember")).code()),
+                            () -> assertEquals(ApiErrorCode.CONFLICT, assertThrows(OperatorRefusedException.class,
+                                                () -> project.choose("set")).code()));
     }
 
     @Test

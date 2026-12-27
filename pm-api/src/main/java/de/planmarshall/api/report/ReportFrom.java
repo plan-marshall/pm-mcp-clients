@@ -28,7 +28,6 @@ import de.planmarshall.api.json.JsonTree;
  * @param projectTitle optional display title of the project
  * @param epicTitle    optional display title of the epic
  * @param planTitle    optional display title of the plan
- * @param detailLink   optional hypermedia target link
  * @param projectMark  the project's identity mark, or {@code null} when the runtime sends none
  * @param epicMark     the epic's identity mark, or {@code null} when the runtime sends none
  */
@@ -39,7 +38,6 @@ public record ReportFrom(
         @Nullable String projectTitle,
         @Nullable String epicTitle,
         @Nullable String planTitle,
-        @Nullable String detailLink,
         @Nullable IdentityMark projectMark,
         @Nullable IdentityMark epicMark
 ) {
@@ -49,7 +47,6 @@ public record ReportFrom(
     private static final String FIELD_PROJECT_TITLE = "project_title";
     private static final String FIELD_EPIC_TITLE = "epic_title";
     private static final String FIELD_PLAN_TITLE = "plan_title";
-    private static final String FIELD_DETAIL_LINK = "detail_link";
 
     public ReportFrom {
         Objects.requireNonNull(projectId, "projectId");
@@ -63,7 +60,7 @@ public record ReportFrom(
      * @param planId    optional plan identifier
      */
     public ReportFrom(String projectId, @Nullable String epicId, @Nullable String planId) {
-        this(projectId, epicId, planId, null, null, null, null, null, null);
+        this(projectId, epicId, planId, null, null, null, null, null);
     }
 
     /**
@@ -132,7 +129,6 @@ public record ReportFrom(
         if (projectTitle != null) map.put(FIELD_PROJECT_TITLE, projectTitle);
         if (epicTitle != null) map.put(FIELD_EPIC_TITLE, epicTitle);
         if (planTitle != null) map.put(FIELD_PLAN_TITLE, planTitle);
-        if (detailLink != null) map.put(FIELD_DETAIL_LINK, detailLink);
         IdentityMark.write(map, IdentityMark.PROJECT_MEMBER, projectMark);
         IdentityMark.write(map, IdentityMark.EPIC_MEMBER, epicMark);
         return map;
@@ -184,10 +180,8 @@ public record ReportFrom(
         var planTitle = JsonTree.string(map, FIELD_PLAN_TITLE);
         if (planTitle == null) planTitle = JsonTree.string(map, "planTitle");
 
-        var detailLink = JsonTree.string(map, FIELD_DETAIL_LINK);
-        if (detailLink == null) detailLink = JsonTree.string(map, "detailLink");
 
-        return new ReportFrom(projectId, epicId, planId, projectTitle, epicTitle, planTitle, detailLink,
+        return new ReportFrom(projectId, epicId, planId, projectTitle, epicTitle, planTitle,
                 IdentityMark.fromValue(map.get(IdentityMark.PROJECT_MEMBER)),
                 IdentityMark.fromValue(map.get(IdentityMark.EPIC_MEMBER)));
     }

@@ -859,13 +859,13 @@ class OperatorDialogueAndCommandRolesTest {
                                 + "\"state\":\"committed\",\"decided\":2,\"total\":2,\"items\":[]}";
             fixture.start((request, response) -> {
                 var target = request.target();
-                if ("GET".equals(request.method()) && target.startsWith("/api/v1/epics/relay/review")) {
+                if ("GET".equals(request.method()) && "/api/v1/epics/relay/registers/findings".equals(target)) {
                     int s = stage.get();
                     response.json(200, s == 0 ? reviewOne : s == 1 ? reviewTwo : reviewDone);
-                } else if (target.contains("/disposition") && "POST".equals(request.method())) {
+                } else if (target.contains("/registers/findings/items/") && "POST".equals(request.method())) {
                     int s = stage.incrementAndGet();
                     response.json(200, s == 1 ? reviewTwo : reviewDone);
-                } else if (target.endsWith("/commit") && "POST".equals(request.method())) {
+                } else if (target.endsWith("/actions/finish") && "POST".equals(request.method())) {
                     response.json(200, reviewDone);
                 } else {
                     response.send(404, null, "");

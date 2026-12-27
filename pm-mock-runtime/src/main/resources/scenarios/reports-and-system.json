@@ -52,7 +52,7 @@
             "created_at": "2026-10-16T11:20:00Z",
             "sent_at": "2026-10-16T11:20:00Z",
             "body": "Brief note.",
-            "detail_link": "/api/v1/plans/fix-relay/completion"
+            "detail": "/api/v1/plans/fix-relay/completion"
           },
           {
             "id": "rep-0143",
@@ -73,7 +73,7 @@
             "created_at": "2026-10-16T11:21:00Z",
             "sent_at": "2026-10-16T11:21:00Z",
             "body": "This is a longer body text that wraps across multiple lines in the report card body preview, demonstrating that overflowing body text is clamped to one line until the operator toggles the body display control.",
-            "detail_link": "/api/v1/plans/relay-token-store"
+            "detail": "/api/v1/plans/relay-token-store"
           },
           {
             "id": "rep-0144",
@@ -91,7 +91,7 @@
             },
             "created_at": "2026-10-16T11:21:00Z",
             "sent_at": "2026-10-16T11:21:00Z",
-            "detail_link": "/api/v1/epics/relay-hardening"
+            "detail": "/api/v1/epics/relay-hardening"
           },
           {
             "id": "rep-0139",
@@ -107,7 +107,7 @@
             },
             "created_at": "2026-10-16T09:02:00Z",
             "sent_at": "2026-10-16T09:40:00Z",
-            "detail_link": "/api/v1/plans/docs-typo/completion"
+            "detail": "/api/v1/plans/docs-typo/completion"
           },
           {
             "id": "rep-0131",
@@ -121,7 +121,7 @@
             },
             "created_at": "2026-10-15T18:40:00Z",
             "sent_at": "2026-10-15T18:40:00Z",
-            "detail_link": "/api/v1/projects/pm-mcp-core"
+            "detail": "/api/v1/projects/pm-mcp-core"
           }
         ],
         "unread_count": 7,
@@ -805,7 +805,7 @@
                 "created_at": "2026-10-16T11:20:00Z",
                 "sent_at": "2026-10-16T11:20:00Z",
                 "body": "Brief note.",
-                "detail_link": "/api/v1/plans/fix-relay/completion"
+                "detail": "/api/v1/plans/fix-relay/completion"
               },
               {
                 "id": "rep-0143",
@@ -826,7 +826,7 @@
                 "created_at": "2026-10-16T11:21:00Z",
                 "sent_at": "2026-10-16T11:21:00Z",
                 "body": "This is a longer body text that wraps across multiple lines in the report card body preview, demonstrating that overflowing body text is clamped to one line until the operator toggles the body display control.",
-                "detail_link": "/api/v1/plans/relay-token-store"
+                "detail": "/api/v1/plans/relay-token-store"
               },
               {
                 "id": "rep-0144",
@@ -844,7 +844,7 @@
                 },
                 "created_at": "2026-10-16T11:21:00Z",
                 "sent_at": "2026-10-16T11:21:00Z",
-                "detail_link": "/api/v1/epics/relay-hardening"
+                "detail": "/api/v1/epics/relay-hardening"
               },
               {
                 "id": "rep-0139",
@@ -860,7 +860,7 @@
                 },
                 "created_at": "2026-10-16T09:02:00Z",
                 "sent_at": "2026-10-16T09:40:00Z",
-                "detail_link": "/api/v1/plans/docs-typo/completion"
+                "detail": "/api/v1/plans/docs-typo/completion"
               },
               {
                 "id": "rep-0131",
@@ -874,7 +874,7 @@
                 },
                 "created_at": "2026-10-15T18:40:00Z",
                 "sent_at": "2026-10-15T18:40:00Z",
-                "detail_link": "/api/v1/projects/pm-mcp-core"
+                "detail": "/api/v1/projects/pm-mcp-core"
               },
               {
                 "id": "rep-0120",
@@ -891,7 +891,7 @@
                 },
                 "created_at": "2026-10-14T10:00:00Z",
                 "sent_at": "2026-10-14T10:00:00Z",
-                "detail_link": "/api/v1/plans/relay-auth-v2/completion"
+                "detail": "/api/v1/plans/relay-auth-v2/completion"
               },
               {
                 "id": "rep-0110",
@@ -906,7 +906,7 @@
                 },
                 "created_at": "2026-10-13T08:00:00Z",
                 "sent_at": "2026-10-13T08:00:00Z",
-                "detail_link": "/api/v1/sources/codeberg-issues"
+                "detail": "/api/v1/sources/codeberg-issues"
               }
             ],
             "completion_reports": [
@@ -1399,7 +1399,7 @@
                 },
                 "created_at": "2026-10-16T11:20:00Z",
                 "sent_at": "2026-10-16T11:20:00Z",
-                "detail_link": "/api/v1/plans/fix-relay/completion",
+                "detail": "/api/v1/plans/fix-relay/completion",
                 "read_at": "2026-10-16T12:00:00Z",
                 "read_channel": "web",
                 "read_device": "Firefox on mbp-oliver"
@@ -1422,7 +1422,7 @@
                 },
                 "created_at": "2026-10-16T11:21:00Z",
                 "sent_at": "2026-10-16T11:21:00Z",
-                "detail_link": "/api/v1/plans/relay-token-store",
+                "detail": "/api/v1/plans/relay-token-store",
                 "read_at": "2026-10-16T12:00:00Z",
                 "read_channel": "web",
                 "read_device": "Firefox on mbp-oliver"
@@ -1443,7 +1443,7 @@
                 },
                 "created_at": "2026-10-16T11:21:00Z",
                 "sent_at": "2026-10-16T11:21:00Z",
-                "detail_link": "/api/v1/epics/relay-hardening",
+                "detail": "/api/v1/epics/relay-hardening",
                 "read_at": "2026-10-16T12:00:00Z",
                 "read_channel": "web",
                 "read_device": "Firefox on mbp-oliver"
@@ -1462,7 +1462,7 @@
                 },
                 "created_at": "2026-10-16T09:02:00Z",
                 "sent_at": "2026-10-16T09:40:00Z",
-                "detail_link": "/api/v1/plans/docs-typo/completion",
+                "detail": "/api/v1/plans/docs-typo/completion",
                 "read_at": "2026-10-16T12:00:00Z",
                 "read_channel": "web",
                 "read_device": "Firefox on mbp-oliver"
@@ -1479,7 +1479,7 @@
                 },
                 "created_at": "2026-10-15T18:40:00Z",
                 "sent_at": "2026-10-15T18:40:00Z",
-                "detail_link": "/api/v1/projects/pm-mcp-core",
+                "detail": "/api/v1/projects/pm-mcp-core",
                 "read_at": "2026-10-16T12:00:00Z",
                 "read_channel": "web",
                 "read_device": "Firefox on mbp-oliver"
@@ -1499,7 +1499,7 @@
                 },
                 "created_at": "2026-10-14T10:00:00Z",
                 "sent_at": "2026-10-14T10:00:00Z",
-                "detail_link": "/api/v1/plans/relay-auth-v2/completion"
+                "detail": "/api/v1/plans/relay-auth-v2/completion"
               },
               {
                 "id": "rep-0110",
@@ -1514,7 +1514,7 @@
                 },
                 "created_at": "2026-10-13T08:00:00Z",
                 "sent_at": "2026-10-13T08:00:00Z",
-                "detail_link": "/api/v1/sources/codeberg-issues"
+                "detail": "/api/v1/sources/codeberg-issues"
               }
             ],
             "completion_reports": [
