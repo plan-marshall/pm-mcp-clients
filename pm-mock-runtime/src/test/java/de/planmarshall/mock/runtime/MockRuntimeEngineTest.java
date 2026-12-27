@@ -92,6 +92,8 @@ import de.planmarshall.mock.scenario.StateDefinition;
 @EnableGeneratorController
 class MockRuntimeEngineTest {
 
+    private static final String DECISION_SCENARIO = "decision-scopes";
+
     private ScenarioRegistry registry;
     private MockRuntimeEngine engine;
     private String runtimeToken;
@@ -1289,50 +1291,70 @@ class MockRuntimeEngineTest {
     @DisplayName("a jump to a state whose decision says no scope is refused before anything is seeded")
     void gotoWithADecisionOfNoScope() throws Exception {
         var question = "Q-" + Generators.integers(1000, 9999).next();
-        var scenarioJson = """
-                {
-                  "format_version": 1,
-                  "name": "scopeless-decision",
-                  "start": "asked",
-                  "states": {
-                    "asked": %s,
-                    "scopeless": %s
-                  }
-                }
-                """.formatted(
-                stateWithDecision("asked", question, "plan", "plan fix-relay"),
-                stateWithDecision("scopeless", question, "entry", "start in pm-mcp-clients"));
-        registry.register(ScenarioLoader.load(scenarioJson, "scopeless-decision"));
+        registry.register(ScenarioLoader.load(decisionScenario(List.of(
+                decisionState("decisions.asked", List.of(), List.of(decision(question, "plan", "plan fix-relay"))),
+                decisionState("decisions.scopeless", List.of(),
+                        List.of(decision(question, "entry", "start in pm-mcp-clients"))))), DECISION_SCENARIO));
         var path = "/api/v1/plans/fix-relay/decisions/" + question;
         var auth = Map.of("Authorization", "Bearer " + runtimeToken);
         try (var live = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.RUNNING_WORK), runtimeToken,
                 deviceSecret)) {
-            live.switchScenario("scopeless-decision");
+            live.switchScenario(DECISION_SCENARIO);
             assertEquals(200, send(live, "GET", path, auth, new byte[0], false).status());
 
-            var refused = send(live, "POST", "/mock/goto/scopeless", Map.of(), new byte[0], false);
+            var refused = send(live, "POST", "/mock/goto/decisions.scopeless", Map.of(), new byte[0], false);
 
             assertAll(
                     () -> assertEquals(500, refused.status(), refused.body()),
                     () -> assertEquals("state_fixture_invalid", refused.json().get("error")),
                     () -> assertTrue(refused.body().contains("facts.runtime.decisions"), refused.body()),
-                    () -> assertEquals("asked", live.currentStateId()),
+                    () -> assertEquals("decisions.asked", live.currentStateId()),
                     () -> assertEquals(200, send(live, "GET", path, auth, new byte[0], false).status()));
         }
     }
 
-    private static String stateWithDecision(String state, String question, String scope, String subject) {
-        return """
-                {
-                  "representation": {
-                    "scope": { "kind": "machine" },
-                    "state": { "state_id": "%s" },
-                    "facts": { "runtime": { "decisions": [
-                      { "id": "%s", "revision": 1, "title": "%s", "scope": "%s", "subject": "%s" }
-                    ] } },
-                    "links": []
-                  }
-                }""".formatted(state, question, Generators.letterStrings(4, 10).next(), scope, subject);
+    @Test
+    @DisplayName("a decision chat is taken whose plan asks the question, also where a later plan asks one of that id")
+    void decisionChatOfOneOfTwoPlans() throws Exception {
+        var question = "Q-" + Generators.integers(1000, 9999).next();
+        registry.register(ScenarioLoader.load(decisionScenario(List.of(
+                decisionState("decisions.asked", List.of("fix-relay/" + question), List.of(
+                        decision(question, "plan", "plan fix-relay"),
+                        decision(question, "plan", "plan storage-v2"))))), DECISION_SCENARIO));
+        try (var live = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.RUNNING_WORK), runtimeToken,
+                deviceSecret)) {
+            live.switchScenario(DECISION_SCENARIO);
+
+            assertEquals("decisions.asked", live.currentStateId());
+        }
+    }
+
+    private static String decisionScenario(List<Map<String, Object>> states) {
+        var byId = new LinkedHashMap<String, Object>();
+        for (var state : states) {
+            byId.put(String.valueOf(JsonTree.asObject(state.get("state")).get("state_id")),
+                    Map.of("representation", state));
+        }
+        return JsonTree.write(Map.of("format_version", 1, "name", DECISION_SCENARIO, "start", "decisions.asked",
+                "states", byId));
+    }
+
+    private static Map<String, Object> decisionState(String stateId, List<String> chats,
+            List<Map<String, Object>> decisions) {
+        var control = Map.of("chats", chats.stream().map(subject -> Map.of(
+                "id", "C-" + Generators.integers(1000, 9999).next(),
+                "subject", Map.of("kind", "decision", "id", subject),
+                "role", Map.of("name", "implement", "model", "sonnet"),
+                "scope", "decision", "state", "chat.open",
+                "context", Map.of("knows", List.of(), "as_of", "2026-10-14T10:00:00Z"),
+                "turns", List.of())).toList());
+        return Map.of("scope", Map.of("kind", "machine"), "state", Map.of("state_id", stateId), "links", List.of(),
+                "facts", Map.of("runtime", Map.of("decisions", decisions, "control", control)));
+    }
+
+    private static Map<String, Object> decision(String id, String scope, String subject) {
+        return Map.of("id", id, "revision", 1, "title", Generators.letterStrings(4, 10).next(), "scope", scope,
+                "subject", subject);
     }
 
     @Test
