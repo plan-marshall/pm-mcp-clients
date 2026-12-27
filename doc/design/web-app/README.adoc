@@ -12,7 +12,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App]_
 
-Status: `FINAL`. The design of the web app shows what the specification requires of it and links it, rather than restating it (link:../../adr/001-specifications-of-the-clients.adoc[ADR 001]); the implementation follows both. Its parts:
+Status: `AGREED`. The design of the web app shows what the specification requires of it and links it, rather than restating it (link:../../adr/001-specifications-of-the-clients.adoc[ADR 001]); the implementation follows both. Its parts:
 
 * link:entry.adoc[Entry]: the pairing page, the page a revoked device lands on, the page of a device whose network listener was turned off, and where the app opens after pairing.
 * link:onboarding.adoc[Onboarding]: one screen per choice state of the onboarding, the consent screen (the pattern shared with the terminal is link:../shared/consents.adoc[Consents]), the automatic run, and the keys of the web app; in four parts with link:onboarding-step-1.adoc[Step ①], link:onboarding-steps-4-7.adoc[Steps ⑤ to ⑧] and link:onboarding-texts.adoc[Texts].
@@ -26,7 +26,7 @@ Status: `FINAL`. The design of the web app shows what the specification requires
 * link:components.adoc[Components]: the closed vocabulary every view is built from, with its specification and one picture per component, the rules every component keeps, and the source and test that deliver it; in five parts with link:components-tags.adoc[Tags and Kinds] (state, reason, count, id, pull request, kind and its tints, phase, markers), link:components-identity.adoc[Identity Marks] (the project and epic marks, letters, glyph set, ten colours and six tones), link:components-fields.adoc[Fields and Forms], link:components-brand.adoc[Brand Pieces] (`BrandMark`, `MascotFigure`, `WaitingMark`) and link:components-chat.adoc[Chat Pieces] (`Chat`, `ChatTurn`, `ProposalCard`, `ChatStatusCard`, `ChatMarkdown`, `VoiceInput`).
 * link:components.adoc#lists-and-rows[Lists and rows]: the one structural separation rule per list family, motivated by the operator's Audit Notary reference — a 1px `--color-border` rule under every element including the last, one common left edge and one fixed row rhythm, with no new colour or token and no separator contrast figure set.
 * link:chat.adoc[Chat and Voice]: the chat with a role as a side column, and voice input in every prose field.
-* link:brand-mark.adoc[Brand Mark and Mascot]: the brand icon (the marshal star badge) with its palette, its uses and the browser tab, the waiting mark, theme, provenance and usage; with its part link:brand-mark-mascot.adoc[The Mascot] (the surfaces of the mascot figure, the asset rules, the rail-foot bear, and the six poses with their briefs).
+* link:brand-mark.adoc[Brand Mark and Mascot]: the brand icon (the marshal star badge) with its palette, its uses and the browser tab, the waiting mark, theme, provenance and usage; with its part link:brand-mark-mascot.adoc[The Mascot] (the surfaces of the mascot figure, the asset rules, the bear of the rail, and the eight poses with their briefs), the link:brand-mark-mascot-texts.adoc[texts] they are drawn from, and link:brand-mark-mascot-places.adoc[every place] with a bear or without.
 * link:view-layouts.adoc[View Layouts]: the layouts of the Reports, System and Cleanup views.
 * link:theme-readability.adoc[Theme Readability]: the design token contract, WCAG 2.1 AA contrast compliance, the audit allowlist, and automated verification across light and dark themes.
 * link:process-designer.adoc[Process Designer] with link:process-designer-texts.adoc[its Texts]: designing a workflow unit, the one part only the web app offers: the input (an uploaded file, a pasted text, an installed unit), the text and the structure side by side, the building blocks, the unit's frontmatter, validating with the composed process, placing on the machine or in the project with the difference first, removing.
@@ -88,7 +88,7 @@ How the app is organised and how one moves from one part to another and back. Un
 |link:../shared/needs-and-find.adoc[What Waits, and Going to Work by Name] (link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-7[UC-PLN-7], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-8[UC-PLN-8]). Where they live: the list as the start page (`/`) and the first rail entry with its total, the find panel over the current view behind the top bar's search button (`Ctrl+K`, `/`), as link:needs-and-find.adoc[What Waits and Find] says
 
 |A plan
-|link:../shared/plan-view.adoc[Plan View] (link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1]) with link:plan-view-interaction.adoc[Plan View Interaction] for its tabs Process, Intent and Changes and the tree/narrative selection semantics; a plan's reference to its epic is a link
+|link:../shared/plan-view.adoc[Plan View] (link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1]) with link:plan-view-interaction.adoc[Plan View Interaction] for its tabs Process, Intent and Changes and for what a selection shows; a plan's reference to its epic is a link
 
 |An epic
 |link:../shared/epic-view.adoc[Epic View] (link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-5[UC-PLN-5]), with its tabs Plans, Intent, Landings, Reviews and Events
@@ -121,7 +121,7 @@ How the app is organised and how one moves from one part to another and back. Un
 |link:interaction-affordances.adoc[Interaction Affordances]: the hover advisory as a separate `X.title` key, the words it may carry (consequence, scope, shortcut, state), the "no useful sentence, no tooltip" rule, the audit classes, and the convention test
 
 |The brand and the mascot
-|link:brand-mark.adoc[Brand Mark and Mascot]: the brand icon, the marshal star badge, in colour and monochrome, its uses (rail head, pairing page, browser tab with the attention dot), the waiting mark, and provenance; link:brand-mark-mascot.adoc[The Mascot]: where the mascot figure appears, its six poses, and the rail-foot bear
+|link:brand-mark.adoc[Brand Mark and Mascot]: the brand icon, the marshal star badge, in colour and monochrome, its uses (rail head, pairing page, browser tab with the attention dot), the waiting mark, and provenance; link:brand-mark-mascot.adoc[The Mascot]: where the mascot figure appears, its eight poses, and the bear of the rail
 
 |The components
 |link:components.adoc[Components]: the closed vocabulary of the app with one picture per component — the tags and the kinds (link:components-tags.adoc[Tags and Kinds]), the identity marks (link:components-identity.adoc[Identity Marks]: the project and epic marks, letters, glyph set, ten colours and six tones), the interaction elements, the fields and forms (link:components-fields.adoc[Fields and Forms]), the containers and the data components, the brand pieces (link:components-brand.adoc[Brand Pieces]: `BrandMark`, `MascotFigure`, `WaitingMark`), and the chat pieces (link:components-chat.adoc[Chat Pieces])
@@ -142,19 +142,16 @@ One frame holds every view: a rail on the left, a top bar above the view, and �
 |Part |Design
 
 |Rail
-|`232 px` wide, collapsible to `64 px` (icons with their labels as tooltips); this browser keeps the choice (`pm_rail_collapsed`). Three groups, in this order: *Work* (What waits, Running work, Projects, Decisions), *Records* (Reports), *Machine* (System, Process Designer, Settings). The entries of *Work* and *Records* are the lenses of link:navigation.adoc#lenses[Navigation, Lenses and the Rail]. A destination that carries a count shows it beside its label: what waits, the open decisions and the unread reports. The tab title and the tab icon carry the total of what waits, the same figure the rail's entry shows; where the route is not the list of what waits, the title prefixes its own words with that total. The rail shows the lens of the current route: a project is Projects; an epic, a plan and a side job are Running work; a decision is Decisions; a report is Reports; the cleanup is part of System, and the machine settings are Settings. An object opened in place inside another view leaves the rail where it is.
+|`232 px` wide, collapsible to `64 px` (icons with their labels as tooltips); this browser keeps the choice (`pm_rail_collapsed`). It is as long as its destinations: below the last one its ground and its line fade into the page, over `6rem` and behind no label, and in a window from `680px` height on the faint bear closes it and fades with it, over `13rem` (link:brand-mark-mascot.adoc#rail-bear[The Mascot, The Bear of the Rail]). It stays in view while a page scrolls; in a window lower than the rail its groups scroll and its head stays. Three groups, in this order: *Work* (What waits, Running work, Projects, Decisions), *Records* (Reports), *Machine* (System, Process Designer, Settings). The entries of *Work* and *Records* are the lenses of link:navigation.adoc#lenses[Navigation, Lenses and the Rail]. A destination that carries a count shows it beside its label: what waits, the open decisions and the unread reports. The tab title and the tab icon carry the total of what waits, the same figure the rail's entry shows; where the route is not the list of what waits, the title prefixes its own words with that total. The rail shows the lens of the current route: a project is Projects; an epic, a plan and a side job are Running work; a decision is Decisions; a report is Reports; the cleanup is part of System, and the machine settings are Settings. An object opened in place inside another view leaves the rail where it is. How often a destination is offered beside the rail is link:navigation.adoc#ways-in[Navigation, One Way to a Destination]. A page that leads nowhere yet has no rail (link:entry.adoc#no-rail[Entry, Pages without the Rail]).
 
 |Rail head
-|The brand icon, the marshal star badge, at `28 px` in colour without a plate, beside the wordmark `plan-marshall`; the icon and the word open the start page. The collapsed rail shows the icon alone, with the wordmark as the accessible name (link:brand-mark.adoc#uses[Brand Mark and Mascot, Where the Icon Is Used]).
-
-|Rail foot
-|The language switch (`EN`/`DE`), the theme choice, and the control that collapses the rail. Above them, as a faint background of the rail column, the rail-foot bear peeks up from the bottom edge; it is hidden on a collapsed or short rail and while the view shows a mascot figure (link:brand-mark-mascot.adoc#rail-foot[The Mascot, The Rail-Foot Bear]).
+|The brand icon, the marshal star badge, at `28 px` in colour without a plate, beside the wordmark `plan-marshall`; the icon and the word open the start page. At the right end of the head stands the control that collapses the rail: a quiet icon button of `32 × 32 px`, its icon a window with its left column; on the collapsed rail it stands below the brand icon. The collapsed rail shows the brand icon alone, with the wordmark as the accessible name (link:brand-mark.adoc#uses[Brand Mark and Mascot, Where the Icon Is Used]).
 
 |Top bar
 |The one breadcrumb of the page: in a lens, lens › project › epic › plan, each segment with its `KindMark` and its title (link:navigation.adoc#up[Navigation, Up, the Breadcrumb, Back]); outside the lenses its group and its title, with the cleanup as `Machine › System › Cleanup`. Then the search trigger of the command palette, and the machine's name as a `Chip` (link:components-tags.adoc#chip[Tags and Kinds, Chip]): the chip shows and copies the bare name, with the "Machine:" label as visually hidden text and the connection mode on the adjacent element as the chip's accessible description. The chip is neutral in both modes: the machine's name is a fact, never a warning, and the connection mode travels in the adjacent description, never in its title.
 
 |Bottom bar
-|Below `768 px` the rail has no room, so the destinations a person opens most stand at the foot of the page: What waits, Running work, Decisions, and *More*. *More* opens a sheet with every destination of the three groups — the same list the rail carries, Reports among them. The sheet carries no theme and no language: on a phone those live on the entry pages and in the settings' tab _This browser_. The count of unread reports shows on *More*, and *More* takes the active state while the current route's lens is one it holds. Each item keeps a visible label: a phone has no hover for a tooltip. The top bar still carries the breadcrumb, shortened in the middle, and the search trigger (link:navigation.adoc#phone[Navigation, The Phone]).
+|Below `768 px` the rail has no room, so the destinations a person opens most stand at the foot of the page: What waits, Running work, Decisions, and *More*. *More* opens a sheet with every destination of the three groups — the same list the rail carries, Reports among them. The sheet carries no theme and no language (<<themes>>). The count of unread reports shows on *More*, and *More* takes the active state while the current route's lens is one it holds. Each item keeps a visible label: a phone has no hover for a tooltip. The top bar still carries the breadcrumb, shortened in the middle, and the search trigger (link:navigation.adoc#phone[Navigation, The Phone]).
 
 |===
 
@@ -174,22 +171,21 @@ Every screen is built from the same frame, the same grid, the same tokens, and t
 The app is one rail, one column of four tiers beside it, and — on a phone — one bottom bar:
 
 ----
-rail      ✪ plan-marshall        │ top bar   lens › project › plan   [search]  machine
+rail      ✪ plan-marshall    ‹   │ top bar   lens › project › plan   [search]  machine
           WORK                   │ ──────────────────────────────────────────────────────────
            What waits ! 4        │ notices   runtime progress (a drain, an upgrade),
            Running               │           the arrival line of reports or decisions
            Projects              │ ──────────────────────────────────────────────────────────
-           Decisions 3           │ context   the view's own head: title, its actions,
-          RECORDS                │           and its filters or view switches;
-           Reports 5             │           in a lens, one head per column
-          MACHINE                │ ──────────────────────────────────────────────────────────
-           System                │ body      the view: a list, a table, a process tree, a form,
-           Designer              │           a dialogue; in a lens, the column window
-           Settings              │ ──────────────────────────────────────────────────────────
-          ◐ de  ⚙  ‹             │ live region  polite announcements, visually hidden
+           Decisions 3           │ context   the view's own head: its title, its actions, its
+          RECORDS                │           filters or view switches; in a lens, one per column
+           Reports 5             │ ──────────────────────────────────────────────────────────
+          MACHINE                │ body      the view: a list, a table, a process tree, a form,
+           System                │           a dialogue; in a lens, the column window
+           Designer              │ ──────────────────────────────────────────────────────────
+           Settings              │ live region  polite announcements, visually hidden
 ----
 
-* *Rail*: the three groups of destinations (<<shell>>), their counts, the brand icon and the wordmark in the head, and the language, theme and collapse controls in the foot, with the rail-foot bear faint above them. It stays while the person moves between views; only a phone hides it.
+* *Rail*: the three groups of destinations (<<shell>>), their counts, and in its head the brand icon, the wordmark and the control that collapses it. It ends below its last destination, where it fades into the page. It stays while the person moves between views and while a page scrolls; a phone and a page that leads nowhere yet have none.
 * *Top bar*: the breadcrumb of the page, the search trigger, and the machine's name as a `Chip`. The breadcrumb is the only path of the page: no view draws a second one in its head or its body.
 * *Notices*: at most one line per kind, above the view and below the top bar, never over the body. The progress line of a drain or an upgrade is on every paired device (link:../shared/system.adoc[System]); the arrival line names what arrived and holds the one step to it (link:../shared/reports.adoc#arrival[Reports, On Start], link:../shared/decisions.adoc#announce[Decisions, Announcing a Decision]). A stream that gave up is the one connection notice, drawn as `ErrorState` at the top of the content area, and nothing is drawn while the stream is connected, connecting or reconnecting (<<stream-offline>>).
 * *Context*: the view's title, its actions on the right, and its filter, sort, or grouping controls directly below the title; in a lens, each column carries its own head instead (link:navigation.adoc#column-types[Navigation, Two Column Types]). A dialogue is never a tier of the frame: it opens over the body and keeps the rail and the top bar in place.
@@ -255,7 +251,7 @@ Every field and every button draws its frame from the same tokens, so a field an
 
 The content is bounded by the page template a view sits on (link:view-density-and-filtering.adoc#templates[View Density and Filtering, Page Templates]): a lens on the triage template, the column engine, at the full width of its container, which it shows as the column window of link:navigation.adoc#window[Navigation] — list columns of `220` to `320px`, an object column of at least `480px`, the window by the width table there; an object on a page of its own and the dashboard template at `1440px`, centred; the wizard template at `720px`. Every template pads the page by `--space-6` and by `--space-3` on the phone (below `480px`). A view sets no page width of its own.
 
-The other two-column views (the sources beside the start's chat) split at `2fr 1fr` on the desktop; the plan's tree and its narrative follow their own rule (link:plan-view-interaction.adoc#layout[Plan View Interaction]). A column that carries a live stream (chat, activity) keeps its own scroll and never pushes the page.
+The other two-column views (the sources beside the start's chat) split at `2fr 1fr` on the desktop; the plan's route and its details follow their own rule (link:plan-view-interaction.adoc#layout[Plan View Interaction]). A column that carries a live stream (chat, activity) keeps its own scroll and never pushes the page.
 
 [#breakpoints]
 === Responsive Breakpoints
@@ -270,7 +266,7 @@ The other two-column views (the sources beside the start's chat) split at `2fr 1
 
 |Tablet
 |`768px` to `1279px`
-|The header wraps to a second row; two-column views keep both columns but at `1fr 1fr`, and a lens shows the columns its width table names; a wide table may drop its least important column, never its identifying one; the plan's tree and its narrative follow the `720px` rule of link:plan-view-interaction.adoc#layout[Plan View Interaction].
+|The header wraps to a second row; two-column views keep both columns but at `1fr 1fr`, and a lens shows the columns its width table names; a wide table may drop its least important column, never its identifying one; the plan's route and its details follow the `720px` rule of link:plan-view-interaction.adoc#layout[Plan View Interaction].
 
 |Phone
 |< `768px`
@@ -380,16 +376,20 @@ The palette is semantic: a view names the role, not the hue. The tokens are defi
 |`--color-neutral`
 |The dot of planned, paused or staged work.
 
+|Time
+|`--color-time-<group>` (nine, one per part)
+|The bar of where a plan's time went and the swatch beside each line of its list (link:../shared/time.adoc#parts[The Time of a Plan, The Parts]). Never a dot, a word, an edge or a ground, and never alone: a list with the words stands beside a bar or opens one step deeper, and a row says the largest part of its thin bar with its name.
+
 |Kind
 |`--color-kind-project`, `--color-kind-epic`, `--color-kind-plan`
 |The icon of a project's, an epic's and a plan's `KindMark`, never a fill, a row or a word; the other kinds are neutral. They are the only kind colours and keep a measured distance from every colour above and from the mascot (link:components-tags.adoc#kind-tints[Tags and Kinds, The Three Kind Tints]). In rows of projects and epics the identity mark stands in place of the kind icon (link:components-identity.adoc#place[Identity Marks, Where the Marks Stand]).
 
 |Identity
 |`--color-id-<hue>` (ten hues) and `--color-id-<hue>-tone-<1..6>` (six tones of each hue)
-|The fill of a project's and an epic's identity mark, never a dot, an edge, a word or a ground: the fourth register beside state, reason and kind (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour], link:components-identity.adoc[Identity Marks]). The identity colour fills the project's tile and the epic's back tile; the epic's front tile takes a tone of the project's hue or a chosen identity colour.
+|The fill of a project's and an epic's identity mark, never a dot, an edge, a word or a ground: a register of its own beside state, reason, kind and time (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour], link:components-identity.adoc[Identity Marks]). The identity colour fills the project's tile and the epic's back tile; the epic's front tile takes a tone of the project's hue or a chosen identity colour.
 |===
 
-A colour never carries a meaning alone: every state also has its word and, where it stands in a row, its dot or icon. One colour has one meaning (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]): the four registers are state (a dot and a word), reason (a tinted box starting with `!`), kind (a line icon and a word) and identity (a filled tile with letters or a glyph). The one exception is a diff — a chat's proposal and a plan's changes — whose lines alone take `--color-diff-removed` and `--color-diff-added`, each with its sign (link:chat.adoc#proposal[Chat and Voice, The Change Proposal], link:plan-view-interaction.adoc#changes[Plan View, The Changes Tab]). `--color-brand` marks exactly one primary act per screen, the act of the object shown; every other act is secondary or ghost, and a link is a link, never brand-coloured. A danger control is filled only as the confirming button of a `ConfirmDialog`; the act that opens it is an entry of the overflow menu in the danger text colour, with `…`, never a visible danger button or a red link at rest (link:components.adoc#hierarchy[Components, Hierarchy]).
+A colour never carries a meaning alone: every state also has its word and, where it stands in a row, its dot or icon. One colour has one meaning (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]): the five registers are state (a dot or the icon of a part of the time, and words), reason (a tinted box starting with `!`), kind (a line icon and a word), identity (a filled tile with letters or a glyph) and time (a segment of a bar, with its list). The one exception is a diff — a chat's proposal and a plan's changes — whose lines alone take `--color-diff-removed` and `--color-diff-added`, each with its sign (link:chat.adoc#proposal[Chat and Voice, The Change Proposal], link:plan-view-interaction.adoc#changes[Plan View, The Changes Tab]). `--color-brand` marks exactly one primary act per screen, the act of the object shown; every other act is secondary or ghost, and a link is a link, never brand-coloured. A danger control is filled only as the confirming button of a `ConfirmDialog`; the act that opens it is an entry of the overflow menu in the danger text colour, with `…`, never a visible danger button or a red link at rest (link:components.adoc#hierarchy[Components, Hierarchy]).
 
 [#states]
 === States and Attention
@@ -400,7 +400,7 @@ A colour never carries a meaning alone: every state also has its word and, where
 
 |Neutral
 |A `StatusLabel` with the neutral dot, or plain text
-|`staged`, `paused`, `not taken`, `none`
+|`staged`, `paused`, `not needed`, `none`
 
 |In progress
 |A `StatusLabel` with the running dot for an object; a spinner and a line that names the act for a check
@@ -423,12 +423,12 @@ A colour never carries a meaning alone: every state also has its word and, where
 |`held`, `! stalled`, `! overdue`, `! integrity hold`
 |===
 
-A row carries at most one tag of each type; its reason stands first in its right-hand group, before its phase and its state; a project row is the exception, where the counts and the age stand before the reason (link:components-tags.adoc#tag-places[Tags and Kinds, One Fixed Place]). The `! n` in a group head is the operator's one count of what needs them (link:../shared/plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]); the reports entry's count is unread reports only, neutral, and never mixes with it. A check that has not run says so; nothing is shown as done that was not checked.
+A row carries at most one tag of each type; its reason stands first in its right-hand group, before its state; a row of running work says its state by a sentence with its time and carries a reason only for what that sentence does not say (link:../shared/plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]); a project row is the exception, where the counts and the age stand before the reason (link:components-tags.adoc#tag-places[Tags and Kinds, One Fixed Place]). The `! n` in a group head is the operator's one count of what needs them (link:../shared/plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]); the reports entry's count is unread reports only, neutral, and never mixes with it. A check that has not run says so; nothing is shown as done that was not checked.
 
 [#themes]
 === Light and Dark Themes
 
-The theme is a choice this browser remembers: light, dark, or system, offered together with the language in the rail foot on a desktop, in the settings' tab _This browser_ (<<routes>>), and on the entry pages a phone shows before a destination can open — the pairing page, the revoked page, the onboarding and the page of the network listener turned off. On a phone the rail is hidden, so those pages carry the two choices themselves, and a phone screen never carries two of them; the desktop rail foot and the settings tab each carry the choice in their own place. The More sheet carries neither. A browser before pairing has no rail on a phone, but the pairing page itself carries the two choices; on a desktop the rail foot carries them at every width. `system` follows the operating system (`prefers-color-scheme`) and is what a browser with no choice, no readable storage, or a stored value that names no theme gets. The choice is kept under `pm_theme` and applied before the first paint, so a reload never shows the other theme first. Every token is defined in both themes, and a view uses only the tokens, so a theme switch never requires a view to change.
+The theme is a choice this browser remembers: light, dark, or system. It is asked once, together with the language, at the first call (link:entry.adoc#first-call[Entry, The First Call]) and changed in the settings' tab _This browser_ (<<routes>>). These two places carry the two choices, and no other page does, at any width. `system` follows the operating system (`prefers-color-scheme`) and is what a browser with no choice, no readable storage, or a stored value that names no theme gets. The choice is kept under `pm_theme` and applied before the first paint, so a reload never shows the other theme first. Every token is defined in both themes, and a view uses only the tokens, so a theme switch never requires a view to change.
 
 * *Light*: the app's ground is the lightest step, a card is white, text is the darkest step. The primary, success, warning, and danger roles take their darker variants so that text on a subtle background keeps a contrast ratio of at least `4.5:1`.
 * *Dark*: the ground is the darkest step and a card one step above it, so a card reads as raised, never as a hole. Text is the lightest step; the roles take their lighter variants. A filled control takes `--color-on-brand` on the brand fill: white in light, the app ground in dark.
@@ -493,7 +493,7 @@ Every view and every object has one canonical address, in one scheme: path segme
 
 |`/designer`
 |Process designer
-|Opened from the rail, a project's setup, the head link of a plan or a node of its process, or the machine settings; `?project={id}`, and with a unit open `&unit=` and `&level=` (link:process-designer.adoc#entry[Process Designer, Where It Opens]).
+|Opened from the rail, from a project's setup, from the head of a plan with its project, from a phase or a sub-workflow of its process, and from a unit in the machine settings; `?project={id}`, and with a unit open `&unit=` and `&level=` (link:process-designer.adoc#entry[Process Designer, Where It Opens]).
 |===
 
-On any address of a lens, `open={kind}:{id}` opens an object in place and `chat=open` the chat beside its object. An old address of a moved view — `/decisions?decision={id}`, `/reports?plan={id}`, `/projects?project={id}`, `/settings/machine`, `/settings/browser`, `/epics/decompose` — is replaced by its address in this scheme when it is opened; `/projects/onboard` is the page of a project whose id is `onboard`, and the onboarding runs live at `/projects/onboarding` and `/projects/onboarding/{id}`. A route that is not one of these opens the overview for a paired, onboarded browser and the pairing page otherwise; it never opens a blank page. The address bar is written as link:navigation.adoc#url[Navigation, Addresses and History] says — a push for a change of depth or of lens, a replace for a sibling, a mode, a tab and every selection the app makes on its own — and read on `popstate`, so Back and Forward move between views without a reload. A pairing code in the fragment is redeemed before the first write and never rewritten into the history (link:entry.adoc#after-pairing[Entry, Where the App Opens]).
+On any address of a lens, `open={kind}:{id}` opens an object in place and `chat=open` the chat beside its object. An old address of a moved view — `/decisions?decision={id}`, `/reports?plan={id}`, `/projects?project={id}`, `/settings/machine`, `/settings/browser`, `/epics/decompose` — is replaced by its address in this scheme when it is opened; `/projects/onboard` is the page of a project whose id is `onboard`, and the onboarding runs live at `/projects/onboarding` and `/projects/onboarding/{id}`. An address that is not one of these opens a page that says so (link:entry.adoc#unknown-address[Entry, An Address That Leads Nowhere]), and never a blank one. The address bar is written as link:navigation.adoc#url[Navigation, Addresses and History] says — a push for a change of depth or of lens, a replace for a sibling, a mode, a tab and every selection the app makes on its own — and read on `popstate`, so Back and Forward move between views without a reload. A pairing code in the fragment is redeemed before the first write and never rewritten into the history (link:entry.adoc#after-pairing[Entry, Where the App Opens]).

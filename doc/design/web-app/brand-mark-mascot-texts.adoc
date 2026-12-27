@@ -1,0 +1,359 @@
+= Design: Web App, The Mascot, Texts of the Poses
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Design] » link:README.adoc[Web App] » link:brand-mark.adoc[Brand Mark and Mascot] » link:brand-mark-mascot.adoc[The Mascot] » Texts of the Poses
+
+Status: `AGREED`. A part of link:brand-mark-mascot.adoc[The Mascot]: one text for each pose, its whole brief. The part `POSE` says what the figure does, how it looks and what it must not do; it holds whatever draws the picture. The other parts are for an image tool, which takes a text whole, together with the reference picture `planmarshall.png` (link:brand-mark-mascot.adoc#assets[The Mascot, Asset Rules]). A picture that does not match the reference (another hat, a neckerchief, a pencil) is not this bear and is not taken.
+
+The marshal of the app comes from a model of his own, not from an image tool. What the accepted poses show is stated in link:brand-mark-mascot.adoc#pose-briefs[The Mascot, Briefs per Pose]; where a text here differs, that table counts.
+
+A bust is cut from the picture of the whole figure, so every text asks for the whole figure.
+
+[#text-welcome]
+== `welcome`
+
+[source,text]
+----
+Attach the reference picture planmarshall.png to this request.
+
+TASK
+Draw the bear of the attached picture again, in a new pose. It is the same character, drawn by the same hand: same face, same proportions, same clothes, same colours, same line. Only the pose, the expression and what it holds change, as described under POSE. "Left" and "right" mean left and right in the picture as you look at it.
+
+CHARACTER, as in the attached picture
+- A sturdy, friendly cartoon bear standing on two legs. The head with the hat takes a little more than two fifths of the whole height; the legs are short.
+- Orange fur (about #F1871B, in the shade about #DD720F), small tufts at the cheeks, round ears under the brim.
+- Cream muzzle (about #EAC489), rose-brown nose, two upright oval black eyes with one small white light in each, short dark brows.
+- A dark brown cowboy hat (about #6E330B, with a darker band), its wide brim turned up on both sides. On its front sits a large five-pointed gold star (about #EB9924) with a small ball on each tip and the word MARSHALL in dark capital letters.
+- A beige shirt with a collar and buttoned cuffs (about #D3A366), an open brown vest (about #6D310A), a brown belt with a gold buckle, a brown leather holster on the belt, dark blue trousers.
+- Bare orange paws, three toes on each foot. No shoes, no gloves, no scarf or neckerchief, no pencil.
+
+DRAWING
+- Bold, even, near-black brown outlines round every shape, thinner lines inside. Flat colours with two or three soft steps of shading and a faint paper grain.
+- Light from the upper left, shade on the right and lower side of each shape. An illustration: no photo, no 3D rendering, no sketch.
+
+PICTURE
+- One bear, alone, from the top of the hat to the feet. Nothing is cut off, and there is free room on all four sides, at least one twentieth of the height.
+- Portrait format, at least 1402 pixels tall.
+- Transparent background (PNG with alpha channel): no scenery, no frame, no glow or light edge round the figure, no shadow on the ground. The attached picture has a beige shadow under the feet: leave it out.
+- No writing but the word MARSHALL on the star. No question mark, no exclamation mark, no speech bubble, no symbols, no sweat drops, no motion lines.
+
+POSE: greeting someone who has just arrived
+- Body: stands upright and at ease, both feet on the ground.
+- Paws: the left paw is raised to shoulder height, open, palm to the viewer, in a relaxed wave. The right arm holds the clipboard against the side of the body.
+- Face: an open, friendly smile, brows a little raised.
+- Looks at: the viewer.
+- Holds: the clipboard under the right arm; the back of the clipboard faces the viewer, so no writing shows on it.
+- It must not: point at anything, salute, take off the hat, look hurried, or hold anything but the clipboard.
+
+WHERE IT IS SHOWN
+On the page that pairs a browser with the machine, and at the start of setting up the machine. Shown as the whole figure, 240 to 360 pixels tall, to the right of a text. So the body turns a little to the left, toward it.
+
+FILE
+planmarshall-welcome.png
+----
+
+[#text-done]
+== `done`
+
+[source,text]
+----
+Attach the reference picture planmarshall.png to this request.
+
+TASK
+Draw the bear of the attached picture again, in a new pose. It is the same character, drawn by the same hand: same face, same proportions, same clothes, same colours, same line. Only the pose, the expression and what it holds change, as described under POSE. "Left" and "right" mean left and right in the picture as you look at it.
+
+CHARACTER, as in the attached picture
+- A sturdy, friendly cartoon bear standing on two legs. The head with the hat takes a little more than two fifths of the whole height; the legs are short.
+- Orange fur (about #F1871B, in the shade about #DD720F), small tufts at the cheeks, round ears under the brim.
+- Cream muzzle (about #EAC489), rose-brown nose, two upright oval black eyes with one small white light in each, short dark brows.
+- A dark brown cowboy hat (about #6E330B, with a darker band), its wide brim turned up on both sides. On its front sits a large five-pointed gold star (about #EB9924) with a small ball on each tip and the word MARSHALL in dark capital letters.
+- A beige shirt with a collar and buttoned cuffs (about #D3A366), an open brown vest (about #6D310A), a brown belt with a gold buckle, a brown leather holster on the belt, dark blue trousers.
+- Bare orange paws, three toes on each foot. No shoes, no gloves, no scarf or neckerchief, no pencil.
+
+DRAWING
+- Bold, even, near-black brown outlines round every shape, thinner lines inside. Flat colours with two or three soft steps of shading and a faint paper grain.
+- Light from the upper left, shade on the right and lower side of each shape. An illustration: no photo, no 3D rendering, no sketch.
+
+PICTURE
+- One bear, alone, from the top of the hat to the feet. Nothing is cut off, and there is free room on all four sides, at least one twentieth of the height.
+- Portrait format, at least 1402 pixels tall.
+- Transparent background (PNG with alpha channel): no scenery, no frame, no glow or light edge round the figure, no shadow on the ground. The attached picture has a beige shadow under the feet: leave it out.
+- No writing but the word MARSHALL on the star and the words on the clipboard. No question mark, no exclamation mark, no speech bubble, no symbols, no sweat drops, no motion lines.
+
+POSE: everything on the list is done
+- Body: stands upright, calm and content.
+- Paws: the left paw holds the clipboard by its edge in front of the chest, turned to the viewer. One finger of the right paw rests beside the last line.
+- Face: a quiet, satisfied smile with the mouth closed.
+- Looks at: the viewer.
+- Holds: the clipboard of the attached picture. The paper reads PLAN, underlined, and below it six lines, each with a box: Solution, Implement, Test, Verify, Push, Report. All six boxes are ticked; in the attached picture the last two are still empty.
+- It must not: jump, cheer, raise both arms, or have confetti, fireworks, sparkles, a medal or a cup.
+
+WHERE IT IS SHOWN
+At the end of setting up the machine, and at the end of adding a project. Shown as the whole figure, about 240 pixels tall, to the right of a text. So the body turns a little to the left, toward it.
+
+FILE
+planmarshall-done.png
+----
+
+[#text-all-clear]
+== `all-clear`
+
+[source,text]
+----
+Attach the reference picture planmarshall.png to this request.
+
+TASK
+Draw the bear of the attached picture again, in a new pose. It is the same character, drawn by the same hand: same face, same proportions, same clothes, same colours, same line. Only the pose, the expression and what it holds change, as described under POSE. "Left" and "right" mean left and right in the picture as you look at it.
+
+CHARACTER, as in the attached picture
+- A sturdy, friendly cartoon bear standing on two legs. The head with the hat takes a little more than two fifths of the whole height; the legs are short.
+- Orange fur (about #F1871B, in the shade about #DD720F), small tufts at the cheeks, round ears under the brim.
+- Cream muzzle (about #EAC489), rose-brown nose, two upright oval black eyes with one small white light in each, short dark brows.
+- A dark brown cowboy hat (about #6E330B, with a darker band), its wide brim turned up on both sides. On its front sits a large five-pointed gold star (about #EB9924) with a small ball on each tip and the word MARSHALL in dark capital letters.
+- A beige shirt with a collar and buttoned cuffs (about #D3A366), an open brown vest (about #6D310A), a brown belt with a gold buckle, a brown leather holster on the belt, dark blue trousers.
+- Bare orange paws, three toes on each foot. No shoes, no gloves, no scarf or neckerchief, no pencil.
+
+DRAWING
+- Bold, even, near-black brown outlines round every shape, thinner lines inside. Flat colours with two or three soft steps of shading and a faint paper grain.
+- Light from the upper left, shade on the right and lower side of each shape. An illustration: no photo, no 3D rendering, no sketch.
+
+PICTURE
+- One bear, alone, from the top of the hat to the feet. Nothing is cut off, and there is free room on all four sides, at least one twentieth of the height.
+- Portrait format, at least 1402 pixels tall.
+- Transparent background (PNG with alpha channel): no scenery, no frame, no glow or light edge round the figure, no shadow on the ground. The attached picture has a beige shadow under the feet: leave it out.
+- No writing but the word MARSHALL on the star. No question mark, no exclamation mark, no speech bubble, no symbols, no sweat drops, no motion lines.
+
+POSE: nothing to do, all is well
+- Body: leans back at ease, as if one shoulder rested against a wall that is not drawn. The head is tipped a little to one side.
+- Paws: the thumb of the left paw is hooked into the edge of the vest at the height of the chest. The right arm hangs down and holds the clipboard low.
+- Face: a content smile with the mouth closed, eyes open and relaxed, brows level.
+- Looks at: the viewer.
+- Holds: the clipboard low at its side; the back of the clipboard faces the viewer, so no writing shows on it.
+- It must not: sleep, yawn, close its eyes, whistle, sit, or look bored.
+
+WHERE IT IS SHOWN
+Above "nothing waits for you", "no open decisions", "no unread reports" and "nothing to clean up". Shown 120 to 160 pixels tall above a title, cut just below the chest from this same picture. So everything that tells the pose lies in the upper half of the picture and in the middle four fifths of its width.
+
+FILE
+planmarshall-all-clear.png
+----
+
+[#text-start-here]
+== `start-here`
+
+[source,text]
+----
+Attach the reference picture planmarshall.png to this request.
+
+TASK
+Draw the bear of the attached picture again, in a new pose. It is the same character, drawn by the same hand: same face, same proportions, same clothes, same colours, same line. Only the pose, the expression and what it holds change, as described under POSE. "Left" and "right" mean left and right in the picture as you look at it.
+
+CHARACTER, as in the attached picture
+- A sturdy, friendly cartoon bear standing on two legs. The head with the hat takes a little more than two fifths of the whole height; the legs are short.
+- Orange fur (about #F1871B, in the shade about #DD720F), small tufts at the cheeks, round ears under the brim.
+- Cream muzzle (about #EAC489), rose-brown nose, two upright oval black eyes with one small white light in each, short dark brows.
+- A dark brown cowboy hat (about #6E330B, with a darker band), its wide brim turned up on both sides. On its front sits a large five-pointed gold star (about #EB9924) with a small ball on each tip and the word MARSHALL in dark capital letters.
+- A beige shirt with a collar and buttoned cuffs (about #D3A366), an open brown vest (about #6D310A), a brown belt with a gold buckle, a brown leather holster on the belt, dark blue trousers.
+- Bare orange paws, three toes on each foot. No shoes, no gloves, no scarf or neckerchief, no pencil.
+
+DRAWING
+- Bold, even, near-black brown outlines round every shape, thinner lines inside. Flat colours with two or three soft steps of shading and a faint paper grain.
+- Light from the upper left, shade on the right and lower side of each shape. An illustration: no photo, no 3D rendering, no sketch.
+
+PICTURE
+- One bear, alone, from the top of the hat to the feet. Nothing is cut off, and there is free room on all four sides, at least one twentieth of the height.
+- Portrait format, at least 1402 pixels tall.
+- Transparent background (PNG with alpha channel): no scenery, no frame, no glow or light edge round the figure, no shadow on the ground. The attached picture has a beige shadow under the feet: leave it out.
+- No writing but the word MARSHALL on the star. No question mark, no exclamation mark, no speech bubble, no symbols, no sweat drops, no motion lines.
+
+POSE: this is where you begin
+- Body: stands facing the viewer and leans forward a little, inviting.
+- Paws: the left paw is held in front of the chest and points straight down with one finger; the tip of the finger stays above the belt. The right arm holds the clipboard against the side of the body.
+- Face: a friendly smile, brows raised in invitation.
+- Looks at: the viewer.
+- Holds: the clipboard under the right arm; the back of the clipboard faces the viewer, so no writing shows on it.
+- It must not: point at the viewer or out of the picture, look stern, or hold a tool.
+
+WHERE IT IS SHOWN
+Above "no projects yet" and "no running work in this project"; the button to begin stands right below. Shown 120 to 160 pixels tall above a title, cut just below the chest from this same picture. So everything that tells the pose lies in the upper half of the picture and in the middle four fifths of its width.
+
+FILE
+planmarshall-start-here.png
+----
+
+[#text-searching]
+== `searching`
+
+[source,text]
+----
+Attach the reference picture planmarshall.png to this request.
+
+TASK
+Draw the bear of the attached picture again, in a new pose. It is the same character, drawn by the same hand: same face, same proportions, same clothes, same colours, same line. Only the pose, the expression and what it holds change, as described under POSE. "Left" and "right" mean left and right in the picture as you look at it.
+
+CHARACTER, as in the attached picture
+- A sturdy, friendly cartoon bear standing on two legs. The head with the hat takes a little more than two fifths of the whole height; the legs are short.
+- Orange fur (about #F1871B, in the shade about #DD720F), small tufts at the cheeks, round ears under the brim.
+- Cream muzzle (about #EAC489), rose-brown nose, two upright oval black eyes with one small white light in each, short dark brows.
+- A dark brown cowboy hat (about #6E330B, with a darker band), its wide brim turned up on both sides. On its front sits a large five-pointed gold star (about #EB9924) with a small ball on each tip and the word MARSHALL in dark capital letters.
+- A beige shirt with a collar and buttoned cuffs (about #D3A366), an open brown vest (about #6D310A), a brown belt with a gold buckle, a brown leather holster on the belt, dark blue trousers.
+- Bare orange paws, three toes on each foot. No shoes, no gloves, no scarf or neckerchief, no pencil.
+
+DRAWING
+- Bold, even, near-black brown outlines round every shape, thinner lines inside. Flat colours with two or three soft steps of shading and a faint paper grain.
+- Light from the upper left, shade on the right and lower side of each shape. An illustration: no photo, no 3D rendering, no sketch.
+
+PICTURE
+- One bear, alone, from the top of the hat to the feet. Nothing is cut off, and there is free room on all four sides, at least one twentieth of the height.
+- Portrait format, at least 1402 pixels tall.
+- Transparent background (PNG with alpha channel): no scenery, no frame, no glow or light edge round the figure, no shadow on the ground. The attached picture has a beige shadow under the feet: leave it out.
+- No writing but the word MARSHALL on the star. No question mark, no exclamation mark, no speech bubble, no symbols, no sweat drops, no motion lines.
+
+POSE: looking out for something that is out of reach
+- Body: stands upright and leans forward a little, toward the right.
+- Paws: the right paw is held flat above the eyes, under the brim, to shade them. The left paw holds the clipboard low.
+- Face: attentive and calm, mouth closed and relaxed.
+- Looks at: something far away on the right.
+- Holds: the clipboard low at its side; the back of the clipboard faces the viewer, so no writing shows on it.
+- It must not: look lost, worried or comic, or hold a magnifier, a telescope, a map, a lantern or a plug.
+
+WHERE IT IS SHOWN
+On the page that says the machine cannot be reached, and on the page that says its access from the network is turned off. Shown as the whole figure, 160 to 200 pixels tall, to the left of a text. So the body turns a little to the right, toward it. Also above the message of a page that could not be loaded because the machine is out of reach. There it is shown 120 to 160 pixels tall above a title, cut just below the chest from this same picture. So everything that tells the pose lies in the upper half of the picture and in the middle four fifths of its width.
+
+FILE
+planmarshall-searching.png
+----
+
+[#text-access-ended]
+== `access-ended`
+
+[source,text]
+----
+Attach the reference picture planmarshall.png to this request.
+
+TASK
+Draw the bear of the attached picture again, in a new pose. It is the same character, drawn by the same hand: same face, same proportions, same clothes, same colours, same line. Only the pose, the expression and what it holds change, as described under POSE. "Left" and "right" mean left and right in the picture as you look at it.
+
+CHARACTER, as in the attached picture
+- A sturdy, friendly cartoon bear standing on two legs. The head with the hat takes a little more than two fifths of the whole height; the legs are short.
+- Orange fur (about #F1871B, in the shade about #DD720F), small tufts at the cheeks, round ears under the brim.
+- Cream muzzle (about #EAC489), rose-brown nose, two upright oval black eyes with one small white light in each, short dark brows.
+- A dark brown cowboy hat (about #6E330B, with a darker band), its wide brim turned up on both sides. The gold star that sits on its front in the attached picture is not on the hat: the front of the hat is plain, and the bear holds the star in its paw.
+- A beige shirt with a collar and buttoned cuffs (about #D3A366), an open brown vest (about #6D310A), a brown belt with a gold buckle, a brown leather holster on the belt, dark blue trousers.
+- Bare orange paws, three toes on each foot. No shoes, no gloves, no scarf or neckerchief, no pencil.
+
+DRAWING
+- Bold, even, near-black brown outlines round every shape, thinner lines inside. Flat colours with two or three soft steps of shading and a faint paper grain.
+- Light from the upper left, shade on the right and lower side of each shape. An illustration: no photo, no 3D rendering, no sketch.
+
+PICTURE
+- One bear, alone, from the top of the hat to the feet. Nothing is cut off, and there is free room on all four sides, at least one twentieth of the height.
+- Portrait format, at least 1402 pixels tall.
+- Transparent background (PNG with alpha channel): no scenery, no frame, no glow or light edge round the figure, no shadow on the ground. The attached picture has a beige shadow under the feet: leave it out.
+- No writing but the word MARSHALL on the star. No question mark, no exclamation mark, no speech bubble, no symbols, no sweat drops, no motion lines.
+
+POSE: handing back the badge, politely
+- Body: stands upright, calm and polite.
+- Paws: the right paw is held out at the height of the chest, open, palm up, with the star lying on it. The left arm holds the clipboard against the side of the body.
+- Face: kind, with a small smile, mouth closed, brows level.
+- Looks at: the viewer.
+- Holds: the gold star of the hat, five-pointed, with a small ball on each tip and the word MARSHALL readable on it; and the clipboard under the left arm; the back of the clipboard faces the viewer, so no writing shows on it.
+- It must not: look stern, sad or ashamed, raise a paw to say stop, or suggest a punishment.
+
+WHERE IT IS SHOWN
+On the page a browser shows when its access to the machine has ended; the browser can simply be paired again. Shown as the whole figure, 160 to 200 pixels tall, to the left of a text. So the body turns a little to the right, toward it.
+
+FILE
+planmarshall-access-ended.png
+----
+
+[#text-confused]
+== `confused`
+
+[source,text]
+----
+Attach the reference picture planmarshall.png to this request.
+
+TASK
+Draw the bear of the attached picture again, in a new pose. It is the same character, drawn by the same hand: same face, same proportions, same clothes, same colours, same line. Only the pose, the expression and what it holds change, as described under POSE. "Left" and "right" mean left and right in the picture as you look at it.
+
+CHARACTER, as in the attached picture
+- A sturdy, friendly cartoon bear standing on two legs. The head with the hat takes a little more than two fifths of the whole height; the legs are short.
+- Orange fur (about #F1871B, in the shade about #DD720F), small tufts at the cheeks, round ears under the brim.
+- Cream muzzle (about #EAC489), rose-brown nose, two upright oval black eyes with one small white light in each, short dark brows.
+- A dark brown cowboy hat (about #6E330B, with a darker band), its wide brim turned up on both sides. On its front sits a large five-pointed gold star (about #EB9924) with a small ball on each tip and the word MARSHALL in dark capital letters.
+- A beige shirt with a collar and buttoned cuffs (about #D3A366), an open brown vest (about #6D310A), a brown belt with a gold buckle, a brown leather holster on the belt, dark blue trousers.
+- Bare orange paws, three toes on each foot. No shoes, no gloves, no scarf or neckerchief, no pencil.
+
+DRAWING
+- Bold, even, near-black brown outlines round every shape, thinner lines inside. Flat colours with two or three soft steps of shading and a faint paper grain.
+- Light from the upper left, shade on the right and lower side of each shape. An illustration: no photo, no 3D rendering, no sketch.
+
+PICTURE
+- One bear, alone, from the top of the hat to the feet. Nothing is cut off, and there is free room on all four sides, at least one twentieth of the height.
+- Portrait format, at least 1402 pixels tall.
+- Transparent background (PNG with alpha channel): no scenery, no frame, no glow or light edge round the figure, no shadow on the ground. The attached picture has a beige shadow under the feet: leave it out.
+- No writing but the word MARSHALL on the star. No question mark, no exclamation mark, no speech bubble, no symbols, no sweat drops, no motion lines.
+
+POSE: something went wrong and the bear does not know how to go on
+- Body: stands facing the viewer, shoulders a little raised, the head tipped to the left.
+- Paws: the left paw scratches the side of the head under the brim, which pushes the hat a little askew. The right paw holds the clipboard in front of the chest, turned to the bear itself, so that it reads its own list.
+- Face: puzzled but good-humoured. One brow is up, the other down; the mouth is small, closed and a little crooked.
+- Looks at: its clipboard, with both eyes turned down to it.
+- Holds: the clipboard with its upper edge at the height of the chest; the back of the clipboard faces the viewer, so no writing shows on it.
+- It must not: look sad, ashamed, frightened, ill, angry or silly, shrug at the viewer, or have tears, spirals, stars round the head, smoke or anything broken.
+
+WHERE IT IS SHOWN
+Above the message of a page that exists but could not be loaded, unless the machine itself is out of reach, and above that of a step of the setup the web app has no page for. Shown 120 to 160 pixels tall above a title, cut just below the chest from this same picture. So everything that tells the pose lies in the upper half of the picture and in the middle four fifths of its width.
+
+FILE
+planmarshall-confused.png
+----
+
+[#text-questioning]
+== `questioning`
+
+[source,text]
+----
+Attach the reference picture planmarshall.png to this request.
+
+TASK
+Draw the bear of the attached picture again, in a new pose. It is the same character, drawn by the same hand: same face, same proportions, same clothes, same colours, same line. Only the pose, the expression and what it holds change, as described under POSE. "Left" and "right" mean left and right in the picture as you look at it.
+
+CHARACTER, as in the attached picture
+- A sturdy, friendly cartoon bear standing on two legs. The head with the hat takes a little more than two fifths of the whole height; the legs are short.
+- Orange fur (about #F1871B, in the shade about #DD720F), small tufts at the cheeks, round ears under the brim.
+- Cream muzzle (about #EAC489), rose-brown nose, two upright oval black eyes with one small white light in each, short dark brows.
+- A dark brown cowboy hat (about #6E330B, with a darker band), its wide brim turned up on both sides. On its front sits a large five-pointed gold star (about #EB9924) with a small ball on each tip and the word MARSHALL in dark capital letters.
+- A beige shirt with a collar and buttoned cuffs (about #D3A366), an open brown vest (about #6D310A), a brown belt with a gold buckle, a brown leather holster on the belt, dark blue trousers.
+- Bare orange paws, three toes on each foot. No shoes, no gloves, no scarf or neckerchief, no pencil.
+
+DRAWING
+- Bold, even, near-black brown outlines round every shape, thinner lines inside. Flat colours with two or three soft steps of shading and a faint paper grain.
+- Light from the upper left, shade on the right and lower side of each shape. An illustration: no photo, no 3D rendering, no sketch.
+
+PICTURE
+- One bear, alone, from the top of the hat to the feet. Nothing is cut off, and there is free room on all four sides, at least one twentieth of the height.
+- Portrait format, at least 1402 pixels tall.
+- Transparent background (PNG with alpha channel): no scenery, no frame, no glow or light edge round the figure, no shadow on the ground. The attached picture has a beige shadow under the feet: leave it out.
+- No writing but the word MARSHALL on the star. No question mark, no exclamation mark, no speech bubble, no symbols, no sweat drops, no motion lines.
+
+POSE: which one do you mean?
+- Body: stands facing the viewer and leans toward them a little, the head tipped to the right.
+- Paws: the left paw is held open beside the body at the height of the shoulder, palm up, fingers relaxed, as in asking "which one?". The right arm holds the clipboard against the side of the body.
+- Face: friendly and curious. Both brows are raised, one a little higher; a small smile, mouth closed.
+- Looks at: the viewer, straight into the eyes.
+- Holds: the clipboard under the right arm; the back of the clipboard faces the viewer, so no writing shows on it.
+- It must not: raise both paws in a shrug, raise a paw to say stop, look annoyed, suspicious or lost, or hold a magnifier or a map.
+
+WHERE IT IS SHOWN
+Above the message for an address that leads nowhere, for a plan, epic, decision or project that does not exist, and on a page that first needs to know which project or which epic. Shown 120 to 160 pixels tall above a title, cut just below the chest from this same picture. So everything that tells the pose lies in the upper half of the picture and in the middle four fifths of its width.
+
+FILE
+planmarshall-questioning.png
+----

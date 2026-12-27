@@ -16,80 +16,102 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
 == Two Ways
 
 * *In the full-screen view*: `Enter` on a plan in `plans`, in an epic's view, or in ended work opens its plan view in the same view; `Esc` goes back to where it was opened, and `p` and `e` lead to the plan's project and its epic from wherever that was (<<full-screen>>).
-* *`plan <plan_id> --print`* prints the plan's process as a tree into the scrollback, opened down to where the plan is; `--all` opens every level, `--depth <n>` opens n levels (<<tree>>). It is the accessible path and the fallback of the full-screen view, as `status` is for the overview.
+* *`plan <plan_id> --print`* prints the plan's route into the scrollback, with the place where the plan is open (<<tree>>); `--all` prints every step of the process, `--depth <n>` the route n levels deep, `--time` where its time went. It is the accessible path and the fallback of the full-screen view, as `status` is for the overview.
 
 [#full-screen]
 == In the Full-Screen View
 
 [#full-screen-tree]
-=== A Tree to Open and Close
+=== The Route
 
 ----
- plan-marshall  pm-mcp-clients › Relay Hardening › Fix Relay Transport › execute
- fix-relay · execute · running · 2 h 10 min · #214
- tokens so far   412 k (380 k in · 32 k out)
- ─────────────────────────────────────────────────────────────────────────────
-  ✓ done        phase init                        2 min
-  ✓ done        phase refine                      14 min
-  ✓ done        phase outline                     31 min
-  ✓ done        phase plan                        9 min
-  ▶ running   ▾ phase execute                     25 min
-  ▶ running      ▾ envelope-ready                  6 min
-     2 of 3 tasks done
-  ○ planned        envelope-close
-  ○ planned     phase finalize
- ─────────────────────────────────────────────────────────────────────────────
- ↑↓ move   Enter open   Esc back   a actions   q leave   e epic   ? more
+plan-marshall  … › Bookings survive a lost connection         !1 4 h 28 min  ▶2
+───────────────────────────────────────────────────────────────────────────────
+  ▶ A model works  4 min
+    TASK-026 Test a crash between two bookings
+    execute 25/30, round 3 · started 08:05 · 14 h 4 min in all · #412
+───────────────────────────────────────────────────────────────────────────────
+  ✓ init, refine, outline and plan                                   2 h 15 min
+  ✓ execute  16 tasks                                                6 h 35 min
+  ✓ sanity-check                                                          3 min
+  ↻ Round 1  2 checks failed: the Android build, the test of the ferry li…  2 h
+  ↻ Round 2  5 comments of the reviewers                             1 h 59 min
+  ▶ Round 3  6 comments of the reviewers                             1 h 11 min
+      most of it: models worked 35 min, CI and reviews 26 min
+    ✓ finalize  sent back for the reviewers, 2 of 3                      59 min
+    ▶ execute  1 of 6 tasks                                              11 min
+      ✓ TASK-025 Send in one transaction                                  7 min
+›     ▶ TASK-026 Test a crash between two bookings                        4 min
+      ○ TASK-027 Take the time zone of the harbour
+      ○ 3 more tasks
+  ○ Then sanity-check, and round 4 with finalize
+  ▸ All steps, in the order of the process
+
+───────────────────────────────────────────────────────────────────────────────
+↑↓ move   Enter open   Esc back   a actions   q leave   w time   ? more
 ----
 
-The footer line above is the live plan view's fitted line at 80 columns (`TuiKeyRegistry.footer`, English); at 120
-columns it is `↑↓ move   Enter open   Esc back   a actions   q leave   e epic   p project   Space fold   . where it is   ? more`
-(`e` for a plan of an epic, `c completion report` only for an ended plan; every footer is built from the registry).
+What the lines say, what is open at first and how a round is shown is link:../shared/plan-route.adoc[The Route of a Plan]. The footer line is fitted to the width and built from the registry (`TuiKeyRegistry.footer`): at 120 columns it has room for `e`, `p` and `Space` as well; `e` is there for a plan of an epic and `c completion report` for an ended plan only. In German at 80 columns `w Zeit` has no room and stands in the overlay of `?`.
 
-* The plan view is a tree: `▸` a closed node, `▾` an open one; `→` (`l`) and `Enter` open the selected node one level and never toggle it; `Space` is the fold toggle, folding and unfolding the selected node; `←` (`h`) and `Esc` are one level back and never close or fold a node.
-* It opens with the path to the plan's current position open and the selection on the running leaf; `.` jumps there again from anywhere.
-* The header starts with the product name and then the path from the plan's project and its epic to the plan and on to the selected node (`plan-marshall  pm-mcp-clients › Relay Hardening › Fix Relay Transport › execute`; a plan of no epic `plan-marshall  pm-mcp-clients › Docs typo › execute`; link:../shared/plan-view.adoc#way-out[Plan View, Its Project and Its Epic]), and below it the plan's line: the plan by its title, its phase, its state, since when it runs, and its own pull request by its number (a terminal hyperlink, OSC 8, where the terminal shows one). A plan is shown by its title; its id is added in brackets only where two entries in the same view share a title.
+* The route is a tree: a line that holds more opens in place; `→` (`l`) and `Enter` open the selected node one level and never toggle it; `Space` is the fold toggle, folding and unfolding the selected node; `←` (`h`) and `Esc` are one level back and never close or fold a node.
+* It opens with the place where the plan is open and selected; `.` jumps there again from anywhere. Where the route is longer than the screen, its first and its last row say how many lines are above and below.
+* The header starts with the product name and then the path from the plan's project and its epic to the plan and on to the selected node (`plan-marshall  pm-mcp-clients › Relay Hardening › Fix Relay Transport › execute`; a plan of no epic `plan-marshall  pm-mcp-clients › Docs typo › execute`; link:../shared/plan-view.adoc#way-out[Plan View, Its Project and Its Epic]), and below it the plan's line: what the plan does or waits for with the time this state has lasted and, where the operator is asked, the question and the command that answers it; then its phase, its start, its whole duration, and its own pull request by its number (a terminal hyperlink, OSC 8, where the terminal shows one). These lines stand fixed above the tree (link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence]). A plan is shown by its title; its id is added in brackets only where two entries in the same view share a title.
 * `p` opens the plan's project in the overview, its plans and epics (xref:15-overview.adoc#full-screen-project[A Project]); `e` opens its epic's view (xref:19-actions.adoc#epic-view[An Epic's View]), and for a plan opened there goes back to it. A plan of no epic has no `e`: the key line leaves it out. Both are one step from wherever the plan view was opened (the overview, an epic's view, ended work), and `Esc` still goes back to that place; an ended plan leads the same way.
-* *The state* is one of the closed list of link:../shared/plan-overview.adoc#texts[Plan Overview, Texts]: `running`, `pausing after the task` or `pausing after the phase`, `paused`, `waiting for you`, `held`. A held plan names its hold after it, with its kind and since when (`execute · held · holds: a condition since 14:02`), and `a` offers its acts (xref:19-actions.adoc#holds[What Holds a Plan]).
-* *Tokens so far*: the line below the plan's line (link:../shared/plan-view.adoc#tokens[Plan View, Tokens So Far]): the total with its split, a floor with `≥` and the count of tasks not measured where there are any, `none yet` before the first model call; never money or a limit. `t` shows below the header the same figure by phase and by role, each line with its raw components as the harnesses reported them; `t` again hides it.
+* *The state* is the first of these lines, with its sign and its time (`▶ A model works  4 min`, `! Waits for your decision  2 h 32 min`, `‖ Paused by you  18 min`). A held plan says how long it has been held and, in the line below, what holds it (`references.json changed outside plan-marshall`; where the runtime names only the kind, `holds: a condition`), and `a` offers its acts (xref:19-actions.adoc#holds[What Holds a Plan]).
+* *Tokens so far*: from 100 columns the last line of the header, with the change so far behind it; on a narrower terminal `t` and `d` show the two (link:../shared/plan-view.adoc#tokens[Plan View, Tokens So Far]): the total with its split, a floor with `≥` and the count of tasks not measured where there are any, `none yet` before the first model call; never money or a limit. `t` shows below the header the same figure by phase and by role, each line with its raw components as the harnesses reported them; `t` again hides it.
 * `a` opens the plan's actions below the header (xref:19-actions.adoc#full-screen[Actions]).
 * `Enter` on a task of a leaf opens what its worker does (<<activity>>); on a node that waits for the operator it leaves the view and opens the decision, as `answer` does.
 
 [#full-screen-sub]
-=== Sub-Workflows
+=== All Steps
 
 ----
- plan-marshall  … › Fix Relay Transport › finalize › remediation.ci-failure
- ─────────────────────────────────────────────────────────────────────────────
-  ▶ running   ▾ phase finalize                    40 min
-  ✓ done        create-pr
-  ✓ done        automatic-review
-  ▶ running    ▾ ↳ sub-workflow  remediation.ci-failure    run 2
-  ✓ done        analyze          ×2
-  ▶ running    ▾ ↳ sub-workflow  git.commit_and_push
-› ▶ running    push    0:12
-  ○ planned      verify-remote
-  ○ planned    await-ci
-  – not taken   await-waiver
-  ○ planned    merge
- ─────────────────────────────────────────────────────────────────────────────
+plan-marshall  … › Bookings survive a lost connection             !1 24 min  ▶2
+───────────────────────────────────────────────────────────────────────────────
+  ↗ Waits for CI and reviews  7 min · expected 20 min
+    CI, the analysis, reviewer Aster, reviewer Birch
+    finalize, round 1 · started 08:05 · 10 h in all · #412
+───────────────────────────────────────────────────────────────────────────────
+  16 more above
+      ✓ ▸ remediate-self-review                                           3 min
+      ✓   architecture-refresh                                             30 s
+      ○   architecture-judgment
+      ✓   pre-push-quality-gate                                          11 min
+      ○ ▸ remediate-build
+      ✓ ▸ push-barrier                                                     11 s
+      ✓   create-pr                                                       2 min
+      ✓   open-pr                                                          18 s
+›     ▶   concurrent-wait                                                 7 min
+      ○   restart-watch
+      ○ ▸ remediate-ci
+      ○ ▸ remediate-analysis
+      ○ ▸ remediate-review
+      ○   review-window-wait
+  40 more below
+───────────────────────────────────────────────────────────────────────────────
+↑↓ move   Enter open   Esc back   a actions   q leave   w time   ? more
 ----
 
-* A sub-workflow's line carries `↳` and the word `sub-workflow`; it opens like a phase, through every level of nesting.
-* A branch not taken is `–` with `not taken`; it is shown where the workflow branched and opens to show what it would have run.
+* The last line of the route opens the template as a level of the view (`G`, then `Enter`): every phase once, the present one open, each step with its state, how often it ran and its time (link:../shared/plan-route.adoc#steps[The Route of a Plan, All Steps]). `Esc` goes back to the route.
+* A step that calls a unit has `▸` and opens like a phase, through every level of nesting.
+* A step that did not run says `not reached` or `not needed`, as the runtime serves it, and opens to show what it would have run. The parts that are not in this plan stand at the end, counted by their reason.
 
 [#full-screen-leaf]
-=== A Leaf
+=== A Task
 
 ----
-  ▶ running    ▾ envelope-ready   run 3
-         tasks: 4 of 7 done
-  ✓ done       TASK-001 · implement · claude sonnet-5.5 · attempt 1   18 min
-  ✓ done       TASK-002 · implement · claude sonnet-5.5 · attempt 1   11 min
-  ▶ running    TASK-003 · implement · claude sonnet-5.5 · attempt 2   4 min
-           …
-         entered 14:02 (run 3), 13:31 (run 2, left 13:58), 13:07 (run 1, left 13:29)
+  ▶ Round 3  6 comments of the reviewers                             1 h 11 min
+      most of it: models worked 35 min, CI and reviews 26 min
+    ✓ finalize  sent back for the reviewers, 2 of 3                      59 min
+    ▶ execute  1 of 6 tasks                                              11 min
+      ✓ TASK-025 Send in one transaction                                  7 min
+›     ▶ TASK-026 Test a crash between two bookings                        4 min
+          implement · claude sonnet-5.6 · attempt 1 · tokens 34 k
+      ○ TASK-027 Take the time zone of the harbour
+      ○ 3 more tasks
 ----
+
+`Space` on a task shows its role, its worker, its attempt and its tokens in a line below it; `Enter` opens what its worker does (<<activity>>).
 
 [#activity]
 === A Worker at Work
@@ -160,6 +182,9 @@ The keys of the overview hold here too (xref:15-overview.adoc#full-screen-keys[K
 |`e`
 |the plan's epic: its epic view (replaces _its epic_ of the overview, which moves to the epic in the view by epic); none for a plan of no epic
 
+|`w`
+|show or hide where the plan's time went, below the header (link:../shared/time.adoc#where[The Time of a Plan, Where the Time Went])
+
 |`t`
 |show or hide the plan's tokens by phase and by role, with their raw components
 
@@ -169,9 +194,6 @@ The keys of the overview hold here too (xref:15-overview.adoc#full-screen-keys[K
 |`*`
 |open every level below the selected node
 
-|`n`
-|show or hide the nodes not in this plan
-
 |`c`
 |on an ended plan: its completion report, as a level of the view (xref:24-reports.adoc#completion[Reports, A Completion Report])
 |===
@@ -179,51 +201,37 @@ The keys of the overview hold here too (xref:15-overview.adoc#full-screen-keys[K
 [#full-screen-live]
 === Live
 
-The tree follows the plan's events; the selection stays on its node. When the plan changes its composition, the view reads the process again and prints `The plan changed: replan` in the header for a moment; when the plan ends, the header says so and the tree stays as it ended.
+The route follows the plan's events; the selection stays on its line, and what the operator opened stays open. When a new round begins, the one before it folds to its line, unless the operator had opened it. When the plan changes its composition, the view reads the process again and prints `The plan changed: replan` in the header for a moment; when the plan ends, the header says so and the tree stays as it ended.
 
 The changes level follows its own capture: a read that lands while the level is open replaces the list together with its head, an open file's hunks are read again when its row changed, and a file read that a capture overtook is dropped rather than shown under the rows of the newer list.
 
 [#ended]
 === An Ended Plan
 
-A plan that has ended, opened from ended work (xref:15-overview.adoc#ended[Ended Work]) or by `plan <plan_id>`, shows as it ended, read from the archive: the header names its outcome, its reason, and when it ended (`fix-relay · cancelled 2 d ago · the approach is replaced by plan relay-v2`; the outcomes of link:../shared/work-actions.adoc#outcomes[How a Plan Ends]); the tree is the process as it was when the plan ended, opened down to where it stopped; nothing updates, and `a` offers _Chat…_ alone (`fix-relay has ended: its view, and a chat about it`; xref:19-actions.adoc#chat-ended[A Chat About Ended Work]); `c` opens its completion report (link:../shared/completion-report.adoc[Completion Report]), which `plan report <plan_id>` prints.
+A plan that has ended, opened from ended work (xref:15-overview.adoc#ended[Ended Work]) or by `plan <plan_id>`, shows as it ended, read from the archive: the header names its outcome (link:../shared/work-actions.adoc#outcomes[How a Plan Ends]), when it ended, and its reason (`Cancelled  Tue 15:44 · the approach is replaced by plan relay-v2`), and below it when it started and how long it ran in all; the route is the plan as it ended, opened at its last row (link:../shared/plan-view.adoc#position[Plan View, Where It Is]); nothing updates, and `a` offers _Chat…_ alone (`fix-relay has ended: its view, and a chat about it`; xref:19-actions.adoc#chat-ended[A Chat About Ended Work]); `c` opens its completion report (link:../shared/completion-report.adoc[Completion Report]), which `plan report <plan_id>` prints.
 
 [#tree]
-== The Tree (`plan`)
+== Printed (`plan`)
 
 [source,text]
 ----
-pm › plan fix-relay --print
-fix-relay · execute · running · 2 h 10 min · pull request #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214
-  in pm-mcp-clients · epic relay-hardening     status --project pm-mcp-clients · epic relay-hardening
-  tokens so far   412 k (380 k in · 32 k out)       plan fix-relay --tokens
-  ✓ done      phase init                       2 min
-  ✓ done      phase refine                     14 min
-  ✓ done      phase outline                    31 min
-  ✓ done      phase plan                       9 min
-  ▶ running   phase execute                    25 min
-    ✓ done ×2   envelope-ready
-    ▶ running   envelope-ready                 run 3 · tasks: 4 of 7 done
-    ○ planned   envelope-close
-  ○ planned   phase finalize
-pm ›
-
-pm › plan docs-typo --print
-docs-typo · execute · running · 3 min
-  in pm-mcp-clients                            status --project pm-mcp-clients
-  ✓ done      phase init                       1 min
-  ▶ running   phase execute                    2 min
-    ▶ running   sub-workflow land
-  ○ planned   phase finalize
-  not in this plan: refine, outline, plan (the land lane)
-pm ›
+pm › plan offline-queue --print
+Bookings survive a lost connection
+  ! Held, waits for you  33 min
+    references.json changed outside plan-marshall
+    finalize, round 7 · started yesterday 08:05 · 26 h 22 min in all
+    #412 https://github.com/example/ferry-booking/pull/412
+    in ferry-booking · epic Bookings without a connection
+    plan resolve offline-queue H-0007 --act retry | accept | abort
 ----
 
-* The tree prints a state as its glyph and its word, so that it reads the same without glyphs and colour; sub-workflows carry the word `sub-workflow`. A plan of the land lane shows its `land.*` states as the sub-workflow `land` within `execute`, and the phases the lane does not call as not in this plan; `land` is never a phase.
-* `plan fix-relay` opens the view in a terminal; `--print` prints the same tree into the scrollback instead (the way in a pipe or a capture), as `--all`, `--depth <n>`, `--tokens`, `--watch` and `--changes [--file <path>]` also run without it. `--all` opens every level; `--depth 2` opens two; `--tokens` prints the tokens so far by phase and by role after the tree, and `--components` adds their raw components. An ended plan's line shows its final figure.
-* The third line is the plan's tokens so far (link:../shared/plan-view.adoc#tokens[Plan View, Tokens So Far]); `none yet` before the first model call.
-* The second line names the plan's project and its epic, where it has one, each with the command that opens it (`status --project <project_id>`, `epic <epic_id>`), so that each is one command away.
-* The first line carries the state from the same closed list as the full-screen header, the hold with its kind where one holds, and the plan's pull request by its number and its URL. An ended plan prints `ended` with its outcome instead (`fix-relay · ended: cancelled · 2 d ago`) and the tree as it ended.
+The lines below the head are the route, each sign with its word (link:../shared/plan-route.adoc#terminal[The Route of a Plan, In the Terminal], with the whole of a printed plan).
+
+* *The title* stands first, then what the plan does or waits for with the time this state has lasted, as in the full-screen view, and the command that answers it. For a hold that is `plan resolve` with the hold's id and its acts.
+* *Its pull request* with its number and its URL, and *its project and its epic*; the commands that open them stand at the end, with those for all steps, for the time and for the tokens so far, so that each is one command away.
+* `plan <plan_id>` opens the view in a terminal; `--print` prints the route into the scrollback instead (the way in a pipe or a capture), as `--all`, `--depth <n>`, `--time`, `--tokens`, `--watch` and `--changes [--file <path>]` also run without it. `--all` prints every step; `--depth 1` prints the lines of the route alone; `--time` prints the head and the parts of the time, as `w` shows them; `--tokens` prints the tokens so far by phase and by role, and `--components` adds their raw components.
+* No line is cut, and no word of the wire is printed: a state, a reason and a cause are the words of the catalogue.
+* An ended plan prints how and when it ended in the place of its state, its route as it ended, and the command of its completion report.
 
 [#plan-view-texts]
 == Texts of the Terminal
@@ -250,10 +258,6 @@ The texts of the nodes are those of link:../shared/plan-view.adoc#texts[Plan Vie
 |open all
 |öffne alle
 
-|`operator.plan.keys.not_in_plan`
-|not in this plan
-|nicht in diesem Plan
-
 |`operator.plan.keys.changes`
 |changes
 |Änderungen
@@ -270,6 +274,10 @@ The texts of the nodes are those of link:../shared/plan-view.adoc#texts[Plan Vie
 |epic
 |Epic
 
+|`operator.plan.keys.time`
+|time
+|Zeit
+
 |`operator.plan.tree.context`
 |in {project}
 |in {project}
@@ -279,16 +287,40 @@ The texts of the nodes are those of link:../shared/plan-view.adoc#texts[Plan Vie
 |in {project} · Epic {epic}
 
 |`operator.plan.header.holds`
-|holds: {kind} since {time}
-|hält: {kind} seit {time}
+|holds: {kind}
+|hält: {kind}
 
 |`operator.plan.header.ended`
 |{outcome} {when} · {reason}
 |{outcome} {when} · {reason}
 
-|`operator.plan.tree.ended`
-|ended: {outcome} · {when}
-|beendet: {outcome} · {when}
+|`operator.plan.more_above`
+|{count} more above
+|{count} weitere oben
+
+|`operator.plan.more_below`
+|{count} more below
+|{count} weitere unten
+
+|`operator.plan.print.all`
+|every step of the process
+|alle Schritte des Prozesses
+
+|`operator.plan.print.route`
+|what happened, in its order
+|was geschah, der Reihe nach
+
+|`operator.plan.print.project`
+|its project
+|sein Projekt
+
+|`operator.plan.print.epic`
+|its epic
+|sein Epic
+
+|`operator.plan.print.report`
+|the completion report
+|der Abschlussbericht
 
 |`operator.plan.keys.completion`
 |completion report

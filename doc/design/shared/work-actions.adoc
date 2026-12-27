@@ -145,7 +145,7 @@ After an action on a plan of an epic (`plan.inform-epic`), the row of the plan s
 _Plan settings_ gives one plan its own value of an aspect without changing the project's or the machine's (link:../../../../plan-marshall-documentation/doc/use-cases/06-controlling-work.adoc#UC-CTL-5[UC-CTL-5]); the levels and their origins are those of the settings (link:../terminal-client/02-levels.adoc#level-model[Machine, Project, Plan]).
 
 ----
-  Settings · fix-relay                                     execute · running
+  Settings · Fix Relay Transport                         a model works  4 min
   ─────────────────────────────────────────────────────────────────────────────
   Plan defaults   landing    landing.pull-request              from the project
                   method     method.test-first                 from the machine

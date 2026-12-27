@@ -20,10 +20,12 @@ The system's locale is `de_DE` and a German pack exists, so the state opens in G
 [source,text]
 ----
 [1/8] Sprache · Wähle deine Sprachen
-  plan-marshall und pm-operator      1) English   2) Deutsch ← von deinem System (de_DE)
+  plan-marshall und pm-operator      1) English   2) Deutsch ←
+                                     von deinem System (de_DE)
   Was Modelle schreiben und lesen    3) wie oben ←   4) English   5) Deutsch
 
   Wörter wie Pull Request, Commit, Merge und Request bleiben, wie sie sind.
+  Die Web-App fragt jeden Browser nach seiner eigenen Sprache.
 
 Verwende Deutsch für beides? [Enter]   anders: 1-5   ?   › ?
   Modelle arbeiten nicht in jeder Sprache gleich gut; du kannst sie auf
@@ -33,14 +35,17 @@ Verwende Deutsch für beides? [Enter]   anders: 1-5   ?   › 4
   Was Modelle schreiben und lesen    3) wie oben   4) English ✎   5) Deutsch
 Verwende Deutsch hier, English für Modelle? [Enter]   anders: 1-5   ?   › 1
 [1/8] Language · Choose your languages
-  plan-marshall and pm-operator    1) English ✎   2) Deutsch   from your system (de_DE)
+  plan-marshall and pm-operator    1) English ✎   2) Deutsch
+                                   from your system (de_DE)
   What models write and read       3) same as above   4) English ✎   5) Deutsch
 
   Words like Pull Request, Commit, Merge and Request stay as they are.
+  The web app asks each browser for its own language.
 
 Use English for both? [Enter]   other: 1-5   ?   › 2
 [1/8] Sprache · Wähle deine Sprachen
-  plan-marshall und pm-operator      1) English   2) Deutsch ← von deinem System (de_DE)
+  plan-marshall und pm-operator      1) English   2) Deutsch ←
+                                     von deinem System (de_DE)
   Was Modelle schreiben und lesen    3) wie oben   4) English ✎   5) Deutsch
   …
 Verwende Deutsch hier, English für Modelle? [Enter]   anders: 1-5   ?   › ⏎
@@ -48,6 +53,18 @@ Verwende Deutsch hier, English für Modelle? [Enter]   anders: 1-5   ?   › ⏎
 ----
 
 * `language.detect` and `language.record` print no line of their own beyond the result; `language.done` is the result line.
+* *Both languages, no theme*: the terminal is asked for the interface language and the language of the models in one state, because nothing was asked before it; the web app asks for its own language in each browser and for the second here (link:../web-app/onboarding-step-1.adoc#language[Web App, Onboarding, ① Language]). One line says so (`onboard.language.choose.web_note`), so that the two never read as contradicting each other. A theme is not asked: the terminal's own colours are used (xref:03-dialogues.adoc#language[Language of the Terminal]).
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`onboard.language.choose.web_note`
+|The web app asks each browser for its own language.
+|Die Web-App fragt jeden Browser nach seiner eigenen Sprache.
+|===
+
 * The state opens in the system's language where a pack exists (`LC_ALL`, `LC_MESSAGES`, `LANG`), else in English. A change of the interface language takes effect once it is recorded (`language.record`), from the next text on; a change of the model language marks the line `✎` and changes nothing else (xref:03-dialogues.adoc#language[Language of the Terminal]).
 
 Step 2, the ecosystems, is designed once for both clients: link:../shared/kit.adoc#ecosystems[The Kit, The Ecosystems].

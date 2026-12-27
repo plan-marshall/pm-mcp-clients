@@ -45,7 +45,7 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
 `projects` opens the explorer as the first level of the full-screen view of xref:15-overview.adoc[The Overview]: from a project, its actions; from _Running work_, the project's level of the overview; from a plan, its plan view (xref:16-plan-view.adoc[The Plan View]).
 
 ----
-plan-marshall  Projects                                                                                     !18 ▶3 ‖2
+plan-marshall  Projects                                                                           !18 3 d 4 h  ▶3  ‖2
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   Being added
 › ~/git/cui-parent   identity (2 of 10)
@@ -336,7 +336,7 @@ pm ›
 ----
 pm › project unenrol cui-http
 ✗ cui-http still runs work; unenrolling is refused while it does:
-    plan  http-retry-budget     execute · running     plan cancel http-retry-budget
+    plan  http-retry-budget     a model works 12 min  plan cancel http-retry-budget
     epic  http-hardening        running               epic cancel http-hardening
   → end them first, or release the project: project release cui-http
 pm ›

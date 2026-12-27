@@ -12,7 +12,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc#state-catalogue-settings[State Catalogue, The Machine's Settings], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../../../pm-mcp-core/doc/specification/credentials-and-enrolment/01-provider-credentials.adoc#provider-verification[CLI, Coordination & Security, Provider Verification], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/01-cli-and-installer.adoc#concurrent-changes[Concurrent Changes of a Setting]_
 
-Status: `AGREED`. The settings of the machine, behind _Settings_ in the rail and _Machine settings_ at the end of the onboarding: the page is the state `settings.choose`, reached from `onboard.completed` (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]). They show what the onboarding recorded and change it by running one aspect again, or through the settings' own states (a consent withdrawn, the documents mode, the diagram format, the cleanup's durations, a token rotated or replaced, an item of the kit); every change is audited. `AGREED` because the speech role's part, the line under ⑤ and the withdrawal of a speech consent, is built in the clients and the mock runtime and is not proven against a daemon. The engine carries the role, its states, its methods and its transcription, and the daemon does not: it does not serve `POST /api/v1/transcriptions`. The principles are those of the link:README.adoc#principles[Web App]. Names, times and figures in the sketches are examples.
+Status: `AGREED`. The settings of the machine, behind _Settings_ in the rail and the link at the end of the onboarding: the page is the state `settings.choose`, reached from `onboard.completed` (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]). They show what the onboarding recorded and change it by running one aspect again, or through the settings' own states (a consent withdrawn, the documents mode, the diagram format, the cleanup's durations, a token rotated or replaced, an item of the kit); every change is audited. `AGREED` because the speech role's part, the line under ⑤ and the withdrawal of a speech consent, is built in the clients and the mock runtime and is not proven against a daemon. The engine carries the role, its states, its methods and its transcription, and the daemon does not: it does not serve `POST /api/v1/transcriptions`. The principles are those of the link:README.adoc#principles[Web App]. Names, times and figures in the sketches are examples.
 
 [#layout]
 == Layout
@@ -25,7 +25,7 @@ Status: `AGREED`. The settings of the machine, behind _Settings_ in the rail and
 │  Machine settings                                                            │
 │                                                                              │
 │  How this machine is set up                                                  │
-│    ① Language     Deutsch, models English                        [ Change ]  │
+│    ① Languages    terminal Deutsch, models English               [ Change ]  │
 │    ② Ecosystems   Java, JavaScript, Documentation, General       [ Change ]  │
 │    ③ Harnesses    Claude Code 2.4.1 (default), OpenCode 1.9.0    [ Change ]  │
 │    ④ Models       4 models on 2 harnesses                        [ Change ]  │
@@ -65,7 +65,33 @@ Status: `AGREED`. The settings of the machine, behind _Settings_ in the rail and
 └──────────────────────────────────────────────────────────────────────────────┘
 ----
 
-The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries ① Language, ② Ecosystems, ③ Harnesses, ④ Models, ⑤ Roles, ⑧ Plans, the documents mode and the diagram format (`settings.diagrams-format`: `text`, the default, or `mermaid`); *Access* the paired devices and the network listener; *Credentials* ⑥ the credential store, ⑦ Providers and the tokens; *Consents* the remembered consents; *Retention* the cleanup's durations; *Kit* the machine's skills and MCP servers (link:../shared/kit.adoc#machine-kit[The Kit, The Machine's Kit]); *This browser* the theme and the language that belong to the browser alone (applied at once, kept in this browser, never sent to the machine). The first tab is `/settings?tab=setup`, the addresses `/settings/machine` and `/settings/browser` are replaced by `?tab=setup` and `?tab=browser`, and the page maps the aspects onto these tabs rather than onto a column chain.
+The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries ① Languages, ② Ecosystems, ③ Harnesses, ④ Models, ⑤ Roles, ⑧ Plans, the documents mode and the diagram format (`settings.diagrams-format`: `text`, the default, or `mermaid`); *Access* the paired devices and the network listener; *Credentials* ⑥ the credential store, ⑦ Providers and the tokens; *Consents* the remembered consents; *Retention* the cleanup's durations; *Kit* the machine's skills and MCP servers (link:../shared/kit.adoc#machine-kit[The Kit, The Machine's Kit]); *This browser* the theme and the language that belong to the browser alone (applied at once, kept in this browser, never sent to the machine). A person who looks for one language in the place of the other finds the way: the line ① _Languages_ names the terminal's and the models' language and says that the web app has a language of its own, with a link to _This browser_; there the choice is called _Language of the web app_ and says that the terminal and the models have languages of their own, with a link to _Setup_. The page's head offers no destination of the rail (link:navigation.adoc#ways-in[Navigation, One Way to a Destination]). The first tab is `/settings?tab=setup`, the addresses `/settings/machine` and `/settings/browser` are replaced by `?tab=setup` and `?tab=browser`, and the page maps the aspects onto these tabs rather than onto a column chain.
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`web.settings.languages.name`
+|Languages
+|Sprachen
+
+|`web.settings.languages.value`
+|terminal {interface}, models {model}
+|Terminal {interface}, Modelle {model}
+
+|`web.settings.languages.web`
+|The web app has a language of its own, set under {tab}
+|Die Sprache der Web-App stellst du unter {tab} ein
+
+|`web.settings.browser.language_web`
+|Language of the web app
+|Sprache der Web-App
+
+|`web.settings.browser.languages_machine`
+|The terminal and the models have languages of their own, set under {tab}
+|Die Sprachen des Terminals und der Modelle stellst du unter {tab} ein
+|===
 
 [#aspects]
 == A Later Run of One Aspect
@@ -75,7 +101,7 @@ The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries 
 * A later run of the harnesses offers the new ones and removes the missing ones (<<harnesses>>).
 * A later change of the credential store moves the tokens (link:onboarding-steps-4-7.adoc#store-move[Onboarding, A Later Change Moves the Tokens]).
 * *Ask the steward…* is the later run of the roles opened directly at the steward's consent (`roles.consent`); after the automatic run, it is where the operator asks a model for the first time.
-* A changed interface language is the language of every text from then on, as in the first run.
+* A changed interface language is the language of the terminal client and of the runtime's own texts from then on; a browser keeps its own, chosen at its first call and changed later under _This browser_ (link:entry.adoc#first-call[Entry, The First Call]).
 * *⑧ Plans* in a later run also shows the optional posture of a plan (`plan_defaults.posture`: minimal, standard, full), which the first run never asks: unset by default, so that a plan asks it in its start while no level sets it (link:onboarding-steps-4-7.adoc#plan-defaults[Onboarding, ⑧ Plans]).
 * An aspect a project sets for itself is changed in that project's setup, never here; the line says only what the machine provides.
 

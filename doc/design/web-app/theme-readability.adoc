@@ -17,7 +17,7 @@ Status: `AGREED`. This document is the design authority for theme readability, s
 [#overview]
 == Overview
 
-The web app supports both light and dark themes, chosen at the rail foot on a desktop, on the entry pages a phone shows and in the settings' tab _This browser_, as light, dark, or system, and remembered per browser. `system` follows the browser's `prefers-color-scheme`; an explicit choice overrides it, and the choice is applied before the first paint. Three rules keep every view readable in both themes, each with its check (<<verification-matrix>>):
+The web app supports both light and dark themes, asked at the first call (link:entry.adoc#first-call[Entry, The First Call]) and changed in the settings' tab _This browser_, as light, dark, or system, and remembered per browser. `system` follows the browser's `prefers-color-scheme`; an explicit choice overrides it, and the choice is applied before the first paint. Three rules keep every view readable in both themes, each with its check (<<verification-matrix>>):
 
 . **A control inherits its text colour:** the reset in `base.css` gives every button and field `color: inherit`, so no control falls back to the browser's default black text on a dark ground.
 . **Every token reference resolves:** a colour token a view or a component names is declared in `tokens.css`.
@@ -63,6 +63,15 @@ The tokens of design system v2 are declared in `pm-web-app/src/styles/tokens.css
 |`--color-overlay` |`rgb(0 0 0 / 0.7)` |`rgb(15 23 42 / 0.5)` |The scrim behind a dialog.
 |`--color-diff-removed` |`#3D1F24` |`#FBE3E1` |The ground of a removed line in a diff — a chat proposal's and a plan's changes — and nowhere else.
 |`--color-diff-added` |`#132E22` |`#DDF2E5` |The ground of an added line in a diff — a chat proposal's and a plan's changes — and nowhere else.
+|`--color-time-operator` |`#CC8720` |`#B86E00` |A segment of a bar of the time and the swatch of its list (waited for the operator; link:../shared/time.adoc#parts[The Time of a Plan, The Parts]), and nothing else.
+|`--color-time-build` |`#50A2D4` |`#4F9BD6` |A segment of a bar of the time and the swatch of its list (builds by plan-marshall; link:../shared/time.adoc#parts[The Time of a Plan, The Parts]), and nothing else.
+|`--color-time-models` |`#2C66C8` |`#1F5FBF` |A segment of a bar of the time and the swatch of its list (models worked; link:../shared/time.adoc#parts[The Time of a Plan, The Parts]), and nothing else.
+|`--color-time-external` |`#B985D4` |`#B77FD0` |A segment of a bar of the time and the swatch of its list (CI, reviews and other services; link:../shared/time.adoc#parts[The Time of a Plan, The Parts]), and nothing else.
+|`--color-time-other-work` |`#A54A9C` |`#80307F` |A segment of a bar of the time and the swatch of its list (waited for another plan; link:../shared/time.adoc#parts[The Time of a Plan, The Parts]), and nothing else.
+|`--color-time-paused` |`#AEB6C4` |`#5F6672` |A segment of a bar of the time and the swatch of its list (paused; link:../shared/time.adoc#parts[The Time of a Plan, The Parts]), and nothing else.
+|`--color-time-asleep` |`#8B95A7` |`#5F6672` |A segment of a bar of the time and the swatch of its list (the machine slept, drawn hatched; link:../shared/time.adoc#parts[The Time of a Plan, The Parts]), and nothing else.
+|`--color-time-runtime` |`#65718B` |`#8B919C` |A segment of a bar of the time and the swatch of its list (plan-marshall itself; link:../shared/time.adoc#parts[The Time of a Plan, The Parts]), and nothing else.
+|`--color-time-unmeasured` |`#8B95A7` |`#5F6672` |A segment of a bar of the time and the swatch of its list (not measured, drawn as an outline; link:../shared/time.adoc#parts[The Time of a Plan, The Parts]), and nothing else.
 |`--color-id-indigo` |`#87A0F0` |`#3F53A3` |The indigo identity fill of a mark; letters take `--color-on-id`.
 |`--color-id-indigo-tone-1` |`#BFD0FF` |`#293986` |Epic tone 1 of indigo; letters take `--color-on-id-tone-1`.
 |`--color-id-indigo-tone-2` |`#4458A1` |`#8BA6FD` |Epic tone 2 of indigo; letters take `--color-on-id-tone-2`.
@@ -153,6 +162,7 @@ What decides some of these values:
 * `--color-overlay` is the scrim behind a dialog: a faint dark veil in light, a deeper one in dark.
 * `--color-success-subtle` has a value of its own in both themes and is no alias of `--color-bg-subtle` (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]). It keeps `--color-text-primary`, `--color-text-secondary`, and `--color-success` at or above 4.5:1 on it in both themes, and `tokens.test.ts` measures all three pairs.
 * `--color-diff-removed` and `--color-diff-added` are the grounds of a diff's lines in a chat's proposal (link:chat.adoc#proposal[Chat and Voice, The Change Proposal]) and in a plan's changes (link:plan-view-interaction.adoc#changes[Plan View Interaction, The Changes Tab]), the one exception to one meaning per colour (link:components-tags.adoc#tag-colour[Tags and Kinds, One Meaning per Colour]). The text on them meets 4.5:1 in both themes: `--color-text-primary` 12.3:1 and 12.1:1 in dark, 14.5:1 and 15.1:1 in light; `--color-text-secondary` 7.3:1 and 7.1:1 in dark, 8.0:1 and 8.3:1 in light; `--color-text-muted` 4.9:1 and 4.8:1 in dark, 4.7:1 and 4.9:1 in light (removed, then added). Against the card's `--color-bg-surface` they differ by 1.1:1 to 1.3:1 only, which is enough because the signs `−` and `+` carry the meaning.
+* `--color-time-*` colour the nine parts of a plan's time in a bar and in the swatches of its list. A bar always lies on `--color-bg-surface`, where each of them reaches 3:1 in both themes (the lowest 3.0:1 in light, `--color-time-build`, and 3.1:1 in dark, `--color-time-models`). On the page's own ground some fall below it (2.8:1 in light), so a bar on another ground paints its own. Neighbours differ for a colour-blind reader too, a gap of `2px` in the surface colour separates them, and the list with the words stands beside the bar or one step deeper, so no part is told by its colour alone.
 
 === Mascot Palette Tokens
 

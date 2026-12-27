@@ -413,7 +413,7 @@ To switch scenarios:
 
 === Bundled Scenarios
 
-The module ships with six canonical scenarios, the ones link:src/main/resources/scenarios/primary.txt[`primary.txt`] lists and the interactive launcher offers; the Java catalog (`de.planmarshall.mock.StandardScenarios`) and `start.sh` both read that file:
+The module ships with seven canonical scenarios, the ones link:src/main/resources/scenarios/primary.txt[`primary.txt`] lists and the interactive launcher offers; the Java catalog (`de.planmarshall.mock.StandardScenarios`) and `start.sh` both read that file:
 
 * `StandardScenarios.ONBOARDING` (`"onboarding"`): the guided and automatic machine onboarding, the machine's settings, and the entry with browser pairing, paired devices, the LAN listener, and the shared operator interaction (UC-ONB-1..10, UC-ENT-1..2).
 * `StandardScenarios.RUNNING_WORK` (`"running-work"`): running work across projects, plans, and epics, a plan's process and intent, decisions, and the control of plans and epics (UC-PLN-1..6, UC-CTL-1..5).
@@ -421,6 +421,7 @@ The module ships with six canonical scenarios, the ones link:src/main/resources/
 * `StandardScenarios.REPORTS_AND_SYSTEM` (`"reports-and-system"`): the reports inbox, plan completion reports, the runtime lifecycle (drain, stop, restart), and cleanup and kept items (UC-PLN-6, UC-SYS-1..3).
 * `StandardScenarios.DESIGNER` (`"designer"`): the process designer with installed units at every level, the catalogue of building blocks, validation findings, placing, and removing (UC-PLN-3).
 * `StandardScenarios.FULLY_ONBOARDED` (`"fully-onboarded"`): the showroom. One fully onboarded machine with every operator domain populated at once (projects, running work, decisions, reports, system, settings, start, designer, and the event stream), so both clients can be walked end to end without switching scenarios.
+* `StandardScenarios.TYPICAL_RUN` (`"typical-run"`): a plan run of the size real work has, to see both clients with it (UC-PLN-1, UC-PLN-4, UC-PLN-6, UC-CTL-2). Up to four plans run side by side, three of them in the epic `offline-bookings`. Its plan `offline-queue` has the units and state names of the engine's catalogue at their real depth and takes about 32 hours from its start to its merge: 45 tasks, 29 of them from loop-backs and one from a failed build, and ten rounds of the landing in seven runs of `finalize`. See <<typical-run>>.
 
 A state is a jump target where the engine applies the operator facts it carries: `POST /mock/goto/<state>` enters it and re-seeds its control state (plans, epics, holds, settings, chats, reviews), its decisions, reports, projects, start entry, system lifecycle, cleanup job, and its designer registry (units, catalogue blocks, and enrolled projects merged over `designer.ready`, clearing prior in-memory designer edits; reset restores the scenario's start state) — so the views those facts concern show the state, not the scenario's start.
 
@@ -429,6 +430,82 @@ A start entry a state carries can refuse its creation: with the member `create_r
 A case is a state of one of these files. `<scenario>#<state>` starts in it, and `ScenarioRegistry` resolves the case names (`status-only`, `onboarding-happy`, `web-pairing`, the onboarding harness cases, and the per-flow cases) to their states.
 
 `StandardScenarios.ALL` provides an unmodifiable list of all delivered standard scenario names.
+
+[#typical-run]
+=== The Typical Run
+
+`typical-run.json` is generated and never edited by hand. The scripts in link:scripts/typical-run[`scripts/typical-run`] play the runs of all plans on one machine with a clock of its own and cut them at the instant of each state, so the process, the timeline, the bounds, the open items and the time of a state all come from the same history and agree with each other:
+
+* `catalogue.py`: the states of the engine with the outcomes that lead from one to the next, read from the list the tests use too, and what the composition of a plan leaves out.
+* `simulation.py`: the machine with its one build slot, and the record of a run. It refuses a step the engine does not allow.
+* `story.py`: what happens in the large plan, and the pieces every plan is told with.
+* `neighbours.py`: the plans beside it.
+* `texts.py`: every invented word: titles, deliverables, tasks, questions and what the checks found.
+* `cut.py`: what a run serves at an instant.
+* `answers.py`: the answers of the routes about one plan.
+* `typical_run.py`: the states of the scenario, the epic, the project and the machine; it writes the file.
+
+The scripts need Python 3.11 or later and nothing else:
+
+[source,bash]
+----
+python3 -B pm-mock-runtime/scripts/typical-run/typical_run.py
+----
+
+[cols="1m,3"]
+|===
+|State |What the plan does
+
+|execute.early |An early task of `execute` is with a model
+|decision.while-build-runs |A decision has waited for hours while a build still runs
+|execute.build-running |A build on this machine runs
+|finalize.concurrent-wait |CI, the analysis and two review bots are waited for at once
+|plan.paused |The operator paused the plan
+|plan.paused-with-question |The operator paused the plan, and a question of it is still open
+|loop-back.third |The third loop-back is being worked on
+|machine.slept |The machine slept over night and woke four minutes ago
+|plan.held |The plan is held until the operator acts
+|merge.mutex |The merge waits behind another plan
+|ended.merged |The plan has landed, with its completion report
+|ended.handed-back |The plan ended with its pull request handed back
+|time.unmeasured |As `ended.merged`, with a small plan beside it, and without a record of the six kinds of waits the runtime writes none for yet: CI, the merge queue, the merge mutex, a provider's rate limit, a prerequisite and the window of a review bot
+|time.unmeasured-running |The eighth round of the landing waits for its checks, those before it have no record, and the first plan of the epic was deleted
+|===
+
+A round of the landing is one attempt to land: from the start of a run of `finalize`, or from the end of a repair in the branch, to the start of the next attempt. What a round found is repaired by tasks in `execute` or in the branch itself, so a run of `finalize` can hold more than one round.
+
+The scenario serves members `pm-api` does not read yet. These stand in the contract of the local API already (link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#plan-time[Where the Time Went], link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#process-resource[The Plan's Process as a Structure], link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#timeline-resource[The Plan's Timeline] and link:../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#needs-operator-list[Everything That Waits]):
+
+* `time` of a plan, of its completion report and of an epic, where it stands in the epic's `resource`. The mock serves it as the scenario writes it and checks only that it is an object. In a plan's row stands the short form of it, `state_entered_at` and `wait`, and `created_at`. The row keeps `running_since` too, the name the clients read today;
+* of a decision that waits its `title`;
+* of a node its first and last entry and exit times. Its `unit` stands at the parts the plan leaves out only, which keeps the file small;
+* the timeline of the large plan, its newest 60 entries. The mock answers with them for every page, so they say that there is no other. An entry stands where the thing began and names the instant it ended, as the engine orders them. A `step.firing` ends with the states of its step, where the engine ends it at the next opening of the same step.
+
+The others are what the clients need for their design; where the engine answers otherwise, the scripts change with it:
+
+* the members of a plan's `bounds`. The contract says what stands there and names no member: the counters, the running jobs against their budgets and the open waits against the time they are expected to take. The counters are those the engine keeps, by its names (`PlanCounters` of `pm-mcp-core`): those of a repair once it was made, the restarts of the watch, the offers of each running task, the loop-backs of the outline and the re-plannings, each with its cap or with the engine's words why it has none. The `node_id` a client shows a counter at is an addition of the scenario. An ended plan has no `bounds`;
+* the `outcome` a node was left with; of a plan task its `title`, its `deliverable` and its `origin`; of a job its `job_id` and its `budget_seconds`;
+* an entry with `open` in the timeline for every open wait, also for one that began before the other entries.
+
+The plans beside the large one have a brief form of their process, with the states they have entered and those their tasks stand in, and no timeline. A build a worker started for itself, as in `decision.while-build-runs`, stands in the `bounds` and in the timeline, and at no node of the process.
+
+Where the time went is counted by the rules of the engine (plan `PLAN-CL-111` of `plan-marshall/pm-mcp-core`): an instant counts once, in the first group that covers it: asleep, operator, paused, external, build, other work, models, runtime. A wait that is open counts up to now. A time without a record is `unmeasured`, never the time of the runtime. The seconds of `reasons` can overlap, as those of checks and reviews that wait at once do, and are never added up. Where the contract leaves a choice, the scenario takes this one:
+
+* Several waits are open at once: the first of them, which the row carries, is one whose group counts the present second.
+* The plan is paused or held, or the machine sleeps: what ends outside meanwhile is open until the plan goes on, and its last change is one from before. The engine takes in no event of a plan that stands still.
+* Builds and Git have a record wherever they run. Today the runtime writes none for those inside a composite job, as the sweep at the end of `execute` is.
+* A figure has decimals only where an instant has them. The plan `conflict-rules` runs between the whole seconds, so its figures and those of the epic have three; all others are whole.
+* A plan of the epic was deleted: its tombstone is all that is left of it, when it ended and when it was deleted, and answers for its report too. The operator had it cleaned up on the day after its end; the engine itself offers a plan for it after 30 days. It has no entry among the `plans` of the epic's `time`, and `at_least` says that `operator_seconds` is a minimum.
+
+The event `plan.wait_changed` is not in the scenario, because the mock refuses an event whose name `pm-api` does not know.
+
+What the plan leaves out stands where the engine lists it: behind the root's own states, each part by its bare name, with the reason and the unit it belongs to.
+
+Three test classes hold the scenario to this. Every check of the first and the third that looks for contradictions is run against planted faults too:
+
+* `TypicalRunScenarioTest`: the parts of the time add up to the whole and to each phase, every open wait has its step in the process and its entry in the timeline, and every plan goes from state to state as the engine does. The states, outcomes and roles of the engine stand in `src/test/resources/engine-state-catalogue.txt`, with the commit they were read at.
+* `TypicalRunTimeTest`: the rules of the time.
+* `TypicalRunFiguresTest`: what one answer says holds in the others: durations, budgets, counters, tasks, tokens, slots, questions and decisions. A report records the decisions, the plan's own calls and why tasks were not measured as the runtime does.
 
 == Extending the Mock Runtime
 

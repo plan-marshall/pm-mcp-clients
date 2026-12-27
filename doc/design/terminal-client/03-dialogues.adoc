@@ -371,7 +371,11 @@ A refused request is printed as a `✗` line with the text of its error code fro
 
 |`○`
 |`o`
-|planned / pending state
+|not reached or not begun
+
+|`↻`
+|`~`
+|a round that found something and repaired it (link:../shared/plan-route.adoc#rounds[The Route of a Plan, A Round])
 
 |`✓`
 |`+`
@@ -415,7 +419,31 @@ A refused request is printed as a `✗` line with the text of its error code fro
 
 |`‖`
 |`\|\|`
-|paused, pausing and held
+|paused and pausing
+
+|`≡`
+|`=`
+|a build by plan-marshall (link:../shared/time.adoc#parts[The Time of a Plan, The Parts])
+
+|`↗`
+|`@`
+|a wait for CI, a review or another service
+
+|`»`
+|`&`
+|a wait for another plan
+
+|`█`, `░`
+|`#`, `.`
+|in a bar, the time that was measured and the time that was not
+
+|`×`
+|`x`
+|how often a phase or a step ran
+
+|`“`, `”`, `„`
+|`"`
+|the marks around a name in a sentence
 
 |`◆`
 |`<>`
@@ -457,7 +485,7 @@ A refused request is printed as a `✗` line with the text of its error code fro
 * The state glyphs of the plan view are a table keyed by the node's state, listed once in
   link:../shared/plan-view.adoc#states[Plan View, The State of a Node]: the state "not in this plan" and
   the separator share the code point `·` but keep their own ASCII fallbacks (`.` for the state,
-  `-` for the separator), and `–` (not taken) stays `-`. The rows above that name a state glyph name
+  `-` for the separator), and `–` (not needed) stays `-`. The rows above that name a state glyph name
   the glyph as it appears in a line; where they differ from that table, the table is authoritative.
 
 * *Copying*: `web copy` copies the URL of the open pairing code, or the web app's URL when the console holds no code, and `web copy ssh` the ssh command that forwards the port. Both print the text first, on every terminal, and then write the terminal's clipboard sequence (OSC 52), which reaches the clipboard of the operator's own computer also over SSH. Whether a terminal honours OSC 52 cannot be detected, so after a copy the client says `Copied, if your terminal allows it; the text is above.` and the text stays on the screen to select. Where the terminal takes no sequence (no terminal, `TERM=dumb`; xref:04-console.adoc#notifications[Notifications] names the same rule) none is written and the line claims no copy: `Not copied: this terminal takes no clipboard sequence. The text is above; select it there.` (`operator.console.copy_shown`). The platform's clipboard tool on a local terminal (`pbcopy`, `wl-copy`, `xclip`) is an *Open item*: it is not built.

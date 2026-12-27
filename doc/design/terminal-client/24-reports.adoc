@@ -16,17 +16,17 @@ What a report is, what it shows, and how it is read is link:../shared/reports.ad
 == Commands
 
 ----
-  reports [--project <project_id>|.] [--older]   the unread reports, grouped, newest first; the next page
+  reports [--project <project_id>|.] [--older] [--json]   the unread reports, grouped, newest first; the next page
   reports read <report_id>... | --all       mark one or several read, or the reports the first page it reads lists
   reports open <report_id>                  its detail; reads it
-  plan report <plan_id> [--tokens [--components]]   an ended plan's completion report; with its tokens by phase, role, and model
+  plan report <plan_id> [--time] [--tokens [--components]]   an ended plan's completion report; with its time by phase; with its tokens by phase, role, and model
 ----
 
 * All are operator acts, in the console and as one shell command, except the two reads `reports` and `plan report`, which run without the checks; they ask nothing, so `--no-input` changes nothing. `reports open` runs only a detail that is the local-API path of a view a read verb shows (`plan`, `plan report`, `epic`, `project`); every other detail is refused as `operator.reports.open_refused` and leaves the report unread.
 * *A report's id* is the one the runtime gives it (`rep-0142`); `Tab` completes the ids of the unread ones.
 * `reports` without a project prints every project's; `--project .` the project of the working directory.
 * `reports read --all` reads the unread list first, in the console and as one shell command alike, and marks read the ids that list carried (link:../shared/reports.adoc#read[Reports, Reading a Report]); it keeps no listing of its own to read from. It prints how many it read; with no unread report it prints `0 reports marked read.` and marks nothing. A report that arrived since the list was read stays unread. When more unread reports remain beyond that first page it says so and points at the list, which now starts with them: `2 older unread reports remain. Run reports to see the unread list.` (`operator.reports.read_all.older`).
-* `reports open` maps the local-API path of the report's `detail` (link:../shared/reports.adoc#wire-detail[Reports, The Wire Shape]) to the read verb of its view and prints that (`plan`, `epic`, `project`: `/api/v1/plans/<plan_id>/completion` to `plan report <plan_id>`, `/api/v1/plans/<plan_id>` to `plan <plan_id>`, `/api/v1/epics/<epic_id>` to `epic <epic_id>`, `/api/v1/projects/<project_id>` to `project <project_id>`), and refuses every other detail — the cleanup, the decision view, a text that is no path — as `operator.reports.open_refused` without reading the report. A `system.cleanup_due` report (`detail` `/api/v1/system/cleanup`) is therefore refused by `reports open`: to act on it, run the verb `cleanup` directly (xref:26-cleanup.adoc[Cleanup]). It reads the report in the same act as the view it ran.
+* `reports open` maps the local-API path of the report's `detail` (link:../shared/reports.adoc#wire-detail[Reports, The Wire Shape]) to the read verb of its view and runs it (`plan`, `epic`, `project`: `/api/v1/plans/<plan_id>/completion` to `plan report <plan_id>`, `/api/v1/plans/<plan_id>` to `plan <plan_id>`, `/api/v1/plans/<plan_id>/tasks/<task_id>/activity` to `plan <plan_id> --activity <task_id>`, `/api/v1/epics/<epic_id>` to `epic <epic_id>`, `/api/v1/projects/<project_id>` to `project <project_id>`, and the path of a decision below a plan or an epic to that `plan` or `epic`), and refuses every other detail — the cleanup, a decision of a project, a start or the machine, a text that is no path — as `operator.reports.open_refused` without reading the report. A `system.cleanup_due` report (`detail` `/api/v1/system/cleanup`) is therefore refused by `reports open`: to act on it, run the verb `cleanup` directly (xref:26-cleanup.adoc[Cleanup]). It reads the report in the same act as the view it ran. A report without a detail says so (`operator.reports.no_detail`), and so does one the client cannot read at all (`operator.reports.detail_unreadable`); both stay unread, as in the web app, and `reports read <report_id>` marks them read.
 * Marking read a report that is already read, here or in another client, is no error: `rep-0142 was already read.` (`operator.reports.already_read`); an id that is no report of this machine is refused (`operator.reports.not_found`).
 * `plan report` on a plan that has not ended is refused with its state (`fix-relay is running; its completion report follows when it ends`).
 
@@ -94,7 +94,7 @@ pm › config roles --pro
 `R` in the overview (xref:15-overview.adoc#full-screen-keys[The Overview, Keys]) opens the unread reports as a level of the same view; the footer of the overview's level of projects carries the count while there are unread reports (`R 5 reports`, `operator.overview.keys.reports`).
 
 ----
- plan-marshall  Reports · 5 unread                                !18 ▶3 ‖2
+ plan-marshall  Reports · 5 unread                      !18 3 d 4 h  ▶3  ‖2
  ─────────────────────────────────────────────────────────────────────────────
   pm-mcp-clients
     ◇ relay-hardening
@@ -136,39 +136,90 @@ The keys are keys of navigation, the same in every language, like those of the o
 [#completion]
 == A Completion Report
 
-`plan report <plan_id>` prints link:../shared/completion-report.adoc[Completion Report] into the scrollback; in the full-screen view `c` on an ended plan's view opens it as a level (xref:16-plan-view.adoc#ended[The Plan View, An Ended Plan]), and `Esc` goes back.
+`plan report <plan_id>` prints link:../shared/completion-report.adoc[Completion Report] into the scrollback; in the full-screen view `c` on an ended plan's view opens it as a level (xref:16-plan-view.adoc#ended[The Plan View, An Ended Plan]), and `Esc` goes back. In the level `w` shows and hides the phases of the time and `t` the tokens by phase, role and model; in the plan view the same keys show the parts of the time and the tokens by phase and role (xref:16-plan-view.adoc#full-screen-keys[The Plan View, Keys]).
 
 [source,text]
 ----
-pm › plan report fix-relay
-fix-relay · completion report · merged · #214 · today 11:20
-  in pm-mcp-clients › relay-hardening                    plan fix-relay
-  outcome        merged: the pull request #214 was merged into main
-                 https://github.com/plan-marshall/pm-mcp-clients/pull/214
-  reason         —
-  ran            2 h 40 min, 08:40 to 11:20 · paused 20 min by you
-  deliverables   3 of 3 done
-                   done  cursor write order
-                   done  a test per transport, websocket and SSE
-                   done  fsync of the cursor file
-  re-planning    1 · after the base moved (09:55): TASK-5 added
-  decisions      2 · Q-003 Rebase onto main (you, the web app) · Q-005 (the plan)
-  own calls      3
-                   shortcut            reuse the existing SSE adapter for the websocket path
-                                       limit the single-subscriber path only · ends when a second subscriber connects · conflicts with a test per transport, websocket and SSE
-                   design call         the relay writes the cursor, the client never does · consistent
-                   replaced dependency  a file-backed cursor replaces the in-memory one · consistent
-  change map     partial · cause: the vendored tree is not tracked
-                   relay ──> cursor ──> fsync
-                     └────> sse ──────> websocket (not traced)
-  tokens         ≥ 412 k (≥ 380 k in · ≥ 32 k out) · 2 h 40 min
-                 6 workers · 3 models · 3 of 41 tasks not measured
-                 plan report fix-relay --tokens
+pm › plan report offline-queue
+Bookings survive a lost connection · completion report
+  merged · #412 · today 15:59
+  in ferry-booking › Bookings without a connection   plan offline-queue
+  Outcome        the pull request #412 was merged into main
+                 https://github.com/example/ferry-booking/pull/412
+  Reason         —
+  Ran            31 h 54 min, Mon 08:05 to Tue 15:59
+    ! waited for you            4 h 54 min       15 %  ███████████
+    ≡ builds by plan-marshall   3 h 34 min       11 %  ████████
+    ▶ models worked            10 h 38 min       33 %  ████████████████████████
+      35 min of it waited for a free model slot
+    ↗ CI and reviews            4 h 19 min       14 %  ██████████
+    » waited for another plan        7 min  under 1 %
+    ‖ paused                        47 min        2 %  ██
+    z the machine slept          7 h 3 min       22 %  ████████████████
+    · plan-marshall itself          31 min        2 %  █
+  Longest waits
+    z the machine slept                                    7 h 3 min  Tue 00:36
+    ! Q-041 Which booking wins when two devices took t…   2 h 56 min  Mon 11:45
+    ! Q-036 How long may a booking wait for the line?         58 min  Mon 08:43
+    ‖ paused                                                  47 min  Mon 19:29
+    ! references.json changed outside plan-marshall           38 min  Tue 09:54
+  by phase: plan report offline-queue --time
+  Change         68 files · +3351 −536 · 3 unplanned
+  Deliverables   8 of 8 done
+                   done  Store a booking on the device
+                   done  Send waiting bookings when the line is back
+                   done  Show that a booking is waiting
+                   done  Refuse a sailing that is full
+                   done  Keep payments out of the waiting list
+                   done  Expire what waits too long
+                   done  Report the waiting bookings to the harbour
+                   done  Describe the offline mode
+  Re-planning    1 · after the base moved (22:54): no task changed; the change
+                 was rebased and is checked again
+  Decisions      5
+                   Q-033 Which sailings can be booked without a connection?
+                         Those of today and tomorrow · you, the console
+                   Q-036 How long may a booking wait for the line?
+                         Until its sailing departs · you, the web app (laptop)
+                   Q-041 Which booking wins when two devices took the last
+                         seat?
+                         The first one the harbour received · you, the console
+                   Q-043 Does the harbour's report count a refused booking?
+                         No · a quorum
+                   Q-047 A test file holds what looks like a real phone number.
+                         What shall happen to it?
+                         Keep it, it is invented · you, the console
+  Own calls      2
+                   shortcut            the report to the harbour is sent once a
+                                       minute
+                                       limit a minute of delay · ends when the
+                                       harbour can be told at once · consistent
+                   design call         a waiting booking has no number until
+                                       the harbour gives one · consistent
+  Tokens         ≥ 3.96 M (≥ 3.60 M in · ≥ 0.35 M out)
+                 146 workers · 4 models · 20 of 173 tasks not measured
+                 plan report offline-queue --tokens
 pm ›
 ----
 
+* `--time` adds below the longest waits each phase with its runs, its time and what most of it was (link:../shared/time.adoc#report[The Time of a Plan, Why It Took So Long]):
++
+[source,text]
+----
+  By phase       runs         time  most of it
+    init            1        2 min  ! waited for you 2 min
+    refine          1       26 min  ! waited for you 14 min
+    outline         2   1 h 35 min  ! waited for you 58 min
+    plan            1       11 min  ▶ models worked 11 min
+    execute         7   9 h 44 min  ▶ models worked 4 h 57 min
+    sanity-check    7       30 min  ≡ builds by plan-marshall 24 min
+    finalize        7  19 h 24 min  z the machine slept 7 h 3 min
+----
+
+* *The title* stands first (link:../shared/texts-and-languages.adoc#titles[Texts and Languages, Titles and Ids]); how the plan ended, its pull request and when stand behind it, on the next line where they do not fit. *The project, the epic and the plan's id* stand below, and the change (`report.completion.change`) before the deliverables, as on the page.
+* *A decision* is its id and its question, and below them, indented to the question, the answer with who gave it and where: in the terminal, or in the web app with the device (`report.completion.decision_by`).
 * The states of the deliverables are words (`done`, `not done`, `dropped`), never a glyph alone. Tokens are counted in the number format of link:../shared/texts-and-languages.adoc#numbers[Texts and Languages, Numbers], never in money.
-* *Own calls* and *Change map* are those of link:../shared/completion-report.adoc#layout[Completion Report, Layout], printed in the order the runtime recorded them. The change map's diagram is printed as delivered, its leading spaces kept, in the fixed-width font of the console; it is never redrawn or re-wrapped.
+* *Own calls* and *Change map* are those of link:../shared/completion-report.adoc#layout[Completion Report, Layout], printed in the order the runtime gives them, shortcuts first. The change map's diagram is printed as delivered, its leading spaces kept, in the fixed-width font of the console; it is never redrawn or re-wrapped.
 [source,text]
 ----
 pm › plan report fix-relay --tokens
@@ -194,7 +245,7 @@ pm ›
 ----
 
 * `--tokens` prints the report's section Tokens (link:../shared/completion-report.adoc#tokens[Completion Report, Tokens]) after the report: the total with its split and the wall time, the coverage, the tokens by phase, by role, and by model, and the waste, each a line as below; `--components` adds below each line its raw components as the harnesses reported them (`input 310 k · cache read 62 k · cache write 8 k · output 29 k · reasoning 3 k`, a component a harness does not report `not reported`). Nothing of it is money or a limit.
-* `plan <plan_id>` prints the plan as it ended; `plan chat <plan_id>` opens the chat about it (xref:19-actions.adoc#chat-ended[A Chat About Ended Work]).
+* `plan <plan_id>` opens the plan as it ended, and `--print` prints it (xref:16-plan-view.adoc#ended[The Plan View, An Ended Plan]); `plan chat <plan_id>` opens the chat about it (xref:19-actions.adoc#chat-ended[A Chat About Ended Work]).
 
 [#reports-texts]
 == Texts of the Terminal
@@ -252,6 +303,14 @@ The texts of the reports are those of link:../shared/reports.adoc#texts[Reports,
 |`operator.reports.tokens_hint`
 |plan report {plan} --tokens
 |plan report {plan} --tokens
+
+|`operator.reports.longest`
+|Longest waits
+|Längste Wartezeiten
+
+|`operator.reports.time_hint`
+|by phase: plan report {plan} --time
+|nach Phase: plan report {plan} --time
 
 |`operator.reports.components_hint`
 |raw components: plan report {plan} --tokens --components
