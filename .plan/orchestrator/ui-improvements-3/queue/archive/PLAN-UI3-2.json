@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-UI3-2",
+  "slug": "marshal-bear-model",
+  "workstream": "WS-02",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "ui3-2-marshal-bear-model",
+  "pr": "#1007, #1011",
+  "landing": "landings/PLAN-UI3-2.md",
+  "seq": 3
+}

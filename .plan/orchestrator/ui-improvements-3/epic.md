@@ -144,7 +144,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 10 | Setting up the machine, and its settings | 80 | 5 |
 | 11 | Projects, starting work, and the decomposition of an epic | 70 | 6 |
 | 12 | System, cleanup, the list of reports, and the process designer | 75 | 6 |
-| 13 | The bear in its places, the German acts, and the last pass over the web app | 75 | 2, 5, 7, 8, 9, 10, 11, 12 |
+| 13 | The bear in its places, the German acts, and the last pass over the web app | 100, in two pull requests | 2, 5, 7, 8, 9, 10, 11, 12 |
 | 14 | What is done is what the person chose: acts, answers, reviews and the chat | 70 | – |
 | 15 | Printed output holds together, and a refusal says what to do | 80 | 14 |
 | 16 | The overview, and the page of a plan: its state and its process | 75 | 4, 15 |
@@ -156,6 +156,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 22 | One word for one thing, and the help in both languages | 85 | 13, 14, 15, 16, 17, 18, 19, 20, 21 |
 
 - Correction: C and D do not start at once, as noted before. No client reads the list of open waits, so PLAN-UI3-4 comes first.
+- [2026-12-28] PLAN-UI3-13 counted again after PLAN-UI3-2: the pictures are in place, the views of the 37 places were missing in its surface.
 - PLAN-UI3-10, -15 and -22 are estimated above 75 (rule 3). Each names what becomes its second part above 90.
 - **Not in any plan, and beyond the ten:** the timeline (plan G 4 and 5), the decisions of a plan with their log, the harness bundles, the escalation of a role (each needs its design first); `kit` (the design is complete, the bodies of its routes are specified nowhere); the export of the log of decisions (no transcript, no route for its audit found); plan E (waits for the engine); the web app's catalogue settings. The operator, 2026-12-27: they come on top of the ten, each as a plan of its own or joined to one not started yet, below 90 files.
 - `located/` is a lead, written without running anything.
@@ -163,7 +164,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 ## Queue annotations
 
 - PLAN-UI3-1 (staged 2026-12-26 on the operator's word) — WS-01, ports 21010/21011, five deliverables, about 40 files: `ui-audit` reworked (web or cli, visual or code, normal or full) and the new `ui-design` (optimize, add, rethink), both made with `skill-creator`. It reads the scripts and boards of PLAN-41, PLAN-42 and PLAN-43 and shares `ScreenCaptureIT.java` and `27-tui-testing.adoc` with PLAN-27. All four have landed (2026-12-27): free to emit.
-- PLAN-UI3-2 (staged 2026-12-26 on the operator's word) — WS-02, ports 21020/21021, six deliverables, about 70 files, most of them pictures: the mascot as a model built by scripts in Blender and drawn as a cartoon, bred with the operator in generations (shape, face, drawing, clothes, poses), its files, a trial of a movement. It stops after every generation. It runs; its first part is open as #1007 (89 files). The proposed plan B of PLAN-43 follows it.
+- PLAN-UI3-2 has shipped (#1007, #1011, 2026-12-27), no blocker, no major: `landings/PLAN-UI3-2.md`. The app draws one marshal everywhere; the poses get their places with PLAN-UI3-13.
 - PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there.
 
 ## Decisions
@@ -183,6 +184,9 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - 2026-12-27 — The operator: land, then PLAN-UI3-6 first; what waits for a design or a contract comes on top of the ten plans; "pausiert"; the du form also in the terminal's menus.
 
 ## Open Defects
+
+- PLAN-UI3-2's landing message is `complete: false`: the fact `runbook_lane` is missing (found 2026-12-28).
+  [keep: owed_outside — the message is written by plan-marshall's runbook lane]
 
 ## Watches
 

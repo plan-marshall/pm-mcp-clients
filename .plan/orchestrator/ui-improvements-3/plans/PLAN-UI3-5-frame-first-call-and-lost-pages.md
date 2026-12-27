@@ -66,6 +66,7 @@ What a person meets before the work: pairing, the first question of a browser, t
 
 ### Settle first
 
+- WR2-058 speaks of the big waving mascot: since #1011 the page shows the default marshal with his clipboard. The finding, that a pairing that has ended looks like a first visit, is unchanged.
 - `helpers/pairing.js` of the browser tests sets neither theme nor language, so every test that pairs would meet the new page: change the helper first.
 - A browser that keeps only one of its two values: ask again for the missing one only.
 

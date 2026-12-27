@@ -70,6 +70,7 @@ About 400 descriptions of commands and options are English on a German screen, a
 
 ### Settle first
 
+- Texts still different from the design after the other plans: "Cancel the epic" for "End the epic", and the word `cli` of the wire, which both clients print as it is; it gets a word.
 - For CR2-119, CR2-342, CR2-379 and CR2-399 the shared glossary (`texts-and-languages.adoc`) decides first; the catalogues follow it.
 - `draining` is "stops when the work is done" / "stoppt, sobald die Arbeit fertig ist"; `25-system.adoc:299` follows (CR2-310).
 

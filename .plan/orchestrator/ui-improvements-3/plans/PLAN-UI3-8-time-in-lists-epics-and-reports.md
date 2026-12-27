@@ -80,6 +80,7 @@ Plans F and G of the design review for the web app: every list says how long a p
 
 ### Settle first
 
+- `overview.epic.waits.held` differs from the design and `overview.epic.waits.unreadable` stands in no document any more (from the document review, open at `2319826aa`): the first follows, the second goes, in both clients.
 - The epic's row (minor 4 of PLAN-43's landing): `state_entered_at` and `wait` as in a project's answer, and nothing where they are not served.
 - `total_seconds` of an ended item is not served: that column stays out.
 

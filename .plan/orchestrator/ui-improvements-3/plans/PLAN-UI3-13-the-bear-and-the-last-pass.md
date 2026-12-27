@@ -13,12 +13,12 @@ Plan B of the design review, and the pass that needs everything else in place: t
 ## Deliverables
 
 1. **The poses**
-   - What: The pictures are put into use, whole figure and bust; those of today go.
+   - What: Each place gets its own pose. The 36 files (`source` and eight poses, whole and bust, `1x` and `2x`) are in `pm-web-app/src/lib/assets/mascot/` since PLAN-UI3-2, and every pose draws `source` today. `MASCOT_POSES` gets `confused` and `questioning`, and each pose its own files with their own width. The bear of the rail stays `source`. The tests that expect `source` for every pose change, and the size test covers every row.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
 2. **One place chooses the pose**
-   - What: By the code of the error; the 37 places of the table show theirs, the other 109 stay without.
+   - What: By the code of the error; the 37 places of the table show theirs, the other 109 stay without. `heldFigure.ts` holds the whole `searching` figure only; the design asks for its bust too.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
@@ -33,7 +33,7 @@ Plan B of the design review, and the pass that needs everything else in place: t
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 4. **The last places**
-   - What: Acts at one edge in the settings. Then a look at every view this epic changed, in both languages, at 390 and 1440: what the plans broke between them is repaired here.
+   - What: Acts at one edge in the settings. Then a look at every view this epic changed, in both languages, at 390 and 1440: what the plans broke between them is repaired here. `brand-s12-screenshots.spec.js` fails in two cases on `main`: *revoked device* looks for the tab `Access`, which is `Zugang` in German, and *rail-foot bear* expects the bear on `fully-onboarded`, where What waits draws its own figure and hides him.
    - Findings:
      - WR2-215 (minor): Settings, act of a row: The act stands left below its row in Setup, right in Credentials, and within one list at both places: Consents at 768 en has the first "Withdraw" at the right, the…
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
@@ -47,13 +47,15 @@ Plan B of the design review, and the pass that needs everything else in place: t
 
 ### Settle first
 
-- The pictures, their number and the name of the animal come from PLAN-UI3-2.
-- The bust follows the texts: "below the chest". Three places are missing in the table of `brand-mark-mascot-places.adoc`.
+- Settled by PLAN-UI3-2: a bear, "the marshal", eight poses and `source`. `thumbs-up` and `hat-off` are spare and have no files in the app.
+- **A trap:** `NavRail.test.ts:434-440` compares the rail with `mascotFiles('welcome', 'bust')`. Once `welcome` has its own files it fails; compare with `source`, do not change the CSS.
+- Each bust is drawn by the model: `source` ends at the shoulders, the poses at the chest or lower. `brand-mark-mascot.adoc:79` says "head and shoulders" for all, `components-brand.adoc:45` names eight poses; both follow the code. The comment in `routes/dev/components/+page.test.ts:12` names a limit that no longer holds.
+- Three places are missing in the table of `brand-mark-mascot-places.adoc`: `SourceList`, `DecompositionReviewView` and one in `SystemView`, all without a bear.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is about 100, so **two pull requests**: deliverables 1 and 2 (about 50), then 3 to 5 (about 50). Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -69,7 +71,7 @@ Plan B of the design review, and the pass that needs everything else in place: t
 
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 75 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the pull request is about 100 files in two parts, each below 90 — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -121,6 +123,25 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/web-app/brand-mark-mascot.adoc`
 - HYPOTHESIS: `doc/design/web-app/brand-mark-mascot-places.adoc`
 - HYPOTHESIS: `doc/design/web-app/components-brand.adoc`
+- HYPOTHESIS: `pm-web-app/src/lib/views/CleanupView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/CompletionReportView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/DecisionView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicDecompositionView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/InboxView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/OverviewView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/PlanView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ReportsView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/StartView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/SystemView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/OnboardingView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/PairingView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/MissingScreen.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/CompletedScreen.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/ModeScreen.svelte`
+- HYPOTHESIS: `pm-web-e2e/tests/pairing.spec.js`
 
 ## Dependencies and Sequencing
 

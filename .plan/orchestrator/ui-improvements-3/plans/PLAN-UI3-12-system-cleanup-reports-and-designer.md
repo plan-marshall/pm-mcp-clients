@@ -109,6 +109,7 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
 
 ### Settle first
 
+- The step names of `system.cleanup.residue.step` differ from the design (from the document review, open at `2319826aa`): they follow it.
 - Kept items are no longer "released" (WR2-235, WR2-254): "let go" / "loslassen", in `cleanup-texts.adoc`.
 - The upgrade stands in one place (WR2-364): the row _Update_ in `system.adoc:62`; the banner goes.
 - The subject of a report stays as designed (`ended: merged (#214)`); the row and the trail name the plan more clearly (WR2-222).

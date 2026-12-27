@@ -89,6 +89,7 @@ The screens where a person answers. Today the question can change under the hand
 
 ### Settle first
 
+- The catalogue lacks `web.voice.recording_limit` (`chat.adoc`; from the document review, open at `2319826aa`): it comes with the recording in the chat.
 - Whether a closed decision can be read is asked as D-1 in the documentation: until then the page shows the question and the answer it still knows, else the id.
 - Which item a drafted plan belongs to is not served (L3-2 of PLAN-39): the act is off where the client does not know it.
 - The address of a decision does not name the kind of its scope, so a plan and an epic of one id share it: the web app's own address gets the kind.

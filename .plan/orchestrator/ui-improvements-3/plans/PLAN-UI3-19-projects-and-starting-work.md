@@ -87,6 +87,7 @@ The state of a project is one thing on every screen, a start shows what the plan
 
 ### Settle first
 
+- `project.adding.abandon` differs from the design (from the document review, open at `2319826aa`): it follows it, and the web app's use of the key too.
 - `project <id>` stands in line 42 of `01-commands.adoc` and has no verb in line 187: it stays, as the read of one project (CR2-022).
 - The follow-up of an entry (CR2-199) needs a design and a member nobody serves: named in the landing, not built.
 - The word the client chooses for a release with `--force` names the pending landings and asks (CR2-164).
