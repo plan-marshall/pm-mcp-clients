@@ -44,8 +44,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-import de.planmarshall.api.decision.DecisionAnswerRequest;
 import de.planmarshall.api.chat.ChatResource;
+import de.planmarshall.api.decision.DecisionAnswerRequest;
 import de.planmarshall.api.decision.DecisionEnvelope;
 import de.planmarshall.api.decision.DecisionInterpretation;
 import de.planmarshall.api.decision.DecisionScope;

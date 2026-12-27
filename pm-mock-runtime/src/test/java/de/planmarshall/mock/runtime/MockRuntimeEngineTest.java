@@ -1298,7 +1298,7 @@ class MockRuntimeEngineTest {
         var path = "/api/v1/plans/fix-relay/decisions/" + question;
         var auth = Map.of("Authorization", "Bearer " + runtimeToken);
         try (var live = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.RUNNING_WORK), runtimeToken,
-                deviceSecret)) {
+                     deviceSecret)) {
             live.switchScenario(DECISION_SCENARIO);
             assertEquals(200, send(live, "GET", path, auth, new byte[0], false).status());
 
@@ -1322,7 +1322,7 @@ class MockRuntimeEngineTest {
                         decision(question, "plan", "plan fix-relay"),
                         decision(question, "plan", "plan storage-v2"))))), DECISION_SCENARIO));
         try (var live = new MockRuntimeEngine(registry, registry.resolve(StandardScenarios.RUNNING_WORK), runtimeToken,
-                deviceSecret)) {
+                     deviceSecret)) {
             live.switchScenario(DECISION_SCENARIO);
 
             assertEquals("decisions.asked", live.currentStateId());

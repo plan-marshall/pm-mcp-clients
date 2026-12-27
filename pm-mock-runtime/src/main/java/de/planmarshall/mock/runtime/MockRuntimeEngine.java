@@ -9917,7 +9917,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return asking.kind().wire().equals(JsonTree.string(scope, "kind"))
                 && Objects.equals(asking.id(), JsonTree.string(scope, KEY_ID))
                 && (asking.kind() != EventScopeKind.WORKSPACE
-                        || Objects.equals(asking.projectId(), JsonTree.string(scope, KEY_PROJECT_ID)));
+                || Objects.equals(asking.projectId(), JsonTree.string(scope, KEY_PROJECT_ID)));
     }
 
     /** Closes the open decision the event names. */
