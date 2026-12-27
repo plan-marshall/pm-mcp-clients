@@ -678,7 +678,7 @@ class Figure:
         g.line(shapes.stroke(lay([(0.10, -0.42), (0.20, -0.52), (0.36, -0.44)], -0.70), self.pen, (0.4, 0.8), 20))
 
     def build_legs(self) -> None:
-        """Legs and feet, with or without trousers."""
+        """Legs, with or without trousers; `model.py` draws the feet."""
         v, hip = self.v, self.hip
         dressed = v['trousers'] >= 0.5
         cloth = 'trousers' if dressed else 'fur'
@@ -711,21 +711,6 @@ class Figure:
                     z = ankle + (0.52 if edge * side > 0 else 0.60) * v['foot_h']
                     fold = [(at, -3, z), (at - edge * long * 0.5, -3, z + 0.07), (at - edge * long, -3, z + 0.02)]
                     g.line(shapes.stroke(fold, self.pen, (1, 0.2), 16))
-            foot = self.group('feet')
-            fx = x + side * 0.17 * v['foot_w']
-            h, w = v['foot_h'], v['foot_w']
-            out = np.array([-side * w, h])  # drawn as the left foot of the picture
-            low = np.array([fx, v['line_w']])
-            mesh = shapes.puff(shapes.spline(np.array(FOOT) * out, 150, closed=True) + low, 0.8, rings=54)
-            p = (mesh.verts[:, [0, 2]] - low) / out
-            self.lay_flat(mesh, 0.13 * h)
-            heel = 1 - np.hypot((p[:, 0] + 0.31) / 0.84, (p[:, 1] - 0.55) / 0.62)
-            mesh.tone = np.where(p[:, 0] > -0.31, np.minimum(mesh.tone, np.clip(3 * heel, -0.35, BASE)), mesh.tone)
-            foot.add(mesh, 'fur', shell=False)
-            for toe in TOES:
-                line = np.array(toe) * out + low
-                line = np.column_stack([line[:, 0], np.full(len(line), -1.4), line[:, 1]])
-                foot.line(shapes.wedge(line, 1.15 * v['line_w']))
         if dressed and v['cast'] >= 0.05:
             self.shape_trousers(g, apart)
 

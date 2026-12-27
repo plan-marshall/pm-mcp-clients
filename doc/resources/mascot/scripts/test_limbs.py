@@ -61,6 +61,7 @@ class PawTest(unittest.TestCase):
                 with self.subTest(shape=shape, crease=number):
                     start, *_, end = field(np.array(crease, float))
                     self.assertGreater(start, -LINE)
+                    self.assertLess(start, LINE)  # not outside the ink
                     self.assertLess(end, -LINE / 2)  # between two fingers the field gives less than the true depth
 
     def test_no_end_of_the_paw_shows_behind_the_cuff(self) -> None:

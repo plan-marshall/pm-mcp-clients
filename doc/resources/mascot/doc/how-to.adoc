@@ -65,7 +65,7 @@ Change its number in `marshal.json`. `traits.py` lists each feature with its low
 |Part |What to set
 
 |`left`, `right`
-|A `Paw`: `elbow` and `at` (the wrist); `shape`, one of `wave`, `offer`, `fist`, `point`, `thumb`, `hold` and `flat`; `turn`, where the fingers point (`0` right, `90` up); `flip=True` puts the thumb on the other side; `front=True` draws the arm over the head.
+|A `Paw`: `elbow` and `at` (the wrist); `shape`, the name of a shape in `PAWS` of `limbs.py`; `turn`, where the fingers point (`0` right, `90` up); `flip=True` puts the thumb on the other side; `front=True` draws the arm over the head.
 
 |`face`
 |A `Face`: where the eyes look, the lids, the brows, the smile, and `ticks`, the number of steps ticked on the plan.
@@ -96,7 +96,7 @@ python3 files.py --images --to /some/folder my-pose
 The command stops when an edge cuts the figure, and names the edge. Then widen `wide`, or lower what stands out. It also stops when bright pixels show at the edge of the figure: a line is missing there.
 
 . Look at it at 300 % and at 120 px, on a light and on a dark page. Neither half of an arm should be longer than about two units.
-. When it is right, run the command without `--to`. Add the pose to `PICTURES` and to a row in `gallery.html`, and to the table in link:design.adoc#poses[Design, The Poses].
+. When it is right, run the command without `--to`. The gallery then shows the pose; a title line for it goes into `WORDS` of `gallery.html`. Add it to the table in link:design.adoc#poses[Design, The Poses].
 
 A pose that no state of the app uses yet goes into `poses/spare/`. Which poses the app has is decided in link:../../../design/web-app/brand-mark-mascot.adoc#poses[The Mascot, Poses], not here.
 
@@ -135,7 +135,7 @@ python3 breed.py next --family /some/folder --choice choice.txt    # the next on
 [{"line": "bear", "values": {"brim_w": 1.2}}, {"line": "big hat", "values": {"hat_size": 1.2}}]
 ----
 
-Each run writes a page into the folder. Pick on it, copy its text into `choice.txt`, and run the second command. The marshal himself is drawn from `marshal.json` only.
+Each run writes a page into the folder. Pick on it, copy its text into `choice.txt`, and run the second command. The text names the family it was made for, and no other family takes it. One command at a time works on a family. The marshal himself is drawn from `marshal.json` only.
 
 [#tests]
 == Run the Tests

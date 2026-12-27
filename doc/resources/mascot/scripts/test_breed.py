@@ -1,5 +1,7 @@
 """Tests of the breeding: `python3 -m unittest test_breed` in this folder; needs neither Blender nor numpy."""
 
+import argparse
+import itertools
 import json
 import random
 import tempfile
@@ -54,10 +56,10 @@ class VaryTest(unittest.TestCase):
         self.assertGreater(breed.distance(one.values, large), 3 * breed.distance(one.values, small))
 
     def test_keeps_every_value_in_its_range_and_a_switch_whole(self) -> None:
-        for share in (0.0, 1.0):
-            child = breed.vary(candidate(1, share).values, 0.6, random.Random(9))
+        for share, seed in itertools.product((0.0, 1.0), range(9)):
+            child = breed.vary(candidate(1, share).values, 0.6, random.Random(seed))
             self.assertEqual(child, traits.complete(child))
-            for name in breed.SWITCHES:
+            for name in ('shirt', 'trousers', 'belt', 'holster', 'holster_in'):
                 self.assertIn(child[name], (0.0, 1.0), name)
 
 
@@ -73,19 +75,19 @@ class PushTest(unittest.TestCase):
 class ChoiceTest(unittest.TestCase):
     def test_reads_the_text_of_the_page(self) -> None:
         text = (
-            'MARSHAL generation 2\nfavourite: 11\nkeep: 11, 9\nout: 12\nears: from 9, more\neyes: freeze\n'
+            'MARSHAL generation 2 of family 3fa9c1\nfavourite: 11\nkeep: 11, 9\nout: 12\nears: from 9, more\neyes: freeze\n'
             'shape: from 11, less, freeze\nhat: open\nwords: the nose\nis too big\n'
         )
         choice = breed.read_choice(text)
         self.assertEqual(
             Choice(2, 11, (11, 9), (12,), {'ears': 9, 'shape': 11}, {'ears': 1, 'shape': -1}, ('eyes', 'shape'),
-                   ('hat',), 'the nose\nis too big'),
+                   ('hat',), 'the nose\nis too big', '3fa9c1'),
             choice,
         )
 
     def test_names_a_line_it_does_not_understand(self) -> None:
         with self.assertRaisesRegex(ValueError, 'tail'):
-            breed.read_choice('MARSHAL generation 2\ntail: from 9\n')
+            breed.read_choice('MARSHAL generation 2 of family 3fa9c1\ntail: from 9\n')
 
 
 class SettleTest(unittest.TestCase):
@@ -112,6 +114,32 @@ class FamilyTest(unittest.TestCase):
             read = breed.Family.load(Path(folder)).candidates[0].values
         self.assertEqual(read, traits.complete(read))
         self.assertEqual(traits.TRAITS['ear_len'].low, read['ear_len'])
+
+    def test_keeps_its_name_and_no_other_family_has_it(self) -> None:
+        with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
+            family = breed.Family.load(Path(one))
+            family.save()
+            self.assertEqual(family.name, breed.Family.load(Path(one)).name)
+            self.assertNotEqual(family.name, breed.Family.load(Path(two)).name)
+
+    def test_refuses_a_choice_made_for_another_family(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            family = breed.Family(Path(folder), [candidate(1, 0.3), candidate(2, 0.6)], name='aaaaaa')
+            file = Path(folder) / 'choice.txt'
+            file.write_text('MARSHAL generation 1 of family bbbbbb\nfavourite: 1\n', encoding='utf-8')
+            options = argparse.Namespace(choice=file, hand=None, seed=1, size=7)
+            with self.assertRaisesRegex(ValueError, 'bbbbbb'):
+                breed._next(family, options)
+            self.assertEqual((2, []), (len(family.candidates), family.choices))
+
+    def test_only_one_command_at_a_time_works_on_a_family(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            with breed.alone(Path(folder)):
+                with self.assertRaisesRegex(BlockingIOError, 'Another command'):
+                    with breed.alone(Path(folder)):
+                        self.fail('two at a time')
+            with breed.alone(Path(folder)):
+                pass
 
 
 class GenerationTest(unittest.TestCase):
@@ -145,6 +173,19 @@ class GenerationTest(unittest.TestCase):
         for k, one in enumerate(children):
             for two in children[k + 1 :]:
                 self.assertGreaterEqual(breed.distance(one.values, two.values), breed.VISIBLE)
+
+    def test_names_the_candidate_a_frozen_aspect_comes_from_as_a_parent(self) -> None:
+        children = breed.next_generation(self.family, Choice(1, favourite=4), {'eyes': 6}, seed=7)
+        for child in children:
+            self.assertEqual((4, 6), child.parents)
+
+    def test_says_that_every_candidate_is_out(self) -> None:
+        with self.assertRaisesRegex(ValueError, 'at least one'):
+            breed.next_generation(self.family, Choice(1, out=tuple(range(1, 9))), {}, seed=7)
+
+    def test_names_a_candidate_that_does_not_exist(self) -> None:
+        with self.assertRaisesRegex(ValueError, '77'):
+            breed.next_generation(self.family, Choice(1, favourite=77), {}, seed=7)
 
     def test_says_that_nothing_is_left_to_vary_when_all_is_frozen(self) -> None:
         with self.assertRaisesRegex(ValueError, 'frozen'):

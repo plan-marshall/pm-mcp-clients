@@ -52,10 +52,12 @@ class PrefixCode {
         }
       }
     }
+    if (this.symbols.length === 0)
+      throw new Error('not a WebP file: a prefix code without a symbol');
   }
 
   read(bits: Bits): number {
-    if (this.symbols.length < 2) return this.symbols[0] ?? 0; // a single symbol takes no bits
+    if (this.symbols.length === 1) return this.symbols[0]; // a single symbol takes no bits
     let code = 0;
     let first = 0;
     let index = 0;

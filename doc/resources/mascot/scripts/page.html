@@ -66,7 +66,7 @@ const D = JSON.parse(document.getElementById('data').textContent);
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const LINES = { close: 'close to the source', pig: 'guinea pig', surprise: 'surprise', bold: 'bold' };
-const store = `marshal-${D.generation}`;
+const store = `marshal-${D.family}-${D.generation}`;
 let pose = 'welcome';
 const here = D.candidates.filter((c) => c.generation === D.generation);
 const S = Object.assign({ best: null, keep: [], out: [], take: {}, push: {}, mark: {}, words: '' }, read());
@@ -76,7 +76,7 @@ const src = (c) => (c ? `${c.folder}/c${String(c.number).padStart(3, '0')}-${pos
 const byNumber = (n) => D.candidates.find((c) => c.number === Number(n));
 
 function text() {
-  const lines = [`MARSHAL generation ${D.generation}`];
+  const lines = [`MARSHAL generation ${D.generation} of family ${D.family}`];
   if (S.best) lines.push(`favourite: ${S.best}`);
   if (S.keep.length) lines.push(`keep: ${S.keep.join(', ')}`);
   if (S.out.length) lines.push(`out: ${S.out.join(', ')}`);
@@ -141,6 +141,8 @@ function tree() {
 }
 function draw() {
   const at = window.scrollY;
+  const controls = () => [...$('main').querySelectorAll('button, select, textarea')];
+  const focused = controls().indexOf(document.activeElement); // the same controls come back, in the same order
   if (D.generation) {
     $('main').replaceChildren(el('div', { className: 'layout' },
       el('aside', { className: 'card source' }, ...(D.source ? [el('h3', { textContent: 'Source' }), el('button', { className: 'big', type: 'button', ariaLabel: 'Look at the source closely', onclick: () => view(0) }, el('img', { src: 'source.png', alt: 'The source picture' }))] : []),
@@ -148,6 +150,7 @@ function draw() {
       el('div', {}, el('div', { className: 'cards' }, ...here.map(card)), ...chooser())));
   } else $('main').replaceChildren(tree());
   refresh(); window.scrollTo(0, at);
+  if (focused >= 0) controls()[focused].focus({ preventScroll: true });
 }
 function options(select, chosen) { select.replaceChildren(...(D.source ? [el('option', { value: 0, textContent: 'Source' })] : []), ...D.candidates.map((c) => el('option', { value: c.number, textContent: `${c.number} (generation ${c.generation})` }))); select.value = chosen; if (select.selectedIndex < 0) select.selectedIndex = 0; }
 function show() { $('pa').firstChild.src = src(byNumber($('a').value)); $('pb').firstChild.src = src(byNumber($('b').value)); document.documentElement.style.setProperty('--zoom', `${$('zoom').value}vh`); }

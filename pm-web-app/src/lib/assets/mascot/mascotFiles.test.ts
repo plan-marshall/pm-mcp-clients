@@ -67,15 +67,23 @@ describe('the files of the marshal', () => {
     expect(found.sort()).toEqual(expected.sort());
   });
 
-  it('are not taken for whole when their transparency is cut off', () => {
+  it.each([
+    ['is cut off', [1], 'ends too early'],
+    ['is empty', [1, ...new Array<number>(12).fill(0)], 'without a symbol'],
+  ])('are not taken for whole when their transparency %s', (_, payload, message) => {
     const file = Uint8Array.from(read('mascot-source-bust-1x.webp'));
     const at = Buffer.from(file.buffer).indexOf('ALPH');
     const size = new DataView(file.buffer).getUint32(at + 4, true);
     const end = at + 8 + size + (size & 1);
-    const short = new Uint8Array([...file.subarray(0, at + 9), 0, ...file.subarray(end)]);
-    new DataView(short.buffer).setUint32(at + 4, 1, true);
+    const broken = new Uint8Array([
+      ...file.subarray(0, at + 8),
+      ...payload,
+      0,
+      ...file.subarray(end),
+    ]);
+    new DataView(broken.buffer).setUint32(at + 4, payload.length, true);
 
-    expect(() => readAlpha(short)).toThrow('ends too early');
+    expect(() => readAlpha(broken)).toThrow(message);
   });
 
   describe.each(POSES)('%s', (pose) => {

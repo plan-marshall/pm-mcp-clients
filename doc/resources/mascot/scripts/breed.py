@@ -9,11 +9,14 @@ Nothing in it is ever deleted. This file needs neither Blender nor numpy; it sta
 """
 
 import argparse
+import contextlib
+import fcntl
 import json
 import random
 import re
+import secrets
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -22,7 +25,7 @@ import page
 import traits
 from traits import ASPECTS, TRAITS
 
-SWITCHES = ('shirt', 'trousers', 'belt', 'holster')
+SWITCHES = tuple(name for name, trait in TRAITS.items() if trait.switch)
 VISIBLE = 1.0  # two candidates nearer than this look the same at 200 px
 AMOUNTS = (0.05, 0.09, 0.07, 0.12)
 BOLD = 0.24
@@ -55,6 +58,7 @@ class Choice:
     freeze: tuple[str, ...] = ()
     open: tuple[str, ...] = ()
     words: str = ''
+    family: str = ''
 
 
 def read_choice(text: str) -> Choice:
@@ -70,9 +74,9 @@ def read_choice(text: str) -> Choice:
         ValueError: A line is neither a list of candidates nor an aspect.
     """
     lines = text.strip().splitlines()
-    head = re.fullmatch(r'\s*MARSHAL generation (\d+)\s*', lines[0]) if lines else None
+    head = re.fullmatch(r'\s*MARSHAL generation (\d+) of family (\w+)\s*', lines[0]) if lines else None
     if not head:
-        raise ValueError('The text does not begin with "MARSHAL generation <number>"')
+        raise ValueError('The text does not begin with "MARSHAL generation <number> of family <name>"')
     numbers: dict[str, tuple[int, ...]] = {}
     take: dict[str, int] = {}
     push: dict[str, int] = {}
@@ -99,7 +103,7 @@ def read_choice(text: str) -> Choice:
             raise ValueError(f'Not understood: {line!r}')
     favourite = numbers.get('favourite', ())
     return Choice(int(head[1]), favourite[0] if favourite else None, numbers.get('keep', ()), numbers.get('out', ()),
-                  take, push, tuple(marks['freeze']), tuple(marks['open']), words)
+                  take, push, tuple(marks['freeze']), tuple(marks['open']), words, head[2])
 
 
 def _aspect(name: str) -> list[str]:
@@ -208,21 +212,27 @@ def next_generation(family: Sequence[Candidate], choice: Choice, frozen: Mapping
         The best one unchanged, children of the chosen parents, and a bold one last.
 
     Raises:
-        ValueError: Every aspect is frozen, or the open ones leave too little room for candidates that differ.
+        ValueError: The choice names an unknown candidate or leaves none, every aspect is frozen, or the open ones leave too
+            little room for candidates that differ.
     """
     if set(frozen) >= set(ASPECTS):
         raise ValueError('Every aspect is frozen, so nothing is left to vary; open one')
     rng = random.Random(seed)
     known = {candidate.number: candidate for candidate in family}
     kept = [number for number in dict.fromkeys((choice.favourite, *choice.keep)) if number is not None]
+    strange = {*kept, *choice.take.values(), *frozen.values()} - set(known)
+    if strange:
+        raise ValueError(f'No such candidate: {", ".join(map(str, sorted(strange)))}')
     if not kept:
         kept = [c.number for c in family if c.generation == choice.generation and c.number not in choice.out]
+    if not kept:
+        raise ValueError(f'Every candidate of generation {choice.generation} is out; keep at least one')
     best = known[kept[0]]
     take = {**choice.take, **frozen}
     held = {name: known[number].values[name] for aspect, number in frozen.items() for name in _aspect(aspect)}
     first = max(known) + 1
     generation = max(candidate.generation for candidate in family) + 1
-    children = [replace(best, number=first, generation=generation, parents=(best.number,),
+    children = [replace(best, number=first, generation=generation, parents=tuple(dict.fromkeys((best.number, *frozen.values()))),
                         values={**best.values, **held}, note='the favourite, unchanged')]
 
     def child(rank: int, amount: float, bold: bool) -> Candidate:
@@ -231,7 +241,7 @@ def next_generation(family: Sequence[Candidate], choice: Choice, frozen: Mapping
         values = cross(parents, take, rng)
         values = push(values, traits.source_values(), choice.push)
         values = {**vary(values, amount, rng, tuple(frozen)), **held}
-        origin = tuple(number for number in dict.fromkeys([*pair, *choice.take.values()]))
+        origin = tuple(parent.number for parent in parents)
         return Candidate(first + 1 + rank, generation, 'bold' if bold else best.line, origin, values)
 
     for rank in range(size - 1):
@@ -253,6 +263,22 @@ def next_generation(family: Sequence[Candidate], choice: Choice, frozen: Mapping
 # --- the family on disk -----------------------------------------------------------------------------------------------
 
 
+@contextlib.contextmanager
+def alone(folder: Path) -> Iterator[None]:
+    """Keep other commands away from a family, from reading it to writing it; the lock ends with the command.
+
+    Raises:
+        BlockingIOError: Another command works on this family.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / 'family.lock').open('w', encoding='utf-8') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise BlockingIOError(f'Another command works on the family in {folder}; wait for it') from error
+        yield
+
+
 @dataclass(slots=True)
 class Family:
     """Every candidate, every choice and what is frozen."""
@@ -261,6 +287,7 @@ class Family:
     candidates: list[Candidate] = field(default_factory=list)
     choices: list[dict] = field(default_factory=list)
     frozen: dict[str, int] = field(default_factory=dict)
+    name: str = field(default_factory=lambda: secrets.token_hex(3))  # a choice names it, so that it reaches no other family
 
     @classmethod
     def load(cls, folder: Path) -> 'Family':
@@ -273,11 +300,11 @@ class Family:
         young = {name: trait.low for name, trait in TRAITS.items()}
         people = [Candidate(**{**entry, 'parents': tuple(entry['parents']), 'values': {**young, **{k: v for k, v in entry['values'].items() if k in young}}})
                   for entry in data['candidates']]
-        return cls(folder, people, data['choices'], data['frozen'])
+        return cls(folder, people, data['choices'], data['frozen'], data['name'])
 
     def save(self) -> None:
         """Write the family; the old file is replaced in one step."""
-        data = {'candidates': [asdict(c) for c in self.candidates], 'choices': self.choices, 'frozen': self.frozen}
+        data = {'name': self.name, 'candidates': [asdict(c) for c in self.candidates], 'choices': self.choices, 'frozen': self.frozen}
         draft = self.folder / 'family.json.new'
         draft.write_text(json.dumps(data, indent=1), encoding='utf-8')
         draft.replace(self.folder / 'family.json')
@@ -305,7 +332,7 @@ class Family:
 
     def write_pages(self, picture: Path | None) -> None:
         """Write the page of each generation and the family tree."""
-        page.write(self.folder, [asdict(c) for c in self.candidates], self.choices, self.frozen, picture)
+        page.write(self.folder, [asdict(c) for c in self.candidates], self.choices, self.frozen, picture, self.name)
 
 
 def _start(family: Family, hand: Path) -> int:
@@ -322,6 +349,8 @@ def _start(family: Family, hand: Path) -> int:
 def _next(family: Family, options: argparse.Namespace) -> int:
     text = options.choice.read_text(encoding='utf-8')
     choice = read_choice(text)
+    if choice.family != family.name:
+        raise ValueError(f'The choice was made for the family {choice.family}, and this is {family.name}')
     family.frozen = settle(choice, family.frozen)
     children = next_generation(family.candidates, choice, family.frozen, options.seed, options.size)
     if options.hand:  # changes by hand, by the place in the generation: what the words of the choice ask for
@@ -346,12 +375,13 @@ def main() -> None:
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--size', type=int, default=7)
     options = parser.parse_args()
-    family = Family.load(options.family)
-    if options.step != 'page':
-        generation = _start(family, options.hand) if options.step == 'start' else _next(family, options)
-        family.draw(generation)
-        family.save()
-    family.write_pages(options.picture)
+    with alone(options.family):
+        family = Family.load(options.family)
+        if options.step != 'page':
+            generation = _start(family, options.hand) if options.step == 'start' else _next(family, options)
+            family.draw(generation)
+            family.save()
+        family.write_pages(options.picture)
 
 
 if __name__ == '__main__':

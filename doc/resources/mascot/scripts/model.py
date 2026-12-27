@@ -285,9 +285,9 @@ class Marshal:
             out, low = np.array([-side * v['foot_w'], v['foot_h']]), np.array([x, v['line_w']])
             outline = shapes.spline(np.array(FOOT) * out, 150, closed=True) + low
             field, near, far = limbs.closed(outline), outline.min(axis=0), outline.max(axis=0)
-            pieces = [limbs.ink(limbs.cut(field, near, far, v['line_w'])), limbs.coloured(field, near, far, 'fur', 0.17, 0.05),
-                      *(limbs.pen(np.array(toe) * out + low, 1.15 * v['line_w']) for toe in TOES)]
-            for part, ahead in zip(pieces, (1.4, 1.5, 1.6, 1.6)):
+            pieces = [(limbs.ink(limbs.cut(field, near, far, v['line_w'])), 1.4), (limbs.coloured(field, near, far, 'fur', 0.17, 0.05), 1.5),
+                      *((limbs.pen(np.array(toe) * out + low, 1.15 * v['line_w']), 1.6) for toe in TOES)]
+            for part, ahead in pieces:
                 part.mesh.verts = part.mesh.verts - [0, ahead, 0]
                 part.faced = 1.1 * v['hip_w'] + v['foot_w']
                 self.add('feet', part, self.rigid(part.mesh, f'foot.{name}'))

@@ -4,7 +4,7 @@
 
 For each pose: one lossless picture in `images/`, and for the app `mascot-<pose>-full` and `mascot-<pose>-bust`, each at
 `1x` and `2x`, among its files. The bust is seen by a camera of its own. The default marshal is also drawn turned to both
-sides, and saved in `blend/` as a file of Blender. Spare poses get no files for the app.
+sides, and saved in `blend/` as a file of Blender. Spare poses get no files for the app. The list of the poses in `gallery.html` is written, too.
 
 `--images` leaves the files of the app alone, `--to` writes everything into another folder, and names of poses after the
 options draw only those. It needs Blender, `cwebp` and `zstd` on the path, and nothing else.
@@ -12,6 +12,7 @@ options draw only those. It needs Blender, `cwebp` and `zstd` on the path, and n
 
 import argparse
 import json
+import re
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -101,6 +102,20 @@ def write(name: str, drawn: Path, app: Path) -> list[str]:
     return lines
 
 
+def list_poses(gallery: Path) -> None:
+    """Tell the gallery which poses there are, and how wide the bust of each is for its height; 0 is a spare pose."""
+    small = poses(spare=False)
+    shapes = {name: 0 for name in poses()}
+    for name, scene in small.items():
+        _, _, wide, high = frames(scene)['bust']
+        shapes[name] = round(wide / high, 4)
+    page = gallery.read_text(encoding='utf-8')
+    new, found = re.subn(r'const BUSTS = .*?;', lambda _: f'const BUSTS = {json.dumps(shapes)};', page)
+    if found != 1:
+        raise ValueError(f'{gallery} has no line "const BUSTS = …;"')
+    gallery.write_text(new, encoding='utf-8')
+
+
 def main() -> None:
     """Read the command line, draw and write."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -124,6 +139,8 @@ def main() -> None:
             print('\n'.join(pool.map(lambda one: keep(drawn / f'{one[0]}.png', images / f'mascot-{one[1]}.webp'), pictures)))
             for lines in pool.map(lambda name: write(name, drawn, app), small):
                 print('\n'.join(lines))
+    if not options.to:
+        list_poses(ROOT / 'gallery.html')
 
 
 if __name__ == '__main__':

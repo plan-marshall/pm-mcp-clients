@@ -26,7 +26,7 @@ def _fill(target: Path, data: Mapping, title: str) -> None:
 
 
 def write(folder: Path, candidates: Sequence[Mapping], choices: Sequence[Mapping], frozen: Mapping[str, int],
-          picture: Path | None) -> None:
+          picture: Path | None, name: str) -> None:
     """Write all pages.
 
     Args:
@@ -35,6 +35,7 @@ def write(folder: Path, candidates: Sequence[Mapping], choices: Sequence[Mapping
         choices: The choices so far, as text.
         frozen: The candidate each frozen aspect comes from.
         picture: A picture to compare with; it is copied into the folder once. Without one the pages leave it out.
+        name: The name of the family, which every choice carries.
     """
     if picture and not (folder / 'source.png').exists():
         shutil.copyfile(picture, folder / 'source.png')
@@ -46,7 +47,7 @@ def write(folder: Path, candidates: Sequence[Mapping], choices: Sequence[Mapping
                       'parents': candidate['parents'], 'note': candidate['note'], 'base': base, 'words': words,
                       'folder': f'g{candidate["generation"]:02d}'})
     last = max((candidate['generation'] for candidate in candidates), default=0)
-    common = {'source': (folder / 'source.png').exists(), 'candidates': shown, 'choices': list(choices), 'frozen': dict(frozen), 'aspects': traits.ASPECTS,
+    common = {'family': name, 'source': (folder / 'source.png').exists(), 'candidates': shown, 'choices': list(choices), 'frozen': dict(frozen), 'aspects': traits.ASPECTS,
               'last': last}
     for generation in range(1, last + 1):
         _fill(folder / f'generation-{generation}.html', {**common, 'generation': generation},

@@ -32,10 +32,15 @@ class Trait:
     high: float
     less: str
     more: str
+    switch: bool = False  # there are only two forms, one at each end of the range
 
 
 def _t(aspect: str, source: float, low: float, high: float, less: str, more: str) -> Trait:
     return Trait(aspect, source, low, high, less, more)
+
+
+def _switch(aspect: str, source: float, less: str, more: str) -> Trait:
+    return Trait(aspect, source, 0.0, 1.0, less, more, switch=True)
 
 
 TRAITS: dict[str, Trait] = {
@@ -97,14 +102,14 @@ TRAITS: dict[str, Trait] = {
     'star': _t('hat', 1.18, 0.8, 1.6, 'smaller star', 'bigger star'),
     # Clothes
     'vest_open': _t('clothes', 0.48, 0.2, 1.8, 'vest closer together', 'vest more open'),
-    'shirt': _t('clothes', 1.0, 0.0, 1.0, 'no shirt, the coat shows', 'a shirt'),
-    'trousers': _t('clothes', 1.0, 0.0, 1.0, 'no trousers, the coat shows', 'trousers'),
-    'belt': _t('clothes', 1.0, 0.0, 1.0, 'no belt', 'a belt'),
-    'holster': _t('clothes', 1.0, 0.0, 1.0, 'no holster', 'a holster'),
+    'shirt': _switch('clothes', 1.0, 'no shirt, the coat shows', 'a shirt'),
+    'trousers': _switch('clothes', 1.0, 'no trousers, the coat shows', 'trousers'),
+    'belt': _switch('clothes', 1.0, 'no belt', 'a belt'),
+    'holster': _switch('clothes', 1.0, 'no holster', 'a holster'),
     'buckle': _t('clothes', 0.5, 0.0, 1.0, 'thinner line round the buckle', 'thicker line round the buckle'),
     'holster_size': _t('clothes', 1.10, 0.8, 1.4, 'smaller holster', 'bigger holster'),
     'holster_x': _t('clothes', 0.0, 0.0, 1.0, 'holster at the side', 'holster further to the front'),
-    'holster_in': _t('clothes', 0.0, 0.0, 1.0, 'a grip in the holster', 'a rolled plan in the holster'),
+    'holster_in': _switch('clothes', 0.0, 'a grip in the holster', 'a rolled plan in the holster'),
     'board': _t('clothes', 1.0, 0.6, 1.1, 'smaller clipboard', 'bigger clipboard'),
     # Line
     'line_w': _t('line', 0.125, 0.07, 0.26, 'thinner outline', 'thicker outline'),
