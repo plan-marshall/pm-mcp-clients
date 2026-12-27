@@ -71,6 +71,9 @@ function servePages(...pages: NeedsOperatorPage[]): void {
   });
 }
 
+/** @param id a decision's id @returns the decision as the list serves it, for an act of this client */
+const openDecision = (id: string) => ({ id, revision: 1, scope: 'plan', plan: 'fix-relay' });
+
 describe('the attention store', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -122,13 +125,25 @@ describe('the attention store', () => {
   });
 
   it('opens a decision its link names when the item belongs to no work', () => {
-    const item = itemOf('decision', { link: '/api/v1/decisions/Q-016' });
+    const item = itemOf('decision', { link: '/api/v1/plans/fix-relay/decisions/Q-016' });
 
-    expect(attentionTargetOf(item)).toBe('/decisions/Q-016');
+    expect(attentionTargetOf(item)).toBe('/decisions/fix-relay%2FQ-016');
     expect(attentionTitleOf(item)).toBe('');
     expect(attentionFallbackKeyOf(item)).toBe('overview.needs.decision');
     // The act names what the row asks for, never the object or its bare id again.
     expect(attentionActLabelOf(item)).toEqual({ key: 'overview.needs.act.decision' });
+  });
+
+  it.each([
+    ['/api/v1/epics/relay-hardening/decisions/Q-016', '/decisions/relay-hardening%2FQ-016'],
+    ['/api/v1/entries/e-7/decisions/Q-016', '/decisions/e-7%2FQ-016'],
+    [
+      '/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-016',
+      '/decisions/pm-mcp-clients%2FQ-016',
+    ],
+    ['/api/v1/machine/decisions/Q-016', '/decisions/machine%2FQ-016'],
+  ])('opens the decision of %s in its scope', (link, target) => {
+    expect(attentionTargetOf(itemOf('decision', { link }))).toBe(target);
   });
 
   it('gives every kind the runtime serves its act word', () => {
@@ -221,11 +236,11 @@ describe('the attention store', () => {
   });
 
   it('names the decision an item’s link names, and none for a link to its plan', () => {
-    expect(attentionDecisionOf(itemOf('decision', { link: '/api/v1/decisions/Q-009' }))).toBe(
+    expect(attentionDecisionOf(itemOf('decision', { link: '/api/v1/plans/fix-relay/decisions/Q-009' }))).toBe(
       'Q-009',
     );
     expect(
-      attentionDecisionOf(itemOf('waiver', { link: '/api/v1/decisions/W%2F3?from=inbox' })),
+      attentionDecisionOf(itemOf('waiver', { link: '/api/v1/plans/fix-relay/decisions/W%2F3?from=inbox' })),
     ).toBe('W/3');
     expect(
       attentionDecisionOf(itemOf('decision', { link: '/api/v1/plans/drop-legacy-api' })),
@@ -419,7 +434,7 @@ describe('the attention store', () => {
 
   it('announces no departure for the decision this client answered', async () => {
     const decision = itemOf('decision', {
-      link: '/api/v1/decisions/Q-7',
+      link: '/api/v1/plans/fix-relay/decisions/Q-7',
       blocks: 'nothing',
     });
     const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
@@ -435,7 +450,7 @@ describe('the attention store', () => {
     await loadAttention();
 
     // The operator answers it in this client.
-    await apiClient.answerDecision('Q-7', { option: '1' });
+    await apiClient.answerDecision(openDecision('Q-7'), { option: '1' });
     await handleNeedsOperatorChanged();
 
     expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
@@ -444,9 +459,32 @@ describe('the attention store', () => {
     expect(get(attentionStore).leftSeq).toBe(0);
   });
 
+  it('announces the departure of a decision answered elsewhere when this client answered its namesake', async () => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/plans/storage-v2/decisions/Q-7',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/answer')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ status: 'answered' }) });
+      }
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    await apiClient.answerDecision(openDecision('Q-7'), { option: '1' });
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).leftSeq).toBe(1);
+  });
+
   it('announces no departure for the decision this client withdrew', async () => {
     const decision = itemOf('decision', {
-      link: '/api/v1/decisions/Q-8',
+      link: '/api/v1/plans/fix-relay/decisions/Q-8',
       blocks: 'nothing',
     });
     const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
@@ -462,7 +500,7 @@ describe('the attention store', () => {
     await loadAttention();
 
     // The operator withdraws it in this client.
-    await apiClient.withdrawDecision('Q-8');
+    await apiClient.withdrawDecision(openDecision('Q-8'));
     await handleNeedsOperatorChanged();
 
     expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
@@ -472,7 +510,7 @@ describe('the attention store', () => {
 
   it('keeps the mark of a failed answer from hiding another client’s resolution', async () => {
     const decision = itemOf('decision', {
-      link: '/api/v1/decisions/Q-9',
+      link: '/api/v1/plans/fix-relay/decisions/Q-9',
       blocks: 'nothing',
     });
     const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
@@ -488,7 +526,7 @@ describe('the attention store', () => {
     await loadAttention();
 
     // The answer fails; the decision really was resolved elsewhere.
-    await expect(apiClient.answerDecision('Q-9', { option: '1' })).rejects.toThrow();
+    await expect(apiClient.answerDecision(openDecision('Q-9'), { option: '1' })).rejects.toThrow();
     await handleNeedsOperatorChanged();
 
     expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);

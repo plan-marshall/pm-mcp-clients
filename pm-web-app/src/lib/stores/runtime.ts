@@ -15,6 +15,13 @@ import {
   type IdentityMarkRecord,
 } from '../api/client';
 import {
+  decisionKeyOf,
+  decisionOfEvent,
+  scopedDecisionId,
+  type AddressedDecision,
+} from '../api/decisionAddress';
+import { forgetProjectMethods, readProjectMethodsAgain } from './projectSpeech';
+import {
   matchPath,
   SETTINGS_TABS,
   type Address,
@@ -513,6 +520,7 @@ function readAfterTheStreamCameBack(): void {
   // A method of the speech role may have been withdrawn while the stream was away, or its first read
   // may have failed with the connection.
   if (speechRoleIsAsked()) void loadMachineSpeech();
+  readProjectMethodsAgain();
 }
 
 /**
@@ -1227,6 +1235,10 @@ export interface AnnouncedDecision {
   id: string;
   subject?: string;
   is_waiver?: boolean;
+  /** What names the scope that asked it: its id is unique within that scope only. */
+  scope?: string;
+  address?: string;
+  plan?: string;
 }
 
 /** One notification the announcer asks the browser to show. */
@@ -1245,7 +1257,7 @@ export interface DecisionAnnouncerDeps {
    */
   visible: () => boolean;
   /** Reads the decisions that are open now, for the silent prime. */
-  openDecisions: () => Promise<ReadonlyArray<{ id: string }>>;
+  openDecisions: () => Promise<ReadonlyArray<AnnouncedDecision>>;
   /** Shows one notification and wires its click. */
   notify: (notification: AnnouncedNotification) => void;
   /** Opens the list of open decisions. */
@@ -1262,7 +1274,7 @@ export interface DecisionAnnouncer {
   /** A decision arrived; it is announced once, inside its burst. */
   decisionOpened: (decision: AnnouncedDecision) => void;
   /** A decision closed; it is dropped from a burst that has not shown yet. */
-  decisionClosed: (id: string) => void;
+  decisionClosed: (closed: AddressedDecision) => void;
 }
 
 /**
@@ -1282,7 +1294,7 @@ export interface DecisionAnnouncer {
  * @returns the announcer the event stream and the reconnect prime
  */
 export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAnnouncer {
-  /** The ids the announcer has announced, or primed silently. */
+  /** The decisions the announcer has announced, or primed silently, by scope and id. */
   const announced = new Set<string>();
   /** The decisions of the burst that has not shown yet. */
   let burst: AnnouncedDecision[] = [];
@@ -1300,7 +1312,7 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
       const decision = collected[0];
       deps.notify({
         title: translate(get(currentLocale), 'decision.notify.title', notificationParams(decision)),
-        onclick: () => deps.openDecision(decision.id),
+        onclick: () => deps.openDecision(scopedDecisionId(decision)),
       });
       return;
     }
@@ -1315,7 +1327,7 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
       try {
         const open = await deps.openDecisions();
         for (const decision of open) {
-          announced.add(decision.id);
+          announced.add(decisionKeyOf(decision));
         }
       } catch {
         // An unreadable list primes nothing: the next arrival is then announced, which is the
@@ -1324,16 +1336,18 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
     },
 
     decisionOpened(decision: AnnouncedDecision): void {
-      if (announced.has(decision.id)) {
+      const key = decisionKeyOf(decision);
+      if (announced.has(key)) {
         return;
       }
-      announced.add(decision.id);
+      announced.add(key);
       burst.push(decision);
       timer ??= deps.setTimer(flush, DECISION_BURST_MS);
     },
 
-    decisionClosed(id: string): void {
-      burst = burst.filter((decision) => decision.id !== id);
+    decisionClosed(closed: AddressedDecision): void {
+      const key = decisionKeyOf(closed);
+      burst = burst.filter((decision) => decisionKeyOf(decision) !== key);
     },
   };
 }
@@ -1418,7 +1432,14 @@ function announcedDecisionOf(data: unknown): AnnouncedDecision | null {
   const payload = (data ?? {}) as { decision?: AnnouncedDecision } & Partial<AnnouncedDecision>;
   const decision = (payload.decision ?? payload) as Partial<AnnouncedDecision>;
   return decision.id
-    ? { id: decision.id, subject: decision.subject, is_waiver: decision.is_waiver }
+    ? {
+        id: decision.id,
+        subject: decision.subject,
+        is_waiver: decision.is_waiver,
+        scope: decision.scope,
+        address: decision.address,
+        plan: decision.plan,
+      }
     : null;
 }
 
@@ -1437,9 +1458,9 @@ function handleDecisionEvent(event: string, data: unknown): void {
       quietDecisionNotice: notice,
     }));
   } else {
-    const closed = announcedDecisionOf(data);
+    const closed = decisionOfEvent(data);
     if (closed) {
-      decisionAnnouncer.decisionClosed(closed.id);
+      decisionAnnouncer.decisionClosed(closed);
     }
   }
   // The count comes from the read, never from ±1: `decision.answered` and `decision.closed` both
@@ -1539,6 +1560,7 @@ const STREAM_EVENTS: ReadonlySet<string> = new Set(['stream.closed', 'listener.c
 const RECORD_EVENTS: ReadonlySet<string> = new Set([
   'onboarding.step_completed',
   'machine.settings_changed',
+  'settings.changed',
 ]);
 
 /** The cleanup events the store follows: who decided the deletion, and when it is done. */
@@ -1823,6 +1845,8 @@ runtimeStore.subscribe((state) => {
  * @param event the name of the event
  */
 function handleProjectViewEvent(event: string): void {
+  // A project enrolled again can come with other settings.
+  if (event === 'project.changed') readProjectMethodsAgain();
   const marks = changesIdentityMark(event) ? 1 : 0;
   runtimeStore.update((s) => ({
     ...s,
@@ -1834,6 +1858,25 @@ function handleProjectViewEvent(event: string): void {
   // only the read carries a mark: the list is read again, as every view reads its own record.
   void handleNeedsOperatorChanged();
   void readCurrentEpicResourceAgain();
+}
+
+/**
+ * Reads again what an onboarding step or a changed setting may have changed: a project's own speech
+ * methods come with each of them, since a value can be written at any level of the configuration.
+ *
+ * @param event the name of the event
+ */
+function handleRecordEvent(event: string): void {
+  readProjectMethodsAgain();
+  if (event === 'onboarding.step_completed') {
+    void loadOnboardingState();
+    // The roles step records the methods of the speech role, also where no consent changed: a
+    // settings view that holds the role reads it again.
+    // A first read still under way counts too: its answer may be from before the step.
+    if (speechRoleIsAsked()) void loadMachineSpeech();
+  } else if (event === 'machine.settings_changed') {
+    void readChangedMachineSettings();
+  }
 }
 
 export function handleRuntimeEvent(event: string, data: unknown): void {
@@ -1853,14 +1896,8 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
     handleProjectViewEvent(event);
-  } else if (event === 'onboarding.step_completed') {
-    void loadOnboardingState();
-    // The roles step records the methods of the speech role, also where no consent changed: a
-    // settings view that holds the role reads it again.
-    // A first read still under way counts too: its answer may be from before the step.
-    if (speechRoleIsAsked()) void loadMachineSpeech();
-  } else if (event === 'machine.settings_changed') {
-    void readChangedMachineSettings();
+  } else if (RECORD_EVENTS.has(event)) {
+    handleRecordEvent(event);
   } else if (event === 'needs_operator.changed') {
     // The list of what waits is the shell's count and the start page's rows: it follows every
     // change the runtime announces, whoever resolved the item.
@@ -2365,8 +2402,10 @@ export async function stepOnboarding(
     // A refused step leaves the state as it is; the refusal is shown, so the operator sees why the
     // act did nothing instead of a screen that silently ignores the click. A newer outcome that
     // already landed supersedes this refusal; an older one does not.
-    if (seq >= onboardingAppliedSeq) {
-      onboardingRefusalSeq = seq;
+    if (seq < onboardingAppliedSeq) return;
+    const refusedAt = errorCodeOf(err) === 'conflict' ? await rereadOnboardingState() : seq;
+    if (refusedAt >= onboardingAppliedSeq) {
+      onboardingRefusalSeq = refusedAt;
       const fallback = get(t)('onboard.error.step_refused');
       runtimeStore.update((s) => ({
         ...s,
@@ -2374,6 +2413,23 @@ export async function stepOnboarding(
       }));
     }
   }
+}
+
+/**
+ * Reads the state again after a step made against an older revision of it (`conflict`): the screen
+ * would otherwise keep what the runtime no longer asks, and every further answer would be refused.
+ * A read that fails leaves the state as it is; the refusal is shown either way.
+ *
+ * @returns the sequence number the read was asked under, which the refusal is noted for
+ */
+async function rereadOnboardingState(): Promise<number> {
+  const seq = beginOnboardingRequest();
+  try {
+    applyOnboardingState(await apiClient.getOnboardingState(), seq);
+  } catch {
+    // The refusal the caller shows says what to do.
+  }
+  return seq;
 }
 
 /** A caught value as the reason a wrapper shows: its code's sentence without its own full stop. */
@@ -2483,6 +2539,7 @@ function speechRoleIsAsked(): boolean {
  */
 function forgetMachineSpeech(): void {
   speechReads += 1;
+  forgetProjectMethods();
   runtimeStore.update((s) => ({ ...s, machineSpeech: undefined }));
 }
 

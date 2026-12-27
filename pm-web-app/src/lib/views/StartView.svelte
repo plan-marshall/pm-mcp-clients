@@ -39,6 +39,7 @@
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
+  import { commitRefusalCause, committedWork, isReady, isRefusal, refusesId } from './startAnswer';
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Spinner from '../components/Spinner.svelte';
@@ -166,7 +167,8 @@
   let readyTouched = false;
   let parameters: Record<string, string> = {};
 
-  let justCreated = false;
+  /** Whether the runtime answered a creation with a state that is neither a start nor a refusal. */
+  let createUnknown = false;
   let createdId = '';
   let createdTitle = '';
   /**
@@ -176,11 +178,33 @@
   let markChoice: IdentityMarkChoice | undefined;
   /** Whether a start was held back for the mark's letters, which the field then names. */
   let epicMarkErrors = false;
+  /** The mark ② Ready chose for an epic, from the press that starts it until the runtime keeps it. */
+  interface EpicMark {
+    mark: IdentityMarkRecord;
+    /**
+     * The id the start asked for, while no answer named the epic it created: an epic of another id
+     * came from another start, and the mark is not its.
+     */
+    askedId?: string;
+    /** Why the runtime did not take it, where the pair was in use. */
+    refusal: IdentityMarkRefusal | null;
+    /** `sending` while the start or the mark's write is on its way, `saved` once it was retried. */
+    progress: 'sending' | 'owed' | 'saved';
+  }
+
   /**
-   * The started epic's mark that the runtime did not take: the epic exists without it, and the
-   * started step offers the fields again, with the refusal where the pair was in use.
+   * The marks by the entry they were chosen for: the epic exists without its mark until the mark's
+   * own act is taken, also when the answer to the start was lost, and the started step of that entry
+   * alone offers the fields again.
    */
-  let epicMarkOwed: { mark: IdentityMarkRecord; refusal: IdentityMarkRefusal | null } | null = null;
+  let epicMarks: Record<string, EpicMark> = {};
+  $: epicMark = epicMarks[entry?.entry_id ?? ''];
+  $: epicMarkOffered =
+    epicMark !== undefined &&
+    epicMark.progress !== 'sending' &&
+    (!epicMark.askedId || epicMark.askedId === createdId);
+  /** Why the last act of the entry brought no answer, or `null` where it brought one. */
+  let actFailure: unknown = null;
 
   /** Whether the abandon question is open; the entry is deleted only on its confirm. */
   let abandonOpen = false;
@@ -223,7 +247,6 @@
     state,
     showDecomposition,
     decompositionCommitted,
-    justCreated,
   );
 
   /** The chat's subject: the entry the start opened. */
@@ -285,20 +308,19 @@
     resource: StartState | null,
     showsDecomposition: boolean,
     committed: boolean,
-    created: boolean,
   ): StartStep {
     if (project === null && entryIdent === null) return 'no-project';
     if (isLoading) return 'checking';
     if (error !== null) return 'error';
     if (resource?.refusal) return 'refused';
     if (showsDecomposition || committed) return 'decomposition';
-    if (created) return 'started';
+    if (committedWork(resource) !== null) return 'started';
     const id = resource?.entry?.state ?? '';
     if (id === 'start-epic.adopt' || id === 'start-epic.adopt-failed') return 'adopt';
     if (id === 'start.choose') return 'choose';
     if (id === 'start.recipe' || id === 'recipe.choose') return 'recipe';
     if (id === 'recipe.parameters') return 'parameters';
-    if (id === 'start.ready' || id === 'start.recipe-create') return 'ready';
+    if (isReady(id) || id === 'start.recipe-create') return 'ready';
     return 'sources';
   }
 
@@ -391,7 +413,7 @@
   }
 
   /** Whether the step offers the contract's own Back link; `recipe-create` offers only `create`. */
-  $: backShown = hasBackLink(operatorLinks) && !justCreated;
+  $: backShown = hasBackLink(operatorLinks) && step !== 'started';
 
   /**
    * @param id the entry the start opened
@@ -501,6 +523,8 @@
     }
     unsubscribeChat?.();
     unsubscribeChat = null;
+    // What the last creation answered belongs to the entry it was sent for.
+    createUnknown = false;
     // A confirmation opened for the entry that was shown does not carry to the one now addressed.
     abandonOpen = false;
     void load(++entryGeneration);
@@ -523,6 +547,10 @@
 
   async function load(generation: number): Promise<void> {
     const requestedEntryId = entryId;
+    // A mark saved by its retry says so where it was saved, not when an entry is opened again.
+    epicMarks = Object.fromEntries(
+      Object.entries(epicMarks).filter(([, mark]) => mark.progress !== 'saved'),
+    );
     loading = true;
     loadError = null;
     gateTimedOut = false;
@@ -641,18 +669,24 @@
   function apply(resource: StartStateResource): void {
     state = resource.start;
     operatorLinks = resource.links ?? null;
+    const work = committedWork(resource.start);
+    if (work !== null) {
+      createUnknown = false;
+      createdId = work.id;
+      createdTitle = work.title;
+    }
     const id = resource.start.entry?.state ?? '';
     if (id !== lastState) {
       lastState = id;
       readyTouched = false;
-      if (id === 'start.ready') {
+      if (isReady(id)) {
         applyReady(resource.start.ready ?? null);
       }
       if (id === 'recipe.parameters') {
         applyParameters(resource.start.entry?.recipe?.parameters ?? []);
       }
     }
-    if (resource.start.entry?.state === 'start.ready' && !readyTouched) {
+    if (isReady(id) && !readyTouched) {
       applyReady(resource.start.ready ?? null);
     }
   }
@@ -704,6 +738,8 @@
     const read = ++entryReadSeq;
     busy = true;
     actionError = '';
+    actFailure = null;
+    createUnknown = false;
     try {
       const resource = await apiClient.actEntry(target, link, body);
       if (!accepts(resource, target, generation)) {
@@ -715,6 +751,7 @@
       }
       return resource.start;
     } catch (e) {
+      actFailure = e;
       actionError = messageOf(e);
       await refresh();
       return null;
@@ -973,7 +1010,6 @@
         return;
       }
       epicMarkErrors = false;
-      epicMarkOwed = null;
       await endLiveChat();
     } finally {
       busy = false;
@@ -981,21 +1017,69 @@
     if (!stillPressedOn()) return;
     const body: Record<string, unknown> = { title: readyTitle };
     if (ready?.id_editable) {
-      body['plan_id'] = readyId;
+      body[epic ? 'epic_slug' : 'plan_slug'] = readyId;
     }
+    const askedId = (ready?.id_editable ? readyId : (ready?.plan_id ?? '')).trim();
+    const before = epicMarks[pressedOn] ?? null;
+    if (mark) noteEpicMark(pressedOn, { mark, refusal: null, progress: 'sending' });
     const result = await act('create', body);
-    if (result) {
-      createdId = result.ready?.plan_id ?? readyId;
-      createdTitle = result.ready?.title ?? readyTitle;
-      if (mark && createdId) {
-        const owed = await setStartedEpicMark(createdId, mark);
-        // The mark's write can outlast the entry too: the started step and the mark it still owes
-        // belong to the entry the epic was started on, never to the one that was opened meanwhile.
-        if (!stillPressedOn()) return;
-        epicMarkOwed = owed;
+    if (!result) {
+      // The epic may exist although no answer came: the mark stays with its entry. A start the
+      // runtime refused created none, which leaves what an earlier start of the entry still owes.
+      if (mark) {
+        noteEpicMark(
+          pressedOn,
+          isRefusal(actFailure) ? before : { mark, askedId, refusal: null, progress: 'owed' },
+        );
       }
-      justCreated = true;
+      return;
     }
+    if (result.commit_refused) {
+      noteEpicMark(pressedOn, null);
+      // Nothing was created: the step stands with the cause. What was typed stays, but an id that was
+      // itself refused gives way to the free one the runtime proposes.
+      if (refusesId(result.commit_refused)) readyId = result.ready?.plan_id ?? readyId;
+      return;
+    }
+    const work = committedWork(result);
+    if (work === null) {
+      // The epic may exist here too: the mark is offered once the entry reads as started.
+      if (mark) noteEpicMark(pressedOn, { mark, askedId, refusal: null, progress: 'owed' });
+      createUnknown = true;
+      return;
+    }
+    // The mark's write can outlast the entry too: what is still owed is noted for the entry the epic
+    // was started on, never for the one that was opened meanwhile.
+    if (mark) noteEpicMark(pressedOn, await setStartedEpicMark(work.id, mark));
+  }
+
+  /**
+   * @param id the entry a mark was chosen for
+   * @param mark the mark and how far it is, or `null` once nothing is left to do
+   */
+  function noteEpicMark(id: string, mark: EpicMark | null): void {
+    const { [id]: _, ...others } = epicMarks;
+    epicMarks = mark ? { ...others, [id]: mark } : others;
+  }
+
+  /** The opening of each entry's started step in which its mark was sent last, by the entry. */
+  const epicMarkSentIn = new Map<string, number>();
+
+  /**
+   * @param id the entry the started step stands on
+   * @returns takes the mark the runtime keeps after that step's retry, whichever entry is open then.
+   *   The step the retry was pressed on says that it is saved; one opened since offers no mark more,
+   *   unless a mark was sent from there too: that later save says itself how it ends
+   */
+  function epicMarkSavedOn(id: string): (mark: IdentityMarkRecord) => void {
+    const generation = entryGeneration;
+    return (mark) => {
+      if (epicMarkSentIn.get(id) !== generation) return;
+      noteEpicMark(
+        id,
+        generation === entryGeneration ? { mark, refusal: null, progress: 'saved' } : null,
+      );
+    };
   }
 
   /**
@@ -1014,13 +1098,13 @@
   async function setStartedEpicMark(
     epicId: string,
     mark: IdentityMarkRecord,
-  ): Promise<typeof epicMarkOwed> {
+  ): Promise<EpicMark | null> {
     busy = true;
     try {
       await apiClient.setEpicMark(epicId, mark);
       return null;
     } catch (e) {
-      return { mark, refusal: identityMarkRefusalOf(e) };
+      return { mark, refusal: identityMarkRefusalOf(e), progress: 'owed' };
     } finally {
       busy = false;
     }
@@ -1046,12 +1130,9 @@
   }
 
   async function adoptEpic(epicId: string): Promise<void> {
-    const result = await act(`adopt:${epicId}`);
-    if (result?.entry) {
-      createdId = result.entry.plan_id ?? epicId;
-      createdTitle = result.entry.title ?? epicId;
-      justCreated = true;
-    }
+    // The answered state is shown as it is: the started step for a committed epic, the ledger's
+    // failure for one that could not be adopted.
+    await act(`adopt:${epicId}`);
   }
 
   async function loadDecomposition(): Promise<void> {
@@ -1390,19 +1471,23 @@
         <p class="start-view__started" data-testid="started-title">
           {$t('start.started.title', { name: createdTitle || createdId })}
         </p>
-        {#if epic && epicMarkOwed}
+        {#if epic && epicMark && epicMarkOffered}
           <section class="start-view__identity" data-testid="started-mark">
             <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
-            <IdentityMarkEditor
-              subject="epic"
-              projectId={currentProject}
-              epicId={createdId}
-              title={createdTitle}
-              current={epicMarkOwed.mark}
-              refused={epicMarkOwed.refusal}
-              failed={!epicMarkOwed.refusal}
-              testid="started-mark-editor"
-            />
+            {#key entry?.entry_id}
+              <IdentityMarkEditor
+                subject="epic"
+                projectId={currentProject}
+                epicId={createdId}
+                title={createdTitle}
+                current={epicMark.mark}
+                refused={epicMark.refusal}
+                failed={!epicMark.refusal && epicMark.progress === 'owed'}
+                onsaving={() => epicMarkSentIn.set(entry?.entry_id ?? '', entryGeneration)}
+                onsaved={epicMarkSavedOn(entry?.entry_id ?? '')}
+                testid="started-mark-editor"
+              />
+            {/key}
           </section>
         {/if}
         <div class="start-view__actions">
@@ -1410,6 +1495,7 @@
             <Button
               variant="secondary"
               data-testid="started-decompose"
+              disabled={busy}
               on:click={loadDecomposition}
             >
               {$t('start.step.decomposition')}
@@ -1418,6 +1504,7 @@
           <Button
             variant="ghost"
             data-testid="started-back"
+            disabled={busy}
             on:click={() => navigateTo('projects')}
           >
             {$t('start.started.back')}
@@ -1703,6 +1790,21 @@
       </section>
     {/if}
 
+    {#if step === 'ready' && state?.commit_refused}
+      <p class="start-view__error" role="alert" data-testid="start-create-refused">
+        {$t('start.create.failed', {
+          name: ready?.title || readyId,
+          cause: commitRefusalCause($t, state.commit_refused),
+        })}
+      </p>
+    {/if}
+
+    {#if createUnknown}
+      <p class="start-view__error" role="alert" data-testid="start-create-unknown">
+        {$t('start.create.unknown_answer', { kind: epic ? 'epic' : 'plan' })}
+      </p>
+    {/if}
+
     {#if actionError}
       <p class="start-view__error" data-testid="start-action-error">
         {$t('start.error', { cause: actionError })}
@@ -1784,7 +1886,12 @@
           )}
         </Button>
       {:else if step === 'started'}
-        <Button variant="primary" data-testid="started-follow" on:click={follow}>
+        <Button
+          variant="primary"
+          data-testid="started-follow"
+          disabled={busy}
+          on:click={follow}
+        >
           {$t('start.started.follow')}
         </Button>
       {:else if step === 'refused' && state?.refusal}

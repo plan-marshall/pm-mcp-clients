@@ -38,6 +38,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -275,20 +276,30 @@ final class ConsoleCompleter implements Completer {
     private void addAnswerIds(String locale, String verb, Map<String, Candidate> found) {
         var group = idsHeading(locale, verb, "operator.completion.kind.decision");
         var waiting = Display.word(locale, "plan", "waiting_for_you");
-        for (var item : needsItems()) {
-            addAnswerId(item, group, waiting, found);
+        var items = needsItems();
+        var sharedIds = OverviewFormatting.sharedDecisionIds(items);
+        for (var item : items) {
+            addAnswerId(item, sharedIds, group, waiting, found);
         }
     }
 
-    private static void addAnswerId(NeedsOperatorItem item, String group, String waiting,
+    private static void addAnswerId(NeedsOperatorItem item, Set<String> sharedIds, String group, String waiting,
                         Map<String, Candidate> found) {
         if (item.kind() != NeedsOperatorKind.DECISION && item.kind() != NeedsOperatorKind.WAIVER) {
             return;
         }
-        var id = NeedsListSession.tailOf(item.link());
-        if (id.isBlank()) {
+        var alone = OverviewFormatting.printedId(item);
+        if (alone.isBlank()) {
             return;
         }
+        // An id that decisions of several scopes have is completed by the address of each; an item whose scope
+        // cannot be read has none.
+        var command = OverviewFormatting.needsItemCommand(item);
+        var shared = sharedIds.contains(alone);
+        if (shared && !"answer".equals(command.getFirst())) {
+            return;
+        }
+        var id = shared ? command.getLast() : alone;
         var title = item.plan() != null && item.plan().title() != null ? item.plan().title() : "";
         var description = TerminalSanitizer.sanitizeLine(title.isBlank() ? waiting : title + Glyphs.SEP + waiting);
         add(found, new Candidate(id, id, group, description, null, null, true));

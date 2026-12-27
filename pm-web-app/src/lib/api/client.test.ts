@@ -5,6 +5,7 @@ import {
   identityMarkRefusalIn,
   identityMarkRefusalOf,
   normaliseReportItem,
+  type DecisionEnvelope,
 } from './client';
 import { scenario, type ScenarioName } from './scenarioMockFetch';
 
@@ -157,8 +158,75 @@ describe('ApiClient', () => {
     expect(messages['web.common.copy']).toBe('Copy');
   });
 
+  describe('a decision is answered below the scope that asked it', () => {
+    const SCOPES: [string, Partial<DecisionEnvelope>, string][] = [
+      ['a plan', { scope: 'plan', plan: 'p 1' }, '/api/v1/plans/p%201/decisions/Q-7'],
+      ['an epic', { scope: 'epic', address: 'e-1/Q-7' }, '/api/v1/epics/e-1/decisions/Q-7'],
+      ['an entry', { scope: 'entry', address: 'ent-1/Q-7' }, '/api/v1/entries/ent-1/decisions/Q-7'],
+      [
+        'a setup',
+        { scope: 'setup', project: 'pm' },
+        '/api/v1/projects/pm/workspace/decisions/Q-7',
+      ],
+      [
+        'the machine',
+        { scope: 'machine', address: 'machine/Q-7' },
+        '/api/v1/machine/decisions/Q-7',
+      ],
+    ];
+
+    /** @returns the requests sent, each as its method, path and body */
+    function serve(): [string, string, unknown][] {
+      const sent: [string, string, unknown][] = [];
+      globalThis.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+        sent.push([
+          init?.method ?? 'GET',
+          url.replace('http://localhost:7420', ''),
+          JSON.parse(String(init?.body ?? 'null')),
+        ]);
+        return { ok: true, status: 200, json: async () => ({}) };
+      });
+      return sent;
+    }
+
+    it.each(SCOPES)('%s, with the revision that was shown', async (_name, scope, path) => {
+      const sent = serve();
+      const decision = { id: 'Q-7', revision: 4, scope: 'plan', ...scope };
+
+      await client.answerDecision(decision, { option: '2' });
+      await client.interpretDecision(decision, 'rebase');
+      await client.withdrawDecision(decision);
+
+      expect(sent).toEqual([
+        ['POST', `${path}/answer`, { option: '2', revision: 4 }],
+        ['POST', `${path}/interpret`, { words: 'rebase' }],
+        ['POST', `${path}/withdraw`, { revision: 4 }],
+      ]);
+    });
+
+    it.each([
+      ['a scope this version does not know', { scope: 'galaxy', address: 'g-1/Q-7' }],
+      ['an epic whose address is not served', { scope: 'epic' }],
+    ])('sends nothing for %s', async (_name, scope) => {
+      const sent = serve();
+      const decision = { id: 'Q-7', revision: 4, ...scope };
+
+      for (const act of [
+        () => client.answerDecision(decision, { option: '2' }),
+        () => client.interpretDecision(decision, 'rebase'),
+        () => client.withdrawDecision(decision),
+      ]) {
+        await expect(act()).rejects.toThrow('decision_scope_unknown');
+      }
+
+      expect(sent).toEqual([]);
+      expect(client.takeLocalAnswer('/api/v1/epics/g-1/decisions/Q-7')).toBe(false);
+    });
+  });
+
   it('fetches decisions and answers a decision', async () => {
     // Arrange
+    const decision = { id: 'Q-007', revision: 1, scope: 'plan', plan: 'fix-relay' };
     globalThis.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
       if (url.includes('/api/v1/decisions?project=pm-mcp-clients')) {
         return Promise.resolve({
@@ -167,21 +235,21 @@ describe('ApiClient', () => {
           json: async () => [{ id: 'Q-007', title: 'Rebase conflict', subject: 'plan fix-relay' }],
         });
       }
-      if (url.endsWith('/api/v1/decisions/Q-007/answer') && init?.method === 'POST') {
+      if (url.endsWith('/api/v1/plans/fix-relay/decisions/Q-007/answer') && init?.method === 'POST') {
         return Promise.resolve({
           ok: true,
           status: 200,
           json: async () => ({ ok: true }),
         });
       }
-      if (url.endsWith('/api/v1/decisions/Q-007/interpret') && init?.method === 'POST') {
+      if (url.endsWith('/api/v1/plans/fix-relay/decisions/Q-007/interpret') && init?.method === 'POST') {
         return Promise.resolve({
           ok: true,
           status: 200,
           json: async () => ({ interpretation_type: 'OPTION', read_back_text: 'Rebase onto main' }),
         });
       }
-      if (url.endsWith('/api/v1/decisions/Q-007/withdraw') && init?.method === 'POST') {
+      if (url.endsWith('/api/v1/plans/fix-relay/decisions/Q-007/withdraw') && init?.method === 'POST') {
         return Promise.resolve({
           ok: true,
           status: 200,
@@ -193,9 +261,9 @@ describe('ApiClient', () => {
 
     // Act
     const list = await client.getDecisions({ project: 'pm-mcp-clients' });
-    const answerRes = await client.answerDecision('Q-007', { option: '2' });
-    const interp = await client.interpretDecision('Q-007', 'rebase');
-    const withdrawRes = await client.withdrawDecision('Q-007');
+    const answerRes = await client.answerDecision(decision, { option: '2' });
+    const interp = await client.interpretDecision(decision, 'rebase');
+    const withdrawRes = await client.withdrawDecision(decision);
 
     // Assert
     expect(list).toHaveLength(1);
@@ -2515,20 +2583,6 @@ describe('ApiClient routes', () => {
       undefined,
     ],
     [
-      'answerDecision of a plan',
-      (c) => c.answerDecision('Q-7', { option: '2' } as never, 'fix'),
-      'POST',
-      '/api/v1/plans/fix/decisions/Q-7/answer',
-      { option: '2' },
-    ],
-    [
-      'answerDecision of the machine',
-      (c) => c.answerDecision('Q-7', { option: '2' } as never),
-      'POST',
-      '/api/v1/decisions/Q-7/answer',
-      { option: '2' },
-    ],
-    [
       'getSystemSnapshot of a window and project',
       (c) => c.getSystemSnapshot('today', 'p-1'),
       'GET',
@@ -2631,105 +2685,54 @@ describe('ApiClient routes', () => {
       'getEpicReview',
       (c) => c.getEpicReview('relay', 'watches'),
       'GET',
-      '/api/v1/epics/relay/review?register=watches',
+      '/api/v1/epics/relay/registers/watches',
       undefined,
     ],
     [
-      'keepReviewItem',
-      (c) => c.keepReviewItem('relay', 'findings', 'F-1', 'watch'),
+      'actOnReviewItem with what the act carries',
+      (c) =>
+        c.actOnReviewItem('relay', 'findings', 'F-1', 'keep', {
+          as: 'watch',
+          trigger: { kind: 'landing' },
+        }),
       'POST',
-      '/api/v1/epics/relay/review/items/F-1/keep',
-      { register: 'findings', as: 'watch' },
+      '/api/v1/epics/relay/registers/findings/items/F-1/actions/keep',
+      { as: 'watch', trigger: { kind: 'landing' } },
     ],
     [
-      'dropReviewItem',
-      (c) => c.dropReviewItem('relay', 'findings', 'F-1', 'done'),
+      'actOnReviewItem without a body of its own',
+      (c) => c.actOnReviewItem('relay', 'watches', 'W/1', 'instruct_again'),
       'POST',
-      '/api/v1/epics/relay/review/items/F-1/drop',
-      { register: 'findings', reason: 'done' },
-    ],
-    [
-      'promoteReviewItem for a first draft',
-      (c) => c.promoteReviewItem('relay', 'findings', 'F-1'),
-      'POST',
-      '/api/v1/epics/relay/review/items/F-1/promote',
-      { register: 'findings' },
-    ],
-    [
-      'promoteReviewItem with an instruction',
-      (c) => c.promoteReviewItem('relay', 'findings', 'F-1', 'smaller'),
-      'POST',
-      '/api/v1/epics/relay/review/items/F-1/promote',
-      { register: 'findings', instruction: 'smaller' },
-    ],
-    [
-      'editReviewItem',
-      (c) => c.editReviewItem('relay', 'watches', 'W-1', 'add a rule'),
-      'POST',
-      '/api/v1/epics/relay/review/items/W-1/edit',
-      { register: 'watches', instruction: 'add a rule' },
-    ],
-    [
-      'acceptReviewReadBack',
-      (c) => c.acceptReviewReadBack('relay', 'watches'),
-      'POST',
-      '/api/v1/epics/relay/review/read-back/accept',
-      { register: 'watches' },
-    ],
-    [
-      'discardReviewReadBack',
-      (c) => c.discardReviewReadBack('relay', 'watches'),
-      'POST',
-      '/api/v1/epics/relay/review/read-back/discard',
-      { register: 'watches' },
-    ],
-    [
-      'stageReviewPlan',
-      (c) => c.stageReviewPlan('relay', 'findings'),
-      'POST',
-      '/api/v1/epics/relay/review/plan/stage',
-      { register: 'findings' },
-    ],
-    [
-      'commitReview',
-      (c) => c.commitReview('relay', 'findings'),
-      'POST',
-      '/api/v1/epics/relay/review/commit',
-      { register: 'findings' },
-    ],
-    [
-      'getDecisionChat',
-      (c) => c.getDecisionChat('Q-7'),
-      'GET',
-      '/api/v1/decisions/Q-7/chat',
-      undefined,
-    ],
-    [
-      'decisionChatTurn',
-      (c) => c.decisionChatTurn('Q-7', 'and then?'),
-      'POST',
-      '/api/v1/decisions/Q-7/chat/turns',
-      { text: 'and then?' },
-    ],
-    [
-      'answerDecisionChatProposal accepted',
-      (c) => c.answerDecisionChatProposal('Q-7', true),
-      'POST',
-      '/api/v1/decisions/Q-7/chat/proposal/accept',
+      '/api/v1/epics/relay/registers/watches/items/W%2F1/actions/instruct_again',
       {},
     ],
     [
-      'answerDecisionChatProposal rejected',
-      (c) => c.answerDecisionChatProposal('Q-7', false),
+      'acceptRemainingProposals',
+      (c) =>
+        c.acceptRemainingProposals('relay', 'findings', [
+          {
+            item_id: 'F-1',
+            proposal: { kind: 'keep', rationale: 'still true' },
+            version: 'sha256:1',
+          },
+        ]),
       'POST',
-      '/api/v1/decisions/Q-7/chat/proposal/reject',
-      {},
+      '/api/v1/epics/relay/registers/findings/actions/accept_remaining',
+      {
+        items: [
+          {
+            item_id: 'F-1',
+            proposal: { kind: 'keep', rationale: 'still true' },
+            version: 'sha256:1',
+          },
+        ],
+      },
     ],
     [
-      'endDecisionChat',
-      (c) => c.endDecisionChat('Q-7'),
+      'finishReview',
+      (c) => c.finishReview('relay', 'findings'),
       'POST',
-      '/api/v1/decisions/Q-7/chat/end',
+      '/api/v1/epics/relay/registers/findings/actions/finish',
       {},
     ],
     [
@@ -3546,7 +3549,7 @@ describe('the list of what waits', () => {
       items: [
         {
           kind: 'decision',
-          link: '/api/v1/decisions/Q-009',
+          link: '/api/v1/plans/drop-legacy-api/decisions/Q-009',
           plan: { id: 'drop-legacy-api', title: 'Drop the legacy endpoints' },
           since: '2026-10-16T15:05:00Z',
           blocks: 'plan',

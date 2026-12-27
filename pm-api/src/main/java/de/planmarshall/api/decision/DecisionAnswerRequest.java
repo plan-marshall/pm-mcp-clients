@@ -24,6 +24,8 @@ import de.planmarshall.api.json.JsonTree;
  * The channel is the listener's: the runtime knows on which listener an answer arrived. An absent channel
  * stays absent and is never read as a default; the terminal still sends its own {@code cli}.
  *
+ * @param revision    the revision of the decision this answers, as the client read it: an act against an older
+ *                    one is refused {@code conflict}
  * @param partAnswers map of part ID to chosen option key or entered value
  * @param option      single choice option if answering single-part decision directly
  * @param ownWords    free-text answer in operator's own words
@@ -37,6 +39,7 @@ import de.planmarshall.api.json.JsonTree;
  *                    client sent none
  */
 public record DecisionAnswerRequest(
+        int revision,
         Map<String, Object> partAnswers,
         @Nullable String option,
         @Nullable String ownWords,
@@ -47,6 +50,9 @@ public record DecisionAnswerRequest(
         @Nullable String device,
         @Nullable String requestId
 ) {
+    /** The wire name of the revision, the same in the withdrawal of a decision. */
+    public static final String FIELD_REVISION = "revision";
+
     public DecisionAnswerRequest {
         partAnswers = partAnswers != null ? Map.copyOf(partAnswers) : Map.of();
     }
@@ -58,6 +64,7 @@ public record DecisionAnswerRequest(
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
+        map.put(FIELD_REVISION, revision);
         if (!partAnswers.isEmpty()) {
             map.put("part_answers", partAnswers);
         }
@@ -116,9 +123,14 @@ public record DecisionAnswerRequest(
      *
      * @param map tree map
      * @return parsed request
+     * @throws JsonFormatException if the answer names no whole revision: it is not known then what it answers
      */
-    public static DecisionAnswerRequest fromMap(Map<String, Object> map) {
+    public static DecisionAnswerRequest fromMap(Map<String, Object> map) throws JsonFormatException {
         Objects.requireNonNull(map, "map");
+        var revision = JsonTree.positiveInteger(map, FIELD_REVISION);
+        if (revision == null) {
+            throw new JsonFormatException("No revision in DecisionAnswerRequest");
+        }
         var channel = JsonTree.string(map, "channel");
         var device = JsonTree.string(map, "device");
         var option = JsonTree.string(map, "option");
@@ -139,6 +151,6 @@ public record DecisionAnswerRequest(
             answers.put("1", option);
         }
 
-        return new DecisionAnswerRequest(answers, option, ownWords, note, action, reason, channel, device, requestId);
+        return new DecisionAnswerRequest(revision, answers, option, ownWords, note, action, reason, channel, device, requestId);
     }
 }

@@ -176,7 +176,7 @@ class InterruptExitCodeTest {
     @DisplayName("the review dialogue: the decision prompt interrupted leaves with 130")
     void reviewDialogueInterrupt() throws Exception {
         var server = fixture.start((request, response) -> {
-            if (request.target().contains("/review")) {
+            if (request.target().endsWith("/registers/findings")) {
                 response.json(200, review());
             } else {
                 response.send(404, null, "");

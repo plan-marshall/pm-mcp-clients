@@ -20,6 +20,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.operator.OperatorGate;
+import de.planmarshall.operator.OperatorRefusedException;
 
 /**
  * The machine onboarding as a {@link StateDialogue.Source}: the runtime's onboarding state machine
@@ -105,7 +106,7 @@ public final class OnboardingSource implements StateDialogue.Source {
         var response = runtime.send(HttpRequest.json("POST", STEP_PATH,
                             JsonTree.write(body)));
         if (response.status() != 200) {
-            throw new IOException("the onboarding step answered HTTP " + response.status());
+            throw new OperatorRefusedException("onboard", response);
         }
         return StateDialogue.fromJson(response.bodyText(), totalSteps, false);
     }

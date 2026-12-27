@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
@@ -31,7 +32,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param items       the items, the open ones first
  * @param decided     how many items are decided
  * @param total       how many items there are
- * @param state       the review's state ({@code open}, {@code item}, {@code draft-plan},
+ * @param state       the review's state, as the state catalogue names it without its workflow
+ *                    ({@code open}, {@code item}, {@code confirm-plan}, {@code instruct},
  *                    {@code read-back})
  * @param draftedPlan the plan drafted for a promoted item, or {@code null}
  * @param readBack    the read-back of an edit or a redraft, or {@code null}
@@ -50,6 +52,7 @@ public record ReviewResource(
 
     private static final String DEFAULT_REGISTER = "findings";
     private static final String DEFAULT_STATE = "open";
+    private static final Set<String> INSTRUCTION_STATES = Set.of("instruct", "instruct-plan");
 
     public ReviewResource {
         Objects.requireNonNull(reviewId, "reviewId");
@@ -64,6 +67,19 @@ public record ReviewResource(
      */
     public List<ReviewItemResource> openItems() {
         return items.stream().filter(item -> item.disposition() == ReviewDisposition.OPEN).toList();
+    }
+
+    /**
+     * The act that opens an instruction in the state the review stands in: what a read-back proposed is
+     * instructed again, anything else is edited, and an instruction already open needs none.
+     *
+     * @return the act to send before {@link ReviewItemAction#INSTRUCT}, or {@code null} for none
+     */
+    public @Nullable ReviewItemAction instructionOpener() {
+        if (INSTRUCTION_STATES.contains(state)) {
+            return null;
+        }
+        return readBack != null ? ReviewItemAction.INSTRUCT_AGAIN : ReviewItemAction.EDIT;
     }
 
     /**

@@ -30,7 +30,9 @@
     type EpicProcess,
     type EpicResource,
     type EpicWorkRow,
+    type ReviewItemAction,
     type ReviewResource,
+    type WatchTrigger,
     type TokenFigure,
   } from '../api/client';
   import {
@@ -44,6 +46,7 @@
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import { buildChain, upOf } from '../navigation/chain';
   import { narrowLayout } from '../utils/narrowLayout';
+  import { instructionOpener, proposalsAsSeen } from '../utils/reviewProposal';
   import { refreshesEpicView } from './epicEvents';
 
   let epicId = $derived($runtimeStore.selectedEpicId || '');
@@ -198,10 +201,22 @@
   let unsubscribeEvents: (() => void) | null = null;
 
   let reviewRegister = $state<'findings' | 'watches'>('findings');
-  let review = $state<ReviewResource | null>(null);
+  let review = $state.raw<ReviewResource | null>(null);
+  /** The review an act could not read again; as long as it is shown, it may not be how things stand. */
+  let notReadAgain = $state.raw<ReviewResource | null>(null);
   let reviewOpen = $state(false);
-  let reviewBusy = $state(false);
+  /** The reviews an act is under way for; one can run on while another review is opened. */
+  let busyReviews = $state.raw<OpenedReview[]>([]);
+  const reviewBusy = $derived(busyReviews.some(isShown));
   let reviewNotice = $state('');
+  const reviewNotices = $derived(
+    [
+      reviewNotice,
+      review && review === notReadAgain ? $t('control.review.not_read_again') : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
 
   let reviewChat = $state<ChatReadBack | null>(null);
   let reviewChatOpen = $state(false);
@@ -721,138 +736,207 @@
     return $t('epic.views.not_measured', { count });
   }
 
+  /** A review as an act finds it: the operator may open another one before the act is answered. */
+  interface OpenedReview {
+    epic: string;
+    register: 'findings' | 'watches';
+  }
+
+  function openedReview(): OpenedReview {
+    return { epic: epicId, register: reviewRegister };
+  }
+
+  /** @returns whether the view still stands at this review; only then its answers are shown */
+  function isShown(opened: OpenedReview): boolean {
+    return opened.epic === epicId && opened.register === reviewRegister;
+  }
+
   async function openReview(register: 'findings' | 'watches') {
     reviewRegister = register;
     reviewNotice = '';
+    const opened = openedReview();
+    let answer: ReviewResource | null = null;
+    let notice = '';
     try {
-      review = await apiClient.getEpicReview(epicId, register);
-      reviewOpen = true;
+      answer = await apiClient.getEpicReview(opened.epic, opened.register);
     } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-      reviewOpen = true;
-      review = null;
+      notice = $t('control.review.failed', { reason: reasonOf(err) });
     }
+    if (!isShown(opened)) return;
+    review = answer;
+    reviewNotice = notice;
+    reviewOpen = true;
   }
 
   function reasonOf(err: unknown): string {
     return actFailureText(err, $t('error.unknown.fix'));
   }
 
-  async function keepItem(itemId: string, as: 'finding' | 'watch') {
-    reviewBusy = true;
+  /** Why an act on an item was refused, with the item, since the operator may stand at another. */
+  function itemRefusal(itemId: string, err: unknown): string {
+    return $t('control.review.failed_item', { item: itemId, reason: reasonOf(err) });
+  }
+
+  /**
+   * Reads the review again after an act that was refused: it may stand in another state meanwhile.
+   *
+   * @returns whether it was read
+   */
+  async function readReviewAgain(opened: OpenedReview): Promise<boolean> {
+    try {
+      const answer = await apiClient.getEpicReview(opened.epic, opened.register);
+      if (isShown(opened)) review = answer;
+      return true;
+    } catch {
+      // The review stays as it was read last, and a line says so until it is read or answered again.
+      if (isShown(opened)) notReadAgain = review;
+      return false;
+    }
+  }
+
+  /**
+   * Runs acts of the review that is shown, and marks it as busy meanwhile.
+   *
+   * @param run sends the acts to the review it is given
+   */
+  async function whileBusy(run: (opened: OpenedReview) => Promise<void>) {
+    const opened = openedReview();
+    busyReviews = [...busyReviews, opened];
     reviewNotice = '';
     try {
-      review = await apiClient.keepReviewItem(epicId, reviewRegister, itemId, as);
-      await loadEpic(false);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
+      await run(opened);
     } finally {
-      reviewBusy = false;
+      busyReviews = busyReviews.filter((busy) => busy !== opened);
     }
   }
 
-  async function dropItem(itemId: string, reason: string) {
-    reviewBusy = true;
-    reviewNotice = '';
-    try {
-      review = await apiClient.dropReviewItem(epicId, reviewRegister, itemId, reason);
-      await loadEpic(false);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewBusy = false;
-    }
-  }
-
-  async function promoteItem(itemId: string, instruction?: string) {
-    reviewBusy = true;
-    reviewNotice = '';
-    try {
-      review = await apiClient.promoteReviewItem(epicId, reviewRegister, itemId, instruction);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewBusy = false;
-    }
-  }
-
-  async function editItem(itemId: string, instruction: string) {
-    reviewBusy = true;
-    reviewNotice = '';
-    try {
-      review = await apiClient.editReviewItem(epicId, reviewRegister, itemId, instruction);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewBusy = false;
-    }
-  }
-
-  async function acceptReadBack() {
-    reviewBusy = true;
-    try {
-      review = await apiClient.acceptReviewReadBack(epicId, reviewRegister);
-      await loadEpic(false);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewBusy = false;
-    }
-  }
-
-  async function discardReadBack() {
-    reviewBusy = true;
-    try {
-      review = await apiClient.discardReviewReadBack(epicId, reviewRegister);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewBusy = false;
-    }
-  }
-
-  async function stageDraft() {
-    reviewBusy = true;
-    try {
-      review = await apiClient.stageReviewPlan(epicId, reviewRegister);
-      await loadEpic(false);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewBusy = false;
-    }
-  }
-
-  async function acceptRemaining() {
-    if (!review) return;
-    reviewBusy = true;
-    reviewNotice = '';
-    try {
-      for (const item of review.items.filter((entry) => entry.state === 'open')) {
-        const as = reviewRegister === 'findings' ? 'finding' : 'watch';
-        review = await apiClient.keepReviewItem(epicId, reviewRegister, item.item_id, as);
+  /**
+   * Sends one act of the review and shows the review it is answered with.
+   *
+   * @param act sends the act
+   * @param effect what the act does beside the review: whether the epic is read again, and the item
+   *     a refusal names
+   * @returns whether the act was taken
+   */
+  async function reviewAct(
+    act: (opened: OpenedReview) => Promise<ReviewResource>,
+    { reloads = false, itemId = '' }: { reloads?: boolean; itemId?: string } = {},
+  ): Promise<boolean> {
+    let taken = false;
+    await whileBusy(async (opened) => {
+      try {
+        const answer = await act(opened);
+        if (isShown(opened)) review = answer;
+        taken = true;
+      } catch (err: unknown) {
+        if (isShown(opened)) {
+          reviewNotice = itemId
+            ? itemRefusal(itemId, err)
+            : $t('control.review.failed', { reason: reasonOf(err) });
+        }
+        await readReviewAgain(opened);
       }
-      await loadEpic(false);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      await loadEpic(false).catch(() => {});
-      reviewBusy = false;
-    }
+      if (taken && reloads) await loadEpic(false).catch(() => {});
+    });
+    return taken;
+  }
+
+  /** Sends one act on an item, for the review it is started in. */
+  function itemAct(
+    itemId: string,
+    action: ReviewItemAction,
+    body: Record<string, unknown> = {},
+  ): (opened: OpenedReview) => Promise<ReviewResource> {
+    return ({ epic, register }) =>
+      apiClient.actOnReviewItem(epic, register, itemId, action, body);
+  }
+
+  /** Keeps an item; a finding that becomes a watch names what makes it be checked again. */
+  async function keepItem(itemId: string, as: 'finding' | 'watch', trigger?: WatchTrigger) {
+    const body = trigger ? { as, trigger: { kind: trigger } } : { as };
+    await reviewAct(itemAct(itemId, 'keep', body), { reloads: true, itemId });
+  }
+
+  /** @returns whether the item was dropped; a refused drop keeps the reason the operator typed */
+  function dropItem(itemId: string, reason: string): Promise<boolean> {
+    return reviewAct(itemAct(itemId, 'drop', { reason }), { reloads: true, itemId });
+  }
+
+  /** @returns whether the planning role was asked for the draft */
+  function promoteItem(itemId: string): Promise<boolean> {
+    return reviewAct(itemAct(itemId, 'promote'));
+  }
+
+  /**
+   * Sends the operator's words, after the act that opens the instruction in the state the review stands
+   * in. Refused words leave the instruction open; the review read again then says so.
+   *
+   * @returns whether the words were taken
+   */
+  function instructItem(itemId: string, text: string): Promise<boolean> {
+    const opener = review ? instructionOpener(review) : null;
+    return reviewAct(async (opened) => {
+      if (opener) await itemAct(itemId, opener)(opened);
+      return itemAct(itemId, 'instruct', { text })(opened);
+    });
+  }
+
+  async function acceptReadBack(itemId: string) {
+    await reviewAct(itemAct(itemId, 'accept'), { reloads: true });
+  }
+
+  async function discardReadBack(itemId: string) {
+    await reviewAct(itemAct(itemId, 'discard'));
+  }
+
+  async function stageDraft(itemId: string) {
+    await reviewAct(itemAct(itemId, 'stage'), { reloads: true });
+  }
+
+  async function leaveDraft(itemId: string) {
+    await reviewAct(itemAct(itemId, 'back'));
+  }
+
+  /**
+   * Accepts the proposal of every undecided item in one act, each as it is shown. Where one changed
+   * since, the runtime accepts nothing; the review is read again either way.
+   *
+   * @returns how many proposals were sent and how many of their items stay open, or `null` where
+   *     nothing was accepted
+   */
+  async function acceptRemaining(): Promise<{ sent: number; leftOpen: number } | null> {
+    const items = review ? proposalsAsSeen(review) : [];
+    let taken: { sent: number; leftOpen: number } | null = null;
+    let failure: unknown = null;
+    await whileBusy(async (opened) => {
+      try {
+        const answer = await apiClient.acceptRemainingProposals(
+          opened.epic,
+          opened.register,
+          items,
+        );
+        taken = { sent: items.length, leftOpen: answer.left_open.length };
+      } catch (err: unknown) {
+        failure = err;
+      }
+      const isReadAgain = await readReviewAgain(opened);
+      if (failure && isShown(opened)) {
+        reviewNotice =
+          errorCodeOf(failure) === 'conflict' && isReadAgain
+            ? $t('control.review.remaining_conflict')
+            : $t('control.review.failed', { reason: reasonOf(failure) });
+      }
+      if (taken) await loadEpic(false).catch(() => {});
+    });
+    return taken;
   }
 
   async function commitReview() {
-    reviewBusy = true;
-    reviewNotice = '';
-    try {
-      review = await apiClient.commitReview(epicId, reviewRegister);
-      reviewOpen = false;
-      await loadEpic(false);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewBusy = false;
-    }
+    const opened = openedReview();
+    const taken = await reviewAct(({ epic, register }) => apiClient.finishReview(epic, register), {
+      reloads: true,
+    });
+    if (taken && isShown(opened)) reviewOpen = false;
   }
 
   async function openReviewChat() {
@@ -1367,15 +1451,15 @@
   {review}
   open={reviewOpen}
   busy={reviewBusy}
-  notice={reviewNotice}
+  notice={reviewNotices}
   onKeep={keepItem}
   onDrop={dropItem}
   onPromote={promoteItem}
-  onEdit={editItem}
+  onInstruct={instructItem}
   onAcceptReadBack={acceptReadBack}
-  onInstructAgain={() => {}}
   onDiscardReadBack={discardReadBack}
   onStagePlan={stageDraft}
+  onBack={leaveDraft}
   onAcceptRemaining={acceptRemaining}
   onCommit={commitReview}
   onChat={openReviewChat}

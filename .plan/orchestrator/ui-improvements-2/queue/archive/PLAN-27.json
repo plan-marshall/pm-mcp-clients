@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-27",
+  "slug": "terminal-tests-captures-traceability",
+  "workstream": "WS-04",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "27-terminal-tests-captures-traceability",
+  "pr": "968,979",
+  "landing": "landings/PLAN-27.md",
+  "seq": 27
+}

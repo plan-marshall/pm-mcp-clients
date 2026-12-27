@@ -137,12 +137,12 @@ class AnswerDirectFormTest {
         @ValueSource(strings = {"1", "later", "withdraw"})
         @DisplayName("a decision the runtime does not return is its refusal, and nothing is sent")
         void unknownDecisionIsRefused(String argument) throws Exception {
-            fixture.start((request, response) -> {
+            fixture.start(OpenDecisions.listing((request, response) -> {
                 if ("POST".equals(request.method())) {
                     acts.add(request.target());
                 }
                 response.send(404, null, "{\"error\":\"scope_not_found\"}");
-            });
+            }, "/api/v1/plans/fix-relay/decisions/Q-31"));
 
             var code = run("en", "", "answer", "Q-31", argument);
 
@@ -154,7 +154,9 @@ class AnswerDirectFormTest {
         @Test
         @DisplayName("a failed read of the decision is unreadable, with no status shown, and is not read as a decision")
         void refusedReadIsTheRefusal() throws Exception {
-            fixture.start((request, response) -> response.json(500, "{\"error\":\"internal_fault\"}"));
+            fixture.start(OpenDecisions.listing(
+                                (request, response) -> response.json(500, "{\"error\":\"internal_fault\"}"),
+                                "/api/v1/plans/fix-relay/decisions/Q-31"));
 
             var code = run("en", "", "answer", "Q-31");
 
@@ -182,7 +184,7 @@ class AnswerDirectFormTest {
 
             assertEquals(0, code, err.toString());
             assertEquals(1, acts.size(), acts.toString());
-            assertTrue(acts.get(0).startsWith("/api/v1/decisions/Q-32/answer"), acts.toString());
+            assertTrue(acts.get(0).startsWith("/api/v1/plans/fix-relay/decisions/Q-32/answer"), acts.toString());
             var body = body(0);
             assertEquals(key, body.get("option"), acts.toString());
             assertFalse(body.containsKey("action"), acts.toString());
@@ -198,7 +200,7 @@ class AnswerDirectFormTest {
 
             assertEquals(0, code, err.toString());
             assertEquals(1, acts.size(), acts.toString());
-            assertTrue(acts.get(0).startsWith("/api/v1/decisions/Q-33/answer"), acts.toString());
+            assertTrue(acts.get(0).startsWith("/api/v1/plans/fix-relay/decisions/Q-33/answer"), acts.toString());
             assertEquals(key, body(0).get("option"), acts.toString());
             assertFalse(out.toString().contains("bleibt offen"), out.toString());
         }
@@ -426,9 +428,9 @@ class AnswerDirectFormTest {
     }
 
     private void serve(String id, String envelope) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            var decision = "/api/v1/decisions/" + id;
+            var decision = "/api/v1/plans/fix-relay/decisions/" + id;
             if (decision.equals(target) && "GET".equals(request.method())) {
                 response.json(200, envelope);
             } else if (target.startsWith(decision + "/") && "POST".equals(request.method())) {
@@ -437,7 +439,7 @@ class AnswerDirectFormTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/" + id));
     }
 
     @Test
@@ -491,9 +493,9 @@ class AnswerDirectFormTest {
     }
 
     private void serveRefusal(String id, String envelope, int status, String body) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            var decision = "/api/v1/decisions/" + id;
+            var decision = "/api/v1/plans/fix-relay/decisions/" + id;
             if (decision.equals(target) && "GET".equals(request.method())) {
                 response.json(200, envelope);
             } else if (target.startsWith(decision + "/") && "POST".equals(request.method())) {
@@ -502,7 +504,7 @@ class AnswerDirectFormTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/" + id));
     }
 
     private Map<String, Object> body(int index) {

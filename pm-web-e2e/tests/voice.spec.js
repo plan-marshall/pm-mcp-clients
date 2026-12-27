@@ -29,6 +29,7 @@ const DECISION = {
   title: 'Resolve rebase conflict',
   subject: 'plan fix-relay',
   scope: 'plan',
+  plan: 'fix-relay',
   asking_phase: 'execute',
   asking_role: 'implement',
   blocks: 'plan',
@@ -72,7 +73,10 @@ async function allowMethods(
   await page.getByTestId('speech-model-file').fill(model);
   if (provider) {
     await page.getByTestId('speech-method-provider-check').check();
-    await page.getByTestId('speech-provider').selectOption('openai');
+    await page.getByTestId('speech-provider_id').fill('openai');
+    await page.getByTestId('speech-base_url').fill('https://api.openai.example');
+    await page.getByTestId('speech-model_id').fill('whisper-1');
+    await page.getByTestId('speech-credential_key').fill('openai');
   }
   await page.getByTestId('speech-allow').click();
   const consent = page.getByTestId('consent-box');
@@ -80,7 +84,7 @@ async function allowMethods(
   await consent.getByTestId('consent-remember').check();
   await consent.locator('button.btn--primary').click();
   if (provider) {
-    await expect(consent).toContainText('OpenAI');
+    await expect(consent).toContainText('To openai (https://api.openai.example).');
     await consent.getByTestId('consent-remember').check();
     await consent.locator('button.btn--primary').click();
   }

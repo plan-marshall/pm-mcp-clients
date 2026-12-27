@@ -175,7 +175,7 @@ class RefusalStreamTest {
                             Arguments.of("roles show", List.of("roles", "show", id)),
                             Arguments.of("roles qualify", List.of("roles", "qualify", id, "--yes")),
                             Arguments.of("credentials status", List.of("credentials", "status", id)),
-                            Arguments.of("credentials remove", List.of("credentials", "remove", id)),
+                            Arguments.of("credentials remove", List.of("credentials", "remove", id, "--yes")),
                             Arguments.of("web devices", List.of("web", "devices")),
                             Arguments.of("accept-edit", List.of("accept-edit", "workspace", id, "--project", id)),
                             Arguments.of("epic decompose", List.of("epic", "decompose", id, "--project", id)));
@@ -478,7 +478,8 @@ class RefusalStreamTest {
     @DisplayName("a 404 carrying an error code in answer and project verbs renders that code on stderr in English and German")
     void bodyWorded404RendersCode(String site, String locale, List<String> args) throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
-        fixture.start((request, response) -> response.json(404, "{\"error\":\"project_not_enrolled\"}"));
+        fixture.start(OpenDecisions.listing((request, response) -> response.json(404, "{\"error\":\"project_not_enrolled\"}"),
+                            "/api/v1/plans/fix-relay/decisions/" + args.getLast()));
         var expected = ErrorTexts.title(locale, ApiErrorCode.PROJECT_NOT_ENROLLED);
 
         int code = executeWithInput(locale, Map.of(), "", args.toArray(String[]::new));
@@ -496,7 +497,8 @@ class RefusalStreamTest {
     void bodyWorded404RendersMessage(String site, String locale, List<String> args) throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         var message = Generators.letterStrings(8, 20).next();
-        fixture.start((request, response) -> response.json(404, "{\"message\":\"" + message + "\"}"));
+        fixture.start(OpenDecisions.listing((request, response) -> response.json(404, "{\"message\":\"" + message + "\"}"),
+                            "/api/v1/plans/fix-relay/decisions/" + args.getLast()));
 
         int code = executeWithInput(locale, Map.of(), "", args.toArray(String[]::new));
 

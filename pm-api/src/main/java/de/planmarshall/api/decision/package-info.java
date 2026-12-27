@@ -12,7 +12,7 @@
  * <p>
  * Carries the decision envelope, its parts and votes, the quorum rules, and the closed sets a
  * decision or a waiver names: its scope, its interpretation type, its answer type, its reversible
- * class, and the gate under waiver.
+ * class, and the gate under waiver; and the paths a decision is read and answered at, below its scope.
  */
 @NullMarked
 package de.planmarshall.api.decision;

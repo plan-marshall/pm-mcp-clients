@@ -32,7 +32,9 @@ import de.planmarshall.api.json.JsonTree;
  * @param origin    where it came from, or {@code null}
  * @param trust     {@code trusted} or {@code untrusted}
  * @param state     the item's disposition
- * @param proposal  the planning role's proposal, or {@code null}
+ * @param proposal  what the planning role proposes to do with it, or {@code null} where it made no proposal
+ * @param version   the version of the record the item stands on, which an answer to the proposal names,
+ *                  or {@code null} where the runtime names none
  */
 public record ReviewItemResource(
         String itemId,
@@ -42,10 +44,12 @@ public record ReviewItemResource(
         @Nullable String origin,
         String trust,
         String state,
-        @Nullable String proposal
+        @Nullable ReviewProposal proposal,
+        @Nullable String version
 ) {
 
     private static final String DEFAULT_REGISTER = "findings";
+    private static final String KEY_VERSION = "version";
     private static final String DEFAULT_TRUST = "trusted";
 
     public ReviewItemResource {
@@ -62,6 +66,26 @@ public record ReviewItemResource(
      */
     public ReviewDisposition disposition() {
         return ReviewDisposition.parse(state);
+    }
+
+    /**
+     * @return whether <em>Accept the remaining</em> answers the item's proposal: it is one this client
+     *         knows and could show, and the item names the version it was seen at
+     */
+    public boolean hasProposalToAnswer() {
+        return proposal != null && proposal.knownKind() != null && version != null;
+    }
+
+    /**
+     * @return whether accepting the proposal decides the item. One proposed for a plan or for the
+     *         watches stays open, since it needs a drafted plan or a trigger first.
+     */
+    public boolean isDecidedByItsProposal() {
+        if (proposal == null || !hasProposalToAnswer()) {
+            return false;
+        }
+        var kind = proposal.knownKind();
+        return kind == ReviewProposal.Kind.KEEP || kind == ReviewProposal.Kind.DROP;
     }
 
     /**
@@ -84,7 +108,10 @@ public record ReviewItemResource(
         map.put("trust", trust);
         map.put("state", state);
         if (proposal != null) {
-            map.put("proposal", proposal);
+            map.put("proposal", proposal.toMap());
+        }
+        if (version != null) {
+            map.put(KEY_VERSION, version);
         }
         return map;
     }
@@ -114,6 +141,7 @@ public record ReviewItemResource(
         var register = JsonTree.string(map, "register");
         var statement = JsonTree.string(map, "statement");
         var trust = JsonTree.string(map, "trust");
+        var version = JsonTree.string(map, KEY_VERSION);
         return new ReviewItemResource(itemId,
                 register != null && !register.isBlank() ? register : DEFAULT_REGISTER,
                 statement != null ? statement : "",
@@ -121,7 +149,8 @@ public record ReviewItemResource(
                 JsonTree.string(map, "origin"),
                 trust != null && !trust.isBlank() ? trust : DEFAULT_TRUST,
                 state != null && !state.isBlank() ? state : ReviewDisposition.OPEN.value(),
-                JsonTree.string(map, "proposal"));
+                ReviewProposal.fromValue(map.get("proposal")),
+                version != null && !version.isBlank() ? version : null);
     }
 
     /**

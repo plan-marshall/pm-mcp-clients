@@ -1,0 +1,64 @@
+# Screen captures of the settings of a machine that is set up: the aspects, the consents, the
+# credentials and the paired devices (08-transcripts-later.adoc).
+#
+# PLAN-20.txt holds the settings overview, the credential frame and the withdraw and revoke questions in the
+# onboarding scenario; these run in `fully-onboarded`.
+#
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | timing | after-broadcast | before-broadcast
+
+aspect-language-80x24-en | fully-onboarded | - | config language | q\n | 80x24 | en_US.UTF-8 | -
+aspect-language-80x24-de | fully-onboarded | - | config language | v\n | 80x24 | de_DE.UTF-8 | -
+
+aspect-harnesses-80x24-en | fully-onboarded | - | config harnesses | q\n | 80x24 | en_US.UTF-8 | -
+aspect-harnesses-80x24-de | fully-onboarded | - | config harnesses | v\n | 80x24 | de_DE.UTF-8 | -
+
+aspect-models-80x24-en | fully-onboarded | - | config models | q\n | 80x24 | en_US.UTF-8 | -
+aspect-models-80x24-de | fully-onboarded | - | config models | v\n | 80x24 | de_DE.UTF-8 | -
+
+aspect-roles-80x24-en | fully-onboarded | - | config roles | q\n | 80x24 | en_US.UTF-8 | -
+aspect-roles-80x24-de | fully-onboarded | - | config roles | v\n | 80x24 | de_DE.UTF-8 | -
+aspect-roles-80x24-nocolor | fully-onboarded | - | config roles | q\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+aspect-roles-80x24-ascii | fully-onboarded | - | config roles | q\n | 80x24 | C | -
+aspect-roles-80x24-dumb | fully-onboarded | - | config roles | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
+
+aspect-credentials-80x24-en | fully-onboarded | - | config credentials | q\n | 80x24 | en_US.UTF-8 | -
+aspect-credentials-80x24-de | fully-onboarded | - | config credentials | v\n | 80x24 | de_DE.UTF-8 | -
+
+aspect-providers-80x24-en | fully-onboarded | - | config providers | q\n | 80x24 | en_US.UTF-8 | -
+aspect-providers-80x24-de | fully-onboarded | - | config providers | v\n | 80x24 | de_DE.UTF-8 | -
+
+aspect-plan-defaults-80x24-en | fully-onboarded | - | config plan-defaults | q\n | 80x24 | en_US.UTF-8 | -
+aspect-plan-defaults-80x24-de | fully-onboarded | - | config plan-defaults | v\n | 80x24 | de_DE.UTF-8 | -
+
+aspect-documents-80x24-en | fully-onboarded | - | config documents | \n | 80x24 | en_US.UTF-8 | -
+aspect-documents-80x24-de | fully-onboarded | - | config documents | \n | 80x24 | de_DE.UTF-8 | -
+
+consents-80x24-en | fully-onboarded | - | config consents | q\n | 80x24 | en_US.UTF-8 | -
+consents-80x24-de | fully-onboarded | - | config consents | v\n | 80x24 | de_DE.UTF-8 | -
+consents-80x24-nocolor | fully-onboarded | - | config consents | q\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+consents-80x24-ascii | fully-onboarded | - | config consents | q\n | 80x24 | C | -
+consents-80x24-dumb | fully-onboarded | - | config consents | q\n | 80x24 | en_US.UTF-8 | TERM=dumb
+
+credentials-status-80x24-en | fully-onboarded | - | credentials status github | - | 80x24 | en_US.UTF-8 | -
+credentials-status-80x24-de | fully-onboarded | - | credentials status github | - | 80x24 | de_DE.UTF-8 | -
+
+credentials-set-80x24-en | fully-onboarded | - | credentials set github | \c | 80x24 | en_US.UTF-8 | -
+credentials-set-80x24-de | fully-onboarded | - | credentials set github | \c | 80x24 | de_DE.UTF-8 | -
+
+credentials-rotate-80x24-en | fully-onboarded | - | credentials rotate github | \c | 80x24 | en_US.UTF-8 | -
+credentials-rotate-80x24-de | fully-onboarded | - | credentials rotate github | \c | 80x24 | de_DE.UTF-8 | -
+
+credentials-remove-80x24-en | fully-onboarded | - | credentials remove github | n\n | 80x24 | en_US.UTF-8 | -
+credentials-remove-80x24-de | fully-onboarded | - | credentials remove github | n\n | 80x24 | de_DE.UTF-8 | -
+credentials-remove-80x24-nocolor | fully-onboarded | - | credentials remove github | n\n | 80x24 | en_US.UTF-8 | NO_COLOR=1
+credentials-remove-80x24-ascii | fully-onboarded | - | credentials remove github | n\n | 80x24 | C | -
+credentials-remove-80x24-dumb | fully-onboarded | - | credentials remove github | n\n | 80x24 | en_US.UTF-8 | TERM=dumb
+
+devices-80x24-en | fully-onboarded | - | web devices | - | 80x24 | en_US.UTF-8 | -
+devices-80x24-de | fully-onboarded | - | web devices | - | 80x24 | de_DE.UTF-8 | -
+devices-80x24-nocolor | fully-onboarded | - | web devices | - | 80x24 | en_US.UTF-8 | NO_COLOR=1
+devices-80x24-ascii | fully-onboarded | - | web devices | - | 80x24 | C | -
+devices-80x24-dumb | fully-onboarded | - | web devices | - | 80x24 | en_US.UTF-8 | TERM=dumb
+
+device-revoke-80x24-en | fully-onboarded | - | web devices revoke 1 | b\n | 80x24 | en_US.UTF-8 | -
+device-revoke-80x24-de | fully-onboarded | - | web devices revoke 1 | b\n | 80x24 | de_DE.UTF-8 | -

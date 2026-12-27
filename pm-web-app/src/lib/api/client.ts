@@ -1,3 +1,4 @@
+import { decisionPathOf, type AddressedDecision } from './decisionAddress';
 import { ClientError, isClientError } from './errors';
 import { browserStorage } from '../utils/storage';
 
@@ -1033,8 +1034,46 @@ export interface ReviewItem {
   origin: string;
   trust: string;
   state: string;
-  proposal?: string | null;
+  /** What the planning role proposes; the kind is the wire's word, a later one included. */
+  proposal?: ReviewProposal | null;
+  /** The version of the record the item stands on, which an answer to its proposal names. */
+  version?: string | null;
 }
+
+/** What the planning role proposes for an item, and why. */
+export interface ReviewProposal {
+  kind: string;
+  rationale: string;
+}
+
+/** An undecided item with its proposal as the operator saw it. */
+export interface SeenProposal {
+  item_id: string;
+  proposal: ReviewProposal;
+  version: string;
+}
+
+/** The kinds of proposal this app knows, as `pm-api`'s `ReviewProposal.Kind` names them. */
+export const REVIEW_PROPOSAL_KINDS = ['keep', 'drop', 'promote', 'move_to_watches'] as const;
+
+/** The acts on one item of a register under review; each is the last segment of its route. */
+export const REVIEW_ITEM_ACTIONS = [
+  'keep',
+  'drop',
+  'promote',
+  'edit',
+  'instruct',
+  'accept',
+  'instruct_again',
+  'discard',
+  'stage',
+  'back',
+] as const;
+export type ReviewItemAction = (typeof REVIEW_ITEM_ACTIONS)[number];
+
+/** What makes a watch be checked again: the epic's next landing, or the default branch moving on. */
+export const WATCH_TRIGGERS = ['landing', 'base_advanced'] as const;
+export type WatchTrigger = (typeof WATCH_TRIGGERS)[number];
 
 /** A plan the planning role drafts for a promoted item. */
 export interface DraftedPlan {
@@ -1156,11 +1195,11 @@ export interface ReportItem {
   read_at?: string;
   read_channel?: string;
   read_device?: string;
-  detail_link?: string;
+  /** The local-API path of the view the report opens, absent or `null` where there is none. */
+  detail?: string | null;
   created?: string;
   sent?: string;
   summary?: string;
-  detail?: string;
   /** The kind of the subject the report is about, where the runtime names it. */
   subject_kind?: string;
   /** Whether the cleanup has deleted the report's subject since it was written. */
@@ -1521,6 +1560,8 @@ export interface DecisionEnvelope {
   header?: string;
   subject: string;
   scope: string;
+  /** Its full address, `<scope id>/<question id>`: the id alone is unique within the scope only. */
+  address?: string;
   /** The project the decision belongs to, where the runtime names one. */
   project?: string;
   /** The plan the decision belongs to, where the runtime names one. */
@@ -1543,6 +1584,9 @@ export interface DecisionEnvelope {
   /** The identity mark of the project it belongs to, or absent. */
   project_mark?: IdentityMarkRecord | null;
 }
+
+/** The decision an act is about: where it stands, and the revision the operator was shown. */
+export type ShownDecision = AddressedDecision & Pick<DecisionEnvelope, 'revision'>;
 
 export interface DecisionAnswerPayload {
   part_answers?: Record<string, string[] | string>;
@@ -1754,7 +1798,7 @@ export interface LocalSpeechModel {
 /**
  * One method of the speech role (PM-WF-24): whether the operator allowed it, whether it is
  * available now, and the reason where it is not (`consent_missing`, `model_not_found`,
- * `model_check_failed`, `credential_missing`).
+ * `model_check_failed`, `local_transcription_unavailable`, `credential_missing`).
  */
 export interface SpeechMethodState {
   method: string;
@@ -2235,6 +2279,12 @@ export interface StartRefusal {
   action_href: string;
 }
 
+/** Why a creation was refused: the closed reason, and the cause as a message key with arguments. */
+export interface StartCommitRefusal {
+  reason: string;
+  detail: { key: string; args?: Record<string, string | number> };
+}
+
 /** The `start` member of the entry's representation: every screen of the start. */
 export interface StartState {
   entry?: StartEntryResource;
@@ -2242,6 +2292,8 @@ export interface StartState {
   refusal?: StartRefusal;
   adoption_failure?: AdoptionFailure;
   recipes?: RecipeRef[];
+  /** On `start.ready` after a refused creation. */
+  commit_refused?: StartCommitRefusal;
 }
 
 export interface StartStateResource {
@@ -3591,6 +3643,22 @@ export class ApiClient {
   }
 
   /**
+   * Reads the methods of the speech role a project allows, from its effective configuration.
+   *
+   * @param project the project
+   * @returns the methods, or `null` where the configuration names none
+   */
+  public async getProjectSpeechMethods(project: string): Promise<string[] | null> {
+    const entries = await this.request<{ key: string; value: unknown }[]>(
+      'GET',
+      `/api/v1/config?project=${encodeURIComponent(project)}`,
+    );
+    const methods = entries.find((entry) => entry.key === 'transcribe.methods')?.value ?? null;
+    if (methods !== null && !Array.isArray(methods)) throw new Error('invalid_answer');
+    return methods;
+  }
+
+  /**
    * Has a recording turned into text (PM-WF-24). The recording goes to the runtime only, which
    * hands it to the method; neither side keeps it.
    *
@@ -4425,23 +4493,31 @@ export class ApiClient {
     return this.request<DecisionEnvelope[]>('GET', path);
   }
 
+  /**
+   * Answers a decision below the scope that asked it, in the revision that was shown: the runtime refuses
+   * an answer to another revision as `conflict`.
+   *
+   * @param decision the decision as it was shown
+   * @param payload the answer
+   * @returns the runtime's answer
+   */
   public async answerDecision(
-    id: string,
+    decision: ShownDecision,
     payload: DecisionAnswerPayload,
-    plan?: string,
   ): Promise<Record<string, unknown>> {
-    const safeQid = encodeURIComponent(id);
-    const path = plan
-      ? `/api/v1/plans/${encodeURIComponent(plan)}/decisions/${safeQid}/answer`
-      : `/api/v1/decisions/${safeQid}/answer`;
+    const { revision } = decision;
+    const path = this.decisionPath(decision);
     // The mark is taken before the request is sent: the runtime may report the departure while the
     // answer is still in flight, and the list must know that departure is this client's own.
-    this.rememberLocalAnswer(id);
+    this.rememberLocalAnswer(path);
     try {
-      return await this.request<Record<string, unknown>>('POST', path, payload);
+      return await this.request<Record<string, unknown>>('POST', `${path}/answer`, {
+        ...payload,
+        revision,
+      });
     } catch (error) {
       // A failed answer changed nothing, so its mark must not hide another client's resolution.
-      this.answeredDecisions.delete(id);
+      this.answeredDecisions.delete(path);
       throw error;
     }
   }
@@ -4449,11 +4525,11 @@ export class ApiClient {
   /**
    * Consumes the mark of a decision this client answered or withdrew.
    *
-   * @param id the decision's id
+   * @param path the decision's path: another scope can ask a question of the same id
    * @returns whether this client made it leave and the mark was still unread
    */
-  public takeLocalAnswer(id: string): boolean {
-    return this.answeredDecisions.delete(id);
+  public takeLocalAnswer(path: string): boolean {
+    return this.answeredDecisions.delete(path);
   }
 
   /**
@@ -4461,10 +4537,10 @@ export class ApiClient {
    * departure is its own. The set is capped: an answer for a decision the list never shows would
    * otherwise be kept for the whole session.
    *
-   * @param id the decision's id
+   * @param path the decision's path
    */
-  private rememberLocalAnswer(id: string): void {
-    this.answeredDecisions.add(id);
+  private rememberLocalAnswer(path: string): void {
+    this.answeredDecisions.add(path);
     while (this.answeredDecisions.size > LOCAL_ANSWER_LIMIT) {
       const oldest = this.answeredDecisions.values().next().value;
       if (oldest === undefined) break;
@@ -4472,25 +4548,40 @@ export class ApiClient {
     }
   }
 
-  public async interpretDecision(id: string, words: string): Promise<DecisionInterpretation> {
-    const safeQid = encodeURIComponent(id);
-    return this.request<DecisionInterpretation>('POST', `/api/v1/decisions/${safeQid}/interpret`, {
+  /** The path of a decision; one whose scope is not known has none, and nothing is sent for it. */
+  private decisionPath(decision: AddressedDecision): string {
+    const path = decisionPathOf(decision);
+    if (path === null) throw new ClientError('decision_scope_unknown');
+    return path;
+  }
+
+  /**
+   * @param decision the decision the words answer
+   * @param words the operator's own words
+   * @returns how a role reads them; nothing is recorded, so no revision is named
+   */
+  public async interpretDecision(
+    decision: AddressedDecision,
+    words: string,
+  ): Promise<DecisionInterpretation> {
+    return this.request<DecisionInterpretation>('POST', `${this.decisionPath(decision)}/interpret`, {
       words,
     });
   }
 
-  public async withdrawDecision(id: string): Promise<Record<string, unknown>> {
-    const safeQid = encodeURIComponent(id);
+  /**
+   * @param decision the decision none of whose options fits, as it was shown
+   * @returns the runtime's answer
+   */
+  public async withdrawDecision(decision: ShownDecision): Promise<Record<string, unknown>> {
+    const { revision } = decision;
+    const path = this.decisionPath(decision);
     // As with an answer, the mark exists before the request: the departure may be reported first.
-    this.rememberLocalAnswer(id);
+    this.rememberLocalAnswer(path);
     try {
-      return await this.request<Record<string, unknown>>(
-        'POST',
-        `/api/v1/decisions/${safeQid}/withdraw`,
-        {},
-      );
+      return await this.request<Record<string, unknown>>('POST', `${path}/withdraw`, { revision });
     } catch (error) {
-      this.answeredDecisions.delete(id);
+      this.answeredDecisions.delete(path);
       throw error;
     }
   }
@@ -4941,141 +5032,53 @@ export class ApiClient {
   ): Promise<ReviewResource> {
     return this.request<ReviewResource>(
       'GET',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review?register=${register}`,
+      `/api/v1/epics/${encodeURIComponent(epicId)}/registers/${register}`,
     );
   }
 
   /**
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @param itemId the item to keep
-   * @param as `finding` or `watch`
-   * @returns the review after the disposition
-   */
-  public async keepReviewItem(
-    epicId: string,
-    register: 'findings' | 'watches',
-    itemId: string,
-    as: 'finding' | 'watch',
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/items/${encodeURIComponent(itemId)}/keep`,
-      { register, as },
-    );
-  }
-
-  /**
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @param itemId the item to drop
-   * @param reason why the operator drops it
-   * @returns the review after the disposition
-   */
-  public async dropReviewItem(
-    epicId: string,
-    register: 'findings' | 'watches',
-    itemId: string,
-    reason: string,
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/items/${encodeURIComponent(itemId)}/drop`,
-      { register, reason },
-    );
-  }
-
-  /**
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @param itemId the item to promote
-   * @param instruction what the planning role should change, or `null` for the first draft
-   * @returns the review with the drafted plan
-   */
-  public async promoteReviewItem(
-    epicId: string,
-    register: 'findings' | 'watches',
-    itemId: string,
-    instruction?: string,
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/items/${encodeURIComponent(itemId)}/promote`,
-      instruction ? { register, instruction } : { register },
-    );
-  }
-
-  /**
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @param itemId the item whose statement and rules are rewritten
-   * @param instruction what to adapt or add, in the operator's words
-   * @returns the review with the read-back
-   */
-  public async editReviewItem(
-    epicId: string,
-    register: 'findings' | 'watches',
-    itemId: string,
-    instruction: string,
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/items/${encodeURIComponent(itemId)}/edit`,
-      { register, instruction },
-    );
-  }
-
-  /**
-   * Applies the read-back the planning role proposed.
+   * Sends one act on an item of a register under review.
    *
    * @param epicId the epic
    * @param register `findings` or `watches`
-   * @returns the review after the change
+   * @param itemId the item
+   * @param action the act
+   * @param body what the act carries: `as` and `trigger` of a keep, `reason` of a drop, `text` of an
+   *     instruction; nothing for every other act
+   * @returns the review after the act
    */
-  public async acceptReviewReadBack(
+  public async actOnReviewItem(
     epicId: string,
     register: 'findings' | 'watches',
+    itemId: string,
+    action: ReviewItemAction,
+    body: Record<string, unknown> = {},
   ): Promise<ReviewResource> {
     return this.request<ReviewResource>(
       'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/read-back/accept`,
-      { register },
+      `/api/v1/epics/${encodeURIComponent(epicId)}/registers/${register}/items/${encodeURIComponent(itemId)}/actions/${action}`,
+      body,
     );
   }
 
   /**
-   * Discards the read-back and returns to the item as it was.
+   * Accepts the planning role's proposals, each as the operator saw it: the runtime refuses the whole
+   * act with `conflict` where one changed since.
    *
    * @param epicId the epic
    * @param register `findings` or `watches`
-   * @returns the review before the change
+   * @param items the undecided items with their proposals and versions
+   * @returns the items that stay open, since their proposal needs a drafted plan or a trigger
    */
-  public async discardReviewReadBack(
+  public async acceptRemainingProposals(
     epicId: string,
     register: 'findings' | 'watches',
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
+    items: SeenProposal[],
+  ): Promise<{ left_open: string[] }> {
+    return this.request<{ left_open: string[] }>(
       'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/read-back/discard`,
-      { register },
-    );
-  }
-
-  /**
-   * Stages the plan the planning role drafted for a promoted item.
-   *
-   * @param epicId the epic
-   * @param register `findings` or `watches`
-   * @returns the review after the plan was staged
-   */
-  public async stageReviewPlan(
-    epicId: string,
-    register: 'findings' | 'watches',
-  ): Promise<ReviewResource> {
-    return this.request<ReviewResource>(
-      'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/plan/stage`,
-      { register },
+      `/api/v1/epics/${encodeURIComponent(epicId)}/registers/${register}/actions/accept_remaining`,
+      { items },
     );
   }
 
@@ -5084,14 +5087,14 @@ export class ApiClient {
    * @param register `findings` or `watches`
    * @returns the review after the decisions were written to the epic's ledger
    */
-  public async commitReview(
+  public async finishReview(
     epicId: string,
     register: 'findings' | 'watches',
   ): Promise<ReviewResource> {
     return this.request<ReviewResource>(
       'POST',
-      `/api/v1/epics/${encodeURIComponent(epicId)}/review/commit`,
-      { register },
+      `/api/v1/epics/${encodeURIComponent(epicId)}/registers/${register}/actions/finish`,
+      {},
     );
   }
 
@@ -5262,63 +5265,6 @@ export class ApiClient {
       return read();
     };
     return read();
-  }
-
-  /**
-   * The decision's chat stays unaddressed: a decision carries its scope, but not the subject id
-   * the `ChatRoutes` address needs, and this client invents no route. The view shows its notice
-   * until a plan names the address.
-   *
-   * @param decisionId the decision
-   * @returns the planning role's chat about it
-   */
-  public async getDecisionChat(decisionId: string): Promise<ChatReadBack> {
-    return this.request<ChatReadBack>(
-      'GET',
-      `/api/v1/decisions/${encodeURIComponent(decisionId)}/chat`,
-    );
-  }
-
-  /**
-   * @param decisionId the decision
-   * @param text the operator's message
-   * @returns the chat with the role's answer
-   */
-  public async decisionChatTurn(decisionId: string, text: string): Promise<ChatReadBack> {
-    return this.request<ChatReadBack>(
-      'POST',
-      `/api/v1/decisions/${encodeURIComponent(decisionId)}/chat/turns`,
-      { text },
-    );
-  }
-
-  /**
-   * @param decisionId the decision
-   * @param accept `true` to take the proposed answer, `false` to drop it
-   * @returns the chat after the answer
-   */
-  public async answerDecisionChatProposal(
-    decisionId: string,
-    accept: boolean,
-  ): Promise<ChatReadBack> {
-    const suffix = accept ? 'accept' : 'reject';
-    return this.request<ChatReadBack>(
-      'POST',
-      `/api/v1/decisions/${encodeURIComponent(decisionId)}/chat/proposal/${suffix}`,
-      {},
-    );
-  }
-
-  /**
-   * @param decisionId the decision
-   * @returns the chat after it was closed
-   */
-  public async endDecisionChat(decisionId: string): Promise<ChatReadBack> {
-    return this.request<ChatReadBack>(
-      'POST',
-      `/api/v1/decisions/${encodeURIComponent(decisionId)}/chat/end`,
-      {},
-    );
   }
 
   public async getPlanActions(planId: string): Promise<WorkActions> {

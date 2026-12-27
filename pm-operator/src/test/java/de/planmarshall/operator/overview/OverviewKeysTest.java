@@ -140,7 +140,7 @@ class OverviewKeysTest {
     }
 
     private static String decision(String id) {
-        return "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/" + id
+        return "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/" + id
                             + "\",\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
                             + "\"plan\":{\"id\":\"" + PLAN + "\",\"title\":\"Plan One\"},"
                             + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}";
@@ -229,7 +229,7 @@ class OverviewKeysTest {
         assertTrue(keys.handle(TuiKeyAction.OPEN));
 
         assertAll(
-                            () -> assertEquals(List.of(List.of("answer", "Q-1")), ran, ran.toString()),
+                            () -> assertEquals(List.of(List.of("answer", "fix-relay/Q-1")), ran, ran.toString()),
                             () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind(),
                                                 "the act's level is popped back to the overview"),
                             () -> assertEquals(1, app.stack().depth())
@@ -356,7 +356,7 @@ class OverviewKeysTest {
         open(120, 30);
         var ran = captureVerbs();
         assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
-        assertEquals(List.of(List.of("answer", "Q-1")), ran, ran.toString());
+        assertEquals(List.of(List.of("answer", "fix-relay/Q-1")), ran, ran.toString());
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
     }
 
@@ -372,7 +372,7 @@ class OverviewKeysTest {
 
         for (int digit = 2; digit <= 9; digit++) {
             assertTrue(keys.handle(TuiKeyAction.valueOf("DIGIT_" + digit)));
-            expected.add(List.of("answer", "Q-" + digit));
+            expected.add(List.of("answer", "fix-relay/Q-" + digit));
         }
         assertEquals(expected, ran, ran.toString());
     }
@@ -380,7 +380,7 @@ class OverviewKeysTest {
     @Test
     @DisplayName("a filter keeps digits bound to the displayed need number, not the filtered row index")
     void filteredDigitsKeepTheDisplayedNumber() throws Exception {
-        var second = "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-2\","
+        var second = "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-2\","
                             + "\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
                             + "\"plan\":{\"id\":\"plan-2\",\"title\":\"Plan Two\"},"
                             + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"plan\"}";
@@ -392,7 +392,7 @@ class OverviewKeysTest {
         assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
         assertEquals(List.of(), ran, ran.toString());
         assertTrue(keys.handle(TuiKeyAction.DIGIT_2));
-        assertEquals(List.of(List.of("answer", "Q-2")), ran, ran.toString());
+        assertEquals(List.of(List.of("answer", "fix-relay/Q-2")), ran, ran.toString());
     }
 
     @Test

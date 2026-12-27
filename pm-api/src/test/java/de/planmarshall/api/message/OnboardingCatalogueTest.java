@@ -178,6 +178,12 @@ class OnboardingCatalogueTest {
                 Arguments.of("onboard.roles.speech.sample_failed",
                         "the model did not understand the sample",
                         "das Modell hat die Probe nicht verstanden"),
+                Arguments.of("onboard.roles.speech.check_cancelled",
+                        "the check was cancelled",
+                        "die Pr\u00fcfung wurde abgebrochen"),
+                Arguments.of("onboard.roles.speech.local_unavailable",
+                        "not available yet: this machine cannot keep a local model off the network",
+                        "noch nicht verf\u00fcgbar: Diese Maschine kann ein lokales Modell noch nicht vom Netz fernhalten"),
                 Arguments.of("onboard.roles.speech.model_found",
                         "{model} found",
                         "{model} gefunden"),
@@ -193,9 +199,24 @@ class OnboardingCatalogueTest {
                 Arguments.of("onboard.roles.speech.not_scanned",
                         "not looked for yet",
                         "noch nicht gesucht"),
-                Arguments.of("onboard.roles.speech.provider_choose",
-                        "Choose a provider",
-                        "W\u00e4hle einen Provider"),
+                Arguments.of("onboard.roles.speech.provider_id",
+                        "Provider",
+                        "Provider"),
+                Arguments.of("onboard.roles.speech.base_url",
+                        "Base URL",
+                        "Basis-URL"),
+                Arguments.of("onboard.roles.speech.model_id",
+                        "Model",
+                        "Modell"),
+                Arguments.of("onboard.roles.speech.credential_key",
+                        "Credential key",
+                        "Credential-Schl\u00fcssel"),
+                Arguments.of("onboard.roles.speech.credential_hint",
+                        "The token is not asked here: it is stored with the credentials.",
+                        "Nach dem Token wird hier nicht gefragt: Es liegt bei den Zugangsdaten."),
+                Arguments.of("onboard.roles.speech.provider_invalid",
+                        "{field, select, provider_id {Up to 32 lower-case letters, digits and hyphens, beginning with a letter.} base_url {An address with https:// and without a path, such as https://api.example.com.} model_id {At most 128 characters.} other {3 to 64 lower-case letters, digits and hyphens, with no hyphen at the beginning or the end.}}",
+                        "{field, select, provider_id {Bis zu 32 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang ein Buchstabe.} base_url {Eine Adresse mit https:// und ohne Pfad, etwa https://api.example.com.} model_id {H\u00f6chstens 128 Zeichen.} other {3 bis 64 Kleinbuchstaben, Ziffern und Bindestriche, am Anfang und Ende kein Bindestrich.}}"),
                 Arguments.of("onboard.roles.speech.token_missing",
                         "token missing",
                         "Token fehlt"),
@@ -244,7 +265,7 @@ class OnboardingCatalogueTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"onboard.roles.speech-consent.title", "onboard.link.speech"})
+    @ValueSource(strings = {"onboard.roles.speech-consent.title", "onboard.link.dictation", "operator.key.dictation"})
     @DisplayName("keeps no key of the speech role that has no reader")
     void shouldKeepNoUnreadSpeechKey(String key) {
         assertFalse(MessageCatalogue.hasKey("en", key), key);

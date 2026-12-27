@@ -417,8 +417,8 @@ test.describe('The command palette', () => {
     await expect(match).toContainText('Resolve rebase conflict');
     await match.click();
 
-    // The decision opens at its own address, with the decision in the object column beside the list.
-    await expect(page).toHaveURL(/\/decisions\/Q-007$/);
+    // The decision opens at its address across scopes, in the object column beside the list.
+    await expect(page).toHaveURL(/\/decisions\/fix-relay%2FQ-007$/);
     await expect(page.getByTestId('decision-detail')).toHaveAttribute(
       'data-decision-id',
       'Q-007',

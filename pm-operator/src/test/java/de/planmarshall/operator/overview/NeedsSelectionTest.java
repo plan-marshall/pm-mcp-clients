@@ -49,7 +49,7 @@ import org.junit.jupiter.api.io.TempDir;
 @DisplayName("What waits: the selection follows the item")
 class NeedsSelectionTest {
 
-    private static final String DECISIONS = "/api/v1/decisions/";
+    private static final String DECISIONS = "/api/v1/plans/fix-relay/decisions/";
 
     private static final String ITEM = """
                         {"kind":"%s","link":"%s","plan":{"id":"%s","title":"%s"},

@@ -189,7 +189,7 @@ class FullyOnboardedScenarioTest {
                 endpoints.add(new Endpoint("/api/v1/plans/fix-relay/outline", OutlineResource::fromJson));
                 endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/intent", EpicIntentResource::fromJson));
                 endpoints.add(new Endpoint("/api/v1/decisions", FullyOnboardedScenarioTest::assertDecisions));
-                endpoints.add(new Endpoint("/api/v1/decisions/Q-007", DecisionEnvelope::fromJson));
+                endpoints.add(new Endpoint("/api/v1/plans/fix-relay/decisions/Q-007", DecisionEnvelope::fromJson));
                 endpoints.add(new Endpoint("/api/v1/reports", ReportsPage::fromJson));
                 endpoints.add(new Endpoint("/api/v1/reports/rep-0142", ReportItem::fromJson));
                 endpoints.add(new Endpoint("/api/v1/plans/fix-relay/completion", PlanCompletionReport::fromJson));
@@ -216,7 +216,7 @@ class FullyOnboardedScenarioTest {
                 endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/tokens", EpicTokens::fromJson));
                 endpoints.add(new Endpoint("/api/v1/epics/relay-hardening", EpicResource::fromJson));
                 endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/archive-check", ArchiveCheck::fromJson));
-                endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/review", ReviewResource::fromJson));
+                endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/registers/findings", ReviewResource::fromJson));
                 endpoints.add(new Endpoint("/api/v1/plans/fix-relay/chat", ChatResource::fromJson));
 
                 for (var endpoint : endpoints) {
@@ -240,7 +240,7 @@ class FullyOnboardedScenarioTest {
                 var report = ReportItem.fromJson(
                         get(runtime, "/api/v1/reports/rep-0142").bodyText());
                 assertEquals("plan.ended", report.kind().value());
-                assertNotNull(report.detailLink());
+                assertEquals("/api/v1/plans/fix-relay/completion", report.detail());
             }
         }
 

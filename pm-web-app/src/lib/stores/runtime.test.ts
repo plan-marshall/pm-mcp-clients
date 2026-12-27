@@ -1578,6 +1578,32 @@ describe('the onboarding step of a state', () => {
     expect(get(runtimeStore).onboarding?.state).toBe('harness.choose');
   });
 
+  it('reads the state again when a step was made against an older revision, and keeps the refusal beside it', async () => {
+    runtimeStore.set(makeRuntimeState());
+    vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('conflict'));
+    const read = vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue({
+      state: 'roles.speech-consent',
+      kind: 'transcribe_provider',
+      revision: 5,
+    } as never);
+
+    await stepOnboarding('yes_remember', { kind: 'transcribe_provider', revision: 4 });
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(get(runtimeStore).onboarding?.revision).toBe(5);
+    expect(get(runtimeStore).onboardingRefusal).toBeTruthy();
+  });
+
+  it('says the refusal of an older revision also where the state cannot be read again', async () => {
+    runtimeStore.set(makeRuntimeState());
+    vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('conflict'));
+    vi.spyOn(apiClient, 'getOnboardingState').mockRejectedValue(new Error('timeout'));
+
+    await stepOnboarding('yes_remember', { kind: 'transcribe_provider', revision: 4 });
+
+    expect(get(runtimeStore).onboardingRefusal).toBeTruthy();
+  });
+
   it('applies a load asked after a step even when it answers last', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'secret123');
@@ -2122,6 +2148,41 @@ describe('the decision announcer', () => {
     expect(shown.map((notification) => notification.title)).toEqual(['two asks a decision']);
   });
 
+  it('announces a decision whose id another scope uses already, and opens that one', async () => {
+    const view = announcer('granted', [
+      { id: 'Q-001', scope: 'plan', address: 'one/Q-001' } as { id: string },
+    ]);
+    await view.prime();
+
+    view.decisionOpened({ id: 'Q-001', scope: 'plan', address: 'two/Q-001', subject: 'plan two' });
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['two asks a decision']);
+    shown[0].onclick();
+    expect(opened).toEqual(['two/Q-001']);
+  });
+
+  it('keeps a decision in the burst when one of its id closes in another scope', () => {
+    const view = announcer();
+    view.decisionOpened({ id: 'Q-001', scope: 'plan', address: 'one/Q-001', subject: 'plan one' });
+    view.decisionOpened({ id: 'Q-001', scope: 'plan', address: 'two/Q-001', subject: 'plan two' });
+
+    view.decisionClosed({ id: 'Q-001', scope: 'plan', address: 'one/Q-001' });
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['two asks a decision']);
+  });
+
+  it('keeps a decision of a known scope in the burst when a close names no scope', () => {
+    const view = announcer();
+    view.decisionOpened({ id: 'Q-001', scope: 'plan', address: 'one/Q-001', subject: 'plan one' });
+
+    view.decisionClosed({ id: 'Q-001' });
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['one asks a decision']);
+  });
+
   it('makes one notification for three decisions within one second, which opens the list', () => {
     // Arrange
     const view = announcer();
@@ -2176,7 +2237,7 @@ describe('the decision announcer', () => {
 
     // Act: the decision closes inside the window it opened.
     view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
-    view.decisionClosed('dec-1');
+    view.decisionClosed({ id: 'dec-1' });
     vi.advanceTimersByTime(DECISION_BURST_MS);
 
     // Assert
@@ -3228,6 +3289,7 @@ describe('the runtime events the store matches', () => {
       'epic.mark_changed',
       'onboarding.step_completed',
       'machine.settings_changed',
+      'settings.changed',
       'needs_operator.changed',
       'reset',
     ];

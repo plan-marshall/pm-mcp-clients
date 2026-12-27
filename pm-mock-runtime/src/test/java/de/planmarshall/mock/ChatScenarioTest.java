@@ -126,9 +126,6 @@ class ChatScenarioTest {
                 new Subject("decision of a project's workspace", CHAT_STATE,
                         id -> ChatRoutes.workspaceDecision(id, question), ChatSubjectKind.DECISION,
                         id -> id + "/" + question, REFINE, ChatScopeKind.DECISION, "workspaceDecision"),
-                new Subject("decision of the machine", CHAT_STATE, id -> ChatRoutes.machineDecision(question),
-                        ChatSubjectKind.DECISION, id -> "machine/" + question, REFINE, ChatScopeKind.DECISION,
-                        "machineDecision"),
                 new Subject("ended plan", FOLLOW_UP_STATE, id -> ChatRoutes.endedPlan("codeberg-issues"),
                         ChatSubjectKind.PLAN, id -> "codeberg-issues", REPLAN, ChatScopeKind.ARCHIVE, "endedPlan"),
                 new Subject("ended epic", FOLLOW_UP_STATE, id -> ChatRoutes.endedEpic("relay-hardening"),
@@ -148,6 +145,16 @@ class ChatScenarioTest {
 
         assertFalse(builders.isEmpty(), "ChatRoutes has builders");
         assertEquals(builders, covered);
+    }
+
+    @Test
+    @DisplayName("a decision of the machine offers no chat: every chat route below it is refused")
+    void machineDecisionHasNoChat() throws Exception {
+        var chat = "/api/v1/machine/decisions/Q-016/chat";
+        try (var runtime = ordered(CHAT_STATE)) {
+            assertError(post(runtime, chat, ""), 409, ACT_NOT_AVAILABLE);
+            assertError(post(runtime, chat + "/turns", "{}"), 409, ACT_NOT_AVAILABLE);
+        }
     }
 
     @Nested

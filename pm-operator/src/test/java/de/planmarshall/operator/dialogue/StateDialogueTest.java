@@ -169,6 +169,18 @@ class StateDialogueTest {
                             "  - Claude Code \u00b7 2.4.1 \u00b7 yes"), content);
     }
 
+    @ParameterizedTest
+    @CsvSource({"auto.consent, tokens, Tokens", "project.qualify.consent, runs, Runs", "project.enrich.consent, runs, Runs"})
+    @DisplayName("a sentence with a parameter is no label: the fact keeps the common one")
+    void sentenceWithAParameterIsNoLabel(String stateId, String fact, String label) {
+        var value = Generators.letterStrings(8, 20).next();
+        var frame = new StateDialogue.Frame(stateId, "operator_wait", 1, 7, null, Map.of(fact, value), List.of());
+
+        var content = dialogue(new FakeSource(frame), "", new StringWriter()).content(frame);
+
+        assertEquals(List.of(label + ": " + value), content);
+    }
+
     @Test
     @DisplayName("leaves a wire token out unless the catalogue names it")
     void hidesAnUnnamedWireToken() {
@@ -601,7 +613,7 @@ class StateDialogueTest {
 
     @ParameterizedTest(name = "letter key {0} selects {1}")
     @CsvSource({"y,yes", "r,yes_remember", "n,no", "b,back", "l,recheck", "x,leave_out", "o,choose_another",
-                        "d,set_default", "e,edit", "s,ask_steward", "v,dictation", "a,add", "w,continue_without"})
+                        "d,set_default", "e,edit", "s,ask_steward", "v,speech", "a,add", "w,continue_without"})
     @DisplayName("the letter keys of the design work in an onboarding state")
     void letterKeysWorkInAnOnboardingState(String key, String link) throws Exception {
         var frame = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
@@ -634,7 +646,7 @@ class StateDialogueTest {
     @DisplayName("in German the dictation key d does not collide with the leave key v")
     void germanDictationKeyDoesNotLeave() throws Exception {
         var frame = new StateDialogue.Frame("roles.review", "operator_wait", 4, 7, "Rollen vergeben",
-                            Map.of(), List.of(new StateDialogue.Link("dictation", "alt", false),
+                            Map.of(), List.of(new StateDialogue.Link("speech", "alt", false),
                                                 new StateDialogue.Link("accept", "next", true)));
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
@@ -644,7 +656,7 @@ class StateDialogueTest {
         new StateDialogue(source, out, "de", stateId -> new ChoicePrompt(reader, out, "de", stateId)).run();
 
         assertAll(
-                            () -> assertEquals(List.of("dictation"), source.sent),
+                            () -> assertEquals(List.of("speech"), source.sent),
                             () -> assertTrue(writer.toString().contains("d) Diktieren"), writer.toString()));
     }
 

@@ -38,13 +38,70 @@ The operator, 2026-12-26: "For each, web and CLI create a maximum of 5-10 plans:
 
 | Source | State on 2026-12-26 | Where |
 |---|---|---|
-| PLAN-41, web review | report written, 389 findings (1 blocker, 34 major), 13 proposed clusters, 7 questions; pull request not yet open | `ui-improvements-2/reviews/02-second-ui-review/` |
-| PLAN-42, terminal review | running | `ui-improvements-2/reviews/02-second-cli-review/` |
+| PLAN-41, web review | landed 2026-12-26 (#988): 389 findings (1 blocker, 34 major), 13 proposed clusters; what to correct while planning, and which of its 7 questions are still open, is in `ui-improvements-2/landings/PLAN-41.md` | `ui-improvements-2/reviews/02-second-ui-review/` |
+| PLAN-42, terminal review | landed 2026-12-27 (#994): 403 findings (42 major, 39 still open), 11 proposed clusters; corrections and the state of its 8 questions in `ui-improvements-2/landings/PLAN-42.md` | `ui-improvements-2/reviews/02-second-cli-review/` |
 | PLAN-43, design review | running; the operator agreed to all ten recommendations and to the 7 proposed plans (A to G) on 2026-12-26; the design documents follow | `.plan/temp/03_design_review/`, then `doc/design/` |
-| Four defects the operator saw, 2026-12-25 | recorded | `ui-improvements-2/epic.md`, Open Defects |
-| Code follow-ups of the document review, 2026-12-25 | in the inbox of `ui-improvements-2` through #984, not yet drained | `ui-improvements-2/inbox/` |
+| Four defects the operator saw, 2026-12-25 | WR2-181, WR2-018, WR2-179, and WR2-039 in part: the overlapping titles need the general repair, 20 rules in 15 files | `ui-improvements-2/epic.md`, Open Defects |
+| PLAN-27 and PLAN-39, what they left | landed 2026-12-26 and 2026-12-27; lists below | _From the landing of PLAN-27_, _From the landing of PLAN-39_ |
+| Answered wire questions, 2026-12-26 | free to be planned; list below | _Wire forms that are answered_ |
+| Document review, 2026-12-25 | drained 2026-12-26; list below | _From the document review_ |
 
 The reviews looked at screens only. The code audit of the old `ui-audit` (three lenses, seven areas, `legacy-scan`) was last run on 2026-11-29 and is in none of the three results; PLAN-UI3-1 brings it back as `/ui-audit web code`, adds `/ui-audit cli code`, and files a full run of each; those two reports arrive after the plans are first cut and are joined to plans not yet emitted.
+
+### Wire forms that are answered
+
+Decided by the operator on 2026-12-26 (`clients-input-2026-12-26-001`). The text is `01-processes-and-transport.adoc` of `plan-marshall-documentation`; clients and mock change together. Not here: the events and P-1 (PLAN-40), R-1 (PLAN-39).
+
+| Entry | What the clients build | Client |
+|---|---|---|
+| I-1 `#identity-marks` | setting a mark is the action `set_identity_mark`; the start of an epic sends the mark with it, no second act | both |
+| K-1 `#catalogue-bodies` | `pm-operator catalogue` and the mock on the specified routes and bodies; a finding of the configuration check has a `code`; the web app's catalogue settings need a design first | terminal, then web |
+| N-1 `#needs-operator` | the title of a decision in the list of what waits and in the name of its act | both |
+| A-1 `#task-activity` | a task's activity page by page, the stream opened at the same cursor; `gap_count` goes | both |
+| T-1 `#plan-time` | the time of a plan, an epic and a report: the proposed plans F and G of PLAN-43 are free, against the mock; the engine's side is core PLAN-CL-111 | both |
+
+### From the document review
+
+From `doc-review-2026-12-25-001` to `-003`, read again at `cf39cd35b`.
+
+1. **The verb `harness`.** The command is registered as `client` (`ClientCommand.java:35`) and has to be `harness`; the work package `doc/plans/harness-decision-log-hold-names.adoc` describes this and four more renamings in six modules. After it, `install` and `update` take `--scope user|project` and `--yes`, `remove` takes `--scope` only (`01-cli-and-installer.adoc#harness-installer`, D8). One plan can hold both, in this order; it runs alone, because it renames in many files.
+2. **Texts.** Missing in the packs: `control.hold.awaits*`, `control.hold.before`, `control.hold.overdue.changed`, `control.hold.rebaseline.*`, `control.hold.give_up_landing.explain`, `kit.*`, `overview.needs.bundle_drift`, `common.consent.kind.scan_toolchains`, `start.decomposition.claims`, `web.voice.recording_limit`. The message also names `control.hold.act.*`: thirteen of these keys exist, so compare them one by one. Different from the design: `project.adding.abandon`, `system.cleanup.residue.step`, `overview.epic.waits.held`, "Cancel the epic" for "End the epic"; two more come with item 1. `overview.epic.waits.unreadable` goes. A key is added with the screen that shows it, not alone.
+3. **An epic's review shows the planning role at work on its proposals** (`work-actions.adoc#review`): waits for the engine's kind `review-proposals`.
+4. **Five designs are missing** that the use cases ask for. Each is accepted by the operator before it is built; the order is the operator's, and `/ui-design add` (PLAN-UI3-1) is made for it: (a) the harness bundles in the first run of a machine, with their change plan (UC-ONB-4); (b) the escalation of a role and how well each role qualifies (UC-ONB-6); (c) a project's module without an ecosystem, a harness profile for one project, and five lines the terminal's project onboarding lacks (UC-PRJ-1); (d) the decisions of a plan in the plan's view (UC-PLN-1); (e) what each credential store protects against (UC-ONB-7; the sample says the same empty sentence for both). (a) and (b) are the largest. PLAN-43 touches the plan's view: check (d) against its result first.
+
+### From the landing of PLAN-27
+
+For the plans of the terminal client; evidence in `ui-improvements-2/landings/PLAN-27.md`.
+
+1. **Major: the overview can start a runtime the operator stopped.** The repeated reading after a lost connection reads an epic with start on demand (`WorkActionsClient.epic`, `runtime(true)`); it has to read without starting, with a test that fails today. This goes into the first plan that changes the terminal's overview.
+2. The same recovery: a malformed time ends it for good; a read that never answers is not repeated.
+3. `SecretReader` clears its buffer on two kinds of failure only.
+4. False or incomplete sentences: the exit codes of `q` (`01-commands.adoc:297`), the credential verbs (`02-operator-channel.adoc:16`), `web` alone (`01-cli-and-installer.adoc:61`), the Javadoc of `killedDuringStart`, the evidence of PM-DIST-1.
+5. `web qr` still counts as an operator act (`OperatorActs.java:86`).
+6. The new capture sets hold 80x24 nearly alone; 120x40 and 200x50 are asked for.
+
+### From the landing of PLAN-39
+
+Evidence in `ui-improvements-2/landings/PLAN-39.md`.
+
+1. **Major, both clients and the mock: a review's item has `disposition`, not `state`** (L3-1). Against a runtime that keeps to the contract the web app shows no open item.
+2. **Major, both: a drafted plan can be staged under another item** (L3-2). The contract's draft names no item; ask its owner, and keep the act off where the client does not know the item.
+3. **Major, terminal: the line after a broken connection names a question without its scope** (L3-3), and **`answer <id> <option>` sends without the confirmation the design has** (L3-4). Both belong to the plan that takes cluster 1 of the terminal review, "what is done is what the person chose".
+4. Minor: L3-5 to L3-8, L3-10, L3-11, and seven false sentences in the design.
+5. Four questions to the contract's owner (the draft's item, `commit_refused`, the chat of a turn, the kind of a scope), not filed yet.
+
+### Questions for the operator, collected for one round
+
+From the two reviews; asked when PLAN-43 is on `main`, because it may settle some.
+
+1. The form of German button labels ("Speichern" or "Speichere").
+2. Who writes the words the runtime serves: evidence labels, reasons, summaries of the setup (web 2, terminal 8).
+3. What the page of an ended pairing offers.
+4. Where the delete button of the cleanup page stands.
+5. Where the log of decisions, its export and the diagram of changes belong; whether the terminal gets `kit` (web 6, terminal 5).
+6. Terminal words: does "hold" also mean the operator's pause; "release" for lifting a hold and for giving up a project; "waits" for paused plans and for what needs you.
+7. What an open view of the terminal does when the window gets too small.
+8. The order of the five missing designs.
 
 ## Queue annotations
 
@@ -56,7 +113,7 @@ The reviews looked at screens only. The code audit of the old `ui-audit` (three 
 - 2026-12-26 — The operator: the three results are read together and get an epic of their own; five to ten plans for each client; the only limit is 90 files in a pull request.
 - 2026-12-26 — The operator: the reviews become one skill, `ui-audit`, with web, cli, normal and full, and an explicit choice between visual and code, never both in one run (code: Svelte for the web, picocli for the terminal); the design work becomes a skill with the ways optimize, add and rethink; installed skills are used and not copied; "yes, use skill-creator". `/skill-doctor` reports use and context cost only (tried on 2026-12-26), so it measures and does not make or check a skill.
 - 2026-12-26 — Taken over from `ui-improvements-2`: four plans at a time, profile `default` (`consolidating` would leave every minor finding unplanned), `/land-spec` without an effort argument, zero open Sonar findings at landing.
-- 2026-12-26 — The operator agreed to all proposals of PLAN-43: "I like it, agreed to all proposals / teh updated design". Its plans A to G are agreed in content; `decompose` may join them with the findings of PLAN-41 and PLAN-42 by files changed. B waits for PLAN-UI3-2, which makes the pictures, E for the engine, F and G for the form of the time on the wire (T-1).
+- 2026-12-26 — The operator agreed to all proposals of PLAN-43: "I like it, agreed to all proposals / teh updated design". Its plans A to G are agreed in content; `decompose` may join them with the findings of PLAN-41 and PLAN-42 by files changed. B waits for PLAN-UI3-2, which makes the pictures, E for the engine, F and G for the form of the time on the wire (T-1), which was answered the same day: F and G are free.
 - 2026-12-26 — The operator asked for the bear as a Blender model that can be posed and later moved, "I explicitly do not want a 3d look", or another app if better. Analysed and agreed: Blender 5.3.1 is installed, and a trial of the head, built by a script, looks drawn from the front, turned and tilted (`.plan/temp/04_bear_prototype/sheet.png`). No other app: puppets of flat parts need a new drawing for every angle. PLAN-UI3-2.
 - 2026-12-26 — The operator: "why the numbering?. Use a new prefix and start with one". The two staged plans are renamed; the row PLAN-44, already on `main`, is closed as superseded by `PLAN-UI3-1`.
 - 2026-12-26 — The operator on PLAN-UI3-2: "There must be an interaction with me proposing differente aspect s / versions, some kind of genetic approach"; and "do both. My instinct is to be very close, but eventually you suprise me. Making it less a bear and more a guniea pig would come closer to my initial idea." The first generation has three lines: close, guinea pig, surprise.
@@ -66,3 +123,5 @@ The reviews looked at screens only. The code audit of the old `ui-audit` (three 
 ## Watches
 
 - PLAN-41, PLAN-42 and PLAN-43 landing in `ui-improvements-2`: when the third is on `main`, run `decompose` here. The questions of the reviews still open then go to the operator in one round, before the plans are written.
+  [2026-12-27: PLAN-41 and PLAN-42 are on `main`; PLAN-43 is open as #995]
+  [keep: open_item — the plan ids belong to `ui-improvements-2` and have no row here]

@@ -10,6 +10,7 @@
     shortcutsStore,
     singleKeyShortcutsEnabled,
   } from '../components/shortcuts';
+  import { MACHINE_ID } from '../api/decisionAddress';
   import { openShortcutHelp } from '../components/ShortcutHelp.svelte';
   import {
     closeCommandPalette,
@@ -93,9 +94,20 @@
     return stripControlSequences(value);
   }
 
+  /**
+   * @param match a decision
+   * @returns its address across scopes: another scope can ask a question of the same id. A decision that
+   *   belongs to no project is the machine's
+   */
+  function decisionIdOf(match: FindMatch): string {
+    const scope = match.plan?.id ?? match.epic?.id ?? match.project?.id ?? MACHINE_ID;
+    return match.id.includes('/') ? match.id : `${scope}/${match.id}`;
+  }
+
   /** @param match a match @returns the stable key the selection is anchored to */
   function matchKey(match: FindMatch): string {
-    return `${match.ended ? 'ended:' : ''}${match.kind}:${match.id}`;
+    const id = match.kind === 'decision' ? decisionIdOf(match) : match.id;
+    return `${match.ended ? 'ended:' : ''}${match.kind}:${id}`;
   }
 
   /**
@@ -328,9 +340,7 @@
         }
         break;
       case 'decision':
-        // The decision id is its scope and its first question (`doc/design/shared/decisions.adoc`),
-        // so the id alone addresses the decision from any plan; the plan adds nothing to the route.
-        pushRoute('decision', { decisionId: match.id });
+        pushRoute('decision', { decisionId: decisionIdOf(match) });
         break;
       case 'report':
         if (match.id) {

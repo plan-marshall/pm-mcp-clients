@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,6 +42,7 @@ import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
@@ -67,24 +69,28 @@ import org.junit.jupiter.params.provider.ValueSource;
 class AnswerTranscriptTest {
 
     private static final String ID = "Q-007";
-    private static final String DECISION = "/api/v1/decisions/" + ID;
     private static final String GONE = "{\"error\":\"scope_not_found\"}";
 
     @TempDir
     Path tempDir;
 
     private RuntimeFixture fixture;
+    private FakeRuntimeServer server;
     private StringWriter out;
     private StringWriter err;
     private StringWriter terminalText;
     private final List<String> posts = new CopyOnWriteArrayList<>();
     /** What the reads of the decision answer, in turn; the last one is served again and again. */
-    private final Deque<String> envelopes = new ArrayDeque<>();
+    private final Deque<String> envelopes = new ConcurrentLinkedDeque<>();
     /** What the interpretation answers, in turn; the last one is served again and again. */
     private final Deque<String> readings = new ArrayDeque<>();
+    /** The revision the decision has at the runtime now, or 0 where the test does not change it. */
+    private int current;
+    /** The acts the runtime recorded; an act that names another revision than the current one records nothing. */
+    private final List<String> recorded = new CopyOnWriteArrayList<>();
     /** What an answer is refused with, in turn; once it is empty every answer is accepted. */
     private final Deque<String> refusals = new ArrayDeque<>();
-    private @Nullable String list = "[]";
+    private @Nullable String list;
     private @Nullable String chat;
     private String plan;
     private String first;
@@ -105,7 +111,8 @@ class AnswerTranscriptTest {
         second = lower(11);
         asked = lower(16);
         described = lower(15);
-        fixture.start((request, response) -> {
+        list = "[" + listed("plan", plan + "/" + ID) + "]";
+        server = fixture.start((request, response) -> {
             var target = request.target();
             if ("GET".equals(request.method())) {
                 if (target.endsWith("/decisions/" + ID)) {
@@ -125,12 +132,34 @@ class AnswerTranscriptTest {
                 response.json(200, readings.size() > 1 ? readings.poll() : readings.peek());
             } else if (target.contains("/chat")) {
                 response.json(200, chat);
+            } else if (current != 0) {
+                answerTheCurrentRevision(request.bodyText(), response);
             } else if (refusals.isEmpty()) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.json(409, refusals.poll());
             }
         });
+    }
+
+    /** Records an act on the revision the decision has now, and refuses one on another or on none. */
+    private void answerTheCurrentRevision(String body, FakeRuntimeServer.Response response) throws IOException {
+        var act = JsonTree.asObject(JsonTree.parse(body));
+        var revision = act == null ? null : JsonTree.integer(act, "revision");
+        if (revision == null) {
+            response.json(400, "{\"error\":\"invalid_arguments\"}");
+        } else if (revision != current) {
+            response.json(409, "{\"error\":\"conflict\",\"revision\":" + current + "}");
+        } else {
+            recorded.add(body);
+            response.json(200, "{\"ok\":true}");
+        }
+    }
+
+    /** One entry of the list of the open decisions, with the scope and the address it is served with. */
+    private static String listed(String scope, String address) {
+        return "{\"id\":\"%s\",\"scope\":\"%s\",\"address\":\"%s\",\"title\":\"%s\"}"
+                            .formatted(ID, scope, address, lower(5));
     }
 
     @AfterEach
@@ -185,8 +214,7 @@ class AnswerTranscriptTest {
         @DisplayName("<scope>/<id> of an epic goes below the epic")
         void fullAddressOfAnEpic() {
             var epic = "e-" + lower(8);
-            list = "[{\"id\":\"%s\",\"scope\":\"epic\",\"subject\":\"epic %s\",\"title\":\"%s\"}]"
-                                .formatted(ID, epic, lower(5));
+            list = "[" + listed("epic", epic + "/" + ID) + "]";
             envelopes.add(decision().json());
 
             var code = run("en", "2\n", "answer", epic + "/" + ID);
@@ -256,10 +284,71 @@ class AnswerTranscriptTest {
         }
 
         @Test
+        @DisplayName("neither is a short id")
+        void unreadableListGuessesNoScopeForAShortId() {
+            list = null;
+            envelopes.add(decision().json());
+
+            var code = run("en", "2\n", "answer", ID);
+
+            assertAll(
+                                () -> assertEquals(1, code),
+                                () -> assertTrue(err.toString().contains(ID + " could not be read; nothing was sent."), err.toString()),
+                                () -> assertTrue(posts.isEmpty(), posts.toString()));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                            "plan    | %s/Q-007      | /api/v1/plans/%s/decisions/Q-007",
+                            "epic    | %s/Q-007      | /api/v1/epics/%s/decisions/Q-007",
+                            "entry   | %s/Q-007      | /api/v1/entries/%s/decisions/Q-007",
+                            "setup   | %s/Q-007      | /api/v1/projects/%s/workspace/decisions/Q-007",
+                            "machine | machine/Q-007 | /api/v1/machine/decisions/Q-007"})
+        @DisplayName("a short id is interpreted and answered below the scope that asked, with the revision it was shown in")
+        void shortIdGoesBelowItsScope(String scope, String address, String path) {
+            var scopeId = lower(9);
+            var revision = Generators.integers(2, 90).next();
+            current = revision;
+            list = "[" + listed(scope, address.formatted(scopeId)) + "]";
+            envelopes.add(decision().revision(revision).json());
+            readings.add(reading("option", second, lower(4)));
+
+            var code = run("en", "w\n" + lower(9) + "\n\n", "answer", ID);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(2, posts.size(), posts.toString()),
+                                () -> assertTrue(posts.get(0).startsWith(path.formatted(scopeId) + "/interpret "), posts.toString()),
+                                () -> assertTrue(posts.get(1).startsWith(path.formatted(scopeId) + "/answer "), posts.toString()),
+                                () -> assertEquals(1, recorded.size(), posts.toString()));
+        }
+
+        @ParameterizedTest(name = "{0} {1}")
+        @CsvSource(delimiter = '|', value = {
+                            "en | Q-007 | Q-007 belongs to a scope this version does not know; nothing was sent. Update the client.",
+                            "de | Q-007 | Q-007 gehört zu einem Bereich, den diese Version nicht kennt; nichts wurde gesendet. Aktualisiere den Client."})
+        @DisplayName("a decision of an unknown scope is refused with a line and no request")
+        void unknownScopeSendsNothing(String locale, String typed, String line) {
+            list = "[" + listed("x" + lower(6), lower(9) + "/" + ID) + "]";
+            envelopes.add(decision().json());
+            var before = server.requests().size();
+
+            var code = run(locale, "2\n", "answer", typed);
+
+            assertAll(
+                                () -> assertEquals(1, code),
+                                () -> assertTrue(err.toString().contains(line), err.toString()),
+                                () -> assertTrue(posts.isEmpty(), posts.toString()),
+                                () -> assertTrue(server.requests().stream().skip(before)
+                                                                        .noneMatch(request -> request.target().contains("/" + ID)),
+                                                    server.requests().toString()));
+        }
+
+        @Test
         @DisplayName("a full address two scopes share names the plan's own form and sends nothing")
         void sharedScopeNameSendsNothing() {
             list = """
-                                [{"id":"Q-007","scope":"epic","subject":"epic %1$s","title":"%2$s"},
+                                [{"id":"Q-007","scope":"epic","subject":"epic %1$s","address":"%1$s/Q-007","title":"%2$s"},
                                  {"id":"Q-007","scope":"plan","subject":"plan %1$s","plan":"%1$s","title":"%3$s"}]
                                 """.formatted(plan, lower(5), lower(5));
             envelopes.add(decision().json());
@@ -375,6 +464,66 @@ class AnswerTranscriptTest {
                                 () -> assertTrue(out.toString().contains(line.formatted(third)), out.toString()),
                                 () -> assertTrue(out.toString().contains("3) " + third), out.toString()),
                                 () -> assertEquals("3", answer(1).get("option"), posts.toString()));
+        }
+
+        @Test
+        @DisplayName("a decision changed while its dialogue is open refuses the answer, is printed again and records nothing")
+        void changedWhileOpen() throws Exception {
+            var third = lower(13);
+            current = 1;
+            envelopes.add(decision().json());
+            try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+                var code = new AtomicReference<Integer>();
+                var runner = start(terminal, "en", code, "answer", ID);
+                assertTrue(terminal.awaitOutput("l) later", 1, 10_000), terminal.rawOutput());
+                envelopes.add(decision().revision(2).third(third).json());
+                envelopes.poll();
+                current = 2;
+
+                terminal.type("2\n");
+                assertTrue(terminal.awaitOutput("l) later", 2, 10_000), terminal.rawOutput());
+                var recordedMeanwhile = List.copyOf(recorded);
+                terminal.type("q\n");
+                join(runner, terminal);
+
+                var printed = out.toString().replaceAll("\u001b\\[[0-9;]*m", "");
+                assertAll(
+                                    () -> assertEquals(1, posts.size(), posts.toString()),
+                                    () -> assertTrue(printed.contains("The decision changed: a new option: " + third
+                                                        + ". Please answer again."), printed),
+                                    () -> assertTrue(printed.contains("3) " + third), printed),
+                                    () -> assertEquals(List.of(), recordedMeanwhile));
+            }
+        }
+
+        @ParameterizedTest(name = "answer {0}")
+        @ValueSource(strings = {"1", "later", "withdraw"})
+        @DisplayName("the direct form answers the revision it read")
+        void directFormNamesItsRevision(String act) {
+            var revision = Generators.integers(2, 90).next();
+            current = revision;
+            envelopes.add(decision().revision(revision).json());
+
+            var code = run("en", "", "answer", ID, act);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(1, recorded.size(), posts.toString()));
+        }
+
+        @ParameterizedTest(name = "typed {0}")
+        @ValueSource(strings = {"1", "x|"})
+        @DisplayName("every act of the dialogue names the revision that was shown")
+        void everyActNamesItsRevision(String keys) {
+            var revision = Generators.integers(2, 90).next();
+            current = revision;
+            envelopes.add(decision().revision(revision).json());
+
+            var code = run("en", keys.replace('|', '\n') + "\n", "answer", ID);
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(1, recorded.size(), posts.toString()));
         }
 
         @Test
@@ -664,7 +813,7 @@ class AnswerTranscriptTest {
             run("en", "m\n" + note + "\nx\n\n", "answer", ID);
 
             assertAll(
-                                () -> assertTrue(posts.get(0).startsWith(DECISION + "/withdraw"), posts.toString()),
+                                () -> assertTrue(posts.get(0).startsWith("/api/v1/plans/" + plan + "/decisions/" + ID + "/withdraw"), posts.toString()),
                                 () -> assertEquals(note, answer(0).get("note"), posts.toString()));
         }
 

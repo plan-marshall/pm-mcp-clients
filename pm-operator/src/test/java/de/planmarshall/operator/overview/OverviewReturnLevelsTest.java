@@ -285,7 +285,7 @@ class OverviewReturnLevelsTest {
         bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
         bodyOf.put("/api/v1/machine/needs-operator", "{\"page\":1,\"total_pages\":1,\"has_newer\":false,"
                             + "\"has_older\":false,\"total\":1,\"items\":[{\"kind\":\"decision\","
-                            + "\"link\":\"/api/v1/decisions/Q-042\",\"project\":{\"id\":\"" + first
+                            + "\"link\":\"/api/v1/plans/fix-relay/decisions/Q-042\",\"project\":{\"id\":\"" + first
                             + "\",\"title\":\"" + first + "\"},\"plan\":{\"id\":\"" + first + "-plan\",\"title\":\""
                             + first + " plan\"},\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}]}");
         bodyOf.put("/api/v1/projects/" + first + "/ended?page=1", endedPage(first, 1, false, first + "-old"));

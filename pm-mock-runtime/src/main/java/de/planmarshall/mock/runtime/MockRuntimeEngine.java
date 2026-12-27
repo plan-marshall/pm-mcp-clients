@@ -88,6 +88,7 @@ import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.decision.DecisionAnswerRequest;
 import de.planmarshall.api.decision.DecisionEnvelope;
 import de.planmarshall.api.decision.DecisionInterpretation;
+import de.planmarshall.api.decision.DecisionRoutes;
 import de.planmarshall.api.decision.DecisionScope;
 import de.planmarshall.api.decision.InterpretationType;
 import de.planmarshall.api.decomposition.CheckSeverity;
@@ -199,6 +200,7 @@ import de.planmarshall.api.source.lesson.LessonReleaseResult;
 import de.planmarshall.api.source.lesson.LessonRetirementNotice;
 import de.planmarshall.api.source.lesson.PremiseEvidenceKind;
 import de.planmarshall.api.source.lesson.UnclaimedLessonSummary;
+import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechRole;
 import de.planmarshall.api.start.ConfinedRoot;
 import de.planmarshall.api.start.EntryKind;
@@ -339,10 +341,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String OUTCOME_WITHDRAWN = "withdrawn";
     /** The decision a withdrawn question is asked anew as. */
     private static final String DECISION_ASKED_ANEW = "Q-009";
-    /** The API prefix of a decision resource. */
-    private static final String API_DECISIONS_PATH = "/api/v1/decisions/";
-    /** The API prefix of a question resource. */
-    private static final String API_QUESTIONS_PATH = "/api/v1/questions/";
+    private static final String KEY_REVISION = "revision";
     private static final String KEY_LOOPBACK = "loopback";
     private static final String KEY_DEVICE_ID = "device_id";
     private static final String KEY_LABEL = "label";
@@ -418,6 +417,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String DECISION_REBASE = "rebase";
     private static final String KEY_PLANS = "plans";
     private static final String KEY_EPICS = "epics";
+    /** What the subject of a plan's decision begins with. */
+    private static final String SUBJECT_PLAN = "plan ";
     private static final String KEY_ID = "id";
     private static final String KEY_KIND = "kind";
     private static final String KEY_PROVIDER = "provider";
@@ -465,6 +466,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ITEM_TOKEN_USAGE = "token-usage";
     private static final String KIND_READ_REPORTS = "read_reports";
     private static final String KEY_ANSWER = "answer";
+    private static final Set<String> DECISION_ACTS = Set.of(KEY_ANSWER, "interpret", "withdraw");
+    /** How a refusal names the decision it is about, before its id. */
+    private static final String DECISION_NAMED = "Decision ";
     private static final String ACTION_WAIVE = "waive";
     private static final String ACTION_DECLINE = "decline";
     private static final String ACTION_LATER = "later";
@@ -497,6 +501,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String DECISION_OPENED = EventName.DECISION_OPENED.wire();
     private static final String DECISION_ANSWERED = EventName.DECISION_ANSWERED.wire();
     private static final String DECISION_CLOSED = EventName.DECISION_CLOSED.wire();
+    private static final String SETTINGS_CHANGED = EventName.SETTINGS_CHANGED.wire();
     private static final String PATH_CONNECTION_STATUS = "/api/v1/status/connection";
     private static final String PATH_STATUS = "/api/v1/status";
     private static final String PATH_LAN_LISTENER = "/api/v1/web/listeners/lan";
@@ -513,6 +518,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final int DEFAULT_LAN_PORT = 7421;
     private static final String KEY_LANDING = "landing";
     private static final String KEY_METHOD = "method";
+    private static final String KEY_ADDRESS = "address";
     private static final String KEY_LINKS = "links";
     private static final String KEY_HREF = "href";
     private static final String KEY_PARAMS = "params";
@@ -643,6 +649,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String QUERY_PATH = "path";
     private static final String PATH_RUNTIME_FACTS = PATH_FACTS + "runtime.";
     private static final String PATH_PLAN_CHANGES = PATH_RUNTIME_FACTS + FIXTURE_PLAN_CHANGES;
+    private static final String PATH_DECISIONS = PATH_RUNTIME_FACTS + FIXTURE_DECISIONS;
     private static final String PATH_PLAN_CHANGES_CONTENTS = PATH_PLAN_CHANGES + "." + FIXTURE_CONTENTS;
     private static final String FIXTURE_REPORTS = "reports";
     private static final String FIXTURE_COMPLETION_REPORTS = "completion_reports";
@@ -722,6 +729,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SEGMENT_LESSON_SOURCES = "/sources/lessons";
     private static final String KEY_LESSONS = "lessons";
     private static final String KEY_LESSON_ID = "lesson_id";
+    private static final String ACTION_LESSON_RELEASE = "/actions/lesson_release";
     private static final String EVENT_LESSON_CLAIMED = "source.lesson_claimed";
     private static final String EVENT_LESSON_RETIRED = "source.lesson_retired";
     private static final String REASON_LESSON_CLAIMED_ELSEWHERE = "lesson_claimed_elsewhere";
@@ -734,6 +742,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SEGMENT_HOLDS = "/holds";
     private static final String SEGMENT_HOLDS_PATH = "/holds/";
     private static final String SEGMENT_DECOMPOSITION = "/decomposition";
+    private static final String SEGMENT_REGISTERS = "/registers/";
     private static final String PATH_EPICS_PREFIX = "/api/v1/epics/";
     private static final String SUFFIX_INTENT = "/intent";
     private static final String SUFFIX_OUTLINE = "/outline";
@@ -899,13 +908,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private final Map<String, ChangeSize> planChangeSizes = new LinkedHashMap<>();
     private final Object decisionsLock = new Object();
+    /** The open decisions by their path: an id is unique within its scope only. */
     private final Map<String, DecisionEnvelope> openDecisions = new LinkedHashMap<>();
     /**
      * The open decisions an act or a {@code /mock/broadcast} of {@code decision.opened} created rather
      * than a state's fixture; a jump that re-seeds the decisions tells the live clients that these are
      * gone. Guarded by {@link #decisionsLock}.
      */
-    private final Set<String> operatorCreatedDecisionIds = new LinkedHashSet<>();
+    private final Set<String> operatorCreatedDecisions = new LinkedHashSet<>();
     /**
      * Guards the runtime lifecycle, the drain and the cleanup stores.
      * <p>
@@ -1124,7 +1134,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             public void remember(ConsentKind kind, @Nullable String provider, String channel) {
                 rememberConsent(kind, provider, channel);
             }
-        }, timing);
+        }, project -> configRoutes.projectValue(project, SpeechRole.CONFIG_KEY_METHODS), timing);
         setScenario(scenario);
     }
 
@@ -1465,16 +1475,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var candidate = subject.id().substring(0, slash);
         var questionId = subject.id().substring(slash + 1);
-        DecisionEnvelope decision;
         synchronized (decisionsLock) {
-            decision = openDecisions.get(questionId);
-        }
-        if (decision != null) {
-            if (DecisionScope.PLAN != decision.scope()) {
-                return null;
+            var asked = openDecisions.values().stream()
+                    .filter(open -> open.id().equals(questionId) && scopeIdOf(open).equals(candidate)).toList();
+            if (!asked.isEmpty()) {
+                return asked.stream().anyMatch(open -> open.scope() == DecisionScope.PLAN) ? candidate : null;
             }
-            var plan = Objects.requireNonNullElse(extractPlan(decision), candidate);
-            return candidate.equals(plan) ? plan : null;
         }
         synchronized (controlLock) {
             if (controlEpics.containsKey(candidate)) {
@@ -1856,7 +1862,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         initDefaultLessonSource();
         designer.init(currentScenario.get(), fixtureStateId.get());
         var speechFixture = runtimeFixtureOf(currentScenario.get(), SpeechRegistry.STATE_CHOOSE);
-        speechRegistry.init(speechFixture != null ? JsonTree.asObject(speechFixture.get(SpeechRole.MEMBER)) : null);
+        var speech = speechFixture != null ? JsonTree.asObject(speechFixture.get(SpeechRole.MEMBER)) : null;
+        speechRegistry.init(speech);
+        var narrowed = speech != null ? JsonTree.asObject(speech.get(CONST_PROJECTS)) : null;
+        if (narrowed != null) {
+            narrowed.forEach((project, methods) -> configRoutes.seedProjectValue(project,
+                    SpeechRole.CONFIG_KEY_METHODS, methods));
+        }
         seedSpeechConsents();
     }
 
@@ -2341,14 +2353,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         StartRegistry.validateEndedWork(scenario, stateId);
         validateStateFacts(scenario, stateId);
         DesignerRegistry.validateSeed(scenario, stateId);
-        var operatorDecisions = openOperatorCreatedDecisionIds();
+        var operatorDecisions = openOperatorCreatedDecisions();
         catalogueRoutes.clear();
+        configRoutes.clear();
         var previousStateId = this.fixtureStateId.get();
         this.fixtureStateId.set(stateId);
         try {
             seedStateFixtures();
         } catch (IllegalStateException failure) {
             this.fixtureStateId.set(previousStateId);
+            configRoutes.clear();
             seedStateFixtures();
             broadcastRemovedDecisions(operatorDecisions);
             throw failure;
@@ -2392,28 +2406,27 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * @return the ids of the open decisions an act created, in the order they were created
+     * @return the open decisions an act created, in the order they were created
      */
-    private List<String> openOperatorCreatedDecisionIds() {
+    private List<DecisionEnvelope> openOperatorCreatedDecisions() {
         synchronized (decisionsLock) {
-            return operatorCreatedDecisionIds.stream().filter(openDecisions::containsKey).toList();
+            return operatorCreatedDecisions.stream().map(openDecisions::get).filter(Objects::nonNull).toList();
         }
     }
 
     /**
      * Closes, for the live clients, every decision of the list the engine no longer holds open.
      *
-     * @param decisionIds the decisions an act created that were open before a re-seed
+     * @param decisions the decisions an act created that were open before a re-seed
      */
-    private void broadcastRemovedDecisions(List<String> decisionIds) {
-        for (var decisionId : decisionIds) {
+    private void broadcastRemovedDecisions(List<DecisionEnvelope> decisions) {
+        for (var decision : decisions) {
             boolean removed;
             synchronized (decisionsLock) {
-                removed = !openDecisions.containsKey(decisionId);
+                removed = !openDecisions.containsKey(pathOf(decision));
             }
             if (removed) {
-                broadcastEvent(DECISION_CLOSED, Map.of(
-                        "id", decisionId,
+                broadcastDecision(DECISION_CLOSED, decision, Map.of(
                         CONST_OUTCOME, OUTCOME_WITHDRAWN,
                         KEY_REASON, "state_left"));
             }
@@ -2459,7 +2472,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     if (Objects.equals(this.currentStateId.get(), nextStateId)) {
                         var target = speechRegistry.autoTarget(nextStateId, auto.next());
                         transitionTo(target);
-                        announceSpeechRecorded(nextStateId, target);
+                        announceSpeechWalk(nextStateId, target);
                     }
                 }
             }, auto.afterMs(), TimeUnit.MILLISECONDS);
@@ -2595,17 +2608,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Tells the clients that the speech role's methods are recorded and the roles step stands at its
-     * overview again: the walk ends in a state the runtime leaves on its own, so no answer of a step
-     * carries the overview, and a client that shows the working state reads the state again on this
-     * event.
+     * Tells the clients that a working state of the speech role's walk is over: the methods are recorded
+     * and the roles step stands at its overview again, or the check did not pass and it stands at the
+     * methods. The runtime leaves both states on its own, so no answer of a step carries the next one,
+     * and a client that shows the working state reads the state again on this event.
      *
      * @param left   the state the automatic move left
      * @param target the state it entered
      */
-    private void announceSpeechRecorded(String left, String target) {
+    private void announceSpeechWalk(String left, String target) {
         var aspect = MachineOnboardingState.aspectOf(left);
-        if (!SpeechRegistry.STATE_WRITE.equals(left) || aspect == null) {
+        var over = SpeechRegistry.STATE_WRITE.equals(left)
+                || SpeechRegistry.STATE_CHECK.equals(left) && SpeechRegistry.STATE_CHOOSE.equals(target);
+        if (!over || aspect == null) {
             return;
         }
         broadcastEvent(OnboardingStepCompletedEvent.EVENT_NAME,
@@ -3223,7 +3238,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             MachineApiPaths.NEEDS_OPERATOR,
             PATH_WORKFLOWS,
             "/api/v1/decisions",
-            "/api/v1/questions",
             PATH_SYSTEM,
             "/api/v1/operator/runtime",
             "/api/v1/runtime",
@@ -3249,7 +3263,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || handleOnboardingRoutes(request, response, isWeb)
                 || handleMachineSettingsRoutes(request, response)
                 || handleConfigCheckRoute(request, response)
-                || handleConfigRoutes(request, response)
+                || handleConfigRoutes(request, response, isWeb)
                 || catalogueRoutes.handle(request, response)
                 || handleEnrolmentRoutes(request, response)
                 || refuseTamperedEnrolment(request, response)
@@ -3495,7 +3509,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         var answer = parseBody(request.body());
         var answerBody = answer != null ? answer : Map.<String, Object>of();
-        String entered;
+        Object served;
         synchronized (this) {
             if (refusedAsLeft(activeStateId, response)) {
                 return true;
@@ -3518,14 +3532,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             recordAspectAnswer(activeStateId, linkName, answerBody);
             transitionTo(onboardingTarget(activeStateId, linkName, target));
-            entered = this.currentStateId.get();
-            state = currentScenario.get().state(entered);
+            var entered = this.currentStateId.get();
+            var next = currentScenario.get().state(entered);
+            var declared = next != null ? next.representation() : Map.of();
+            served = declared instanceof Map<?, ?> map ? speechRegistry.represent(entered, map) : declared;
         }
 
-        var nextRep = state != null ? state.representation() : Map.of();
-        response.json(linkDef.status(), nextRep instanceof Map<?, ?> declared
-                ? speechRegistry.represent(entered, declared)
-                : nextRep);
+        response.json(linkDef.status(), served);
         return true;
     }
 
@@ -4773,12 +4786,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             readControlSeed(control);
             chats = readChatSeeds(control);
         }
-        var decisionsById = new LinkedHashMap<String, DecisionEnvelope>();
-        for (var entry : fixtureObjects(fixture, FIXTURE_DECISIONS)) {
-            var decision = readFixture(() -> DecisionEnvelope.fromMap(entry), "facts.runtime.decisions");
-            decisionsById.put(decision.id(), decision);
-        }
-        validateDecisionChatBindings(chats, decisionsById);
+        validateDecisionChatBindings(chats, List.copyOf(readDecisionSeeds(fixture).values()));
         for (var cut : fixtureObjects(fixture, FIXTURE_DECOMPOSITIONS)) {
             readFixture(() -> EpicDecomposition.fromMap(cut), "facts.runtime.decompositions");
         }
@@ -4809,30 +4817,41 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private static void validateDecisionChatBindings(List<ChatResource> chats,
-            Map<String, DecisionEnvelope> decisionsById) {
+    /**
+     * @param fixture the runtime fixture, or {@code null} where the state has none
+     * @return the decisions of the fixture by the path each is read at
+     * @throws IllegalStateException where one is malformed or does not say which scope asked it
+     */
+    private static Map<String, DecisionEnvelope> readDecisionSeeds(@Nullable Map<String, Object> fixture) {
+        var seeds = new LinkedHashMap<String, DecisionEnvelope>();
+        for (var entry : fixtureObjects(fixture, FIXTURE_DECISIONS)) {
+            var decision = readFixture(() -> DecisionEnvelope.fromMap(entry), PATH_DECISIONS);
+            seeds.put(readFixture(() -> pathOf(decision), PATH_DECISIONS), decision);
+        }
+        return seeds;
+    }
+
+    private static void validateDecisionChatBindings(List<ChatResource> chats, List<DecisionEnvelope> decisions) {
         for (var chat : chats) {
             if (chat.subject().kind() == ChatSubjectKind.DECISION) {
-                validateDecisionChatBinding(chat.subject().id(), decisionsById);
+                validateDecisionChatBinding(chat.subject().id(), decisions);
             }
         }
     }
 
-    private static void validateDecisionChatBinding(String subjectId, Map<String, DecisionEnvelope> decisionsById) {
+    private static void validateDecisionChatBinding(String subjectId, List<DecisionEnvelope> decisions) {
         var slash = subjectId.indexOf('/');
         if (slash <= 0 || slash == subjectId.length() - 1) {
             return;
         }
-        var subjectPlan = subjectId.substring(0, slash);
+        var subjectScope = subjectId.substring(0, slash);
         var questionId = subjectId.substring(slash + 1);
-        var decision = decisionsById.get(questionId);
-        if (decision != null && decision.scope() == DecisionScope.PLAN) {
-            var decisionPlan = extractPlan(decision);
-            if (decisionPlan != null && !subjectPlan.equals(decisionPlan)) {
-                throw new IllegalStateException("Malformed " + PATH_CONTROL_CHATS + ": decision chat '"
-                        + subjectId + "' names plan '" + subjectPlan + "', but decision '" + questionId
-                        + "' names plan '" + decisionPlan + "'");
-            }
+        var asking = decisions.stream().filter(decision -> decision.id().equals(questionId))
+                .map(MockRuntimeEngine::scopeIdOf).toList();
+        if (!asking.isEmpty() && !asking.contains(subjectScope)) {
+            throw new IllegalStateException("Malformed " + PATH_CONTROL_CHATS + ": decision chat '"
+                    + subjectId + "' names the scope '" + subjectScope + "', but decision '" + questionId
+                    + "' is asked by '" + String.join("', '", asking) + "'");
         }
     }
 
@@ -4951,6 +4970,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return false;
         }
         var rest = path.substring(PREFIX_PROJECTS.length());
+        if (METHOD_POST.equals(request.method()) && rest.endsWith(ACTION_LESSON_RELEASE)) {
+            var project = rest.substring(0, rest.length() - ACTION_LESSON_RELEASE.length());
+            return !project.isEmpty() && !project.contains("/") && releaseLesson(request, response, project);
+        }
         var marker = rest.indexOf(SEGMENT_LESSON_SOURCES);
         if (marker <= 0) {
             return false;
@@ -4993,10 +5016,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 handleRetireLesson(request, response, projectId, lessonId);
                 yield true;
             }
-            case FIELD_RELEASE -> {
-                handleReleaseLesson(response, projectId, lessonId);
-                yield true;
-            }
             default -> false;
         };
     }
@@ -5035,14 +5054,26 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Renders the issue body of a lesson. {@code les-0007} is the one about a shipped component; every
+     * Serves the project's act {@code lesson_release}, which names its lesson in the body and renders the issue
+     * body of it. {@code les-0007} is the one about a shipped component; every
      * other lesson is about its project and refused.
      */
-    private void handleReleaseLesson(MockHttpResponse response, String projectId, String lessonId)
+    private boolean releaseLesson(MockHttpRequest request, MockHttpResponse response, String projectId)
             throws IOException {
         if (!gateAllows(projectId, response)) {
-            return;
+            return true;
         }
+        var body = parseBody(request.body());
+        var lessonId = body == null ? null : JsonTree.string(body, KEY_LESSON_ID);
+        if (lessonId == null || lessonId.isBlank()) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE, "The act names no lesson_id."));
+            return true;
+        }
+        answerRelease(response, projectId, lessonId);
+        return true;
+    }
+
+    private void answerRelease(MockHttpResponse response, String projectId, String lessonId) throws IOException {
         var seed = findLesson(projectId, lessonId);
         if (seed == null) {
             response.json(404, Map.of(KEY_ERROR, ERR_TARGET_NOT_FOUND, KEY_LESSON_ID, lessonId,
@@ -6871,12 +6902,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
 
-        if (path.endsWith("/review")) {
-            handleGetReview(request, response, controlSubjectId(path, PATH_EPICS_PREFIX, "/review"));
+        var epicId = path.substring(PATH_EPICS_PREFIX.length());
+        var registers = epicId.indexOf(SEGMENT_REGISTERS);
+        if (registers > 0) {
+            var register = epicId.substring(registers + SEGMENT_REGISTERS.length());
+            if (register.isEmpty() || register.contains("/")) {
+                return false;
+            }
+            handleGetReview(response, epicId.substring(0, registers), register);
             return true;
         }
 
-        var epicId = path.substring(PATH_EPICS_PREFIX.length());
         if (!epicId.isEmpty() && !epicId.contains("/")) {
             handleGetEpicResource(response, epicId);
             return true;
@@ -7580,16 +7616,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private void handleGetReview(MockHttpRequest request, MockHttpResponse response, String epicId)
-            throws IOException {
-        var register = queryValue(request, "register");
-        var wanted = register != null && !register.isBlank() ? register : FIELD_FINDINGS;
+    private void handleGetReview(MockHttpResponse response, String epicId, String register) throws IOException {
         synchronized (controlLock) {
-            var review = controlReviews.get(reviewKey(epicId, wanted));
+            var review = controlReviews.get(reviewKey(epicId, register));
             if (review == null) {
                 response.json(404, Map.of(KEY_ERROR, epicKnownUnderControlLock(epicId)
                                 ? ERR_TARGET_NOT_FOUND : ERR_SCOPE_NOT_FOUND,
-                        KEY_MESSAGE, "No " + wanted + " review for epic: " + epicId));
+                        KEY_MESSAGE, "No " + register + " review for epic: " + epicId));
                 return;
             }
             response.json(200, review.toMap());
@@ -8099,7 +8132,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return new ReportItem(
                 rep.id(), rep.from(), rep.kind(), rep.subject(), rep.subjectParams(),
                 rep.body(), rep.createdAt(), rep.sentAt(), Instant.now(),
-                isWeb ? "web" : "cli", isWeb ? "iPad" : KEY_TERMINAL, rep.detailLink()
+                isWeb ? "web" : "cli", isWeb ? "iPad" : KEY_TERMINAL, rep.detail()
         );
     }
 
@@ -8938,9 +8971,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (!matchesText(text, decision.id(), decision.title(), null)) {
                     continue;
                 }
-                var planId = extractPlan(decision);
-                matches.add(new FindMatch(FindKind.DECISION, decision.id(), decision.title(), null, null,
-                        location(planId != null ? planId : decision.subject(), null), false, null));
+                var asked = scopeIdOf(decision);
+                var scope = decision.scope();
+                matches.add(new FindMatch(FindKind.DECISION, decision.id(), decision.title(),
+                        scope == DecisionScope.MACHINE ? null : location(extractProject(decision), null),
+                        scope == DecisionScope.EPIC ? location(asked, null) : null,
+                        scope == DecisionScope.PLAN ? location(asked, null) : null, false, null));
             }
         }
     }
@@ -9661,7 +9697,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 KEY_SCENARIO, scenarioName,
                 KEY_STATE, stateId,
                 "pairing_code", pairingCode,
-                "offered_links", offered
+                "offered_links", offered,
+                "streams", activeStreams.size()
         ));
     }
 
@@ -9757,81 +9794,142 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (chatRegistry.handleBroadcast(event, data, response)) {
             return;
         }
-        var refusal = applyStateEffectOf(event, data);
+        var refusal = PlanChangeCapturedEvent.EVENT_NAME.equals(event) ? applyCapturedChange(data)
+                : ambiguousEnd(event, data);
         if (refusal != null) {
             response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
                     KEY_MESSAGE, refusal));
             return;
         }
-        broadcastEvent(event, data);
+        broadcastEvent(event, applyDecisionEffect(event, data));
         response.json(200, Map.of(KEY_STATUS, "broadcasted", KEY_EVENT, event));
     }
 
     /**
-     * Applies the state effect an event announces, so a simulated event leaves a coherent runtime:
-     * an opened decision joins the open ones, an answer or a close removes it, the console's badge
-     * therefore follows, and a captured change replaces the answer a client then reads — the list,
-     * its files and the size the plan carries ({@code 01-processes-and-transport.adoc#plan-changes}).
+     * Applies a simulated decision event, so that it leaves a coherent runtime: an opened decision joins the
+     * open ones, an answer or a close removes it, and the console's badge therefore follows. The event then
+     * names the decision as every event of the runtime does, also where the body says no scope.
      *
      * @param event the event name
-     * @param data  the event payload
-     * @return the reason the announcement cannot be served, or {@code null} when it was applied
+     * @param data  the data as the body carries it
+     * @return the data to announce; unchanged for another event and where it names no decision
      */
-    private @Nullable String applyStateEffectOf(String event, Object data) {
-        if (PlanChangeCapturedEvent.EVENT_NAME.equals(event)) {
-            return applyCapturedChange(data);
+    private Object applyDecisionEffect(String event, Object data) {
+        var payload = Set.of(DECISION_OPENED, DECISION_ANSWERED, DECISION_CLOSED).contains(event)
+                ? JsonTree.asObject(data) : null;
+        if (payload == null) {
+            return data;
         }
-        if (DECISION_OPENED.equals(event) || DECISION_ANSWERED.equals(event)
-                || DECISION_CLOSED.equals(event)) {
-            applyDecisionEffect(event, JsonTree.asObject(data));
+        var id = decisionIdIn(payload);
+        if (id == null) {
+            return data;
         }
-        return null;
+        return DECISION_OPENED.equals(event) ? opened(payload, envelopeIn(payload), id) : ended(payload, id);
+    }
+
+    private static Map<String, Object> envelopeIn(Map<String, Object> payload) {
+        var decision = JsonTree.object(payload, CONST_DECISION);
+        if (decision != null) {
+            return decision;
+        }
+        var question = JsonTree.object(payload, "question");
+        return question != null ? question : payload;
+    }
+
+    private Object opened(Map<String, Object> payload, Map<String, Object> said, String id) {
+        var source = new LinkedHashMap<>(said);
+        source.put(KEY_ID, id);
+        if (JsonTree.string(source, EventEnvelope.FIELD_SCOPE) == null) {
+            var named = JsonTree.string(source, "plan");
+            var plan = named != null ? named : afterPrefix(JsonTree.string(source, "subject"), SUBJECT_PLAN);
+            if (plan != null) {
+                source.put(EventEnvelope.FIELD_SCOPE, DecisionScope.PLAN.value());
+                source.put("plan", plan);
+            }
+        }
+        final DecisionEnvelope decision;
+        final Map<String, Object> announced;
+        try {
+            decision = DecisionEnvelope.fromMap(source);
+            announced = new LinkedHashMap<>(payload);
+            announced.putAll(namedIn(decision));
+        } catch (IOException | IllegalArgumentException _) {
+            // a payload that is not a decision envelope opens nothing; the notice still goes out
+            return payload;
+        }
+        var path = pathOf(decision);
+        synchronized (decisionsLock) {
+            var held = openDecisions.get(path);
+            if (held == null) {
+                // A decision this path inserts is no fixture of the state: a jump that re-seeds
+                // the decisions without it closes it for the live clients.
+                operatorCreatedDecisions.add(path);
+            }
+            // A newer revision is served as it is announced; a late event of an older one changes nothing.
+            if (held == null || decision.revision() > held.revision()) {
+                openDecisions.put(path, decision);
+            }
+        }
+        source.put(KEY_ADDRESS, addressOf(decision));
+        announced.put(CONST_DECISION, source);
+        return announced;
     }
 
     /**
-     * Applies a broadcast decision event: an opened decision joins the open ones, an answer or a
-     * close removes it, and the console's badge therefore follows.
-     *
-     * @param event   the event name
-     * @param payload the event payload, or {@code null} when it is not an object
+     * @param event the event name
+     * @param data  the data as the body carries it
+     * @return why the simulated end of a decision cannot be applied: several open decisions fit it, and
+     *         announcing it would close one for the clients that the runtime still serves; else {@code null}
      */
-    private void applyDecisionEffect(String event, @Nullable Map<String, Object> payload) {
-        if (payload == null) {
-            return;
-        }
-        var inner = JsonTree.object(payload, CONST_DECISION);
-        if (inner == null) {
-            inner = JsonTree.object(payload, "question");
-        }
-        var source = new LinkedHashMap<>(inner != null ? inner : payload);
-        var id = JsonTree.string(source, "id");
+    private @Nullable String ambiguousEnd(String event, Object data) {
+        var payload = Set.of(DECISION_ANSWERED, DECISION_CLOSED).contains(event) ? JsonTree.asObject(data) : null;
+        var id = payload == null ? null : decisionIdIn(payload);
         if (id == null) {
-            id = JsonTree.string(payload, "id");
-            if (id != null) {
-                source.put("id", id);
-            }
+            return null;
         }
-        if (id == null) {
-            return;
+        var named = openNamed(payload, id);
+        return named.size() < 2 ? null : "several open decisions have the id " + id + ", name one by its address: "
+                + String.join(", ", named.stream().map(MockRuntimeEngine::addressOf).toList());
+    }
+
+    private static @Nullable String decisionIdIn(Map<String, Object> payload) {
+        var innerId = JsonTree.string(envelopeIn(payload), KEY_ID);
+        return innerId != null ? innerId : JsonTree.string(payload, KEY_ID);
+    }
+
+    /** @return the open decisions an event fits: of its id, and of the address and the scope it names, if any */
+    private List<DecisionEnvelope> openNamed(Map<String, Object> payload, String id) {
+        var address = JsonTree.string(payload, KEY_ADDRESS);
+        var scope = JsonTree.object(payload, EventEnvelope.FIELD_SCOPE);
+        synchronized (decisionsLock) {
+            return openDecisions.values().stream().filter(open -> open.id().equals(id)
+                    && (address == null || addressOf(open).equals(address))
+                    && (scope == null || isAskedBy(open, scope))).toList();
         }
-        if (DECISION_OPENED.equals(event)) {
-            try {
-                var opened = DecisionEnvelope.fromMap(source);
-                synchronized (decisionsLock) {
-                    // A decision this path inserts is no fixture of the state: a jump that re-seeds
-                    // the decisions without it closes it for the live clients.
-                    if (openDecisions.putIfAbsent(id, opened) == null) {
-                        operatorCreatedDecisionIds.add(id);
-                    }
-                }
-            } catch (IOException | IllegalArgumentException _) {
-                // a payload that is not a decision envelope opens nothing; the notice still goes out
+    }
+
+    private static boolean isAskedBy(DecisionEnvelope decision, Map<String, Object> scope) {
+        var asking = eventScopeOf(decision, scopeIdOf(decision));
+        return asking.kind().wire().equals(JsonTree.string(scope, "kind"))
+                && Objects.equals(asking.id(), JsonTree.string(scope, KEY_ID))
+                && (asking.kind() != EventScopeKind.WORKSPACE
+                || Objects.equals(asking.projectId(), JsonTree.string(scope, KEY_PROJECT_ID)));
+    }
+
+    /** Closes the open decision the event names. */
+    private Object ended(Map<String, Object> payload, String id) {
+        final DecisionEnvelope decision;
+        synchronized (decisionsLock) {
+            var named = openNamed(payload, id);
+            if (named.size() != 1) {
+                return payload;
             }
-        } else {
-            synchronized (decisionsLock) {
-                openDecisions.remove(id);
-            }
+            decision = named.getFirst();
+            openDecisions.remove(pathOf(decision));
         }
+        var announced = new LinkedHashMap<>(payload);
+        announced.putAll(namedIn(decision));
+        return announced;
     }
 
     /**
@@ -10180,7 +10278,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      *         stays out of the act log
      */
     private static boolean carriesDecisionBody(String path) {
-        if (!path.contains(SEGMENT_DECISIONS) && !path.startsWith(API_QUESTIONS_PATH)) {
+        if (!path.contains(SEGMENT_DECISIONS)) {
             return false;
         }
         // A credential or device route that happens to carry a decision segment stays out: its body
@@ -10189,7 +10287,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || path.startsWith("/api/v1/devices")) {
             return false;
         }
-        return path.endsWith("/answer") || path.endsWith("/answers") || path.endsWith("/withdraw")
+        return path.endsWith("/answer") || path.endsWith("/withdraw")
                 || path.endsWith("/interpret");
     }
 
@@ -10357,20 +10455,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void handleOnboardingState(MockHttpResponse response) throws IOException {
-        StateDefinition state;
-        String stateId;
+        Map<String, Object> served;
         synchronized (this) {
-            stateId = currentStateId.get();
-            state = currentScenario.get().state(stateId);
+            var stateId = currentStateId.get();
+            served = mergeRepresentation(currentScenario.get().state(stateId), stateId);
         }
-        response.json(200, mergeRepresentation(state, stateId));
+        response.json(200, served);
     }
 
     /**
      * Serves the current onboarding state. The state's representation is the operator state the
      * scenario file carries; this endpoint keeps the flat member names the onboarding clients read
-     * (the summary, the domain facts, the state id, the link map) and preserves the whole operator
-     * envelope under {@code operator}.
+     * (the summary, the domain facts, the state's revision, the state id, the link map) and preserves
+     * the whole operator envelope under {@code operator}.
      *
      * @param state   the state definition, may be {@code null}
      * @param stateId the state id
@@ -10382,6 +10479,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var rep = speechRegistry.represent(stateId, declared);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
+            var revision = rep.get(OperatorStateResource.FIELD_REVISION);
+            if (revision != null) {
+                body.put(OperatorStateResource.FIELD_REVISION, revision);
+            }
             body.put(OPERATOR_FIELD, rep);
         }
         var links = onboardingLinkMap(state);
@@ -10606,9 +10707,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         String newState;
+        Map<String, Object> served;
         synchronized (this) {
             // The check, what the step records and the transition are one step: a step another client
-            // overtook is refused and changes nothing.
+            // overtook is refused and changes nothing. Its answer belongs to it too: a state left by an
+            // automatic move takes its facts along.
             if (refusedAsLeft(previousState, response)) {
                 return;
             }
@@ -10622,7 +10725,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             recordStepAnswer(previousState, linkName, body);
             transitionTo(onboardingTarget(previousState, linkName, scenarioNext));
             newState = currentStateId.get();
-            state = currentScenario.get().state(newState);
+            served = mergeRepresentation(currentScenario.get().state(newState), newState);
         }
         var previousAspect = MachineOnboardingState.aspectOf(previousState);
         var newAspect = MachineOnboardingState.aspectOf(newState);
@@ -10631,7 +10734,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             broadcastEvent(OnboardingStepCompletedEvent.EVENT_NAME, new OnboardingStepCompletedEvent(
                     previousAspect, eventState, completedStepsFor(newState)).toMap());
         }
-        response.json(link.status(), mergeRepresentation(state, newState));
+        response.json(link.status(), served);
     }
 
     /**
@@ -10656,7 +10759,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return scenarioNext;
         }
         if (previousState == null || !previousState.endsWith(".reconfigure")
-                || SpeechRegistry.LINK_DICTATION.equals(linkName)) {
+                || SpeechRegistry.LINK_SPEECH.equals(linkName)) {
             // The speech role's walk leaves the roles run and returns to it: the run is not over.
             return scenarioNext;
         }
@@ -10902,8 +11005,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         handleOnboardingState(response);
     }
 
-    private boolean handleConfigRoutes(MockHttpRequest request, MockHttpResponse response) throws IOException {
-        return configRoutes.handle(request, response, machineConfigValues(), planProjects());
+    private boolean handleConfigRoutes(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
+        return configRoutes.handle(request, response, machineConfigValues(), planProjects(),
+                change -> broadcastEvent(SETTINGS_CHANGED, Map.of(
+                        "level", change.level().wire(),
+                        "keys", List.of(change.key()),
+                        KEY_REVISION, change.revision(),
+                        KEY_CHANNEL, isWeb ? CHANNEL_WEB : CHANNEL_CLI)));
     }
 
     private boolean handleConfigCheckRoute(MockHttpRequest request, MockHttpResponse response) throws IOException {
@@ -10951,6 +11060,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private Map<String, Object> machineConfigValues() {
         var values = new LinkedHashMap<String, Object>();
+        values.put(SpeechRole.CONFIG_KEY_METHODS,
+                speechRegistry.role().allowed().stream().map(SpeechMethod::wireValue).toList());
         synchronized (onboardingLock) {
             values.put("language.interface", machineLanguageInterface);
             values.put("language.model", machineLanguageModel);
@@ -10987,7 +11098,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private Map<String, Object> buildMachineSettings() {
         synchronized (onboardingLock) {
             var body = new LinkedHashMap<String, Object>();
-            body.put("revision", machineSettingsRevision);
+            body.put(KEY_REVISION, machineSettingsRevision);
             body.put(KEY_ASPECTS, resolveAspects());
             body.put(KEY_LANGUAGE_INTERFACE, machineLanguageInterface);
             body.put(KEY_LANGUAGE_MODEL, machineLanguageModel);
@@ -13467,12 +13578,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void initDefaultDecisions() {
         synchronized (decisionsLock) {
             openDecisions.clear();
-            operatorCreatedDecisionIds.clear();
-            var fixture = startRuntimeFixture();
-            for (var entry : fixtureObjects(fixture, FIXTURE_DECISIONS)) {
-                var decision = readFixture(() -> DecisionEnvelope.fromMap(entry), "facts.runtime.decisions");
-                openDecisions.put(decision.id(), decision);
-            }
+            operatorCreatedDecisions.clear();
+            openDecisions.putAll(readDecisionSeeds(startRuntimeFixture()));
         }
     }
 
@@ -13481,20 +13588,99 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * an act, so a later jump that does not declare it closes it for the live clients.
      *
      * @param decision the decision envelope
+     * @throws IllegalArgumentException if the decision does not say which scope asked it
      */
     public void addDecisionAndBroadcast(DecisionEnvelope decision) {
+        var path = pathOf(decision);
         synchronized (decisionsLock) {
-            openDecisions.put(decision.id(), decision);
-            operatorCreatedDecisionIds.add(decision.id());
+            openDecisions.put(path, decision);
+            operatorCreatedDecisions.add(path);
         }
         var opened = new LinkedHashMap<String, Object>();
-        opened.put(KEY_ID, decision.id());
         var planId = extractPlan(decision);
         if (planId != null) {
             opened.put(KEY_PLAN_ID, planId);
         }
-        opened.put(CONST_DECISION, decision.toMap());
-        broadcastEvent(DECISION_OPENED, opened);
+        opened.put(CONST_DECISION, served(decision));
+        broadcastDecision(DECISION_OPENED, decision, opened);
+    }
+
+    /** Broadcasts an event of a decision with its id, its address and the scope that asked it. */
+    private void broadcastDecision(String event, DecisionEnvelope decision, Map<String, Object> members) {
+        var payload = namedIn(decision);
+        payload.putAll(members);
+        broadcastEvent(event, payload);
+    }
+
+    /** What every event of a decision names it by. */
+    private static Map<String, Object> namedIn(DecisionEnvelope decision) {
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put(KEY_ID, decision.id());
+        payload.put(KEY_ADDRESS, addressOf(decision));
+        payload.put(EventEnvelope.FIELD_SCOPE, eventScopeOf(decision, scopeIdOf(decision)).toMap());
+        return payload;
+    }
+
+    private static EventScope eventScopeOf(DecisionEnvelope decision, String scopeId) {
+        return switch (decision.scope()) {
+            case PLAN -> new EventScope(EventScopeKind.PLAN, scopeId, decision.project());
+            case EPIC -> new EventScope(EventScopeKind.EPIC, scopeId, decision.project());
+            case ENTRY -> new EventScope(EventScopeKind.ENTRY, scopeId, decision.project());
+            case PROJECT_SETUP -> new EventScope(EventScopeKind.WORKSPACE, null, scopeId);
+            case MACHINE -> new EventScope(EventScopeKind.MACHINE, null, null);
+        };
+    }
+
+    /** The decision as the list, its own read and {@code decision.opened} serve it. */
+    private static Map<String, Object> served(DecisionEnvelope decision) {
+        var map = new LinkedHashMap<String, Object>(decision.toMap());
+        var plan = extractPlan(decision);
+        if (plan != null) {
+            map.put("plan", plan);
+        }
+        map.put(KEY_PROJECT, extractProject(decision));
+        map.put(KEY_ADDRESS, addressOf(decision));
+        return map;
+    }
+
+    /**
+     * @param decision a decision
+     * @return the id of the scope that asked it: the one its address names, else the one its fixture says in
+     *         its plan, its project or its subject
+     * @throws IllegalArgumentException where it says none: such a decision has no path to be read or answered at
+     */
+    private static String scopeIdOf(DecisionEnvelope decision) {
+        var address = decision.address();
+        if (address != null && !address.startsWith("/") && address.contains("/")) {
+            return address.substring(0, address.lastIndexOf('/'));
+        }
+        var said = switch (decision.scope()) {
+            case PLAN -> extractPlan(decision);
+            case PROJECT_SETUP -> decision.project() != null ? decision.project()
+                    : afterPrefix(decision.subject(), "setup of ");
+            case EPIC -> afterPrefix(decision.subject(), "epic ");
+            case ENTRY -> null;
+            case MACHINE -> FIELD_MACHINE;
+        };
+        if (said == null) {
+            throw new IllegalArgumentException(DECISION_NAMED + decision.id() + " does not say which "
+                    + decision.scope().value() + " asked it");
+        }
+        return said;
+    }
+
+    private static String addressOf(DecisionEnvelope decision) {
+        return scopeIdOf(decision) + "/" + decision.id();
+    }
+
+    private static String pathOf(DecisionEnvelope decision) {
+        return DecisionRoutes.decision(decision.scope(), scopeIdOf(decision), decision.id());
+    }
+
+    private static @Nullable String afterPrefix(@Nullable String subject, String prefix) {
+        return subject != null && subject.startsWith(prefix) && subject.length() > prefix.length()
+                ? subject.substring(prefix.length()).strip()
+                : null;
     }
 
     private static @Nullable String extractPlan(DecisionEnvelope entry) {
@@ -13503,13 +13689,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return explicit.strip();
         }
         var sub = entry.subject();
-        if (sub.startsWith("plan ")) {
-            return sub.substring("plan ".length()).trim();
+        if (sub.startsWith(SUBJECT_PLAN)) {
+            return sub.substring(SUBJECT_PLAN.length()).trim();
         }
         return null;
     }
 
     private static String extractProject(DecisionEnvelope entry) {
+        var explicit = entry.project();
+        if (explicit != null && !explicit.isBlank()) {
+            return explicit.strip();
+        }
         var sub = entry.subject();
         if (sub.contains("session-log") || sub.contains(CONST_PM_MCP_CORE)) {
             return CONST_PM_MCP_CORE;
@@ -13532,8 +13722,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var path = request.path();
         var method = request.method();
 
-        // 1. List decisions
-        if ("GET".equals(method) && ("/api/v1/decisions".equals(path) || "/api/v1/questions".equals(path))) {
+        if ("GET".equals(method) && DecisionRoutes.LIST.equals(path)) {
             handleListDecisions(request, response, null);
             return true;
         }
@@ -13542,56 +13731,82 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             handleListDecisions(request, response, plan);
             return true;
         }
-
-        // 2. Decision specific routes
-        var sub = decisionSubPath(path);
-        return sub != null && handleDecisionAct(request, response, method, sub, isWeb);
+        if (DecisionRoutes.addressIn(path) != null) {
+            return "GET".equals(method) && handleDecisionRoute(request, response, path, null, isWeb);
+        }
+        var slash = path.lastIndexOf('/');
+        var act = path.substring(slash + 1);
+        return METHOD_POST.equals(method) && DECISION_ACTS.contains(act)
+                && DecisionRoutes.addressIn(path.substring(0, slash)) != null
+                && handleDecisionRoute(request, response, path.substring(0, slash), act, isWeb);
     }
 
     /**
-     * The decision, question and scoped forms (a plan, an epic, a project's setup) all name the id and then the act; a question names
-     * its act like a decision does, so only /answers answers it.
+     * Reads one decision or acts on it. A decision stands below its own scope only: below another it is unknown.
      *
-     * @return the path after the forms' prefix, or {@code null} when the path is no decision route
+     * @param path the decision's path
+     * @param act  the act on it, or {@code null} for the read
      */
-    private static @Nullable String decisionSubPath(String path) {
-        if (path.startsWith(API_DECISIONS_PATH)) {
-            return path.substring(API_DECISIONS_PATH.length());
+    private boolean handleDecisionRoute(MockHttpRequest request, MockHttpResponse response, String path,
+            @Nullable String act, boolean isWeb) throws IOException {
+        DecisionEnvelope decision;
+        synchronized (decisionsLock) {
+            decision = openDecisions.get(path);
         }
-        if (path.startsWith(API_QUESTIONS_PATH)) {
-            return path.substring(API_QUESTIONS_PATH.length());
-        }
-        if (path.contains(SEGMENT_DECISIONS) && (path.startsWith(PATH_PLANS_PREFIX) || path.startsWith(PATH_EPICS_PREFIX)
-                || (path.startsWith(PREFIX_PROJECTS) && path.contains("/workspace" + SEGMENT_DECISIONS)))) {
-            return path.substring(path.indexOf(SEGMENT_DECISIONS) + SEGMENT_DECISIONS.length());
-        }
-        return null;
-    }
-
-    private boolean handleDecisionAct(MockHttpRequest request, MockHttpResponse response, String method,
-            String sub, boolean isWeb) throws IOException {
-        int slash = sub.indexOf('/');
-        var decisionId = slash < 0 ? sub : sub.substring(0, slash);
-        var action = slash < 0 ? null : sub.substring(slash + 1);
-        if (action == null) {
-            if (!"GET".equals(method)) {
-                return false;
-            }
-            handleGetDecision(response, decisionId);
+        if (decision == null) {
+            var asked = Objects.requireNonNull(DecisionRoutes.addressIn(path)).questionId();
+            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, questionNotFound(asked)));
             return true;
         }
-        if (!METHOD_POST.equals(method)) {
-            return false;
-        }
-        switch (action) {
-            case KEY_ANSWER, "answers" -> handleAnswerDecision(request, response, decisionId, isWeb);
-            case "interpret" -> handleInterpretDecision(request, response, decisionId);
-            case "withdraw" -> handleWithdrawDecision(response, decisionId);
-            default -> {
-                return false;
-            }
+        switch (act) {
+            case null -> response.json(200, served(decision));
+            case KEY_ANSWER -> handleAnswerDecision(request, response, decision, isWeb);
+            case "interpret" -> handleInterpretDecision(request, response, decision.id());
+            default -> handleWithdrawDecision(request, response, decision);
         }
         return true;
+    }
+
+    /**
+     * Refuses an act on another revision than the current one, as the runtime does: the answer was made for a
+     * question that no longer stands, so nothing is recorded and the refusal names the current revision.
+     *
+     * @return whether the act was refused
+     */
+    private static boolean refusesOlderRevision(MockHttpResponse response, DecisionEnvelope decision, int answered)
+            throws IOException {
+        if (answered == decision.revision()) {
+            return false;
+        }
+        response.json(ApiErrorCode.CONFLICT.status(), Map.of(KEY_ERROR, ERR_CONFLICT, KEY_REVISION, decision.revision(),
+                KEY_MESSAGE, DECISION_NAMED + decision.id() + " has revision " + decision.revision() + " by now."));
+        return true;
+    }
+
+    /**
+     * Closes the decision an act answers or withdraws. Its revision is compared where it is closed: one published
+     * since the act was read stays open, and the act is refused as made for the older one.
+     *
+     * @param shown    the decision as it stood when the act was read
+     * @param revision the revision the act names
+     * @return the decision closed, or {@code null} when the act was refused
+     */
+    private @Nullable DecisionEnvelope close(MockHttpResponse response, DecisionEnvelope shown, int revision)
+            throws IOException {
+        DecisionEnvelope current;
+        synchronized (decisionsLock) {
+            current = openDecisions.get(pathOf(shown));
+            if (current != null && current.revision() == revision) {
+                return openDecisions.remove(pathOf(shown));
+            }
+        }
+        if (current == null) {
+            response.json(409, Map.of(KEY_ERROR, "already_answered", KEY_MESSAGE,
+                    DECISION_NAMED + shown.id() + " is no longer open"));
+        } else {
+            refusesOlderRevision(response, current, revision);
+        }
+        return null;
     }
 
     private void handleListDecisions(MockHttpRequest request, MockHttpResponse response, @Nullable String planFromPath) throws IOException {
@@ -13614,12 +13829,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             for (var entry : openDecisions.values()) {
                 var itemPlan = extractPlan(entry);
                 if (passesDecisionFilters(entry, itemPlan, planFilter, projectFilter)) {
-                    var map = new LinkedHashMap<String, Object>(entry.toMap());
-                    if (itemPlan != null) {
-                        map.put("plan", itemPlan);
-                    }
-                    map.put(KEY_PROJECT, extractProject(entry));
-                    list.add(map);
+                    list.add(served(entry));
                 }
             }
         }
@@ -13638,34 +13848,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return projectFilter == null || projectFilter.isBlank() || projectFilter.equals(extractProject(entry));
     }
 
-    private void handleGetDecision(MockHttpResponse response, String decisionId) throws IOException {
-        DecisionEnvelope envelope;
-        synchronized (decisionsLock) {
-            envelope = openDecisions.get(decisionId);
-        }
-        if (envelope != null) {
-            var map = new LinkedHashMap<String, Object>(envelope.toMap());
-            var itemPlan = extractPlan(envelope);
-            if (itemPlan != null) {
-                map.put("plan", itemPlan);
-            }
-            map.put(KEY_PROJECT, extractProject(envelope));
-            response.json(200, map);
-        } else {
-            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, questionNotFound(decisionId)));
-        }
-    }
-
-    private void handleAnswerDecision(MockHttpRequest request, MockHttpResponse response, String decisionId, boolean isWeb) throws IOException {
-        DecisionEnvelope envelope;
-        synchronized (decisionsLock) {
-            envelope = openDecisions.get(decisionId);
-        }
-        if (envelope == null) {
-            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, questionNotFound(decisionId)));
-            return;
-        }
-
+    private void handleAnswerDecision(MockHttpRequest request, MockHttpResponse response, DecisionEnvelope envelope,
+            boolean isWeb) throws IOException {
+        var decisionId = envelope.id();
         // A body that is no answer object is refused like the runtime does: it never answers the
         // decision with a choice the operator did not make.
         DecisionAnswerRequest answerReq;
@@ -13676,20 +13861,25 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_MESSAGE, "The answer to " + decisionId + " is no answer object."));
             return;
         }
+        if (refusesOlderRevision(response, envelope, answerReq.revision())) {
+            return;
+        }
         // The channel is the listener's, never a request's own default (PLAN-132 D5), and so is the
         // device an answer on the web listener came from.
-        answerReq = new DecisionAnswerRequest(answerReq.partAnswers(), answerReq.option(), answerReq.ownWords(),
+        answerReq = new DecisionAnswerRequest(answerReq.revision(), answerReq.partAnswers(), answerReq.option(), answerReq.ownWords(),
                 answerReq.note(), answerReq.action(), answerReq.reason(), isWeb ? CHANNEL_WEB : CHANNEL_CLI,
                 isWeb ? webListenerDevice() : null, answerReq.requestId());
 
         if (envelope.isWaiver()) {
-            handleWaiverAnswer(response, decisionId, answerReq);
+            handleWaiverAnswer(response, envelope, answerReq);
         } else {
-            handleRegularDecisionAnswer(response, decisionId, answerReq);
+            handleRegularDecisionAnswer(response, envelope, answerReq);
         }
     }
 
-    private void handleWaiverAnswer(MockHttpResponse response, String decisionId, DecisionAnswerRequest answerReq) throws IOException {
+    private void handleWaiverAnswer(MockHttpResponse response, DecisionEnvelope envelope,
+            DecisionAnswerRequest answerReq) throws IOException {
+        var decisionId = envelope.id();
         var action = answerReq.action() != null ? answerReq.action() : answerReq.option();
         if (ACTION_LATER.equalsIgnoreCase(action) || ACTION_LATER.equalsIgnoreCase(answerReq.option())) {
             response.json(200, Map.of(KEY_STATUS, "open", "id", decisionId));
@@ -13709,26 +13899,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var outcome = ACTION_WAIVE.equals(normalized) ? "waived" : "declined";
-        DecisionEnvelope answered;
-        synchronized (decisionsLock) {
-            answered = openDecisions.remove(decisionId);
-        }
+        var answered = close(response, envelope, answerReq.revision());
         if (answered == null) {
-            response.json(409, Map.of(KEY_ERROR, "already_answered", KEY_MESSAGE,
-                    "Decision " + decisionId + " is no longer open"));
             return;
         }
-        broadcastEvent(DECISION_ANSWERED, answeredPayload(decisionId, outcome + " (" + reason + ")",
+        broadcastDecision(DECISION_ANSWERED, answered, answeredPayload(outcome + " (" + reason + ")",
                 answerReq.channel(), answerReq.device(), extractPlan(answered), answerReq.requestId()));
-        broadcastEvent(DECISION_CLOSED, Map.of(
-                "id", decisionId,
+        broadcastDecision(DECISION_CLOSED, answered, Map.of(
                 CONST_OUTCOME, outcome,
                 KEY_REASON, reason
         ));
         response.json(200, Map.of(KEY_STATUS, outcome, "id", decisionId, KEY_REASON, reason));
     }
 
-    private void handleRegularDecisionAnswer(MockHttpResponse response, String decisionId, DecisionAnswerRequest answerReq) throws IOException {
+    private void handleRegularDecisionAnswer(MockHttpResponse response, DecisionEnvelope envelope,
+            DecisionAnswerRequest answerReq) throws IOException {
+        var decisionId = envelope.id();
         var chosen = answerReq.option();
         if (chosen == null && answerReq.ownWords() != null) {
             chosen = answerReq.ownWords();
@@ -13748,20 +13934,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
 
-        DecisionEnvelope answered;
-        synchronized (decisionsLock) {
-            answered = openDecisions.remove(decisionId);
-        }
+        var answered = close(response, envelope, answerReq.revision());
         if (answered == null) {
-            response.json(409, Map.of(KEY_ERROR, "already_answered", KEY_MESSAGE,
-                    "Decision " + decisionId + " is no longer open"));
             return;
         }
 
-        broadcastEvent(DECISION_ANSWERED, answeredPayload(decisionId, chosen, answerReq.channel(),
+        broadcastDecision(DECISION_ANSWERED, answered, answeredPayload(chosen, answerReq.channel(),
                 answerReq.device(), extractPlan(answered), answerReq.requestId()));
-        broadcastEvent(DECISION_CLOSED, Map.of(
-                "id", decisionId,
+        broadcastDecision(DECISION_CLOSED, answered, Map.of(
                 CONST_OUTCOME, "answered",
                 KEY_ANSWER, chosen
         ));
@@ -13775,10 +13955,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * The client's own {@code request_id} is echoed when it sent one, so the answering client attributes
      * the event to its request and every other client reads the answer as one from another channel.
      */
-    private static Map<String, Object> answeredPayload(String decisionId, String answer, @Nullable String channel,
+    private static Map<String, Object> answeredPayload(String answer, @Nullable String channel,
             @Nullable String device, @Nullable String planId, @Nullable String requestId) {
         var payload = new LinkedHashMap<String, Object>();
-        payload.put("id", decisionId);
         payload.put(KEY_ANSWER, answer);
         if (planId != null) {
             payload.put(KEY_PLAN_ID, planId);
@@ -13796,15 +13975,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void handleInterpretDecision(MockHttpRequest request, MockHttpResponse response, String decisionId) throws IOException {
-        // Words are read for an open decision only; an unknown id is scope_not_found as on every other act.
-        boolean open;
-        synchronized (decisionsLock) {
-            open = openDecisions.containsKey(decisionId);
-        }
-        if (!open) {
-            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, questionNotFound(decisionId)));
-            return;
-        }
         // A body that is no object is refused like the runtime does, never read as words that pick option 2.
         var map = parseBody(request.body());
         if (map == null) {
@@ -13854,18 +14024,25 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         response.json(200, interp.toMap());
     }
 
-    private void handleWithdrawDecision(MockHttpResponse response, String decisionId) throws IOException {
-        DecisionEnvelope removed;
-        synchronized (decisionsLock) {
-            removed = openDecisions.remove(decisionId);
+    private void handleWithdrawDecision(MockHttpRequest request, MockHttpResponse response, DecisionEnvelope decision)
+            throws IOException {
+        var decisionId = decision.id();
+        var body = parseBody(request.body());
+        var revision = body == null ? null : JsonTree.positiveInteger(body, KEY_REVISION);
+        if (revision == null) {
+            response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
+                    KEY_MESSAGE, "The withdrawal of " + decisionId + " names no whole revision."));
+            return;
         }
+        if (refusesOlderRevision(response, decision, revision)) {
+            return;
+        }
+        var removed = close(response, decision, revision);
         if (removed == null) {
-            response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, questionNotFound(decisionId)));
             return;
         }
 
-        broadcastEvent(DECISION_CLOSED, Map.of(
-                "id", decisionId,
+        broadcastDecision(DECISION_CLOSED, removed, Map.of(
                 CONST_OUTCOME, OUTCOME_WITHDRAWN,
                 KEY_REASON, "none_fits"
         ));
@@ -13876,13 +14053,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 removed.scope(), removed.askingPhase(), removed.askingRole(), removed.blocks(),
                 removed.reversibility(), "The role implement asked anew after " + decisionId,
                 removed.evidence(), removed.parts(), Instant.now(), false, null, null, null,
-                removed.project(), removed.plan(), null
+                removed.project(), removed.plan(), null,
+                scopeIdOf(removed) + "/" + DECISION_ASKED_ANEW
         );
-        synchronized (decisionsLock) {
-            openDecisions.put(DECISION_ASKED_ANEW, replacement);
-            operatorCreatedDecisionIds.add(DECISION_ASKED_ANEW);
-        }
-        broadcastEvent(DECISION_OPENED, Map.of(CONST_DECISION, replacement.toMap()));
+        addDecisionAndBroadcast(replacement);
 
         response.json(200, Map.of(KEY_STATUS, OUTCOME_WITHDRAWN, "id", decisionId));
     }

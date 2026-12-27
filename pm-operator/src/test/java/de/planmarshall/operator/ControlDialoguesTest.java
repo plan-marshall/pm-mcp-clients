@@ -40,8 +40,10 @@ import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.HoldResolutionResult;
 import de.planmarshall.api.control.PlanSettingsRecord;
 import de.planmarshall.api.control.PlanSettingsUpdateResult;
+import de.planmarshall.api.control.ReviewItemAction;
 import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.control.WorkActions;
+import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -68,10 +70,14 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 @DisplayName("control dialogues and client")
 @EnabledOnOs({OS.MAC, OS.LINUX})
+@EnableGeneratorController
 class ControlDialoguesTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"),
                         ZoneId.of("Pacific/Auckland"));
+
+    /** The end of the row that names the keys of a proposal read back, after which its answer is typed. */
+    private static final String READ_BACK_KEYS = "r) reject   ?";
 
     private static final String PLAN_ACTIONS = """
                         {"subject_id":"p","subject_kind":"plan","state":"running","epic_id":"e",
@@ -108,7 +114,8 @@ class ControlDialoguesTest {
                          "decided":0,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"open","proposal":"promote to a plan"}]}
+                            "trust":"trusted","state":"open",
+                            "proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String REVIEW_KEPT = """
@@ -116,7 +123,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":"promote to a plan"}]}
+                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String REVIEW_COMMITTED = """
@@ -124,7 +131,7 @@ class ControlDialoguesTest {
                          "decided":1,"total":1,"items":[
                            {"item_id":"F-1","register":"findings","statement":"Reconnect loses the last event",
                             "rules":["cover every transport"],"origin":"landing of relay-reconnect (#211)",
-                            "trust":"trusted","state":"kept","proposal":"promote to a plan"}]}
+                            "trust":"trusted","state":"kept","proposal":{"kind":"promote","rationale":"two modules"}}]}
                         """;
 
     private static final String CHAT = """
@@ -260,8 +267,11 @@ class ControlDialoguesTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        virtual.close();
-        fixture.close();
+        try {
+            virtual.close();
+        } finally {
+            fixture.close();
+        }
     }
 
     private void serve(FakeRuntimeServer.Handler handler) throws IOException {
@@ -347,11 +357,11 @@ class ControlDialoguesTest {
     void reviewKeepFinish() throws Exception {
         serve((request, response) -> {
             var path = request.target();
-            if (path.contains("/review?") || path.endsWith("/review")) {
+            if (path.endsWith("/registers/findings")) {
                 response.json(200, REVIEW);
-            } else if (path.contains("/review/F-1/disposition")) {
+            } else if (path.endsWith("/registers/findings/items/F-1/actions/keep")) {
                 response.json(200, REVIEW_KEPT);
-            } else if (path.endsWith("/review/commit")) {
+            } else if (path.endsWith("/actions/finish")) {
                 response.json(200, REVIEW_COMMITTED);
             } else {
                 response.send(404, null, "");
@@ -370,10 +380,8 @@ class ControlDialoguesTest {
     void reviewDrop() throws Exception {
         serve((request, response) -> {
             var path = request.target();
-            if (path.contains("/review")) {
-                response.json(200, REVIEW.replace("\"state\":\"open\"", "\"state\":\"open\""));
-            } else if (path.contains("/disposition")) {
-                response.json(200, REVIEW_KEPT);
+            if (path.contains("/registers/")) {
+                response.json(200, REVIEW);
             } else {
                 response.send(404, null, "");
             }
@@ -417,7 +425,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("\n\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false));
         var text = out.toString();
         assertTrue(text.contains("Proposed change"), text);
@@ -443,7 +451,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "docs-typo", true, false));
         // The accept reaches the runtime, which opens the start without inventing a project name when lookup fails.
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");
@@ -465,7 +473,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("\n\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false));
         var text = out.toString();
         // The read-back is drawn once, and the answered proposal is not offered a second time.
@@ -695,7 +703,7 @@ class ControlDialoguesTest {
                 response.json(200, SETTINGS);
             } else if (path.endsWith("/settings")) {
                 response.json(200, PlanSettingsUpdateResult.applied(8).toJson());
-            } else if (path.contains("/review")) {
+            } else if (path.contains("/registers/")) {
                 response.json(200, REVIEW);
             } else if (path.endsWith("/chat")) {
                 response.json(200, CHAT);
@@ -738,8 +746,9 @@ class ControlDialoguesTest {
                             client.updateSettings("refused", 7, "landing", "landing.main").refusalReason());
         ReviewResource review = client.review("e", "findings");
         assertEquals(1, review.items().size());
-        assertEquals(1, client.disposition("e", "F-1", "kept", null).items().size());
-        assertEquals(1, client.commitReview("e").items().size());
+        assertEquals(1, client.reviewItemAct("e", "findings", "F-1", ReviewItemAction.KEEP, Map.of("as", "finding"))
+                            .items().size());
+        assertEquals(1, client.finishReview("e", "findings").items().size());
         assertEquals(2, client.chat("plan", "p").turns().size());
         assertEquals(2, client.chatTurn("plan", "p", "hello").turns().size());
         assertEquals(2, client.chatProposal("plan", "p", "T-3", true).turns().size());
@@ -1065,7 +1074,7 @@ class ControlDialoguesTest {
                 response.json(200, EPIC_ACTIONS.replace("{\"action\":\"next\",\"available\":true},",
                                     "{\"action\":\"findings\",\"available\":true},"
                                                         + "{\"action\":\"next\",\"available\":true},"));
-            } else if (path.contains("/review")) {
+            } else if (path.contains("/registers/")) {
                 response.json(200, REVIEW_KEPT);
             } else {
                 response.send(404, null, "");
@@ -1074,7 +1083,7 @@ class ControlDialoguesTest {
         virtual.type("y\n");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "findings", false,
                             new WorkActionDialogue.ActContext(EpicResource.fromJson(EPIC), null)));
-        assertTrue(server.requests().stream().anyMatch(req -> req.target().contains("register=findings")),
+        assertTrue(server.requests().stream().anyMatch(req -> req.target().endsWith("/epics/e/registers/findings")),
                             server.requests().toString());
         assertTrue(out.toString().contains("written to the ledger"), out.toString());
     }
@@ -1088,7 +1097,7 @@ class ControlDialoguesTest {
                 response.json(200, EPIC_ACTIONS.replace("{\"action\":\"next\",\"available\":true},",
                                     "{\"action\":\"watches\",\"available\":true},"
                                                         + "{\"action\":\"next\",\"available\":true},"));
-            } else if (path.contains("/review")) {
+            } else if (path.contains("/registers/")) {
                 response.json(200, REVIEW_KEPT.replace("\"register\":\"findings\"", "\"register\":\"watches\""));
             } else {
                 response.send(404, null, "");
@@ -1097,7 +1106,7 @@ class ControlDialoguesTest {
         virtual.type("y\n");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "watches", false,
                             new WorkActionDialogue.ActContext(EpicResource.fromJson(EPIC), null)));
-        assertTrue(server.requests().stream().anyMatch(req -> req.target().contains("register=watches")),
+        assertTrue(server.requests().stream().anyMatch(req -> req.target().endsWith("/epics/e/registers/watches")),
                             server.requests().toString());
         assertTrue(out.toString().contains("written to the ledger"), out.toString());
     }
@@ -1105,32 +1114,41 @@ class ControlDialoguesTest {
     @Test
     @DisplayName("the remaining review proposals are accepted once")
     void reviewRemaining() throws Exception {
-        var two = REVIEW.replace("\"total\":1", "\"total\":2").replace("]}", "," +
+        var version = Generators.letterStrings(8, 16);
+        var two = REVIEW.replace("\"trust\":\"trusted\",", "\"trust\":\"trusted\",\"version\":\"" + version.next() + "\",")
+                            .replace("\"total\":1", "\"total\":2").replace("]}", "," +
                             "{\"item_id\":\"F-2\",\"register\":\"findings\",\"statement\":\"Second\"," +
                             "\"rules\":[],\"origin\":\"landing\",\"trust\":\"trusted\",\"state\":\"open\"," +
-                            "\"proposal\":\"keep\"}]}");
+                            "\"version\":\"" + version.next() + "\"," +
+                            "\"proposal\":{\"kind\":\"keep\",\"rationale\":\"still true\"}}]}");
         serve((request, response) -> {
             var path = request.target();
-            if (path.contains("/review?")) {
+            if (path.endsWith("/registers/findings")) {
                 response.json(200, two);
-            } else if (path.contains("/disposition")) {
-                response.json(200, REVIEW_KEPT);
-            } else if (path.endsWith("/review/commit")) {
-                response.json(200, REVIEW_COMMITTED);
+            } else if (path.endsWith("/registers/findings/actions/accept_remaining")) {
+                response.json(200, "{\"left_open\":[\"F-1\"]}");
             } else {
                 response.send(404, null, "");
             }
         });
-        virtual.type("r\ny\ny\n");
+        virtual.type("r\ny\nq\n");
         assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
-        assertTrue(out.toString().contains("kept as a finding"), out.toString());
+        assertTrue(out.toString().contains("1 proposal taken"), out.toString());
+    }
+
+    @Test
+    @DisplayName("an answer to accept_remaining that names no items left open is no answer")
+    void acceptRemainingWithoutLeftOpen() throws Exception {
+        serve((request, response) -> response.json(200, "{}"));
+        var client = new WorkActionsClient(context);
+        assertThrows(JsonFormatException.class, () -> client.acceptRemaining("e", "findings", List.of()));
     }
 
     @Test
     @DisplayName("an untrusted item is printed between quotes")
     void reviewUntrusted() throws Exception {
         serve((request, response) -> {
-            if (request.target().contains("/review")) {
+            if (request.target().contains("/registers/")) {
                 response.json(200, REVIEW.replace("\"trust\":\"trusted\"", "\"trust\":\"untrusted\""));
             } else {
                 response.send(404, null, "");
@@ -1208,7 +1226,7 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("r\n\n");
+        virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "r\n\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false));
         assertTrue(out.toString().contains("Left the chat; it stays with p."), out.toString());
     }
@@ -1832,11 +1850,11 @@ class ControlDialoguesTest {
     private FakeRuntimeServer serveReview(String review) throws IOException {
         return fixture.start((request, response) -> {
             var path = request.target();
-            if (path.contains("/disposition")) {
+            if (path.contains("/items/")) {
                 response.json(200, REVIEW_KEPT);
-            } else if (path.endsWith("/review/commit")) {
+            } else if (path.endsWith("/actions/finish")) {
                 response.json(200, REVIEW_COMMITTED);
-            } else if (path.contains("/review")) {
+            } else if (path.contains("/registers/")) {
                 response.json(200, review);
             } else if (path.endsWith("/chat")) {
                 response.json(200, CHAT);
@@ -1857,30 +1875,31 @@ class ControlDialoguesTest {
     class ReviewBehaviour {
 
         @ParameterizedTest(name = "{0}: answered \"{1}\" -> {2}")
-        @CsvSource({"findings,1,kept", "findings,2,watch", "findings,'',kept", "watches,1,watch",
-                            "watches,2,kept"})
-        @DisplayName("keeping an item keeps it in its register or moves it to the other")
-        void keepOrMove(String register, String answer, String disposition) throws Exception {
+        @CsvSource(delimiter = ';', value = {"findings; 1; {\"as\":\"finding\"}", "findings; ''; {\"as\":\"finding\"}",
+                            "findings; 2|1; {\"as\":\"watch\",\"trigger\":{\"kind\":\"landing\"}}",
+                            "findings; 2|; {\"as\":\"watch\",\"trigger\":{\"kind\":\"landing\"}}",
+                            "findings; 2|2; {\"as\":\"watch\",\"trigger\":{\"kind\":\"base_advanced\"}}",
+                            "watches; 1; {\"as\":\"watch\"}", "watches; 2; {\"as\":\"finding\"}"})
+        @DisplayName("keeping an item keeps it in its register or moves it to the other, a new watch with its trigger")
+        void keepOrMove(String register, String answers, String body) throws Exception {
             var server = serveReview(REVIEW.replace("\"register\":\"findings\"", "\"register\":\"" + register + "\""));
-            script("k\n" + answer + "\n");
+            script("k\n" + answers.replace('|', '\n') + "\n");
 
             assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", register, false));
 
-            var bodies = sent(server, "/disposition");
-            assertEquals(1, bodies.size(), out.toString());
-            assertTrue(bodies.getFirst().contains("\"" + disposition + "\""), bodies.getFirst());
+            assertEquals(List.of(body), sent(server, "/registers/" + register + "/items/F-1/actions/keep"), out.toString());
         }
 
         @ParameterizedTest(name = "q at the {0} question sends nothing")
-        @ValueSource(strings = {"k", "d"})
-        @DisplayName("leaving at the keep or the drop question sends nothing")
+        @ValueSource(strings = {"k", "k\n2", "d"})
+        @DisplayName("leaving at the keep, the trigger or the drop question sends nothing")
         void leaveSendsNothing(String key) throws Exception {
             var server = serveReview(REVIEW);
             script(key + "\nq\n");
 
             assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
 
-            assertEquals(List.of(), sent(server, "/disposition"));
+            assertEquals(List.of(), sent(server, "/items/"));
         }
 
         @Test
@@ -1892,7 +1911,7 @@ class ControlDialoguesTest {
             assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
 
             assertTrue(out.toString().contains("3 is not offered here: 1-2, q"), out.toString());
-            assertEquals(1, sent(server, "/disposition").size(), out.toString());
+            assertEquals(1, sent(server, "/items/").size(), out.toString());
         }
 
         @Test
@@ -1926,7 +1945,7 @@ class ControlDialoguesTest {
 
             assertTrue(server.requests().stream().anyMatch(request -> request.target().endsWith("/epics/e/chat")),
                                 server.requests().toString());
-            assertEquals(2, server.requests().stream().filter(request -> request.target().contains("/review")).count(),
+            assertEquals(2, server.requests().stream().filter(request -> request.target().contains("/registers/")).count(),
                                 server.requests().toString());
         }
 
@@ -1938,7 +1957,7 @@ class ControlDialoguesTest {
 
             assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
 
-            assertEquals(List.of(), sent(server, "/review/commit"));
+            assertEquals(List.of(), sent(server, "/actions/finish"));
         }
 
         @ParameterizedTest(name = "without input over {0}")
@@ -1950,8 +1969,8 @@ class ControlDialoguesTest {
             assertEquals(StartDialogue.EXIT_MISSING_INPUT,
                                 ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", true));
 
-            assertEquals(List.of(), sent(server, "/disposition"));
-            assertEquals(List.of(), sent(server, "/review/commit"));
+            assertEquals(List.of(), sent(server, "/items/"));
+            assertEquals(List.of(), sent(server, "/actions/finish"));
         }
     }
 
@@ -2015,12 +2034,17 @@ class ControlDialoguesTest {
     @EnableGeneratorController
     class DecompositionBehaviour {
 
+        /** Types each line once its prompt is shown: the dialogue drops what is typed before a cut is shown. */
+        private void answerEach(String keys) {
+            virtual.typeEachOncePrompted(out::toString, StartPrompt.SUFFIX, keys);
+        }
+
         @Test
         @DisplayName("an input the cut does not offer is answered with one line, and q leaves keeping the draft")
         void notOffered() throws Exception {
             var server = serveDecomposition(CUT);
             var input = Generators.letterStrings(8, 12).next();
-            script(input + "\nq\n");
+            answerEach(input + "\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2034,7 +2058,7 @@ class ControlDialoguesTest {
         @DisplayName("? says that nothing more is explained")
         void questionMark() throws Exception {
             serveDecomposition(CUT);
-            script("?\nq\n");
+            answerEach("?\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2046,7 +2070,7 @@ class ControlDialoguesTest {
         @DisplayName("German v leaves and keeps the draft")
         void germanLeave() throws Exception {
             var server = serveDecomposition(CUT);
-            script("v\n");
+            answerEach("v\n");
 
             assertEquals(0, decompose(german()));
 
@@ -2059,7 +2083,7 @@ class ControlDialoguesTest {
         void openAndEdit() throws Exception {
             var server = serveDecomposition(CUT);
             var words = Generators.letterStrings(8, 30).next();
-            script("2\ne\n" + words + "\n\nq\n");
+            answerEach("2\ne\n" + words + "\n\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2076,7 +2100,7 @@ class ControlDialoguesTest {
         @DisplayName("Enter agrees: a cut whose checks pass is committed")
         void agreeCommits() throws Exception {
             var server = serveDecomposition(CUT_PASSING);
-            script("\n");
+            answerEach("\n");
 
             assertEquals(0, decompose(context));
 
@@ -2087,7 +2111,7 @@ class ControlDialoguesTest {
         @DisplayName("Enter over a cut whose checks fail commits nothing and shows the cut again")
         void agreeRefusedByChecks() throws Exception {
             var server = serveDecomposition(CUT);
-            script("\nq\n");
+            answerEach("\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2099,7 +2123,7 @@ class ControlDialoguesTest {
         @DisplayName("an open plan offers no drop: d is answered and the same prompt asked again")
         void dropNotOffered() throws Exception {
             var server = serveDecomposition(CUT);
-            script("1\nd\nb\nq\n");
+            answerEach("1\nd\nb\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2114,7 +2138,7 @@ class ControlDialoguesTest {
         @DisplayName("? at an open plan says that nothing more is explained and asks again")
         void planQuestionMark() throws Exception {
             serveDecomposition(CUT);
-            script("1\n?\nb\nq\n");
+            answerEach("1\n?\nb\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2128,7 +2152,7 @@ class ControlDialoguesTest {
         @DisplayName("keep, back, Enter and q at an open plan return to the cut and send nothing")
         void planBackToCut(String answer) throws Exception {
             var server = serveDecomposition(CUT);
-            script("1\n" + answer + "\nq\n");
+            answerEach("1\n" + answer + "\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2144,7 +2168,7 @@ class ControlDialoguesTest {
         void germanPlanPrompt() throws Exception {
             var server = serveDecomposition(CUT);
             var input = Generators.letterStrings(8, 12).next();
-            script("1\n" + input + "\nv\nv\n");
+            answerEach("1\n" + input + "\nv\nv\n");
 
             assertEquals(0, decompose(german()));
 
@@ -2162,7 +2186,7 @@ class ControlDialoguesTest {
             var server = serveDecomposition(CUT);
             var words = Generators.letterStrings(8, 30).next();
             var input = Generators.letterStrings(8, 12).next();
-            script("2\ne\n" + words + "\n?\n" + input + "\n\nq\n");
+            answerEach("2\ne\n" + words + "\n?\n" + input + "\n\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2178,7 +2202,7 @@ class ControlDialoguesTest {
         @DisplayName("empty words send no instruction, read nothing back and keep the cut")
         void emptyWordsSendNothing(String keys) throws Exception {
             var server = serveDecomposition(CUT);
-            script(keys.replace(' ', '\n') + "\n\nq\n");
+            answerEach(keys.replace(' ', '\n') + "\n\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2192,7 +2216,7 @@ class ControlDialoguesTest {
         void numberBeyondPlans() throws Exception {
             serveDecomposition(CUT);
             var number = Generators.integers(3, 999).next();
-            script(number + "\nq\n");
+            answerEach(number + "\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2206,7 +2230,7 @@ class ControlDialoguesTest {
         void onePlanCut() throws Exception {
             serveDecomposition(CUT_PASSING, CUT_PASSING);
             var input = Generators.letterStrings(8, 12).next();
-            script(input + "\n1\nb\nq\n");
+            answerEach(input + "\n1\nb\nq\n");
 
             assertEquals(0, decompose(context));
 
@@ -2220,7 +2244,7 @@ class ControlDialoguesTest {
         @DisplayName("an epic without a drafted decomposition says so and asks nothing")
         void noDecomposition() throws Exception {
             var server = serveDecomposition(null, CUT);
-            script("");
+            answerEach("");
 
             assertEquals(0, decompose(context));
 
@@ -2403,8 +2427,10 @@ class ControlDialoguesTest {
         assertThrows(OperatorRefusedException.class, () -> client.settings("p"));
         assertThrows(OperatorRefusedException.class, () -> client.updateSettings("p", 1, "a", "b"));
         assertThrows(OperatorRefusedException.class, () -> client.review("e", "findings"));
-        assertThrows(OperatorRefusedException.class, () -> client.disposition("e", "F-1", "kept", null));
-        assertThrows(OperatorRefusedException.class, () -> client.commitReview("e"));
+        assertThrows(OperatorRefusedException.class, () -> client.reviewItemAct("e", "findings", "F-1",
+                            ReviewItemAction.KEEP, Map.of()));
+        assertThrows(OperatorRefusedException.class, () -> client.acceptRemaining("e", "findings", List.of()));
+        assertThrows(OperatorRefusedException.class, () -> client.finishReview("e", "findings"));
         assertThrows(OperatorRefusedException.class, () -> client.chat("plan", "p"));
         assertThrows(OperatorRefusedException.class, () -> client.chatTurn("plan", "p", "x"));
         assertThrows(OperatorRefusedException.class, () -> client.chatProposal("plan", "p", "T-3", true));

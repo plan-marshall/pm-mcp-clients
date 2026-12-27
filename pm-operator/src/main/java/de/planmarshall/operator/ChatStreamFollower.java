@@ -90,7 +90,9 @@ final class ChatStreamFollower implements AutoCloseable {
     record Outcome(
     boolean completedViaStream,
     List<String> heldLines,
+    boolean halfTyped,
     boolean leftDialogue,
+    boolean interrupted,
     @Nullable ChatEndedEvent endedEvent,
     List<TurnRef> completedRefs
     ) {
@@ -385,12 +387,9 @@ final class ChatStreamFollower implements AutoCloseable {
             joinInputThread(terminal, inputThread, previousInt);
         }
 
-        if (session.interruptedByUser.get()) {
-            throw new StartPrompt.InterruptException();
-        }
-        return new Outcome(session.state.completed, session.heldLinesSnapshot(),
-                            session.leftDuringReply.get(), session.state.endedEvent,
-                            session.state.completedRefs);
+        return new Outcome(session.state.completed, session.heldLinesSnapshot(), session.halfTyped.get(),
+                            session.leftDuringReply.get(), session.interruptedByUser.get(),
+                            session.state.endedEvent, session.state.completedRefs);
     }
 
     private void drainReplyEvents(FollowSession session) {
@@ -417,7 +416,14 @@ final class ChatStreamFollower implements AutoCloseable {
         return true;
     }
 
-    private static void joinInputThread(Terminal terminal, Thread inputThread,
+    /**
+     * Closes a prompt another thread reads, and gives the interrupt back to its former handler.
+     *
+     * @param terminal    the terminal the prompt is read from
+     * @param inputThread the thread that reads it
+     * @param previousInt the handler of the interrupt before the prompt
+     */
+    static void joinInputThread(Terminal terminal, Thread inputThread,
                         Terminal.SignalHandler previousInt) {
         var intDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(150);
         var deadline = System.nanoTime() + INTERRUPT_JOIN_TIMEOUT_NANOS;
@@ -432,12 +438,24 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     private void readWritingInput(FollowSession session) {
-        var widgets = session.reader.getWidgets();
+        markingInterrupts(session.reader, session::giveUpUnlessFinished, () -> readWritingLines(session));
+    }
+
+    /**
+     * Reads with every interrupt of the operator marked when it arrives.
+     *
+     * @param reader    the line editor
+     * @param interrupt marks an interrupt, before the line editor acts on it
+     * @param read      reads the lines
+     */
+    static void markingInterrupts(LineReader reader, Runnable interrupt, Runnable read) {
+        var widgets = reader.getWidgets();
         // Ctrl+C reaches the line editor as a signal, or as a key where the terminal sends none.
-        var restoreInit = runFirst(widgets, LineReader.CALLBACK_INIT, () -> markInterruptSignals(session));
-        var restoreInterrupt = runFirst(widgets, LineReader.INTERRUPT, session::giveUpUnlessFinished);
+        var restoreInit = runFirst(widgets, LineReader.CALLBACK_INIT,
+                            () -> markInterruptSignals(reader.getTerminal(), interrupt));
+        var restoreInterrupt = runFirst(widgets, LineReader.INTERRUPT, interrupt);
         try {
-            readWritingLines(session);
+            read.run();
         } finally {
             restoreInit.run();
             restoreInterrupt.run();
@@ -467,11 +485,10 @@ final class ChatStreamFollower implements AutoCloseable {
      * Marks the interrupt signals of the operator and passes them on to the line editor. It runs
      * once per line, when the editor has set its own handler.
      */
-    private static void markInterruptSignals(FollowSession session) {
-        var terminal = session.reader.getTerminal();
+    private static void markInterruptSignals(Terminal terminal, Runnable interrupt) {
         var editor = terminal.handle(Terminal.Signal.INT, Terminal.SignalHandler.SIG_IGN);
         terminal.handle(Terminal.Signal.INT, signal -> {
-            session.giveUpUnlessFinished();
+            interrupt.run();
             editor.handle(signal);
         });
     }
@@ -512,7 +529,7 @@ final class ChatStreamFollower implements AutoCloseable {
                 session.interruptedByUser.set(true);
                 enqueue(StreamItem.WAKEUP);
             } else if (!session.givenUp.get()) {
-                session.hold(e.getPartialLine());
+                session.halfTyped.set(session.hold(e.getPartialLine()));
             }
             return null;
         } catch (EndOfFileException | IOError _) {
@@ -727,6 +744,15 @@ final class ChatStreamFollower implements AutoCloseable {
         enqueue(new StreamItem(StreamSignal.EVENT, EVENT_ENDED, parsed));
     }
 
+    /**
+     * @param event an event of the stream
+     * @return its name, or {@code null} for an event that names none
+     */
+    static @Nullable String eventName(SseEvent event) {
+        var parsed = parseMap(event.data());
+        return eventName(event, parsed == null ? Map.of() : parsed);
+    }
+
     private static @Nullable String eventName(SseEvent event, Map<String, Object> parsed) {
         return event.event().isBlank()
                             ? stringMember(parsed, EventEnvelope.FIELD_EVENT)
@@ -787,7 +813,7 @@ final class ChatStreamFollower implements AutoCloseable {
         return locale.toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
     }
 
-    private static void closeQuietly(HttpExchange target) {
+    static void closeQuietly(HttpExchange target) {
         try {
             target.close();
         } catch (IOException _) {
@@ -821,6 +847,8 @@ final class ChatStreamFollower implements AutoCloseable {
         private final AtomicBoolean interruptedByUser = new AtomicBoolean(false);
         /** Whether a {@code Ctrl+C} arrived before the reply ended, which gives up what is typed. */
         private final AtomicBoolean givenUp = new AtomicBoolean(false);
+        /** Whether the last held line was not entered when the reply ended. */
+        private final AtomicBoolean halfTyped = new AtomicBoolean(false);
         private final List<String> heldLines = new ArrayList<>();
         private boolean stopRequested;
         private @Nullable String activeReplyTurnId;
@@ -862,11 +890,13 @@ final class ChatStreamFollower implements AutoCloseable {
             }
         }
 
-        /** Keeps what was typed for the next first line; a blank text is nothing to keep. */
-        private synchronized void hold(@Nullable String text) {
-            if (text != null && !text.isBlank()) {
-                heldLines.add(text);
-            }
+        /**
+         * Keeps what was typed for the next first line; a blank text is nothing to keep.
+         *
+         * @return whether the text was kept
+         */
+        private synchronized boolean hold(@Nullable String text) {
+            return text != null && !text.isBlank() && heldLines.add(text);
         }
 
         private synchronized List<String> heldLinesSnapshot() {

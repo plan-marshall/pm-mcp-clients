@@ -96,7 +96,7 @@ final class StartApi {
                             ENTRIES + OperatorUrlUtil.encodePathSegment(entryId) + LINKS + linkId,
                             JsonTree.write(body)));
         if (response.status() == 200) {
-            return StartStateResource.fromJson(response.bodyText());
+            return understood(response);
         }
         throw new StartActException(linkId, response);
     }
@@ -246,9 +246,29 @@ final class StartApi {
 
     private static StartStateResource state(HttpResponse response, String verb) throws IOException {
         if (response.status() == 200 || response.status() == 201) {
-            return StartStateResource.fromJson(response.bodyText());
+            return understood(response);
         }
         throw new OperatorRefusedException(verb, response);
+    }
+
+    private static StartStateResource understood(HttpResponse response) throws IOException {
+        try {
+            return StartStateResource.fromJson(response.bodyText());
+        } catch (JsonFormatException unknown) {
+            throw new AnswerNotUnderstoodException(unknown);
+        }
+    }
+
+    /**
+     * An answer of the runtime that is no state of the start this client knows; the dialogue says so in
+     * the operator's locale and never takes it for a start.
+     */
+    static final class AnswerNotUnderstoodException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        private AnswerNotUnderstoodException(JsonFormatException cause) {
+            super(cause);
+        }
     }
 
     /**

@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -31,16 +32,21 @@ import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.HoldResolutionResult;
 import de.planmarshall.api.control.PlanSettingsRecord;
 import de.planmarshall.api.control.PlanSettingsUpdateResult;
+import de.planmarshall.api.control.ReviewItemAction;
+import de.planmarshall.api.control.ReviewItemResource;
 import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.decision.DecisionEnvelope;
 import de.planmarshall.api.http.HttpExchange;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.runtime.RuntimeClient;
+import de.planmarshall.operator.DecisionAddress;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorUrlUtil;
@@ -62,7 +68,7 @@ public record WorkActionsClient(OperatorContext context) {
 
     private static final String PLANS = "/api/v1/plans/";
     private static final String EPICS = "/api/v1/epics/";
-    private static final String REVIEW_ITEMS = "/review/items/";
+    private static final String REGISTERS = "/registers/";
     private static final String ENTRIES = "/api/v1/entries/";
     private static final String PROJECTS = "/api/v1/projects/";
     private static final String DECISIONS = "/api/v1/decisions";
@@ -70,6 +76,7 @@ public record WorkActionsClient(OperatorContext context) {
     private static final String EVENTS = "/events";
     private static final String HOLDS = "/holds/";
     private static final String REASON = "reason";
+    private static final String LEFT_OPEN = "left_open";
 
     /** How long a chat turn waits for the role's reply before the chat is read as it stands. */
     private static final Duration CHAT_REPLY_BOUND = Duration.ofSeconds(20);
@@ -268,8 +275,7 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException when the runtime refuses or cannot be reached
      */
     public ReviewResource review(String epicId, String register) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(EPICS + path(epicId)
-                            + "/review?register=" + OperatorUrlUtil.encodePathSegment(register)));
+        var response = context.runtime(true).send(HttpRequest.get(registerRoute(epicId, register)));
         if (response.status() != 200) {
             throw new OperatorRefusedException("epic " + register + " review", response);
         }
@@ -277,133 +283,81 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * Records one item's disposition.
+     * Sends one act on an item of a register under review
+     * ({@code 01-processes-and-transport.adoc#register-review}).
      *
-     * @param epicId      the epic
-     * @param itemId      the item
-     * @param disposition the disposition: {@code kept}, {@code watch}, {@code dropped}
-     * @param reason      the reason of a drop, or {@code null}
-     * @return the review after the disposition
+     * @param epicId   the epic
+     * @param register {@code findings} or {@code watches}
+     * @param itemId   the item
+     * @param action   the act
+     * @param payload  what the act carries: {@code as} and {@code trigger} of a keep, {@code reason} of a
+     *                 drop, {@code text} of an instruction; empty for every other act
+     * @return the review after the act
      * @throws IOException when the runtime refuses or cannot be reached
      */
-    public ReviewResource disposition(String epicId, String itemId, String disposition,
-                        @Nullable String reason) throws IOException {
-        context.gate().verifyAct();
-        var payload = new LinkedHashMap<String, Object>();
-        payload.put("disposition", disposition);
-        if (reason != null && !reason.isBlank()) {
-            payload.put(REASON, reason);
-        }
-        var response = context.runtime(true).send(HttpRequest.json("POST",
-                            EPICS + path(epicId) + "/review/" + path(itemId) + "/disposition",
-                            JsonTree.write(payload)));
-        if (response.status() != 200) {
-            throw new OperatorRefusedException("review disposition", response);
-        }
-        return ReviewResource.fromJson(response.bodyText());
+    public ReviewResource reviewItemAct(String epicId, String register, String itemId, ReviewItemAction action,
+                        Map<String, Object> payload) throws IOException {
+        return ReviewResource.fromJson(reviewAct("review " + action.wireValue(),
+                            registerRoute(epicId, register) + "/items/" + path(itemId) + ACTIONS + "/"
+                                                + action.wireValue(),
+                            payload));
     }
 
     /**
-     * Asks the planning role to draft the plan a review item is promoted to, or to draft it again.
+     * Accepts the planning role's proposals for the items, each as the operator saw it: the runtime
+     * refuses the whole act with {@code conflict} where one changed since.
      *
-     * @param epicId      the epic
-     * @param register    {@code findings} or {@code watches}
-     * @param itemId      the item
-     * @param instruction what the planning role should change in the draft, or {@code null} for the
-     *                    first draft
-     * @return the review with the drafted plan, and with the read-back of a redraft
+     * @param epicId   the epic
+     * @param register {@code findings} or {@code watches}
+     * @param items    the undecided items with their proposals and versions
+     * @return the ids of the items that stay open, since their proposal needs a drafted plan or a trigger
      * @throws IOException when the runtime refuses or cannot be reached
      */
-    public ReviewResource promoteItem(String epicId, String register, String itemId,
-                        @Nullable String instruction) throws IOException {
-        return reviewAct("review promote", EPICS + path(epicId) + REVIEW_ITEMS + path(itemId) + "/promote",
-                            register, instruction);
-    }
-
-    /**
-     * Asks the planning role to rewrite a review item's statement and rules.
-     *
-     * @param epicId      the epic
-     * @param register    {@code findings} or {@code watches}
-     * @param itemId      the item
-     * @param instruction what to adapt or add, in the operator's words
-     * @return the review with the read-back
-     * @throws IOException when the runtime refuses or cannot be reached
-     */
-    public ReviewResource editItem(String epicId, String register, String itemId, String instruction)
+    public List<String> acceptRemaining(String epicId, String register, List<ReviewItemResource> items)
                         throws IOException {
-        return reviewAct("review edit", EPICS + path(epicId) + REVIEW_ITEMS + path(itemId) + "/edit",
-                            register, instruction);
-    }
-
-    /**
-     * Applies the read-back the planning role proposed.
-     *
-     * @param epicId   the epic
-     * @param register {@code findings} or {@code watches}
-     * @return the review after the change
-     * @throws IOException when the runtime refuses or cannot be reached
-     */
-    public ReviewResource acceptReadBack(String epicId, String register) throws IOException {
-        return reviewAct("review read-back accept", EPICS + path(epicId) + "/review/read-back/accept",
-                            register, null);
-    }
-
-    /**
-     * Discards the read-back and keeps what was there before.
-     *
-     * @param epicId   the epic
-     * @param register {@code findings} or {@code watches}
-     * @return the review before the change
-     * @throws IOException when the runtime refuses or cannot be reached
-     */
-    public ReviewResource discardReadBack(String epicId, String register) throws IOException {
-        return reviewAct("review read-back discard", EPICS + path(epicId) + "/review/read-back/discard",
-                            register, null);
-    }
-
-    /**
-     * Stages the plan the planning role drafted for a promoted item.
-     *
-     * @param epicId   the epic
-     * @param register {@code findings} or {@code watches}
-     * @return the review after the plan was staged
-     * @throws IOException when the runtime refuses or cannot be reached
-     */
-    public ReviewResource stagePlan(String epicId, String register) throws IOException {
-        return reviewAct("review plan stage", EPICS + path(epicId) + "/review/plan/stage", register, null);
-    }
-
-    private ReviewResource reviewAct(String what, String target, String register,
-                        @Nullable String instruction) throws IOException {
-        context.gate().verifyAct();
-        var payload = new LinkedHashMap<String, Object>();
-        payload.put("register", register);
-        if (instruction != null && !instruction.isBlank()) {
-            payload.put("instruction", instruction);
+        var seen = new ArrayList<Map<String, Object>>();
+        for (var item : items) {
+            var entry = new LinkedHashMap<String, Object>();
+            entry.put("item_id", item.itemId());
+            entry.put("proposal", Objects.requireNonNull(item.proposal(), "proposal").toMap());
+            entry.put("version", Objects.requireNonNull(item.version(), "version"));
+            seen.add(entry);
         }
-        var response = context.runtime(true).send(HttpRequest.json("POST", target, JsonTree.write(payload)));
-        if (response.status() != 200) {
-            throw new OperatorRefusedException(what, response);
+        var answer = JsonTree.asObject(JsonTree.parse(reviewAct("review accept_remaining",
+                            registerRoute(epicId, register) + ACTIONS + "/accept_remaining", Map.of("items", seen))));
+        var leftOpen = answer != null ? JsonTree.asArray(answer.get(LEFT_OPEN)) : null;
+        if (leftOpen == null) {
+            throw new JsonFormatException("Missing " + LEFT_OPEN + " in the answer to accept_remaining");
         }
-        return ReviewResource.fromJson(response.bodyText());
+        return leftOpen.stream().map(String::valueOf).toList();
     }
 
     /**
      * Writes the review's decisions to the epic's ledger.
      *
-     * @param epicId the epic
+     * @param epicId   the epic
+     * @param register {@code findings} or {@code watches}
      * @return the finished review
      * @throws IOException when the runtime refuses or cannot be reached
      */
-    public ReviewResource commitReview(String epicId) throws IOException {
+    public ReviewResource finishReview(String epicId, String register) throws IOException {
+        return ReviewResource.fromJson(
+                            reviewAct("review finish", registerRoute(epicId, register) + ACTIONS + "/finish",
+                                                Map.of()));
+    }
+
+    private static String registerRoute(String epicId, String register) {
+        return EPICS + path(epicId) + REGISTERS + path(register);
+    }
+
+    /** Sends an act of a review and answers the body of what the runtime took. */
+    private String reviewAct(String what, String target, Map<String, Object> payload) throws IOException {
         context.gate().verifyAct();
-        var response = context.runtime(true).send(HttpRequest.json("POST",
-                            EPICS + path(epicId) + "/review/commit", "{}"));
+        var response = context.runtime(true).send(HttpRequest.json("POST", target, JsonTree.write(payload)));
         if (response.status() != 200) {
-            throw new OperatorRefusedException("review commit", response);
+            throw new OperatorRefusedException(what, response);
         }
-        return ReviewResource.fromJson(response.bodyText());
+        return response.bodyText();
     }
 
     /**
@@ -414,6 +368,18 @@ public record WorkActionsClient(OperatorContext context) {
      */
     public ChatResource chat(String kind, String id) throws IOException {
         return readChat(chatRoutes(kind, id), kind + CHAT);
+    }
+
+    /**
+     * Reads the chat for a client that only watches it: a runtime that was stopped is not started for that.
+     *
+     * @param kind the subject kind
+     * @param id   the subject id
+     * @return the chat, as {@link #chat(String, String)} serves it
+     * @throws IOException when the runtime refuses, does not run, or cannot be reached
+     */
+    public ChatResource watchedChat(String kind, String id) throws IOException {
+        return readChat(context.runtime(false), chatRoutes(kind, id), kind + CHAT);
     }
 
     /**
@@ -604,13 +570,21 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * @param id the decision
-     * @return the decision as the runtime serves it, or {@code null} when it cannot be read (it may be
-     *         answered already); the status line then names only its id and state
+     * @param address the decision's address across scopes, {@code <scope_id>/<question_id>}
+     * @return the decision as the runtime serves it below the scope that asked it, or {@code null} when it
+     *         cannot be read (it may be answered already) or scopes of two kinds have that address; the
+     *         status line then names only its id and state
      */
-    public @Nullable DecisionEnvelope decision(String id) {
+    public @Nullable DecisionEnvelope decision(String address) {
         try {
-            var response = context.runtime(true).send(HttpRequest.get(DECISIONS + "/" + path(id)));
+            var runtime = context.runtime(true);
+            var open = Objects.requireNonNullElse(DecisionAddress.openDecisions(runtime), List.<DecisionAddress>of())
+                                .stream().filter(listed -> listed.address().equals(address)).distinct().toList();
+            var path = open.size() == 1 ? open.getFirst().path() : null;
+            if (path == null) {
+                return null;
+            }
+            var response = runtime.send(HttpRequest.get(path));
             if (response.status() == 200) {
                 return DecisionEnvelope.fromJson(response.bodyText());
             }
@@ -643,7 +617,11 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException when the runtime refuses or cannot be reached
      */
     private ChatResource readChat(ChatRoutes routes, String action) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(routes.chat()));
+        return readChat(context.runtime(true), routes, action);
+    }
+
+    private static ChatResource readChat(RuntimeClient runtime, ChatRoutes routes, String action) throws IOException {
+        var response = runtime.send(HttpRequest.get(routes.chat()));
         if (response.status() != 200) {
             throw new OperatorRefusedException(action, response);
         }

@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 
 import org.jspecify.annotations.Nullable;
@@ -32,6 +33,7 @@ import de.planmarshall.api.config.ConfigValueChange;
 import de.planmarshall.api.config.ConfigValueResource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.speech.SpeechRole;
 
 /**
  * The mock's configuration values: the three routes the transport table keeps (Runtime Model, Local
@@ -83,6 +85,16 @@ public final class MockConfigRoutes {
             .map(ConfigOrigin::fromWire)
             .toList();
 
+    /**
+     * A value that was written or taken back.
+     *
+     * @param level    the level it was changed at
+     * @param key      the configuration key
+     * @param revision the revision after the change
+     */
+    public record Change(ConfigOrigin level, String key, long revision) {
+    }
+
     private final Map<String, Map<String, Object>> written = new LinkedHashMap<>();
     private final Map<String, Map<String, Long>> revisions = new LinkedHashMap<>();
     private long revision;
@@ -96,7 +108,9 @@ public final class MockConfigRoutes {
      */
     public boolean handle(MockHttpRequest request, MockHttpResponse response,
             Map<String, Object> machineValues) throws IOException {
-        return handle(request, response, machineValues, Map.of());
+        return handle(request, response, machineValues, Map.of(), _ -> {
+            // Nobody follows the changes.
+        });
     }
 
     /**
@@ -104,12 +118,13 @@ public final class MockConfigRoutes {
      * @param response      the response to write
      * @param machineValues the machine's own values, by effective key
      * @param planProjects  the project each plan of the scenario belongs to, by plan id
+     * @param changed       is told of the value a taken write changed, once it is answered
      * @return whether this request is one of the configuration routes
      * @throws IOException on write failure
      */
     @SuppressWarnings({"java:S1075", "java:S135"})
-    public boolean handle(MockHttpRequest request, MockHttpResponse response,
-            Map<String, Object> machineValues, Map<String, String> planProjects) throws IOException {
+    public boolean handle(MockHttpRequest request, MockHttpResponse response, Map<String, Object> machineValues,
+            Map<String, String> planProjects, Consumer<Change> changed) throws IOException {
         var collection = PATH.equals(request.path());
         if (!collection && !request.path().startsWith(PATH + SLASH)) {
             return false;
@@ -139,15 +154,17 @@ public final class MockConfigRoutes {
         }
         var key = segments.get(1);
         var scope = scopeOf(request.query(), level);
-        if ("PUT".equals(request.method())) {
-            put(response, level, key, readChange(request), scope, machineValues, planProjects);
-            return true;
+        var isPut = "PUT".equals(request.method());
+        if (!isPut && !"DELETE".equals(request.method())) {
+            return false;
         }
-        if ("DELETE".equals(request.method())) {
-            delete(response, level, key, readChange(request), scope, machineValues, planProjects);
-            return true;
+        var change = isPut
+                ? put(response, level, key, readChange(request), scope, machineValues, planProjects)
+                : delete(response, level, key, readChange(request), scope, machineValues, planProjects);
+        if (change != null) {
+            changed.accept(change);
         }
-        return false;
+        return true;
     }
 
     private static void check(MockHttpRequest request, MockHttpResponse response) throws IOException {
@@ -223,47 +240,67 @@ public final class MockConfigRoutes {
         return value == null ? null : name + "=" + value;
     }
 
-    private synchronized void put(MockHttpResponse response, ConfigOrigin level, String key,
+    private synchronized @Nullable Change put(MockHttpResponse response, ConfigOrigin level, String key,
             ConfigValueChange change, @Nullable String scope, Map<String, Object> machineValues,
             Map<String, String> planProjects) throws IOException {
         if (isAspectOwnedAt(level, key)) {
             response.json(409, Map.of(KEY_ERROR, ASPECT_OWNED));
-            return;
+            return null;
+        }
+        if (level == ConfigOrigin.PROJECT && SpeechRole.CONFIG_KEY_METHODS.equals(key)
+                && !narrows(change.value(), effective(key, machineValues, null, null, planProjects, ConfigOrigin.MACHINE)
+                .get(KEY_VALUE))) {
+            response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
+                    KEY_MESSAGE, "A project allows a subset of the speech methods the machine allows"));
+            return null;
         }
         var served = served(key, level, scope, machineValues, planProjects);
         if (change.revision() != revisionOf(served)) {
             conflict(response, served);
-            return;
+            return null;
         }
         byLevel(level, scope).put(key, change.value());
         var next = ++revision;
         revisionsByLevel(level, scope).put(key, next);
         response.json(200, resource(key, level, change.value(), null, next));
+        return new Change(level, key, next);
     }
 
-    private synchronized void delete(MockHttpResponse response, ConfigOrigin level, String key,
+    /**
+     * @param chosen  the value a project is to have
+     * @param machine the machine's value
+     * @return whether the project names at least one method, each once, and none the machine does not
+     *         allow: a project narrows the machine's speech methods and never widens them
+     */
+    private static boolean narrows(@Nullable Object chosen, @Nullable Object machine) {
+        return chosen instanceof List<?> methods && !methods.isEmpty() && machine instanceof List<?> allowed
+                && allowed.containsAll(methods) && methods.stream().distinct().count() == methods.size();
+    }
+
+    private synchronized @Nullable Change delete(MockHttpResponse response, ConfigOrigin level, String key,
             ConfigValueChange change, @Nullable String scope, Map<String, Object> machineValues,
             Map<String, String> planProjects) throws IOException {
         if (isAspectOwnedAt(level, key)) {
             response.json(409, Map.of(KEY_ERROR, ASPECT_OWNED));
-            return;
+            return null;
         }
         var values = byLevel(level, scope);
         if (!values.containsKey(key)) {
             response.json(404, Map.of(KEY_ERROR, ApiErrorCode.TARGET_NOT_FOUND.wire(),
                     KEY_MESSAGE, "No value of " + key + " is recorded at this level"));
-            return;
+            return null;
         }
         var served = served(key, level, scope, machineValues, planProjects);
         if (change.revision() != revisionOf(served)) {
             conflict(response, served);
-            return;
+            return null;
         }
         values.remove(key);
         // The revision stays: a later change made against the value the read served is still stale.
         var next = ++revision;
         revisionsByLevel(level, scope).put(key, next);
         response.send(204, null, "");
+        return new Change(level, key, next);
     }
 
     /**
@@ -331,6 +368,26 @@ public final class MockConfigRoutes {
         written.clear();
         revisions.clear();
         revision = 0;
+    }
+
+    /**
+     * Seeds a value a project of the scenario has set for itself.
+     *
+     * @param project the project
+     * @param key     the key
+     * @param value   the project's value
+     */
+    public synchronized void seedProjectValue(String project, String key, @Nullable Object value) {
+        byLevel(ConfigOrigin.PROJECT, levelScope(ConfigOrigin.PROJECT, project, null)).put(key, value);
+    }
+
+    /**
+     * @param project the project
+     * @param key     the key
+     * @return the project's own value of the key, or {@code null} where it set none
+     */
+    public synchronized @Nullable Object projectValue(String project, String key) {
+        return byLevel(ConfigOrigin.PROJECT, levelScope(ConfigOrigin.PROJECT, project, null)).get(key);
     }
 
     private synchronized Map<String, Object> byLevel(ConfigOrigin level, @Nullable String scope) {
