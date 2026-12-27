@@ -346,7 +346,7 @@ class OverviewWaitsKeysTest {
 
             keys.handle(TuiKeyAction.WAITS);
 
-            assertFalse(readsContaining("/api/v1/epics/" + epic + "/review?register=findings").isEmpty(),
+            assertFalse(readsContaining("/api/v1/epics/" + epic + "/registers/findings").isEmpty(),
                                 reads.toString());
         }
 
@@ -363,7 +363,7 @@ class OverviewWaitsKeysTest {
 
             keys.handle(TuiKeyAction.WAITS);
 
-            assertEquals(List.of(), readsContaining("register=findings"), name);
+            assertEquals(List.of(), readsContaining("/registers/"), name);
             assertFalse(readsContaining("/api/v1/epics/" + epic + "/actions").isEmpty(), name + ": " + reads);
         }
 

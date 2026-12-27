@@ -10,6 +10,9 @@ import {
   DONE_WHEN_VERDICTS,
   FILE_INTENTS,
   INTENT_DECIDERS,
+  REVIEW_ITEM_ACTIONS,
+  REVIEW_PROPOSAL_KINDS,
+  WATCH_TRIGGERS,
 } from './client';
 
 /**
@@ -18,17 +21,16 @@ import {
  * refused at the wire, so this guard fails the build before that refusal reaches an operator.
  */
 
-const INTENT_DIR = path.resolve(
-  __dirname,
-  '../../../../pm-api/src/main/java/de/planmarshall/api/intent',
-);
+const API_DIR = path.resolve(__dirname, '../../../../pm-api/src/main/java/de/planmarshall/api');
+const INTENT_DIR = path.join(API_DIR, 'intent');
 
 /**
  * @param file the enum's source file
+ * @param dir the directory of its package
  * @returns the wire values of its constants, in declaration order
  */
-function wireValuesOf(file: string): string[] {
-  const source = fs.readFileSync(path.join(INTENT_DIR, file), 'utf-8');
+function wireValuesOf(file: string, dir = INTENT_DIR): string[] {
+  const source = fs.readFileSync(path.join(dir, file), 'utf-8');
   return Array.from(source.matchAll(/^\s+[A-Z][A-Z0-9_]*\("([a-z_-]+)"\)/gm)).map(
     (match) => match[1],
   );
@@ -51,6 +53,14 @@ describe('the intent readers accept exactly the contract vocabularies', () => {
     // `answered` is the one value that names both a sort and a state, by the contract's design.
     expect(BUILDER_SORTS).toContain('answered');
     expect(BUILDER_STATES).toContain('answered');
+  });
+
+  it('holds the words of a register review: its acts, its proposals and a watch’s triggers', () => {
+    const control = path.join(API_DIR, 'control');
+
+    expect(wireValuesOf('ReviewItemAction.java', control)).toEqual([...REVIEW_ITEM_ACTIONS]);
+    expect(wireValuesOf('ReviewProposal.java', control)).toEqual([...REVIEW_PROPOSAL_KINDS]);
+    expect(wireValuesOf('WatchTrigger.java', control)).toEqual([...WATCH_TRIGGERS]);
   });
 
   it('reads the ADR relations of the plan intent record', () => {

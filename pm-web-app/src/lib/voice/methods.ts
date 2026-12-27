@@ -4,6 +4,7 @@
  */
 
 import type { SpeechMethodState, SpeechRole } from '../api/client';
+import type { ProjectMethods } from '../stores/projectSpeech';
 import { SPEECH_METHODS, type SpeechMethodName } from '../views/onboarding/speech';
 import { canRecord } from './microphone';
 import type { VoiceChoice } from './preferences';
@@ -27,6 +28,23 @@ export function usableMethods(role: SpeechRole | null | undefined): SpeechMethod
       (method) => method.method === name && method.allowed && method.available,
     ),
   );
+}
+
+/**
+ * @param usable the methods that can be used now
+ * @param project what is known of the field's project, `undefined` until it was read
+ * @returns those the project allows. Until they are known only the methods the runtime itself checks
+ *     are left: the browser's own recognition asks it nothing.
+ */
+export function allowedByProject(
+  usable: readonly SpeechMethodState[],
+  project: ProjectMethods | undefined,
+): SpeechMethodState[] {
+  return usable.filter(({ method }) => {
+    if (project === 'machine') return true;
+    if (project === undefined || project === 'unread') return method !== 'browser';
+    return project.includes(method);
+  });
 }
 
 /**

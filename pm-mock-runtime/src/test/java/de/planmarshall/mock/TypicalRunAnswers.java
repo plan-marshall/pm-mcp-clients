@@ -156,7 +156,7 @@ class TypicalRunAnswers {
     /** Where the answers lead besides: to what waits, to a report, to the work of a task and to what a wait awaits. */
     static Set<String> links(Answers answers) {
         var items = children(answers.get(NEEDS_OPERATOR), "items").stream().map(item -> item.get("link"));
-        var reports = children(answers.get(REPORTS), "items").stream().map(report -> report.get("detail_link"));
+        var reports = children(answers.get(REPORTS), "items").stream().map(report -> report.get("detail"));
         var tasks = answers.plans().stream().flatMap(id -> nodes(answers.get(process(id))).stream())
                 .flatMap(node -> children(node, "leaf_tasks").stream()).map(task -> task.get("activity_link"));
         var awaited = answers.plans().stream().flatMap(id -> openWaits(answers.time(id)).stream())

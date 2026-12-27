@@ -114,9 +114,9 @@ class ReportsD4Test {
     }
 
     @Test
-    @DisplayName("reports open refuses an operator act in the detail and sends no read (TE-212)")
+    @DisplayName("reports open refuses a path whose id spells an operator act and sends no read (TE-212)")
     void openRefusesOperatorAct() throws Exception {
-        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"plan cancel fix-relay\"}",
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"/api/v1/plans/cancel\"}",
                             "{\"marked_count\":1}");
 
         int code = execute("reports", "open", "rep-1");
@@ -129,8 +129,9 @@ class ReportsD4Test {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"plan fix-relay", "epic relay-hardening", "status"})
-    @DisplayName("reports open runs allow-listed read details and marks the report read (TE-212)")
+    @ValueSource(strings = {"/api/v1/plans/fix-relay", "/api/v1/epics/relay-hardening",
+                        "/api/v1/projects/pm-mcp-core"})
+    @DisplayName("reports open runs the read verb of each path and marks the report read (TE-212)")
     void openRunsReadDetails(String detail) throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"" + detail + "\"}",
                             "{\"marked_count\":1}");
@@ -144,29 +145,19 @@ class ReportsD4Test {
     }
 
     @Test
-    @DisplayName("reports open runs reports with its project option (TE-212)")
-    void openRunsReportsWithProjectOption() throws Exception {
-        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
-                            + "\"detail\":\"reports --project my-project\"}", "{\"marked_count\":1}");
-
-        execute("reports", "open", "rep-1");
-
-        assertTrue(requests.stream().anyMatch(r -> r.startsWith("GET /api/v1/reports?project=my-project")),
-                            requests.toString());
-    }
-
-    @Test
-    @DisplayName("reports open runs the project view detail and marks the report read (TE-212)")
+    @DisplayName("reports open shows the project of the path and marks the report read (TE-212)")
     void openRunsProjectsDetail() throws Exception {
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
             if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/reports/")) {
                 response.send(200, null, "{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
-                                    + "\"detail\":\"projects --filter pm-mcp-core\"}");
+                                    + "\"detail\":\"/api/v1/projects/pm-mcp-core\"}");
             } else if ("POST".equals(request.method()) && request.target().endsWith("/read")) {
                 response.json(200, "{\"marked_count\":1}");
-            } else if ("GET".equals(request.method()) && "/api/v1/projects".equals(request.target())) {
-                response.json(200, "[]");
+            } else if ("GET".equals(request.method()) && "/api/v1/projects/pm-mcp-core".equals(request.target())) {
+                response.json(200, "{\"project_id\":\"pm-mcp-core\",\"display_name\":\"pm-mcp-core\","
+                                    + "\"readiness\":\"ready\",\"needs_operator_count\":0,\"active_plans_count\":0,"
+                                    + "\"active_epics_count\":0,\"is_favourite\":false,\"is_released\":true}");
             } else {
                 response.send(404, null, "");
             }
@@ -178,44 +169,14 @@ class ReportsD4Test {
         assertAll(
                             () -> assertEquals(0, code, text),
                             () -> assertTrue(requests.contains("POST /api/v1/reports/rep-1/read"), requests.toString()),
-                            () -> assertTrue(requests.contains("GET /api/v1/projects"), requests.toString()));
-    }
-
-    @Test
-    @DisplayName("reports open refuses an option value that looks like a read subcommand (TE-212)")
-    void openRefusesOptionValueLookalike() throws Exception {
-        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
-                            + "\"detail\":\"plan --task report cancel fix-relay\"}", "{\"marked_count\":1}");
-
-        int code = execute("reports", "open", "rep-1");
-        var text = TestText.plain(out.toString() + err.toString());
-
-        assertAll(
-                            () -> assertEquals(1, code, text),
-                            () -> assertTrue(text.contains("plan") || text.contains("cancel"), text),
-                            () -> assertTrue(requests.stream().noneMatch(r -> r.contains("/read")), requests.toString()));
-    }
-
-    @Test
-    @DisplayName("reports open refuses an operator act under the reports verb (TE-212)")
-    void openRefusesReportsAct() throws Exception {
-        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
-                            + "\"detail\":\"reports read rep-2\"}", "{\"marked_count\":1}");
-
-        int code = execute("reports", "open", "rep-1");
-        var text = TestText.plain(out.toString() + err.toString());
-
-        assertAll(
-                            () -> assertEquals(1, code, text),
-                            () -> assertTrue(text.contains("read"), text),
-                            () -> assertTrue(requests.stream().noneMatch(r -> r.contains("/read")), requests.toString()));
+                            () -> assertTrue(requests.contains("GET /api/v1/projects/pm-mcp-core"), requests.toString()));
     }
 
     @Test
     @DisplayName("reports open runs plan report when the plan id spells an operator act (TE-212)")
     void openRunsPlanReportForPlanNamedLikeAct() throws Exception {
         stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\","
-                            + "\"detail\":\"plan report cancel\"}", "{\"marked_count\":1}");
+                            + "\"detail\":\"/api/v1/plans/cancel/completion\"}", "{\"marked_count\":1}");
 
         execute("reports", "open", "rep-1");
 
@@ -226,9 +187,9 @@ class ReportsD4Test {
     }
 
     @Test
-    @DisplayName("reports open refuses a detail carrying --yes and sends no read (TE-212)")
+    @DisplayName("reports open refuses a path whose id spells --yes and sends no read (TE-212)")
     void openRefusesYes() throws Exception {
-        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"plan fix-relay --yes\"}",
+        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"/api/v1/plans/--yes\"}",
                             "{\"marked_count\":1}");
 
         int code = execute("reports", "open", "rep-1");
@@ -238,22 +199,6 @@ class ReportsD4Test {
                             () -> assertEquals(1, code, text),
                             () -> assertTrue(text.contains("--yes"), text),
                             () -> assertTrue(requests.stream().noneMatch(r -> r.contains("/read")), requests.toString()));
-    }
-
-    @Test
-    @DisplayName("reports open runs an allow-listed read verb and marks the report read (TE-212)")
-    void openRunsAllowedReadVerb() throws Exception {
-        stubReport("{\"id\":\"rep-1\",\"kind\":\"plan.ended\",\"subject\":\"s\",\"detail\":\"reports\"}",
-                            "{\"marked_count\":1}");
-
-        int code = execute("reports", "open", "rep-1");
-        var text = TestText.plain(out.toString());
-
-        assertAll(
-                            () -> assertEquals(0, code, text + err.toString()),
-                            () -> assertTrue(requests.stream().anyMatch(r -> r.contains("/read")), requests.toString()),
-                            () -> assertTrue(requests.stream().anyMatch("GET /api/v1/reports"::equals),
-                                                requests.toString()));
     }
 
     @Test

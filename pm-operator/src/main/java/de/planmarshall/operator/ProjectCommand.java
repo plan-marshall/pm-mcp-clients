@@ -61,6 +61,7 @@ import picocli.CommandLine.Spec;
                                         ProjectCommand.UnenrolCommand.class
                     })
 @OperatorVerb
+@ReadVerb
 public final class ProjectCommand implements Callable<Integer> {
 
     private static final String PROJECTS_API = "/api/v1/projects/";

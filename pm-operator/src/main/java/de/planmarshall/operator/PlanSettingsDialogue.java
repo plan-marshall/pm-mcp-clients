@@ -337,8 +337,7 @@ final class PlanSettingsDialogue {
                             + " [Enter]   "
                             + MessageCatalogue.format(prompt.locale(), "operator.actions.key.keep_current",
                             Map.of())
-                            + ") " + MessageCatalogue.format(prompt.locale(), "common.conflict.keep", Map.of())
-                            + StartPrompt.SUFFIX;
+                            + ") " + MessageCatalogue.format(prompt.locale(), "common.conflict.keep", Map.of());
     }
 
     private String groupLabel(String group) {

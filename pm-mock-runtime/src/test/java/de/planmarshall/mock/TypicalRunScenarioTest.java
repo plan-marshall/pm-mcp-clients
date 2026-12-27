@@ -252,6 +252,16 @@ class TypicalRunScenarioTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("states")
+    @DisplayName("Every plan that has ended has its report, and the report opens how the plan went")
+    void endedPlansAreReported(String state) {
+        var answers = served(state);
+        var ended = answers.plans().stream().filter(id -> !answers.rows().containsKey(id));
+
+        assertEquals(ended.map(TypicalRunAnswers::report).sorted().toList(), openedByReports(answers));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("states")
     @DisplayName("The process decodes with the contract's codec")
     void processDecodes(String state) throws Exception {
         assertEquals(List.of(), decodedOtherwise(served(state).get(process(PLAN))));
@@ -330,13 +340,22 @@ class TypicalRunScenarioTest {
                     .toList();
             var answers = served(EARLY)
                     .with(NEEDS_OPERATOR, list -> children(list, "items").getFirst().put("link", named.getFirst()))
-                    .with(REPORTS, list -> children(list, "items").getFirst().put("detail_link", named.get(1)))
+                    .with(REPORTS, list -> children(list, "items").getFirst().put("detail", named.get(1)))
                     .with(process(PLAN), process -> runningTask(process).put("activity_link", named.get(2)))
                     .with(plan(PLAN), plan -> child(openWaits(child(plan, TIME)).getFirst(), "subject")
                             .put("link", named.getLast()));
 
             assertEquals(Set.copyOf(named),
                     links(answers).stream().filter(link -> link.endsWith(invented)).collect(Collectors.toSet()));
+        }
+
+        @Test
+        @DisplayName("a report that opens nothing")
+        void reportWithoutItsView() {
+            var answers = served(EARLY)
+                    .with(REPORTS, list -> children(list, "items").getFirst().remove("detail"));
+
+            assertEquals(List.of("null"), openedByReports(answers));
         }
 
         @Test
@@ -652,6 +671,12 @@ class TypicalRunScenarioTest {
         var ended = text(child(process, "ended"), OUTCOME);
         var left = text(node(process, LANDING), OUTCOME);
         return ended.equals(left) ? List.of() : List.of("the plan ended " + ended + ", its landing " + left);
+    }
+
+    /** What the reports open, as the text of the address: a report that opens nothing shows up as null. */
+    private static List<String> openedByReports(Answers answers) {
+        return children(answers.get(REPORTS), "items").stream().map(report -> String.valueOf(report.get("detail")))
+                .sorted().toList();
     }
 
     private static String outcomeOf(String state) {

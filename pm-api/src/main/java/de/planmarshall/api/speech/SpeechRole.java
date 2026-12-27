@@ -32,6 +32,9 @@ public record SpeechRole(List<SpeechMethodState> methods) {
     /** The member of the machine's answer that holds the role. */
     public static final String MEMBER = "speech";
 
+    /** The key of the effective configuration that names the allowed methods, as a project narrows them. */
+    public static final String CONFIG_KEY_METHODS = "transcribe.methods";
+
     private static final String KEY_METHODS = "methods";
 
     public SpeechRole {

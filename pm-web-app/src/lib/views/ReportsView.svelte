@@ -26,6 +26,7 @@
   import { runtimeStore, openProjectInExplorer, refreshReportsCount, navigateTo, announceNavigation } from '../stores/runtime';
   import { writeAddress } from '../navigation/history';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
+  import { viewOfDetail } from '../utils/reportDetail';
   import CompletionReportView from './CompletionReportView.svelte';
   import { REPORTS_EVENTS, handlesReportsViewEvent } from './reportsEvents';
   import { changesIdentityMark } from '../stores/refreshEvents';
@@ -522,19 +523,21 @@
     if (!isMounted || (requestedReportId && $runtimeStore.selectedReportId !== requestedReportId)) return;
 
     if (requestedReportId && !requestedReport) {
-      unresolvableReportNotice = $t('operator.reports.not_found', { id: requestedReportId });
-      announceNavigation(unresolvableReportNotice);
-      writeAddress({ route: 'reports' }, 'replace');
-      runtimeStore.update((s) => ({ ...s, selectedReportId: null, currentRoute: 'reports' }));
+      stayAtTheList($t('operator.reports.not_found', { id: requestedReportId }));
     } else if (requestedReport) {
       if (requestedReport.subject_deleted) {
-        unresolvableReportNotice = $t('report.detail.deleted_by_cleanup', {
-          item: subjectLabelOf(requestedReport),
-          date: reportDay(requestedReport),
-        });
-        announceNavigation(unresolvableReportNotice);
-        writeAddress({ route: 'reports' }, 'replace');
-        runtimeStore.update((s) => ({ ...s, selectedReportId: null, currentRoute: 'reports' }));
+        stayAtTheList(
+          $t('report.detail.deleted_by_cleanup', {
+            item: subjectLabelOf(requestedReport),
+            date: reportDay(requestedReport),
+          }),
+        );
+      } else if (!viewOfDetail(requestedReport.detail)) {
+        stayAtTheList(
+          $t(requestedReport.detail ? 'operator.reports.detail_unreadable' : 'operator.reports.no_detail', {
+            id: requestedReport.id,
+          }),
+        );
       } else {
         void openDetail(requestedReport);
       }
@@ -545,6 +548,14 @@
       }
     }
   });
+
+  /** Shows the list with the reason why the report of the address does not open. */
+  function stayAtTheList(reason: string): void {
+    unresolvableReportNotice = reason;
+    announceNavigation(reason);
+    writeAddress({ route: 'reports' }, 'replace');
+    runtimeStore.update((s) => ({ ...s, selectedReportId: null, currentRoute: 'reports' }));
+  }
 
   onDestroy(() => {
     isMounted = false;
@@ -997,7 +1008,7 @@
 
   /**
    * @param report a report
-   * @returns the kind of the report's subject, as the detail chooses its view
+   * @returns the kind of the report's subject
    */
   function subjectKindOf(report: ReportItem): string {
     if (report.subject_kind) return report.subject_kind;
@@ -1011,15 +1022,7 @@
    * @returns whether its detail is offered at all
    */
   function hasDetail(report: ReportItem): boolean {
-    if (report.subject_deleted) return true;
-    const kind = subjectKindOf(report);
-    if (
-      ['plan', 'epic', 'project', 'start', 'cleanup', 'decision'].includes(kind) ||
-      ['plan_completed', 'subject'].includes(kind)
-    ) {
-      return true;
-    }
-    return Boolean(report.detail_link || report.detail);
+    return Boolean(report.subject_deleted) || viewOfDetail(report.detail) !== null;
   }
 
   /**
@@ -1045,25 +1048,12 @@
    * @returns the plan id its kind names, where it names one
    */
   function planIdOf(report: ReportItem): string | null {
+    const detail = viewOfDetail(report.detail);
+    if (detail?.view === 'completion' || detail?.view === 'plan') return detail.id;
     if (report.from?.plan) return report.from.plan;
     const params = report.subject_params ?? {};
     const fromParams = params['plan'];
-    if (typeof fromParams === 'string' && fromParams.length > 0) return fromParams;
-    const link = report.detail_link || report.detail || '';
-    const completion = /plans\/([^/]+)\/completion/.exec(link);
-    if (completion?.[1]) return completion[1];
-    const plan = /plans\/([^/]+)$/.exec(link);
-    return plan?.[1] ?? null;
-  }
-
-  /**
-   * @param report a report
-   * @returns the epic id its kind names, where it names one
-   */
-  function epicIdOf(report: ReportItem): string | null {
-    if (report.from?.epic) return report.from.epic;
-    const link = report.detail_link || report.detail || '';
-    return /epics\/([^/]+)/.exec(link)?.[1] ?? null;
+    return typeof fromParams === 'string' && fromParams.length > 0 ? fromParams : null;
   }
 
   /**
@@ -1080,84 +1070,47 @@
   }
 
   /**
-   * @param item a report
-   * @returns whether opening it stays in this view, in the completion report's detail pane
-   */
-  function opensCompletionDetail(item: ReportItem): boolean {
-    const kind = subjectKindOf(item);
-    if (kind === 'plan' || kind === 'plan_completed') {
-      const link = item.detail_link || item.detail || '';
-      return item.kind === 'plan.ended' || link.includes('/completion');
-    }
-    if (['epic', 'project', 'start', 'cleanup', 'decision'].includes(kind)) return false;
-    const detailLink = item.detail_link || item.detail;
-    if (!detailLink) return Boolean(item.from?.plan);
-    return /plans\/[^/]+\/completion/.test(detailLink);
-  }
-
-  /**
    * Opens a report's detail and reads the report in the same act.
    *
    * @param report the report to open
    */
   async function openDetail(item: ReportItem) {
     if (item.subject_deleted) return;
+    const detail = viewOfDetail(item.detail);
+    // Nothing opens, so nothing is read: _Mark read_ is the act of such a report.
+    if (!detail) return;
 
     // Opening the details reads the report, in the same act. The list beside the detail keeps the
     // row it read in place, so it does not lose its selection.
-    void markRead(item, opensCompletionDetail(item));
+    void markRead(item, detail.view === 'completion');
 
-    const kind = subjectKindOf(item);
-    if (kind === 'plan' || kind === 'plan_completed') {
-      const planId = planIdOf(item);
-      if (!planId) return;
-      const link = item.detail_link || item.detail || '';
-      if (item.kind === 'plan.ended' || link.includes('/completion')) {
-        showDetail(planId, item.id);
-      } else {
-        navigateTo('plan', { planId });
-      }
-      return;
-    }
-    if (kind === 'epic') {
-      const epicId = epicIdOf(item);
-      if (epicId) navigateTo('epic', { epicId });
-      return;
-    }
-    if (kind === 'project') {
-      if (item.from?.project) {
-        openProjectInExplorer(item.from.project);
-      }
-      return;
-    }
-    if (kind === 'start') {
-      navigateTo('start', { projectId: item.from?.project });
-      return;
-    }
-    if (kind === 'cleanup') {
-      runtimeStore.update((s) => ({
-        ...s,
-        cleanupHighlightItemId: cleanupItemOf(item),
-        cleanupPreviewItemId: null,
-      }));
-      navigateTo('cleanup');
-      return;
-    }
-    if (kind === 'decision') {
-      navigateTo('decisions');
-      return;
-    }
-
-    // A report whose kind names no view of its own follows its detail link.
-    const detailLink = item.detail_link || item.detail;
-    if (!detailLink) return;
-    const match = /plans\/([^/]+)\/completion/.exec(detailLink);
-    if (match?.[1]) {
-      showDetail(match[1], item.id);
-      return;
-    }
-    if (item.from?.plan) {
-      showDetail(item.from.plan, item.id);
+    switch (detail.view) {
+      case 'completion':
+        showDetail(detail.id, item.id);
+        break;
+      case 'plan':
+        navigateTo('plan', { planId: detail.id });
+        break;
+      case 'epic':
+        navigateTo('epic', { epicId: detail.id });
+        break;
+      case 'project':
+        openProjectInExplorer(detail.id);
+        break;
+      case 'start':
+        navigateTo('start', { projectId: item.from?.project });
+        break;
+      case 'cleanup':
+        runtimeStore.update((s) => ({
+          ...s,
+          cleanupHighlightItemId: cleanupItemOf(item),
+          cleanupPreviewItemId: null,
+        }));
+        navigateTo('cleanup');
+        break;
+      case 'decisions':
+        navigateTo('decisions');
+        break;
     }
   }
 

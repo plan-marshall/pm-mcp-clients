@@ -248,7 +248,7 @@ def report_of_the_end(plan):
     return {"id": f"rep-{PULLS[name]:04d}", "from": {"project_id": PROJECT, **answers.in_epic(plan), "plan_id": name},
             "kind": "plan.ended", "subject": f"ended: {plan.ended.replace('_', ' ')}",
             "subject_params": {"plan": name, "outcome": plan.ended}, "created_at": instant(plan.at),
-            "sent_at": instant(plan.at), "detail_link": f"/api/v1/plans/{name}/completion"}
+            "sent_at": instant(plan.at), "detail": f"/api/v1/plans/{name}/completion"}
 
 
 # --- the file
