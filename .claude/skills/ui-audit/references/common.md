@@ -7,7 +7,10 @@ before filing.
 ## What wins
 
 Read first, at the pin: `CLAUDE.md`, `AGENTS.md`, the design index `doc/design/README.adoc` and from it the documents
-of the client under audit (`doc/design/web-app/`, `doc/design/terminal-client/`, `doc/design/shared/`).
+of the client under audit (`doc/design/web-app/`, `doc/design/terminal-client/`, `doc/design/shared/`). `full` reads
+them whole. `normal` reads the indexes whole and, for every view it judges, the document of that view and the
+shared documents its acts fall under (decisions, time, words): a finding or a question about an act is written
+only after the passage on that act was looked for.
 
 The rules of the repository and the agreed design win over every skill and over general advice. Advice that
 contradicts them is never a defect of the client. It is a question for the operator, and only when the design has not
@@ -22,7 +25,9 @@ decision is dropped, or, when the decision's reason no longer holds, becomes a q
 
 ## The pin
 
-The run looks at one commit: the one `prepare.sh` printed (`$COMMIT`). Every quoted line is that commit's. At the
+The run looks at one commit: the one `prepare.sh` printed (`$COMMIT`). Every quoted line is that commit's. The one
+exception is the orchestrator ledger: what is settled or already planned is read on `origin/main`, the newest, and
+cited as such. The date in the names of the run (folder, sender id) is the day it started. At the
 end, list what reached `main` in the client since the pin (`git log --oneline $COMMIT..origin/main -- <module>`) and
 look again at what those commits touched, or say that it was not looked at again.
 

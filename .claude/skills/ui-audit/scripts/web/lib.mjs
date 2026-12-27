@@ -96,7 +96,11 @@ export async function pairStorage(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await page.goto(`${APP}/pair#code=${code}`);
-  await page.waitForFunction(() => Boolean(localStorage.getItem('pm_device_secret')), null, { timeout: 30000 });
+  await page
+    .waitForFunction(() => Boolean(localStorage.getItem('pm_device_secret')), null, { timeout: 60000 })
+    .catch(() => {
+      throw new Error(`the browser was not paired within a minute at ${APP}/pair: is the app up? Its first page after a start is slow; open ${APP} once and run again.`);
+    });
   const storage = await context.storageState();
   await context.close();
   return storage;
@@ -155,7 +159,8 @@ export async function open(page, variant, route) {
     },
     [variant.lang, variant.theme],
   );
-  await page.goto(APP + route, { waitUntil: 'domcontentloaded' });
+  const response = await page.goto(APP + route, { waitUntil: 'domcontentloaded' });
+  return response?.status() ?? 0;
 }
 
 /**

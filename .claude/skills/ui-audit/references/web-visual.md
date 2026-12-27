@@ -31,7 +31,9 @@ cd "$WT"
 ./pm-web-app/start.sh -p "$PM_WEB_PORT" -m "$PM_MOCK_WEB_PORT"
 ```
 
-Both write their PID below `$WT/*/target/`, which is how `finish.sh` knows them as this run's. The capture pairs by
+The first start builds (some minutes), and the dev server's first page is slow: open the app once
+(`curl -s "http://localhost:$PM_WEB_PORT/" >/dev/null`) before the first capture. Both write their PID below
+`$WT/*/target/`, which is how `finish.sh` knows them as this run's. The capture pairs by
 itself and switches scenarios through the mock (`POST /mock/scenario`), so the mock is not restarted between rows.
 
 One mock serves one user: a capture, a keyboard walk, a second look and the hand walk change the same scenario
@@ -40,6 +42,8 @@ or the app.
 
 ## Taking the pictures
 
+Run from the main checkout with the session sourced; the scripts read `$WT`, `$OUT` and the ports from it.
+
 ```bash
 S=.claude/skills/ui-audit/scripts
 node $S/web/capture.mjs --rest --variants 1440:en:light,390:en:dark --axe --scrolled     # normal, resting rows
@@ -47,6 +51,11 @@ node $S/web/capture.mjs --routes '/plans/[id]' --variants 1440:en:light,390:en:d
 node $S/web/capture.mjs --all --variants <the sixteen> --axe --controls --scrolled       # full
 node $S/manifest.mjs --sample 30 && node $S/sheets.mjs && node $S/viewer.mjs
 ```
+
+A picture is the whole document. At 390 the fixed bottom bar is then drawn across it and hides what lies beneath:
+for a row where that matters take the window too (`--ids <row> --window --tag window`). The capture refuses a page
+the server answered with an error; such a row is `not seen`, with the status, and is a finding when the route
+should exist. A sheet is for finding the picture to open, not for judging: judge at full size.
 
 What the tool already guarantees, so that the audit does not redo it: it waits for the page to settle and never for a
 time; it refuses a picture whose language, theme or width is not the one asked for; a row that acts on the mock is
@@ -68,7 +77,9 @@ Open the sampled pictures to see that the run took what it says.
 - Every console message and failed request is explained (the mock's limit, the run's own doing) or is a finding.
 - Load `frontend-design:frontend-design` for the look of a screen as a whole, `dataviz` before any bar, meter, tree
   or table of figures, `a11y-enforcer:contrast` for a text on its ground. `theme-readability` already measures
-  contrast in the declared views on every push: read its last result instead of measuring those again.
+  contrast in the declared views on every push: read its last result on `main` (`gh run list --workflow theme-readability.yml --branch main --limit 1`, read
+  only) instead of measuring those again. The `a11y-enforcer` skills are given a picture and its text, never a
+  source file.
 
 ### Figures
 
@@ -98,7 +109,14 @@ local changes, pull request, recipe).
 The tasks are walked by hand in the operator's Chrome (`claude-in-chrome`), because a script that knows the test ids
 does not get lost where a person does. The window cannot be made narrower than about 500 px: paste
 `scripts/viewport-frame.js` into the page and open the path in a frame of the exact width, scaled when it is wider
-than the window. Take a picture of every place a finding is seen.
+than the window. Take a picture of every place a finding is seen, and for what passes (a shift, a menu that
+closes) one before and one after, said as such.
+
+For the walk: pair Chrome through `/pair#code=<pairing_code of GET /mock/state>`; put the mock where a task starts
+with `POST /mock/scenario` and `/mock/goto/<state>` (the row of the task's first screen names both); copy the
+pictures to `$OUT/walk/`; and say in the report the window's size and theme, which are Chrome's and not a
+variant's. At the end clear the pairing of that origin from Chrome's storage, so that nothing of the run stays in
+the operator's browser.
 
 When Chrome is not connected: do everything else, then ask the operator to connect it. The hand walk is never
 replaced silently by a script; what was scripted instead is marked `(script)` in the tasks table.

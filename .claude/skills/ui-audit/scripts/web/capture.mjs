@@ -204,7 +204,14 @@ for (const row of rows) {
         target = unpairedPage;
       }
       target.log.length = 0;
-      await open(target, { ...variant, height: row.height, media: value('media') }, row.path);
+      const status = await open(target, { ...variant, height: row.height, media: value('media') }, row.path);
+      // An error page of the server is no picture of the row, however well it is drawn.
+      if (status >= 400) {
+        refused += 1;
+        record({ ...entry, refused: `the app answered ${status} for ${row.path}` });
+        console.error(`refused ${name}: ${status}`);
+        continue;
+      }
       const settled = await settle(target);
       if (row.steps) await play(target, variant.lang, row.steps);
       const measured = await measure(target);
@@ -232,6 +239,7 @@ for (const row of rows) {
         ...(flag('scrolled') ? { scrolled: await scrolled(target, name) } : {}),
       });
       written += 1;
+      if (written % 10 === 0) console.error(`${written} pictures so far`);
     } catch (error) {
       failed += 1;
       record({ ...entry, failed: String(error.message ?? error).split('\n')[0].slice(0, 300), ms: Date.now() - started });

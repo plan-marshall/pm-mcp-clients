@@ -92,7 +92,9 @@ Each of the four audits has its own id series, its own baseline and its own repo
    the reasoning (`references/common.md`).
 6. **Write the report** in the form of `references/common.md`, then check it:
    `node .claude/skills/ui-audit/scripts/check-report.mjs "$OUT/report.md"`. Repair what it names; a report that
-   fails the check is not filed.
+   fails the check is not filed. The check knows the form only: have a fresh sub-agent read the report against
+   `references/common.md` and the file of the call as well, and repair what it names. A finding that arrives late
+   takes the next free id; ids are never renumbered.
 7. **File it** when an epic is known:
 
    ```bash
@@ -101,10 +103,11 @@ Each of the four audits has its own id series, its own baseline and its own repo
      --payload-file "$OUT/inbox.md"
    ```
 
-   `inbox.md` is short: the verdict, the counts per severity, the clusters with their findings, and the path of the
-   report. The report itself and its pictures stay under `$OUT`. Do not land the ledger; the orchestrator drains the
+   `inbox.md` is short, in this order: a first line `ui-audit <client> <kind> <mode> at <commit>`, the verdict, the
+   counts per severity, the blockers and majors with id and title, the clusters each with its findings and its
+   estimate of files, and the path of the report. The report itself and its pictures stay under `$OUT`. Do not land the ledger; the orchestrator drains the
    message.
-8. **Finish**: `.claude/skills/ui-audit/scripts/finish.sh "$OUT/session.env"`. It stops the processes started from
+8. **Finish**, from the main checkout: `.claude/skills/ui-audit/scripts/finish.sh "$OUT/session.env"`. It stops the processes started from
    `$WT`, checks that the ports are free and removes the worktree without forcing. Then say in a few lines: the
    verdict, the counts, the clusters, what was not looked at, the duration, the path of the report and whether it was
    filed.

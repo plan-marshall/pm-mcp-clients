@@ -33,6 +33,7 @@ for (const name of required) {
   if (!head(name)) faults.push(`the head has no "${name}:" line`);
 }
 
+if (/PLACEHOLDER|TODO|<[a-z ]+>/.test(text.split(/^## /m)[0])) faults.push('the head still holds a placeholder');
 // A finding: "### WV-012 · major · title", then its lines up to the next heading.
 const findings = [];
 const blocks = whole.split(/^(?=#{2,3} )/m);
