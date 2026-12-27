@@ -130,6 +130,8 @@ public final class OverviewFullScreenApp {
     private static final String ENDED_FIRST_PAGE = "/ended?page=1";
     private static final String SETUP_PREFIX = "setup:";
     private static final String PROJECT_VERB = "project";
+    /** The option of {@code answer} that names the plan whose decision it is. */
+    private static final String OPTION_PLAN = "--plan";
     private static final String VERB_ANSWER = "answer";
     private static final String VERB_SETUP = "setup";
     private static final String NEEDS_LEVEL = "needs";
@@ -1624,9 +1626,9 @@ public final class OverviewFullScreenApp {
     }
 
     /**
-     * Runs what waits in a row of the needs list: exactly the command the row prints
-     * ({@link OverviewFormatting#needsItemCommand(NeedsOperatorItem)}), so {@code !} never opens
-     * something other than what the operator reads.
+     * Runs what waits in a row of the needs list: the command the row prints, a decision by its address
+     * across scopes ({@link OverviewFormatting#needsItemCommand(NeedsOperatorItem)}), so {@code !} never
+     * opens something other than what the row names.
      *
      * @param item the item of the selected row
      */
@@ -1665,7 +1667,7 @@ public final class OverviewFullScreenApp {
         var path = String.join(" " + Glyphs.CHEVRON + " ",
                             MessageCatalogue.format(locale, "operator.overview.band.needs", Map.of()),
                             MessageCatalogue.format(locale, OverviewGroup.DECIDE.labelKey(), Map.of()),
-                            OutputSafety.stripControlSequences(command.getLast()));
+                            OutputSafety.stripControlSequences(OverviewFormatting.printedId(item)));
         return MessageCatalogue.format(locale, "operator.decision.opened_from", Map.of("path", path));
     }
 
@@ -2913,7 +2915,7 @@ public final class OverviewFullScreenApp {
                 var decision = menuDecision;
                 if (decision != null) {
                     runDialogue(() -> PmOperator.execute(context, dialogueOut(), dialogueOut(), VERB_ANSWER, decision,
-                                        "--interactive"));
+                                        OPTION_PLAN, menu.subjectId(), "--interactive"));
                 }
                 return;
             }
@@ -3196,7 +3198,8 @@ public final class OverviewFullScreenApp {
                 var openDecision = actionsClient().openDecision(planId);
                 if (openDecision != null && !openDecision.isBlank()) {
                     String decision = openDecision;
-                    runDialogue(() -> PmOperator.execute(context, dialogueOut(), dialogueOut(), VERB_ANSWER, decision));
+                    runDialogue(() -> PmOperator.execute(context, dialogueOut(), dialogueOut(), VERB_ANSWER, decision,
+                                        OPTION_PLAN, planId));
                     return;
                 }
             } catch (IOException _) {

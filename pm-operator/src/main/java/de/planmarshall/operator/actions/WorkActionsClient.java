@@ -570,16 +570,16 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * @param id the decision
+     * @param address the decision's address across scopes, {@code <scope_id>/<question_id>}
      * @return the decision as the runtime serves it below the scope that asked it, or {@code null} when it
-     *         cannot be read (it may be answered already) or several scopes have one of that id; the status
-     *         line then names only its id and state
+     *         cannot be read (it may be answered already) or scopes of two kinds have that address; the
+     *         status line then names only its id and state
      */
-    public @Nullable DecisionEnvelope decision(String id) {
+    public @Nullable DecisionEnvelope decision(String address) {
         try {
             var runtime = context.runtime(true);
             var open = Objects.requireNonNullElse(DecisionAddress.openDecisions(runtime), List.<DecisionAddress>of())
-                                .stream().filter(listed -> listed.id().equals(id)).distinct().toList();
+                                .stream().filter(listed -> listed.address().equals(address)).distinct().toList();
             var path = open.size() == 1 ? open.getFirst().path() : null;
             if (path == null) {
                 return null;

@@ -229,7 +229,7 @@ class OverviewKeysTest {
         assertTrue(keys.handle(TuiKeyAction.OPEN));
 
         assertAll(
-                            () -> assertEquals(List.of(List.of("answer", "Q-1")), ran, ran.toString()),
+                            () -> assertEquals(List.of(List.of("answer", "fix-relay/Q-1")), ran, ran.toString()),
                             () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind(),
                                                 "the act's level is popped back to the overview"),
                             () -> assertEquals(1, app.stack().depth())
@@ -356,7 +356,7 @@ class OverviewKeysTest {
         open(120, 30);
         var ran = captureVerbs();
         assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
-        assertEquals(List.of(List.of("answer", "Q-1")), ran, ran.toString());
+        assertEquals(List.of(List.of("answer", "fix-relay/Q-1")), ran, ran.toString());
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
     }
 
@@ -372,7 +372,7 @@ class OverviewKeysTest {
 
         for (int digit = 2; digit <= 9; digit++) {
             assertTrue(keys.handle(TuiKeyAction.valueOf("DIGIT_" + digit)));
-            expected.add(List.of("answer", "Q-" + digit));
+            expected.add(List.of("answer", "fix-relay/Q-" + digit));
         }
         assertEquals(expected, ran, ran.toString());
     }
@@ -392,7 +392,7 @@ class OverviewKeysTest {
         assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
         assertEquals(List.of(), ran, ran.toString());
         assertTrue(keys.handle(TuiKeyAction.DIGIT_2));
-        assertEquals(List.of(List.of("answer", "Q-2")), ran, ran.toString());
+        assertEquals(List.of(List.of("answer", "fix-relay/Q-2")), ran, ran.toString());
     }
 
     @Test

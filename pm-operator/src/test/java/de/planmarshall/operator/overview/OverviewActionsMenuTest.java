@@ -370,14 +370,15 @@ class OverviewActionsMenuTest {
                                 + "\",\"subject_kind\":\"plan\",\"state\":\"waiting\",\"actions\":["
                                 + "{\"action\":\"chat\",\"available\":true}]}");
             bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-17\"}]");
-            bodyOf.put("/api/v1/decisions", "[{\"id\":\"Q-17\",\"scope\":\"plan\",\"address\":\"fix-relay/Q-17\"}]");
+            bodyOf.put("/api/v1/decisions", "[{\"id\":\"Q-17\",\"scope\":\"plan\",\"address\":\"storage-v2/Q-17\"}]");
             open(OverviewFullScreenApp.InitialSelection.plan(plan));
 
             var menu = openMenu();
 
             assertEquals("decide", menu.entries().getFirst().action(), menu.entries().toString());
             run(entryFor(menu, "decide"));
-            assertFalse(callsContaining("/api/v1/plans/fix-relay/decisions/Q-17").isEmpty(), calls.toString());
+            assertFalse(callsContaining("/api/v1/plans/" + plan + "/decisions/Q-17").isEmpty(), calls.toString());
+            assertEquals(List.of(), callsContaining("storage-v2"), "never the one another plan asked with the same id");
         }
     }
 

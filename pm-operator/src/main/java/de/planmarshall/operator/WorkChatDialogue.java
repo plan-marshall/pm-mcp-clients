@@ -1760,14 +1760,26 @@ final class WorkChatDialogue {
         var parts = new ArrayList<String>();
         parts.add(OutputSafety.stripControlSequences(id));
         parts.add(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.status.open", Map.of()));
-        var envelope = client.decision(id);
+        var address = decisionAddress(id);
+        var envelope = client.decision(address);
         if (envelope != null) {
             parts.add(DecisionBlockWords.text(prompt.locale(), envelope.blocks()));
         }
         printStatusLine(Glyphs.DIAMOND, String.join(DOT, parts), openHint());
-        var target = new OpenTarget("decision", id, null);
+        var target = new OpenTarget("decision", address, null);
         loop.statusTargets.put(id, target);
         loop.lastStatusTarget = target;
+    }
+
+    /**
+     * A decision's id is unique within its scope only, so an id alone is one of the scope the chat is
+     * about, and never the one another scope has under the same id.
+     *
+     * @param named the id or the address across scopes a line names
+     * @return the address across scopes
+     */
+    private String decisionAddress(String named) {
+        return named.indexOf('/') > 0 ? named : ownerId() + "/" + named;
     }
 
     private void showHoldStatus(String id, ChatLoopState loop) {

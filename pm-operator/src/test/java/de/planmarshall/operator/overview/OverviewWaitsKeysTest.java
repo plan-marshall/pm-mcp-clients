@@ -302,13 +302,14 @@ class OverviewWaitsKeysTest {
             detail(false);
             bodyOf.put("/api/v1/plans/" + plan + "/holds", "[]");
             bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-31\"}]");
-            bodyOf.put("/api/v1/decisions", "[{\"id\":\"Q-31\",\"scope\":\"plan\",\"address\":\"fix-relay/Q-31\"}]");
+            bodyOf.put("/api/v1/decisions", "[{\"id\":\"Q-31\",\"scope\":\"plan\",\"address\":\"storage-v2/Q-31\"}]");
             openProject(false);
             app.stack().select(plan);
 
             keys.handle(TuiKeyAction.WAITS);
 
-            assertFalse(readsContaining("/api/v1/plans/fix-relay/decisions/Q-31").isEmpty(), reads.toString());
+            assertFalse(readsContaining("/api/v1/plans/" + plan + "/decisions/Q-31").isEmpty(), reads.toString());
+            assertEquals(List.of(), readsContaining("storage-v2"), "never the one another plan asked with the same id");
         }
 
         @Test

@@ -457,7 +457,7 @@ class OverviewFormattingTest {
         var epic = new WorkLocation("epic-1", "Epic", null);
         var project = new WorkLocation("proj-1", "Project", null);
 
-        assertEquals(List.of("answer", "Q-7"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
+        assertEquals(List.of("answer", "fix-relay/Q-7"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.WAIVER, "/api/v1/plans/fix-relay/decisions/Q-7", null, null, plan, null, "nothing")));
         assertEquals(List.of("questions"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.WAIVER, "/api/v1/plans/plan-1", null, null, plan, null, "nothing")));
