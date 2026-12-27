@@ -4,6 +4,7 @@ import onboardingScenario from '../../../../pm-mock-runtime/src/main/resources/s
 import projectsAndStartScenario from '../../../../pm-mock-runtime/src/main/resources/scenarios/projects-and-start.json';
 import reportsAndSystemScenario from '../../../../pm-mock-runtime/src/main/resources/scenarios/reports-and-system.json';
 import runningWorkScenario from '../../../../pm-mock-runtime/src/main/resources/scenarios/running-work.json';
+import typicalRunScenario from '../../../../pm-mock-runtime/src/main/resources/scenarios/typical-run.json';
 
 /** One link relation of a scenario state, as `05-mock-runtime.adoc#scenario-files` defines it. */
 export interface ScenarioLink {
@@ -61,7 +62,8 @@ export type ScenarioName =
   | 'projects-and-start'
   | 'reports-and-system'
   | 'designer'
-  | 'fully-onboarded';
+  | 'fully-onboarded'
+  | 'typical-run';
 
 /** Every canonical scenario, read from the mock runtime's own resources. */
 export const SCENARIOS: Record<ScenarioName, ScenarioFile> = {
@@ -71,6 +73,7 @@ export const SCENARIOS: Record<ScenarioName, ScenarioFile> = {
   'reports-and-system': reportsAndSystemScenario as unknown as ScenarioFile,
   designer: designerScenario as unknown as ScenarioFile,
   'fully-onboarded': fullyOnboardedScenario as unknown as ScenarioFile,
+  'typical-run': typicalRunScenario as unknown as ScenarioFile,
 };
 
 /**
