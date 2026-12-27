@@ -410,7 +410,7 @@ Verified by: link:../pm-api/src/test/java/de/planmarshall/api/PmVersionTest.java
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-2[PM-DIST-2]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java[`ClientCommand`] (`client install`, `update` and `remove` send the act to the runtime after the operator checks, `client status` lists what the install records name; the manifest, the change plan and its application are not in this repository, and the terminal client compares no versions before an act, shows no change plan, lists no enforcers and names no entry the runtime skipped)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java[`ClientCommand`] (`client install`, `update` and `remove` send the act to the runtime after the operator checks, `client status` lists what the install records name; the verb `harness`, `--scope`, `--yes`, the enforcement-rule gate, the two-request change-plan confirmation with digest, the manifest, the change plan and its application are not yet implemented here, and the terminal client compares no versions before an act, shows no change plan, lists no enforcers and names no entry the runtime skipped)
 
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ClientCommandTest.java[`ClientCommandTest`]
 
@@ -428,7 +428,7 @@ Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-4[PM-DIST-4]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java[`ClientCommand`] (`client update` asks the runtime for the update; `client status` lists the records without comparing them with the release or the disk, so the terminal client detects no drift; the digests and the merge of the shared configuration are not in this repository)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java[`ClientCommand`] (`client update` asks the runtime for the update; `client status` lists the records without comparing them with the release or the disk, so the terminal client and `pm-api` do not yet perform the `bundle_outdated` and `bundle_modified` drift checks; the digests and the merge of the shared configuration are not in this repository)
 
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ClientCommandTest.java[`ClientCommandTest`]
 
