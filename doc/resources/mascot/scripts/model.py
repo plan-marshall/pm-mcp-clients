@@ -260,6 +260,10 @@ class Marshal:
             mesh.rim = np.where(share > 0.93, 0.02, -1.0)
             self.quiet.append(mesh)
             self.add('hat', Part(mesh, 'hat', faced=HAT), self.rigid(mesh, 'hat'))
+        # where the edge is highest it faces the viewer, and a line grown along its normals would run out there
+        line = shapes.move(shapes.stroke(np.vstack([ring, ring[:1]]), 1.9 * v['line_w'], (1.0, 1.0), 321), f.hat)
+        line.verts = line.verts + [0, -FORWARD, 0]
+        self.add('hat', Part(line, 'ink', shell=False, outer=False, ahead=-2 * FAR, faced=HAT), self.rigid(line, 'hat'))
 
     def build_legs(self) -> None:
         """Trousers and feet; the feet are drawn for the viewer, as the paws are."""

@@ -52,7 +52,7 @@
 
   <h2 id="default">The default marshal</h2>
   <p>The clipboard shows a plan under way: four of six steps are ticked.</p>
-  <div class="row large" data-row="source old"></div>
+  <div class="row large" data-row="source"></div>
 
   <h2 id="turned">Turned by 25°</h2>
   <p>The lines stay whole and smooth from both sides.</p>
@@ -88,7 +88,6 @@
   // name: title, words, width by height of the bust (`wide` and `bust` of the pose, see doc/how-to.adoc)
   const PICTURES = {
     'source': ['source', 'Used wherever no other pose fits.', 1.25],
-    'old': ['The picture he comes from', 'The app shows it today.'],
     'source-turned-left': ['Turned to the left', ''],
     'source-turned-right': ['Turned to the right', ''],
     'welcome': ['welcome', 'Greets someone who has just arrived.', 1.0151],
@@ -102,11 +101,10 @@
     'thumbs-up': ['thumbs-up', 'Thumb up, one paw at the belt.'],
     'hat-off': ['hat-off', 'Lifts his hat.'],
   };
-  const OLD = '../../../pm-web-app/src/lib/assets/mascot/mascot-full-2x.webp';
   const HIGH = 360; // the height of a full figure at 100 %, in pixels
   const one = (what) => document.querySelector(what);
   const all = (what) => [...document.querySelectorAll(what)];
-  const file = (name) => (name === 'old' ? OLD : `images/mascot-${name}.webp`);
+  const file = (name) => `images/mascot-${name}.webp`;
   const make = (tag, rest, ...inner) => { const made = Object.assign(document.createElement(tag), rest); made.append(...inner); return made; };
 
   for (const row of all('[data-row]')) {
