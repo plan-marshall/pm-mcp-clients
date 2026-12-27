@@ -56,8 +56,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Proves {@code pm-operator find} on the {@code running-work} scenario (PLAN-84 D1) and the
@@ -498,7 +498,7 @@ class FindCommandTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @CsvSource({"plan", "epic", "none"})
+        @ValueSource(strings = {"plan", "epic", "none"})
         @DisplayName("opens a decision by the scope the match names, and by its id where it names none")
         void opensADecisionInItsScope(String named) {
             var project = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
