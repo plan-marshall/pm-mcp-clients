@@ -76,7 +76,7 @@ const src = (c) => (c ? `${c.folder}/c${String(c.number).padStart(3, '0')}-${pos
 const byNumber = (n) => D.candidates.find((c) => c.number === Number(n));
 
 function text() {
-  const lines = [`MARSHAL generation ${D.generation} of family ${D.family}`];
+  const lines = [`MARSHAL generation ${D.generation} of family ${D.family} after ${D.choices.length} choices`];
   if (S.best) lines.push(`favourite: ${S.best}`);
   if (S.keep.length) lines.push(`keep: ${S.keep.join(', ')}`);
   if (S.out.length) lines.push(`out: ${S.out.join(', ')}`);

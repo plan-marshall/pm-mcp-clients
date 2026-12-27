@@ -16,6 +16,7 @@ import random
 import re
 import secrets
 import subprocess
+import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
@@ -59,6 +60,7 @@ class Choice:
     open: tuple[str, ...] = ()
     words: str = ''
     family: str = ''
+    after: int = 0  # how many choices the family had when the page was written
 
 
 def read_choice(text: str) -> Choice:
@@ -74,9 +76,9 @@ def read_choice(text: str) -> Choice:
         ValueError: A line is neither a list of candidates nor an aspect.
     """
     lines = text.strip().splitlines()
-    head = re.fullmatch(r'\s*MARSHAL generation (\d+) of family (\w+)\s*', lines[0]) if lines else None
+    head = re.fullmatch(r'\s*MARSHAL generation (\d+) of family (\w+) after (\d+) choices\s*', lines[0]) if lines else None
     if not head:
-        raise ValueError('The text does not begin with "MARSHAL generation <number> of family <name>"')
+        raise ValueError('The text does not begin with "MARSHAL generation <number> of family <name> after <number> choices"')
     numbers: dict[str, tuple[int, ...]] = {}
     take: dict[str, int] = {}
     push: dict[str, int] = {}
@@ -103,7 +105,7 @@ def read_choice(text: str) -> Choice:
             raise ValueError(f'Not understood: {line!r}')
     favourite = numbers.get('favourite', ())
     return Choice(int(head[1]), favourite[0] if favourite else None, numbers.get('keep', ()), numbers.get('out', ()),
-                  take, push, tuple(marks['freeze']), tuple(marks['open']), words, head[2])
+                  take, push, tuple(marks['freeze']), tuple(marks['open']), words, head[2], int(head[3]))
 
 
 def _aspect(name: str) -> list[str]:
@@ -313,6 +315,13 @@ class Family:
         """Draw the pictures of a generation in a few runs of Blender at a time."""
         folder = self.folder / f'g{generation:02d}'
         folder.mkdir(parents=True, exist_ok=True)
+        # each attempt has a folder of its own, so a run of Blender left over from a broken one cannot change a picture
+        with tempfile.TemporaryDirectory(dir=self.folder) as drafts:
+            self._draw_into(Path(drafts), generation, poses, high)
+            for picture in Path(drafts).glob('*.png'):
+                picture.replace(folder / picture.name)
+
+    def _draw_into(self, folder: Path, generation: int, poses: Sequence[str], high: int) -> None:
         jobs = [{'values': c.values, 'pose': pose, 'out': str(folder / f'c{c.number:03d}-{pose}.png'), 'high': high}
                 for c in self.candidates if c.generation == generation for pose in poses]
         script = Path(__file__).resolve().parent / 'stage.py'
@@ -351,6 +360,8 @@ def _next(family: Family, options: argparse.Namespace) -> int:
     choice = read_choice(text)
     if choice.family != family.name:
         raise ValueError(f'The choice was made for the family {choice.family}, and this is {family.name}')
+    if choice.after != len(family.choices):
+        raise ValueError('The page is older than the family, so it may show aspects frozen that are not; load it again')
     family.frozen = settle(choice, family.frozen)
     children = next_generation(family.candidates, choice, family.frozen, options.seed, options.size)
     if options.hand:  # changes by hand, by the place in the generation: what the words of the choice ask for

@@ -135,7 +135,7 @@ python3 breed.py next --family /some/folder --choice choice.txt    # the next on
 [{"line": "bear", "values": {"brim_w": 1.2}}, {"line": "big hat", "values": {"hat_size": 1.2}}]
 ----
 
-Each run writes a page into the folder. Pick on it, copy its text into `choice.txt`, and run the second command. The text names the family it was made for, and no other family takes it. One command at a time works on a family. The marshal himself is drawn from `marshal.json` only.
+Each run writes a page into the folder. Pick on it, copy its text into `choice.txt`, and run the second command. The text names the family it was made for, and no other family takes it; a page from before the last choice has to be loaded again. One command at a time works on a family. The marshal himself is drawn from `marshal.json` only.
 
 [#tests]
 == Run the Tests

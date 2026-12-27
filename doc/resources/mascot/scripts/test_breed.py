@@ -7,6 +7,7 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import breed
 import traits
@@ -56,10 +57,12 @@ class VaryTest(unittest.TestCase):
         self.assertGreater(breed.distance(one.values, large), 3 * breed.distance(one.values, small))
 
     def test_keeps_every_value_in_its_range_and_a_switch_whole(self) -> None:
+        whole = ('shirt', 'trousers', 'belt', 'holster', 'holster_in')
+        self.assertEqual(set(whole), set(breed.SWITCHES))
         for share, seed in itertools.product((0.0, 1.0), range(9)):
             child = breed.vary(candidate(1, share).values, 0.6, random.Random(seed))
             self.assertEqual(child, traits.complete(child))
-            for name in ('shirt', 'trousers', 'belt', 'holster', 'holster_in'):
+            for name in whole:
                 self.assertIn(child[name], (0.0, 1.0), name)
 
 
@@ -75,19 +78,19 @@ class PushTest(unittest.TestCase):
 class ChoiceTest(unittest.TestCase):
     def test_reads_the_text_of_the_page(self) -> None:
         text = (
-            'MARSHAL generation 2 of family 3fa9c1\nfavourite: 11\nkeep: 11, 9\nout: 12\nears: from 9, more\neyes: freeze\n'
+            'MARSHAL generation 2 of family 3fa9c1 after 1 choices\nfavourite: 11\nkeep: 11, 9\nout: 12\nears: from 9, more\neyes: freeze\n'
             'shape: from 11, less, freeze\nhat: open\nwords: the nose\nis too big\n'
         )
         choice = breed.read_choice(text)
         self.assertEqual(
             Choice(2, 11, (11, 9), (12,), {'ears': 9, 'shape': 11}, {'ears': 1, 'shape': -1}, ('eyes', 'shape'),
-                   ('hat',), 'the nose\nis too big', '3fa9c1'),
+                   ('hat',), 'the nose\nis too big', '3fa9c1', 1),
             choice,
         )
 
     def test_names_a_line_it_does_not_understand(self) -> None:
         with self.assertRaisesRegex(ValueError, 'tail'):
-            breed.read_choice('MARSHAL generation 2 of family 3fa9c1\ntail: from 9\n')
+            breed.read_choice('MARSHAL generation 2 of family 3fa9c1 after 1 choices\ntail: from 9\n')
 
 
 class SettleTest(unittest.TestCase):
@@ -122,15 +125,32 @@ class FamilyTest(unittest.TestCase):
             self.assertEqual(family.name, breed.Family.load(Path(one)).name)
             self.assertNotEqual(family.name, breed.Family.load(Path(two)).name)
 
-    def test_refuses_a_choice_made_for_another_family(self) -> None:
+    def test_refuses_a_choice_made_for_another_family_or_on_an_old_page(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             family = breed.Family(Path(folder), [candidate(1, 0.3), candidate(2, 0.6)], name='aaaaaa')
             file = Path(folder) / 'choice.txt'
-            file.write_text('MARSHAL generation 1 of family bbbbbb\nfavourite: 1\n', encoding='utf-8')
             options = argparse.Namespace(choice=file, hand=None, seed=1, size=7)
-            with self.assertRaisesRegex(ValueError, 'bbbbbb'):
-                breed._next(family, options)
-            self.assertEqual((2, []), (len(family.candidates), family.choices))
+            for head, reason in (('bbbbbb after 0', 'bbbbbb'), ('aaaaaa after 1', 'load it again')):
+                file.write_text(f'MARSHAL generation 1 of family {head} choices\nfavourite: 1\n', encoding='utf-8')
+                with self.subTest(head=head), self.assertRaisesRegex(ValueError, reason):
+                    breed._next(family, options)
+                self.assertEqual((2, []), (len(family.candidates), family.choices))
+
+    def test_pictures_reach_their_place_only_when_all_are_drawn(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            family = breed.Family(Path(folder), [candidate(1, 0.3), candidate(2, 0.6)])
+            place = Path(folder) / 'g01'
+
+            def blender(command: list[str], **_: object) -> None:
+                for job in json.loads(Path(command[-1]).read_text(encoding='utf-8')):
+                    self.assertNotEqual(place, Path(job['out']).parent)
+                    Path(job['out']).write_text('picture', encoding='utf-8')
+
+            with mock.patch.object(breed.subprocess, 'run', blender):
+                family.draw(1)
+            names = [f'c{number:03d}-{pose}.png' for number in (1, 2) for pose in ('source', 'welcome')]
+            self.assertEqual(names, sorted(file.name for file in place.iterdir()))
+            self.assertEqual(['g01'], [file.name for file in Path(folder).iterdir()])
 
     def test_only_one_command_at_a_time_works_on_a_family(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -192,13 +212,12 @@ class GenerationTest(unittest.TestCase):
             breed.next_generation(self.family, self.choice, dict.fromkeys(traits.ASPECTS, 4), seed=7)
 
     def test_says_that_the_open_aspects_leave_too_little_room(self) -> None:
-        low = candidate(1, 0.0)
-        far = {name: trait.high for name, trait in traits.TRAITS.items() if trait.aspect == 'line'}
-        family = [low, Candidate(2, 1, 'close', (), {**low.values, **far})]
-        frozen = {aspect: 1 for aspect in traits.ASPECTS if aspect != 'line'}
-        with self.assertRaisesRegex(ValueError, 'too little room'):
-            for seed in range(30):
-                breed.next_generation(family, Choice(1, favourite=1, keep=(2,)), frozen, seed=seed)
+        frozen = {aspect: 4 for aspect in traits.ASPECTS if aspect != 'line'}
+        room = sum(trait.aspect == 'line' for trait in traits.TRAITS.values())  # no two can be further apart than this
+        for seed in range(3):
+            with (self.subTest(seed=seed), mock.patch.object(breed, 'VISIBLE', room + 1),
+                  self.assertRaisesRegex(ValueError, 'too little room')):
+                breed.next_generation(self.family, self.choice, frozen, seed=seed)
 
     def test_the_same_seed_gives_the_same_generation(self) -> None:
         first = breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7)
