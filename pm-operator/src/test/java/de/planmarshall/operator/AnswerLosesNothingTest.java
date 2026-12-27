@@ -88,6 +88,8 @@ class AnswerLosesNothingTest {
     private final CopyOnWriteArrayList<String> interpreted = new CopyOnWriteArrayList<>();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean writing = new AtomicBoolean(true);
+    /** Whether the chat holds an open proposal, which stays open when the chat ends. */
+    private final AtomicBoolean proposed = new AtomicBoolean();
     private final StringWriter out = new StringWriter();
     private final StringWriter err = new StringWriter();
     private RuntimeFixture fixture;
@@ -508,6 +510,69 @@ class AnswerLosesNothingTest {
             }
         }
 
+        @Test
+        @DisplayName("a decision closed while its proposal waits is told as closed without a key")
+        void closedWhileTheProposalWaits() throws Exception {
+            proposed.set(true);
+            writing.set(false);
+            var ended = new CountDownLatch(1);
+            serveStream(ended, "chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}");
+
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = dialogue(terminal, QUESTION);
+                await(terminal, "h) chat");
+                terminal.type("h\n");
+                await(terminal, "Answer in these words?");
+                terminal.type("q\n");
+                await(terminal, "Answer once the proposal is accepted or rejected.");
+                closed.set(true);
+                ended.countDown();
+
+                assertTrue(awaitExit(code), terminal.rawOutput());
+
+                assertTrue(out.toString().contains("– Q-007 is closed; the chat has ended with it."), out.toString());
+            }
+        }
+
+        @Test
+        @DisplayName("the prompt reads a key while the runtime has not answered the request for its events")
+        void eventsNotAnswered() throws Exception {
+            var left = new CountDownLatch(1);
+            var chatLeft = new AtomicBoolean();
+            fixture.start(OpenDecisions.listing((request, response) -> {
+                if (!request.target().endsWith("/events")) {
+                    answer(request, response, decision(1, null));
+                } else if (chatLeft.get()) {
+                    awaitQuietly(left);
+                } else {
+                    response.events(200).close();
+                }
+            }, decisionPath(QUESTION)));
+            try (var terminal = VirtualScreenTerminal.create(160, 40)) {
+                var code = dialogue(terminal, QUESTION);
+                await(terminal, "h) chat");
+                terminal.type("h\n");
+                await(terminal, "you", 2);
+                chatLeft.set(true);
+                terminal.type("\n");
+                await(terminal, "Answer once the reply has finished.");
+                terminal.type("q\n");
+
+                assertTrue(awaitExit(code), terminal.rawOutput());
+                assertTrue(out.toString().contains("Left Q-007. Nothing was sent."), out.toString());
+            } finally {
+                left.countDown();
+            }
+        }
+
+        private static void awaitQuietly(CountDownLatch latch) {
+            try {
+                assertTrue(latch.await(30, TimeUnit.SECONDS), "the test has not ended");
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
         private void closeOnceHeld() throws IOException {
             fixture.start(OpenDecisions.listing((request, response) -> {
                 var target = request.target();
@@ -903,19 +968,19 @@ class AnswerLosesNothingTest {
     private String waiver(int revision, String reason) {
         return """
                             {
-                              "id": "WR-2", "revision": %4$d, "title": "Waive the integration tests",
+                              "id": "WR-2", "revision": %4$d, "title": "%5$s",
                               "subject": "plan %1$s", "scope": "plan", "blocks": "plan",
                               "reversibility": "reversible", "is_waiver": true, "waiver_gate": "ci_check:integration-tests",
                               "waiver_reason": "%3$s", "plan": "%1$s", "project": "%2$s", "parts": []
                             }
-                            """.formatted(planId, projectId, reason, revision);
+                            """.formatted(planId, projectId, reason, revision, title);
     }
 
     private String chat() {
         return """
                             {"id":"C-1","subject":{"kind":"decision","id":"%s/%s"},
                              "role":{"name":"implement","model":"sonnet"},"scope":"decision",
-                             "state":"%s","context":{"knows":[],"as_of":"2026-10-19T10:00:05Z"},
+                             "state":"%s","context":{"knows":[],"as_of":"2026-10-19T10:00:05Z"},%s
                              "turns":[
                                {"turn_id":"T-1","kind":"message","author":"operator","status":"complete",
                                 "format":"plain","untrusted":false,"text":"%s",
@@ -923,8 +988,21 @@ class AnswerLosesNothingTest {
                                {"turn_id":"T-8","kind":"message","author":"implement","status":"%s",
                                 "format":"plain","untrusted":false,"model":"sonnet","text":"",
                                 "steps":[],"refs":[],"at":"2026-10-19T10:00:05Z"}]}
-                            """.formatted(planId, QUESTION, writing.get() ? "chat.reply" : "chat.turn", lower(),
+                            """.formatted(planId, QUESTION, chatState(), proposed.get() ? proposal() : "", lower(),
                             writing.get() ? "streaming" : "complete");
+    }
+
+    private String chatState() {
+        if (proposed.get()) {
+            return closed.get() ? "chat.end" : "chat.read-back";
+        }
+        return writing.get() ? "chat.reply" : "chat.turn";
+    }
+
+    private static String proposal() {
+        return """
+                            "proposal":{"turn_id":"T-9","reply_turn_id":"T-8","kind":"answer",
+                              "summary":"%s","after":"%s","state":"open"},""".formatted(lower(), lower());
     }
 
     private static String member(String json, String name) throws IOException {

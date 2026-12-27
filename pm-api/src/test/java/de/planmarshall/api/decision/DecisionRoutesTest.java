@@ -70,12 +70,15 @@ class DecisionRoutesTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"/api/v1/decisions", "/api/v1/decisions/Q-1", "/api/v1/plans/p/decisions",
-            "/api/v1/plans/p/decisions/Q-1/chat", "/api/v1/projects/p/decisions/Q-1", "/api/v1/plans/p",
-            "/api/v1/plans/%zz/decisions/Q-1"})
+    @ValueSource(strings = {"/api/v1/decisions", "/api/v1/decisions/{id}", "/api/v1/plans/{scope}/decisions",
+            "/api/v1/plans/{scope}/decisions/{id}/chat", "/api/v1/projects/{scope}/decisions/{id}",
+            "/api/v1/plans/{scope}", "/api/v1/plans/%zz/decisions/{id}"})
     @DisplayName("a path that is no decision's names none")
-    void namesNone(String path) {
-        assertNull(DecisionRoutes.addressIn(path));
+    void namesNone(String shape) {
+        var path = shape.replace("{scope}", Generators.letterStrings(3, 12).next())
+                .replace("{id}", Generators.letterStrings(3, 12).next());
+
+        assertNull(DecisionRoutes.addressIn(path), path);
     }
 
     @ParameterizedTest(name = "\"{0}\"")

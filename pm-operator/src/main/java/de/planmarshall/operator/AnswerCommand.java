@@ -1873,6 +1873,10 @@ public final class AnswerCommand implements Callable<Integer> {
     private @Nullable String heldChatReason(DecisionChatTarget target, String unread) {
         try {
             ChatResource chat = new WorkActionsClient(context).watchedChat(target.kind(), target.subjectId());
+            if (chat.state().isEnded()) {
+                // An ended chat holds nothing, whatever it left open.
+                return null;
+            }
             if (chat.proposal() != null && chat.proposal().isOpen()) {
                 return REASON_PROPOSAL;
             }

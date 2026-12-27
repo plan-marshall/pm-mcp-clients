@@ -109,13 +109,7 @@ final class HeldPrompt {
     static Outcome ask(WorkActionsClient client, String kind, String subjectId, LineReader reader, String prompt,
                         String prefill, BooleanSupplier released) {
         Supplier<@Nullable HttpExchange> source = () -> open(client, kind, subjectId);
-        var events = source.get();
-        // The hold can end before its events are followed.
-        if (events != null && released.getAsBoolean()) {
-            ChatStreamFollower.closeQuietly(events);
-            return new Outcome(null, prefill);
-        }
-        return new HeldPrompt(source, reader, prompt, prefill, released).ask(events);
+        return new HeldPrompt(source, reader, prompt, prefill, released).ask();
     }
 
     private static @Nullable HttpExchange open(WorkActionsClient client, String kind, String subjectId) {
@@ -131,11 +125,11 @@ final class HeldPrompt {
         return null;
     }
 
-    private Outcome ask(@Nullable HttpExchange events) {
+    private Outcome ask() {
         var terminal = reader.getTerminal();
         var previousInt = terminal.handle(Terminal.Signal.INT, Terminal.SignalHandler.SIG_IGN);
         var input = Thread.ofPlatform().daemon(true).name("held-prompt-input").start(this::readInput);
-        Thread.ofPlatform().daemon(true).name("held-prompt-events").start(() -> watch(events));
+        Thread.ofPlatform().daemon(true).name("held-prompt-events").start(this::watch);
         try {
             awaitEnd();
         } finally {
@@ -170,21 +164,20 @@ final class HeldPrompt {
         }
     }
 
-    /** Follows the events until the prompt ends, and opens their stream again whenever it is gone. */
-    private void watch(@Nullable HttpExchange first) {
+    /**
+     * Opens the stream of the events and follows it until the prompt ends, again whenever it is gone. A
+     * runtime that does not answer the request keeps this thread waiting, never the line.
+     */
+    private void watch() {
         try {
-            var events = first;
             do {
+                var events = source.get();
+                // What happened while no stream was followed is told by none.
+                changed();
                 if (events != null) {
                     follow(events);
                 }
-                if (over.await(REOPEN_MILLIS, TimeUnit.MILLISECONDS)) {
-                    return;
-                }
-                events = source.get();
-                // What happened while no stream was followed is told by none.
-                changed();
-            } while (true);
+            } while (!over.await(REOPEN_MILLIS, TimeUnit.MILLISECONDS));
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
         }
