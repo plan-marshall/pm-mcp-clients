@@ -33,6 +33,7 @@ The operator, 2026-12-26: "For each, web and CLI create a maximum of 5-10 plans:
 4. Findings are joined by the files they change, not by their dimension, so that plans of one client run side by side with little overlap. What touches many files (words, lines and measures) runs alone or last.
 5. Findings that need an answer of another owner are not mixed with those that do not.
 6. Plans are named `PLAN-UI3-N` and counted from 1 (the operator, 2026-12-26). Ports: `21000 + 10 × N` and the one after it. `PLAN-44` and `PLAN-45`, the first names of `PLAN-UI3-1` and `PLAN-UI3-2`, were never emitted; older decisions and the log may still show them.
+7. A web plan that changes a part `cui-workflow` has copied names it in its landing with the finding or decision behind it: `Icon`, `Button`, `StatusLabel`, `CountBadge`, `SegmentedControl`, `TextArea`, `Field`, `FieldError`, `FlowRail`, `OutlineTree`, `WorkflowValidationResults`, `WorkflowIcon`, the tokens. PLAN-UI3-3 is made from these lists.
 
 ## Input, and what each still lacks
 
@@ -107,6 +108,7 @@ From the two reviews; asked when PLAN-43 is on `main`, because it may settle som
 
 - PLAN-UI3-1 (staged 2026-12-26 on the operator's word) — WS-01, ports 21010/21011, five deliverables, about 40 files: `ui-audit` reworked (web or cli, visual or code, normal or full) and the new `ui-design` (optimize, add, rethink), both made with `skill-creator`. It reads the scripts and boards of PLAN-41, PLAN-42 and PLAN-43 and shares `ScreenCaptureIT.java` and `27-tui-testing.adoc` with the running PLAN-27, so the emit is held until these four have landed, unless the operator says otherwise.
 - PLAN-UI3-2 (staged 2026-12-26 on the operator's word) — WS-02, ports 21020/21021, six deliverables, about 70 files, most of them pictures: the mascot as a model built by scripts in Blender and drawn as a cartoon, bred with the operator in generations (shape, face, drawing, clothes, poses), its files, a trial of a movement. It stops after every generation. It shares one document with the running PLAN-43 and no code with any plan, so it may start at once. The proposed plan B of PLAN-43 follows it.
+- PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there.
 
 ## Decisions
 
@@ -117,6 +119,7 @@ From the two reviews; asked when PLAN-43 is on `main`, because it may settle som
 - 2026-12-26 — The operator asked for the bear as a Blender model that can be posed and later moved, "I explicitly do not want a 3d look", or another app if better. Analysed and agreed: Blender 5.3.1 is installed, and a trial of the head, built by a script, looks drawn from the front, turned and tilted (`.plan/temp/04_bear_prototype/sheet.png`). No other app: puppets of flat parts need a new drawing for every angle. PLAN-UI3-2.
 - 2026-12-26 — The operator: "why the numbering?. Use a new prefix and start with one". The two staged plans are renamed; the row PLAN-44, already on `main`, is closed as superseded by `PLAN-UI3-1`.
 - 2026-12-26 — The operator on PLAN-UI3-2: "There must be an interaction with me proposing differente aspect s / versions, some kind of genetic approach"; and "do both. My instinct is to be very close, but eventually you suprise me. Making it less a bear and more a guniea pig would come closer to my initial idea." The first generation has three lines: close, guinea pig, surprise.
+- 2026-12-27 — The operator: parts of the user interface are being extracted to `cui-workflow`; when the new design and the fixes are done here, the same is done for the extracted parts, as a separate plan: PLAN-UI3-3. The order that follows: web plans here, PLAN-UI3-3, then the web app on the shared packages (`PM-2`).
 
 ## Open Defects
 
@@ -125,3 +128,5 @@ From the two reviews; asked when PLAN-43 is on `main`, because it may settle som
 - PLAN-41, PLAN-42 and PLAN-43 landing in `ui-improvements-2`: when the third is on `main`, run `decompose` here. The questions of the reviews still open then go to the operator in one round, before the plans are written.
   [2026-12-27: PLAN-41 and PLAN-42 are on `main`; PLAN-43 is open as #995]
   [keep: open_item — the plan ids belong to `ui-improvements-2` and have no row here]
+- `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. The ledger there says that a message about it was queued in the inbox of `ui-improvements-2` on 2026-12-25; no such message is in this ledger or its history. Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.
+  [keep: open_item — found 2026-12-27, needs the operator's word]
