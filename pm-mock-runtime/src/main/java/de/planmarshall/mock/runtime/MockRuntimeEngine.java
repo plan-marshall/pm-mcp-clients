@@ -10948,7 +10948,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 change -> broadcastEvent(SETTINGS_CHANGED, Map.of(
                         "level", change.level().wire(),
                         "keys", List.of(change.key()),
-                        "revision", change.revision(),
+                        KEY_REVISION, change.revision(),
                         KEY_CHANNEL, isWeb ? CHANNEL_WEB : CHANNEL_CLI)));
     }
 
