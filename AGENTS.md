@@ -30,6 +30,20 @@ step with `pm-web-app/package-lock.json` (it compares the two lockfiles, it neve
 reused, not rebuilt — stop it before relying on the rebuild; an assigned `PM_MOCK_WEB_PORT` whose port is taken stops
 the run.
 
+## Audits and design work
+
+Two project skills look at the clients without changing them; each call starts a worktree of `origin/main` and, where
+it starts an app, takes a free port pair of `29900` to `29990`, never a plan's block and never the defaults:
+
+- `/ui-audit <web|cli> <visual|code> [normal|full]` (`.claude/skills/ui-audit/SKILL.md`) finds defects: `visual` looks
+  at what a person sees and reads no source, `code` reads the source and starts no app. A call names one client and one
+  kind; both kinds are two calls.
+- `/ui-design <optimize|add|rethink> <web|cli|both> <subject>` (`.claude/skills/ui-design/SKILL.md`) makes boards of
+  alternatives for the operator and changes nothing of `doc/design/` before the operator has decided.
+
+Their reports, pictures and boards stay under `.plan/temp/ui-audit/` and `.plan/temp/ui-design/` and are never
+committed.
+
 ## Browser checks (Playwright MCP)
 
 Playwright MCP is configured in `opencode.json`, pinned to a package version. `pm-web-app/README.md` is the source of
