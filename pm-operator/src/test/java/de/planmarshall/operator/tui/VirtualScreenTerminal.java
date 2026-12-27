@@ -10,8 +10,11 @@
 package de.planmarshall.operator.tui;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PrintWriter;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -66,7 +69,7 @@ public final class VirtualScreenTerminal implements AutoCloseable {
         this.shownWait = shownWait;
         this.columns = columns;
         this.rows = rows;
-        terminal = new ExternalTerminal("pm-virtual", "xterm-256color", input, output, StandardCharsets.UTF_8);
+        terminal = new FrameTerminal(input, output);
         terminal.setOnClose(() -> closed = true);
         terminal.setSize(Size.of(columns, rows));
         // ExternalTerminal starts its pump thread on resume; without it no key ever reaches the reader.
@@ -290,19 +293,18 @@ public final class VirtualScreenTerminal implements AutoCloseable {
     }
 
     /**
-     * @return the screen as it stands now
+     * @return the screen as the last whole frame left it: a frame the view is still writing is not on
+     *         it, so a test never reads the first lines of a new frame without the rest
      */
     public AnsiScreen screen() {
-        return AnsiScreen.parse(rawOutput(), columns, rows);
+        return AnsiScreen.parse(output.flushedFrom(0), columns, rows);
     }
 
     /**
      * @return the screen the view drew since the last {@link #resize(int, int)} or {@link #mark()}
      */
     public AnsiScreen screenSinceMark() {
-        var bytes = output.toByteArray();
-        return AnsiScreen.parse(new String(bytes, Math.min(mark, bytes.length), bytes.length - Math.min(mark, bytes.length),
-                            StandardCharsets.UTF_8), columns, rows);
+        return AnsiScreen.parse(output.flushedFrom(mark), columns, rows);
     }
 
     /** Marks the current end of the output, so that {@link #screenSinceMark()} starts here. */
@@ -357,9 +359,69 @@ public final class VirtualScreenTerminal implements AutoCloseable {
     }
 
     /**
+     * Tells the output where a frame ends: where the one who draws flushes. JLine's {@code Display}
+     * writes a frame as text to {@link #writer()} or as bytes to {@link #output()}, and flushes the one
+     * it wrote to. The flushes that reach the output below say nothing about a frame, because the
+     * terminal passes a longer text on in several pieces and flushes after each of them.
+     */
+    private static final class FrameTerminal extends ExternalTerminal {
+
+        private final PrintWriter text;
+        private final OutputStream bytes;
+
+        private FrameTerminal(InputStream input, NotifyingOutput output) throws IOException {
+            super("pm-virtual", "xterm-256color", input, output, StandardCharsets.UTF_8);
+            text = new PrintWriter(super.writer()) {
+                @Override
+                public void flush() {
+                    super.flush();
+                    output.endFrame();
+                }
+            };
+            bytes = new FilterOutputStream(super.output()) {
+                @Override
+                public void write(byte[] buffer, int offset, int length) throws IOException {
+                    out.write(buffer, offset, length);
+                }
+
+                @Override
+                public void flush() throws IOException {
+                    super.flush();
+                    output.endFrame();
+                }
+            };
+        }
+
+        @Override
+        public PrintWriter writer() {
+            // Asked for its check alone: a closed terminal has no writer.
+            super.writer();
+            return text;
+        }
+
+        @Override
+        public OutputStream output() {
+            super.output();
+            return bytes;
+        }
+    }
+
+    /**
      * The output the view writes: every write wakes the tests waiting in {@link #awaitOutput}.
      */
     private static final class NotifyingOutput extends ByteArrayOutputStream {
+
+        private int flushed;
+
+        private synchronized void endFrame() {
+            flushed = count;
+        }
+
+        /** @return what was written from the position on, up to the end of the last frame */
+        private synchronized String flushedFrom(int position) {
+            var start = Math.min(position, flushed);
+            return new String(buf, start, flushed - start, StandardCharsets.UTF_8);
+        }
 
         @Override
         public synchronized void write(int value) {

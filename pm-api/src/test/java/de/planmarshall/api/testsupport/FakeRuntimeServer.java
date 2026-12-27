@@ -17,6 +17,8 @@ import java.io.OutputStream;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.Channels;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
@@ -254,6 +256,7 @@ public final class FakeRuntimeServer implements AutoCloseable {
 
     private final Path socket;
     private final ServerSocketChannel server;
+    private final Selector connections;
     private final Handler handler;
     private final List<Request> requests = new CopyOnWriteArrayList<>();
     private final BlockingQueue<Request> arrivals = new LinkedBlockingQueue<>();
@@ -268,6 +271,9 @@ public final class FakeRuntimeServer implements AutoCloseable {
         Files.deleteIfExists(socket);
         this.server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
         server.bind(UnixDomainSocketAddress.of(socket));
+        this.connections = Selector.open();
+        server.configureBlocking(false);
+        server.register(connections, SelectionKey.OP_ACCEPT);
         this.acceptor = Thread.ofPlatform().daemon().name("fake-runtime-acceptor").start(this::acceptLoop);
     }
 
@@ -297,17 +303,36 @@ public final class FakeRuntimeServer implements AutoCloseable {
         return arrivals.poll(timeout.toMillis(), TimeUnit.MILLISECONDS);
     }
 
+    /**
+     * Accepts until the server closes, and then ends every connection that still waits. Nothing closes
+     * the server while a connection is being accepted: such a connection can be lost, neither served
+     * nor ended, and its client waits for the answer forever.
+     */
     private void acceptLoop() {
-        while (server.isOpen()) {
-            try {
-                var channel = server.accept();
-                var thread = Thread.ofVirtual().unstarted(() -> serve(channel));
-                handlers.add(thread);
-                thread.start();
-            } catch (IOException _) {
-                return;
+        try (server; connections) {
+            var closing = false;
+            while (!closing) {
+                connections.select();
+                connections.selectedKeys().clear();
+                // Read before the last round: by then the socket is gone and no client connects any more.
+                closing = closed.getCount() == 0;
+                for (var channel = server.accept(); channel != null; channel = server.accept()) {
+                    if (closing) {
+                        channel.close();
+                    } else {
+                        serveOnItsOwnThread(channel);
+                    }
+                }
             }
+        } catch (IOException _) {
+            // The server accepts no more.
         }
+    }
+
+    private void serveOnItsOwnThread(SocketChannel channel) {
+        var thread = Thread.ofVirtual().unstarted(() -> serve(channel));
+        handlers.add(thread);
+        thread.start();
     }
 
     private void serve(SocketChannel channel) {
@@ -406,10 +431,9 @@ public final class FakeRuntimeServer implements AutoCloseable {
      */
     @Override
     public void close() throws IOException {
-        server.close();
-        closed.countDown();
-        acceptor.interrupt();
         Files.deleteIfExists(socket);
+        closed.countDown();
+        connections.wakeup();
         awaitHandlers();
         var failed = handlerFailure.getAndSet(null);
         if (failed != null) {

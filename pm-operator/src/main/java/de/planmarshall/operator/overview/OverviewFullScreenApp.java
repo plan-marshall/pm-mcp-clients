@@ -1682,6 +1682,22 @@ public final class OverviewFullScreenApp {
         return thread;
     }
 
+    /**
+     * Has the open view drawn again. The threads that read for the view call it, and a read can end
+     * after the operator left: then nothing is drawn, because the terminal belongs to what runs next,
+     * or is closed.
+     */
+    private void redrawSoon() {
+        if (!running.get()) {
+            return;
+        }
+        try {
+            terminal.raise(Terminal.Signal.WINCH);
+        } catch (IllegalStateException _) {
+            // The view was left and its terminal closed since the check: there is nothing to draw on.
+        }
+    }
+
     private void connectAndStreamEvents() {
         try {
             var runtime = context.runtime(false);
@@ -1695,7 +1711,7 @@ public final class OverviewFullScreenApp {
                 }
                 connected.set(true);
                 recovery.wake();
-                terminal.raise(Terminal.Signal.WINCH);
+                redrawSoon();
                 var sseReader = exchange.events();
                 var event = sseReader.next();
                 while (running.get() && event != null) {
@@ -1740,7 +1756,7 @@ public final class OverviewFullScreenApp {
         if (!sameLevel || !isOverview(top)) {
             readHeaderAgain();
         }
-        terminal.raise(Terminal.Signal.WINCH);
+        redrawSoon();
         return unansweredReads.get() == unanswered;
     }
 
@@ -1807,7 +1823,7 @@ public final class OverviewFullScreenApp {
     void handleSseDisconnect() {
         connected.set(false);
         streamLost.set(true);
-        terminal.raise(Terminal.Signal.WINCH);
+        redrawSoon();
         if (running.get()) {
             try {
                 Thread.sleep(1000L);
@@ -1904,7 +1920,7 @@ public final class OverviewFullScreenApp {
             systemBanner = MessageCatalogue.format(locale, "system.stopping.line",
                                 Map.of("count", event.remainingCount(), "what", what));
             systemBannerFromEvent = true;
-            terminal.raise(Terminal.Signal.WINCH);
+            redrawSoon();
         } catch (IOException _) {
             // A malformed event leaves the last line in place.
         }
@@ -2016,7 +2032,7 @@ public final class OverviewFullScreenApp {
             EndedWorkPage fetchedEnded = fetchTargetEnded(runtime, targetKind, targetProjectId);
 
             applyRefreshedData(targetKind, targetProjectId, fetchedDetail, fetchedEnded);
-            terminal.raise(Terminal.Signal.WINCH);
+            redrawSoon();
         } catch (IOException _) {
             // best-effort refresh
         }
@@ -2145,7 +2161,7 @@ public final class OverviewFullScreenApp {
                 }
             }
         }
-        terminal.raise(Terminal.Signal.WINCH);
+        redrawSoon();
     }
 
     private void refreshPlan(RuntimeClient runtime) {
@@ -2180,7 +2196,7 @@ public final class OverviewFullScreenApp {
                     stack.refresh(view.rows(locale));
                 }
             }
-            terminal.raise(Terminal.Signal.WINCH);
+            redrawSoon();
         } catch (IOException | IllegalArgumentException _) {
             // best-effort refresh
         }
@@ -2202,7 +2218,7 @@ public final class OverviewFullScreenApp {
                     stack.refresh(view.rows(locale));
                 }
             }
-            terminal.raise(Terminal.Signal.WINCH);
+            redrawSoon();
         } catch (IOException failure) {
             countUnanswered(failure);
         }
@@ -2246,7 +2262,7 @@ public final class OverviewFullScreenApp {
                 view.update(fresh, taskState);
                 showActivityRows(view);
             }
-            terminal.raise(Terminal.Signal.WINCH);
+            redrawSoon();
             return true;
         } catch (IOException | IllegalArgumentException _) {
             // best-effort refresh
@@ -2333,7 +2349,7 @@ public final class OverviewFullScreenApp {
             }
         }
         if (arrival != WorkerActivityLevel.Arrival.KNOWN) {
-            terminal.raise(Terminal.Signal.WINCH);
+            redrawSoon();
         }
     }
 
@@ -2439,7 +2455,7 @@ public final class OverviewFullScreenApp {
                     }
                 }
             }
-            terminal.raise(Terminal.Signal.WINCH);
+            redrawSoon();
         } catch (IOException | IllegalArgumentException _) {
             // best-effort refresh
         }
@@ -2615,7 +2631,7 @@ public final class OverviewFullScreenApp {
                 skipReportHeadings(1);
             }
         }
-        terminal.raise(Terminal.Signal.WINCH);
+        redrawSoon();
     }
 
     /**
@@ -2676,7 +2692,7 @@ public final class OverviewFullScreenApp {
                 stack.select(selected.id());
             }
         }
-        terminal.raise(Terminal.Signal.WINCH);
+        redrawSoon();
     }
 
     /**
