@@ -20,8 +20,8 @@ import java.util.Objects;
  * and the reject of the open proposal, the end, and the page of turns before a turn.
  * <p>
  * The subjects are a plan, an epic, an entry, a decision below each of its scopes (a plan, an epic, an
- * entry, a project's workspace, the machine), and ended work, which is an ended plan or epic addressed
- * like the running one. Every id is encoded as one path segment, and the {@code before} of a page read
+ * entry, a project's workspace), and ended work, which is an ended plan or epic addressed like the running
+ * one. A decision of the machine offers no chat. Every id is encoded as one path segment, and the {@code before} of a page read
  * as a query value; a blank id is refused.
  * <p>
  * The chats of an epic's decomposition draft and of its review (one item or the whole register) are
@@ -121,14 +121,6 @@ public final class ChatRoutes {
     public static ChatRoutes workspaceDecision(String projectId, String questionId) {
         return new ChatRoutes(API_PREFIX + "/projects/" + segment(projectId, "projectId") + "/workspace"
                 + DECISIONS + segment(questionId, QUESTION_ID));
-    }
-
-    /**
-     * @param questionId the decision's question id
-     * @return the routes of the chat about a decision of the machine scope
-     */
-    public static ChatRoutes machineDecision(String questionId) {
-        return new ChatRoutes(API_PREFIX + "/machine" + DECISIONS + segment(questionId, QUESTION_ID));
     }
 
     /**

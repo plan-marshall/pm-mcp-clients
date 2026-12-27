@@ -168,16 +168,16 @@ class AnswerSanitizationTest {
         var anchor = anchor();
         var words = anchor + ESC + "[2J" + (char) 0x202E + (char) 0x200B + (char) 0x200D + (char) 0xFEFF
                             + new String(Character.toChars(0xE0041)) + ESC + "]52;c;owned" + (char) 0x07;
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, envelope("plan fix-relay", "plan", null, null, "Rebase"));
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var code = execute("answer", "Q-001", "--words", words);
 
@@ -231,11 +231,11 @@ class AnswerSanitizationTest {
 
     private int runDialogue(String anchor, StringWriter terminal) throws IOException {
         var interpreted = new int[]{0};
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, hostileEnvelope(anchor));
-            } else if ("/api/v1/decisions/Q-001/interpret".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/interpret".equals(target)) {
                 interpreted[0]++;
                 if (interpreted[0] == 1) {
                     response.json(200, """
@@ -254,29 +254,29 @@ class AnswerSanitizationTest {
                                         }
                                         """.formatted(HOSTILE));
                 }
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
         return executeInteractive("?\n?r\nw\nmy words\nclarify reply\n\n", terminal, "answer", "Q-001", "-i");
     }
 
     private int runNoInput(String anchor) throws IOException {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, hostileEnvelope(anchor));
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
         return execute("answer", "Q-001", "--no-input");
     }
 
     private int runWaiverView(String anchor) throws IOException {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/WR-1".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/WR-1".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "WR-1", "revision": 1, "title": "Waiver %s",
@@ -289,55 +289,55 @@ class AnswerSanitizationTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/WR-1"));
         return execute("answer", "WR-1", "--no-input");
     }
 
     private int runDirect(String anchor) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, hostileEnvelope(anchor));
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
         return execute("answer", "Q-001", "1");
     }
 
     private String runSubject(String anchor) throws IOException {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, envelope("plan " + anchor + HOSTILE, "plan", null, null, "Rebase"));
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
         assertEquals(3, execute("answer", "Q-001", "--no-input"));
         return out.toString();
     }
 
     private String runProject(String anchor) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, envelope("setup", "setup", anchor + HOSTILE, null, "Rebase"));
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
         assertEquals(0, execute("answer", "Q-001", "later"));
         return out.toString();
     }
 
     private String runPlan(String anchor) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/WR-1".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/WR-1".equals(target) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "id": "WR-1", "revision": 1, "title": "Waiver",
@@ -347,12 +347,12 @@ class AnswerSanitizationTest {
                                       "plan": "%s%s"
                                     }
                                     """.formatted(anchor, HOSTILE));
-            } else if ("/api/v1/decisions/WR-1/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/WR-1/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/WR-1"));
         assertEquals(0, execute("answer", "WR-1", "waive", "--reason", "covered elsewhere"));
         return out.toString();
     }

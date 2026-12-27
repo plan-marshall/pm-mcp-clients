@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
@@ -76,15 +77,15 @@ class AnswerRefusalTest {
     @DisplayName("a withdraw the runtime refuses exits non-zero with the refusal")
     void refusedWithdraw() throws Exception {
         var failure = text();
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, planEnvelope());
-            } else if ("/api/v1/decisions/Q-001/withdraw".equals(request.target())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/withdraw".equals(request.target())) {
                 response.json(500, errorBody(failure));
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var code = run("en", "x\n\n".getBytes(StandardCharsets.UTF_8), "answer", "Q-001", "-i");
 
@@ -97,20 +98,20 @@ class AnswerRefusalTest {
     void refusedOwnWordsAnswer() throws Exception {
         var words = text();
         var failure = text();
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
-            if ("/api/v1/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
                 response.json(200, ownWordsEnvelope());
-            } else if ("/api/v1/decisions/Q-001/interpret".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/interpret".equals(target)) {
                 response.json(200, """
                                     {"interpretation_type":"option","read_back_text":"%s","understood":true}
                                     """.formatted(words));
-            } else if ("/api/v1/decisions/Q-001/answer".equals(target)) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 response.json(500, errorBody(failure));
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var code = run("en", ("w\n" + words + "\n\n").getBytes(StandardCharsets.UTF_8), "answer", "Q-001", "-i");
 
@@ -121,32 +122,33 @@ class AnswerRefusalTest {
     @Test
     @DisplayName("answer Q-999 later checks that the decision exists")
     void laterOnUnknownDecision() throws Exception {
-        fixture.start((request, response) -> response.send(404, null, "{\"error\":\"scope_not_found\"}"));
+        fixture.start(OpenDecisions.listing((request, response) -> response.send(404, null, "{\"error\":\"scope_not_found\"}")));
 
         var code = run("en", new byte[0], "answer", "Q-999", "later");
 
         assertEquals(1, code);
-        assertTrue(err.toString().contains("This entry does not exist"), err.toString());
+        assertTrue(err.toString().contains("No decision or waiver request called Q-999"), err.toString());
     }
 
     @Test
     @DisplayName("the German result lines select the noun of a plan, an epic and an entry")
     void germanNouns() throws Exception {
         var project = text();
-        fixture.start((request, response) -> {
-            var target = request.target();
-            if ("/api/v1/decisions/Q-PLAN".equals(target)) {
-                response.json(200, envelope("Q-PLAN", "plan", "plan", "plan " + text(), project));
-            } else if ("/api/v1/decisions/Q-EPIC".equals(target)) {
-                response.json(200, envelope("Q-EPIC", "epic", "epic", "epic " + text(), project));
-            } else if ("/api/v1/decisions/Q-ENTRY".equals(target)) {
-                response.json(200, envelope("Q-ENTRY", "plan", "entry", "start in " + project, project));
-            } else if (target.endsWith("/answer") || target.endsWith("/withdraw")) {
-                response.json(200, "{\"ok\":true}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
+        fixture.start(OpenDecisions.listing((request, response) -> {
+                                var target = request.target();
+                                if ("/api/v1/plans/fix-relay/decisions/Q-PLAN".equals(target)) {
+                                    response.json(200, envelope("Q-PLAN", "plan", "plan", "plan " + text(), project));
+                                } else if ("/api/v1/epics/relay-hardening/decisions/Q-EPIC".equals(target)) {
+                                    response.json(200, envelope("Q-EPIC", "epic", "epic", "epic " + text(), project));
+                                } else if ("/api/v1/entries/ent-41/decisions/Q-ENTRY".equals(target)) {
+                                    response.json(200, envelope("Q-ENTRY", "plan", "entry", "start in " + project, project));
+                                } else if (target.endsWith("/answer") || target.endsWith("/withdraw")) {
+                                    response.json(200, "{\"ok\":true}");
+                                } else {
+                                    response.send(404, null, "");
+                                }
+                            }, "/api/v1/plans/fix-relay/decisions/Q-PLAN", "/api/v1/epics/relay-hardening/decisions/Q-EPIC",
+                            "/api/v1/entries/ent-41/decisions/Q-ENTRY"));
 
         assertGerman("der Plan wartet darauf.", "answer", "Q-PLAN", "later");
         assertGerman("du hast den Plan gebeten, neu zu \u00fcberlegen.", "answer", "Q-PLAN", "withdraw");
@@ -163,13 +165,13 @@ class AnswerRefusalTest {
         var dissenter = text();
         var firstReason = text();
         var summary = text();
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target())) {
                 response.json(200, dissentEnvelope(firstVoter, firstReason, dissenter, summary));
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var code = run("en", new byte[0], "answer", "Q-001", "--no-input");
 
@@ -184,13 +186,13 @@ class AnswerRefusalTest {
         var supporter = text();
         var dissenter = text();
         var summary = text();
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target())) {
                 response.json(200, sharedReasonEnvelope(supporter, dissenter, summary));
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var code = run("en", new byte[0], "answer", "Q-001", "--no-input");
 
@@ -200,7 +202,7 @@ class AnswerRefusalTest {
     }
 
     @Test
-    @DisplayName("with --plan a 404 on the answer sends nothing to the unscoped path")
+    @DisplayName("with --plan a 404 on the answer asks no other path")
     void scopedNotFoundStaysScoped() throws Exception {
         var planId = text();
         var targets = new ArrayList<String>();
@@ -218,7 +220,7 @@ class AnswerRefusalTest {
 
         assertEquals(1, code);
         assertTrue(err.toString().contains("This entry does not exist"), err.toString());
-        assertTrue(targets.stream().noneMatch(t -> t.contains("/api/v1/questions/")), targets.toString());
+        assertTrue(targets.stream().allMatch(t -> t.contains(" /api/v1/plans/" + planId + "/decisions/Q-001")), targets.toString());
     }
 
     private static final String UNREADABLE = "Q-001 could not be read, so it is not known whether it has parts;"
@@ -231,14 +233,14 @@ class AnswerRefusalTest {
     void failedFirstReadIsUnreadable(int status, String command) throws Exception {
         var failure = text();
         var posted = new ArrayList<String>();
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             if ("GET".equals(request.method())) {
                 response.json(status, errorBody(failure));
             } else {
                 posted.add(request.target());
                 response.json(200, "{\"ok\":true}");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var code = run("en", new byte[0], command.split(" "));
 
@@ -255,14 +257,14 @@ class AnswerRefusalTest {
     @DisplayName("a transport failure on the first read is as unreadable as a refused one: the line on stderr, exit 1, nothing sent")
     void transportFailureOnTheFirstReadIsUnreadable(String command) throws Exception {
         var posted = new ArrayList<String>();
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             if ("GET".equals(request.method())) {
                 response.raw("this is no http response\r\n\r\n");
             } else {
                 posted.add(request.target());
                 response.json(200, "{\"ok\":true}");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var code = run("en", new byte[0], command.split(" "));
 
@@ -288,14 +290,14 @@ class AnswerRefusalTest {
             default -> "not json " + text();
         };
         var posted = new ArrayList<String>();
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             if ("GET".equals(request.method())) {
                 response.json(200, body);
             } else {
                 posted.add(request.target());
                 response.json(200, "{\"ok\":true}");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var code = run("en", new byte[0], "answer", "Q-001", argument);
 
@@ -310,15 +312,15 @@ class AnswerRefusalTest {
     @Test
     @DisplayName("an option key of ten digits is shown, never parsed into an exception")
     void tenDigitOptionKey() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target())) {
                 response.json(200, envelope("Q-001", "plan", "plan", "plan storage-v2", "pm-mcp-clients")
                                     .replace("{\"key\": \"1\", \"label\": \"Yes\"}",
                                                         "{\"key\": \"9999999999\", \"label\": \"Yes\"}, {\"key\": \"2\", \"label\": \"No\"}"));
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var code = run("en", new byte[0], "answer", "Q-001", "--no-input");
 
@@ -334,15 +336,15 @@ class AnswerRefusalTest {
                         "withdraw | already_answered | The question was already answered elsewhere."})
     @DisplayName("a decision refusal of later and withdraw prints the decision and exits 1, never the console's error pattern")
     void decisionRefusalOfLaterAndWithdraw(String act, String code, String text) throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, planEnvelope());
-            } else if (request.target().startsWith("/api/v1/decisions/Q-001/")) {
+            } else if (request.target().startsWith("/api/v1/plans/fix-relay/decisions/Q-001/")) {
                 response.json(409, "{\"error\":\"%s\"}".formatted(code));
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var exit = run("en", new byte[0], "answer", "Q-001", act);
 
@@ -355,31 +357,42 @@ class AnswerRefusalTest {
     @Test
     @DisplayName("a direct answer refused as a conflict prints the decision as it stands and exits 1")
     void directAnswerConflictPrintsTheDecision() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, planEnvelope());
-            } else if ("/api/v1/decisions/Q-001/answer".equals(request.target())) {
+        var refused = new AtomicBoolean();
+        var before = Generators.letterStrings(12, 16).next();
+        var now = Generators.letterStrings(17, 20).next();
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, titled(planEnvelope(), refused.get() ? now : before));
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(request.target())) {
+                refused.set(true);
                 response.json(409, "{\"error\":\"conflict\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var exit = run("en", new byte[0], "answer", "Q-001", "1");
 
         assertAll(
                             () -> assertEquals(1, exit, err.toString()),
-                            () -> assertTrue(err.toString().contains("Something changed in the meantime"), err.toString()));
+                            () -> assertTrue(err.toString().contains("Something changed in the meantime"), err.toString()),
+                            () -> assertTrue(out.toString().contains(now), out.toString()),
+                            () -> assertFalse(out.toString().contains(before), out.toString()));
+    }
+
+    /** The envelope with another title. */
+    private static String titled(String envelope, String title) {
+        return envelope.replaceFirst("\"title\": *\"[^\"]*\"", "\"title\": \"" + title + "\"");
     }
 
     @Test
     @DisplayName("an interactive answer refused as invalid prints the refusal and asks the part again")
     void interactiveInvalidAnswerAsksAgain() throws Exception {
         var posts = new AtomicInteger();
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, planEnvelope());
-            } else if ("/api/v1/decisions/Q-001/answer".equals(request.target())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(request.target())) {
                 if (posts.incrementAndGet() == 1) {
                     response.json(422, "{\"error\":\"invalid_answer\",\"message\":\"no such option\"}");
                 } else {
@@ -388,7 +401,7 @@ class AnswerRefusalTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var exit = run("en", "1\n1\n".getBytes(StandardCharsets.UTF_8), "answer", "Q-001", "-i");
 
@@ -404,15 +417,15 @@ class AnswerRefusalTest {
     @Test
     @DisplayName("an interactive answer refused as a conflict prints the decision and exits 1")
     void interactiveConflictExitsOne() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, planEnvelope());
-            } else if ("/api/v1/decisions/Q-001/answer".equals(request.target())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(request.target())) {
                 response.json(409, "{\"error\":\"already_answered\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var exit = run("en", "1\n".getBytes(StandardCharsets.UTF_8), "answer", "Q-001", "-i");
 
@@ -425,10 +438,10 @@ class AnswerRefusalTest {
     @DisplayName("an interactive answer refused as dependency_unanswered names the part and asks again")
     void interactiveDependencyUnansweredAsksAgain() throws Exception {
         var posts = new AtomicInteger();
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, planEnvelope());
-            } else if ("/api/v1/decisions/Q-001/answer".equals(request.target())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(request.target())) {
                 if (posts.incrementAndGet() == 1) {
                     response.json(422, "{\"error\":\"dependency_unanswered\"}");
                 } else {
@@ -437,7 +450,7 @@ class AnswerRefusalTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var exit = run("en", "1\n1\n".getBytes(StandardCharsets.UTF_8), "answer", "Q-001", "-i");
 
@@ -451,19 +464,19 @@ class AnswerRefusalTest {
 
     @ParameterizedTest(name = "in {0}: {1}")
     @CsvSource(delimiter = '|', value = {
-                        "en | Error reading interactive input: ",
-                        "de | Fehler beim Lesen der Eingabe: "})
-    @DisplayName("an input error of the dialogue is a refusal: its line on stderr, never on stdout, exit 1")
-    void interactiveInputErrorOnStderr(String language, String text) throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+                        "en | The connection broke: it is not known whether the answer to Q-001 was taken.",
+                        "de | Die Verbindung ist abgebrochen: Es ist nicht bekannt, ob die Antwort auf Q-001 angenommen wurde."})
+    @DisplayName("an answer without a readable reply is not known to be taken: its line on stderr, never on stdout, exit 1")
+    void unknownActOnStderr(String language, String text) throws Exception {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, planEnvelope());
-            } else if ("/api/v1/decisions/Q-001/answer".equals(request.target())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(request.target())) {
                 response.raw("this is no http response\r\n\r\n");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var exit = run(language, "1\n".getBytes(StandardCharsets.UTF_8), "answer", "Q-001", "-i");
 
@@ -483,15 +496,15 @@ class AnswerRefusalTest {
     void decisionRefusalInGerman(String act, String code, @Nullable String message, String text) throws Exception {
         var body = message == null || message.isBlank() ? "{\"error\":\"%s\"}".formatted(code)
                             : "{\"error\":\"%s\",\"message\":\"%s\"}".formatted(code, message);
-        fixture.start((request, response) -> {
-            if ("/api/v1/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, planEnvelope());
-            } else if (request.target().startsWith("/api/v1/decisions/Q-001/")) {
+            } else if (request.target().startsWith("/api/v1/plans/fix-relay/decisions/Q-001/")) {
                 response.json(409, body);
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
         var exit = run("de", new byte[0], "answer", "Q-001", act);
 

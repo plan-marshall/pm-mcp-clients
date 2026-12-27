@@ -14,6 +14,7 @@
  */
 
 import { get, writable } from 'svelte/store';
+import { decisionPathIn, MACHINE_ID } from '../api/decisionAddress';
 import {
   apiClient,
   type NeedsOperatorItem,
@@ -140,7 +141,9 @@ function kindOf(wire: string | null | undefined): AttentionKind | null {
   if (value === 'waiver_request') return 'waiver';
   if (value === 'operator_wait') return 'waits_for_you';
   if (value === 'integrity_pause') return 'integrity_hold';
-  return (ATTENTION_KINDS as readonly string[]).includes(value) ? (value as AttentionKind) : 'other';
+  return (ATTENTION_KINDS as readonly string[]).includes(value)
+    ? (value as AttentionKind)
+    : 'other';
 }
 
 /**
@@ -181,7 +184,7 @@ function itemsOf(items: NeedsOperatorItem[] | null | undefined): AttentionItem[]
 /**
  * The id a link names under a path, decoded.
  *
- * @param link the link the runtime serves, e.g. `/api/v1/decisions/Q-009`
+ * @param link the link the runtime serves, e.g. `/api/v1/plans/fix-relay/decisions/Q-009`
  * @param prefix the API path the id follows, e.g. `/decisions/`
  * @returns the id, or `null` when the link names another resource
  */
@@ -239,11 +242,21 @@ function targetOfLink(link: string | null): string | null {
   if (!link) return null;
   if (link.includes('/system/cleanup')) return '/system/cleanup';
   if (link.includes('/credentials/')) return '/settings?tab=credentials';
-  const decision = idIn(link, '/decisions/');
-  if (decision) return `/decisions/${encodeURIComponent(decision)}`;
   const plan = idIn(link, '/plans/');
-  if (plan) return `/plans/${encodeURIComponent(plan)}`;
   const epic = idIn(link, '/epics/');
+  const decision = idIn(link, '/decisions/');
+  if (decision) {
+    // Another scope can ask a question of the same id, so the address names the scope as well.
+    const scope =
+      plan ??
+      epic ??
+      idIn(link, '/entries/') ??
+      idIn(link, '/projects/') ??
+      (link.includes('/machine/') ? MACHINE_ID : null);
+    const id = scope === null ? decision : `${scope}/${decision}`;
+    return `/decisions/${encodeURIComponent(id)}`;
+  }
+  if (plan) return `/plans/${encodeURIComponent(plan)}`;
   if (epic) return `/epics/${encodeURIComponent(epic)}`;
   const project = idIn(link, '/projects/');
   if (project) return `/projects/${encodeURIComponent(project)}`;
@@ -536,7 +549,7 @@ function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | 
       remaining.set(identity, count - 1);
       continue;
     }
-    const decision = attentionDecisionOf(item);
+    const decision = decisionPathIn(item.link);
     if (decision !== null && apiClient.takeLocalAnswer(decision)) {
       continue;
     }
@@ -641,4 +654,3 @@ export async function handleNeedsOperatorChanged(): Promise<void> {
     }));
   }
 }
-

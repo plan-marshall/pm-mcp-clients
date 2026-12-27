@@ -57,7 +57,7 @@ class ConsoleCompleterTest {
             switch (request.target()) {
                 case "/api/v1/machine/needs-operator" -> response.json(200, """
                                     {"page":1,"total_pages":%d,"has_newer":false,"has_older":%b,"total":3,"items":[
-                                      {"kind":"decision","link":"/api/v1/decisions/Q-007",
+                                      {"kind":"decision","link":"/api/v1/plans/fix-relay/decisions/Q-007",
                                        "plan":{"id":"fix-relay","title":"Fix Relay%s"},"blocks":"plan"},
                                       {"kind":"waiver","link":"/api/v1/waivers/WR-2",
                                        "plan":{"id":"drop-legacy-api","title":"Drop legacy API"},"blocks":"plan"},
@@ -66,7 +66,7 @@ class ConsoleCompleterTest {
                                     """.formatted(pagedNeeds ? 2 : 1, pagedNeeds, suffix));
                 case "/api/v1/machine/needs-operator?page=2" -> response.json(200, """
                                     {"page":2,"total_pages":2,"has_newer":true,"has_older":false,"total":4,"items":[
-                                      {"kind":"decision","link":"/api/v1/decisions/Q-200",
+                                      {"kind":"decision","link":"/api/v1/plans/fix-relay/decisions/Q-200",
                                        "plan":{"id":"fix-relay","title":"Fix Relay"},"blocks":"plan"}]}
                                     """);
                 case "/api/v1/plans" -> response.json(200, """

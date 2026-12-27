@@ -140,7 +140,7 @@ class OverviewKeysTest {
     }
 
     private static String decision(String id) {
-        return "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/" + id
+        return "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/" + id
                             + "\",\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
                             + "\"plan\":{\"id\":\"" + PLAN + "\",\"title\":\"Plan One\"},"
                             + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}";
@@ -380,7 +380,7 @@ class OverviewKeysTest {
     @Test
     @DisplayName("a filter keeps digits bound to the displayed need number, not the filtered row index")
     void filteredDigitsKeepTheDisplayedNumber() throws Exception {
-        var second = "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-2\","
+        var second = "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-2\","
                             + "\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
                             + "\"plan\":{\"id\":\"plan-2\",\"title\":\"Plan Two\"},"
                             + "\"since\":\"2026-10-20T10:00:00Z\",\"blocks\":\"plan\"}";

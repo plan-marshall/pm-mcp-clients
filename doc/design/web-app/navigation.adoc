@@ -187,7 +187,7 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 |What |How it is written
 
 |An object
-|its path: `/projects/{id}`, `/epics/{id}`, `/plans/{id}`, `/plans/{id}/tasks/{task}`, `/decisions/{id}`, `/reports/{id}`; the chain to its left is derived from the object (a plan names its project and its epic), never written into the address
+|its path: `/projects/{id}`, `/epics/{id}`, `/plans/{id}`, `/plans/{id}/tasks/{task}`, `/decisions/{id}`, `/reports/{id}`; the chain to its left is derived from the object (a plan names its project and its epic), never written into the address. The `{id}` of a decision is its question id, or its address across scopes, `<scope id>/<question id>` with the slash encoded, which a link uses that knows the scope and every row whose id another open decision shares. A question id is resolved once, when the address is opened: when that decision leaves, the view goes on as for any decision that left, and never shows another one of the same id at that address
 
 |The scope of a lens
 |the selected project of Running work: `/overview?project={id}`

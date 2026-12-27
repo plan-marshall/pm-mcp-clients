@@ -81,7 +81,7 @@ class AnswerDialogueIT {
             assertTrue(screen.contains("2 of 3 votes"), screen);
             assertTrue(screen.contains("Against it (quorum-b)"), screen);
             assertTrue(screen.contains("Q-007 answered"), screen);
-            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/decisions/Q-007/answer")));
+            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/plans/fix-relay/decisions/Q-007/answer")));
             assertNotNull(sent);
             assertEquals("1", sent.get("option"), String.valueOf(sent));
         }
@@ -98,7 +98,7 @@ class AnswerDialogueIT {
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("Q-007 answered"), session.screenText());
-            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/decisions/Q-007/answer")));
+            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/plans/fix-relay/decisions/Q-007/answer")));
             assertNotNull(sent);
             assertEquals("rebase onto main", sent.get("words"), String.valueOf(sent));
         }
@@ -116,7 +116,7 @@ class AnswerDialogueIT {
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("Waived CI check · integration-tests for fix-relay"), session.screenText());
-            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/decisions/WR-2/answer")));
+            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/plans/fix-relay/decisions/WR-2/answer")));
             assertNotNull(sent);
             assertEquals("waive", sent.get("action"), String.valueOf(sent));
             assertEquals(reason, sent.get("reason"), String.valueOf(sent));
@@ -163,7 +163,7 @@ class AnswerDialogueIT {
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("Q-007 stays open"), session.screenText());
-            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/decisions/Q-007/answer")));
+            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/plans/fix-relay/decisions/Q-007/answer")));
             assertNotNull(sent);
             assertEquals("later", sent.get("action"), String.valueOf(sent));
         }
@@ -204,7 +204,7 @@ class AnswerDialogueIT {
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("Q-012 answered"), session.screenText());
-            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/decisions/Q-012/answer")));
+            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/plans/storage-v2/decisions/Q-012/answer")));
             assertNotNull(sent);
             var answers = JsonTree.asObject(sent.get("part_answers"));
             assertNotNull(answers, String.valueOf(sent));
@@ -220,7 +220,7 @@ class AnswerDialogueIT {
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("✓ Q-007 answered: Rebase onto main"), session.screenText());
-            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/decisions/Q-007/answer")));
+            var sent = JsonTree.asObject(JsonTree.parse(lastBody(harness, "/api/v1/plans/fix-relay/decisions/Q-007/answer")));
             assertNotNull(sent);
             assertEquals("2", sent.get("option"), String.valueOf(sent));
         }

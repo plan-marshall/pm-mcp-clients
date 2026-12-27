@@ -20,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonFormatException;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.source.lesson.LessonPremiseCheckResult;
 import de.planmarshall.api.source.lesson.LessonPremiseEvidence;
@@ -49,7 +50,7 @@ public final class LessonSourceCommand implements Callable<Integer> {
     private static final String PATH_PROJECTS_PREFIX = "/api/v1/projects/";
     private static final String SEGMENT_SOURCES_LESSONS = "/sources/lessons/";
     private static final String SUFFIX_PREMISE_CHECK = "/premise-check";
-    private static final String SUFFIX_RELEASE = "/release";
+    private static final String ACTION_RELEASE = "/actions/lesson_release";
     private static final String RELEASE_REFUSED = "lesson_source.release.refused";
     private static final String NONE = "none";
     private static final String PARAM_LESSON = "lesson";
@@ -224,7 +225,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
                 return 1;
             }
             var response = context.runtime(true).send(HttpRequest.json("POST",
-                                lessonPath(projectId, lesson, SUFFIX_RELEASE), "{}"));
+                                PATH_PROJECTS_PREFIX + OperatorUrlUtil.encodePathSegment(projectId) + ACTION_RELEASE,
+                                JsonTree.write(Map.of("lesson_id", lesson))));
             var result = refusal(response);
             if (result == null) {
                 requireOk("lesson release", response);

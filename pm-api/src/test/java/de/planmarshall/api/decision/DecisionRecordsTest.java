@@ -47,7 +47,7 @@ class DecisionRecordsTest {
         void shouldKeepUnreadableDeliveryTimeUnknown() throws Exception {
             var id = "Q-" + Generators.integers(1, 999).next();
 
-            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "delivered_at", "yesterday"));
+            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan", "delivered_at", "yesterday"));
 
             assertAll(
                     () -> assertNull(envelope.deliveredAt()),
@@ -85,8 +85,8 @@ class DecisionRecordsTest {
             var id = "Q-" + Generators.integers(1, 999).next();
             var blank = " ".repeat(Generators.integers(1, 3).next());
 
-            var absent = DecisionEnvelope.fromMap(Map.of("id", id));
-            var blanked = DecisionEnvelope.fromMap(Map.of("id", id, "blocks", blank));
+            var absent = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan"));
+            var blanked = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan", "blocks", blank));
 
             assertAll(
                     () -> assertEquals(NeedsOperatorItem.BLOCKS_OTHER, absent.blocks()),
@@ -120,7 +120,7 @@ class DecisionRecordsTest {
             var result = Generators.nonBlankStrings().next();
             var reason = Generators.nonBlankStrings().next();
 
-            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "phase", phase, "role", role, "kind", "waiver",
+            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan", "phase", phase, "role", role, "kind", "waiver",
                     "gate", gate, "result", result, "reason", reason, "parts", List.of(id)));
 
             assertAll(
@@ -140,7 +140,7 @@ class DecisionRecordsTest {
         void shouldTakeWaiverFromIdPrefix(String prefix) throws Exception {
             var id = prefix + Generators.integers(1, 999).next();
 
-            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "parts", "none"));
+            var envelope = DecisionEnvelope.fromMap(Map.of("id", id, "scope", "plan", "parts", "none"));
 
             assertEquals("WR-".equals(prefix), envelope.isWaiver());
         }
@@ -152,7 +152,7 @@ class DecisionRecordsTest {
             var json = JsonTree.write(List.of(id));
 
             var envelope = new DecisionEnvelope(id, 1, id, null, id, DecisionScope.PLAN, null, null, "plan",
-                    Reversibility.REVERSIBLE, null, null, null, null, false, null, null, null, null, null, null);
+                    Reversibility.REVERSIBLE, null, null, null, null, false, null, null, null, null, null, null, null);
 
             assertAll(
                     () -> assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromJson(json)),
@@ -165,10 +165,37 @@ class DecisionRecordsTest {
     void scopeEnum() {
         assertEquals(DecisionScope.PLAN, DecisionScope.fromValue("plan"));
         assertEquals(DecisionScope.EPIC, DecisionScope.fromValue("epic"));
+        assertEquals(DecisionScope.ENTRY, DecisionScope.fromValue("entry"));
         assertEquals(DecisionScope.PROJECT_SETUP, DecisionScope.fromValue("setup"));
         assertEquals(DecisionScope.PROJECT_SETUP, DecisionScope.fromValue("project_setup"));
         assertEquals(DecisionScope.MACHINE, DecisionScope.fromValue("machine"));
         assertThrows(IllegalArgumentException.class, () -> DecisionScope.fromValue("unknown"));
+    }
+
+    @Test
+    @DisplayName("an answer that names no revision is refused: it is not known what it answers")
+    void answerWithoutRevisionIsRefused() {
+        var answer = JsonTree.write(Map.of("option", Generators.nonBlankStrings().next()));
+
+        assertThrows(JsonFormatException.class, () -> DecisionAnswerRequest.fromJson(answer));
+    }
+
+    @Test
+    @DisplayName("a decision of a scope this version does not know is refused, never read as a plan's")
+    void unknownScopeIsRefused() {
+        var decision = JsonTree.write(Map.of("id", "Q-007", "scope", "x-" + Generators.letterStrings(3, 9).next()));
+
+        assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromJson(decision));
+    }
+
+    @Test
+    @DisplayName("a decision that names neither a scope nor a plan is refused, never read as a plan's")
+    void absentScopeIsRefused() throws Exception {
+        var plan = Generators.letterStrings(3, 9).next();
+
+        assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromJson("{\"id\":\"Q-007\"}"));
+        assertEquals(DecisionScope.PLAN,
+                DecisionEnvelope.fromJson(JsonTree.write(Map.of("id", "Q-007", "plan", plan))).scope());
     }
 
     @Test
@@ -268,7 +295,7 @@ class DecisionRecordsTest {
                 "Q-007", revision, title, "Conflict", subject,
                 DecisionScope.PLAN, "execute", "implement", "plan", Reversibility.REVERSIBLE,
                 "The change conflicts with main", Map.of("file", "RelayServer.java", "conflict_line", 42),
-                List.of(part1), now, false, null, null, null, project, plan, null
+                List.of(part1), now, false, null, null, null, project, plan, null, plan + "/Q-007"
         );
 
         var json = envelope.toJson();
@@ -291,6 +318,7 @@ class DecisionRecordsTest {
                 () -> assertEquals(DecisionScope.PLAN, parsed.scope()),
                 () -> assertEquals(project, parsed.project()),
                 () -> assertEquals(plan, parsed.plan()),
+                () -> assertEquals(plan + "/Q-007", parsed.address()),
                 () -> assertEquals("execute", parsed.askingPhase()),
                 () -> assertEquals("implement", parsed.askingRole()),
                 () -> assertEquals("plan", parsed.blocks()),
@@ -325,7 +353,7 @@ class DecisionRecordsTest {
                 "WR-2", 1, "Waiver for coverage gate", null, "plan fix-relay",
                 DecisionScope.PLAN, "execute", "implement", "plan", Reversibility.COSTLY,
                 "Coverage below 80%", null, List.of(), Instant.now(),
-                true, waiverGate, waiverResult, waiverReason, null, null, null
+                true, waiverGate, waiverResult, waiverReason, null, null, null, null
         );
 
         var json = envelope.toJson();
@@ -342,12 +370,13 @@ class DecisionRecordsTest {
         var ownWords = Generators.nonBlankStrings().next();
         var note = Generators.nonBlankStrings().next();
         var device = Generators.nonBlankStrings().next();
-        var req = new DecisionAnswerRequest(Map.of("1", "2"), "2", ownWords, note, "answer", null, "cli",
+        var req = new DecisionAnswerRequest(Generators.integers(1, 100).next(), Map.of("1", "2"), "2", ownWords, note, "answer", null, "cli",
                 device, null);
         var json = req.toJson();
         var parsed = DecisionAnswerRequest.fromJson(json);
 
         assertAll(
+                () -> assertEquals(req.revision(), parsed.revision()),
                 () -> assertEquals("2", parsed.option()),
                 () -> assertEquals(ownWords, parsed.ownWords()),
                 () -> assertEquals(note, parsed.note()),
@@ -385,7 +414,7 @@ class DecisionRecordsTest {
         var answer = Generators.nonBlankStrings().next();
         var env = new DecisionEnvelope("Q-001", 1, "Title", null, "plan pln-1", DecisionScope.PLAN,
                 "refine", "planner", "plan", Reversibility.REVERSIBLE, null, null, List.of(), Instant.now(),
-                false, null, null, null, null, null, null);
+                false, null, null, null, null, null, null, null);
 
         var opened = new DecisionOpenedEvent(env);
         assertEquals("decision.opened", DecisionOpenedEvent.EVENT_NAME);
@@ -428,22 +457,22 @@ class DecisionRecordsTest {
     @Test
     @DisplayName("DecisionAnswerRequest serializes reason and parses option fallback")
     void decisionAnswerRequestReasonAndOptionFallback() throws Exception {
-        var req = new DecisionAnswerRequest(Map.of(), null, null, null, "waive", "build passed", "cli", null, null);
+        var req = new DecisionAnswerRequest(Generators.integers(1, 100).next(), Map.of(), null, null, null, "waive", "build passed", "cli", null, null);
         var json = req.toJson();
         assertTrue(json.contains("\"reason\":\"build passed\""));
 
-        var parsed = DecisionAnswerRequest.fromJson("{\"option\":\"opt1\"}");
+        var parsed = DecisionAnswerRequest.fromJson("{\"revision\":1,\"option\":\"opt1\"}");
         assertEquals("opt1", parsed.partAnswers().get("1"));
     }
 
     @Test
     @DisplayName("an answer without a channel reads back without one, never as cli")
-    void answerRequestWithoutChannelStaysAbsent() {
+    void answerRequestWithoutChannelStaysAbsent() throws Exception {
         var option = Generators.nonBlankStrings().next();
-        var request = new DecisionAnswerRequest(Map.of("1", option), option, null, null, "answer", null, null, null,
+        var request = new DecisionAnswerRequest(Generators.integers(1, 100).next(), Map.of("1", option), option, null, null, "answer", null, null, null,
                 null);
 
-        var parsed = DecisionAnswerRequest.fromMap(Map.of("option", option));
+        var parsed = DecisionAnswerRequest.fromMap(Map.of("revision", 1, "option", option));
 
         assertAll(
                 () -> assertNull(parsed.channel()),
@@ -473,7 +502,7 @@ class DecisionRecordsTest {
         var id = Generators.nonBlankStrings().next();
         var answer = Generators.nonBlankStrings().next();
         var device = Generators.nonBlankStrings().next();
-        var request = new DecisionAnswerRequest(Map.of("1", answer), answer, null, null, "answer", null, channel,
+        var request = new DecisionAnswerRequest(Generators.integers(1, 100).next(), Map.of("1", answer), answer, null, null, "answer", null, channel,
                 device, null);
         var event = new DecisionAnsweredEvent(id, answer, channel, device, null);
 
@@ -490,7 +519,7 @@ class DecisionRecordsTest {
         var requestId = Generators.nonBlankStrings().next();
         var id = Generators.nonBlankStrings().next();
         var answer = Generators.nonBlankStrings().next();
-        var request = new DecisionAnswerRequest(Map.of("1", answer), answer, null, null, "answer", null, "web",
+        var request = new DecisionAnswerRequest(Generators.integers(1, 100).next(), Map.of("1", answer), answer, null, null, "answer", null, "web",
                 null, requestId);
         var event = new DecisionAnsweredEvent(id, answer, "web", null, requestId);
         var withoutRequestId = new DecisionAnsweredEvent(id, answer, "web", null, null);

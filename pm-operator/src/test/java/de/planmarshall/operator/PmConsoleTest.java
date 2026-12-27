@@ -304,7 +304,7 @@ class PmConsoleTest {
     @Test
     @DisplayName("runs help, status, plans, and web commands in console REPL")
     void replCommandsExecution() throws Exception {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
             if ("/api/v1/status".equals(target)) {
                 response.json(200, """
@@ -320,19 +320,17 @@ class PmConsoleTest {
                                     + "\"phase_state\":\"running\",\"nodes\":[]}");
             } else if ("/api/v1/epics/storage-v2".equals(target)) {
                 response.json(200, "{\"id\":\"storage-v2\",\"state\":\"active\"}");
-            } else if ("/api/v1/questions".equals(target)) {
-                response.json(200, "[\"Q-007 (pending)\"]");
-            } else if (target.startsWith("/api/v1/questions/Q-007/answers")) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
-            } else if ("/api/v1/decisions/Q-007".equals(target) && "GET".equals(request.method())) {
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(target) && "GET".equals(request.method())) {
                 // answer reads the decision it answers before it sends the answer.
-                response.json(200, "{\"id\":\"Q-007\"}");
+                response.json(200, "{\"id\":\"Q-007\",\"scope\":\"plan\",\"plan\":\"fix-relay\"}");
             } else if ("/api/v1/web/pairings".equals(target)) {
                 response.json(201, "{\"code\":\"NEW-CODE1\",\"url\":\"http://127.0.0.1:7420/pair#code=NEW-CODE1\"}");
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
         var commands = String.join("\n",
                             "help",
@@ -374,7 +372,7 @@ class PmConsoleTest {
                             () -> assertTrue(output.contains("plan fix-relay (running)"), "Should list running plan"),
                             () -> assertTrue(output.contains("fix-relay · execute · running"), "Should show plan details"),
                             () -> assertTrue(output.contains("\"id\":\"storage-v2\""), "Should show epic details"),
-                            () -> assertTrue(output.contains("Q-007 (pending)"), "Should show questions"),
+                            () -> assertTrue(output.contains("  Q-007  plan "), () -> "Should show questions, but was:\n" + output),
                             () -> assertTrue(output.contains("✓ Q-007 answered: 2.") || output.contains("✓ Q-007 beantwortet: 2."), () -> "Should answer question, but was:\n" + output),
                             // The terminal of this test takes no clipboard sequence: the command is printed
                             // and the line claims no copy.

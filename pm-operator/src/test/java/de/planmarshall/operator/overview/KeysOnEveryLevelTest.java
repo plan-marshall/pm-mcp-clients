@@ -168,7 +168,7 @@ class KeysOnEveryLevelTest {
     }
 
     private static String decision(String id) {
-        return "{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/" + id
+        return "{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/" + id
                             + "\",\"project\":{\"id\":\"" + PROJECT + "\",\"title\":\"Project One\"},"
                             + "\"plan\":{\"id\":\"" + PLAN + "\",\"title\":\"Plan One\"},"
                             + "\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}";

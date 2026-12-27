@@ -45,6 +45,8 @@ import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.runtime.RuntimeClient;
+import de.planmarshall.operator.DecisionAddress;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorUrlUtil;
@@ -369,6 +371,18 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
+     * Reads the chat for a client that only watches it: a runtime that was stopped is not started for that.
+     *
+     * @param kind the subject kind
+     * @param id   the subject id
+     * @return the chat, as {@link #chat(String, String)} serves it
+     * @throws IOException when the runtime refuses, does not run, or cannot be reached
+     */
+    public ChatResource watchedChat(String kind, String id) throws IOException {
+        return readChat(context.runtime(false), chatRoutes(kind, id), kind + CHAT);
+    }
+
+    /**
      * Reads the chat after a turn or stream ended, falling back to {@code fallback} when a read
      * fails after the turn was already recorded.
      *
@@ -557,12 +571,20 @@ public record WorkActionsClient(OperatorContext context) {
 
     /**
      * @param id the decision
-     * @return the decision as the runtime serves it, or {@code null} when it cannot be read (it may be
-     *         answered already); the status line then names only its id and state
+     * @return the decision as the runtime serves it below the scope that asked it, or {@code null} when it
+     *         cannot be read (it may be answered already) or several scopes have one of that id; the status
+     *         line then names only its id and state
      */
     public @Nullable DecisionEnvelope decision(String id) {
         try {
-            var response = context.runtime(true).send(HttpRequest.get(DECISIONS + "/" + path(id)));
+            var runtime = context.runtime(true);
+            var open = Objects.requireNonNullElse(DecisionAddress.openDecisions(runtime), List.<DecisionAddress>of())
+                                .stream().filter(listed -> listed.id().equals(id)).distinct().toList();
+            var path = open.size() == 1 ? open.getFirst().path() : null;
+            if (path == null) {
+                return null;
+            }
+            var response = runtime.send(HttpRequest.get(path));
             if (response.status() == 200) {
                 return DecisionEnvelope.fromJson(response.bodyText());
             }
@@ -595,7 +617,11 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException when the runtime refuses or cannot be reached
      */
     private ChatResource readChat(ChatRoutes routes, String action) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(routes.chat()));
+        return readChat(context.runtime(true), routes, action);
+    }
+
+    private static ChatResource readChat(RuntimeClient runtime, ChatRoutes routes, String action) throws IOException {
+        var response = runtime.send(HttpRequest.get(routes.chat()));
         if (response.status() != 200) {
             throw new OperatorRefusedException(action, response);
         }

@@ -944,7 +944,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
     });
@@ -956,7 +956,7 @@ describe('DecisionView component', () => {
       await fireEvent.keyDown(within(detail).getByText('Select merge strategy'), { key: 'Enter' });
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
     });
@@ -1036,7 +1036,7 @@ describe('DecisionView component', () => {
 
       expect(apiClient.answerDecision).toHaveBeenCalledTimes(1);
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
     });
@@ -1361,9 +1361,465 @@ describe('DecisionView component', () => {
       await fireEvent.click(waive);
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'WR-001',
+        expect.objectContaining({ id: 'WR-001' }),
         answerPayload({ action: 'waive', reason: 'The gate is wrong for generated code' }),
       );
+    });
+
+    it('sends the revision that was shown, and shows the decision anew when it changed meanwhile', async () => {
+      // The runtime of this test records an answer to the current revision only.
+      const shown = { ...mockDecision, revision: 3 };
+      const current = {
+        ...shown,
+        revision: 4,
+        parts: [{ ...shown.parts[0], question: 'Which strategy, now that main moved?' }],
+      };
+      const recorded: unknown[] = [];
+      vi.mocked(apiClient.answerDecision).mockRestore();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValueOnce([shown]).mockResolvedValue([current]);
+      const request = vi
+        .spyOn(apiClient, 'request')
+        .mockImplementation(async (_method, _path, body) => {
+          const answered = (body as { revision?: number } | undefined)?.revision;
+          if (answered !== current.revision) throw new Error('conflict');
+          recorded.push(body);
+          return {} as never;
+        });
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByDisplayValue('merge'));
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(await screen.findByTestId('decision-revised-dec-101')).toHaveTextContent(
+        'The decision changed: the decision was revised. Please answer again.',
+      );
+      expect(screen.getByTestId('decision-detail')).toHaveTextContent(
+        'Which strategy, now that main moved?',
+      );
+      expect(request.mock.calls.filter(([method]) => method === 'POST')).toEqual([
+        [
+          'POST',
+          '/api/v1/plans/fix-relay/decisions/dec-101/answer',
+          expect.objectContaining({ option: 'merge', revision: 3 }),
+        ],
+      ]);
+      expect(recorded).toEqual([]);
+      expect(screen.getByDisplayValue('merge')).not.toBeChecked();
+    });
+
+    it('shows the newer revision also when another read overtakes the one after the refusal', async () => {
+      const emit = captureEvents();
+      const current = { ...mockDecision, revision: 2 };
+      const answers: Array<(list: DecisionEnvelope[]) => void> = [];
+      const reads = vi
+        .spyOn(apiClient, 'getDecisions')
+        .mockResolvedValueOnce([mockDecision])
+        .mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+      let refuse: (error: Error) => void = () => {};
+      vi.mocked(apiClient.answerDecision).mockReturnValue(
+        new Promise((_resolve, reject) => (refuse = reject)),
+      );
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      // The read of the refusal starts, and the one of the event overtakes it before it is answered.
+      await act(() => refuse(new Error('conflict')));
+      await emit('decision.changed', {});
+      await waitFor(() => expect(reads).toHaveBeenCalledTimes(3));
+      await act(() => answers[0]([mockDecision]));
+      const failure = 'Reload and repeat the act on the current version.';
+      expect(document.body).not.toHaveTextContent(failure);
+      await act(() => answers[1]([current]));
+
+      expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(failure);
+    });
+
+    it('says that a decision is closed when the refused answer found it gone', async () => {
+      vi.spyOn(apiClient, 'getDecisions')
+        .mockResolvedValueOnce([mockDecision, mockWaiver])
+        .mockResolvedValue([mockWaiver]);
+      vi.mocked(apiClient.answerDecision).mockRejectedValue(new Error('conflict'));
+      const detail = await renderOpen();
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(await screen.findByText('dec-101 is closed. Nothing was sent.')).toBeInTheDocument();
+      expect(rowOf('dec-101')).toBeNull();
+    });
+
+    describe('with one id in two scopes', () => {
+      const here = mockDecision;
+      const there: DecisionEnvelope = {
+        ...mockDecision,
+        title: 'Select the store',
+        subject: 'plan storage-v2',
+        plan: 'storage-v2',
+        address: 'storage-v2/dec-101',
+      };
+
+      async function openTitled(title: string): Promise<HTMLElement> {
+        const link = await waitFor(() => {
+          const found = [...document.querySelectorAll<HTMLAnchorElement>('a.row-link__title')].find(
+            (entry) => entry.textContent?.includes(title),
+          );
+          if (!found) throw new Error(`no row is titled ${title}`);
+          return found;
+        });
+        await fireEvent.click(link);
+        const detail = await screen.findByTestId('decision-detail');
+        await waitFor(() => expect(detail).toHaveTextContent(title));
+        return detail;
+      }
+
+      beforeEach(() => {
+        vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([here, there]);
+      });
+
+      it('opens each at an address of its own and keeps their answers apart', async () => {
+        render(DecisionView);
+        const other = await openTitled('Select the store');
+        expect(decodeURIComponent(window.location.pathname)).toBe('/decisions/storage-v2/dec-101');
+        await fireEvent.click(within(other).getByDisplayValue('merge'));
+
+        const first = await openTitled('Select merge strategy');
+        expect(decodeURIComponent(window.location.pathname)).toBe('/decisions/fix-relay/dec-101');
+        expect(within(first).getByDisplayValue('merge')).not.toBeChecked();
+
+        const again = await openTitled('Select the store');
+        expect(within(again).getByDisplayValue('merge')).toBeChecked();
+        await fireEvent.click(within(again).getByRole('button', { name: 'Decide' }));
+
+        expect(apiClient.answerDecision).toHaveBeenCalledWith(
+          expect.objectContaining({ plan: 'storage-v2' }),
+          expect.objectContaining({ option: 'merge' }),
+        );
+      });
+
+      it('opens the one its address names, and the first one for the id alone', async () => {
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'storage-v2/dec-101',
+        }));
+        render(DecisionView);
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
+        );
+
+        await act(() =>
+          runtimeStore.update((s) => ({ ...s, selectedDecisionId: 'dec-101' })),
+        );
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
+        );
+      });
+
+      it('keeps the answer to the one when the other is revised', async () => {
+        const emit = captureEvents();
+        render(DecisionView);
+        const first = await openTitled('Select merge strategy');
+        await fireEvent.click(within(first).getByDisplayValue('merge'));
+
+        await emit('decision.changed', { decision: { ...there, revision: 2 } });
+
+        expect(within(first).getByDisplayValue('merge')).toBeChecked();
+        expect(screen.queryByTestId('decision-revised-dec-101')).not.toBeInTheDocument();
+        expect(document.querySelectorAll('.decisions-tree [data-decision-id="dec-101"]')).toHaveLength(2);
+      });
+
+      it('keeps a reason dictated for one waiver out of the other', async () => {
+        const { stopIn } = allowDictation();
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          mockWaiver,
+          { ...mockWaiver, plan: 'storage-v2', subject: 'plan storage-v2' },
+        ]);
+        render(DecisionView);
+        await openTitled('fix-relay asks for a waiver');
+        const { answer } = await stopIn(screen.getByTestId('waiver-reason'));
+
+        await openTitled('storage-v2 asks for a waiver');
+        answer();
+
+        const reason = screen.getByTestId('waiver-reason');
+        await waitFor(() => expect(microphoneOf(reason)).not.toBeNull());
+        expect(reason).toHaveValue('');
+      });
+
+      it('drops only the one that was answered', async () => {
+        const emit = captureEvents();
+        const reads = vi.mocked(apiClient.getDecisions);
+        render(DecisionView);
+        const other = await openTitled('Select the store');
+        await fireEvent.click(within(other).getByDisplayValue('merge'));
+        await fireEvent.click(within(other).getByRole('button', { name: 'Decide' }));
+        await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+        const payload = vi.mocked(apiClient.answerDecision).mock.calls[0][1];
+        reads.mockResolvedValue([here]);
+
+        await emit('decision.answered', {
+          id: 'dec-101',
+          answer: 'merge',
+          channel: 'web',
+          request_id: payload.request_id,
+        });
+        await emit('decision.closed', { id: 'dec-101', outcome: 'answered' });
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
+        );
+        expect(document.querySelectorAll('.decisions-tree [data-decision-id="dec-101"]')).toHaveLength(1);
+        expect(screen.getByText('Decided: Merge main into branch')).toBeInTheDocument();
+      });
+
+      it('reads the list again for an event that does not say which one it means', async () => {
+        const emit = captureEvents();
+        const reads = vi.mocked(apiClient.getDecisions);
+        render(DecisionView);
+        await openTitled('Select merge strategy');
+        reads.mockResolvedValue([here]);
+
+        await emit('decision.answered', { id: 'dec-101', answer: 'merge', channel: 'cli' });
+
+        await waitFor(() =>
+          expect(document.querySelectorAll('.decisions-tree [data-decision-id="dec-101"]')).toHaveLength(1),
+        );
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+      });
+
+      const rows = () => document.querySelectorAll('.decisions-tree [data-decision-id="dec-101"]');
+      const scopeOf = (id: string) => ({ kind: 'plan', id, project_id: 'pm-mcp-clients' });
+
+      it('drops the one of the scope an event names, whichever is shown', async () => {
+        const emit = captureEvents();
+        render(DecisionView);
+        await openTitled('Select merge strategy');
+        const reads = vi.mocked(apiClient.getDecisions).mock.calls.length;
+
+        await emit('decision.answered', {
+          id: 'dec-101',
+          answer: 'merge',
+          channel: 'cli',
+          scope: scopeOf('storage-v2'),
+        });
+        await emit('decision.closed', { id: 'dec-101', scope: scopeOf('storage-v2') });
+
+        expect(rows()).toHaveLength(1);
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+        expect(apiClient.getDecisions).toHaveBeenCalledTimes(reads);
+      });
+
+      it('keeps the open one when the close of the other names no scope and comes after the reload', async () => {
+        const emit = captureEvents();
+        render(DecisionView);
+        await openTitled('Select merge strategy');
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([here]);
+        await emit('decision.answered', { id: 'dec-101', answer: 'merge', channel: 'cli' });
+        await waitFor(() => expect(rows()).toHaveLength(1));
+
+        await emit('decision.closed', { id: 'dec-101', outcome: 'answered' });
+
+        expect(rows()).toHaveLength(1);
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+      });
+
+      it('never takes a decision of an epic for the one of the plan an event names', async () => {
+        const emit = captureEvents();
+        const epic = {
+          ...mockDecision,
+          scope: 'epic',
+          title: 'Select the cut',
+          plan: undefined,
+          address: 'relay-hardening/dec-101',
+        };
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([epic]);
+        render(DecisionView);
+        await openTitled('Select the cut');
+
+        await emit('decision.closed', { id: 'dec-101', plan_id: 'storage-v2' });
+
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the cut');
+      });
+
+      it('goes back to the list, never to the other one, when the one shown by its id leaves', async () => {
+        const emit = captureEvents();
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'dec-101',
+        }));
+        render(DecisionView);
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
+        );
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([there]);
+
+        await emit('decision.changed', {});
+
+        await waitFor(() => expect(window.location.pathname).toBe('/decisions'));
+        expect(screen.queryByTestId('decision-detail')).not.toBeInTheDocument();
+      });
+
+      it('says that the one an address names is not open, although another has its id', async () => {
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([here]);
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'storage-v2/dec-101',
+        }));
+
+        render(DecisionView);
+
+        expect(await screen.findByTestId('decision-not-found')).toBeInTheDocument();
+      });
+
+      it('stays at the one shown while the filter hides it and the other one is closed', async () => {
+        const emit = captureEvents();
+        runtimeStore.update((s) => ({
+          ...s,
+          currentRoute: 'decision',
+          selectedDecisionId: 'dec-101',
+        }));
+        render(DecisionView);
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
+        );
+        await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'store' } });
+
+        await emit('decision.closed', { id: 'dec-101', scope: scopeOf('storage-v2') });
+
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+      });
+
+      it.each([
+        ['setup', { scope: 'setup', project: 'pm-mcp-clients' }, 'pm-mcp-clients/dec-101'],
+        [
+          'an entry, by its project',
+          { scope: 'entry', project: 'pm-mcp-clients', address: 'e-7/dec-101' },
+          'pm-mcp-clients/dec-101',
+        ],
+        ['the machine', { scope: 'machine', address: 'mac-1/dec-101' }, 'machine/dec-101'],
+      ])('opens the decision of %s a link names', async (_name, scope, id) => {
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          here,
+          { ...there, plan: undefined, project: undefined, address: undefined, ...scope },
+        ]);
+        runtimeStore.update((s) => ({ ...s, currentRoute: 'decision', selectedDecisionId: id }));
+
+        render(DecisionView);
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
+        );
+      });
+
+      it('shows in place the one of the plan, not that of an epic served before it', async () => {
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([
+          { ...here, scope: 'epic', plan: undefined, address: 'relay-hardening/dec-101' },
+          there,
+        ]);
+        render(DecisionView, {
+          inPlace: { id: 'dec-101', planId: 'storage-v2', onClose: vi.fn() },
+        });
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
+        );
+      });
+
+      it('follows the plan when the column in place moves to another one', async () => {
+        const { rerender } = render(DecisionView, {
+          inPlace: { id: 'dec-101', planId: 'fix-relay', onClose: vi.fn() },
+        });
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy'),
+        );
+
+        await rerender({ inPlace: { id: 'dec-101', planId: 'storage-v2', onClose: vi.fn() } });
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
+        );
+      });
+
+      it('reads the list again for an event that can mean another decision than the listed one', async () => {
+        const emit = captureEvents();
+        const unnamed = { ...here, scope: 'epic', plan: undefined, address: undefined } as DecisionEnvelope;
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([unnamed]);
+        render(DecisionView);
+        await openTitled('Select merge strategy');
+        vi.mocked(apiClient.getDecisions).mockClear();
+
+        await emit('decision.closed', {
+          id: 'dec-101',
+          address: 'storage-v2/dec-101',
+          scope: { kind: 'plan', id: 'storage-v2' },
+          outcome: 'answered',
+        });
+
+        await waitFor(() => expect(apiClient.getDecisions).toHaveBeenCalled());
+        expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select merge strategy');
+      });
+
+      it('shows in place the one of the plan', async () => {
+        render(DecisionView, {
+          inPlace: { id: 'dec-101', planId: 'storage-v2', onClose: vi.fn() },
+        });
+
+        await waitFor(() =>
+          expect(screen.getByTestId('decision-detail')).toHaveTextContent('Select the store'),
+        );
+      });
+    });
+
+    it('drops the answers to an older revision when a reload brings the newer one', async () => {
+      const emit = captureEvents();
+      vi.spyOn(apiClient, 'getDecisions')
+        .mockResolvedValueOnce([mockDecision])
+        .mockResolvedValue([{ ...mockDecision, revision: 2 }]);
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByDisplayValue('merge'));
+
+      await emit('decision.changed', {});
+
+      expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('merge')).not.toBeChecked();
+    });
+
+    it('refuses a decision of an unknown scope with a line and sends nothing', async () => {
+      vi.mocked(apiClient.answerDecision).mockRestore();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, scope: 'galaxy', plan: undefined },
+      ]);
+      const request = vi.spyOn(apiClient, 'request').mockResolvedValue({} as never);
+      const detail = await renderOpen();
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(
+        await screen.findByRole('alert'),
+      ).toHaveTextContent(
+        'Nothing was sent: this version does not know the scope of the decision. Reload the web app.',
+      );
+      expect(request.mock.calls.filter(([method]) => method === 'POST')).toEqual([]);
+    });
+
+    it('says that a waiver request changed when its answer is refused, and keeps the reason', async () => {
+      const revised = { ...mockWaiver, revision: 2, waiver_reason: 'The classes are generated anew' };
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValueOnce([mockWaiver]).mockResolvedValue([revised]);
+      vi.spyOn(apiClient, 'answerDecision').mockRejectedValue(new Error('conflict'));
+      const detail = await renderOpen('WR-001');
+      const reason = 'The gate is wrong for generated code';
+      await fireEvent.input(within(detail).getByLabelText('Your reason'), { target: { value: reason } });
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decline' }));
+
+      expect(await screen.findByTestId('decision-revised-WR-001')).toHaveTextContent(
+        'The decision changed: the decision was revised. Please answer again.',
+      );
+      expect(screen.getByTestId('decision-detail')).toHaveTextContent('The classes are generated anew');
+      expect(screen.getByLabelText('Your reason')).toHaveValue(reason);
     });
 
     it('says why a waiver answer failed and keeps the request', async () => {
@@ -1388,7 +1844,7 @@ describe('DecisionView component', () => {
 
       await fireEvent.click(within(detail).getByText(/None fits: let the plan think again/));
 
-      expect(apiClient.withdrawDecision).toHaveBeenCalledWith('dec-101');
+      expect(apiClient.withdrawDecision).toHaveBeenCalledWith(expect.objectContaining({ id: 'dec-101' }));
     });
 
     it('says why none fits failed and keeps the decision', async () => {
@@ -1594,7 +2050,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-multipart',
+        expect.objectContaining({ id: 'dec-multipart' }),
         answerPayload({ part_answers: { '1': '1', '2': '2' } }),
       );
     });
@@ -1610,7 +2066,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-several',
+        expect.objectContaining({ id: 'dec-several' }),
         answerPayload({ option: 'lint,test', note: undefined }),
       );
     });
@@ -1632,7 +2088,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-multipart',
+        expect.objectContaining({ id: 'dec-multipart' }),
         answerPayload({ part_answers: { '1': '1', '2': '2' }, note: 'Keep the store local' }),
       );
     });
@@ -1647,7 +2103,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
     });
@@ -1724,9 +2180,9 @@ describe('DecisionView component', () => {
 
       await fireEvent.click(within(detail).getByRole('button', { name: 'Correct' }));
 
-      expect(apiClient.interpretDecision).toHaveBeenCalledWith('dec-101', 'Use rebase please');
+      expect(apiClient.interpretDecision).toHaveBeenCalledWith(expect.objectContaining({ id: 'dec-101' }), 'Use rebase please');
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ words: 'Use rebase please', option: 'rebase', note: undefined }),
       );
     });
@@ -1948,6 +2404,37 @@ describe('DecisionView component', () => {
       );
     });
 
+    it.each([
+      ['epic', 'relay-hardening/dec-1', '/api/v1/epics/relay-hardening/decisions/dec-1/chat'],
+      ['entry', 'ent-41/dec-1', '/api/v1/entries/ent-41/decisions/dec-1/chat'],
+    ])('addresses the chat of a decision of scope %s below it', async (scope, address, path) => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, id: 'dec-1', plan: undefined, scope, address },
+      ]);
+      const request = arrangeChat();
+
+      await openTheChat('dec-1');
+
+      expect(request).toHaveBeenCalledWith('GET', path);
+    });
+
+    it('offers the chat of a decision of the machine disabled, with its reason', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, id: 'dec-1', plan: undefined, scope: 'machine', address: 'machine/dec-1' },
+      ]);
+      const request = arrangeChat();
+      const detail = await renderOpen('dec-1');
+
+      const chat = within(detail).getByRole('button', { name: /Chat about it first/ });
+      await fireEvent.click(chat);
+
+      expect(chat).toHaveAttribute('aria-disabled', 'true');
+      expect(detail).toHaveTextContent(
+        'A decision about this machine has no chat: no plan, epic or project asked it.',
+      );
+      expect(request.mock.calls.filter(([, path]) => String(path).includes('/chat'))).toEqual([]);
+    });
+
     it('keeps the answers enabled while the chat is open and idle', async () => {
       arrangeChat();
 
@@ -2080,7 +2567,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(card).getByRole('button', { name: 'Answer in these words' }));
 
       await waitFor(() =>
-        expect(apiClient.interpretDecision).toHaveBeenCalledWith('dec-101', 'Rebase onto main'),
+        expect(apiClient.interpretDecision).toHaveBeenCalledWith(expect.objectContaining({ id: 'dec-101' }), 'Rebase onto main'),
       );
       await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
       expect(await screen.findByText('I understood: Rebase onto main')).toBeInTheDocument();
@@ -2097,7 +2584,7 @@ describe('DecisionView component', () => {
 
       await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-101',
+        expect.objectContaining({ id: 'dec-101' }),
         answerPayload({ option: 'rebase', note: undefined }),
       );
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
@@ -2269,11 +2756,15 @@ describe('DecisionView component', () => {
       [mockWaiver, 'A waiver request offers no chat: the waiver is your override, not an answer to its content.'],
       [
         { ...mockDecision, id: 'dec-epic', plan: undefined, project: undefined, scope: 'epic' },
+        'Nothing was sent: this version does not know the scope of the decision. Reload the web app.',
+      ],
+      [
+        { ...mockDecision, id: 'dec-setup', plan: undefined, asking_role: undefined, project: 'pm', scope: 'setup' },
         'This question comes from the setup itself: no planning role can chat about it.',
       ],
       [
         { ...mockDecision, id: 'dec-machine', plan: undefined, project: undefined, scope: 'machine' },
-        'This question comes from the setup itself: no planning role can chat about it.',
+        'A decision about this machine has no chat: no plan, epic or project asked it.',
       ],
     ])('offers no chat for a decision it cannot address %#', async (decision, line) => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([decision]);
@@ -2498,7 +2989,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
 
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
-        'dec-multipart',
+        expect.objectContaining({ id: 'dec-multipart' }),
         answerPayload({
           part_answers: { '1': 'Use a file per plan, and say why', '2': '1' },
         }),

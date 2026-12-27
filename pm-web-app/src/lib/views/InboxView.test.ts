@@ -215,7 +215,7 @@ describe('InboxView component', () => {
         DECISIONS.map((id) =>
           itemOf({
             kind: 'decision',
-            link: `/api/v1/decisions/${id}`,
+            link: `/api/v1/plans/fix-relay/decisions/${id}`,
             project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients' },
             epic: { id: 'relay-hardening', title: 'Relay Hardening' },
             plan: { id: 'drop-legacy-api', title: 'Drop the legacy endpoints' },
@@ -311,7 +311,7 @@ describe('InboxView component', () => {
           itemOf({
             kind,
             link:
-              kind === 'decision' ? '/api/v1/decisions/Q-009' : `/api/v1/plans/plan-${kind}`,
+              kind === 'decision' ? '/api/v1/plans/fix-relay/decisions/Q-009' : `/api/v1/plans/plan-${kind}`,
             project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients' },
             plan: { id: `plan-${kind}`, title: 'Drop the legacy endpoints' },
             blocks: 'plan',

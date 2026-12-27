@@ -616,7 +616,7 @@ class ProjectsOverviewLevelTest {
     }
 
     private NeedsOperatorItem decisionItem(String id, String planTitle, long secondsAgo) {
-        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + id,
+        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/" + id,
                             new WorkLocation("proj-a", "Project Alpha", null), null,
                             new WorkLocation("plan-" + id.toLowerCase(), planTitle, null),
                             baseInstant.minusSeconds(secondsAgo), "plan");
