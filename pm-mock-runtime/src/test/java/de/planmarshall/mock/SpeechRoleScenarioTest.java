@@ -1132,7 +1132,7 @@ class SpeechRoleScenarioTest {
             try (var session = Session.onboarding()) {
                 session.allowBrowserAndLocal();
                 try (var exchange = session.client.open(HttpRequest.get("/api/v1/events")
-                        .withHeader("Authorization", session.auth))) {
+                             .withHeader("Authorization", session.auth))) {
                     var events = exchange.events();
                     var written = session.json(session.send(HttpRequest.json("PUT", path,
                             "{\"value\":[\"browser\"],\"revision\":0}")));
