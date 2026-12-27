@@ -14,7 +14,8 @@ import { loadMessages } from '../../../test/catalogue-fixture';
 // The demo form's unsaved-changes guard registers with SvelteKit's router, which a unit test has not.
 vi.mock('$app/navigation', () => ({ beforeNavigate: () => {}, goto: () => Promise.resolve() }));
 
-describe('/dev/components page fixture', () => {
+// Each test draws the whole page, which takes longer than the default limit on a machine that builds.
+describe('/dev/components page fixture', { timeout: 60_000 }, () => {
   beforeEach(() => {
     // The intent, outline and builder-check fixtures read the runtime through the client. A read that
     // never settles keeps them in their waiting state, so the counts of the other fixtures stay the
@@ -54,7 +55,7 @@ describe('/dev/components page fixture', () => {
     expect(labels.some((label) => label.endsWith(', light)') || label.endsWith(', dark)'))).toBe(
       false,
     );
-  }, 60_000);
+  });
 
   it('names both themes in German on the page itself (D3b)', () => {
     currentLocale.set('de');
@@ -77,7 +78,7 @@ describe('/dev/components page fixture', () => {
     });
     expect(labels.filter((label) => label.endsWith(', Helles Theme)'))).toHaveLength(2);
     expect(labels.filter((label) => label.endsWith(', Dunkles Theme)'))).toHaveLength(2);
-  }, 60_000);
+  });
 
   it.each([
     ['en', 'Brand', 'replan is reading the whole plan…'],
@@ -105,7 +106,6 @@ describe('/dev/components page fixture', () => {
         expect(titles).toContain(section);
       }
     },
-    60_000,
   );
 
   describe('the kinds, links, compose field and form result line (D1)', () => {

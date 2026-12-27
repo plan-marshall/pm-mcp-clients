@@ -386,7 +386,7 @@ describe('NavRail component', () => {
       const figure = screen.getByTestId('mascot-figure');
       const rail = renderRail(false);
 
-      reportBox(figure, 257, 320);
+      reportBox(figure, 218, 320);
       flushSync();
       expect(rail).not.toHaveClass('nav-rail--bear');
 
@@ -396,7 +396,7 @@ describe('NavRail component', () => {
       expect(rail).toHaveClass('nav-rail--bear');
 
       // The page widens again.
-      reportBox(figure, 257, 320);
+      reportBox(figure, 218, 320);
       flushSync();
       expect(rail).not.toHaveClass('nav-rail--bear');
     });
@@ -435,7 +435,7 @@ describe('NavRail component', () => {
       const bear = ruleOf(blockOf(stylesheet, BEAR_CONTAINER), '.nav-rail--bear .nav-rail__bear');
       const bust = mascotFiles('welcome', 'bust');
       expect(bear).toMatch(
-        new RegExp(`aspect-ratio:\\s*${bust.width}\\s*\\/\\s*${bust.height}\\s*;`),
+        new RegExp(String.raw`aspect-ratio:\s*${bust.width}\s*/\s*${bust.height}\s*;`),
       );
     });
 

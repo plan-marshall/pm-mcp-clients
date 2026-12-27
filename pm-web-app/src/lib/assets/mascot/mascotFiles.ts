@@ -36,7 +36,7 @@ export type MascotCrop = (typeof MASCOT_CROPS)[number];
 export interface MascotFiles {
   /** The `1×` file. */
   readonly src1x: string;
-  /** The `2×` file, twice the size of the `1×` file. */
+  /** The `2×` file, twice the size of the `1×` file, to within a pixel. */
   readonly src2x: string;
   /** The intrinsic width of the `1×` file, in px. */
   readonly width: number;

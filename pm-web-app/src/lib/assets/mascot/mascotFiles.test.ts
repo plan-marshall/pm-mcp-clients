@@ -62,7 +62,7 @@ describe('the files of the marshal', () => {
     const expected = POSES.flatMap((pose) =>
       ['full-1x', 'full-2x', 'bust-1x', 'bust-2x'].map((file) => `mascot-${pose}-${file}.webp`),
     );
-    const found = fs.readdirSync(APP).filter((file) => file.endsWith('.webp'));
+    const found = fs.readdirSync(APP).filter((file) => !file.endsWith('.ts'));
 
     expect(found.sort()).toEqual(expected.sort());
   });

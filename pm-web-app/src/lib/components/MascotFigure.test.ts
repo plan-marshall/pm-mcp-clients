@@ -242,7 +242,7 @@ describe('MascotFigure', () => {
       const before = get(mascotFiguresOnScreen);
       const { unmount } = render(MascotFigure, { props: { pose: 'welcome', height: 320 } });
 
-      reportBox(screen.getByTestId('mascot-figure'), 257, 320);
+      reportBox(screen.getByTestId('mascot-figure'), 218, 320);
       expect(get(mascotFiguresOnScreen)).toBe(before + 1);
 
       unmount();
@@ -289,14 +289,14 @@ describe('MascotFigure', () => {
       const before = get(mascotFiguresOnScreen);
       const { unmount } = render(MascotFigure, { props: { pose: 'welcome', height: 320 } });
       const figure = screen.getByTestId('mascot-figure');
-      reportBox(figure, 257, 320);
+      reportBox(figure, 218, 320);
       reportBox(figure, 0, 0);
 
       unmount();
 
       expect(get(mascotFiguresOnScreen)).toBe(before);
       // The destroyed figure's observer is disconnected and reports nothing any longer.
-      expect(reportBox(figure, 257, 320)).toBe(0);
+      expect(reportBox(figure, 218, 320)).toBe(0);
     });
 
     it('does not count a figure that draws nothing', () => {
