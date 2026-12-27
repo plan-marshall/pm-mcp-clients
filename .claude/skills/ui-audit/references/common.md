@@ -42,6 +42,7 @@ cover. Check before the run that each is in the session's list (SKILL.md, _Befor
 | web code | `modern-web-guidance` | Platform features rebuilt by hand; search and retrieve only, with `DISABLE_TELEMETRY=1`. |
 | web code | `pm-dev-frontend:javascript`, `pm-dev-frontend:css` | The project's standards for scripts and styles. |
 | web code | `a11y-enforcer:a11y-enforcer` | Accessibility that is visible in markup. |
+| web code | `frontend-design:frontend-design` | Tokens and components against the design system of `doc/design/`, never for a new look. |
 | cli visual | `a11y-enforcer:contrast` | The sixteen colours on both drawing palettes. |
 | cli code | `pm-dev-java:java-core`, `pm-dev-java:java-null-safety` | The Java rules. No installed skill covers picocli or JLine: their own documentation is the measure. |
 
@@ -166,13 +167,16 @@ differences as questions or findings; do not open the other client.
 ## Baseline and old ids
 
 The baseline is the newest earlier report of the same client and kind: `baseline=` when given, else the newest
-`ui-audit-*-<client>-<kind>` message in the inbox archive of the epic on `origin/main`, else the newest folder
-`.plan/temp/ui-audit/*-<client>-<kind>-*` with a `report.md`. With none, say so in the head.
+`ui-audit-*-<client>-<kind>` message in the inbox or inbox archive of any epic on `origin/main` (also an archived
+one), else the newest folder `.plan/temp/ui-audit/*-<client>-<kind>-*` with a `report.md`. With none, say so in the
+head.
 
 Every finding of the baseline gets one verdict, checked at its place and not assumed: `fixed`, `still open`,
 `partly`, `came back`, `overtaken by a decision`. The middle three are findings of this run that keep their id. On
 the first run of a series the older reports of the same client are its baseline, and each of their ids is reconciled
-the same way and named under `Old id`.
+the same way and named under `Old id`. Such older reports lie in the inbox archives of the epics, in
+`doc/claude_review/ux/` and, from before the dated folders, directly in `.plan/temp/ui-audit/`. They serve the
+reconciling of ids only: they are not a report `normal` can be measured against.
 
 ## Second look
 

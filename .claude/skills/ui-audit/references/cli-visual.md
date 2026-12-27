@@ -31,10 +31,13 @@ command, the keys typed before the capture (in steps, each step a screen of its 
 
 ## Taking the screens
 
+Run from the main checkout with the session sourced; the scripts read `$WT` and `$OUT` from it.
+
 ```bash
 S=.claude/skills/ui-audit/scripts
 node $S/cli/sets.mjs --set views --views                       # writes $OUT/sets/views.txt
 node $S/cli/sets.mjs --set verbs --verbs help,good
+node $S/cli/sets.mjs --set changed --ids V-plan-add.help,VIEW-overview  # rows by id: what changed, or a scope
 bash $S/cli/capture.sh views && bash $S/cli/capture.sh verbs   # one after the other: each is a build
 node $S/cli/render.mjs views && node $S/cli/compare.mjs views  # pictures, then pictures against the raw output
 node $S/manifest.mjs --sample 30 && node $S/sheets.mjs && node $S/viewer.mjs

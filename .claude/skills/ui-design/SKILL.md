@@ -25,10 +25,14 @@ Three ways of design work with one shared course. The call names the way and the
 | `add` | A new feature needs its place, its data and its screens. | `references/add.md` |
 | `rethink` | The design of a client, or of a large part, is itself in question. | `references/rethink.md` |
 
-A call without a way or a subject is asked for it, with the three ways and one line each; nothing starts before.
+A call without a way, a client or a subject is asked for it through the question dialog (for the way: the three
+ways and one line each); nothing starts before. A request in plain words is read as a call where it says all three
+("in the web app", "the look stays"), and the reading is said in the first line of the answer. The subject becomes a
+short name in lower case with hyphens, with the client in front (`web-reports`, `cli-overview`), for the run's folder.
 `references/boards.md` is loaded by every way when the first board is made. `epic=` is the epic the proposed plans
-go to; without it, the one active epic of `origin/main` (`git ls-tree --name-only origin/main .plan/orchestrator/`),
-and with several the operator is asked.
+go to; without it, the one epic of `origin/main` (`git ls-tree --name-only origin/main .plan/orchestrator/`; a
+finished one has moved to `.plan/archived-orchestrators/`). With several the operator is asked, at the start, with
+the way's first questions, and without holding the run: the epic is needed only in step 8.
 
 ## What this skill never does
 
@@ -47,19 +51,23 @@ and with several the operator is asked.
 
 ## The course, for all three ways
 
-1. **Start.** Check that what the way needs is there (below), and prepare the run:
-   `.claude/skills/ui-audit/scripts/prepare.sh --design <subject>` makes a worktree of `origin/main`, chooses free
+1. **Start.** Check that the skills of the way are there (_Skills_, below), and prepare the run:
+   `.claude/skills/ui-audit/scripts/prepare.sh --design <client>-<subject>` makes a worktree of `origin/main`, chooses free
    ports and writes `$OUT/session.env` with `OUT=.plan/temp/ui-design/<date>-<subject>`. A run that continues
-   (`round=`) uses the session that is there.
+   (`round=`) uses the session that is there. The opening questions of `add` and `rethink` need no screen and come
+   before step 2; the list of what stays in `rethink` is confirmed after step 2, when the recorded decisions are read.
 2. **Understand.** Read, before any idea: the newest `ui-audit` reports of the client (visual and code; with none
    newer than the last change of the subject's views, run `/ui-audit <client> visual normal scope=<the views>` first,
    as a call of that skill), the use cases the subject serves, the agreed design (`doc/design/README.adoc` and the
    documents of the client; a decision of the operator recorded there is a limit in `optimize` and `add`), and the
-   real screens: capture them into round 1 (`boards.md`). Write `$OUT/understanding.md`: who does what here and
+   real screens: capture them into round 1 (`.claude/skills/ui-design/kit/new-board.mjs "$OUT" --ids …`; load
+   `references/boards.md` now, it says how the app is started and what an id is). The reports of `ui-audit` are
+   found as its `references/common.md` says under _Baseline_; the last change of a view is `git log -1` on its files. Write `$OUT/understanding.md`: who does what here and
    how often, in how many steps today, what is known to be wrong (finding ids), what must stay.
 3. **Diverge.** Real alternatives, different in idea, in the number each way names. One is always what exists today.
 4. **Boards.** Every alternative as real screens with the app's own styles and real data, today beside proposed, one
-   state at a time, at both widths (`boards.md`).
+   state at a time, at both widths (`boards.md`). For the web app the widths are 1440 and 390 and the themes light
+   and dark; for the terminal client the sizes are 80x24 and 120x40 and the two drawing palettes, dark and light.
 5. **Criticize.** Before the operator sees anything: check the round (`kit/check.mjs --axe`), count for each
    alternative the steps of the subject's tasks, load `a11y-enforcer:contrast` for every new colour pair, and write
    on each board what it gains, what it costs and what it breaks. An alternative that does not survive this is taken
@@ -82,7 +90,8 @@ Every result names its way, its rounds, the questions asked with their answers, 
 ## Skills, called and never copied
 
 Load each when its step comes; take from it what the line says. At the start, check that those of the way are in the
-session's list of skills. A missing one is named to the operator, with what cannot be done without it; its content
+session's list of skills: all of the table for every way, except `mattpocock-skills:grilling` (`add` and `rethink`
+only) and, for the terminal client, the three rows that name web skills. A missing one is named to the operator, with what cannot be done without it; its content
 is never written from memory.
 
 | Skill | For |
@@ -101,8 +110,8 @@ is never written from memory.
 
 | Tool | For |
 |---|---|
-| `../ui-audit/scripts/prepare.sh --design <subject>`, `finish.sh` | Session, worktree, ports; the end |
-| `kit/new-board.mjs <run> [--ids …]` | The page of a round in one command, with today's screens |
+| `../ui-audit/scripts/prepare.sh --design <client>-<subject>`, `finish.sh` | Session, worktree, ports; the end |
+| `kit/new-board.mjs <run> [--ids …]` (all `kit/` paths: `.claude/skills/ui-design/kit/`) | The page of a round in one command, with today's screens |
 | `kit/capture.mjs <round> --ids …` | More real screens for a round |
 | `kit/check.mjs <round> [--axe]` | The round opens from disk, complete, in both themes |
 | `../ui-audit/scripts/cli/*` | Terminal screens as text, attributes and pictures |

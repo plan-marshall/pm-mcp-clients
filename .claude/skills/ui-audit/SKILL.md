@@ -1,6 +1,6 @@
 ---
 name: ui-audit
-description: Read-only audit of one client of this repository, the web app (pm-web-app) or the terminal client (pm-operator), either of what a person sees (visual) or of its code (code), in an own worktree, ending in one report with numbered findings and plan clusters. Use whenever the operator asks to audit, review, assess or check the UI, the web app, the terminal client, the screens, the look, the usability or the UI code, to repeat an earlier UI audit or review, or to see what changed since one, also when they do not say "audit". Not for fixing a finding, for one failing test or badge (theme-readability), or for proposing a new design (ui-design).
+description: Read-only audit of one client of this repository, the web app (pm-web-app) or the terminal client (pm-operator), either of what a person sees (visual) or of its code (code), in an own worktree, ending in one report with numbered findings and plan clusters. Use whenever the operator asks to audit, review, assess or check the UI, the web app, the terminal client, the screens, the look, the usability or the UI code, to repeat an earlier UI audit or review, or to see what changed since one, also when they do not say "audit". Not for fixing a finding, for debugging a failing test, for a red theme-readability check or badge (that is the skill theme-readability), or for proposing a new design (ui-design).
 ---
 
 # UI Audit
@@ -23,7 +23,8 @@ session runs it alone, directly for the operator, and a real run takes hours: th
 
 ## Before anything starts
 
-Settle the call first; none of this costs a worktree.
+Settle the call first, in this order; none of this costs a worktree. Everything that must be asked goes into one
+question dialog, and nothing is prepared before it is answered.
 
 - **Client and kind are both named, each once.** They have no default, because the four audits differ in cost by an
   order of magnitude and in what they may touch. Ask for a missing one with the question dialog, one question, the
@@ -31,12 +32,14 @@ Settle the call first; none of this costs a worktree.
 - **Visual or code, never both.** A call that names both kinds (`web visual code`, "look at the screens and the
   code") starts no audit: answer with the two calls to make and say which to run first if the operator wants a
   recommendation (visual, as its findings tell the code audit where to read). The reason is below under _Visual or
-  code_.
+  code_. The answer is plain text and ends the call: no epic is looked up, no reference file is read.
 - **The epic.** The active epics are the directories of `.plan/orchestrator/` on `origin/main`
-  (`git ls-tree --name-only origin/main .plan/orchestrator/`). One: use it. Several and no `epic=`: ask which. None:
-  the report is not filed, and the last line says so.
-- **What it needs is there.** `references/common.md` lists the skills each audit calls. Check that each is in this
-  session's skill list before the run; name a missing one to the operator and ask whether to go on without it. Its
+  (`git ls-tree --name-only origin/main .plan/orchestrator/`). A finished epic has moved to `.plan/archived-orchestrators/`, so every directory there counts. One: use it. Several
+  and no `epic=`: ask which, with "do not file" as a further choice. None: the report is not filed, and the last line
+  says so. The list is as fresh as the last fetch; `prepare.sh` fetches, and a difference seen then is asked again.
+- **What it needs is there.** Now read the two files of the call (below). `references/common.md` lists the skills
+  of each audit, and the file of the call may name one more: check that each skill of this call is in this session's
+  skill list before the run; name a missing one to the operator and ask whether to go on without it. Its
   part is then marked `not judged: <skill> missing` in the report. A missing skill is never replaced from memory:
   what it would have said is not known.
 
@@ -115,9 +118,14 @@ continues it. What differs is how much is looked at, and the report says how muc
   opened at full size and how many were seen on a sheet only.
 - A **code** run counts files: `full` reads every production file of the client and states the number read against
   the number that exist; `normal` reads the files changed since the last code report of this client and their
-  callers. With no earlier code report there is nothing to be `normal` against: say so and ask whether to run `full`.
+  callers. With no earlier report of the same series (`WC-` or `CC-`; an older review in another series does not count) there
+  is nothing to be `normal` against: say so and ask whether to run `full`. A folder of an earlier run without a
+  `report.md` is an unfinished run, not a report.
 
-`scope=` narrows either mode and is named in the report's head, so that nobody reads a part as the whole.
+`scope=` narrows either mode and is named in the report's head, so that nobody reads a part as the whole. It
+replaces the mode's own choice of rows or files: `normal scope=changed` is only what changed since the baseline,
+without the resting state of everything else, and of the tasks only those that pass through a changed view or verb.
+`scope=changed` without a baseline has nothing to compare with: say so and ask for another scope or none.
 
 ## What never happens
 
