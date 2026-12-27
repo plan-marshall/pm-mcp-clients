@@ -74,7 +74,7 @@ The runtime writes a report for a closed list of kinds; the client shows each re
 
 |`decision.closed_elsewhere`
 |`Q-007 of fix-relay was answered in the web app (iPad)`, or withdrawn by a revision
-|the subject's view, at the decision in its history
+|the subject's view, at the decision in its history; the decision itself where its subject has none (<<detail>>)
 
 |`task.off_track`
 |`TASK-003 of fix-relay was restarted: off track (repeating)`, or `yielded`; only where the server took `yield` or `restart`, never for a signal it only showed
@@ -86,6 +86,8 @@ The runtime writes a report for a closed list of kinds; the client shows each re
 |===
 
 A stored report of a kind that is not on this list, written by a runtime of another release, is skipped when the page of reports is read, so that one such report never hides the rest of the list.
+
+The runtime names no detail yet for `plan.hold_released`, `project.onboarded`, `project.released`, `source.flagged` and `decision.closed_elsewhere`. Until it does, such a report offers _Mark read_ alone (<<detail>>).
 
 [#fields]
 == What a Report Shows
@@ -190,12 +192,13 @@ A report is read in one of two ways, by the operator's act only:
 [#wire-detail]
 === The Wire Shape of a Report's Detail
 
-A report names its detail in the member `detail`: the local-API path of the view it opens, absent or `null` where there is none (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#reports[Processes and Transport, Reports]). The paths are `/api/v1/plans/<plan_id>/completion` for a plan's completion report, `/api/v1/plans/<plan_id>` for a plan, `/api/v1/epics/<epic_id>` for an epic and `/api/v1/projects/<project_id>` for a project. A decision's path below a plan, an epic or a project (`…/decisions/<question_id>`) leads to the view of that subject, any other decision's to the decisions; `/api/v1/sources/<source_id>` leads to the start and `/api/v1/system/cleanup` to the cleanup job. The path alone decides the view, not the report's kind and not its origin, which can name another subject. The web app opens the view of the path, and a report whose `detail` names no view it has offers none; the terminal client runs the read verb of the same view (`plan report <id>`, `plan <id>`, `epic <id>`, `project <id>`). A `detail` is never a command: the terminal client refuses a text that is no local-API path, and the report stays unread.
+A report names its detail in the member `detail`: the local-API path of the view it opens, absent or `null` where there is none (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#reports[Processes and Transport, Reports]). The paths are `/api/v1/plans/<plan_id>/completion` for a plan's completion report, `/api/v1/plans/<plan_id>` for a plan, `/api/v1/epics/<epic_id>` for an epic, `/api/v1/projects/<project_id>` for a project and `/api/v1/plans/<plan_id>/tasks/<task_id>/activity` for what a task's worker did (link:plan-view.adoc#worker[Plan View, A Worker at Work]). A decision's path below a plan or an epic (`…/decisions/<question_id>`) leads to the view of that subject. Any other decision's, below a project's workspace, a start or the machine, leads to that decision, in the web app at its address across scopes (link:../web-app/navigation.adoc#url[Navigation, Addresses and History]); the terminal client has no view of a closed decision and refuses it. `/api/v1/sources/<source_id>` leads to the start and `/api/v1/system/cleanup` to the cleanup job. The path alone decides the view, not the report's kind and not its origin, which can name another subject. The web app opens the view of the path, and a report whose `detail` names no view it has offers none; the terminal client runs the read verb of the same view (`plan report <id>`, `plan <id>`, `plan <id> --activity <task_id>`, `epic <id>`, `project <id>`). A `detail` is never a command: the terminal client refuses a text that is no local-API path, and the report stays unread.
 
-A report's detail is the view its kind leads to (<<kinds>>): opening it reads the report and shows that view where it is, as if opened from the overview, so that its way out (to its project, its epic) and its actions are those of the view. In the terminal client `reports open` runs only a read verb (`plan`, `plan report`, `epic`, `project`); a detail no read verb shows, as the cleanup of a `system.cleanup_due` report, is refused and the report stays unread (link:../terminal-client/24-reports.adoc#commands[Terminal Client, Reports]).
+A report's detail is the view its kind leads to (<<kinds>>): opening it reads the report and shows that view where it is, as if opened from the overview, so that its way out (to its project, its epic) and its actions are those of the view. In the terminal client `reports open` runs only a read verb (`plan`, `plan report`, `epic`, `project`); a detail no read verb shows, as the cleanup of a `system.cleanup_due` report or the decision of a start, is refused and the report stays unread (link:../terminal-client/24-reports.adoc#commands[Terminal Client, Reports]).
 
 * *A plan that ended* leads to its completion report, from which its plan view as it ended is one step (link:completion-report.adoc[Completion Report]).
 * *A subject that has ended since* (a report of a plan's start, read after the plan has ended): the detail opens as it ended, read-only, from the archive (link:plan-view.adoc#ended[An Ended Plan], link:epic-view.adoc#layout[Epic View]), with the line `relay-docs has ended (merged, 2 d ago); this is how it ended.` (`overview.ended.as_it_ended`).
+* *A decision*, which is closed by the time a report tells of it, stands in the history of its plan or its epic. One of a project, of a start or of the machine has no such history: in the web app it stands pinned above the open decisions, labelled _resolved_ (link:../web-app/navigation.adoc#missing[Navigation, A Selection the List Does Not Hold]), with its question and its answer if the runtime still serves them, else with its id alone. It is there to read, not to answer. In the terminal client the report's own line says all there is: which decision it was and where it was answered.
 * *A subject deleted by the cleanup*: where the operator has deleted the subject in a cleanup (link:cleanup.adoc#deleting[Cleanup, What Deleting Does]), the report stays as it was written, its detail is offered disabled with its reason (`relay-docs was deleted on 13 Oct`), and _Mark read_ remains.
 * *A report without a detail*, or with one the client does not know, offers _Mark read_ alone. In the web app its address shows the list with the reason (`operator.reports.no_detail`, `operator.reports.detail_unreadable`), and the report stays unread.
 
@@ -214,7 +217,7 @@ link:../../../pm-api/src/main/resources/messages/reports.en.properties[`reports.
 link:../../../pm-api/src/main/resources/messages/reports.de.properties[`reports.de.properties`]; the packs are the
 source of these texts, and this design does not repeat them.
 
-.Texts to add
+.Texts to add or to change
 [cols="3,3,3",options="header"]
 |===
 |Key |English |German
@@ -230,6 +233,10 @@ source of these texts, and this design does not repeat them.
 |`report.from.open_plan`
 |Open the plan {plan}
 |Öffne den Plan {plan}
+
+|`report.subject.decision_closed_elsewhere`
+|{id} of {item} was {how, select, answered {answered in {channel}{device, select, none {} other { ({device})}}} withdrawn {withdrawn by a revision} other {closed}}
+|{id} von {item} wurde {how, select, answered {über {channel}{device, select, none {} other { ({device})}} beantwortet} withdrawn {durch eine Überarbeitung zurückgezogen} other {geschlossen}}
 |===
 
 The outcome and the end in `report.subject.plan_ended` and `report.subject.epic_ended` are the texts `overview.ended.outcome` and `overview.ended.epic_end`, the channel in `report.subject.decision_closed_elsewhere` the text `decision.channel.<channel>`, the counts in `report.subject.system_cleanup_due` the text `system.cleanup.summary.what` (link:cleanup-texts.adoc#texts-job[Cleanup, Texts]); the kind of the path's parts uses `common.kind.*` (link:texts-and-languages.adoc#kinds[Texts and Languages, Kinds]).

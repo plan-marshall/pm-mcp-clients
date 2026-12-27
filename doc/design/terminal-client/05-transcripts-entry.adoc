@@ -48,7 +48,7 @@ $ pm-operator
 ✓ Runtime running (pm-mcpd 0.9.0)
 ✓ Web app: http://127.0.0.1:7420   (paired: Firefox on mbp-oliver)
 pm-mcpd 0.9.0 running · web paired · 0 unread reports
-! 1 needs you   ▶ 2 run   ‖ 0 paused   : 1 decide · 0 review · 0 unblock · 0 machine
+! 1 needs you, the longest for 12 min   ▶ 2 run   ‖ 0 paused   : 1 decide · 0 review · 0 unblock · 0 machine
 pm !1 ›
 ----
 

@@ -23,11 +23,11 @@ Status: `AGREED`.
 * `pm ›` is the prompt; it is the same in every language.
 * *The count* says that something waits for the operator, only when there is something: `pm !18 ›`, the total of the runtime's `needs_operator` list (<<pushed>>). It names no kind; `needs`, or `!` at the prompt, lists every item. The count comes from the runtime, never from counting in the client, so a question answered in the web app leaves it at once.
 * *Connection*: `pm ✗ reconnecting ›` while the runtime cannot be reached (<<connection>>). *A runtime that stops*: `pm [stopping] ›` and `pm [upgrading] ›` while it ends its work; once it has stopped, the connection is lost and the prompt shows `✗ reconnecting` (xref:25-system.adoc[System]).
-* *The status block* says what the prompt leaves out: the runtime with its version and state, whether a browser is paired, the unread reports, and what needs the operator, runs and is paused. The breakdown by act group follows the count when something waits and the line fits. It stands in the greeting and is printed again by `Enter` on the empty prompt; while the runtime stops, a third line shows how far it is (xref:25-system.adoc[System]).
+* *The status block* says what the prompt leaves out: the runtime with its version and state, whether a browser is paired, the unread reports, and what needs the operator with the longest of these waits, what runs and what is paused. The breakdown by act group follows the count when something waits and the line fits. It stands in the greeting and is printed again by `Enter` on the empty prompt; while the runtime stops, a third line shows how far it is (xref:25-system.adoc[System]).
 +
 ----
 pm-mcpd 0.9.1 running · web paired · 7 unread reports
-! 18 need you   ▶ 3 run   ‖ 2 paused   : 9 decide · 1 review · 5 unblock · 3 machine
+! 18 need you, the longest for 3 d 4 h   ▶ 3 run   ‖ 2 paused   : 9 decide · 1 review · 5 unblock · 3 machine
 ----
 * `Enter` on the empty prompt continues an unfinished onboarding where it stopped, the first one in runtime order when several are open (the machine's first while it is not complete, it gates the others); `project setup --entry -- <entry_id>` continues a specific being-added run's (<<being-added-address>>). Without an open onboarding it prints the status block. A question is never taken by `Enter` alone (<<answering>>).
 * *The window title* carries the badges: `pm-operator [setup 4/8 · setup cui-parent 5/10 · 2 questions]`, the open onboardings first, the machine's (`setup 4/8`) and each project's that has not completed, then one badge with its count per kind of the runtime's `needs_operator` summary that is not zero. Only whole badges are shown, as many as fit the terminal's width.

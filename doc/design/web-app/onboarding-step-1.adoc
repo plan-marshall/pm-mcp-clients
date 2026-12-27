@@ -12,30 +12,80 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc[State Catalogue, Machine Onboarding], link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc[Onboarding Aspects, Part 2], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[CLI, Coordination & Security, Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App]_
 
-Status: `FINAL`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here.
+Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here.
 
 [#language]
 == ① Language (`language.choose`)
 
 [source,text]
 ----
-  Choose your languages
+  Choose the language of the models
 
-  plan-marshall and pm-operator   ( ) English  (•) Deutsch
-                                  from your system (de_DE)
+  A model is told to write it and is given to read it. Models do not
+  work equally well in every language.
 
-  What models write and read      (•) same as above
-                                  ( ) English
-                                  ( ) Deutsch
+  (•) the same as plan-marshall (Deutsch)
+  ( ) English
+  ( ) Deutsch
+
+  In the terminal plan-marshall speaks Deutsch too, as in this browser.
+  Choose another
 
   Words like Pull Request, Commit, Merge and Request stay as they are.
-                                                                [ Why? ]
 
-                                                 [ Use Deutsch for both ]
+                                                          [ Use Deutsch ]
 ----
 
-* The screen stays in the language it was shown in until the choice is recorded (`language.record`); every text after it is in the chosen interface language (the sketch is in English to be read here). A browser that chose a language of its own keeps it: that choice overrides the recorded one for this browser, and the language control's advisory says so.
-* *Why?* shows `onboard.language.choose.why` in place: models do not work equally well in every language, and _same as above_ follows a later change.
-* With two different languages the button reads `Use Deutsch here, English for models`.
+* *What the state records*: two values of the machine, the interface language of the terminal client and of the runtime's own texts (`language.interface`) and the language of the models (`language.model`). The web app asks for the second and names the first in one line; _Choose another_ opens its choice in place. The terminal asks for both, because nothing was asked before it.
+* *What is proposed*: in the first run, for the terminal the language this browser shows, for the models _the same as plan-marshall_, which follows a later change of the interface language. A later run proposes what the machine has recorded (link:machine-settings.adoc#aspects[Machine Settings, A Later Run of One Aspect]), whatever this browser shows, and names the language of the terminal without the browser (`onboard.language.choose.terminal_own`).
+* *This browser* stays in the language it keeps, chosen at its first call and changed later in the settings' tab _This browser_ (link:entry.adoc#first-call[Entry, The First Call]): the recorded interface language is that of the terminal client and of the runtime's own texts, from `language.record` on. The sketch is in English to be read here.
+* *Two different languages*: the button says where each of them holds, `Use Deutsch in the terminal, English for models`.
+* *The name of a language* as a choice is written in that language in both packs (`onboard.language.name.<locale>`). Within a sentence it is the word of the pack (`onboard.value.<locale>`, in German `Englisch`).
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`onboard.language.choose.model_title`
+|Choose the language of the models
+|Wähle die Sprache der Modelle
+
+|`onboard.language.choose.model_intro`
+|A model is told to write it and is given to read it. Models do not work equally well in every language.
+|In ihr soll ein Modell schreiben und lesen. Modelle arbeiten nicht in jeder Sprache gleich gut.
+
+|`onboard.language.choose.model_same`
+|the same as plan-marshall ({language})
+|wie plan-marshall ({language})
+
+|`onboard.language.choose.terminal_same`
+|In the terminal plan-marshall speaks {language} too, as in this browser.
+|Auch im Terminal spricht plan-marshall {language}, wie in diesem Browser.
+
+|`onboard.language.choose.terminal_own`
+|In the terminal plan-marshall speaks {language}.
+|Im Terminal spricht plan-marshall {language}.
+
+|`onboard.language.choose.terminal_other`
+|Choose another
+|Wähle eine andere
+
+|`onboard.language.choose.action_one`
+|Use {language}
+|{language} verwenden
+
+|`onboard.language.choose.action_split`
+|Use {interface} in the terminal, {model} for models
+|{interface} im Terminal, {model} für Modelle
+
+|`onboard.language.name.en`
+|English
+|English
+
+|`onboard.language.name.de`
+|Deutsch
+|Deutsch
+|===
 
 Terminal: link:../terminal-client/06-transcripts-steps-1-3.adoc#t-language[Terminal Client, transcript].

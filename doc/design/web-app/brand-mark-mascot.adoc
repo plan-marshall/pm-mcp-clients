@@ -12,19 +12,19 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.
 
 _Relies on: link:brand-mark.adoc#provenance[Brand Mark and Mascot, Provenance], link:README.adoc#shell[Web App, The App Shell] (the rail), link:components.adoc#empty-state[Components, EmptyState], link:theme-readability.adoc[Theme Readability] (the contrast every pair owes), link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App] (the content security policy)_
 
-Status: `FINAL`. A part of link:brand-mark.adoc[Brand Mark and Mascot]: the mascot as illustration — where it appears and where it never does, how its files are made and delivered, the rail-foot bear, and the closed set of six poses with a brief for each.
+Status: `AGREED`. A part of link:brand-mark.adoc[Brand Mark and Mascot]: the mascot as illustration — where it appears and where it never does, how its files are made and delivered, the bear of the rail, and the closed set of eight poses with a brief for each.
 
 [#surfaces]
 == Surfaces
 
-The mascot is *decoration on calm surfaces*: screens with little text, one message, and nothing to read closely. It is *never behind data*: no list, log, form, decision, table, phase tree or code, where a watermark would cost contrast and compete with the state colours.
+The mascot is *decoration on calm surfaces*: screens with little text, one message, and nothing to read closely. It is *never behind data*: no list, log, form, decision, table, process or code, where a watermark would cost contrast and compete with the state colours.
 
 [cols="2,3,1,1",options="header"]
 |===
 |Surface |How |Pose (<<poses>>) |Size
 
-|*Pairing page* (`PairingView`, link:entry.adoc#pairing[Entry, The Pairing Page]), and the same page with the reason of a revoked device (`RevokedView`, link:entry.adoc#revoked[Entry, A Revoked Device])
-|The hero: the full figure beside the pairing card on a wide page, the first thing a new operator sees. Hidden where the page is too narrow to hold it beside a whole card — the width of the page, not of the viewport, because the expanded rail takes `232` px of it; a phone is always too narrow — and where the page's free height is below the figure's. With the reason of a revoked device, quieter: beside the text, never above it, and hidden where the page is too narrow to hold both, the card then taking the width.
+|*Pairing page* (`PairingView`, link:entry.adoc#pairing[Entry, The Pairing Page]), and the page of a revoked device (`RevokedView`, link:entry.adoc#revoked[Entry, A Revoked Device]), the same form with the reason above it and with the top bar of a page without a rail
+|The hero: the full figure beside the pairing card on a wide page, the first thing a new operator sees. Hidden where the page is too narrow to hold it beside a whole card, as a phone always is, and where the page's free height is below the figure's. With the reason of a revoked device, quieter: beside the text, never above it, and hidden where the page is too narrow to hold both, the card then taking the width.
 |welcome; access ended with the reason
 |full figure, `280`–`360` px tall; `160`–`200` px with the reason
 
@@ -39,31 +39,45 @@ The mascot is *decoration on calm surfaces*: screens with little text, one messa
 |full figure, about `240` px
 
 |*Empty states* through `EmptyState` with `mascot`
-|The bust above the title, the sentence and the act. For: nothing waits for the operator, no running work, no open decisions, no unread reports, no projects yet.
-|all clear, or start here
+|The bust above the title, the sentence and the act. For: nothing waits for the operator, no open decisions, no unread reports, nothing to clean up; no running work in a project, no projects yet; and a page that first needs to know which project or which epic.
+|all clear; start here; questioning for the page that asks which one
+|bust, `120`–`160` px
+
+|*What does not exist*: an address that leads nowhere, and a plan, an epic, a decision or a project that does not exist. A report that does not exist has no page of its own: the list of reports stays, with a notice above it
+|The bust above the title, the sentence and the act.
+|questioning
+|bust, `120`–`160` px
+
+|*What could not be loaded*, where the message fills the page or the main column (`ErrorState`, link:components.adoc#error-state[Components, ErrorState]), and a step of the setup the web app has no page for (`MissingScreen`)
+|The bust above the title in place of the icon.
+|confused; searching while the machine is out of reach
 |bust, `120`–`160` px
 
 |*Terminal states*: `ListenerOffView`, the runtime not reachable (link:entry.adoc#after-pairing[Entry])
-|The full figure, quieter: smaller, beside the text, never above it. Hidden where the page is too narrow to hold both (the width of the page, not of the viewport), the text then taking the width.
+|The full figure, quieter: smaller, beside the text, never above it. Hidden where the page is too narrow to hold both, the text then taking the width.
 |searching
 |full figure, `160`–`200` px
 
-|*Rail foot* (<<rail-foot>>)
-|The bear peeking up from the bottom edge of the rail, cropped just below the shoulders so the top of the clipboard shows; a faint background of the rail column.
+|*The end of the rail* (<<rail-bear>>)
+|The bear closing the rail below its last destination, cropped just below the shoulders so the top of the clipboard shows; faint, and fading into the page with the rail.
 |— (always the source bust)
 |rail width, about `200` px tall
 |===
 
 * *The rail head* carries the brand icon, not the figure (link:brand-mark.adoc#uses[Brand Mark and Mascot, Where the Icon Is Used]).
 * *Never used*: the top bar, object pages, list rows, dialogs, toasts, notices, and the favicon.
-* *An empty state that is not calm* — an empty filter result, a list that failed to load — keeps a UI icon or `ErrorState`; the mascot appears only on the five empty states named above.
+* *Only where the message is what the page says*: a figure stands on a message that fills the page or the main column, or that opens it, as _nothing waits_ does above the projects that run. A message in a list row, a column beside data, a tab, a section, a compact notice, a form, a dialogue or a toast keeps its icon, and so does an empty filter result.
+* *The error's code chooses*, in one place of the app and never in a view: a code that ends in `_not_found` (`target_not_found`, `project_not_found`) is `questioning`; a machine that is out of reach (`network_offline`) is `searching`; every other code, also an unknown one, is `confused`.
+* *Every place*, with its pose or with the reason why it has none, is link:brand-mark-mascot-places.adoc[The Mascot, Every Place].
+* *A question to the operator has no figure*: a decision with its evidence is data, and the question is theirs, not the bear's.
+* *The terminal* has no figures and no counterpart: its messages keep the sign of their state and their words.
 
 [#assets]
 == Asset Rules
 
 * *Derived files*, made once from the source and from each accepted pose, and committed under `pm-web-app/src/lib/assets/mascot/`:
-** `mascot-full` (the whole figure) and `mascot-bust` (head and shoulders, for the empty states and the rail foot) from the source; `mascot-<pose>-full` and `mascot-<pose>-bust` for each accepted pose, with `<pose>` the id of <<poses>>;
-** each as WebP at `1×` and `2×` (`360` / `720` px tall for a full figure, `200` / `400` px for a bust, so the rail foot's `200` px stays sharp on a `2×` screen and the empty states' `120`–`160` px are drawn from a larger file), with a PNG copy only if a supported browser needs one;
+** `mascot-full` (the whole figure) and `mascot-bust` (head and shoulders, for the empty states and the rail) from the source; `mascot-<pose>-full` and `mascot-<pose>-bust` for each accepted pose, with `<pose>` the id of <<poses>>;
+** each as WebP at `1×` and `2×` (`360` / `720` px tall for a full figure, `200` / `400` px for a bust, so the rail's `200` px stays sharp on a `2×` screen and the empty states' `120`–`160` px are drawn from a larger file), with a PNG copy only if a supported browser needs one;
 ** at most `60 KB` per file.
 * *Recipe of the source files*: made once with `cwebp` from the source `planmarshall.png` (`1122` × `1402` px, RGBA) in `doc/resources/` of `plan-marshall/plan-marshall`; a file that grows past `60 KB` raises the compression, never the size cap. The bust is cropped to the box `x=110 y=0 w=900 h=700` of the source, just below the shoulders, so the top of the clipboard shows.
 +
@@ -76,29 +90,29 @@ cwebp -q 80 -m 6 -alpha_q 100 -crop 110 0 900 700 -resize 0 400 planmarshall.png
 ----
 +
 The results: `mascot-full` `289` × `360` and `577` × `720` px, `mascot-bust` `258` × `200` and `515` × `400` px.
-* *Delivery*: the files are imported through Vite, so they are emitted as files of the app's own origin. The content security policy admits `img-src 'self' blob:` only, and `assetsInlineLimit: 0` (`pm-web-app/vite.config.ts`) keeps Vite from inlining any of them as a `data:` URL. The rail-foot background is set by a class in a stylesheet, never by a `style` attribute, which the policy blocks.
+* *Delivery*: the files are imported through Vite, so they are emitted as files of the app's own origin. The content security policy admits `img-src 'self' blob:` only, and `assetsInlineLimit: 0` (`pm-web-app/vite.config.ts`) keeps Vite from inlining any of them as a `data:` URL. The background of the rail is set by a class in a stylesheet, never by a `style` attribute, which the policy blocks.
 * *Loading*: `loading="lazy"` and `decoding="async"`, with the width and the height set, so nothing shifts as an image arrives. The pairing page loads its figure eagerly, because it is the hero there.
-* *Figures of the disconnected states*: the runtime not reachable and the network listener turned off are shown when the app can no longer reach its origin, so their figure cannot be fetched then. Once the app has started, it fetches the figure these states use (the `searching` pose, or the source figure until that pose is accepted) and holds it as an object URL (`blob:`, which the content security policy admits); the two states draw it from there. If the fetch did not complete before the connection was lost, the state shows without its figure — its text says everything.
-* *Accessibility*: the mascot is decorative: `alt=""` and `aria-hidden="true"` on an image, a CSS background for the rail foot. It never carries a message alone: the title and the sentence beside it say everything.
+* *Figures of the disconnected states*: the runtime not reachable and the network listener turned off are shown when the app can no longer reach its origin, so their figure cannot be fetched then. The same holds for an `ErrorState` that says the machine is out of reach. Once the app has started, it fetches both figures of the `searching` pose, the whole one for the two pages and the bust for the `ErrorState` (the source figures until that pose is accepted), and holds them as object URLs (`blob:`, which the content security policy admits); all three draw them from there. If the fetch did not complete before the connection was lost, the state shows without its figure — its text says everything.
+* *Accessibility*: the mascot is decorative: `alt=""` and `aria-hidden="true"` on an image, a CSS background for the rail. It never carries a message alone: the title and the sentence beside it say everything.
 * *Themes*: the figure has a transparent background and dark outlines. On a dark surface it sits on a soft radial halo of `--color-bg-subtle`, so the dark brown outline does not sink into the background. No filter recolours it; the illustration is the same in both themes.
-* *Motion*: at most one entrance, on the pairing page and the onboarding done (a fade and rise of at most `300 ms`), none where reduced motion is asked for. The rail foot never moves.
+* *Motion*: at most one entrance, on the pairing page and the onboarding done (a fade and rise of at most `300 ms`), none where reduced motion is asked for. The bear of the rail never moves.
 * *The clipboard text* is baked into the illustration in English (`PLAN · Solution · Implement · Test · Verify · Push · Report`). It stays untranslated as part of the drawing and is never quoted as text of the interface. A later variant with a blank clipboard can replace it without changing anything else.
 
-[#rail-foot]
-== The Rail-Foot Bear
+[#rail-bear]
+== The Bear of the Rail
 
-The bear peeks up from the bottom edge of the rail, above the rail's foot controls.
+The bear closes the rail. The rail ends with its last destination and fades into the page (link:README.adoc#shell[Web App, The App Shell]); the bear stands in that fade and fades with it.
 
-* *Drawing*: `mascot-bust`, cropped just below the shoulders so the top of the clipboard shows (<<assets>>), as the background of the rail column, anchored to its bottom edge above the foot controls, as wide as the rail.
-* *Fixed opacity*: `0.18` in the light theme, `0.12` in the dark. The bear lies under no text and no control: its box ends `--space-2` above the foot controls and below the last destination of the rail. It must hold in both themes: the nearest label keeps `4.5:1` with the bear present, and the bear stays faint enough not to draw the eye.
-* *Hidden* when the rail is collapsed (`64` px), when the rail's free height below its last destination is below `260` px, on the phone (no rail), and while the view shows a mascot figure or a mascot empty state, so a screen never shows two.
+* *Drawing*: `mascot-bust`, cropped just below the shoulders so the top of the clipboard shows (<<assets>>), as wide as the rail, below its last destination. From the middle of the figure on, bust and ground dissolve together, so no edge cuts either of them.
+* *Fixed opacity*: `0.18` in the light theme, `0.12` in the dark. The bear lies under no text and no control. It must hold in both themes: the nearest label keeps `4.5:1` with the bear present, and the bear stays faint enough not to draw the eye.
+* *Hidden* when the rail is collapsed (`64` px), in a window lower than `680` px, where the page has no rail, and while the view shows a mascot figure or a mascot empty state, so a screen never shows two. The rail then fades right below its last destination.
 * *Always the same*: the neutral source bust; it never changes with state or with the view.
 * *Reversible*: one class on the rail and one stylesheet rule with its asset. Removing them touches no other screen.
 
 [#poses]
 == Poses
 
-The mascot comes as a *small, closed set of six poses*. Each belongs to one calm state and echoes it; none of them carries it.
+The mascot comes as a *small, closed set of eight poses*. Each belongs to one kind of page and echoes what it says; none of them carries it.
 
 [cols="1,2,2,3",options="header"]
 |===
@@ -117,22 +131,32 @@ The mascot comes as a *small, closed set of six poses*. Each belongs to one calm
 |`all-clear`
 |Relaxed, leaning, the clipboard down
 |Nothing waits, all clear
-|Nothing waits for the operator, no open decisions, no unread reports
+|Nothing waits for the operator, no open decisions, no unread reports, nothing to clean up
 
 |`start-here`
-|Pointing to the side, toward the act
+|Pointing down, toward the act
 |Empty, start here
 |No projects yet, no running work (the act _Add a project_ or _Start a plan_ below the title)
 
 |`searching`
 |Looking out under the hat brim, a hand above the eyes
-|Searching, not found, no connection
-|The runtime not reachable, the network listener turned off
+|Out of reach, no connection
+|The runtime not reachable, the network listener turned off; a page that could not be loaded while the machine is out of reach
 
 |`access-ended`
 |The star badge held out, calm
 |Not allowed, access ended
 |The pairing page with the reason of a revoked device
+
+|`confused`
+|One paw at the head, reading its own clipboard
+|Something went wrong, and the app does not know how to go on
+|A page that exists and could not be loaded, unless the machine is out of reach; a step of the setup the web app has no page for
+
+|`questioning`
+|One paw open, palm up: which one do you mean?
+|Not found, or a question before the page can begin
+|An address that leads nowhere; a plan, an epic, a decision or a project that does not exist; starting work without a project, a decomposition without an epic
 |===
 
 [#pose-rules]
@@ -140,72 +164,79 @@ The mascot comes as a *small, closed set of six poses*. Each belongs to one calm
 
 These keep the mascot from spoiling the design:
 
-* *Only calm surfaces*: a pose appears only on the surfaces of <<surfaces>>. It never marks running work, a waiting plan, a failure in a list, a decision, a toast or a notice; those keep their state colours, words and icons.
+* *Only calm surfaces*: a pose appears only on the surfaces of <<surfaces>>. It never marks running work, a waiting plan, a failure beside data, a decision, a toast or a notice; those keep their state colours, words and icons.
 * *Never the carrier of the state*: the title and the sentence say the state, and the pose only echoes it. Without the image the screen means exactly the same.
-* *One mascot per screen*: never two poses side by side, and never the rail-foot bear beside a figure (<<rail-foot>>). The brand icon is the sign, not a figure, and does not count. A screen with a figure shows no waiting mark (link:brand-mark.adoc#waiting-uses[Brand Mark and Mascot, The Waiting Mark]).
-* *The rail foot and the icon never change with state*: a mascot that changed on every screen would become a second, noisy status indicator.
-* *No humour at the operator's expense*: the searching and the access-ended poses stay calm and friendly, never comic despair.
-* *One consistent set*: the same proportions, line weight, palette and light as the source. The six are made and reviewed together as one sheet before any of them ships; a pose that does not match the set is left out rather than shipped.
-* *Closed*: these six. A new pose needs a change of this design, not just an asset.
+* *One mascot per screen*: never two poses side by side, and never the bear of the rail beside a figure (<<rail-bear>>). The brand icon is the sign, not a figure, and does not count. A screen with a figure shows no waiting mark (link:brand-mark.adoc#waiting-uses[Brand Mark and Mascot, The Waiting Mark]).
+* *The bear of the rail and the icon never change with state*: a mascot that changed on every screen would become a second, noisy status indicator.
+* *No humour at the operator's expense*: `confused` is puzzled by its own list, `questioning` asks and waits, `searching` and `access-ended` stay calm and friendly. None of them is sad, frightened, ashamed or annoyed, and none makes light of a failure.
+* *One consistent set*: the same proportions, line weight, palette and light as the source. The eight are made and reviewed together as one sheet before any of them ships; a pose that does not match the set is left out rather than shipped.
+* *Closed*: these eight. A new pose needs a change of this design and a page of the app that shows it, not just an asset.
 * *Fallback*: until a pose is accepted, its surfaces use the source figure (full or bust). The design works with the single source image alone.
 
 [#pose-briefs]
 === Pose Briefs
 
-The artwork is supplied by the operator or by an image tool the operator names: raster, in the style of the source image, RGBA on a transparent background, at least the source's height (`1402` px) for a full figure, the bear facing the viewer or turned slightly toward the text it stands beside. Each brief says what the pose shows, where it stands and what it must not do; every pose also keeps <<pose-rules>>.
+Each pose has one text that is its whole brief, whatever draws the picture. Where the pictures come from one figure that is posed, its part `POSE` counts, because the figure brings the rest. An image tool takes the text whole, together with the reference picture `planmarshall.png` (<<assets>>), and needs nothing else.
 
-[#brief-welcome]
-==== `welcome`
+The eight texts are link:brand-mark-mascot-texts.adoc[The Mascot, Texts of the Poses]; the table is their short form, and where the two differ the text counts. Every pose also keeps <<pose-rules>>.
 
-* *Shows*: the bear standing, waving with its right paw raised at shoulder height; the clipboard tucked under the left arm, its face turned inward so its text does not read; the hat, the star and the vest as in the source; a friendly, open smile.
-* *Surfaces*: the pairing page's hero (`280`–`360` px), the onboarding welcome (about `240` px). Beside the card or the step list, never behind them.
-* *Must not*: hold anything other than the clipboard, point at the code or the QR code, or look like it is in a hurry.
-* *Until accepted*: the source full figure.
+[cols="1,4,3,3,1",options="header"]
+|===
+|Pose |Shows |Face |Must not |Until accepted
 
-[#brief-done]
-==== `done`
+|`welcome`
+|Greeting someone who has just arrived. Stands upright and at ease, both feet on the ground. The left paw is raised to shoulder height, open, palm to the viewer, in a relaxed wave. The right arm holds the clipboard against the side of the body.
+|An open, friendly smile, brows a little raised. Looks at the viewer.
+|Point at anything, salute, take off the hat, look hurried, or hold anything but the clipboard.
+|the source full figure
 
-* *Shows*: the source pose, the clipboard held up toward the viewer, with every box ticked: Solution, Implement, Test, Verify, Push and Report.
-* *Surfaces*: the onboarding done and the project onboarding done (about `240` px), beside the summary.
-* *Must not*: celebrate loudly (no confetti, no jump); the screen is a calm "ready".
-* *Until accepted*: the source full figure, whose last two boxes are open.
+|`done`
+|Everything on the list is done. Stands upright, calm and content. The left paw holds the clipboard by its edge in front of the chest, turned to the viewer. One finger of the right paw rests beside the last line.
+|A quiet, satisfied smile with the mouth closed. Looks at the viewer.
+|Jump, cheer, raise both arms, or have confetti, fireworks, sparkles, a medal or a cup.
+|the source full figure
 
-[#brief-all-clear]
-==== `all-clear`
+|`all-clear`
+|Nothing to do, all is well. Leans back at ease, as if one shoulder rested against a wall that is not drawn. The head is tipped a little to one side. The thumb of the left paw is hooked into the edge of the vest at the height of the chest. The right arm hangs down and holds the clipboard low.
+|A content smile with the mouth closed, eyes open and relaxed, brows level. Looks at the viewer.
+|Sleep, yawn, close its eyes, whistle, sit, or look bored.
+|the source bust
 
-* *Shows*: the bear relaxed, leaning back against an edge that is not drawn, the clipboard lowered in one paw at its side, the other paw at the vest; content, not asleep.
-* *Surfaces*: the empty states "nothing waits for you", "no open decisions" and "no unread reports", as a bust (`120`–`160` px) above the title.
-* *Must not*: sleep, yawn, or read as idle or bored; nothing is wrong and nothing is missing.
-* *Until accepted*: the source bust.
+|`start-here`
+|This is where you begin. Stands facing the viewer and leans forward a little, inviting. The left paw is held in front of the chest and points straight down with one finger; the tip of the finger stays above the belt. The right arm holds the clipboard against the side of the body.
+|A friendly smile, brows raised in invitation. Looks at the viewer.
+|Point at the viewer or out of the picture, look stern, or hold a tool.
+|the source bust
 
-[#brief-start-here]
-==== `start-here`
+|`searching`
+|Looking out for something that is out of reach. Stands upright and leans forward a little, toward the right. The right paw is held flat above the eyes, under the brim, to shade them. The left paw holds the clipboard low.
+|Attentive and calm, mouth closed and relaxed. Looks at something far away on the right.
+|Look lost, worried or comic, or hold a magnifier, a telescope, a map, a lantern or a plug.
+|the source full figure
 
-* *Shows*: the bear pointing down and to its side with one paw, toward the title and the act below the bust, the clipboard in the other paw; an inviting look toward the viewer.
-* *Surfaces*: the empty states "no projects yet" and "no running work", as a bust above the title; the act (_Add a project_, _Start a plan_) stands below the title, where the paw points. The paw never points off the screen.
-* *Must not*: point at the viewer, or carry a tool or an object that names a step the act does not take.
-* *Until accepted*: the source bust.
+|`access-ended`
+|Handing back the badge, politely. Stands upright, calm and polite. The right paw is held out at the height of the chest, open, palm up, with the star lying on it. The left arm holds the clipboard against the side of the body.
+|Kind, with a small smile, mouth closed, brows level. Looks at the viewer.
+|Look stern, sad or ashamed, raise a paw to say stop, or suggest a punishment.
+|the source full figure
 
-[#brief-searching]
-==== `searching`
+|`confused`
+|Something went wrong and the bear does not know how to go on. Stands facing the viewer, shoulders a little raised, the head tipped to the left. The left paw scratches the side of the head under the brim, which pushes the hat a little askew. The right paw holds the clipboard in front of the chest, turned to the bear itself, so that it reads its own list.
+|Puzzled but good-humoured. One brow is up, the other down; the mouth is small, closed and a little crooked. Looks at its clipboard, with both eyes turned down to it.
+|Look sad, ashamed, frightened, ill, angry or silly, shrug at the viewer, or have tears, spirals, stars round the head, smoke or anything broken.
+|the source bust
 
-* *Shows*: the bear looking out into the distance under the hat brim, one paw raised flat above the eyes, the clipboard held low; attentive and calm.
-* *Surfaces*: the runtime not reachable, the network listener turned off (`160`–`200` px), beside the text.
-* *Must not*: look lost, worried or comic; carry a magnifier, a map or a broken plug.
-* *Until accepted*: the source full figure.
-
-[#brief-access-ended]
-==== `access-ended`
-
-* *Shows*: the bear holding the gold star badge out toward the viewer in one open paw, calm and polite, the clipboard under the other arm; the hat without its star, since the star is in the paw.
-* *Surfaces*: a revoked device (`160`–`200` px), beside the text and the pairing form.
-* *Must not*: look stern, raise a stop hand, or suggest a punishment; the operator may simply pair again.
-* *Until accepted*: the source full figure.
+|`questioning`
+|Which one do you mean? Stands facing the viewer and leans toward them a little, the head tipped to the right. The left paw is held open beside the body at the height of the shoulder, palm up, fingers relaxed, as in asking "which one?". The right arm holds the clipboard against the side of the body.
+|Friendly and curious. Both brows are raised, one a little higher; a small smile, mouth closed. Looks at the viewer, straight into the eyes.
+|Raise both paws in a shrug, raise a paw to say stop, look annoyed, suspicious or lost, or hold a magnifier or a map.
+|the source bust
+|===
 
 [#pose-sheet]
 === Review of the Poses
 
-The six poses are reviewed as one set on a pose sheet rendered on the real surfaces on the mock runtime (screenshots): each pose on its surfaces, in light and dark, at its sizes, beside the source figure. The operator accepts each pose or leaves it out; an accepted pose gets its derived files (<<assets>>) and its provenance row (<<pose-provenance>>), and its surfaces switch from the source figure to it.
+The eight poses are reviewed as one set on a pose sheet rendered on the real surfaces on the mock runtime (screenshots): each pose on its surfaces, in light and dark, at its sizes, beside the source figure. The operator accepts each pose or leaves it out; an accepted pose gets its derived files (<<assets>>) and its provenance row (<<pose-provenance>>), and its surfaces switch from the source figure to it.
 
 [#pose-provenance]
 === Provenance of the Poses
@@ -227,6 +258,7 @@ The app carries the source files and the figure on its surfaces; a pose follows 
 
 * `MascotFigure` draws one figure by pose and crop, from the accepted pose's files or the source's, so a surface never names a file (link:components-brand.adoc#mascot-figure[Brand Pieces, MascotFigure]).
 * `EmptyState` takes `mascot` (a pose id), which draws the bust above the title.
-* The pairing hero, the terminal states and the onboarding figures place a `MascotFigure`; the rail foot is a class of `NavRail` with the hiding rules of <<rail-foot>>.
+* `ErrorState` takes `whole` where the message fills the page or the main column; it then draws the bust of the pose its code chooses in place of the icon (<<surfaces>>).
+* The pairing hero, the terminal states and the onboarding figures place a `MascotFigure`; the bear of the rail is a class of `NavRail` with the hiding rules of <<rail-bear>>.
 * The pages that stand a figure beside text — the pairing page, the revoked device, the network listener turned off and the runtime not reachable — decide "too narrow" by a container query on the page, whose own width never depends on its content, not by a media query on the viewport.
-* A browser check in German and English, light and dark, at `1280` px and on the phone, covers every surface. For the rail foot and the pairing hero it also takes a desktop height below each one's free-height threshold (both hidden) and one with enough height (both shown), with the rail expanded and collapsed. For the pairing hero it also takes a desktop width whose page, beside the expanded rail, is too narrow for it (`900` px: the hero hidden, the command rows whole).
+* A browser check in German and English, light and dark, at `1280` px and on the phone, covers every surface. For the bear of the rail and the pairing hero it also takes a desktop height below each one's threshold (hidden) and one with enough height (shown), the rail expanded and collapsed. A page longer than the window is scrolled to its end: the rail stands whole, with its last destination in view. For the pairing hero it also takes a desktop width that is too narrow for it (`780` px: the hero hidden, the command rows whole).

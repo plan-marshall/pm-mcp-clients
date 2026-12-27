@@ -66,23 +66,27 @@ Order: as the runtime serves it, projects that need the operator first, then by 
 |its identity mark (link:../web-app/components-identity.adoc#marks[Identity Marks, The Two Marks]) with the word `epic` (`common.kind.epic`): in the web app the stacked tile in place of the kind icon, in the terminal the letters in brackets (`[RH]`), the glyph `◇` and the word `epic`, with no kind tint
 
 |Needs the operator
-|the marker: `!`, the count where there is more than one, and the reason of the first, from one closed list: `decision`, `waiver`, `waits for you` (any other operator wait), the holds `stalled`, `overdue`, `needs a fix` (a condition), `integrity hold`, `held`, `landing failed`, and `setup` (`! 2 · decision`, `! stalled`, `! overdue`); in the web app a `ReasonBadge`, the first of the row's right-hand group (link:../web-app/components-tags.adoc#reason-badge[Web App, ReasonBadge]); the machine's own items (`credential`, a harness bundle that is outdated or was changed, `cleanup due`, and `setup` of the machine or of a project not yet enrolled) belong to no plan and show in the list of everything that waits and in the terminal's badges
+|the marker, for what its state does not say: `!`, the count where there is more than one, and the reason of the first, from one closed list: `decision`, `waiver`, `waits for you` (any other operator wait), the holds `stalled`, `overdue`, `needs a fix` (a condition), `integrity hold`, `held`, `landing failed`, and `setup` (`! 2 · decision`, `! stalled`, `! overdue`); in the web app a `ReasonBadge`, the first of the row's right-hand group (link:../web-app/components-tags.adoc#reason-badge[Web App, ReasonBadge]); the machine's own items (`credential`, a harness bundle that is outdated or was changed, `cleanup due`, and `setup` of the machine or of a project not yet enrolled) belong to no plan and show in the list of everything that waits and in the terminal's badges
 |the same, counting its plans' items too, and `new findings` of its own; an epic whose completion review waits for the operator shows `completion review`
 
 |Title
 |the plan's title
 |the epic's title
 
+|What it does or waits for
+|its state as one sentence with the time this state has lasted (`waits for you 2 h 32 min`, `waits for CI and reviews 7 min`; the web app says `waits for your decision` where it is one; link:time.adoc#sentence[The Time of a Plan, The State in One Sentence])
+|how many of its plans wait for the operator and since when (`1 of 3 plans waits for you 2 h 32 min`), else how many run
+
 |Where it is
-|the current phase and the state in it, from one closed list: `running`, `pausing` with its point (`pausing after the task`), `paused`, `waiting for you`, `held` (a hold of any kind holds it)
+|the current phase (`finalize`); which round of it runs stands on the plan's own page
 |its plans: `2 running · 3 staged`
 
 |Time
-|since when it runs, and since when it is in the current phase (`2 h 10 min · in execute 25 min`)
-|since when it runs
+|its whole duration, named as such and never where the state's own time is expected (`6 h 34 min in all`)
+|its own whole duration, never the sum of its plans
 
 |Progress
-|tasks done of all (`7 of 12 tasks`)
+|tasks done of all, while the phase is `execute` (`7 of 12 tasks`)
 |plans shipped of all (`4 of 9 plans`)
 
 |Belongs to
@@ -98,11 +102,13 @@ Order: as the runtime serves it, projects that need the operator first, then by 
 |—
 |===
 
-* *A paused plan* is no item of what needs the operator: the operator paused it, and its state says so (`paused`); it carries the marker only for what else waits in it, a decision for example.
+* *The states*: the runtime serves the current phase and the state in it, from one closed list: `running`, `pausing` with its point (`pausing after the task`), `paused`, `waiting for you`, `held` (every hold stops a plan but `overdue`, with which it goes on waiting). A row says its state by the sentence of link:time.adoc#sentence[The Time of a Plan]; where only a word has room, as in a search hit, the state's word stands.
+* *The marker says what the state does not.* A plan whose state says that it waits for the operator (`waits for you`, `waits for your decision`, `held, waits for you`) carries no marker for that wait; when more than one thing waits, it carries the count alone (`! 2`). A plan that goes on although something waits carries it with its reason: `a model works 4 min` and `! decision` for a decision that blocks a single task, `waits for CI and reviews 2 h 10 min` and `! overdue`.
+* *A paused plan* is no item of what needs the operator: the operator paused it, and its state says so (`paused by you`). It carries the marker only for what else waits in it, a decision for example; its row then says that it waits, with `also paused` beside it.
 * *An epic's head count* counts only plans in state `running` as running (`pausing`, `paused`, `waiting for you`, `held`, `staged`, `ended`, and any unknown state never count), so the head keeps the form `N running · M staged` and the breakdown of the other states lives on the epic page only (link:epic-view.adoc[Epic View]).
 * *The holds* are exactly `stalled`, `overdue`, `condition`, `integrity_hold`, `held`, and `landing_failed`; each opens its acts (link:work-actions.adoc#holds[What Holds a Plan]). The other kinds are answered where they are asked.
-* Order within a project: as the runtime serves it, those that need the operator first, then the newest started; the plans below an epic in the same order. Activity moves no row, and a client does not sort again. The time beside a row says how recently it was active.
-* Times are shown as durations, rounded to what matters (`25 min`, `2 h 10 min`, `3 d`), and computed at each redraw; nothing counts in place by the second.
+* Order within a project: as the runtime serves it, those that need the operator first, then the newest started; the plans below an epic in the same order. Activity moves no row, and a client does not sort again. The time beside a row says how long its state has lasted.
+* Which time a row shows, what gives way when the row is narrow and when a figure moves is link:time.adoc[The Time of a Plan]; nothing counts in place by the second.
 * Selecting a plan leads into its plan view (link:plan-view.adoc[Plan View]), selecting an epic into its epic view (link:epic-view.adoc[Epic View]); from either, its project is one step away, and from a plan of an epic its epic (link:plan-view.adoc#way-out[Plan View, Its Project and Its Epic]); selecting the marker leads to what waits: a decision or a waiver request (link:decisions.adoc[Decisions]), a hold (link:work-actions.adoc#holds[What Holds a Plan]), new findings (link:work-actions.adoc#review[Reviewing Findings or Watches]).
 
 [#distinction]
@@ -136,19 +142,19 @@ A plan and an epic differ by an icon and a word, so that neither carries the mea
 A project's ended plans and epics are a list of their own, apart from Running Work, so that what runs is never crowded by what ended (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#ended-work[Ended Work]).
 
 ----
-  pm-mcp-clients · ended work                                         page 1 of 3
-  ─────────────────────────────────────────────────────────────────────────────
-  ▸ plan  fix-relay               merged      #214                  today 11:20
-  ◇ epic  relay-hardening         completed                         1 d ago
-  ▸ plan  relay-cursor-order      aborted     the edit was not ours 1 d ago
-  ▸ plan  codeberg-issues         cancelled   replaced by relay-v2  2 d ago
-  ▸ plan  docs-cleanup            abandoned   no longer needed      5 d ago
-  ─────────────────────────────────────────────────────────────────────────────
-                                                          [Newer]  [Older]
+  pm-mcp-clients · ended work                                              page 1 of 3
+  ──────────────────────────────────────────────────────────────────────────────────
+  ▸ plan  fix-relay               merged      #214                  today 11:20   2 h 40 min
+  ◇ epic  relay-hardening         completed                         1 d ago       6 d 4 h
+  ▸ plan  relay-cursor-order      aborted     the edit was not ours 1 d ago       5 h 12 min
+  ▸ plan  codeberg-issues         cancelled   replaced by relay-v2  2 d ago       48 min
+  ▸ plan  docs-cleanup            abandoned   no longer needed      5 d ago       3 d 1 h
+  ──────────────────────────────────────────────────────────────────────────────────
+                                                               [Newer]  [Older]
 ----
 
 * *Where*: per project, opened from the project's level of Running Work (_Ended work_) and from the project's actions in the explorer (link:project-explorer.adoc#actions[Actions of a Project]), also for a project with nothing running.
-* *A row*: the kind as in Running Work (<<distinction>>), the title, the outcome (a plan: merged, no change, handed back, returned, cancelled, abandoned, released, or aborted from an integrity hold; an epic: completed, cancelled, released; link:work-actions.adoc#outcomes[How a Plan Ends]), the plan's own pull request by its number with a link, the reason where the operator gave one, and when it ended.
+* *A row*: the kind as in Running Work (<<distinction>>), the title, the outcome (a plan: merged, no change, handed back, returned, cancelled, abandoned, released, or aborted from an integrity hold; an epic: completed, cancelled, released; link:work-actions.adoc#outcomes[How a Plan Ends]), the plan's own pull request by its number with a link, the reason where the operator gave one, when it ended, and how long it ran (`2 h 40 min`; left out until the runtime serves it, link:time-places.adoc#served[The Time of a Plan, Every Place]).
 * *Order and paging*: newest first, a page at a time, with _Newer_ and _Older_; the runtime pages, the client never loads the whole archive.
 * *Opening one*: an ended plan opens its plan view, an ended epic its epic view, both read-only and as it ended: the last state of every node, the outcome, the reason, and the end time in the head, and no action but _Chat_ (link:plan-view.adoc#live[Plan View, Live]; link:epic-view.adoc#layout[Epic View]).
 * *Chat*, on a row and in the view, opens a read-only chat about the ended plan or epic, whose one proposal is a follow-up plan (link:work-actions.adoc#chat-ended[A Chat About Ended Work]).

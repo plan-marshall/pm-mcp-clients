@@ -11,59 +11,63 @@ _Relies on: link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-p
 
 Status: `AGREED`. Shared by both clients: link:../terminal-client/16-plan-view.adoc[Terminal Client, The Plan View], link:../web-app/README.adoc[Web App].
 
-A plan's process is not a fixed list of phases: it is the plan's composed workflow, whose phases are sub-workflows, which call sub-workflows of their own. The plan view shows that process level by level, each node with its state, from the plan down to the leaves. Everything it shows comes from the runtime's process of the plan; the client derives no state.
+A plan's process is not a fixed list of phases: it is the plan's composed workflow, whose phases are sub-workflows, which call sub-workflows of their own. The plan view shows that process level by level, each node with its state, from the plan down to the leaves. Everything it shows comes from the runtime's process of the plan; the client derives no state. This document says what a node is, what its states mean and what a leaf shows. How the process is laid out, what is open and what is folded, and how a phase that ran again is shown, is link:plan-route.adoc[The Route of a Plan].
 
 [#levels]
 == Levels
 
 ----
-  pm-mcp-clients › relay-hardening › fix-relay
-  fix-relay                                   execute · running · 2 h 10 min
+  pm-mcp-clients › Relay Hardening › Fix Relay Transport
+  ▶ A model works  4 min
+    TASK-003 Close the reader on every path
+    execute 2/3 · started 12:08 · 2 h 10 min in all · #214
   tokens so far   412 k (380 k in · 32 k out)
   change so far   12 files · +340 −27 · 2 unplanned
-  ├─ ✓ phase  init                            done · 2 min
-  ├─ ✓ phase  refine                          done · 14 min
-  ├─ ✓ phase  outline                         done · 31 min
-  ├─ ✓ phase  plan                            done · 9 min
-  ├─ ▶ phase  execute                         running · 25 min
-  ├─ ○ phase  sanity-check                    planned
-  └─ ○ phase  finalize                        planned
+  ✓ init, refine, outline and plan                             1 h 45 min
+  ▶ execute  2 of 3 tasks                                          25 min
+    ✓ TASK-001 Read the frames one by one                          12 min
+    ✓ TASK-002 Keep the cursor of a broken line                     8 min
+    ▶ TASK-003 Close the reader on every path                       4 min
+  ○ Then sanity-check, and finalize up to the merge
+  ▸ All steps, in the order of the process
 ----
 
 A plan of the land lane calls fewer phases; the land lane is a choice of phases, never a phase of its own, and its `land.*` states run as a sub-workflow within `execute`:
 
 ----
-  docs-typo                                   execute · running · 3 min
-  ├─ ✓ phase  init                            done · 1 min
-  ├─ ▶ phase  execute                         running · 2 min
-  │    └─ ▶ ↳ sub-workflow  land              running
-  ├─ ○ phase  finalize                        planned
-  └─   not in this plan: refine, outline, plan (the land lane)
+  pm-mcp-clients › Docs typo
+  · plan-marshall works  < 1 min
+    execute · started 14:31 · 3 min in all
+  ✓ init                                                            1 min
+  ▶ execute                                                         2 min
+    ▶ land                                                          2 min
+  ○ Then finalize up to the merge
+  ▸ All steps, in the order of the process
 ----
 
-* *The head*: in the terminal the path project › epic › plan, or project › plan for a plan of no epic (<<way-out>>); in the web app that path is the breadcrumb of the top bar and the head draws none (link:../web-app/navigation.adoc#up[Web App, Navigation, Up, the Breadcrumb, Back]); the plan's title; its current phase; its state, from the closed list of Running Work (link:plan-overview.adoc#item-rows[A Plan, an Epic]): `running`, `pausing` with its point (`pausing after the task`), `paused`, `waiting for you`, `held`; for a held plan the kind of its hold (`holds: a condition`, link:work-actions.adoc#holds[What Holds a Plan]); how long it runs; its own pull request by its number with a link (`#214`); its tokens so far (<<tokens>>); and its actions (link:work-actions.adoc#plan-actions[A Plan's Actions]).
-* *The plan*: its phases, the seven of `init`, `refine`, `outline`, `plan`, `execute`, `sanity-check`, `finalize` that the plan unit calls, in the order it calls them, each with its state (done, running, planned, waiting for you, or failed); the phases its composition left out (another lane, a step the project does not need) are a group of their own at the end, each with its reason.
-* *A phase, a sub-workflow*: its workflow, opened below it: the states in the order of the workflow, the calls marked as sub-workflows, each with its state; a sub-workflow opens the same way, through every level of nesting.
+* *The head*: in the terminal the path project › epic › plan, or project › plan for a plan of no epic (<<way-out>>); in the web app that path is the breadcrumb of the top bar and the head draws none (link:../web-app/navigation.adoc#up[Web App, Navigation, Up, the Breadcrumb, Back]); the plan's title; its state, said as one sentence with the time this state has lasted (`waits for your decision 2 h 32 min`, link:time.adoc#sentence[The Time of a Plan, The State in One Sentence]), from the closed list of Running Work (link:plan-overview.adoc#item-rows[A Plan, an Epic]): `running`, `pausing` with its point (`pausing after the task`), `paused`, `waiting for you`, `held`; for a held plan the kind of its hold (`holds: a condition`, link:work-actions.adoc#holds[What Holds a Plan]); below it its current phase with its tasks or its round, its start, and its whole duration, which opens where the time went (link:time.adoc#where[The Time of a Plan, Where the Time Went]); its own pull request by its number with a link (`#214`); its tokens so far (<<tokens>>); and its actions (link:work-actions.adoc#plan-actions[A Plan's Actions]).
+* *The plan*: its phases, those of the seven `init`, `refine`, `outline`, `plan`, `execute`, `sanity-check`, `finalize` that the plan unit calls, in the order they ran, each with its state; the ones still to come are named in one line (link:plan-route.adoc#route[The Route of a Plan, What Happened, in Its Order]). What its composition left out (another lane, a step the project does not need) stands at the end of all steps, counted by its reason (link:plan-route.adoc#steps[The Route of a Plan, All Steps]).
+* *A phase, a sub-workflow*: its workflow, opened below it: the states the plan passed in it, a call opening the same way, through every level of nesting; the states it did not pass are one line, and stand one by one in all steps.
 * *A leaf*: a state that calls nothing; opening it shows what runs or ran in it (<<leaf>>).
-* A level shows its nodes one line each; what the line cannot hold (times, counts) is the next line, or one step away.
+* A level shows its nodes one line each, with their time at the right end (link:plan-route.adoc#route[The Route of a Plan, What Happened, in Its Order]); what the line cannot hold is the next line, or one step away.
 
 [#tabs]
 === The Tabs of the Web App
 
-In the web app the plan is a level of the column chain (link:../web-app/navigation.adoc#levels[Web App, Navigation, Levels as Columns]). As the object column it shows the head above and three tabs below it; as a list column, while one of its tasks is open as the next level, it shows its compact head and the process rail (or its outline), and the task stands as the object column beside it — the task alone, with Up back to the plan, where the window shows one column (link:../web-app/plan-view-interaction.adoc#layout[Web App, Plan View Interaction]).
+In the web app the plan is a level of the column chain (link:../web-app/navigation.adoc#levels[Web App, Navigation, Levels as Columns]). As the object column it shows the head above and three tabs below it; as a list column, while one of its tasks is open as the next level, it shows its compact head and the route, and the task stands as the object column beside it — the task alone, with Up back to the plan, where the window shows one column (link:../web-app/plan-view-interaction.adoc#layout[Web App, Plan View Interaction]).
 
-* *The head*: `KindMark`, title, id chip, the pull request chip, the head links (_Process designer_, _Timeline_, a waiting plan's _Open the decision_, an ended plan's _Completion report_), the phase and the state with the duration and the task's place in the process (`execute · running · for 2 h 10 min · task 3 of 5`). Below the head, in the object page's own attention region, the attention strip says what waits (`Waits for your decision`), the plan-level off-track banner where the process reports an off-track task, and a revision queued in the chat says so (link:../shared/plan-view.adoc#chat-revision[Plan View, A Revision from the Chat]); an ended plan's banner stands there too. The two head links open their object in place beside the plan (`/plans/fix-relay?open=decision:Q-007`, `/plans/fix-relay?open=completion-report:fix-relay`; link:../web-app/plan-view-interaction.adoc#layout[Web App, Plan View Interaction]).
+* *The head*: `KindMark`, title, id chip, the pull request chip, the head links (_Timeline_, an ended plan's _Completion report_; the way to the process designer is the last of the row of acts), the phase with its tasks and the start (`execute, 3 of 5 tasks · started 09:10`), and the whole duration with a thin bar of its parts, which opens where the time went (link:time.adoc#where[The Time of a Plan, Where the Time Went]). Below the head, in the object page's own attention region, the section _Now_ says what the plan does or waits for and for how long (`Waits for your decision 2 h 32 min`), and in one line below it what that is about: the question with _Decide_, the act that answers it; what was changed and _Resolve the hold_; the task that runs; the names of what is awaited; where a paused plan goes on, with _Start_; why another plan goes first; and for an ended plan the branch its pull request is on. An act this section offers is not offered a second time in the row of acts. The plan-level off-track banner stands there where the process reports an off-track task, and a revision queued in the chat says so (link:../shared/plan-view.adoc#chat-revision[Plan View, A Revision from the Chat]); an ended plan's banner stands there too. _Decide_ and _Completion report_ open their object in place beside the plan (`/plans/fix-relay?open=decision:Q-007`, `/plans/fix-relay?open=completion-report:fix-relay`; link:../web-app/plan-view-interaction.adoc#layout[Web App, Plan View Interaction]).
 
-* *Process* (the default): the levels of this document, the flow rail (or its outline) beside the narrative of the selected node.
-* *Intent*: the plan's intent record, its builder check and its outline (link:intent-and-outline.adoc#intent[Intent and Outline]); the narrative of `refine` and `outline` links to it. This is the one step from the head the intent design names.
+* *Process* (the default): the route of the plan, or all its steps, beside the details of the selected part (link:plan-route.adoc#web-app[The Route of a Plan, In the Web App]).
+* *Intent*: the plan's intent record, its builder check and its outline (link:intent-and-outline.adoc#intent[Intent and Outline]); the details of `refine` and `outline` link to it. This is the one step from the head the intent design names.
 * *Changes*: the plan's changes (<<changes>>), absent before the first capture; the size line of the head is a link to it.
 * *Not a tab*: the timeline is a head link (<<timeline>>), the tokens by phase and by role stay the one-step disclosure of the head's line (<<tokens>>), the plan's settings stay a dialogue (_Plan settings…_, a settings form with one _Save_ and a _changed_ mark per field), and the activity of a worker is the task's own level (<<worker>>).
-* An ended plan has the same tabs, read-only (<<ended>>). The terminal shows the same records as levels and sections of its view: the tree and the changes in link:../terminal-client/16-plan-view.adoc[Terminal Client, The Plan View], the timeline as `plan timeline <plan_id>` (<<timeline>>), the intent's sections in link:intent-and-outline.adoc#terminal[Intent and Outline, The Terminal].
+* An ended plan has the same tabs, read-only (<<ended>>). The terminal shows the same records as levels and sections of its view: the route and the changes in link:../terminal-client/16-plan-view.adoc[Terminal Client, The Plan View], the timeline as `plan timeline <plan_id>` (<<timeline>>), the intent's sections in link:intent-and-outline.adoc#terminal[Intent and Outline, The Terminal].
 
 [#states]
 == The State of a Node
 
-Each node shows its state as a glyph and a word, never as colour alone:
+Each node shows its state as a glyph, never as colour alone. The word of the glyph is its accessible name in the web app and stands beside it where the terminal prints:
 
 [cols="1,1,1,3",options="header"]
 |===
@@ -76,28 +80,28 @@ Each node shows its state as a glyph and a word, never as colour alone:
 
 |running
 |`▶`
-|`>`
+|`\|`
 |the plan is in it, or in a node below it; with the run it is in
 
 |waiting for you
 |`!`
 |`!`
-|the plan waits for the operator in it, or below it; leads into the decision (link:decisions.adoc[Decisions])
+|the plan waits for the operator in it; leads into the decision (link:decisions.adoc[Decisions]). A node on the way to it carries the same glyph and the word `here`, because its time is its own
 
 |failed
 |`✗`
 |`x`
 |left with a failure; the plan went on by its fallback or waits
 
-|planned
+|not reached
 |`○`
 |`o`
-|in the plan's composition, not reached yet
+|in the plan's composition and not entered; it may never be, where it runs only when something is found. The runtime calls it `planned`
 
-|not taken
+|not needed
 |`–`
 |`-`
-|a branch the plan did not take where the workflow branched
+|a branch the plan did not take where the workflow branched. The runtime calls it `not_taken`
 
 |not in this plan
 |`·`
@@ -105,8 +109,8 @@ Each node shows its state as a glyph and a word, never as colour alone:
 |left out by the composition, with its reason (another lane, a step the project does not need)
 |===
 
-* A node that contains the plan's current position is _running_ (or _waiting for you_), whatever its earlier runs were; the path from the plan to the current position is marked at every level, and one key or click jumps to it.
-* A node the plan ran more than once (a loop-back, a step that fired again) shows how often and which run it is in: `done ×2`, `running · run 3`; where a counter bounds its runs, against that bound: `running · run 3 of 5` (<<bounds>>).
+* A node that contains the plan's current position carries the glyph of what the plan does there, whatever its earlier runs were: `!` on the way to a question or a hold that waits for the operator, `▶` on the way to anything else. One key or click jumps to it.
+* A phase the plan ran more than once has a line for each run, within the round it belongs to (link:plan-route.adoc#rounds[The Route of a Plan, A Round]). In all steps a node stands once, with the number of its runs behind its name (`push-barrier ×10`).
 * A state the plan ran under an earlier version of its composition shows as it was when it ran; when a new version changes what is planned, the view says `The plan changed: <event>` once and shows the new plan.
 
 [#kinds]
@@ -117,19 +121,19 @@ Each node shows its state as a glyph and a word, never as colour alone:
 |Kind |Shown as |Opens
 
 |Phase
-|in the terminal the word `phase` and the phase's name; in the web app the phase's icon and the name alone
+|its name
 |the phase's workflow
 
 |Sub-workflow
-|`↳` and the word `sub-workflow`, with its name (`git.commit_and_push`, `remediation.ci-failure`, `land`, a landing variant `landing.pull-request`, a chat `chat`)
+|the name of the step that calls it, with `▸` in front of it where it stands in all steps; the unit it calls (`git.commit_and_push`, `remediation.ci-failure`, a landing variant `landing.pull-request`, a chat `chat`) stands with its details
 |the sub-workflow's workflow
 
 |State
-|its name, with its kind where it matters (`job`, `tasks`, `waits for you`)
+|its name without the prefix of its unit: `finalize.push-barrier` reads `push-barrier` below `finalize`
 |a leaf: what runs or ran in it
 |===
 
-The web app draws the kinds with the icons of its design system; the terminal uses the words and the glyph `↳` (ASCII `->`). A sub-workflow called within a phase (a remediation unit, a landing variant, a chat the operator opened) has that phase: it is shown below the phase it is called in.
+Neither client writes a word for these kinds, since a row that opens says so. In the drawing and in the list of one unit the web app shows the icon of the unit a step calls (link:plan-route.adoc#size[The Route of a Plan, A Diagram or a List]). A sub-workflow called within a phase (a remediation unit, a landing variant, a chat the operator opened) stands below the step that calls it. A unit that several steps call stands below each of them, with the runs of that call alone.
 
 *The unit it comes from*: in the web app, a phase or a sub-workflow names the unit it comes from and the level in force (the project's copy, the machine's, or the default), and opens that unit in the process designer in one step (link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-3[UC-PLN-3]; link:../web-app/process-designer.adoc#entry[Web App, Process Designer]); the terminal client offers no designer and names the web app instead.
 
@@ -138,9 +142,9 @@ The web app draws the kinds with the icons of its design system; the terminal us
 
 A leaf shows what runs or ran in it:
 
-* *A job*: its kind, its status, since when it runs or how long it ran, a running job against its budget (`running 6 min of 30 min`), its outcome; a job that waits for a build slot says so (`waits for a build slot`).
-* *The CI wait*: since when it waits, against the expected duration of the checks, and their last observed change (`waits for the checks of #214 · 32 min · expected 15 min · last change 14:02`); past its bound the plan is held `overdue` (link:work-actions.adoc#holds[What Holds a Plan]).
-* *Tasks* (a state that hands work to workers): one line per task, with its role, the worker serving it (harness and model), its attempt against its re-offer budget (`attempt 2 of 3`), its status, and its outcome, and `off track` where the server judged its worker so; how many tasks of how many are done; a task opens what its worker does (<<worker>>), with its kit one step away (link:kit.adoc#task-kit[The Kit, A Task's Kit]).
+* *A job*: its kind, its status, since when it runs or how long it ran, a running job against its budget (`6 min · at most 30 min`), its outcome; a job that waits for a build slot says so (`waits for a build slot`).
+* *What it waits for outside this machine* (the checks, the analysis, each reviewer, the merge queue): one line per wait, with how long it has lasted, the expected time where the runtime serves one, and the last observed change (`CI of #214 7 min · expected 15 min · last change 17:41`). Waits that last at the same time are never added up (link:time.adoc#rules[The Time of a Plan, How the Figures Behave]). Past its bound the wait goes on and the plan carries `! overdue` (link:work-actions.adoc#holds[What Holds a Plan]).
+* *Tasks* (a state that hands work to workers): one line per task with its number and its title (`TASK-030 Split the method that holds the payment`), the tasks of one origin together (link:plan-route.adoc#words[The Route of a Plan, The Words]); one step deeper its role, the worker serving it (harness and model), its attempt against its re-offer budget (`attempt 2 of 3`), its status, and its outcome, and `off track` where the server judged its worker so; how many tasks of how many are done; a task opens what its worker does (<<worker>>), with its kit one step away (link:kit.adoc#task-kit[The Kit, A Task's Kit]).
 * *A finalize step*: its outcome and its firings (`fired 2×: failure, then done`).
 * *A state that waits for the operator*: what waits (a decision, a waiver request), and the way into it.
 * Its times: when it was entered and left, for each run.
@@ -257,10 +261,10 @@ The second line of the head says how many tokens the plan has used so far, with 
 
 Where a figure of the plan has a bound, the view shows it against that bound, as the plan's resource serves both (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#local-api[Local API]); the client computes neither.
 
-* *Counts* as `n of m`: the retries and the policy counters of a state and the watch restarts on the node they count (`running · run 3 of 5`), a task's re-offers on its line (`attempt 2 of 3`), the outline's loop-back on the phase `outline`, and the plan's re-planning in the head (`re-planned 1 of 2`).
-* *Times*: a running job against its budget (`running 6 min of 30 min`), and the CI wait against the expected duration of the checks (`32 min · expected 15 min`), so the operator sees it come near `overdue` (<<leaf>>).
+* *Counts* as `n of m`: the retries and the policy counters of a state and the watch restarts on the round they decide (`sent back for CI, 2 of 3`), a task's re-offers on its line (`attempt 2 of 3`), the outline's loop-back on the phase `outline`, and the plan's re-planning in the head (`re-planned 1 of 2`).
+* *Times*: a running job against its budget (`6 min · at most 30 min`), and the CI wait against the expected duration of the checks (`32 min · expected 15 min`), so the operator sees it come near `overdue` (<<leaf>>).
 * *Only figures*: the operator's alone, never shown to a model; no warning, no projection, and no colour of their own; nothing is decided by them, and a figure that reaches its bound shows what the plan does then, by its state or its hold.
-* *Live*: the figures follow the plan's events, as the rest of the view does (<<live>>); the times are computed at each redraw like every duration (link:plan-overview.adoc#item-rows[Plan Overview, A Plan, an Epic]).
+* *Live*: the figures follow the plan's events, as the rest of the view does (<<live>>); when a time moves is link:time.adoc#rules[The Time of a Plan, How the Figures Behave].
 
 [#timeline]
 == The Timeline
@@ -271,22 +275,25 @@ What happened in the plan, in order, one line per entry, as the runtime merges i
   fix-relay › timeline
   13:58:02  state      execute.envelope left: done · 41 min
   13:59:40  job        build · passed · 1 min 38 s of 20 min
-  14:00:05  task       TASK-7 commit-message · attempt 1 of 3 · submitted
+  14:00:05  task       TASK-003 Close the reader on every path · attempt 1 of 3 · submitted
   14:01:12  step       finalize.push fired: done
   14:02:30  wait       the checks of #214 · expected 15 min
   14:49:31  hold       overdue · no change of the checks for 47 min
 ----
 
 * *The entries*: the plan's history with the duration of each state, the firings of its steps, its jobs, its tasks' attempts, its waits, and its conditions and holds with what was tried, each with its time and its kind; in the order the runtime serves them, the newest last, read a page at a time.
-* *Reached* from the plan's head (in the web app its head link _Timeline_, in the terminal `plan timeline <plan_id>`) and from every hold (_What happened before_, link:work-actions.adoc#holds[What Holds a Plan]), which opens it at the hold's `since`.
-* *Read only*: the timeline offers no act; each entry with a node of the process leads to that node in the process (the rail or the outline).
+* *Reached* from the plan's head (in the web app its head link _Timeline_, in the terminal `plan timeline <plan_id>`) and from every hold (_What happened before_, link:work-actions.adoc#holds[What Holds a Plan]), which opens it at the hold's `since`. Each of the longest waits in a completion report opens it at the start of that wait (link:completion-report.adoc#time[Completion Report, Time]). The entry it is opened at is selected and in view.
+* *A line per day* stands between the entries of two days, so that no time is read as one of another day.
+* *Short steps are folded*: steps of five seconds or less that follow each other are one line with their number and their time, which opens in place. In a long run they are four of ten entries and answer no question on their own.
+* *One part of the time*: a choice leaves only the entries of one part (link:time.adoc#parts[The Time of a Plan, The Parts]), all waits for the operator for example.
+* *Read only*: the timeline offers no act; each entry with a node of the process leads to that node in the process, in its round where it belongs to one.
 * *Live*: while it is shown, it follows the plan's events and adds what happens at its end; an ended plan shows its timeline as it ended.
 
 [#position]
 == Where It Is
 
 * The path from the plan to the level shown is always visible (`fix-relay › finalize › remediation.ci-failure`), each part a way back up.
-* The plan view opens at the plan's level with the path to the current position open down to the running phase; a jump opens it down to the running leaf.
+* The plan view opens at the place where the plan is, open down to the running task, the question or each single wait, and that place is in view; a jump leads back to it from anywhere. An ended plan opens at its end, the last row of its route with every round folded: its last round, or the line that says how it ended where it had none. The web app offers no jump there, and in the terminal `.` leads back to that row. What is folded at first is link:plan-route.adoc#open[The Route of a Plan, What Is Open, What Is Folded].
 
 [#way-out]
 === Its Project and Its Epic
@@ -312,7 +319,7 @@ While a revision the operator accepted in the plan's chat waits for its task bou
 [#ended]
 === An Ended Plan
 
-An ended plan, opened from Ended Work (link:plan-overview.adoc#ended[Ended Work]), shows read-only as it ended, in the web app with the same tabs (<<tabs>>): every node with its last state, the outcome (link:work-actions.adoc#outcomes[How a Plan Ends]), the reason where the operator gave one, and the end time in the head's attention region; no live update, and no action but _Chat_, a read-only chat about it (link:work-actions.adoc#chat-ended[A Chat About Ended Work]). Its head also leads to its completion report in one step (_Completion report_, `report.completion.open`), which opens in place beside the ended plan (`/plans/fix-relay?open=completion-report:fix-relay`; link:../web-app/plan-view-interaction.adoc#layout[Web App, Plan View Interaction]): how the plan went, with its outcome, deliverables, re-planning, decisions, tokens, and duration (link:completion-report.adoc[Completion Report]); the report of the plan's end leads there too (link:reports.adoc#detail[Reports, The Detail]).
+An ended plan, opened from Ended Work (link:plan-overview.adoc#ended[Ended Work]), shows read-only as it ended, in the web app with the same tabs (<<tabs>>): its route opened at its end (<<position>>), the outcome (link:work-actions.adoc#outcomes[How a Plan Ends]), the reason where the operator gave one, and the end time in the head's attention region; no live update, and no action but _Chat_, a read-only chat about it (link:work-actions.adoc#chat-ended[A Chat About Ended Work]). Its head also leads to its completion report in one step (_Completion report_, `report.completion.open`), which opens in place beside the ended plan (`/plans/fix-relay?open=completion-report:fix-relay`; link:../web-app/plan-view-interaction.adoc#layout[Web App, Plan View Interaction]): how the plan went, with its outcome, deliverables, re-planning, decisions, tokens, and duration (link:completion-report.adoc[Completion Report]); the report of the plan's end leads there too (link:reports.adoc#detail[Reports, The Detail]).
 
 [#texts]
 == Texts
@@ -324,6 +331,6 @@ link:../../../pm-api/src/main/resources/messages/plan_view.en.properties[`plan_v
 link:../../../pm-api/src/main/resources/messages/plan_view.de.properties[`plan_view.de.properties`]; the packs are the
 source of these texts, and this design does not repeat them.
 
-The reasons of _not in this plan_ are texts of the closed prune reasons of the plan instance, keys `plan.prune.<reason>`, and the statuses and outcomes of a job and a task are texts of their closed lists, keys `plan.job.status.<status>`, `plan.job.outcome.<outcome>`, `plan.task.status.<status>`, `plan.task.outcome.<outcome>`. The Flow / Outline switch of the Process tab reads `plan.process.view.flow` and `plan.process.view.outline` (link:../web-app/plan-view-interaction.adoc#selection[Plan View Interaction, Selection, Expansion, and Scrolling]). The signals and actions of a worker off track are texts of their closed lists, keys `plan.signal.<signal>` and `plan.signal.action.<action>`. The kinds of a timeline entry are texts of their closed list, keys `plan.timeline.kind.<kind>`. The closed lists are enumerations of `pm-api`, with one key per value in both packs. The figure of the tokens uses `common.tokens.*` (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]). The plan's state in the head uses the keys `overview.state.*` and an ended plan's outcome `overview.ended.outcome` (link:plan-overview.adoc#texts[Plan Overview]), the kind of a hold `control.hold.kind.*` (link:work-actions-review-texts.adoc#texts[Reviews and Holds, Texts]).
+The reasons of _not in this plan_ are texts of the closed prune reasons of the plan instance, keys `plan.prune.<reason>`, and the statuses and outcomes of a job and a task are texts of their closed lists, keys `plan.job.status.<status>`, `plan.job.outcome.<outcome>`, `plan.task.status.<status>`, `plan.task.outcome.<outcome>`. The words of the route, and the phrase for each reason, are in link:plan-route-texts.adoc#texts[The Route of a Plan, Its Texts]. The signals and actions of a worker off track are texts of their closed lists, keys `plan.signal.<signal>` and `plan.signal.action.<action>`. The kinds of a timeline entry are texts of their closed list, keys `plan.timeline.kind.<kind>`. The closed lists are enumerations of `pm-api`, with one key per value in both packs. The figure of the tokens uses `common.tokens.*` (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]). The plan's state in the head is the sentence of the keys `common.time.*` (link:time-texts.adoc#texts[The Time of a Plan, Its Texts]) and an ended plan's outcome `overview.ended.outcome` (link:plan-overview.adoc#texts[Plan Overview]), the kind of a hold `control.hold.kind.*` (link:work-actions-review-texts.adoc#texts[Reviews and Holds, Texts]).
 
 `agent_started` (a harness or the operator binary started inside the worker, as at <<worker>>) always takes `restart`. The shared `state.signal.*` family carries the same word per value (link:texts-and-languages.adoc#keys[Texts and Languages, Keys]).

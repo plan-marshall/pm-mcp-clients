@@ -1,0 +1,330 @@
+= Design: The Route of a Plan
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Design] » The Route of a Plan
+
+_Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1], link:../../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-4[UC-PLN-4]_
+
+_Relies on: link:plan-view.adoc[Plan View] (what a node is and what its states mean), link:time.adoc[The Time of a Plan] (every time on this page), link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#process-resource[The Plan's Process as a Structure], link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#process-events[Events of the Process], link:../../../../pm-mcp-core/doc/specification/identifiers/02-registry-stores-to-web.adoc#id-prune-reason[Identifier Registry, Prune Reason]_
+
+Status: `AGREED`. Shared by both clients: link:../terminal-client/16-plan-view.adoc[Terminal Client, The Plan View], link:../web-app/plan-view-interaction.adoc[Web App, Plan View Interaction]. This document is the authority for how the process of a plan is laid out: what is open and what is folded, how a phase that ran again is shown, and how one gets to the present.
+
+A large plan tries to land again and again: the checks, the analysis or the reviewers find something, it is repaired, and the next attempt begins. Ten such rounds with more than forty tasks have been seen. Drawn in the order of the template, one round is spread over several places, and the template has more than eight hundred nodes, of which the plan passed a part. So a client shows the *route*: what happened, in its order, with the present at its end. The template is one step away (<<steps>>).
+
+[#route]
+== What Happened, in Its Order
+
+----
+  ▶ A model works  4 min
+    TASK-026 Test a crash between two bookings
+    execute 25/30, round 3 · started 08:05 · 14 h 4 min in all · #412
+───────────────────────────────────────────────────────────────────────────────
+  ✓ init, refine, outline and plan                                   2 h 15 min
+  ✓ execute  16 tasks                                                6 h 35 min
+  ✓ sanity-check                                                          3 min
+  ↻ Round 1  2 checks failed: the Android build, the test of the ferry li…  2 h
+  ↻ Round 2  5 comments of the reviewers                             1 h 59 min
+  ▶ Round 3  6 comments of the reviewers                             1 h 11 min
+      most of it: models worked 35 min, CI and reviews 26 min
+    ✓ finalize  sent back for the reviewers, 2 of 3                      59 min
+    ▶ execute  1 of 6 tasks                                              11 min
+      ✓ TASK-025 Send in one transaction                                  7 min
+›     ▶ TASK-026 Test a crash between two bookings                        4 min
+      ○ TASK-027 Take the time zone of the harbour
+      ○ 3 more tasks
+  ○ Then sanity-check, and round 4 with finalize
+  ▸ All steps, in the order of the process
+----
+
+* *One line for each part of the way*, the newest last: the planning phases that are over as one line, the first `execute`, the first `sanity-check`, then one line for each round (<<rounds>>). A planning phase the plan still stands in has a line of its own and is open.
+* *Where the plan is* stands last and is open: the phase, the step, and what runs or is waited for in it, down to the task, the question or each single wait, the one that speaks for the plan first (link:time.adoc#sentence[The Time of a Plan, The State in One Sentence]).
+* *The time* stands in a column of its own at the right end and is never cut; the text gives way (link:time.adoc#rules[The Time of a Plan, How the Figures Behave]). It is the time of what the line names: of this round, of this phase in this round, of this step. `run 3` has the time of that run; `3 runs` and `×3` have the time of all of them.
+* *What follows* is one line that names every phase still to come, and no step, no number of steps and no time: `Then sanity-check, and round 4 with finalize`, or `Then the repair, and round 6` once something is found and how it is repaired is not decided. A plan that does not merge itself names no merge there.
+* *The path to a question or a hold that waits for the operator* carries `!` on every level, and nothing on it says `running`; the path to anything else carries `▶`.
+* A plan of the land lane shows the phases it calls. A plan that has not reached `finalize` has no round and shows its phases alone.
+
+[#rounds]
+== A Round
+
+A round is one attempt to land. It begins when the plan enters `finalize`, or when a repair made in the branch is done, and it ends where the next one begins, or with the plan. It holds what the checks, the analysis and the reviewers found, and the repair of it, whichever way that went:
+
+* *sent back*: `finalize` leads back to `execute`, which gets tasks of its own for the repair, and the `sanity-check` follows them;
+* *fixed in the branch*: the repair is made and committed without leaving `finalize`.
+
+So one run of `finalize` can hold more than one round. A plan that lands at once has one.
+
+----
+  ↻ Round 4  3 findings of the analysis                              1 h 17 min
+› ↻ Round 5  2 checks failed: the end-to-end test of the ticket, t…  8 h 12 min
+      most of it: the machine slept 7 h 3 min, models worked 44 min
+    ✓ finalize  sent back for CI, 2 of 3                             7 h 44 min
+      ✓ 15 steps, the longest concurrent-wait                         7 h 9 min
+    ✓ execute  4 tasks                                                   24 min
+      ✓ TASK-031 Wait for the ticket before it is read                    5 min
+      ✓ TASK-032 Test the ticket on a slow device                         5 min
+      ✓ TASK-033 Correct the picture of the ticket                        3 min
+      ✓ TASK-034 Mend two links of the handbook                           2 min
+----
+
+* *Its line*: its number, *what was found*, and its time. The cause is said with its count and its names: failed checks, comments of the reviewers, findings of the analysis, coverage below its limit, a change the merge queue dropped. It is what the repair of that round was for: a failed check ends the wait at once, so what the reviewers or the analysis find later belongs to the next round. Against the bounds, coverage below its limit counts with the analysis and a change the merge queue dropped with CI. It is never the internal reason of a transition.
+* *The round that runs* says `nothing found so far` until something is found, and its cause from then on. It never names a cause that has not happened. From one hour on, a line below it says what took most of its time.
+* *The last round* of an ended plan says how it ended: `merged`, or `handed back` with the cause that led there. Any other end has the word of its outcome (`overview.ended.outcome`).
+* *The count against its bound* stands where it decides something, on the `finalize` of that round: `sent back for the reviewers, 2 of 3`, `fixed in the branch for the analysis, 1 of 3` (link:plan-view.adoc#bounds[Plan View, Against Its Bound]).
+* *Its time* runs from its beginning to the beginning of the next one, so the rounds add up with what was before them to the plan's whole duration.
+* *Opened*, a round shows the one or two parts that took most of its time, its phases with their times, its longest step, and its tasks by title.
+* *Where there is room for a second line* a folded round says there how it was repaired: its phases with their times.
++
+----
+  ↻ Round 4  3 findings of the analysis                                                                      1 h 17 min
+      finalize 1 h 17 min, fixed in the branch
+  ↻ Round 5  2 checks failed: the end-to-end test of the ticket, the build of the handbook                   8 h 12 min
+      finalize 7 h 44 min, sent back · execute 24 min, 4 tasks · sanity-check 3 min
+----
+
+* *More than twelve rounds*: the last six keep their lines, and the earlier ones are one line, `Rounds 1 to 9`, with their time together. It opens to one line each.
+
+[#open]
+== What Is Open, What Is Folded
+
+[cols="2,2,3,3",options="header"]
+|===
+|Part of the process |At first |Its folded line says |Opened, it shows
+
+|The place where the plan is
+|open, and in view when the page opens
+|—
+|the step, each thing it waits for on a line of its own, the tasks by title
+
+|Phases before the first round
+|folded: the planning phases as one line, then execute, then sanity-check
+|names, tasks, time: _execute  16 tasks  6 h 35 min_
+|its steps of more than five seconds, its tasks
+
+|A round that is over
+|folded, one line each, in the order they happened
+|number, cause, time: _Round 5  2 checks failed: the end-to-end test of the ticket, the build of the handbook  8 h 12 min_
+|what most of its time was; its phases with their times; its longest step; its tasks by title
+
+|More than twelve rounds
+|the last six are lines, the earlier ones one line together
+|_Rounds 1 to 9  21 h 49 min_
+|one line each
+
+|Steps that are done, beside the running one
+|one line
+|_14 steps done, the longest self-review 11 min  1 h_
+|each step with its time; steps of five seconds or less stay in the count
+
+|Several waits in one step
+|open: one line for each
+|—
+|the object, its time, expected, last change
+
+|Steps that run only when something is found
+|one line, never “planned”
+|_20 steps not reached, many run only when something is found_
+|their names, each “not reached” or “not needed” as the runtime says: it calls a step not needed where the plan took another way
+
+|A unit that is called from many places
+|folded under the step that calls it
+|its state, its time
+|its steps, and which step called it; its other calls are not mixed in
+
+|Parts that are not in this plan
+|one line at the end of all steps
+|how many, by reason, in words
+|their names
+
+|Tasks
+|grouped by origin: those of the plan, then each round’s
+|number and title: _TASK-031 Wait for the ticket before it is read_
+|role, attempts, activity
+
+|An ended plan
+|opens at its end, with every round folded
+|—
+|—
+|===
+
+What the operator opens or folds stays as they left it while the view is open. When a new round begins, the one before it folds to its line, unless the operator had opened it. The place where the plan is stays marked, and one key or one click leads back to it.
+
+[#steps]
+== All Steps
+
+The template itself, for the question where a step belongs: every phase once, in the order of the process, whatever the plan did.
+
+----
+  16 more above
+      ✓ ▸ remediate-self-review                                           3 min
+      ✓   architecture-refresh                                             30 s
+      ○   architecture-judgment
+      ✓   pre-push-quality-gate                                          11 min
+      ○ ▸ remediate-build
+      ✓ ▸ push-barrier                                                     11 s
+      ✓   create-pr                                                       2 min
+      ✓   open-pr                                                          18 s
+›     ▶   concurrent-wait                                                 7 min
+      ○   restart-watch
+      ○ ▸ remediate-ci
+      ○ ▸ remediate-analysis
+      ○ ▸ remediate-review
+      ○   review-window-wait
+  40 more below
+----
+
+* *A phase is one row*, also where the plan calls it by two entries (`execute` and its re-entry): the figures of both are one figure, with the number of runs behind the name (`×3`). The phase the plan is in is open, the others are folded.
+* *A step is named without the prefix of its unit*: `finalize.push-barrier` reads `push-barrier` below `finalize`. A step that calls a unit opens (`▸` in the terminal) and shows that unit's steps; the unit a step calls is named in its details, not in the row.
+* *A step that did not run* is `not reached` or `not needed`, as the runtime says (`planned`, `not_taken`; link:plan-view.adoc#states[Plan View, The State of a Node]); a client concludes neither from the end of a phase. Many steps of `finalize` run only when something is found, so no count of them says what is left to do.
+* *What is not in this plan* stands at the end, counted by reason, each reason a phrase (link:plan-route-texts.adoc#texts[Its Texts]) and never a word of the wire; the names stand one step deeper.
+
+[#words]
+== The Words
+
+* *Task* is only what has a number `TASK-nnn`. A question the engine asks a model by itself is a step. So one page has one count of tasks.
+* *A task* is named by its number and its title, `TASK-031 Wait for the ticket before it is read`, and stands with those of its origin: the plan's own, or the round that made it. Its role, its worker and its attempts stand with its details.
+* *Repaired* (`↻`, in plain characters `~`) marks a round that found something and corrected it, back in `execute` or in the branch. It is no failure: the plan does what it should.
+
+[#size]
+== A Diagram or a List
+
+A diagram of a unit helps while a branch and the place it returns to stand on one screen. With `48 px` for a step, twelve steps fit below the head of a plan. So a unit is a diagram up to twelve steps, and a list above that; the route of a plan is always a list. Counted in the plan of the mock scenario, with the ends of each unit:
+
+[cols="4,1,1",options="header"]
+|===
+|Unit |Steps |Form
+
+|`init`
+|3
+|diagram
+
+|`plan`
+|6
+|diagram
+
+|`outline`
+|6
+|diagram
+
+|`refine`
+|8
+|diagram
+
+|`sanity-check`
+|9
+|diagram
+
+|The fix of a failed build, of a merge conflict
+|10
+|diagram
+
+|A new plan of the rest
+|11
+|diagram
+
+|A decision
+|12
+|diagram
+
+|The fix of failed checks, of findings
+|14
+|list
+
+|`execute`
+|15
+|list
+
+|The fix of review comments
+|16
+|list
+
+|Commit and push
+|22
+|list
+
+|`finalize`
+|60
+|list
+|===
+
+* *The main line* of a unit is the steps a plan goes through when nothing is found. *A side step* is what only another outcome leads to: a repair, a question, a retry. Which outcome of a step goes on when nothing is found is the runtime's to say (<<served>>); a client does not guess it from a name.
+* *The list* shows the main line in a column. A step others leave from names them in its second line, `otherwise replan, remediate-sync-conflict and 2 more`; opened, each side step stands on a row of its own below it with the outcome that leads there, `on conflict`, or with the step it follows, `after review-window-wait`. A step only another entry of the unit reaches stands first.
+* *The diagram* keeps the order of the unit's text, one step below the other, joined by a short line. A way that skips steps runs at the right, a way back at the left, and small arrow heads say where each leads. The ends stand below it, each with the steps it is reached from. The step that is chosen lists its outcomes, each with the step it leads to.
+* *In a plan* the same diagram says what happened: a step that ran has its sign, its time and its outcome (`8 runs, the last one clean`), a step that did not run is dashed and has the word the runtime gives it, `not reached` or `not needed` (<<steps>>), the ways the plan took are solid and stronger and the others dashed, and an end says how often it was reached (`passed 7 runs`).
+
+[#web-app]
+== In the Web App
+
+* *Two sides*: the route on the left, the part that is selected on the right (link:../web-app/plan-view-interaction.adoc#layout[Plan View Interaction, The Plan in the Column Model]). Each side scrolls on its own, and the route opens at the present. In a narrow column the route stands alone, with the place where the plan is in view, and the details of a row open directly below it once it is chosen.
+* *A row* begins with a chevron where it opens, a control of its own: opening never selects, and selecting never opens. Then the sign of its state, its name, its time at the right end, and in a second line its cause or its tasks. A round, and each phase before the rounds, also has a thin bar of the parts of its time (link:time.adoc#parts[The Time of a Plan, The Parts]). All these bars share one scale, so a longer bar is a longer time. Its largest part is said with the row's name (link:time.adoc#parts[The Time of a Plan, The Parts]).
+* *The details of a round* say what was found with every name in it, from when to when it lasted, how it was repaired and against which bound, where its time went, its longest step, and its tasks; _In the timeline_ opens the plan's timeline at its beginning.
+* *The details of a step* say since when it runs, or how often it ran and for how long; what it waits for as a table with one row for each wait (what, open for, expected, last change); and for a step that calls a unit of up to twelve steps its diagram. What the section _Now_ offers is not offered a second time.
+* *All steps* is a button above the route that swaps it for the template. It is off when a plan is opened, and an address that names a step the route does not show turns it on.
+
+[#terminal]
+== In the Terminal
+
+* *In the full-screen view* the head of the plan stays above the route, and only the route scrolls. From 100 columns a folded round has its second line (<<rounds>>). The view opens with the selection on the place where the plan is, in an ended plan on the last row of its route; `.` leads back to it. `Enter` on _All steps_ opens the template as a level of the view, and `Esc` goes back to the route.
+* *Printed*, for a screen reader, a pipe or a log, each sign has its word beside it, and no line is cut: a long one goes on below itself. A step on the way to a question says `here`, because its time is its own and not that of the question.
+
+----
+pm › plan offline-queue --print
+Bookings survive a lost connection
+  ▶ A model works  4 min
+    TASK-026 Test a crash between two bookings
+    execute 25/30, round 3 · started 08:05 · 14 h 4 min in all
+    #412 https://github.com/example/ferry-booking/pull/412
+    in ferry-booking · epic Bookings without a connection
+
+  ✓ done      init, refine, outline and plan                         2 h 15 min
+  ✓ done      execute  16 tasks                                      6 h 35 min
+  ✓ done      sanity-check                                                3 min
+  ↻ repaired  Round 1  2 checks failed: the Android build, the              2 h
+              test of the ferry list
+  ↻ repaired  Round 2  5 comments of the reviewers                   1 h 59 min
+  ▶ running   Round 3  6 comments of the reviewers                   1 h 11 min
+              most of it: models worked 35 min, CI and reviews 26 min
+    ✓ done      finalize  sent back for the reviewers, 2 of 3            59 min
+    ▶ running   execute  1 of 6 tasks                                    11 min
+      ✓ done      TASK-025 Send in one transaction                        7 min
+      ▶ running   TASK-026 Test a crash between two bookings              4 min
+      ○ to do     TASK-027 Take the time zone of the harbour
+      ○ to do     3 more tasks
+  ○ to come   sanity-check, and round 4 with finalize
+
+  plan offline-queue --all        every step of the process
+  plan offline-queue --time       where the time went
+  plan offline-queue --tokens     tokens so far ≥ 2.30 M
+  status --project ferry-booking  its project
+  epic offline-bookings           its epic
+----
+
+[#served]
+== Until the Rounds Are Served
+
+The rounds, their causes, the way each was repaired and the origin of a task are not in the runtime's answers yet, nor is which outcome of a step leads to which (link:time-places.adoc#served[The Time of a Plan, What the Runtime Does Not Serve Yet]). Until then a client shows each phase once, in the order they first ran, with the number of its runs, and derives neither a round nor a cause:
+
+----
+  ✓ init, refine, outline and plan                                   2 h 15 min
+  ▶ execute  run 4 · 25 of 30 tasks                                      11 min
+    ✓ 25 tasks done                                                  2 h 58 min
+›   ▶ TASK-026 implement                                                  4 min
+    ○ TASK-027 implement
+    ○ 3 more tasks
+  ○ sanity-check  3 runs · runs again after this                          9 min
+  ○ finalize  3 runs · runs again after this                         3 h 58 min
+----
+
+* A phase that runs again after the present one says so, and is not called done.
+* A phase that ran more than once shows the time of all its runs, which the runtime serves (`phases[]` of the plan's `time`). The phase the plan is in shows the number of its run and the time since it entered it.
+* The tasks of all runs of `execute` stand together, as the row above counts them. Where a task has no title in the answer, its role stands behind its number, as the runtime serves it.
+* A unit's list shows its steps in the order of the text, each with the number of its outcomes, and a diagram draws only that order, with the note `designer.flow.first_step`.
+
+[#texts]
+== Texts
+
+The words of the route, of a unit, and the phrase for each reason why a part is not in a plan are link:plan-route-texts.adoc[The Route of a Plan, Its Texts].

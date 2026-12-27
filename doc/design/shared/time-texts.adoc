@@ -1,0 +1,286 @@
+= Design: The Time of a Plan, Its Texts
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Design] » link:time.adoc[The Time of a Plan] » Its Texts
+
+Status: `AGREED`. A part of link:time.adoc[The Time of a Plan], where each of these texts is explained; its use cases apply here.
+
+[#texts]
+== Texts to Add
+
+The words of link:time.adoc#parts[the parts] are keys of the area `common`, one per part and both clients: `common.time.now.<group>`, `common.time.past.<group>` and `common.time.about.<group>`; those of link:time.adoc#sentence[the sentence] are `common.time.state.<case>`. A key has one text; where it opens a line of its own, as in the head of a plan, or heads a column, the client writes its first letter as a capital. `common.time.wait.*` names what one wait waits for, in the details of a plan and in the list of the longest waits: a question by its own text, a wait without a text here by the word of its part. `other_plan` stands for both reasons of the part `other_work`, the turn to merge (`merge_mutex`) and a plan that must end first (`prerequisite`), here and in `common.time.unrecorded`, where it is named once. The names in `common.time.unrecorded` are joined as in a sentence (`CI and reviewers`).
+
+[cols="2,3,3",options="header"]
+|===
+|Key |English |German
+
+|`common.time.state.decision`
+|waits for your decision
+|wartet auf deine Entscheidung
+
+|`common.time.state.held`
+|held, waits for you
+|aufgehalten, wartet auf dich
+
+|`common.time.state.ci`
+|waits for CI
+|wartet auf CI
+
+|`common.time.state.analysis`
+|waits for the analysis
+|wartet auf die Analyse
+
+|`common.time.state.reviewer`
+|waits for reviewer {name}
+|wartet auf Reviewer {name}
+
+|`common.time.state.review`
+|waits for a review
+|wartet auf ein Review
+
+|`common.time.state.merge_queue`
+|waits for the merge queue
+|wartet auf die Merge Queue
+
+|`common.time.state.provider`
+|waits for the limit of a provider
+|wartet auf das Limit eines Providers
+
+|`common.time.state.other_plan`
+|waits until “{plan}” has merged
+|wartet, bis „{plan}“ gemergt ist
+
+|`common.time.state.model_slot`
+|waits for a free model slot
+|wartet auf einen freien Modell-Slot
+
+|`common.time.state.build_slot`
+|waits for a build slot
+|wartet auf einen Build-Slot
+
+|`common.time.state.build`
+|waits for a build
+|wartet auf einen Build
+
+|`common.time.state.retry`
+|tries a step again
+|versucht einen Schritt noch einmal
+
+|`common.time.expected`
+|expected {duration}
+|erwartet {duration}
+
+|`common.time.at_most`
+|at most {duration}
+|höchstens {duration}
+
+|`common.time.in_all`
+|{duration} in all
+|insgesamt {duration}
+
+|`common.time.started`
+|started {time}
+|gestartet {time}
+
+|`common.time.last_change`
+|last change {time}
+|letzte Änderung {time}
+
+|`common.time.waits_for`
+|waits for {duration}
+|wartet seit {duration}
+
+|`common.time.held_for`
+|held for {duration}
+|aufgehalten seit {duration}
+
+|`common.time.ran`
+|ran {duration}
+|lief {duration}
+
+|`common.time.span`
+|{from} to {to}
+|{from} bis {to}
+
+|`common.time.under_a_minute`
+|under 1 min
+|unter 1 min
+
+|`common.time.share_under_one`
+|under 1 %
+|unter 1 %
+
+|`common.time.beside.build`
+|a build runs beside it, {duration}{bounded, select, yes { of at most {budget}} other {}}
+|daneben läuft ein Build, {duration}{bounded, select, yes { von höchstens {budget}} other {}}
+
+|`common.time.also_paused.short`
+|also paused
+|auch angehalten
+
+|`common.time.also_paused`
+|Also paused for {duration}. Your answer alone does not start it.
+|Auch seit {duration} angehalten. Deine Antwort allein startet ihn nicht.
+
+|`common.time.wait.ci`
+|CI{number, select, none {} other { of #{number}}}
+|CI{number, select, none {} other { von #{number}}}
+
+|`common.time.wait.analysis`
+|the analysis{number, select, none {} other { of #{number}}}
+|die Analyse{number, select, none {} other { von #{number}}}
+
+|`common.time.wait.reviewer`
+|{name, select, none {a review} other {reviewer {name}}}
+|{name, select, none {ein Review} other {Reviewer {name}}}
+
+|`common.time.wait.merge_queue`
+|the merge queue{number, select, none {} other {, #{number}}}
+|die Merge Queue{number, select, none {} other {, #{number}}}
+
+|`common.time.wait.provider`
+|the limit of a provider
+|das Limit eines Providers
+
+|`common.time.wait.build`
+|build “{step}”
+|Build „{step}“
+
+|`common.time.wait.other_plan`
+|waited for “{plan}”
+|wartete auf „{plan}“
+
+|`common.time.wait.hold`
+|{file} changed outside plan-marshall
+|{file} wurde außerhalb von plan-marshall geändert
+
+|`common.time.queued`
+|{duration} of it waited for a free model slot
+|davon {duration} Warten auf einen freien Modell-Slot
+
+|`common.time.unrecorded`
+|no record of the wait for {names}
+|keine Aufzeichnung vom Warten auf {names}
+
+|`common.time.unrecorded.ci`
+|CI
+|CI
+
+|`common.time.unrecorded.review`
+|reviewers
+|Reviewer
+
+|`common.time.unrecorded.merge_queue`
+|the merge queue
+|die Merge Queue
+
+|`common.time.unrecorded.other_plan`
+|another plan
+|einen anderen Plan
+
+|`common.time.unrecorded.provider`
+|the limit of a provider
+|das Limit eines Providers
+
+|`common.time.nothing_recorded`
+|where the time went was not recorded
+|wo die Zeit blieb, wurde nicht aufgezeichnet
+
+|`common.time.epic.waiting`
+|{count, plural, one {# of {total} plans waits} other {# of {total} plans wait}} for you
+|{count, plural, one {# von {total} Plänen wartet} other {# von {total} Plänen warten}} auf dich
+
+|`common.time.epic.running`
+|{count, plural, one {# plan runs} other {# plans run}}, none waits for you
+|{count, plural, one {# Plan läuft} other {# Pläne laufen}}, keiner wartet auf dich
+
+|`common.time.longest_wait`
+|the longest for {duration}
+|am längsten seit {duration}
+
+|`common.time.epic.waited`
+|in {least, select, yes {at least } other {}}{duration} of it a plan waited for you
+|in {least, select, yes {mindestens } other {}}{duration} davon wartete ein Plan auf dich
+
+|`common.time.epic.deleted`
+|{count, plural, one {# plan deleted} other {# plans deleted}}
+|{count, plural, one {# Plan gelöscht} other {# Pläne gelöscht}}
+
+|`common.time.epic.waiting_short`
+|{count, plural, one {# waits} other {# wait}} for you
+|{count, plural, one {# wartet} other {# warten}} auf dich
+
+|`common.time.epic.plan_deleted`
+|deleted {time}
+|gelöscht {time}
+
+|`common.time.epic.plan_deleted_time`
+|deleted {time}, so nothing is known of its time any more
+|gelöscht {time}, darum ist über seine Zeit nichts mehr bekannt
+
+|`common.time.where`
+|Where the time went
+|Wo die Zeit blieb
+
+|`common.time.most`
+|most of it: {parts}
+|das meiste davon: {parts}
+
+|`common.time.longest`
+|The longest single waits
+|Die längsten einzelnen Wartezeiten
+
+|`common.time.longest.recorded`
+|Only waits with a record can stand here.
+|Hier stehen nur Wartezeiten, die aufgezeichnet wurden.
+
+|`common.time.column.part`
+|part
+|Teil
+
+|`common.time.column.time`
+|time
+|Zeit
+
+|`common.time.column.share`
+|share
+|Anteil
+
+|`common.time.column.phase`
+|phase
+|Phase
+
+|`common.time.column.runs`
+|runs
+|Läufe
+
+|`common.time.column.parts`
+|parts
+|Teile
+
+|`common.time.column.most`
+|most of it
+|das meiste davon
+
+|`common.time.by_phase`
+|By phase
+|Nach Phase
+|===
+
+This key changes its text, because the column also says how long the work ran:
+
+[cols="2,3,3",options="header"]
+|===
+|Key |English |German
+
+|`overview.ended.col.ended`
+|Ended, ran
+|Beendet, Dauer
+|===
+
+They replace `overview.time.*`, `plan.view.state_for`, `plan.view.waits_for_decision`, `plan.leaf.job_waits_slot`, `operator.plan.state.duration`, the paused part of `report.completion.ran_value`, and `report.completion.tokens_value`: that line has the tokens alone, and the duration stands in _Ran_. The terminal writes `< 1 min` for a span below a minute that still runs, which needs no word.

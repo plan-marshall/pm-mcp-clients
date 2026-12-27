@@ -12,22 +12,20 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/02-entry.
 
 _Relies on: link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#web-pairing[CLI, Coordination & Security Specification, Pairing Protocol], link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#web-devices[Paired Devices], link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#devices[Devices in Both Clients], link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#two-listeners[Loopback and LAN Listeners Side by Side], link:../../specification/cli-and-security/01-cli-and-installer.adoc#web-open[Open on the Same Machine], link:../../specification/runtime-model/06-event-catalogue.adoc[Runtime & Interaction Model, Event Catalogue] (`stream.closed`)_
 
-Status: `FINAL`. How a browser gets into the web app: the pairing page, the page a revoked device lands on, and where the app opens after pairing. The entry itself (the runtime, the pairing code, the ways in, another device) runs in the terminal client (link:../terminal-client/05-transcripts-entry.adoc#t-entry[Terminal Client, The Entry]); the web app sees only its end: a URL with a code, or a browser without one. The principles are those of the link:README.adoc#principles[Web App]. Names, times and figures in the sketches are examples.
+Status: `AGREED`. How a browser gets into the web app: the pairing page, the first call, the page a revoked device lands on, and where the app opens after pairing. The entry itself (the runtime, the pairing code, the ways in, another device) runs in the terminal client (link:../terminal-client/05-transcripts-entry.adoc#t-entry[Terminal Client, The Entry]); the web app sees only its end: a URL with a code, or a browser without one. The principles are those of the link:README.adoc#principles[Web App]. Names, times and figures in the sketches are examples.
 
 [#pairing]
 == The Pairing Page (`/pair`)
 
 The URL the terminal client opens or shows carries the code in its fragment (`http://127.0.0.1:7420/pair#code=KXQB-MRTN`), which the browser never sends to a server.
 
-* *With a code in the URL*: the page reads it, removes the fragment from the address bar, and redeems it at once: opening the URL the terminal gave is the operator's act. While it redeems it shows one line, `Pairing this browser …`; then the app opens (<<after-pairing>>) with the note `Paired as Firefox on mbp-oliver` and a link _Rename_ to the paired devices (link:../shared/paired-devices.adoc[Paired Devices]).
-* *A browser that is paired already* does not redeem the code: it opens its start view, and the code expires unused.
+* *With a code in the URL*: the page reads it, removes the fragment from the address bar, and redeems it at once: opening the URL the terminal gave is the operator's act. While it redeems it shows one line, `Pairing this browser …`; then the first call follows (<<first-call>>), or, in a browser that was asked before, the app opens (<<after-pairing>>); either shows the note `Paired as Firefox on mbp-oliver`, and on a machine that is set up a link _Rename_ to the paired devices (link:../shared/paired-devices.adoc[Paired Devices]). On a new machine the link is left out, because the settings open only once the setup is done.
+* *A browser that is paired already* does not redeem the code: it opens its start view, after the first call where it does not keep its two values yet (<<first-call>>), and the code expires unused.
 * *Without a code* (another browser, a cleared storage, the code typed from the terminal), the page asks for it:
 
 [source,text]
 ----
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ plan-marshall                                                                │
-├──────────────────────────────────────────────────────────────────────────────┤
 │                                                                              │
 │  [icon] plan-marshall                                    ┌──────────────┐    │
 │                                                          │              │    │
@@ -50,12 +48,93 @@ The URL the terminal client opens or shows carries the code in its fragment (`ht
 
 * The code is accepted with or without the dash and in any case; the button is enabled once eight characters are typed.
 * *The brand block.* Above the heading the page carries the brand icon at `28` px beside the wordmark `plan-marshall`, as the rail head does; where the hero figure is hidden, the icon stands at `64` px above the wordmark (link:brand-mark.adoc#uses[Brand Mark and Mascot, Where the Icon Is Used]).
-* *The two choices.* A phone has no rail, so the pairing page carries the theme choice (light, dark, system) and the language switch; both apply at once and are kept in this browser (`pm_theme`, `pm_locale`). A desktop carries them in the rail foot, so no screen shows two.
-* *The hero figure.* Beside the card stands the mascot, full figure, `280`–`360` px tall, in the pose `welcome` (the source figure until that pose is accepted). The page is the first screen a buyer sees, and the figure is its one large drawing; it is loaded eagerly, enters with one fade and rise of at most `300 ms` (none with reduced motion), and is decorative: the heading and the sentence say everything. It is hidden on a phone and where the page's free height is below the figure's (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]). While the page shows the reason of a revoked or expired device above the form (<<revoked>>), the figure takes the pose `access-ended` instead (the source figure until that pose is accepted), quieter: `160`–`200` px beside the text.
+* *Nothing but the code.* The page carries neither theme nor language and no rail (<<no-rail>>). It shows what this browser keeps, else the system's theme and the browser's language, and asks for both once the browser is paired (<<first-call>>).
+* *The hero figure.* Beside the card stands the mascot, full figure, `280`–`360` px tall, in the pose `welcome` (the source figure until that pose is accepted). The page is the first screen a buyer sees, and the figure is its one large drawing; it is loaded eagerly, enters with one fade and rise of at most `300 ms` (none with reduced motion), and is decorative: the heading and the sentence say everything. It is hidden on a phone, where the page is too narrow to hold it beside the card, and where the page's free height is below the figure's (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]). While the page shows the reason of a revoked or expired device above the form (<<revoked>>), the figure takes the pose `access-ended` instead (the source figure until that pose is accepted), quieter: `160`–`200` px beside the text.
 * *Waits on this page* use the neutral `Spinner` (`Pairing this browser …`), never the waiting mark, because the page shows a figure (link:brand-mark.adoc#waiting-uses[Brand Mark and Mascot, The Waiting Mark]).
 * *The QR code.* Once eight code characters are in the field, the page also shows the same pairing URL as a QR code, drawn locally. Its caption names what the code carries and, on the local address, points at the machine's network address, because a phone cannot reach a loopback page.
 * *A code that does not work* (mistyped, used, expired, replaced by a newer one, or the runtime restarted) gets one answer, since the runtime does not say which: the line under the input `A code works once. Get a fresh one in a terminal of the machine.` with the two commands. After too many failed tries the open code stops working even when typed right; the same answer covers it.
 * *On the network listener* (HTTPS) the page also shows the certificate's fingerprint, to compare with the one the terminal printed (`Fingerprint SHA-256  4F:1A:9C:…:E2:07`, _Show in full_).
+
+[#first-call]
+== The First Call
+
+A browser is asked once for its theme and its language: right after its pairing, on the page it was paired on, before the app opens. Both belong to this browser alone (`pm_theme`, `pm_locale`) and are never sent to the machine; afterwards they are changed in the settings' tab _This browser_ (link:machine-settings.adoc#layout[Machine Settings, Layout]). No other page of the app carries them.
+
+[source,text]
+----
+  ✪ plan-marshall
+
+  ✓ Paired as Firefox on mbp-oliver
+
+  Set up this browser
+  Both apply to this browser only. Later you change them in Settings,
+  This browser.
+
+  Theme      ( ) Light     ( ) Dark     (•) System
+  Language   (•) English   ( ) Deutsch
+
+                                                                  [ Save ]
+----
+
+* *The defaults*: the theme _System_, and the first language of the browser's own list (`navigator.languages`, the order it also sends as `Accept-Language`) that has a pack, else English. A choice applies at once, so the page itself shows it; _Save_ keeps both.
+* *A language without a pack*: English is chosen, and one line under the choice says why (`web.first.page.no_pack`).
+* *The machine's language of the models* is not asked here. It holds for every plan and every browser of the machine, so it is asked where the machine is set up (link:onboarding-step-1.adoc#language[Onboarding, ① Language]). On a machine that is set up the page names it in one line, with the way to the settings.
+* *No figure and no other act*: two choices and one button; on a machine that is set up also the links _Rename_ and to the languages of the settings. Either link keeps both choices as _Save_ does and then opens its page.
+* *Left in another way before _Save_*: the browser is paired and keeps neither value, so whatever address of the app it opens next, the first call comes before it.
+
+[cols="2,3",options="header"]
+|===
+|The case |What is asked
+
+|A new machine
+|The first call, then the onboarding, whose first step asks for the language of the models.
+
+|Another browser or a phone on a machine that is set up
+|The first call, with the line that names the language of the models; then the app opens.
+
+|A paired browser that left the page and keeps neither value
+|The first call again, before the app opens.
+
+|A browser that was asked before (it keeps both values)
+|Nothing; the app opens, and a toast says `Paired as …`, on a machine that is set up with _Rename_.
+
+|A revoked or expired device (<<revoked>>)
+|Nothing on its page, and nothing after it was paired again: the browser still keeps both values.
+
+|A browser whose storage cannot be read
+|The first call after each pairing; without a stored choice the app follows the system's theme and the browser's language.
+
+|The network listener turned off, or a runtime that is not reachable (<<listener-off>>, <<after-pairing>>)
+|Nothing; these pages use what the browser keeps.
+|===
+
+The texts are in the area `pairing`. The two legends are `web.settings.browser.theme` and `web.settings.browser.language`, the options those of the settings' tab _This browser_, and the names of the languages `onboard.language.name.<locale>`. In the settings the second legend is _Language of the web app_, because the machine's languages stand on the same page (link:machine-settings.adoc#layout[Machine Settings, Layout]).
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`web.first.page.title`
+|Set up this browser
+|Richte diesen Browser ein
+
+|`web.first.page.intro`
+|Both apply to this browser only. Later you change them in {settings}, {tab}.
+|Beides gilt nur für diesen Browser. Später änderst du es in den {settings}, {tab}.
+
+|`web.first.page.no_pack`
+|Your browser asks for {language}. plan-marshall speaks {packs}, so English is chosen.
+|Dein Browser wünscht {language}. plan-marshall spricht {packs}, deshalb ist Englisch gewählt.
+
+|`web.first.page.models`
+|Models on this machine write {language}. That holds for every browser.
+|Modelle schreiben auf dieser Maschine {language}. Das gilt für jeden Browser.
+
+|`web.first.page.models_link`
+|Languages in the Settings
+|Sprachen in den Einstellungen
+|===
 
 [#revoked]
 == A Revoked Device
@@ -99,7 +178,7 @@ The reason names what the runtime reported. The client turns the wire's `device_
 |===
 
 * *The figure*: the one the pairing page names for a page with a reason (<<pairing>>), quieter than its hero.
-* *The two choices*: on a phone the page carries the same theme choice and language switch as the pairing page, applied at once; a desktop carries them in the rail foot.
+* *No choices*: the page carries neither theme nor language and uses what this browser keeps.
 * Nothing typed in an open form survives the revocation: the page that was open is replaced, not covered.
 * Revoking the device the operator acts from asks first (link:../shared/paired-devices.adoc[Paired Devices]) and then lands here with the revocation the runtime reported; the wire carries one actor, so the line names the actor it sends rather than claiming a self-revocation on its own.
 
@@ -123,11 +202,39 @@ When the operator turns the network listener off (`devices.listener-off`, link:.
 [#after-pairing]
 == Where the App Opens
 
-After pairing, and on every later visit, the app asks the runtime whether the machine is onboarded:
+After pairing and the first call, and on every later visit, the app asks the runtime whether the machine is onboarded:
 
 * *Not fully onboarded*: the app opens the onboarding (link:onboarding.adoc#frame[Onboarding]) at the state the server is in: `onboard.mode` for a first run (link:onboarding.adoc#start[Start]), else the state where it stopped, with the step bar showing the steps done. This is where the operator lands who chose _in the web app_ in the terminal's question (`entry.where-to-onboard`; link:../terminal-client/05-transcripts-entry.adoc#t-entry-first[Terminal Client, Not Fully Onboarded]); the terminal returns to its prompt with the setup badge, and either client continues the run. Every other route of the app leads to the onboarding until it is complete.
 * *Onboarded*: the app opens where the operator left it, and without a remembered place on the list of what waits (link:needs-and-find.adoc#start-page[What Waits and Find, The Start Page Is What Waits]) (link:README.adoc#structure[Structure and Navigation]).
 * *The runtime is not reachable* (stopped, restarting): the app says so on a page of its own, `plan-marshall is not reachable on this machine. Start it in a terminal: pm-operator`, and reconnects on its own when it is back; nothing the operator had open is lost.
+
+[#no-rail]
+== Pages without the Rail
+
+A page that leads nowhere yet has no rail and no bottom bar: the pairing page and the first call, the page of a revoked device, the network listener turned off, a runtime that is not reachable, and the onboarding. The brand icon and the wordmark stand in its top bar, without a breadcrumb and without the search; the pairing page has no top bar and carries them above its heading.
+
+[#unknown-address]
+== An Address That Leads Nowhere
+
+An address that is not one of the app's (link:README.adoc#routes[Web App, Addresses]) has a page of its own for a paired browser on a machine that is set up; any other browser gets the pairing page or the onboarding. The page keeps the rail, in which no destination is marked. It shows the mascot as `questioning` (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]), one sentence and one act, _What waits_, the name of the lens it opens.
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`web.nowhere.page.title`
+|There is no such page
+|Diese Seite gibt es nicht
+
+|`web.nowhere.page.intro`
+|Check the address, or begin with what waits for you.
+|Prüfe die Adresse, oder beginne mit dem, was auf dich wartet.
+
+|`web.nowhere.page.trail`
+|Unknown address
+|Unbekannte Adresse
+|===
 
 [#texts]
 == Texts
