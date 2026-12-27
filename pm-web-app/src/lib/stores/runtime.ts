@@ -1841,6 +1841,25 @@ function handleProjectViewEvent(event: string): void {
   void readCurrentEpicResourceAgain();
 }
 
+/**
+ * Reads again what an onboarding step or a changed setting may have changed: a project's own speech
+ * methods come with each of them, since a value can be written at any level of the configuration.
+ *
+ * @param event the name of the event
+ */
+function handleRecordEvent(event: string): void {
+  readProjectMethodsAgain();
+  if (event === 'onboarding.step_completed') {
+    void loadOnboardingState();
+    // The roles step records the methods of the speech role, also where no consent changed: a
+    // settings view that holds the role reads it again.
+    // A first read still under way counts too: its answer may be from before the step.
+    if (speechRoleIsAsked()) void loadMachineSpeech();
+  } else if (event === 'machine.settings_changed') {
+    void readChangedMachineSettings();
+  }
+}
+
 export function handleRuntimeEvent(event: string, data: unknown): void {
   if (event === 'stream.closed') {
     if ((data as { reason?: string })?.reason === 'listener_closed') {
@@ -1858,19 +1877,8 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
     handleProjectViewEvent(event);
-  } else if (event === 'onboarding.step_completed') {
-    void loadOnboardingState();
-    // The roles step records the methods of the speech role, also where no consent changed: a
-    // settings view that holds the role reads it again.
-    // A first read still under way counts too: its answer may be from before the step.
-    if (speechRoleIsAsked()) void loadMachineSpeech();
-    readProjectMethodsAgain();
-  } else if (event === 'machine.settings_changed') {
-    void readChangedMachineSettings();
-    readProjectMethodsAgain();
-  } else if (event === 'settings.changed') {
-    // A value of the configuration was written or taken back at a level: a project's methods too.
-    readProjectMethodsAgain();
+  } else if (RECORD_EVENTS.has(event)) {
+    handleRecordEvent(event);
   } else if (event === 'needs_operator.changed') {
     // The list of what waits is the shell's count and the start page's rows: it follows every
     // change the runtime announces, whoever resolved the item.

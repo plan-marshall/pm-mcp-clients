@@ -821,6 +821,37 @@ describe('EpicView component', () => {
       );
     });
 
+    it('keeps saying so until the review is read, also after an act that is refused', async () => {
+      const line = 'The review could not be read again and stands as it was before.';
+      const sent = answerActs(async (act) => {
+        if (act === ACCEPT) {
+          vi.spyOn(apiClient, 'getEpicReview').mockRejectedValue(new Error('network_offline'));
+          return { left_open: [] };
+        }
+        if (act.includes('/items/')) throw refusal('conflict');
+        return [];
+      });
+      await takeTheRemaining('findings', reviewOf(['keep', 'keep']));
+      await waitFor(() => expect(screen.getByTestId('review-notice')).toHaveTextContent(line));
+
+      await waitFor(() => expect(screen.getByTestId('review-keep')).toBeEnabled());
+      await fireEvent.click(screen.getByTestId('review-keep'));
+      await waitFor(() => expect(sent).toHaveLength(2));
+      await waitFor(() =>
+        expect(screen.getByTestId('review-notice')).toHaveTextContent('F-0: the review act did'),
+      );
+      expect(screen.getByTestId('review-notice')).toHaveTextContent(line);
+
+      vi.spyOn(apiClient, 'getEpicReview').mockResolvedValue(reviewOf(['keep', 'keep']));
+      await waitFor(() => expect(screen.getByTestId('review-keep')).toBeEnabled());
+      await fireEvent.click(screen.getByTestId('review-keep'));
+      await waitFor(() => expect(sent).toHaveLength(3));
+      await waitFor(() =>
+        expect(screen.getByTestId('review-notice')).toHaveTextContent('F-0: the review act did'),
+      );
+      await waitFor(() => expect(screen.getByTestId('review-notice')).not.toHaveTextContent(line));
+    });
+
     it('takes them for the review they were confirmed in when another one is opened meanwhile', async () => {
       const review = reviewOf(['keep', 'keep']);
       const watches = reviewOf(['promote'], 'watches');
