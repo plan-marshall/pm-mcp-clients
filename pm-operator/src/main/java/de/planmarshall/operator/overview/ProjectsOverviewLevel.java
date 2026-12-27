@@ -689,9 +689,10 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             var page = Objects.requireNonNull(level.needsOperator(), "needsOperator");
             var grouped = groupItems(page.items());
             var numbers = numbers(grouped);
+            var sharedIds = OverviewFormatting.sharedDecisionIds(page.items());
             var rows = new ArrayList<TuiRow>();
             if (columns >= 120) {
-                addAllRows(grouped, numbers, rows, locale, clock);
+                addAllRows(grouped, numbers, sharedIds, rows, locale, clock);
                 return rows;
             }
             int groupNumber = 0;
@@ -705,7 +706,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                 rows.add(groupRow(groupNumber, group, items.size(), oldest, locale, clock, columns));
                 if (unfolded.contains(group)) {
                     for (var item : items) {
-                        rows.add(needRow(item, numbers.get(rowIdOf(item)), locale, clock));
+                        rows.add(needRow(item, numbers.get(rowIdOf(item)), sharedIds, locale, clock));
                     }
                 }
             }
@@ -716,13 +717,15 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             var page = Objects.requireNonNull(level.needsOperator(), "needsOperator");
             var grouped = groupItems(page.items());
             var numbers = numbers(grouped);
+            var sharedIds = OverviewFormatting.sharedDecisionIds(page.items());
             var rows = new ArrayList<TuiRow>();
-            addAllRows(grouped, numbers, rows, locale, clock);
+            addAllRows(grouped, numbers, sharedIds, rows, locale, clock);
             return rows;
         }
 
         private static void addAllRows(Map<OverviewGroup, List<NeedsOperatorItem>> grouped,
-                            Map<String, Integer> numbers, List<TuiRow> rows, String locale, Clock clock) {
+                            Map<String, Integer> numbers, Set<String> sharedIds, List<TuiRow> rows, String locale,
+                            Clock clock) {
             for (var group : OverviewGroup.ordered()) {
                 var items = grouped.get(group);
                 if (items.isEmpty()) {
@@ -734,7 +737,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                                                         Style.Role.PLACE)),
                                     null, false, false));
                 for (var item : items) {
-                    rows.add(needRow(item, numbers.get(rowIdOf(item)), locale, clock));
+                    rows.add(needRow(item, numbers.get(rowIdOf(item)), sharedIds, locale, clock));
                 }
             }
         }
@@ -773,13 +776,14 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             return oldest;
         }
 
-        private static TuiRow needRow(NeedsOperatorItem item, @Nullable Integer number, String locale, Clock clock) {
+        private static TuiRow needRow(NeedsOperatorItem item, @Nullable Integer number, Set<String> sharedIds,
+                            String locale, Clock clock) {
             var act = MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of());
-            var id = idOf(item);
+            var id = OverviewFormatting.printedId(item);
             var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
             var scope = scopeOf(item, locale);
             var age = item.since() == null ? "" : Display.duration(locale, item.since(), clock);
-            var command = OverviewFormatting.formatNeedsItemCommand(item);
+            var command = OverviewFormatting.formatNeedsItemCommand(item, sharedIds);
             var layout = RowLayout.builder()
                                 .order(RowLayout.Kind.NUMBER, RowLayout.Kind.NEED, RowLayout.Kind.ID_FIELD,
                                                     RowLayout.Kind.TITLE, RowLayout.Kind.SCOPE, RowLayout.Kind.AGE,
@@ -793,18 +797,6 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                                 .command(command)
                                 .build();
             return TuiRow.laidOut(rowIdOf(item), layout, null, true, true);
-        }
-
-        private static String idOf(NeedsOperatorItem item) {
-            if (item.kind() != NeedsOperatorKind.DECISION && item.kind() != NeedsOperatorKind.WAIVER) {
-                return "";
-            }
-            var link = item.link();
-            if (link == null || link.isBlank() || !link.contains("/decisions/") && !link.contains("/waivers/")) {
-                return "";
-            }
-            var slash = link.lastIndexOf('/');
-            return slash >= 0 && slash + 1 < link.length() ? link.substring(slash + 1) : link;
         }
 
         private static String scopeOf(NeedsOperatorItem item, String locale) {
@@ -841,7 +833,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             if (!act.equalsIgnoreCase(label)) {
                 parts.add(act);
             }
-            var id = idOf(oldest);
+            var id = OverviewFormatting.printedId(oldest);
             if (!id.isBlank()) {
                 parts.add(id);
             }

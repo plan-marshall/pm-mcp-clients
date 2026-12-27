@@ -10,6 +10,7 @@
 package de.planmarshall.api.runtime;
 
 import java.io.IOException;
+import java.io.Serial;
 import java.nio.file.NoSuchFileException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -76,10 +77,11 @@ public final class RuntimeClient {
      *
      * @param request the request
      * @return the exchange; the caller closes it
-     * @throws RuntimeUnavailableException  if no runtime answers and none could be started
-     * @throws UnauthorizedException        if the runtime answers {@code 401} after the retry
-     * @throws InsecureRuntimeFileException if the runtime-token check refuses a file
-     * @throws IOException                  on a transport failure after the request was sent
+     * @throws RuntimeUnavailableException   if no runtime answers and none could be started
+     * @throws CredentialUnreadableException if the credential cannot be read: nothing was taken
+     * @throws UnauthorizedException         if the runtime answers {@code 401} after the retry
+     * @throws InsecureRuntimeFileException  if the runtime-token check refuses a file
+     * @throws IOException                   on a transport failure after the request was sent
      */
     public HttpExchange open(HttpRequest request) throws IOException {
         var started = false;
@@ -93,7 +95,7 @@ public final class RuntimeClient {
                 result = exchange;
             } else {
                 exchange.close();
-                if (renewed || !authenticator.renew()) {
+                if (renewed || !renew()) {
                     throw new UnauthorizedException("The PM-MCP runtime refused the credential (401)");
                 }
                 renewed = true;
@@ -109,16 +111,52 @@ public final class RuntimeClient {
      */
     private @Nullable HttpExchange tryOpen(HttpRequest request, boolean mayStart) throws IOException {
         try {
-            return http.open(withHeaders(request, authenticator.credential()));
+            return http.open(withHeaders(request, credential()));
         } catch (NoSuchFileException | RuntimeUnreachableException e) {
             if (starter == null || !mayStart) {
                 throw new RuntimeUnavailableException("The PM-MCP runtime is not running (" + http.socket() + ")",
                         e);
             }
-            starter.ensureRunning();
-            authenticator.renew();
+            start(starter);
+            renew();
             return null;
         }
+    }
+
+    /** Starts the runtime; a start that fails sent nothing, so it is never taken for a broken exchange. */
+    private static void start(RuntimeStarter starter) throws IOException {
+        try {
+            starter.ensureRunning();
+        } catch (RuntimeUnavailableException | InsecureRuntimeFileException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new RuntimeUnavailableException("The PM-MCP runtime could not be started: " + e.getMessage(), e);
+        }
+    }
+
+    private Authenticator.Credential credential() throws IOException {
+        try {
+            return authenticator.credential();
+        } catch (NoSuchFileException | InsecureRuntimeFileException e) {
+            throw e;
+        } catch (IOException e) {
+            throw unreadableCredential(e);
+        }
+    }
+
+    private boolean renew() throws IOException {
+        try {
+            return authenticator.renew();
+        } catch (InsecureRuntimeFileException e) {
+            throw e;
+        } catch (IOException e) {
+            throw unreadableCredential(e);
+        }
+    }
+
+    private static CredentialUnreadableException unreadableCredential(IOException cause) {
+        return new CredentialUnreadableException(
+                "The credential of the PM-MCP runtime could not be read: " + cause.getMessage(), cause);
     }
 
     /**
@@ -164,5 +202,16 @@ public final class RuntimeClient {
         headers.putAll(request.headers());
         headers.put(credential.header(), credential.value());
         return new HttpRequest(request.method(), request.target(), headers, request.body());
+    }
+
+    /** The credential is there and cannot be read: nothing was sent, and nothing is known of the runtime. */
+    public static final class CredentialUnreadableException extends IOException {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private CredentialUnreadableException(String message, IOException cause) {
+            super(message, cause);
+        }
     }
 }

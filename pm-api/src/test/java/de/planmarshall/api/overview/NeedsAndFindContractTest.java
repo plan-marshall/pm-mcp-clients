@@ -155,7 +155,7 @@ class NeedsAndFindContractTest {
         @DisplayName("round-trips every value of the one vocabulary, never absent")
         void blocksVocabularyRoundTrip() throws Exception {
             for (var value : List.of("plan", "epic", "setup", "entry", "task", "nothing")) {
-                var item = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/Q-007",
+                var item = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/Q-007",
                         null, null, null, null, value);
 
                 var again = NeedsOperatorItem.fromJson(item.toJson());

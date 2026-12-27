@@ -3710,7 +3710,7 @@
                 },
                 "created_at": "2026-10-15T18:40:00Z",
                 "sent_at": "2026-10-15T18:40:00Z",
-                "detail": "/api/v1/decisions/Q-009"
+                "detail": "/api/v1/plans/drop-legacy-api/decisions/Q-009"
               },
               {
                 "id": "rep-0139",

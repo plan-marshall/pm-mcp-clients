@@ -228,7 +228,7 @@ class NeedsCommandTest {
         );
         var decisionId = "Q-" + Generators.integers(1, 99).next();
         var page = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":3,"
-                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/" + decisionId + "\",\"blocks\":\"plan\"}]}";
+                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/" + decisionId + "\",\"blocks\":\"plan\"}]}";
         NeedsCommand.RuntimeSender sender = req -> new HttpResponse(200, "application/json",
                             page.getBytes(StandardCharsets.UTF_8));
 
@@ -257,7 +257,7 @@ class NeedsCommandTest {
         );
         var decisionId = "Q-" + Generators.integers(1, 99).next();
         var json = ("{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":1,"
-                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/" + decisionId + "\"}]}")
+                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/" + decisionId + "\"}]}")
                             .getBytes(StandardCharsets.UTF_8);
         NeedsCommand.RuntimeSender sender = req -> new HttpResponse(200, "application/json", json);
         var out = new StringWriter();
@@ -341,7 +341,7 @@ class NeedsCommandTest {
                             null
         );
         var json = ("{\"page\":1,\"total_pages\":1,\"has_older\":false,\"total\":1,"
-                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\","
+                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-1\","
                             + "\"blocks\":\"plan\"}]}").getBytes(StandardCharsets.UTF_8);
         NeedsCommand.RuntimeSender sender = req -> new HttpResponse(200, "application/json", json);
 
@@ -369,7 +369,7 @@ class NeedsCommandTest {
                             null
         );
         var pageOne = "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,\"total\":2,"
-                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-1\",\"blocks\":\"plan\"}]}";
+                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-1\",\"blocks\":\"plan\"}]}";
         var pageTwo = "{\"page\":2,\"total_pages\":2,\"has_newer\":true,\"has_older\":false,\"total\":2,"
                             + "\"items\":[{\"kind\":\"cleanup_due\",\"blocks\":\"nothing\"}]}";
         var requested = new ArrayList<String>();

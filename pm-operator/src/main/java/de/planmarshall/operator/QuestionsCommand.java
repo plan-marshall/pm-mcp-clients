@@ -64,10 +64,6 @@ public final class QuestionsCommand implements Callable<Integer> {
         var out = spec.commandLine().getOut();
         var path = OperatorUrlUtil.appendScope("/api/v1/decisions", project, plan);
         var response = context.runtime(true).send(HttpRequest.get(path));
-        if (response.status() == 404) {
-            response = context.runtime(true).send(
-                                HttpRequest.get(OperatorUrlUtil.appendScope("/api/v1/questions", project, plan)));
-        }
         if (response.status() == 200) {
             if (json) {
                 // The runtime's own document, passed through (Q-26 of 2026-12-08).

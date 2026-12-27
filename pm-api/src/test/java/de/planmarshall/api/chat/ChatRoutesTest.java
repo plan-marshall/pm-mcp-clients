@@ -56,9 +56,7 @@ class ChatRoutesTest {
                 new Subject("an entry's decision", ChatRoutes::entryDecision,
                         "/api/v1/entries/{a}/decisions/{b}"),
                 new Subject("a workspace decision", ChatRoutes::workspaceDecision,
-                        "/api/v1/projects/{a}/workspace/decisions/{b}"),
-                new Subject("a machine decision", (a, b) -> ChatRoutes.machineDecision(b),
-                        "/api/v1/machine/decisions/{b}"))
+                        "/api/v1/projects/{a}/workspace/decisions/{b}"))
                 .map(Arguments::of);
     }
 
@@ -154,9 +152,7 @@ class ChatRoutesTest {
             assertAll(
                     () -> assertEquals("/api/v1/plans/" + plan + "/chat", ChatRoutes.plan(plan).chat()),
                     () -> assertEquals("/api/v1/projects/" + project + "/workspace/decisions/" + question
-                            + "/chat/turns", ChatRoutes.workspaceDecision(project, question).turns()),
-                    () -> assertEquals("/api/v1/machine/decisions/" + question + "/chat/end",
-                            ChatRoutes.machineDecision(question).end()));
+                            + "/chat/turns", ChatRoutes.workspaceDecision(project, question).turns()));
         }
 
         @Test

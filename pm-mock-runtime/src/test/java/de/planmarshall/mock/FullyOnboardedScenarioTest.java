@@ -189,7 +189,7 @@ class FullyOnboardedScenarioTest {
                 endpoints.add(new Endpoint("/api/v1/plans/fix-relay/outline", OutlineResource::fromJson));
                 endpoints.add(new Endpoint("/api/v1/epics/relay-hardening/intent", EpicIntentResource::fromJson));
                 endpoints.add(new Endpoint("/api/v1/decisions", FullyOnboardedScenarioTest::assertDecisions));
-                endpoints.add(new Endpoint("/api/v1/decisions/Q-007", DecisionEnvelope::fromJson));
+                endpoints.add(new Endpoint("/api/v1/plans/fix-relay/decisions/Q-007", DecisionEnvelope::fromJson));
                 endpoints.add(new Endpoint("/api/v1/reports", ReportsPage::fromJson));
                 endpoints.add(new Endpoint("/api/v1/reports/rep-0142", ReportItem::fromJson));
                 endpoints.add(new Endpoint("/api/v1/plans/fix-relay/completion", PlanCompletionReport::fromJson));

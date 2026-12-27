@@ -345,7 +345,7 @@ class Run:
         """What a wait waits for: its kind and its address, and a title where the id says nothing."""
         own = f"/api/v1/plans/{self.plan_id}"
         # A job has no address of its own: it stands in the process of its plan.
-        links = {"job": f"{own}/process", "decision": f"/api/v1/decisions/{ident}", "hold": f"{own}/holds",
+        links = {"job": f"{own}/process", "decision": f"{own}/decisions/{ident}", "hold": f"{own}/holds",
                  "task": f"{own}/tasks/{ident}/activity", "plan": f"/api/v1/plans/{ident}"}
         return {"kind": kind, "id": ident, "link": links.get(kind, ident)} | ({"title": title} if title else {})
 

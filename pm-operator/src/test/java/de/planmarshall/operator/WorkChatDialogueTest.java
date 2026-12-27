@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jline.reader.LineReader;
 import org.jspecify.annotations.Nullable;
 
@@ -2151,6 +2152,12 @@ class WorkChatDialogueTest {
     @Timeout(30)
     class StatusLinesAndOpen {
 
+        /** The open decisions of other scopes, by the path they are read at. */
+        private final Map<String, String> sideBodies = new LinkedHashMap<>();
+
+        /** How many scope ids the test has taken. */
+        private int scopes;
+
         private static final String ENVELOPE = "{\"id\":\"Q-007\",\"revision\":1,\"title\":\"Keep the API?\","
                             + "\"subject\":\"plan fix-relay\",\"scope\":\"PLAN\",\"askingPhase\":\"execute\","
                             + "\"askingRole\":\"replan\",\"blocks\":\"plan\",\"reversibility\":\"reversible\","
@@ -2160,15 +2167,104 @@ class WorkChatDialogueTest {
         @DisplayName("a decision named by a reply gets its status line, no act, and o opens it")
         void decisionStatusLineAndOpen() throws Exception {
             var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
-                                "/api/v1/decisions/Q-007", "o\n");
+                                "/api/v1/plans/fix-relay/decisions/Q-007", "o\n");
             assertAll(
                                 () -> assertTrue(outcome.text().contains(
                                                     "\u25c6 Q-007 \u00b7 open \u00b7 blocks the plan"), outcome.text()),
                                 () -> assertTrue(outcome.text().contains("o) open it"), outcome.text()),
-                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "Q-007", null),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "fix-relay/Q-007", null),
                                                     outcome.target()),
                                 () -> assertTrue(outcome.text().contains("Left the chat; it stays with fix-relay."),
                                                     outcome.text()));
+        }
+
+        @ParameterizedTest(name = "of the chat''s plan: {0}")
+        @ValueSource(booleans = {true, false})
+        @DisplayName("an id alone is the one of the chat's plan, an address names its own scope")
+        void decisionOfTheNamedScope(boolean ofTheChat) throws Exception {
+            var id = questionId();
+            var own = openDecision("plans", scopeId(), id, "plan");
+            var other = openDecision("plans", scopeId(), id, "nothing");
+            var ref = ofTheChat ? id : other;
+
+            var outcome = runNaming("plan", scopeOf(own), ref, "o\n");
+
+            var line = "\u25c6 " + ref + " \u00b7 open \u00b7 " + (ofTheChat ? "blocks the plan" : "blocks nothing");
+            assertAll(
+                                () -> assertTrue(outcome.text().contains(line), outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", ofTheChat ? own : other, null),
+                                                    outcome.target()));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"epic, epics", "entry, entries", "plan-decision, plans"})
+        @DisplayName("an id alone in the chat of an epic, an entry or a decision is one of that scope")
+        void decisionOfTheChatsScope(String kind, String route) throws Exception {
+            var id = questionId();
+            var asked = openDecision(route, scopeId(), id, "nothing");
+            var subject = "plan-decision".equals(kind) ? scopeOf(asked) + "/" + questionId() : scopeOf(asked);
+
+            var outcome = runNaming(kind, subject, id, "o\n");
+
+            assertAll(
+                                () -> assertTrue(outcome.text().contains("\u25c6 " + id + " \u00b7 open \u00b7 blocks nothing"),
+                                                    outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", asked, null), outcome.target()));
+        }
+
+        @ParameterizedTest(name = "named by its address: {0}")
+        @ValueSource(booleans = {true, false})
+        @DisplayName("o takes the id alone and the address, however the line named the decision")
+        void openByEitherForm(boolean namedByAddress) throws Exception {
+            var id = questionId();
+            var asked = openDecision("plans", scopeId(), id, "plan");
+
+            var outcome = runNaming("plan", scopeOf(asked), namedByAddress ? asked : id,
+                                "o " + (namedByAddress ? id : asked) + "\n");
+
+            assertEquals(new WorkChatDialogue.OpenTarget("decision", asked, null), outcome.target(), outcome.text());
+        }
+
+        @Test
+        @DisplayName("an id alone that only another scope has open is never shown as that one")
+        void decisionOfAnotherScopeOnly() throws Exception {
+            var id = questionId();
+            var plan = scopeId();
+            openDecision("plans", scopeId(), id, "plan");
+
+            var outcome = runNaming("plan", plan, id, "o\n");
+
+            assertAll(
+                                () -> assertTrue(outcome.text().contains("\u25c6 " + id + " \u00b7 open"), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("blocks the plan"), outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", plan + "/" + id, null),
+                                                    outcome.target()));
+        }
+
+        private static String questionId() {
+            return "Q-" + Generators.integers(100, 999).next();
+        }
+
+        /** A scope id of its own: each is longer than the one before it. */
+        private String scopeId() {
+            scopes++;
+            return Generators.letterStrings(4, 8).next() + "-x".repeat(scopes);
+        }
+
+        /** Has a scope ask a decision, and answers its address. */
+        private String openDecision(String route, String scope, String id, String blocks) {
+            sideBodies.put("/api/v1/" + route + "/" + scope + "/decisions/" + id, ENVELOPE.replace("Q-007", id)
+                                .replace("\"blocks\":\"plan\"", "\"blocks\":\"" + blocks + "\""));
+            return scope + "/" + id;
+        }
+
+        private static String scopeOf(String address) {
+            return address.substring(0, address.indexOf('/'));
+        }
+
+        private Run runNaming(String kind, String subject, String ref, String after) throws Exception {
+            return runWithReply(kind, subject, "{\"kind\":\"decision\",\"id\":\"" + ref + "\"}", ENVELOPE,
+                                "/api/v1/plans/fix-relay/decisions/Q-007", after);
         }
 
         @Test
@@ -2233,7 +2329,7 @@ class WorkChatDialogueTest {
         @DisplayName("a message that only begins with o is a message, never o <id>")
         void openIdDoesNotSwallowAMessage() throws Exception {
             var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
-                                "/api/v1/decisions/Q-007", "o well, what about it\n\nq\n");
+                                "/api/v1/plans/fix-relay/decisions/Q-007", "o well, what about it\n\nq\n");
             assertAll(
                                 () -> assertNull(outcome.target(), outcome.text()),
                                 () -> assertFalse(outcome.text().contains("No status line to open."),
@@ -2281,7 +2377,7 @@ class WorkChatDialogueTest {
                                 + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
                                 + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
                                 + "\"turns\":[]}";
-            fixture.start((request, response) -> {
+            fixture.start(OpenDecisions.listing((request, response) -> {
                 var path = request.target();
                 if (path.equals("/api/v1/plans/" + subject + "/events")) {
                     try (var stream = response.events(200)) {
@@ -2306,12 +2402,12 @@ class WorkChatDialogueTest {
                     turnPosted.countDown();
                 } else if (path.endsWith("/chat")) {
                     response.json(200, chat);
-                } else if ("/api/v1/decisions/Q-007".equals(path)) {
+                } else if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(path)) {
                     response.json(200, ENVELOPE);
                 } else {
                     response.send(404, null, "");
                 }
-            });
+            }, "/api/v1/plans/fix-relay/decisions/Q-007"));
             var out = new StringWriter();
             var exitRef = new AtomicInteger(-1);
             try (var term = VirtualScreenTerminal.create(160, 40)) {
@@ -2403,9 +2499,9 @@ class WorkChatDialogueTest {
         @DisplayName("o with an id opens that target, and a decision's line offers none of its acts")
         void openByIdAndNoTargetActs() throws Exception {
             var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
-                                "/api/v1/decisions/Q-007", "o Q-007\n");
+                                "/api/v1/plans/fix-relay/decisions/Q-007", "o Q-007\n");
             assertAll(
-                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "Q-007", null),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "fix-relay/Q-007", null),
                                                     outcome.target()),
                                 () -> assertTrue(outcome.text().contains("\u25c6 Q-007"), outcome.text()),
                                 () -> assertFalse(outcome.text().contains("plan pause"), outcome.text()),
@@ -2429,7 +2525,11 @@ class WorkChatDialogueTest {
         }
 
         private Run runWithReply(String ref, String decisionBody, String sidePath, String after) throws Exception {
-            var subject = "fix-relay";
+            return runWithReply("plan", "fix-relay", ref, decisionBody, sidePath, after);
+        }
+
+        private Run runWithReply(String kind, String subject, String ref, String decisionBody, String sidePath,
+                            String after) throws Exception {
             var path = new AtomicInteger();
             var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
                                 + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
@@ -2445,13 +2545,15 @@ class WorkChatDialogueTest {
                                 + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,"
                                 + "\"text\":\"answer\",\"steps\":[],\"refs\":[" + ref + "],"
                                 + "\"at\":\"2026-10-16T10:00:01Z\"}]}";
-            fixture.start((request, response) -> {
+            fixture.start(OpenDecisions.listing((request, response) -> {
                 var target = request.target();
                 if (target.endsWith("/chat/turns")) {
                     path.incrementAndGet();
                     response.json(202, "{\"turn_id\":\"T-1\"}");
                 } else if (target.endsWith("/chat")) {
                     response.json(200, path.get() == 0 ? chat : replied);
+                } else if (sideBodies.containsKey(target)) {
+                    response.json(200, sideBodies.get(target));
                 } else if (target.equals(sidePath)) {
                     if (target.contains("/holds")) {
                         response.json(200, "[{\"hold_id\":\"H-1\",\"subject_id\":\"" + subject + "\","
@@ -2463,14 +2565,15 @@ class WorkChatDialogueTest {
                 } else {
                     response.send(404, null, "");
                 }
-            });
+            }, Stream.concat(Stream.of("/api/v1/plans/fix-relay/decisions/Q-007"), sideBodies.keySet().stream())
+                                .toArray(String[]::new)));
             var out = new StringWriter();
             WorkChatDialogue.Outcome outcome;
             try (var term = VirtualScreenTerminal.create(160, 40)) {
                 var fixed = fixedContext(term);
                 term.type("ask\n\n" + after);
                 term.endOfInput();
-                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
+                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), kind, subject, false, false);
             }
             return new Run(TestText.plain(out.toString()), outcome.openTarget());
         }

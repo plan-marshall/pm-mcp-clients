@@ -13,6 +13,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,6 +23,7 @@ import org.jline.utils.WCWidth;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.HoldRecord;
+import de.planmarshall.api.decision.DecisionRoutes;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -626,13 +629,43 @@ public final class OverviewFormatting {
     /**
      * Formats the resolving command for a {@link NeedsOperatorItem}: the words of
      * {@link #needsItemCommand(NeedsOperatorItem)}, the one derivation the printed line and the
-     * overview's {@code !} share.
+     * overview's {@code !} share, with the short form of a decision.
      *
      * @param item the needs-operator item
      * @return resolving command string
      */
     public static String formatNeedsItemCommand(NeedsOperatorItem item) {
-        return String.join(" ", needsItemCommand(item));
+        var command = needsItemCommand(item);
+        return commandLine(CMD_ANSWER.equals(command.getFirst()) ? List.of(CMD_ANSWER, printedId(item)) : command);
+    }
+
+    /**
+     * Formats the resolving command of one row of a list: a decision by its short id where that is unique in
+     * the list, and by its address across scopes where it is not ({@code 04-console.adoc#answering}).
+     *
+     * @param item      the needs-operator item
+     * @param sharedIds the ids several decisions of the list have ({@link #sharedDecisionIds(List)})
+     * @return resolving command string
+     */
+    static String formatNeedsItemCommand(NeedsOperatorItem item, Set<String> sharedIds) {
+        return sharedIds.contains(printedId(item)) ? commandLine(needsItemCommand(item))
+                            : formatNeedsItemCommand(item);
+    }
+
+    /**
+     * @param items the items of one list
+     * @return the ids that decisions of several scopes have in it
+     */
+    public static Set<String> sharedDecisionIds(List<NeedsOperatorItem> items) {
+        var addresses = new HashMap<String, Set<String>>();
+        for (var item : items) {
+            var command = needsItemCommand(item);
+            if (CMD_ANSWER.equals(command.getFirst())) {
+                addresses.computeIfAbsent(printedId(item), _ -> new HashSet<>()).add(command.getLast());
+            }
+        }
+        addresses.values().removeIf(named -> named.size() < 2);
+        return Set.copyOf(addresses.keySet());
     }
 
     /**
@@ -653,9 +686,10 @@ public final class OverviewFormatting {
      */
     public static List<String> printedNeedsRows(List<NeedsOperatorItem> items, int firstNumber, String locale,
                         Clock clock, int width, boolean ascii) {
+        var sharedIds = sharedDecisionIds(items);
         var parts = new ArrayList<PrintedNeedParts>(items.size());
         for (int index = 0; index < items.size(); index++) {
-            parts.add(printedNeedsParts(firstNumber + index, items.get(index), locale, clock, ascii));
+            parts.add(printedNeedsParts(firstNumber + index, items.get(index), sharedIds, locale, clock, ascii));
         }
         var columns = printedNeedsColumns(parts, width);
         var rows = new ArrayList<String>(parts.size());
@@ -699,7 +733,7 @@ public final class OverviewFormatting {
      */
     public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock,
                         int width, boolean ascii) {
-        var part = printedNeedsParts(number, item, locale, clock, ascii);
+        var part = printedNeedsParts(number, item, Set.of(), locale, clock, ascii);
         return renderPrintedNeedsRow(part, printedNeedsColumns(List.of(part), width), ascii);
     }
 
@@ -711,16 +745,16 @@ public final class OverviewFormatting {
     int subjectWidth) {
     }
 
-    private static PrintedNeedParts printedNeedsParts(int number, NeedsOperatorItem item, String locale,
-                        Clock clock, boolean ascii) {
+    private static PrintedNeedParts printedNeedsParts(int number, NeedsOperatorItem item, Set<String> sharedIds,
+                        String locale, Clock clock, boolean ascii) {
         var act = printedText(
                             MessageCatalogue.format(locale, "operator.overview.act." + item.kind().value(), Map.of()),
                             ascii);
-        var id = printedText(printedId(item), ascii);
+        var id = printedText(clean(printedId(item)), ascii);
         var subject = printedText(formatNeedsItemSubject(item, locale), ascii);
         var scope = printedText(printedScope(item, locale), ascii);
         var age = printedText(item.since() == null ? "" : Display.duration(locale, item.since(), clock), ascii);
-        var command = printedText(formatNeedsItemCommand(item), ascii);
+        var command = printedText(clean(formatNeedsItemCommand(item, sharedIds)), ascii);
         return new PrintedNeedParts(number, act, id, scope, subject, age, command);
     }
 
@@ -996,13 +1030,21 @@ public final class OverviewFormatting {
         return line.length();
     }
 
-    private static String printedId(NeedsOperatorItem item) {
+    /**
+     * @param item the needs-operator item
+     * @return the id of its decision or waiver alone, or an empty string where it names none
+     */
+    public static String printedId(NeedsOperatorItem item) {
         if (item.kind() != NeedsOperatorKind.DECISION && item.kind() != NeedsOperatorKind.WAIVER) {
             return "";
         }
         var link = item.link();
         if (link == null || link.isBlank() || !link.contains("/decisions/") && !link.contains("/waivers/")) {
             return "";
+        }
+        var address = DecisionRoutes.addressIn(link);
+        if (address != null) {
+            return address.questionId();
         }
         var slash = link.lastIndexOf('/');
         return slash >= 0 && slash + 1 < link.length() ? link.substring(slash + 1) : link;
@@ -1025,7 +1067,8 @@ public final class OverviewFormatting {
      * Derives the command that opens a {@link NeedsOperatorItem}, as the kind table of
      * {@code doc/design/terminal-client/04-console.adoc#pushed} names it, word by word. The list
      * printed by {@code needs} and the act {@code !} runs in the overview are both this command, so
-     * what the operator reads is what {@code !} runs. Every command it can give is a registered verb
+     * what the operator reads is what {@code !} runs; the list shortens a decision's address to its id
+     * where that is unique, the command that is run never does. Every command it can give is a registered verb
      * that resolves, and none of them joins a store of its own: the decision id comes from the
      * item's own link, which the runtime fills ({@code doc/design/shared/needs-and-find.adoc#terminal}).
      *
@@ -1049,16 +1092,39 @@ public final class OverviewFormatting {
         };
     }
 
+    /**
+     * Writes a command as the operator types it: a word that holds a space, a quote or a backslash stands in
+     * quotes, so that the console reads the line back as the same words.
+     *
+     * @param words the command, word by word
+     * @return the line to type
+     */
+    public static String commandLine(List<String> words) {
+        var line = new StringBuilder();
+        for (var word : words) {
+            if (!line.isEmpty()) {
+                line.append(' ');
+            }
+            if (word.isEmpty() || word.chars().anyMatch(c -> Character.isWhitespace(c) || c == '"' || c == '\\')) {
+                line.append('"').append(word.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+            } else {
+                line.append(word);
+            }
+        }
+        return line.toString();
+    }
+
     private static @Nullable String idOf(@Nullable WorkLocation place) {
         return place != null && !place.id().isBlank() ? place.id() : null;
     }
 
     private static List<String> decisionCommand(@Nullable String link) {
-        if (link != null && link.contains("/decisions/")) {
-            return List.of(CMD_ANSWER, link.substring(link.lastIndexOf('/') + 1));
+        var address = link == null ? null : DecisionRoutes.addressIn(link);
+        if (address != null) {
+            return List.of(CMD_ANSWER, address.scopeId() + "/" + address.questionId());
         }
-        // A link to the place the decision belongs to names no decision id: the list of the open
-        // questions is the command that opens it, never a bare `answer` the verb refuses.
+        // A link that names no decision in a scope opens the list of the open questions, never a bare
+        // `answer` the verb refuses, nor an id another scope can have too.
         return List.of("questions");
     }
 

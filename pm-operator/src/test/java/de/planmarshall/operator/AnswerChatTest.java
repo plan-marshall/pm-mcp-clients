@@ -47,6 +47,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The decision dialogue's chat ({@code doc/design/terminal-client/14-transcripts-decisions.adoc#t-decision-chat}):
@@ -60,6 +62,8 @@ import org.junit.jupiter.api.io.TempDir;
 class AnswerChatTest {
 
     private static final String QUESTION = "Q-007";
+    /** The read of one decision below its scope, and not of its chat. */
+    private static final Pattern OPEN_DECISION = Pattern.compile("/api/v1/.+/decisions/[^/]+");
 
     @TempDir
     Path tempDir;
@@ -119,6 +123,44 @@ class AnswerChatTest {
         assertFalse(terminalText.toString().contains("h) chat"), terminalText.toString());
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"plan, plans", "epic, epics", "entry, entries"})
+    @DisplayName("the chat of a decision opens below the scope that asked it")
+    void chatOpensBelowItsScope(String scope, String collection) throws Exception {
+        var path = "/api/v1/" + collection + "/s-" + Generators.letterStrings(4, 9).next() + "/decisions/" + QUESTION;
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if (path.equals(request.target())) {
+                response.json(200, planEnvelope().replace("\"scope\": \"plan\"", "\"scope\": \"" + scope + "\""));
+            } else if ((path + "/chat").equals(request.target())) {
+                response.json(200, openChat());
+            } else {
+                response.send(404, null, "");
+            }
+        }, path));
+
+        var code = run("en", "h\nq\nl\n", "answer", QUESTION, "-i");
+
+        assertTrue(requests.contains("POST " + path + "/chat"), code + " " + requests + err);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | h | q | A decision about this machine has no chat: no plan, epic or project asked it.",
+                        "de | t | v | Eine Entscheidung über diese Maschine hat keinen Chat: Kein Plan, kein Epic und kein Projekt hat sie gestellt."})
+    @DisplayName("a decision of the machine offers no chat: the key says why and sends nothing")
+    void machineDecisionHasNoChat(String locale, String key, String leave, String reason) throws Exception {
+        serve(setupEnvelopeWithRole("Q-016").replace("\"scope\": \"project_setup\"", "\"scope\": \"machine\""), openChat());
+
+        var code = run(locale, key + "\n\n" + leave + "\n", "answer", "Q-016", "-i");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains(reason), out.toString()),
+                            () -> assertTrue(requests.stream().noneMatch(request -> request.endsWith("/chat")),
+                                                requests.toString()));
+    }
+
     @Test
     @DisplayName("a question the setup's workflow raised itself is refused with the catalogue text")
     void setupQuestionWithoutRoleIsRefused() throws Exception {
@@ -174,8 +216,8 @@ class AnswerChatTest {
     @Test
     @DisplayName("a chat the runtime refuses is printed and the decision stays answerable")
     void chatRefusedKeepsTheDecision() throws Exception {
-        fixture.start((request, response) -> {
-            if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/decisions/")) {
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if ("GET".equals(request.method()) && request.target().equals(decisionPath())) {
                 response.json(200, planEnvelope());
             } else if (request.target().endsWith("/chat")) {
                 response.json(409, "{\"message\":\"no configuration of implement qualifies yet\"}");
@@ -185,7 +227,7 @@ class AnswerChatTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, decisionPath()));
 
         var code = run("en", "h\n1\n", "answer", "Q-007", "-i");
 
@@ -201,7 +243,7 @@ class AnswerChatTest {
     void setupQuestionWithRoleOpensItsWorkspaceChat() throws Exception {
         var question = "Q-" + Generators.integers(100, 999).next();
         var workspaceChat = "/api/v1/projects/" + projectId + "/workspace/decisions/" + question + "/chat";
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             requests.add(request.method() + " " + request.target());
             if ("GET".equals(request.method()) && request.target().endsWith("/" + question)) {
                 response.json(200, setupEnvelopeWithRole(question));
@@ -215,7 +257,7 @@ class AnswerChatTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, workspaceChat.replace("/chat", "")));
 
         var code = run("en", "h\nq\nl\n", "answer", question, "-i");
 
@@ -246,10 +288,10 @@ class AnswerChatTest {
     @DisplayName("the answered-elsewhere notice names the decision when the chat ends with it")
     void answeredElsewherePrintsItsNotice() throws Exception {
         var turnPosted = new CountDownLatch(1);
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
             requests.add(request.method() + " " + target);
-            if ("GET".equals(request.method()) && target.startsWith("/api/v1/decisions/")) {
+            if ("GET".equals(request.method()) && target.equals(decisionPath())) {
                 response.json(200, planEnvelope());
             } else if (target.equals("/api/v1/plans/" + planId + "/events")) {
                 // The end is written once the chat posted its turn: by then the chat exists and the
@@ -274,7 +316,7 @@ class AnswerChatTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, decisionPath()));
 
         var message = "m-" + Generators.letterStrings(4, 8).next();
         var environment = new HashMap<>(fixture.environment());
@@ -504,11 +546,11 @@ class AnswerChatTest {
     }
 
     private void serve(String envelope, String chat) throws IOException {
-        fixture.start((request, response) -> {
+        fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
             var method = request.method();
             requests.add(method + " " + target);
-            if ("GET".equals(method) && target.startsWith("/api/v1/decisions/")) {
+            if ("GET".equals(method) && OPEN_DECISION.matcher(target).matches()) {
                 response.json(200, envelope);
             } else if ((decisionPath() + "/interpret").equals(target)) {
                 var words = String.valueOf(JsonTree.asObject(JsonTree.parse(request.bodyText())).get("words"));
@@ -516,7 +558,7 @@ class AnswerChatTest {
                 response.json(200, "{\"interpretation_type\":\"own_option\",\"read_back_text\":\""
                                     + words.replace("\"", "") + "\"}");
             } else if ((decisionPath() + "/answer").equals(target)
-                                || "/api/v1/decisions/Q-031/answer".equals(target)) {
+                                || (setupPath() + "/answer").equals(target)) {
                 postedBodies.add(request.bodyText());
                 response.json(200, "{\"ok\":true}");
             } else if (target.endsWith("/chat/proposal/reject")) {
@@ -532,7 +574,7 @@ class AnswerChatTest {
             } else {
                 response.send(404, null, "");
             }
-        });
+        }, decisionPath(), setupPath(), "/api/v1/plans/" + planId + "/decisions/WR-2", "/api/v1/machine/decisions/Q-016"));
     }
 
     private int run(String language, String input, String... args) {
@@ -549,7 +591,11 @@ class AnswerChatTest {
     }
 
     private String decisionPath() {
-        return "/api/v1/decisions/" + QUESTION;
+        return "/api/v1/plans/" + planId + "/decisions/" + QUESTION;
+    }
+
+    private String setupPath() {
+        return "/api/v1/projects/" + projectId + "/workspace/decisions/Q-031";
     }
 
     private String chatPath() {

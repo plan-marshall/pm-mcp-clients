@@ -805,7 +805,12 @@ describe('Chat', () => {
       }),
     );
 
-    render(Chat, { props: { subject: { kind: 'decision', id: 'Q-007' }, scope: 'decision' } });
+    render(Chat, {
+      props: {
+        subject: { kind: 'decision', id: 'Q-007', scope: { kind: 'plan', id: 'fix-relay' } },
+        scope: 'decision',
+      },
+    });
     await screen.findByText('Q-007');
 
     onEvent?.('chat.ended', {

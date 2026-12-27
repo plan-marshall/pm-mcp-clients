@@ -99,10 +99,10 @@ class ChatListenerAndResidueTest {
         void ofADecisionAnswered() throws Exception {
             try (var runtime = webRuntime();
                  var stream = openStream(runtime, "/api/v1/events")) {
-                var answered = webPost(runtime, "/api/v1/decisions/Q-007/answer", "{\"option\":\"1\"}");
+                var answered = webPost(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/answer", "{\"revision\":1,\"option\":\"1\"}");
                 assertEquals(200, answered.statusCode(), answered.body());
 
-                var act = actFor(runtime, "/api/v1/decisions/Q-007/answer");
+                var act = actFor(runtime, "/api/v1/plans/fix-relay/decisions/Q-007/answer");
                 var published = decisionAnswered(stream.events());
                 assertAll("the answer's channel",
                         () -> assertEquals(CHANNEL_WEB, act.get(CHANNEL)),

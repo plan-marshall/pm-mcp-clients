@@ -49,7 +49,7 @@ class NumberedNeedsTest {
     Path tempDir;
 
     private static NeedsOperatorItem decision(String id) {
-        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + id, null, null,
+        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/" + id, null, null,
                             new WorkLocation("fix-relay", "Fix relay", null), null, "plan");
     }
 
@@ -61,11 +61,11 @@ class NumberedNeedsTest {
                 sb.append(',');
             }
             var id = i == 5 ? "Q-007" : "Q-10" + i;
-            sb.append("{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/").append(id)
+            sb.append("{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/").append(id)
                                 .append("\",\"plan\":{\"id\":\"fix-relay\",\"title\":\"Fix relay\"},\"blocks\":\"plan\"}");
         }
         for (int i = 0; i < extra; i++) {
-            sb.append(",{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/Q-999\",\"blocks\":\"plan\"}");
+            sb.append(",{\"kind\":\"decision\",\"link\":\"/api/v1/plans/fix-relay/decisions/Q-999\",\"blocks\":\"plan\"}");
         }
         return sb.append("]}").toString();
     }
@@ -111,7 +111,7 @@ class NumberedNeedsTest {
             var rewritten = fx.console.resolveNumberedArgument("answer 6", new PrintWriter(fx.rendered, true),
                                 fx.terminal);
 
-            assertEquals("answer Q-007", rewritten);
+            assertEquals("answer fix-relay/Q-007", rewritten);
             assertEquals("answer Q-007", fx.console.resolveNumberedArgument("answer Q-007",
                                                     new PrintWriter(fx.rendered, true), fx.terminal),
                                 "an id is always accepted");
@@ -322,7 +322,7 @@ class NumberedNeedsTest {
 class NeedsListSessionTest {
 
     private static NeedsOperatorItem decision(String id) {
-        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + id, null, null,
+        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/" + id, null, null,
                             new WorkLocation("fix-relay", "Fix relay", null), null, "plan");
     }
 

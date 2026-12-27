@@ -399,7 +399,7 @@ class TypicalRunFiguresTest {
         @Test
         @DisplayName("a question another role asks")
         void otherRole() {
-            var answers = served(BUILD_RUNS_BESIDE).with("/api/v1/decisions/Q-041",
+            var answers = served(BUILD_RUNS_BESIDE).with(plan(PLAN) + "/decisions/Q-041",
                     decision -> decision.put(ASKING_ROLE, invented));
 
             assertEquals(List.of("Q-041 is asked by " + invented + " in execute.task-question"), questions(answers));

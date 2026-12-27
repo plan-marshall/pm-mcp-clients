@@ -110,7 +110,7 @@
           },
           {
             "kind": "decision",
-            "link": "/api/v1/decisions/Q-009",
+            "link": "/api/v1/plans/drop-legacy-api/decisions/Q-009",
             "project": {
               "id": "pm-mcp-clients",
               "title": "pm-mcp-clients"
@@ -128,7 +128,7 @@
           },
           {
             "kind": "decision",
-            "link": "/api/v1/decisions/Q-012",
+            "link": "/api/v1/plans/storage-v2/decisions/Q-012",
             "project": {
               "id": "plan-marshall",
               "title": "plan-marshall"
@@ -146,7 +146,7 @@
           },
           {
             "kind": "decision",
-            "link": "/api/v1/decisions/Q-031",
+            "link": "/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-031",
             "project": {
               "id": "pm-mcp-clients",
               "title": "pm-mcp-clients"
@@ -156,7 +156,7 @@
           },
           {
             "kind": "decision",
-            "link": "/api/v1/decisions/Q-015",
+            "link": "/api/v1/epics/relay-hardening/decisions/Q-015",
             "project": {
               "id": "pm-mcp-clients",
               "title": "pm-mcp-clients"
@@ -170,13 +170,13 @@
           },
           {
             "kind": "decision",
-            "link": "/api/v1/decisions/Q-016",
+            "link": "/api/v1/machine/decisions/Q-016",
             "since": "2026-10-16T16:02:00Z",
             "blocks": "nothing"
           },
           {
             "kind": "waiver",
-            "link": "/api/v1/decisions/WR-3",
+            "link": "/api/v1/plans/session-log/decisions/WR-3",
             "project": {
               "id": "pm-mcp-core",
               "title": "pm-mcp-core"
@@ -9171,7 +9171,7 @@
                   },
                   {
                     "kind": "decision",
-                    "link": "/api/v1/decisions/Q-009",
+                    "link": "/api/v1/plans/drop-legacy-api/decisions/Q-009",
                     "project": {
                       "id": "pm-mcp-clients",
                       "title": "pm-mcp-clients"
@@ -9189,7 +9189,7 @@
                   },
                   {
                     "kind": "decision",
-                    "link": "/api/v1/decisions/Q-012",
+                    "link": "/api/v1/plans/storage-v2/decisions/Q-012",
                     "project": {
                       "id": "plan-marshall",
                       "title": "plan-marshall"
@@ -9207,7 +9207,7 @@
                   },
                   {
                     "kind": "decision",
-                    "link": "/api/v1/decisions/Q-031",
+                    "link": "/api/v1/projects/pm-mcp-clients/workspace/decisions/Q-031",
                     "project": {
                       "id": "pm-mcp-clients",
                       "title": "pm-mcp-clients"
@@ -9217,7 +9217,7 @@
                   },
                   {
                     "kind": "decision",
-                    "link": "/api/v1/decisions/Q-015",
+                    "link": "/api/v1/epics/relay-hardening/decisions/Q-015",
                     "project": {
                       "id": "pm-mcp-clients",
                       "title": "pm-mcp-clients"
@@ -9231,13 +9231,13 @@
                   },
                   {
                     "kind": "decision",
-                    "link": "/api/v1/decisions/Q-016",
+                    "link": "/api/v1/machine/decisions/Q-016",
                     "since": "2026-10-16T16:02:00Z",
                     "blocks": "nothing"
                   },
                   {
                     "kind": "waiver",
-                    "link": "/api/v1/decisions/WR-3",
+                    "link": "/api/v1/plans/session-log/decisions/WR-3",
                     "project": {
                       "id": "pm-mcp-core",
                       "title": "pm-mcp-core"

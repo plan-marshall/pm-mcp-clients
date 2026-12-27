@@ -327,7 +327,7 @@ class ExitCodesTest {
                                                 .refusal(ExitCodesTest::serveDecisionRefuseActs, null, ID, "later")
                                                 .refusal(ExitCodesTest::refuseEverything,
                                                                     test -> List.of(MessageCatalogue.format(test.locale(),
-                                                                                        "operator.decision.parts_unreadable",
+                                                                                        "operator.decision.unreadable",
                                                                                         Map.of("id", test.id))),
                                                                     ID, "1"),
                             new Cases("reports")
@@ -463,22 +463,22 @@ class ExitCodesTest {
     /** Answers the decision of the test's id with one part, and refuses every act on it. */
     private static void serveDecisionRefuseActs(ExitCodesTest test) throws IOException {
         PmOperatorTest.writeLiveRecord(test.fixture);
-        var decision = "/api/v1/decisions/" + test.id;
-        test.server = test.fixture.start((request, response) -> {
+        var decision = "/api/v1/plans/" + test.id + "/decisions/" + test.id;
+        test.server = test.fixture.start(OpenDecisions.listing((request, response) -> {
             if (decision.equals(request.target()) && "GET".equals(request.method().toUpperCase(Locale.ROOT))) {
                 response.json(200, test.decision());
             } else {
                 response.send(500, null, "{\"error\":\"internal_fault\"}");
             }
-        });
+        }, decision));
     }
 
     private static void serveReads(ExitCodesTest test) throws IOException {
         PmOperatorTest.writeLiveRecord(test.fixture);
-        var decision = "/api/v1/decisions/" + test.id;
+        var decision = "/api/v1/plans/" + test.id + "/decisions/" + test.id;
         var digest = new StoreDigestComparison(test.id, 1, test.id, 1, test.id, null).toJson();
         var review = new ReviewResource(test.id, test.id, "findings", List.of(), 0, 0, "open", null, null).toJson();
-        test.server = test.fixture.start((request, response) -> {
+        test.server = test.fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
             var get = "GET".equals(request.method().toUpperCase(Locale.ROOT));
             if ("/api/v1/projects".equals(target)) {
@@ -495,8 +495,6 @@ class ExitCodesTest {
                 response.json(200, digest);
             } else if (target.startsWith("/api/v1/epics/") && get) {
                 response.json(200, review);
-            } else if (target.startsWith("/api/v1/decisions") && get) {
-                response.json(200, "[]");
             } else if ("/api/v1/system/cleanup/kept".equals(target)) {
                 response.json(200, "[]");
             } else if (target.startsWith("/api/v1/operator/sweep")) {
@@ -510,7 +508,7 @@ class ExitCodesTest {
             } else {
                 response.json(200, "{}");
             }
-        });
+        }, decision));
     }
 
     /** Serves the reads, and the operator types {@code q} at the first prompt the verb draws. */

@@ -1,3 +1,4 @@
+import { decisionPathOf, type AddressedDecision } from './decisionAddress';
 import { ClientError, isClientError } from './errors';
 import { browserStorage } from '../utils/storage';
 
@@ -1559,6 +1560,8 @@ export interface DecisionEnvelope {
   header?: string;
   subject: string;
   scope: string;
+  /** Its full address, `<scope id>/<question id>`: the id alone is unique within the scope only. */
+  address?: string;
   /** The project the decision belongs to, where the runtime names one. */
   project?: string;
   /** The plan the decision belongs to, where the runtime names one. */
@@ -1581,6 +1584,9 @@ export interface DecisionEnvelope {
   /** The identity mark of the project it belongs to, or absent. */
   project_mark?: IdentityMarkRecord | null;
 }
+
+/** The decision an act is about: where it stands, and the revision the operator was shown. */
+export type ShownDecision = AddressedDecision & Pick<DecisionEnvelope, 'revision'>;
 
 export interface DecisionAnswerPayload {
   part_answers?: Record<string, string[] | string>;
@@ -4487,23 +4493,31 @@ export class ApiClient {
     return this.request<DecisionEnvelope[]>('GET', path);
   }
 
+  /**
+   * Answers a decision below the scope that asked it, in the revision that was shown: the runtime refuses
+   * an answer to another revision as `conflict`.
+   *
+   * @param decision the decision as it was shown
+   * @param payload the answer
+   * @returns the runtime's answer
+   */
   public async answerDecision(
-    id: string,
+    decision: ShownDecision,
     payload: DecisionAnswerPayload,
-    plan?: string,
   ): Promise<Record<string, unknown>> {
-    const safeQid = encodeURIComponent(id);
-    const path = plan
-      ? `/api/v1/plans/${encodeURIComponent(plan)}/decisions/${safeQid}/answer`
-      : `/api/v1/decisions/${safeQid}/answer`;
+    const { revision } = decision;
+    const path = this.decisionPath(decision);
     // The mark is taken before the request is sent: the runtime may report the departure while the
     // answer is still in flight, and the list must know that departure is this client's own.
-    this.rememberLocalAnswer(id);
+    this.rememberLocalAnswer(path);
     try {
-      return await this.request<Record<string, unknown>>('POST', path, payload);
+      return await this.request<Record<string, unknown>>('POST', `${path}/answer`, {
+        ...payload,
+        revision,
+      });
     } catch (error) {
       // A failed answer changed nothing, so its mark must not hide another client's resolution.
-      this.answeredDecisions.delete(id);
+      this.answeredDecisions.delete(path);
       throw error;
     }
   }
@@ -4511,11 +4525,11 @@ export class ApiClient {
   /**
    * Consumes the mark of a decision this client answered or withdrew.
    *
-   * @param id the decision's id
+   * @param path the decision's path: another scope can ask a question of the same id
    * @returns whether this client made it leave and the mark was still unread
    */
-  public takeLocalAnswer(id: string): boolean {
-    return this.answeredDecisions.delete(id);
+  public takeLocalAnswer(path: string): boolean {
+    return this.answeredDecisions.delete(path);
   }
 
   /**
@@ -4523,10 +4537,10 @@ export class ApiClient {
    * departure is its own. The set is capped: an answer for a decision the list never shows would
    * otherwise be kept for the whole session.
    *
-   * @param id the decision's id
+   * @param path the decision's path
    */
-  private rememberLocalAnswer(id: string): void {
-    this.answeredDecisions.add(id);
+  private rememberLocalAnswer(path: string): void {
+    this.answeredDecisions.add(path);
     while (this.answeredDecisions.size > LOCAL_ANSWER_LIMIT) {
       const oldest = this.answeredDecisions.values().next().value;
       if (oldest === undefined) break;
@@ -4534,25 +4548,40 @@ export class ApiClient {
     }
   }
 
-  public async interpretDecision(id: string, words: string): Promise<DecisionInterpretation> {
-    const safeQid = encodeURIComponent(id);
-    return this.request<DecisionInterpretation>('POST', `/api/v1/decisions/${safeQid}/interpret`, {
+  /** The path of a decision; one whose scope is not known has none, and nothing is sent for it. */
+  private decisionPath(decision: AddressedDecision): string {
+    const path = decisionPathOf(decision);
+    if (path === null) throw new ClientError('decision_scope_unknown');
+    return path;
+  }
+
+  /**
+   * @param decision the decision the words answer
+   * @param words the operator's own words
+   * @returns how a role reads them; nothing is recorded, so no revision is named
+   */
+  public async interpretDecision(
+    decision: AddressedDecision,
+    words: string,
+  ): Promise<DecisionInterpretation> {
+    return this.request<DecisionInterpretation>('POST', `${this.decisionPath(decision)}/interpret`, {
       words,
     });
   }
 
-  public async withdrawDecision(id: string): Promise<Record<string, unknown>> {
-    const safeQid = encodeURIComponent(id);
+  /**
+   * @param decision the decision none of whose options fits, as it was shown
+   * @returns the runtime's answer
+   */
+  public async withdrawDecision(decision: ShownDecision): Promise<Record<string, unknown>> {
+    const { revision } = decision;
+    const path = this.decisionPath(decision);
     // As with an answer, the mark exists before the request: the departure may be reported first.
-    this.rememberLocalAnswer(id);
+    this.rememberLocalAnswer(path);
     try {
-      return await this.request<Record<string, unknown>>(
-        'POST',
-        `/api/v1/decisions/${safeQid}/withdraw`,
-        {},
-      );
+      return await this.request<Record<string, unknown>>('POST', `${path}/withdraw`, { revision });
     } catch (error) {
-      this.answeredDecisions.delete(id);
+      this.answeredDecisions.delete(path);
       throw error;
     }
   }
@@ -5236,63 +5265,6 @@ export class ApiClient {
       return read();
     };
     return read();
-  }
-
-  /**
-   * The decision's chat stays unaddressed: a decision carries its scope, but not the subject id
-   * the `ChatRoutes` address needs, and this client invents no route. The view shows its notice
-   * until a plan names the address.
-   *
-   * @param decisionId the decision
-   * @returns the planning role's chat about it
-   */
-  public async getDecisionChat(decisionId: string): Promise<ChatReadBack> {
-    return this.request<ChatReadBack>(
-      'GET',
-      `/api/v1/decisions/${encodeURIComponent(decisionId)}/chat`,
-    );
-  }
-
-  /**
-   * @param decisionId the decision
-   * @param text the operator's message
-   * @returns the chat with the role's answer
-   */
-  public async decisionChatTurn(decisionId: string, text: string): Promise<ChatReadBack> {
-    return this.request<ChatReadBack>(
-      'POST',
-      `/api/v1/decisions/${encodeURIComponent(decisionId)}/chat/turns`,
-      { text },
-    );
-  }
-
-  /**
-   * @param decisionId the decision
-   * @param accept `true` to take the proposed answer, `false` to drop it
-   * @returns the chat after the answer
-   */
-  public async answerDecisionChatProposal(
-    decisionId: string,
-    accept: boolean,
-  ): Promise<ChatReadBack> {
-    const suffix = accept ? 'accept' : 'reject';
-    return this.request<ChatReadBack>(
-      'POST',
-      `/api/v1/decisions/${encodeURIComponent(decisionId)}/chat/proposal/${suffix}`,
-      {},
-    );
-  }
-
-  /**
-   * @param decisionId the decision
-   * @returns the chat after it was closed
-   */
-  public async endDecisionChat(decisionId: string): Promise<ChatReadBack> {
-    return this.request<ChatReadBack>(
-      'POST',
-      `/api/v1/decisions/${encodeURIComponent(decisionId)}/chat/end`,
-      {},
-    );
   }
 
   public async getPlanActions(planId: string): Promise<WorkActions> {

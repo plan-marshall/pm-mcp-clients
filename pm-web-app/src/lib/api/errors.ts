@@ -21,6 +21,8 @@ export const CLIENT_ERROR_CODES = [
   'project_not_found',
   // The same for a decision id the decisions list does not hold.
   'decision_not_found',
+  // A decision whose scope this version does not know: there is no address to send an answer to.
+  'decision_scope_unknown',
 ] as const;
 
 /** One code of the client's own closed set. */

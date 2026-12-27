@@ -201,7 +201,7 @@ class OverviewFullScreenAppTest {
                         {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":3,"items":[
                           {"kind":"landing_failed","plan":{"id":"pln-landing","title":"Landing of the relay"},
                            "since":"2026-10-20T11:00:00Z","blocks":"plan"},
-                          {"kind":"waiver","link":"/api/v1/decisions/WR-2","plan":{"id":"pln-waiver","title":"Waiver plan"},
+                          {"kind":"waiver","link":"/api/v1/plans/fix-relay/decisions/WR-2","plan":{"id":"pln-waiver","title":"Waiver plan"},
                            "since":"2026-10-20T11:05:00Z","blocks":"plan"},
                           {"kind":"stalled","epic":{"id":"epc-stalled","title":"Stalled epic"},
                            "since":"2026-10-20T11:10:00Z","blocks":"epic"}]}
@@ -467,8 +467,9 @@ class OverviewFullScreenAppTest {
         }
 
         assertEquals(List.of("plan pln-landing", "answer WR-2", "epic epc-stalled"), printed);
-        assertEquals(printed, ran.stream().map(words -> String.join(" ", words)).toList(),
-                            "! runs what the row prints, and nothing else");
+        assertEquals(List.of("plan pln-landing", "answer fix-relay/WR-2", "epic epc-stalled"),
+                            ran.stream().map(words -> String.join(" ", words)).toList(),
+                            "! runs what the row prints, a decision by its full address, and nothing else");
     }
 
     private static String rowOf(OverviewFullScreenApp app, String title) {

@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -56,6 +57,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Proves {@code pm-operator find} on the {@code running-work} scenario (PLAN-84 D1) and the
@@ -493,6 +495,31 @@ class FindCommandTest {
                                 () -> assertEquals("ended \u00b7 merged", FindCommand.endedOf(ended, "en")),
                                 () -> assertEquals("", FindCommand.endedOf(running, "en"))
             );
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"plan", "epic", "none"})
+        @DisplayName("opens a decision by the scope the match names, and by its id where it names none")
+        void opensADecisionInItsScope(String named) {
+            var project = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
+            var epic = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
+            var plan = new WorkLocation(Generators.letterStrings(4, 12).next(), null, null);
+            var id = Generators.letterStrings(4, 12).next();
+            var match = new FindMatch(FindKind.DECISION, id, Generators.letterStrings(4, 12).next(), project,
+                                "none".equals(named) ? null : epic, "plan".equals(named) ? plan : null, false, null);
+
+            var expected = Map.of("plan", plan.id() + "/" + id, "epic", epic.id() + "/" + id, "none", id);
+            assertEquals("answer " + expected.get(named), FindCommand.openCommand(match));
+        }
+
+        @Test
+        @DisplayName("writes an id with a space so that the console reads it as one argument")
+        void quotesAnIdWithASpace() {
+            var id = Generators.letterStrings(4, 12).next() + " " + Generators.letterStrings(4, 12).next();
+            var match = new FindMatch(FindKind.DECISION, id, Generators.letterStrings(4, 12).next(), null, null, null,
+                                false, null);
+
+            assertEquals(List.of("answer", id), PmConsole.parseArgs(FindCommand.openCommand(match)));
         }
 
         private static String expectedCommand(FindKind kind) {

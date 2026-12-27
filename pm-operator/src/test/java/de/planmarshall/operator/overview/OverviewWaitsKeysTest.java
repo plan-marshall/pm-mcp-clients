@@ -158,8 +158,8 @@ class OverviewWaitsKeysTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', value = {
-                            "decision with its link | decision | \"link\":\"/api/v1/decisions/Q-71\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/decisions/Q-71",
-                            "waiver with its link | waiver | \"link\":\"/api/v1/decisions/W-72\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/decisions/W-72",
+                            "decision with its link | decision | \"link\":\"/api/v1/plans/fix-relay/decisions/Q-71\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/fix-relay/decisions/Q-71",
+                            "waiver with its link | waiver | \"link\":\"/api/v1/plans/fix-relay/decisions/W-72\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/fix-relay/decisions/W-72",
                             "decision of a plan | decision | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/decisions",
                             "hold of a plan | held | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/PLAN/process",
                             "failed landing of a plan | landing_failed | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/PLAN/process",
@@ -171,6 +171,8 @@ class OverviewWaitsKeysTest {
         })
         @DisplayName("an item names its subject, and ! runs the command the row prints")
         void opensTheSubjectsAct(String name, String kind, String fields, String expected) throws Exception {
+            bodyOf.put("/api/v1/decisions", "[{\"id\":\"Q-71\",\"scope\":\"plan\",\"address\":\"fix-relay/Q-71\"},"
+                                + "{\"id\":\"W-72\",\"scope\":\"plan\",\"address\":\"fix-relay/W-72\"}]");
             needs(item(kind, fields.replace("PLAN", plan).replace("PROJECT", project)));
             open();
             app.stack().select(rowNaming("Waiting"));
@@ -198,7 +200,7 @@ class OverviewWaitsKeysTest {
     @Test
     @DisplayName("! on a row that waits for nothing moves to the next row that does, and reads nothing")
     void jumpsToTheNextWaitingRow() throws Exception {
-        needs(item("decision", "\"link\":\"/api/v1/decisions/Q-80\",\"plan\":{\"id\":\"" + plan
+        needs(item("decision", "\"link\":\"/api/v1/plans/fix-relay/decisions/Q-80\",\"plan\":{\"id\":\"" + plan
                             + "\",\"title\":\"Waiting plan\"}"));
         open();
         var waiting = rowNaming("Waiting");
@@ -300,12 +302,14 @@ class OverviewWaitsKeysTest {
             detail(false);
             bodyOf.put("/api/v1/plans/" + plan + "/holds", "[]");
             bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-31\"}]");
+            bodyOf.put("/api/v1/decisions", "[{\"id\":\"Q-31\",\"scope\":\"plan\",\"address\":\"storage-v2/Q-31\"}]");
             openProject(false);
             app.stack().select(plan);
 
             keys.handle(TuiKeyAction.WAITS);
 
-            assertFalse(readsContaining("/api/v1/decisions/Q-31").isEmpty(), reads.toString());
+            assertFalse(readsContaining("/api/v1/plans/" + plan + "/decisions/Q-31").isEmpty(), reads.toString());
+            assertEquals(List.of(), readsContaining("storage-v2"), "never the one another plan asked with the same id");
         }
 
         @Test

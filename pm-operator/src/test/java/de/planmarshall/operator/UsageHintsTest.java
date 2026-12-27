@@ -52,6 +52,8 @@ class UsageHintsTest {
                                     + "\"needs_operator\":{},\"web\":{\"enabled\":false,\"port\":7420}}");
             } else if ("/api/v1/reports".equals(request.target())) {
                 response.json(200, "{\"unread_count\":0}");
+            } else if ("/api/v1/decisions".equals(request.target())) {
+                response.json(200, "[]");
             } else {
                 response.send(404, null, "{\"error\":\"scope_not_found\"}");
             }

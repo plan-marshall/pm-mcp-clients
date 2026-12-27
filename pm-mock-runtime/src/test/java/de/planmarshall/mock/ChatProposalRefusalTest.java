@@ -66,8 +66,8 @@ class ChatProposalRefusalTest {
     @Test
     @DisplayName("a proposal refused for no plan still accepts reject")
     void refusedForNoPlanAcceptsReject() throws Exception {
-        var routes = ChatRoutes.machineDecision("Q-999");
-        try (var runtime = ordered(withMachineDecisionRevision("machine/Q-999"))) {
+        var routes = ChatRoutes.workspaceDecision("pm-mcp-clients", "Q-999");
+        try (var runtime = ordered(withWorkspaceDecisionRevision("pm-mcp-clients/Q-999"))) {
             var chat = read(runtime, routes);
             var proposal = Objects.requireNonNull(chat.proposal());
 
@@ -129,7 +129,7 @@ class ChatProposalRefusalTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static Scenario withMachineDecisionRevision(String decisionSubjectId) {
+    private static Scenario withWorkspaceDecisionRevision(String decisionSubjectId) {
         var base = new ScenarioRegistry().resolve(StandardScenarios.RUNNING_WORK);
         var stateId = base.start();
         var state = Objects.requireNonNull(base.state(stateId));
@@ -137,7 +137,7 @@ class ChatProposalRefusalTest {
         var control = (Map<String, Object>) ((Map<String, Object>) ((Map<String, Object>) representation
                 .get("facts")).get("runtime")).get("control");
         var chats = (List<Object>) control.get("chats");
-        chats.add(machineDecisionRevisionChat(decisionSubjectId));
+        chats.add(workspaceDecisionRevisionChat(decisionSubjectId));
         var states = new LinkedHashMap<>(base.states());
         states.put(stateId, new StateDefinition(representation, state.links(), state.events(), state.auto(),
                 state.chatFailures()));
@@ -145,7 +145,7 @@ class ChatProposalRefusalTest {
                 base.routes(), states);
     }
 
-    private static Map<String, Object> machineDecisionRevisionChat(String subjectId) {
+    private static Map<String, Object> workspaceDecisionRevisionChat(String subjectId) {
         var chat = new LinkedHashMap<String, Object>();
         chat.put("id", "C-9100");
         chat.put("subject", Map.of("kind", "decision", "id", subjectId));

@@ -56,7 +56,7 @@ class PrintedWideColumnsTest {
                                                 null, null, since, "plan"),
                             new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, project, null, null,
                                                 since.minusSeconds(60), "plan"),
-                            new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + decisionId,
+                            new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/" + decisionId,
                                                 project, null, null, since.minusSeconds(120), "plan"));
         var rows = OverviewFormatting.printedNeedsRows(items, 1, "de", CLOCK, 120, false);
 
@@ -107,7 +107,7 @@ class PrintedWideColumnsTest {
                             Generators.letterStrings(4, 10).next(), null);
         var decisionId = "Q-" + Generators.letterStrings(3, 3).next();
         var since = Instant.parse("2026-10-20T11:00:00Z");
-        var item = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/decisions/" + decisionId, project, null,
+        var item = new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/fix-relay/decisions/" + decisionId, project, null,
                             null, since, "plan");
         var items = new ArrayList<NeedsOperatorItem>();
         for (int index = 0; index < 100; index++) {

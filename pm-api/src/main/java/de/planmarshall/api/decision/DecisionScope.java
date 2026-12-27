@@ -17,6 +17,7 @@ import java.util.Objects;
 public enum DecisionScope {
     PLAN("plan"),
     EPIC("epic"),
+    ENTRY("entry"),
     PROJECT_SETUP("setup"),
     MACHINE("machine");
 
