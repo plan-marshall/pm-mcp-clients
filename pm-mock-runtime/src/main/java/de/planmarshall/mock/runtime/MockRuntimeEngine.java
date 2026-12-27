@@ -417,6 +417,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String DECISION_REBASE = "rebase";
     private static final String KEY_PLANS = "plans";
     private static final String KEY_EPICS = "epics";
+    /** What the subject of a plan's decision begins with. */
+    private static final String SUBJECT_PLAN = "plan ";
     private static final String KEY_ID = "id";
     private static final String KEY_KIND = "kind";
     private static final String KEY_PROVIDER = "provider";
@@ -9828,7 +9830,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (JsonTree.string(source, EventEnvelope.FIELD_SCOPE) == null) {
             var named = JsonTree.string(source, "plan");
             var plan = named != null ? named
-                    : afterPrefix(Objects.requireNonNullElse(JsonTree.string(source, "subject"), ""), "plan ");
+                    : afterPrefix(Objects.requireNonNullElse(JsonTree.string(source, "subject"), ""), SUBJECT_PLAN);
             if (plan != null) {
                 source.put(EventEnvelope.FIELD_SCOPE, DecisionScope.PLAN.value());
                 source.put("plan", plan);
@@ -13636,8 +13638,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return explicit.strip();
         }
         var sub = entry.subject();
-        if (sub.startsWith("plan ")) {
-            return sub.substring("plan ".length()).trim();
+        if (sub.startsWith(SUBJECT_PLAN)) {
+            return sub.substring(SUBJECT_PLAN.length()).trim();
         }
         return null;
     }
