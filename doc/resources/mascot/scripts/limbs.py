@@ -169,7 +169,8 @@ def paw(shape: str, wrist: Array, turn: float, flip: bool, size: float, line: fl
             *(Drawn(f'paw crease {k}', pen(at(path), 0.95 * line), 1.25) for k, path in enumerate(creases))]
 
 
-def sleeve(shoulder: Array, elbow: Array, wrist: Array, hole: Array, side: int, thick: float, line: float) -> list[Drawn]:
+def sleeve(shoulder: Array, elbow: Array, wrist: Array, hole: Array, side: int, thick: float, line: float,
+           bare: bool = False) -> list[Drawn]:
     """A sleeve from the armhole over the elbow to a rolled cuff.
 
     Args:
@@ -180,10 +181,11 @@ def sleeve(shoulder: Array, elbow: Array, wrist: Array, hole: Array, side: int, 
         side: -1 is left in the picture.
         thick: The radius of the arm.
         line: The width of the ink.
+        bare: There is no shirt: the arm is fur down to the paw.
     """
     fore = (wrist - elbow) / np.linalg.norm(wrist - elbow)
     upper = (elbow - shoulder) / np.linalg.norm(elbow - shoulder)
-    end = wrist - 0.75 * fore
+    end = wrist - (0 if bare else 0.75) * fore
     order = np.argsort(hole[:, 1])
 
     def field(p: Array) -> Array:
@@ -201,7 +203,9 @@ def sleeve(shoulder: Array, elbow: Array, wrist: Array, hole: Array, side: int, 
     band = [(middle - wide * across, fold, 0.32, 0.36), (fold, middle + wide * across, 0.36, 0.32)]
     roll, roll_low, roll_high = _bars(band, 0.05)
     parts = [Drawn('sleeve ink', ink(cut(field, low, high, line)), 0.0),
-             Drawn('sleeve', coloured(field, low, high, 'shirt', 0.20, 0.05), 0.1)]
+             Drawn('sleeve', coloured(field, low, high, 'fur' if bare else 'shirt', 0.20, 0.05), 0.1)]
+    if bare:
+        return parts
     bend = fore - upper
     if np.linalg.norm(bend) > 0.5:  # folds that run from the inner side of the elbow
         inner = bend / np.linalg.norm(bend)

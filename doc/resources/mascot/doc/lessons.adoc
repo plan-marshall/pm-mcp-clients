@@ -37,7 +37,7 @@ What was tried on the way to the marshal, and what to do because of it.
 * *Look at three sizes*: 300 % shows torn lines and corners, 120 px shows whether the pose reads, and a real page of the app shows whether it fits.
 * *Look on dark pages too*: dark lines and brown marks sink into them.
 * *Let the command find cut edges*: the hat of `hat-off` was cut at the top, and it was found late, on the gallery page. `files.py` now stops for it.
-* *Measure the edge*: `stage.py` looks for bright pixels at the edge of every figure it draws, and stops when it finds one. The check found a gap in the outline of the hat brim that nobody had seen, a few pixels long at each side.
+* *Measure the edge*: for every full figure `files.py` orders, `stage.py` looks for bright pixels at the edge and stops when it finds one. The check found a gap in the outline of the hat brim that nobody had seen, a few pixels long at each side.
 * *Compare two runs*: the same model must give the same picture. Compare the files byte by byte.
 
 [#working]

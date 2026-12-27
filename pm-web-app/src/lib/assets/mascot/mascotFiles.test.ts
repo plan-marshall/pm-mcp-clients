@@ -67,6 +67,17 @@ describe('the files of the marshal', () => {
     expect(found.sort()).toEqual(expected.sort());
   });
 
+  it('are not taken for whole when their transparency is cut off', () => {
+    const file = Uint8Array.from(read('mascot-source-bust-1x.webp'));
+    const at = Buffer.from(file.buffer).indexOf('ALPH');
+    const size = new DataView(file.buffer).getUint32(at + 4, true);
+    const end = at + 8 + size + (size & 1);
+    const short = new Uint8Array([...file.subarray(0, at + 9), 0, ...file.subarray(end)]);
+    new DataView(short.buffer).setUint32(at + 4, 1, true);
+
+    expect(() => readAlpha(short)).toThrow('ends too early');
+  });
+
   describe.each(POSES)('%s', (pose) => {
     it.each(['full', 'bust'] as const)('has the right size as %s', (crop) => {
       const [one, two] = ['1x', '2x'].map((scale) =>

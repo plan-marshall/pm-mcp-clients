@@ -150,6 +150,15 @@ class GenerationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'frozen'):
             breed.next_generation(self.family, self.choice, dict.fromkeys(traits.ASPECTS, 4), seed=7)
 
+    def test_says_that_the_open_aspects_leave_too_little_room(self) -> None:
+        low = candidate(1, 0.0)
+        far = {name: trait.high for name, trait in traits.TRAITS.items() if trait.aspect == 'line'}
+        family = [low, Candidate(2, 1, 'close', (), {**low.values, **far})]
+        frozen = {aspect: 1 for aspect in traits.ASPECTS if aspect != 'line'}
+        with self.assertRaisesRegex(ValueError, 'too little room'):
+            for seed in range(30):
+                breed.next_generation(family, Choice(1, favourite=1, keep=(2,)), frozen, seed=seed)
+
     def test_the_same_seed_gives_the_same_generation(self) -> None:
         first = breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7)
         self.assertEqual(first, breed.next_generation(self.family, self.choice, {'eyes': 4}, seed=7))

@@ -183,7 +183,7 @@ class Figure:
         up = np.array([turned[0, 2], turned[2, 2]])
         up /= np.linalg.norm(up)
         across = np.array([up[1], -up[0]])
-        narrow = 0.55 + 0.45 * min(1.0, np.hypot(turned[0, 0], turned[2, 0]))
+        narrow = 0.55 + 0.45 * min(1.0, np.hypot(turned[0, 0], turned[2, 0]) / np.linalg.norm(turned[:, 0]))
         o = np.asarray(outline, float)
         flat = np.outer(o[:, 0] * narrow, across) + np.outer(o[:, 1], up)
         mesh = shapes.puff(flat, height)

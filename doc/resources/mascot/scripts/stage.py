@@ -206,7 +206,7 @@ def draw_arms(marshal: model.Marshal, bones: bpy.types.Object, skin: Skin, scene
         by_it = board and np.hypot(arm.at[0] - board.at[0], arm.at[1] - board.at[2]) < 4.8 * board.size
         joints = ((fit(v, arm.elbow), ELBOW_OUT), (fit(v, arm.at), -board.at[1] if by_it else WRIST_OUT))
         elbow, wrist = (shapes.apply(around, np.array([x, -out, z]))[[0, 2]] for (x, z), out in joints)
-        drawn = limbs.sleeve(shoulder, elbow, wrist, hole, side, v['arm_w'], v['line_w'])
+        drawn = limbs.sleeve(shoulder, elbow, wrist, hole, side, v['arm_w'], v['line_w'], bare=v['shirt'] < 0.5)
         if spin:  # the fold starts in the bend of the elbow only where it is seen from the front
             drawn = [one for one in drawn if one.name != 'sleeve fold']
         drawn += limbs.paw(arm.shape, wrist, arm.turn, arm.flip, 1.1 * arm.size * v['paw'], v['line_w'])

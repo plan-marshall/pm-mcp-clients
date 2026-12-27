@@ -26,6 +26,9 @@ class Bits {
   }
 
   read(count: number): number {
+    if (this.place + count > 8 * this.bytes.length) {
+      throw new Error('not a WebP file: it ends too early');
+    }
     let value = 0;
     for (let bit = 0; bit < count; bit++) {
       value |= ((this.bytes[this.place >> 3] >> (this.place & 7)) & 1) << bit;

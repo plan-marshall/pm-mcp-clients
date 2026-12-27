@@ -78,6 +78,15 @@ class PawTest(unittest.TestCase):
 class SleeveTest(unittest.TestCase):
     """A sleeve is one form from the armhole to the cuff."""
 
+    def test_an_arm_without_a_shirt_is_fur_down_to_the_paw(self) -> None:
+        for name, wrist in WRISTS.items():
+            with self.subTest(wrist=name):
+                wrist = np.array(wrist)
+                arm = limbs.sleeve(SHOULDER, ELBOW, wrist, HOLE, 1, THICK, LINE, bare=True)
+                self.assertEqual({'ink', 'fur'}, {one.part.colour for one in arm})
+                self.assertEqual(['sleeve ink', 'sleeve'], [one.name for one in arm])
+                self.assertLess(np.linalg.norm(points(arm, 'sleeve') - wrist, axis=1).min(), 2 * limbs.STEP)
+
     def test_sleeve_is_one_piece_from_armhole_to_wrist(self) -> None:
         for name, wrist in WRISTS.items():
             with self.subTest(wrist=name):

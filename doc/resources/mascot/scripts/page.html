@@ -151,7 +151,7 @@ function draw() {
 }
 function options(select, chosen) { select.replaceChildren(...(D.source ? [el('option', { value: 0, textContent: 'Source' })] : []), ...D.candidates.map((c) => el('option', { value: c.number, textContent: `${c.number} (generation ${c.generation})` }))); select.value = chosen; if (select.selectedIndex < 0) select.selectedIndex = 0; }
 function show() { $('pa').firstChild.src = src(byNumber($('a').value)); $('pb').firstChild.src = src(byNumber($('b').value)); document.documentElement.style.setProperty('--zoom', `${$('zoom').value}vh`); }
-function view(n) { options($('a'), S.best && S.best !== n && byNumber(S.best) ? S.best : 0); options($('b'), n || (here[0] ? here[0].number : 1)); show(); $('viewer').showModal(); }
+function view(n) { options($('a'), S.best && S.best !== n && byNumber(S.best) ? S.best : 0); options($('b'), n); show(); $('viewer').showModal(); }
 for (const id of ['a', 'b', 'zoom']) $(id).oninput = show;
 $('close').onclick = () => $('viewer').close();
 $('shade').onclick = () => { const on = $('pa').classList.toggle('dark'); $('pb').classList.toggle('dark', on); $('shade').setAttribute('aria-pressed', String(on)); };

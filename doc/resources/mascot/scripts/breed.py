@@ -26,6 +26,7 @@ SWITCHES = ('shirt', 'trousers', 'belt', 'holster')
 VISIBLE = 1.0  # two candidates nearer than this look the same at 200 px
 AMOUNTS = (0.05, 0.09, 0.07, 0.12)
 BOLD = 0.24
+TRIES = 200  # for one candidate; by then every value has long reached the ends of its range
 RUNS = 4  # Blender runs side by side
 
 
@@ -207,7 +208,7 @@ def next_generation(family: Sequence[Candidate], choice: Choice, frozen: Mapping
         The best one unchanged, children of the chosen parents, and a bold one last.
 
     Raises:
-        ValueError: Every aspect is frozen.
+        ValueError: Every aspect is frozen, or the open ones leave too little room for candidates that differ.
     """
     if set(frozen) >= set(ASPECTS):
         raise ValueError('Every aspect is frozen, so nothing is left to vary; open one')
@@ -236,13 +237,15 @@ def next_generation(family: Sequence[Candidate], choice: Choice, frozen: Mapping
     for rank in range(size - 1):
         bold = rank == size - 2
         amount = BOLD if bold else AMOUNTS[rank % len(AMOUNTS)]
-        while True:
+        for _ in range(TRIES):
             candidate = child(rank, amount, bold)
             apart = [distance(candidate.values, other.values) for other in children]
             reach = max((distance(children[0].values, other.values) for other in children), default=0)
             if min(apart) >= VISIBLE and (not bold or apart[0] > reach):
                 break
             amount *= 1.15
+        else:
+            raise ValueError(f'The open aspects leave too little room for {size} candidates that differ; open another one')
         children.append(candidate)
     return children
 
