@@ -18,7 +18,7 @@ How a plan went, on one page: the detail of the report of its end (link:reports.
 
 ----
   pm-mcp-clients › relay-hardening › fix-relay
-  fix-relay · completion report                     merged · #214 · today 11:20
+  Fix Relay Transport · completion report           merged · #214 · today 11:20
   ─────────────────────────────────────────────────────────────────────────────
   Outcome        merged: the pull request #214 was merged into main
   Reason         —
@@ -29,7 +29,10 @@ How a plan went, on one page: the detail of the report of its end (link:reports.
                    CI and reviews            38 min   24 %
                    paused                    16 min   10 %
                    plan-marshall itself       8 min    5 %
-                 longest: CI of #214 21 min · Q-003 18 min · paused 16 min
+                 The longest single waits
+                   CI of #214                21 min   10:41
+                   Q-003                     18 min   08:52
+                   paused                    16 min   09:20
   Change         12 files · +340 −27 · 2 unplanned
   Deliverables   3 of 3 done
                    ✓ cursor write order
@@ -38,18 +41,18 @@ How a plan went, on one page: the detail of the report of its end (link:reports.
   Re-planning    1 · after the base moved (09:55): TASK-5 added
   Decisions      2
                    Q-003 How shall the branch follow main?
-                         Rebase onto main · you, web app
+                         Rebase onto main · you, the web app (iPad)
                    Q-005 Which transport does the relay use?
                          SSE · left to the plan
-  Own calls      3 · shortcuts first
+  Own calls      3
                    shortcut     reuse the existing SSE adapter for the websocket path
                                 limit the single-subscriber path only · ends when a second subscriber connects · conflicts with a test per transport, websocket and SSE
                    design call  the relay writes the cursor, the client never does · consistent
-                   replaced dependency  a file-backed cursor replaces the in-memory one · consistent
+                   design call  a file-backed cursor replaces the in-memory one · consistent
   Change map     partial · the vendored tree is not tracked
                    relay ──> cursor ──> fsync
                      └────> sse ──────> websocket (not traced)
-  Tokens         ≥ 412 k (≥ 380 k in · ≥ 32 k out) · 2 h 40 min      [Tokens]
+  Tokens         ≥ 412 k (≥ 380 k in · ≥ 32 k out)                   [Tokens]
                  6 workers · 3 models · 3 of 41 tasks not measured
   ─────────────────────────────────────────────────────────────────────────────
   [Its plan view]   [Chat]
@@ -63,11 +66,12 @@ In the web app the completion report is an object column (link:../web-app/naviga
 * *Deliverables*: how many of all are done, each with its state (done `✓`, not done `○`, dropped by a re-planning `–`); a plan that ended before its outline has none and says so (`no deliverables yet: it ended in refine`).
 * *Change*: the size of the plan's change at its last capture, with the count of its unplanned changes (`plan.change.size`, link:plan-view.adoc#change-size[Plan View, Change So Far]); a plan with no measured size leaves the line out.
 * *Re-planning*: how often the plan was revised, each with its trigger (the base moved, a failed gate, a chat of the operator) and what changed in one line; opening one leads to it in the plan's history.
-* *Decisions*: how many were asked, each with its id and its question, and below them the answer and how it was taken, as its record in the decision log names it (link:../../../../pm-mcp-core/doc/specification/model-work/06-envelopes-questions-deadlines.adoc#own-words[Answers in the Operator's Own Words]): by you, with the channel and device, chosen, interpreted from your words, your own option, or left to the plan, which took the part's recommendation (`delegated`); by a quorum; or withdrawn; opening one shows it as recorded (link:decisions.adoc#outcomes[Decisions, When It Ends Elsewhere]).
-* *Own calls*: the calls the plan made on its own, apart from _Decisions_ and never mixed with them: shortcuts first, each with the limit it accepts and the condition that ends it, and each with the self-review's judgment (`consistent`, or `conflicts` with the item it names). A design call and a replaced dependency follow. The report shows the calls in the order the runtime recorded them and adds none.
+* *Decisions*: how many were asked, each with its id and its question, and below them the answer and how it was taken, as its record in the decision log names it (link:../../../../pm-mcp-core/doc/specification/model-work/06-envelopes-questions-deadlines.adoc#own-words[Answers in the Operator's Own Words]): by you, with the client and the device (an answer in the terminal has no device), chosen, interpreted from your words, your own option, or left to the plan, which took the part's recommendation (`delegated`); by a quorum; or withdrawn; opening one shows it as recorded (link:decisions.adoc#outcomes[Decisions, When It Ends Elsewhere]).
+* *Own calls*: the calls the plan made on its own, apart from _Decisions_ and never mixed with them: shortcuts first, each with the limit it accepts and the condition that ends it, and each with the self-review's judgment (`consistent`, or `conflicts` with the item it names). The design calls follow. The runtime gives them in this order (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#completion-report[Processes and Transport, Completion Report]); a client keeps it and adds none.
 * *Change map*: the fixed-width text diagram the runtime rendered, shown as delivered in a fixed-width font, never redrawn or re-wrapped; `partial` or `indeterminate` with its cause, and its lists one step away. The client computes no part of the map.
-* *Tokens*: the tokens the plan used, with the split and the wall time, the workers, the models, and the coverage; _Tokens_ opens the section of its own, one step away (<<tokens>>). No money is shown.
+* *Tokens*: the tokens the plan used, with the split, the workers, the models, and the coverage; _Tokens_ opens the section of its own, one step away (<<tokens>>). No money is shown.
 * *Actions*: _Its plan view_ opens the plan as it ended; _Chat_ opens the read-only chat about it (link:work-actions.adoc#chat-ended[A Chat About Ended Work]). The report has no other action: the archive never changes.
+* *Nothing to show*: re-planning, decisions, own calls and the change map are left out where the plan had none.
 
 [#time]
 == Time
@@ -85,7 +89,7 @@ Where the plan's time went, the second section of the page, directly below the o
 What the plan used, in tokens and never in money (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#token-usage[Tokens, Not Money]). Every figure is one the runtime derived from the plan's usage records; the client formats it (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]) and adds nothing up.
 
 ----
-  fix-relay · tokens                                merged · #214 · today 11:20
+  Fix Relay Transport · tokens                      merged · #214 · today 11:20
   ─────────────────────────────────────────────────────────────────────────────
   Total        ≥ 412 k (≥ 380 k in · ≥ 32 k out) · ran 2 h 40 min
   Coverage     3 of 41 tasks not measured: their worker was terminated
@@ -137,7 +141,7 @@ source of these texts, and this design does not repeat them.
 
 The reasons a task was not measured and the cause classes are texts of their closed lists, keys `report.tokens.unmeasured_reason.<reason>` and `report.tokens.cause.<cause_class>`; the figures use `common.tokens.*` (link:texts-and-languages.adoc#numbers[Texts and Languages, Numbers]). The parts of the time and the longest waits use `common.time.*` (link:time-texts.adoc#texts[The Time of a Plan, Its Texts]).
 
-.Texts to add
+.Texts to add or to change
 [cols="3,3,3",options="header"]
 |===
 |Key |English |German
@@ -149,4 +153,18 @@ The reasons a task was not measured and the cause classes are texts of their clo
 |`report.completion.time`
 |Time
 |Zeit
+
+|`report.completion.decision_by`
+|{by, select, operator {you, {channel}{device, select, none {} other { ({device})}}} delegated {left to the plan} quorum {a quorum} withdrawn {withdrawn} other {{by}}}
+|{by, select, operator {du, {channel}{device, select, none {} other { ({device})}}} delegated {dem Plan überlassen} quorum {ein Quorum} withdrawn {zurückgezogen} other {{by}}}
+
+|`report.tokens.cause.benign`
+|ended normally
+|regulär beendet
+
+|`report.tokens.cause.refused`
+|refused
+|abgelehnt
 |===
+
+The client in `report.completion.decision_by` is the text `decision.channel.<channel>`, never the word of the wire.

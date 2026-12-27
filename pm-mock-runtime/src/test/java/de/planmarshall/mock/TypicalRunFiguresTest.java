@@ -86,8 +86,11 @@ class TypicalRunFiguresTest {
     private static final String BOUNDS = "bounds";
     private static final String BUDGET = "budget_seconds";
     private static final String CAP = "cap";
+    private static final String CHANNEL = "channel";
     private static final String COUNTERS = "counters";
     private static final String CREATED_AT = "created_at";
+    private static final String DECISION_RECORDS = "decision_records";
+    private static final String DEVICE = "device";
     private static final String DURATION = "duration_seconds";
     private static final String ELAPSED = "elapsed_seconds";
     private static final String INPUT_TOKENS = "input_tokens";
@@ -103,6 +106,7 @@ class TypicalRunFiguresTest {
     private static final String OPERATOR_SECONDS = "operator_seconds";
     private static final String OUTCOME = "outcome";
     private static final String OUTPUT_TOKENS = "output_tokens";
+    private static final String OWN_CALLS = "own_calls";
     private static final String PAUSED = "paused";
     private static final String PHASE_STATE = "phase_state";
     private static final String REASON = "reason";
@@ -110,6 +114,7 @@ class TypicalRunFiguresTest {
     private static final String RUNNING_JOBS = "running_jobs";
     private static final String RUNNING_SINCE = "running_since";
     private static final String RUN_COUNT = "run_count";
+    private static final String SHORTCUT = "shortcut";
     private static final String SINCE = "since";
     private static final String SLOTS_USED = "build_slots_used";
     private static final String STATE = "state";
@@ -176,6 +181,7 @@ class TypicalRunFiguresTest {
         checks.put("the epic", TypicalRunFiguresTest::epic);
         checks.put("the time of the epic", TypicalRunFiguresTest::epicTime);
         checks.put("reports", TypicalRunFiguresTest::reports);
+        checks.put("the records of a report", TypicalRunFiguresTest::records);
         return checks.entrySet().stream()
                 .flatMap(check -> STATES.stream().map(state -> Arguments.of(check.getKey(), state, check.getValue())));
     }
@@ -492,7 +498,7 @@ class TypicalRunFiguresTest {
         @Test
         @DisplayName("a report without its decisions, and one with another outcome")
         void otherReport() {
-            var answers = served(MERGED).with(report(PLAN), report -> report.put("decision_records", List.of()))
+            var answers = served(MERGED).with(report(PLAN), report -> report.put(DECISION_RECORDS, List.of()))
                     .with(report(BESIDE), report -> report.put(OUTCOME, invented));
 
             assertEquals(List.of(PLAN + ": 0 decisions, the process has 5",
@@ -507,6 +513,27 @@ class TypicalRunFiguresTest {
 
             assertEquals(List.of(PLAN + ": 3 attempts brought nothing, the report says " + (3 + fault)),
                     reports(answers));
+        }
+
+        @Test
+        @DisplayName("a report whose decisions were answered elsewhere, and whose shortcut does not come first")
+        void otherRecords() {
+            var answers = served(MERGED).with(report(PLAN), report -> {
+                decision(report, CHANNEL, "cli").put(DEVICE, invented);
+                decision(report, CHANNEL, "web").remove(DEVICE);
+                decision(report, "by", "quorum").put(CHANNEL, invented);
+                report.put(OWN_CALLS, children(report, OWN_CALLS).reversed());
+            });
+
+            assertEquals(List.of(PLAN + ": Q-033 was answered where nobody answers",
+                    PLAN + ": Q-036 was answered where nobody answers",
+                    PLAN + ": Q-043 was answered where nobody answers",
+                    PLAN + ": its own calls are [design, shortcut], a shortcut comes first"), records(answers));
+        }
+
+        private static Map<String, Object> decision(Map<String, Object> report, String name, String value) {
+            return children(report, DECISION_RECORDS).stream().filter(one -> value.equals(one.get(name))).findFirst()
+                    .orElseThrow();
         }
 
         private void add(Map<String, Object> object, String name) {
@@ -942,7 +969,7 @@ class TypicalRunFiguresTest {
             }
             var decided = nodes(process).stream().filter(node -> isDecided(text(node, NODE_ID)))
                     .mapToLong(node -> seconds(node, RUN_COUNT)).sum();
-            var records = children(report, "decision_records").size();
+            var records = children(report, DECISION_RECORDS).size();
             if (records != decided) {
                 found.add("%s: %d decisions, the process has %d".formatted(id, records, decided));
             }
@@ -955,6 +982,31 @@ class TypicalRunFiguresTest {
             }
         }
         return found;
+    }
+
+    /** What a report records of its plan's decisions, in the form and in the order the runtime gives them. */
+    private static List<String> records(Answers answers) {
+        var found = new ArrayList<String>();
+        for (var item : children(answers.get(ENDED_WORK), ITEMS)) {
+            var id = text(item, "id");
+            var report = answers.get(report(id));
+            children(report, DECISION_RECORDS).stream().filter(decision -> !namesItsPlace(decision)).forEach(decision ->
+                    found.add("%s: %s was answered where nobody answers".formatted(id, text(decision, "id"))));
+            var kinds = children(report, OWN_CALLS).stream().map(call -> text(call, KIND)).toList();
+            var shortcuts = kinds.stream().filter(SHORTCUT::equals).count();
+            if (kinds.lastIndexOf(SHORTCUT) >= shortcuts) {
+                found.add("%s: its own calls are %s, a shortcut comes first".formatted(id, kinds));
+            }
+        }
+        return found;
+    }
+
+    /** The operator answers in the terminal, which is no device, or on a paired device. A quorum has no place. */
+    private static boolean namesItsPlace(Map<String, Object> decision) {
+        if (!"operator".equals(text(decision, "by"))) {
+            return !decision.containsKey(CHANNEL) && !decision.containsKey(DEVICE);
+        }
+        return text(decision, CHANNEL).equals(decision.containsKey(DEVICE) ? "web" : "cli");
     }
 
     /** The places of a process an answer of the operator or of a quorum is recorded for. */

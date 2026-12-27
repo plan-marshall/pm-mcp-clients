@@ -505,7 +505,7 @@ Three test classes hold the scenario to this. Every check of the first and the t
 
 * `TypicalRunScenarioTest`: the parts of the time add up to the whole and to each phase, every open wait has its step in the process and its entry in the timeline, and every plan goes from state to state as the engine does. The states, outcomes and roles of the engine stand in `src/test/resources/engine-state-catalogue.txt`, with the commit they were read at.
 * `TypicalRunTimeTest`: the rules of the time.
-* `TypicalRunFiguresTest`: what one answer says holds in the others: durations, budgets, counters, tasks, tokens, slots, questions and decisions.
+* `TypicalRunFiguresTest`: what one answer says holds in the others: durations, budgets, counters, tasks, tokens, slots, questions and decisions. A report records the decisions and the plan's own calls as the runtime does.
 
 == Extending the Mock Runtime
 

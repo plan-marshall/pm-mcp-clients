@@ -130,13 +130,13 @@ QUESTIONS = {
         ("The one on the sign", "The name they see when they arrive")]),
 }
 
-# What each plan decided on its own, for its report.
+# What each plan decided on its own, for its report; a shortcut comes first, as the runtime gives them.
 OWN_CALLS = {
     PLAN: [
-        {"kind": "design", "description": "a waiting booking has no number until the harbour gives one",
-         "judgment": "consistent"},
         {"kind": "shortcut", "description": "the report to the harbour is sent once a minute",
-         "limit": "a minute of delay", "ends_when": "the harbour can be told at once", "judgment": "consistent"}],
+         "limit": "a minute of delay", "ends_when": "the harbour can be told at once", "judgment": "consistent"},
+        {"kind": "design", "description": "a waiting booking has no number until the harbour gives one",
+         "judgment": "consistent"}],
     CONFLICT: [
         {"kind": "design", "description": "the harbour's clock counts, not the one of the device",
          "judgment": "consistent"}],

@@ -210,11 +210,11 @@ def completion(plan):
 
 
 def decided(record):
-    """A question of the plan with its answer; the first option is the one that was chosen."""
+    """A question of the plan with its answer: the first option was chosen. An answer in the terminal has no device."""
     question, _, options = QUESTIONS[record["id"]]
     result = {"id": record["id"], "question": question, "answer": options[0][0], "by": record["by"]}
     if record["by"] == "operator":
-        result |= {"channel": "cli" if int(record["id"][-1]) % 2 else "web", "device": "laptop"}
+        result |= {"channel": "cli"} if int(record["id"][-1]) % 2 else {"channel": "web", "device": "laptop"}
     return result
 
 
