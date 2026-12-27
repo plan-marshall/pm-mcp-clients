@@ -46,14 +46,14 @@ Assign the 2 open roles first: 4) or e) adjust roles   s) ask the steward to ref
   Review
     12) screener    zero_tool   —            —           —        ⚠ no model of tier fast
   Decisions
-    27) tie-break   zero_tool   —            —           —        ⚠ no model of tier fast
+    27) judge       zero_tool   —            —           —        ⚠ no model of tier fast
 
 Select roles to assign: numbers or ranges, a) all shown   ?n advisory   b) back   › 12 27
   Harness   1) Claude Code   2) OpenCode            › 2
   Model     1) qwen-coder-32b   2) deepseek-v4      › 1
   Effort    (OpenCode has no effort setting)
     12) screener    zero_tool   OpenCode     qwen-coder  —        ✎ changed
-    27) tie-break   zero_tool   OpenCode     qwen-coder  —        ✎ changed
+    27) judge       zero_tool   OpenCode     qwen-coder  —        ✎ changed
 
 Save 31 roles? [Enter]   e) adjust more   r) reset to default   b) back   ?   › ⏎
   ✓  31 roles valid
@@ -113,7 +113,7 @@ Use these roles? [Enter]   e) adjust roles   r) reset to default   ?   ›
 * `roles.validate` that finds an invalid role returns to the list with the role marked `⚠ <reason>` and the prompt naming it.
 
 [#t-roles-speech]
-=== The Speech Role (`roles.review`, `roles.reconfigure`, `roles.speech`, `roles.speech-consent`, `roles.speech-check`, `roles.speech-write`)
+=== Speech Transcription (`roles.review`, `roles.reconfigure`, `roles.speech`, `roles.speech-consent`, `roles.speech-check`, `roles.speech-write`)
 
 The transcript is the walk of a later run (`pm-operator config roles`), whose lines `SpeechRoleWalkTest` holds literally and in their order in English and German (the progress lines of the two working states and the toggle prompt's full width apart); in the first run the same lines stand under `[5/8] Roles ·` and the overview is `roles.review` with its own prompt.
 

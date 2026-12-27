@@ -271,7 +271,7 @@ Which time stands in which place, in which order, and what gives way when the pl
 [#served]
 == What the Runtime Does Not Serve Yet
 
-The form of the time is specified (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#plan-time[Processes & Transport, Where the Time Went]). What the designs need beyond it stands here. Until a figure is served, a client shows what the last column says and never computes one of its own.
+The form of the time is specified (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#plan-time[Processes & Transport, Where the Time Went]). What the designs need beyond it stands here. Until a figure is served, a client shows what the last column says and never computes one of its own.
 
 [cols="2,4,3,3",options="header"]
 |===

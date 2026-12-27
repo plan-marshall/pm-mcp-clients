@@ -5,6 +5,11 @@
 
 link:../design/README.adoc[Design] » Review of the Web App
 
+[NOTE]
+====
+*HISTORICAL / SUPERSEDED (2026-10-25)*: Point-in-time review snapshot against an earlier prototype (then counting 39 use cases; now 43 in link:../../../plan-marshall-documentation/doc/UseCases.adoc[Use Cases]). Its findings and plans have been superseded by link:../design/README.adoc[Design] and link:../specification/cli-and-security/03-web-app.adoc[Web App Specification].
+====
+
 Date: 2026-10-25. Subject: the current prototype of `pm-web-app` (Svelte 5, SvelteKit, static SPA). Reviewer: Claude
 (Opus 5.5), on request of the operator.
 

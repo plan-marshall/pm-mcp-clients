@@ -12,11 +12,11 @@ Status and dependencies:: in the link:README.adoc#packages[index], the only plac
 == Tasks
 
 . The proof that both clients keep the order the runtime serves.
-  Anchor: link:../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#overview-resource[The Overview Resource and Its Events].
+  Anchor: link:../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#overview-resource[The Overview Resource and Its Events].
   Proof: both clients keep the served order through an activity event against the mock runtime in their tests.
 
 == Trace
 
 * Requirement: link:../../../plan-marshall-documentation/doc/requirements/01-architecture.adoc#PM-ARCH-11[PM-ARCH-11]
-* Specification: link:../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#overview-resource[The Overview Resource and Its Events]
+* Specification: link:../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#overview-resource[The Overview Resource and Its Events]
 * Reason: link:../../../plan-marshall-documentation/doc/articles/thinkrail.adoc[ThinkRail]
