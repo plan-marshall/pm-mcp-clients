@@ -10,97 +10,81 @@
 package de.planmarshall.api.system;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when runtime enters or updates draining state ({@code runtime.draining}).
+ * The runtime was asked to drain ({@code runtime.draining}, PM-ARCH-11). The items the drain still waits
+ * for are no member of the event: a client reads them from the system resource.
+ *
+ * @param askedBy      who asked for the drain: {@code operator}, {@code signal} or {@code service_manager}
+ * @param withdrawable whether the drain can still be withdrawn
+ * @param then         what follows the drain: {@code exit} or {@code restart}
+ * @param deadlineAt   when the drain ends at the latest, or {@code null} when it has no deadline
  */
-public record RuntimeDrainingEvent(
-        String who,
-        int remainingCount,
-        List<String> remainingItems,
-        boolean withdrawable,
-        @Nullable String startedAt
-) {
-    public static final String EVENT_NAME = "runtime.draining";
+public record RuntimeDrainingEvent(String askedBy, boolean withdrawable, String then, @Nullable Instant deadlineAt) {
 
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.RUNTIME_DRAINING.wire();
+
+    private static final String TYPE = "RuntimeDrainingEvent";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public RuntimeDrainingEvent {
-        Objects.requireNonNull(who, "who");
-        remainingItems = remainingItems != null ? List.copyOf(remainingItems) : List.of();
+        Objects.requireNonNull(askedBy, "askedBy");
+        Objects.requireNonNull(then, "then");
     }
 
     /**
-     * Converts to JSON map.
-     *
-     * @return map
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("who", who);
-        map.put("remaining_count", remainingCount);
-        map.put("remaining_items", remainingItems);
+        map.put("asked_by", askedBy);
         map.put("withdrawable", withdrawable);
-        if (startedAt != null) {
-            map.put("started_at", startedAt);
+        map.put("then", then);
+        if (deadlineAt != null) {
+            map.put("deadline_at", deadlineAt.toString());
         }
         return map;
     }
 
     /**
-     * Serializes to JSON.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from JSON map.
-     *
-     * @param map tree map
-     * @return parsed event
-     * @throws IOException on error
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
     public static RuntimeDrainingEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var who = JsonTree.string(map, "who");
-        if (who == null) {
-            throw new JsonFormatException("Missing who in RuntimeDrainingEvent");
-        }
-        var remVal = JsonTree.integer(map, "remaining_count");
-        var remainingCount = remVal != null ? remVal.intValue() : 0;
-        var remainingItems = new ArrayList<String>();
-        if (map.get("remaining_items") instanceof List<?> list) {
-            for (var item : list) {
-                if (item != null) remainingItems.add(String.valueOf(item));
-            }
-        }
-        var withdrawable = Boolean.TRUE.equals(map.get("withdrawable"));
-        var startedAt = JsonTree.string(map, "started_at");
-        return new RuntimeDrainingEvent(who, remainingCount, remainingItems, withdrawable, startedAt);
+        EventPayloads.requireMembers(EventName.RUNTIME_DRAINING, map, TYPE);
+        return new RuntimeDrainingEvent(
+                EventPayloads.string(map, "asked_by", TYPE),
+                EventPayloads.bool(map, "withdrawable", TYPE),
+                EventPayloads.string(map, "then", TYPE),
+                EventPayloads.optionalInstant(map, "deadline_at", TYPE));
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param json JSON string
-     * @return parsed event
-     * @throws IOException on error
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
     public static RuntimeDrainingEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) {
-            throw new JsonFormatException("Expected JSON object for RuntimeDrainingEvent");
-        }
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

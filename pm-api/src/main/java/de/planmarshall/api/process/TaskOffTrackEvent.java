@@ -15,68 +15,87 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a worker on a task is judged off track or recovers ({@code task.off_track}).
+ * A worker went off track ({@code task.off_track}, PM-ARCH-11).
  *
- * @param planId   plan identifier
- * @param taskId   task identifier, or {@code null}
- * @param signal   off-track diagnostic signal (e.g. "repeating"), or {@code null}
- * @param action   action taken (e.g. "show", "nudge", "yield", "restart"), or {@code null}
- * @param offTrack {@code true} if worker is off track, {@code false} if cleared
+ * @param planId      the plan the task belongs to, or {@code null} for a task of an epic
+ * @param epicId      the epic the task belongs to, or {@code null} for a task of a plan
+ * @param queueTaskId the task of the queue
+ * @param signal      the signal that was seen
+ * @param action      what the runtime did about it
  */
 public record TaskOffTrackEvent(
-        String planId,
-        @Nullable String taskId,
-        @Nullable String signal,
-        @Nullable String action,
-        boolean offTrack
-) {
-    public static final String EVENT_NAME = "task.off_track";
+        @Nullable String planId,
+        @Nullable String epicId,
+        String queueTaskId,
+        String signal,
+        String action) {
 
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.TASK_OFF_TRACK.wire();
+
+    private static final String TYPE = "TaskOffTrackEvent";
+    private static final String FIELD_SIGNAL = "signal";
+    private static final String FIELD_ACTION = "action";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public TaskOffTrackEvent {
-        Objects.requireNonNull(planId, "planId");
+        Objects.requireNonNull(queueTaskId, "queueTaskId");
+        Objects.requireNonNull(signal, FIELD_SIGNAL);
+        Objects.requireNonNull(action, FIELD_ACTION);
     }
 
+    /**
+     * @return the payload with the catalogue's members, in the catalogue's order
+     */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("plan_id", planId);
-        if (taskId != null) {
-            map.put("task_id", taskId);
+        if (planId != null) {
+            map.put("plan_id", planId);
         }
-        if (signal != null) {
-            map.put("signal", signal);
+        if (epicId != null) {
+            map.put("epic_id", epicId);
         }
-        if (action != null) {
-            map.put("action", action);
-        }
-        map.put("off_track", offTrack);
+        map.put("queue_task_id", queueTaskId);
+        map.put(FIELD_SIGNAL, signal);
+        map.put(FIELD_ACTION, action);
         return map;
     }
 
+    /**
+     * @return the payload as JSON
+     */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
+    /**
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
+     */
     public static TaskOffTrackEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) planId = JsonTree.string(map, "planId");
-        if (planId == null) throw new JsonFormatException("Missing plan_id in TaskOffTrackEvent");
-
-        var taskId = JsonTree.string(map, "task_id");
-        var signal = JsonTree.string(map, "signal");
-        var action = JsonTree.string(map, "action");
-        var offTrack = Boolean.TRUE.equals(map.get("off_track")) || Boolean.TRUE.equals(map.get("offTrack"));
-
-        return new TaskOffTrackEvent(planId, taskId, signal, action, offTrack);
+        EventPayloads.requireMembers(EventName.TASK_OFF_TRACK, map, TYPE);
+        return new TaskOffTrackEvent(
+                EventPayloads.optionalString(map, "plan_id", TYPE),
+                EventPayloads.optionalString(map, "epic_id", TYPE),
+                EventPayloads.string(map, "queue_task_id", TYPE),
+                EventPayloads.string(map, FIELD_SIGNAL, TYPE),
+                EventPayloads.string(map, FIELD_ACTION, TYPE));
     }
 
+    /**
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
+     */
     public static TaskOffTrackEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) throw new JsonFormatException("Expected JSON object for TaskOffTrackEvent");
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

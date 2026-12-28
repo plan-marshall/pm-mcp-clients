@@ -50,6 +50,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The console's notice rule for {@code needs_operator.changed} (04-console.adoc#pushed): a notice is
@@ -110,14 +111,12 @@ class ConsoleNeedsNoticeTest {
         var credentialNotice = "Renew\u001b[0m  " + key;
         var console = console();
         // The first summary of a place is the baseline: what already waited is badged, not announced.
-        console.applyConsoleEvent("needs_operator.changed", machineEvent("none", 0), reader);
-        console.applyConsoleEvent("needs_operator.changed", machineEvent("credential", 2,
-                            item("credential", "/api/v1/credentials/" + key),
+        console.applyConsoleEvent("needs_operator.changed", machineEvent(), reader);
+        console.applyConsoleEvent("needs_operator.changed", machineEvent(item("credential", "/api/v1/credentials/" + key),
                             item("cleanup_due", "/api/v1/system/cleanup")), reader);
         var afterArrival = output();
 
-        console.applyConsoleEvent("needs_operator.changed", machineEvent("credential", 1,
-                            item("credential", "/api/v1/credentials/" + key)), reader);
+        console.applyConsoleEvent("needs_operator.changed", machineEvent(item("credential", "/api/v1/credentials/" + key)), reader);
         var afterDecrease = output();
 
         assertAll(
@@ -139,11 +138,13 @@ class ConsoleNeedsNoticeTest {
         var plan = Generators.letterStrings(4, 12).next();
         var console = console();
         console.applyConsoleEvent("decision.opened", Map.of(
-                            "event", "decision.opened",
-                            "data", Map.of("decision", Map.of(
-                                                "id", decision, "subject", "plan " + plan, "blocks", "plan"))), reader);
-        console.applyConsoleEvent("needs_operator.changed", Map.of(
-                            "plan_id", plan, "kind", "decision", "count", 1), reader);
+                            "event", "decision.opened", "scope", Map.of("kind", "plan", "id", plan),
+                            "address", plan + "/" + decision, "revision", 1), reader);
+        var scope = Map.of("kind", "plan", "id", plan);
+        var item = item("decision", "/api/v1/plans/" + plan + "/decisions/" + decision);
+        var summary = Map.of("count", 1, "items", List.of(item));
+        console.applyConsoleEvent("needs_operator.changed", Map.of("event", "needs_operator.changed", "scope", scope,
+                            "kind", "plan", "id", plan, "needs_operator", summary), reader);
 
         var text = output();
         assertAll(
@@ -159,9 +160,8 @@ class ConsoleNeedsNoticeTest {
         var head = Generators.letterStrings(2, 8).next();
         var tail = Generators.letterStrings(2, 8).next();
         var console = console();
-        console.applyConsoleEvent("needs_operator.changed", machineEvent("none", 0), reader);
-        console.applyConsoleEvent("needs_operator.changed", machineEvent("credential", 1,
-                            item("credential", "/api/v1/credentials/" + head + "\u0007" + tail)), reader);
+        console.applyConsoleEvent("needs_operator.changed", machineEvent(), reader);
+        console.applyConsoleEvent("needs_operator.changed", machineEvent(item("credential", "/api/v1/credentials/" + head + "\u0007" + tail)), reader);
 
         var text = output();
         assertAll(
@@ -180,8 +180,7 @@ class ConsoleNeedsNoticeTest {
         var notices = new NeedsOperatorNotices();
         notices.seedFromStatus(Map.of("needs_operator", Map.of()));
 
-        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent("credential", 1,
-                            item("credential", "/api/v1/credentials/" + key)));
+        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent(item("credential", "/api/v1/credentials/" + key)));
 
         assertAll(
                             () -> assertEquals(1, raised.size(), raised.toString()),
@@ -198,8 +197,7 @@ class ConsoleNeedsNoticeTest {
         var notices = new NeedsOperatorNotices();
         notices.seedFromStatus(Map.of("needs_operator", Map.of("credential", 1)));
 
-        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent("credential", 1,
-                            item("credential", "/api/v1/credentials/" + key)));
+        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent(item("credential", "/api/v1/credentials/" + key)));
 
         assertTrue(raised.isEmpty(), raised.toString());
     }
@@ -212,8 +210,7 @@ class ConsoleNeedsNoticeTest {
         var notices = new NeedsOperatorNotices();
         notices.seedFromStatus(Map.of("needs_operator", Map.of("credential", 1)));
 
-        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent("credential", 2,
-                            item("credential", "/api/v1/credentials/" + shown),
+        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent(item("credential", "/api/v1/credentials/" + shown),
                             item("credential", "/api/v1/credentials/" + added)));
 
         assertAll(
@@ -231,10 +228,9 @@ class ConsoleNeedsNoticeTest {
         var notices = new NeedsOperatorNotices();
         notices.seedFromStatus(Map.of("needs_operator", Map.of("credential", 1)));
 
-        var first = notices.noticesOf("en", "needs_operator.changed", machineEvent("credential", 1,
-                            item("credential", "/api/v1/credentials/" + shown)));
+        var first = notices.noticesOf("en", "needs_operator.changed", machineEvent(item("credential", "/api/v1/credentials/" + shown)));
         var second = notices.noticesOf("en", "needs_operator.changed", Map.of(
-                            "plan_id", plan, "kind", "credential", "count", 1,
+                            "kind", "plan", "id", plan,
                             "needs_operator", Map.of("count", 1, "items",
                                                 List.of(item("credential", "/api/v1/credentials/" + added)))));
 
@@ -253,8 +249,7 @@ class ConsoleNeedsNoticeTest {
         var notices = new NeedsOperatorNotices();
         notices.seedFromStatus(Map.of("needs_operator", Map.of("credential", negative)));
 
-        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent("credential", 1,
-                            item("credential", "/api/v1/credentials/" + key)));
+        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent(item("credential", "/api/v1/credentials/" + key)));
 
         assertEquals(1, raised.size(), raised.toString());
     }
@@ -267,8 +262,7 @@ class ConsoleNeedsNoticeTest {
         var notices = new NeedsOperatorNotices();
         notices.seedFromStatus(Map.of("needs_operator", Map.of("credential", huge)));
 
-        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent("credential", 1,
-                            item("credential", "/api/v1/credentials/" + key)));
+        var raised = notices.noticesOf("en", "needs_operator.changed", machineEvent(item("credential", "/api/v1/credentials/" + key)));
 
         assertTrue(raised.isEmpty(), raised.toString());
     }
@@ -278,7 +272,6 @@ class ConsoleNeedsNoticeTest {
     @DisplayName("every hold kind has its notice, badge, short word, act word and command in en and de, never another reason")
     void everyHoldKindHasItsWords(HoldKind kind) throws Exception {
         var plan = Generators.letterStrings(4, 12).next();
-        var cause = Generators.letterStrings(4, 12).next();
         var needsKind = NeedsOperatorKind.fromWireOrOther(kind.value());
         var command = OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(
                             Map.of("kind", kind.value(), "plan", Map.of("id", plan))));
@@ -295,7 +288,7 @@ class ConsoleNeedsNoticeTest {
             var otherWord = MessageCatalogue.format(locale, "overview.needs.other", Map.of());
             var act = MessageCatalogue.format(locale, "operator.overview.act." + kind.value(), Map.of());
             var notice = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap(locale, "hold.opened",
-                                holdOpened(kind.value(), plan, "plan", cause))));
+                                holdOpened(kind.value(), plan, "plan"))));
             assertAll(locale,
                                 () -> assertTrue(MessageCatalogue.hasKey(locale, badgeKey), badgeKey),
                                 () -> assertTrue(MessageCatalogue.hasKey(locale, "overview.needs." + kind.value())),
@@ -317,29 +310,27 @@ class ConsoleNeedsNoticeTest {
     @DisplayName("hold.opened of kind overdue raises the overdue notice with the command that opens the plan")
     void overdueHoldRaisesItsNotice() {
         var plan = Generators.letterStrings(4, 12).next();
-        var cause = Generators.letterStrings(4, 12).next();
         var console = console();
 
-        console.applyConsoleEvent("hold.opened", holdOpened("overdue", plan, "plan", cause), reader);
+        console.applyConsoleEvent("hold.opened", holdOpened("overdue", plan, "plan"), reader);
 
         var printed = TestText.plain(output());
-        assertTrue(printed.contains("! Check  " + plan + " · " + cause + "  →  plan " + plan), printed);
+        assertTrue(printed.contains("! Check  " + plan + "  →  plan " + plan), printed);
     }
 
     @Test
     @DisplayName("an epic's overdue hold opens the epic, in German with its own act word")
     void overdueHoldOfAnEpicOpensTheEpic() {
         var epic = Generators.letterStrings(4, 12).next();
-        var cause = Generators.letterStrings(4, 12).next();
 
         var english = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            holdOpened("overdue", epic, "epic", cause))));
+                            holdOpened("overdue", epic, "epic"))));
         var german = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap("de", "hold.opened",
-                            holdOpened("overdue", epic, "epic", cause))));
+                            holdOpened("overdue", epic, "epic"))));
 
         assertAll(
-                            () -> assertEquals("! Check  " + epic + " · " + cause + "  →  epic " + epic, english),
-                            () -> assertEquals("! Nachsehen  " + epic + " · " + cause + "  →  epic " + epic, german)
+                            () -> assertEquals("! Check  " + epic + "  →  epic " + epic, english),
+                            () -> assertEquals("! Nachsehen  " + epic + "  →  epic " + epic, german)
         );
     }
 
@@ -349,85 +340,99 @@ class ConsoleNeedsNoticeTest {
                             .flatMap(kind -> Stream.of("plan", "epic").map(level -> Arguments.of(kind.value(), level)));
     }
 
+    /** The act word the notice of each hold kind starts with: the catalogue's text, kept literal. */
+    private static final Map<String, String> ACT_OF_A_HOLD = Map.of(
+                        "stalled", "Restart", "overdue", "Check", "condition", "Fix",
+                        "integrity_hold", "Accept", "held", "Release", "landing_failed", "Retry");
+
     @ParameterizedTest(name = "{0} of a {1}")
     @MethodSource("holdsOnWork")
-    @DisplayName("the notice of a hold prints the command needs prints: it opens the plan or the epic the hold is on")
-    void noticeOpensWhatTheHoldIsOn(String kind, String subjectKind) throws Exception {
+    @DisplayName("the notice of a hold in the catalogue's form is the act, what the envelope's scope names and the command of needs")
+    void noticeOfAHoldInTheCataloguesForm(String kind, String subjectKind) throws Exception {
         var subject = Generators.letterStrings(4, 12).next();
-        var cause = Generators.letterStrings(4, 12).next();
-        var opened = subjectKind + " " + subject;
         var needs = String.join(" ", OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(
                             Map.of("kind", kind, subjectKind, Map.of("id", subject)))));
 
-        var bySubject = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            holdOpened(kind, subject, subjectKind, cause)));
-        var byEnvelope = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            Map.of("event", "hold.opened", "scope", Map.of("kind", subjectKind, "id", subject),
-                                                "data", Map.of("hold_id", holdId(), "kind", kind, "cause", cause))));
+        var notice = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            holdOpened(kind, subject, subjectKind))));
 
         assertAll(
-                            () -> assertEquals(opened, needs, "the command of needs"),
-                            () -> assertEquals(opened, bySubject, "the command of an event that names its subject_kind"),
-                            () -> assertEquals(opened, byEnvelope, "the command of an event with the envelope's scope alone")
+                            () -> assertEquals(subjectKind + " " + subject, needs, "the command of needs"),
+                            () -> assertEquals("! " + ACT_OF_A_HOLD.get(kind) + "  " + subject
+                                                + ("held".equals(kind) ? " \u00b7 1 held" : "") + "  \u2192  "
+                                                + subjectKind + " " + subject, notice)
         );
     }
 
-    static Stream<Arguments> namedPlaces() {
-        return Stream.of(
-                            Arguments.of("held", List.of("plan_id")),
-                            Arguments.of("landing_failed", List.of("plan_id")),
-                            Arguments.of("held", List.of("epic_id")),
-                            Arguments.of("stalled", List.of("epic_id")),
-                            Arguments.of("held", List.of("plan_id", "epic_id")),
-                            Arguments.of("landing_failed", List.of("plan_id", "epic_id")),
-                            Arguments.of("stalled", List.of("plan_id", "epic_id")),
-                            Arguments.of("findings", List.of("plan_id")),
-                            Arguments.of("findings", List.of("epic_id")));
-    }
-
-    @ParameterizedTest(name = "{0} naming {1}")
-    @MethodSource("namedPlaces")
-    @DisplayName("the notice of an event that names its plan or its epic by id alone prints the command needs prints")
-    void noticeOpensThePlaceTheEventNames(String kind, List<String> members) throws Exception {
-        var item = new HashMap<String, Object>(Map.of("kind", kind));
-        var data = new HashMap<String, Object>(Map.of("hold_id", holdId(), "kind", kind));
-        for (var member : members) {
-            var id = Generators.letterStrings(4, 12).next();
-            data.put(member, id);
-            item.put(member.substring(0, member.indexOf('_')), Map.of("id", id));
-        }
-
-        var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            Map.of("event", "hold.opened", "data", data)));
-
-        assertEquals(String.join(" ", OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(item))), printed);
-    }
-
-    @ParameterizedTest(name = "{0} on a {1} that also names its {2}")
-    @CsvSource({"held,plan,epic_id", "landing_failed,plan,epic_id", "stalled,epic,plan_id", "overdue,epic,plan_id"})
-    @DisplayName("the scope an event names in words decides what its notice opens, not the other place it names")
-    void noticeOpensTheScopeTheEventNames(String kind, String level, String other) {
+    @ParameterizedTest(name = "of a {0}")
+    @ValueSource(strings = {"plan", "epic"})
+    @DisplayName("a member outside the catalogue does not move a hold: subject_kind and subject_id are not read")
+    void membersOutsideTheCatalogueAreNotRead(String subjectKind) {
         var subject = Generators.letterStrings(4, 12).next();
-        var data = Map.of("hold_id", holdId(), "kind", kind, "cause", Generators.letterStrings(4, 12).next(),
-                            "scope", level + " " + subject, other, Generators.letterStrings(4, 12).next());
+        var other = "plan".equals(subjectKind) ? "epic" : "plan";
+        var event = new HashMap<>(holdOpened("stalled", subject, subjectKind));
+        event.put("subject_kind", other);
+        event.put("subject_id", Generators.letterStrings(13, 20).next());
 
-        var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            Map.of("event", "hold.opened", "data", data)));
+        var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened", event));
 
-        assertEquals(level + " " + subject, printed);
+        assertEquals(subjectKind + " " + subject, printed);
     }
 
     @ParameterizedTest(name = "of a {0}")
-    @CsvSource({"plan,reports", "epic,epic findings"})
+    @CsvSource({"plan,/api/v1/plans/,reports", "epic,/api/v1/epics/,epic findings"})
     @DisplayName("the findings of a plan open the reports, as needs says, and those of an epic its findings")
-    void findingsOpenWhatNeedsOpens(String subjectKind, String command) {
+    void findingsOpenWhatNeedsOpens(String subjectKind, String below, String command) {
         var subject = Generators.letterStrings(4, 12).next();
+        var console = console();
 
-        var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            holdOpened("findings", subject, subjectKind,
-                                                Generators.letterStrings(4, 12).next())));
+        console.applyConsoleEvent("needs_operator.changed", machineEvent(item("findings", below + subject)), reader);
 
-        assertEquals("plan".equals(subjectKind) ? command : command + " " + subject, printed);
+        var text = output();
+        var printed = TestText.plain(text);
+        assertAll(
+                            () -> assertTrue(printed.contains("Review  " + subject + " \u00b7 1 new finding  \u2192  "
+                                                + ("plan".equals(subjectKind) ? command : command + " " + subject)), printed),
+                            () -> assertTrue(text.contains(NOTIFICATION + subjectKind + " " + subject
+                                                + " needs you: new findings\u0007"), text)
+        );
+    }
+
+    @Test
+    @DisplayName("a project's setup that waits is announced and notified as the project's")
+    void setupIsNotifiedAsTheProjects() {
+        var project = Generators.letterStrings(4, 12).next();
+        var console = console();
+
+        console.applyConsoleEvent("needs_operator.changed", machineEvent(item("setup", "/api/v1/projects/" + project)),
+                            reader);
+
+        var text = output();
+        assertAll(
+                            () -> assertTrue(TestText.plain(text).contains("Set up  " + project + "  \u2192  project setup "
+                                                + project), text),
+                            () -> assertTrue(text.contains(NOTIFICATION + "project " + project + " needs you: setup\u0007"), text)
+        );
+    }
+
+    @Test
+    @DisplayName("the summaries of two scopes are compared each with its own: a repeated one adds nothing")
+    void everyScopeHasItsOwnSummary() {
+        var plan = Generators.letterStrings(4, 12).next();
+        var key = Generators.letterStrings(4, 12).next();
+        var notices = new NeedsOperatorNotices();
+        var ofThePlan = Map.<String, Object>of("kind", "plan", "id", plan, "needs_operator",
+                            Map.of("count", 1, "items", List.of(item("credential", "/api/v1/credentials/" + key))));
+
+        var first = notices.noticesOf("en", "needs_operator.changed", ofThePlan);
+        var machine = notices.noticesOf("en", "needs_operator.changed", machineEvent());
+        var repeated = notices.noticesOf("en", "needs_operator.changed", ofThePlan);
+
+        assertAll(
+                            () -> assertEquals(1, first.size(), first.toString()),
+                            () -> assertTrue(machine.isEmpty(), machine.toString()),
+                            () -> assertTrue(repeated.isEmpty(), repeated.toString())
+        );
     }
 
     /** The command of a notice line: the text behind its last arrow. */
@@ -440,9 +445,10 @@ class ConsoleNeedsNoticeTest {
         return "H-" + Generators.integers(1, 9999).next();
     }
 
-    private static Map<String, Object> holdOpened(String kind, String subject, String subjectKind, String cause) {
-        return Map.of("event", "hold.opened", "data", Map.of("hold_id", holdId(), "subject_id", subject,
-                            "subject_kind", subjectKind, "kind", kind, "cause", cause));
+    /** A hold event as the catalogue has it: what it is on is the envelope's scope, and it names no cause. */
+    private static Map<String, Object> holdOpened(String kind, String subject, String subjectKind) {
+        return Map.of("event", "hold.opened", "scope", Map.of("kind", subjectKind, "id", subject),
+                            "hold_id", holdId(), "kind", kind);
     }
 
     private PmConsole console() {
@@ -474,9 +480,9 @@ class ConsoleNeedsNoticeTest {
         return Map.of("kind", kind, "link", link);
     }
 
-    private static Map<String, Object> machineEvent(String kind, int count, Map<String, Object>... items) {
+    private static Map<String, Object> machineEvent(Map<String, Object>... items) {
         var summary = new ArrayList<Map<String, Object>>(List.of(items));
-        return Map.of("kind", kind, "count", count,
+        return Map.of("event", "needs_operator.changed", "kind", "machine",
                             "needs_operator", Map.of("count", summary.size(), "items", summary));
     }
 }

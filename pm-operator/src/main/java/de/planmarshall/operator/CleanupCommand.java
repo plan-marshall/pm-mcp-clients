@@ -34,7 +34,6 @@ import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.runtime.RuntimeClient;
-import de.planmarshall.api.system.CleanupDecidedEvent;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.system.CleanupItemEntry;
 import de.planmarshall.api.system.CleanupJob;
@@ -1287,17 +1286,27 @@ public final class CleanupCommand implements Callable<Integer> {
     }
 
     /**
+     * The decision another client took on a cleanup job, as a refusal names it.
+     *
+     * @param who      who decided
+     * @param decision the decision taken
+     */
+    private record DecidedElsewhere(String who, String decision) {
+    }
+
+    /**
      * @param body a refusal's body
      * @return the decision another client took, or {@code null} when the body names none
      */
-    private static @Nullable CleanupDecidedEvent decidedElsewhere(String body) {
+    private static @Nullable DecidedElsewhere decidedElsewhere(String body) {
         try {
             var parsed = JsonTree.asObject(JsonTree.parse(body));
-            if (parsed == null || JsonTree.string(parsed, "decision") == null
-                                || JsonTree.string(parsed, "who") == null) {
+            if (parsed == null) {
                 return null;
             }
-            return CleanupDecidedEvent.fromMap(parsed);
+            var decision = JsonTree.string(parsed, "decision");
+            var who = JsonTree.string(parsed, "who");
+            return decision != null && who != null ? new DecidedElsewhere(who, decision) : null;
         } catch (IOException _) {
             return null;
         }

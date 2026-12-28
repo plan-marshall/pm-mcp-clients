@@ -581,10 +581,8 @@ class AsciiOutputPromptsTest {
                                 () -> terminal, null);
             var console = new PmConsole(context);
             var event = Map.<String, Object>of("event", "decision.opened",
-                                "id", 7,
                                 "scope", Map.of("kind", "plan", "id", "b\u00fcro"),
-                                "data", Map.of("decision", Map.of(
-                                                    "id", "Q-7", "subject", "plan b\u00fcro", "blocks", "plan")));
+                                "address", "b\u00fcro/Q-7", "revision", 1);
 
             console.applyConsoleEvent("decision.opened", event, reader);
         }

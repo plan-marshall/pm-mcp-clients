@@ -477,7 +477,7 @@ class ChatBroadcastTest {
     private static HttpResponse broadcast(MockRuntime runtime, String event, Map<String, Object> data)
             throws IOException {
         return new UnixSocketHttpClient(runtime.socketPath())
-                .send(HttpRequest.json("POST", BROADCAST, JsonTree.write(Map.of("event", event, "data", data))));
+                .send(HttpRequest.json("POST", BROADCAST, Broadcasts.body(event, data)));
     }
 
     private static MockRuntime ordered() throws IOException {

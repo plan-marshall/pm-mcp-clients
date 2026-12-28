@@ -1004,7 +1004,7 @@ class PmConsoleTest {
             console.handleSseEvent(new SseEvent("message", data, "1"), reader);
         }
         var afterDropped = outStream.toString(StandardCharsets.UTF_8);
-        console.handleSseEvent(new SseEvent("message", "{\"type\":\"paired\",\"label\":\"" + label + "\"}", "2"), reader);
+        console.handleSseEvent(new SseEvent("device.paired", "{\"device_id\":\"dev-1\",\"label\":\"" + label + "\"}", "2"), reader);
 
         assertAll(
                             () -> assertEquals("", afterDropped, "a dropped event prints nothing"),

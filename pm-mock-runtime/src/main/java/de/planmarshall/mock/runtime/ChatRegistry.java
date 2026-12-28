@@ -197,11 +197,7 @@ final class ChatRegistry {
     private static final String EVENT_TASK_ENDED = "task.ended";
     private static final String EVENT_SCOPE_ENDED = "scope.ended";
     private static final String EVENT_ENTRY_ABANDONED = "entry.abandoned";
-    private static final String EVENT_PLAN_STARTED = "plan.started";
-    private static final String EVENT_PLAN_RESUMED = "plan.resumed";
-    private static final String EVENT_PLAN_PAUSED = "plan.paused";
-    private static final String EVENT_PLAN_CANCELLED = "plan.cancelled";
-    private static final String EVENT_EPIC_STARTED = "epic.started";
+    private static final String EVENT_SCOPE_STARTED = "scope.started";
     private static final String EVENT_EPIC_ROW_CHANGED = "epic.row_changed";
     private static final String EVENT_EPIC_AUTO_CHANGED = "epic.auto_changed";
     private static final String EVENT_SOURCE_ADDED = "source.added";
@@ -247,7 +243,7 @@ final class ChatRegistry {
     /** The point a revision of a paused plan waits for (`state-catalogue.adoc#chat`). */
     private static final String APPLIES_ON_START = "chat.applies.on_start";
     /** A member the registry marks its own announcements with, which never reaches the wire. */
-    private static final String INTERNAL_KEY = "$internal";
+    private static final String INTERNAL_KEY = CatalogueEvents.INTERNAL_KEY;
 
     /**
      * The {@code pm-api} record each chat event of the catalogue is read through, keyed by its
@@ -884,7 +880,7 @@ final class ChatRegistry {
                     deleteWhere(new ChatSubject(ChatSubjectKind.ENTRY, entryId)::equals);
                 }
             }
-            case EVENT_PLAN_STARTED, EVENT_EPIC_STARTED -> {
+            case EVENT_SCOPE_STARTED -> {
                 var entryId = JsonTree.string(payload, KEY_ENTRY_ID);
                 if (entryId != null) {
                     endWhere(new ChatSubject(ChatSubjectKind.ENTRY, entryId)::equals,
@@ -1058,8 +1054,7 @@ final class ChatRegistry {
                     JsonTree.string(payload, ARG_OUTCOME)), ref(RefKind.DECISION, decisionId(payload)), at);
             case EVENT_HOLD_OPENED -> holdLine("hold_opened", payload, at);
             case EVENT_HOLD_CLEARED -> holdLine("hold_cleared", payload, at);
-            case EVENT_ACTIVITY_CHANGED, EVENT_PLAN_PAUSED, EVENT_PLAN_RESUMED ->
-                activityLine(event, payload, at);
+            case EVENT_ACTIVITY_CHANGED -> activityLine(payload, at);
             case EVENT_INSTANCE_CHANGED -> versionLine(payload, at);
             case EVENT_EPIC_ROW_CHANGED -> rowChangedLine(payload, at);
             case EVENT_EPIC_AUTO_CHANGED -> autoChangedLine(payload, at);
@@ -1324,14 +1319,13 @@ final class ChatRegistry {
     }
 
     /**
-     * @param event   the event's name, its own or the activity it implies
-     * @param payload the event's payload
+     * @param payload the payload of {@code activity.changed}
      * @param at      the instant of the event
      * @return the line the plan's activity change writes, or {@code null}
      */
-    private @Nullable NarrativeLine activityLine(String event, Map<String, Object> payload, String at) {
+    private @Nullable NarrativeLine activityLine(Map<String, Object> payload, String at) {
         var planId = Objects.requireNonNullElse(JsonTree.string(payload, KEY_PLAN_ID), "");
-        var activity = activityOf(event, payload);
+        var activity = Objects.requireNonNullElse(JsonTree.string(payload, KEY_ACTIVITY), "");
         var previous = lastActivities.get(planId);
         lastActivities.put(planId, activity);
         if (payload.containsKey(INTERNAL_KEY)) {
@@ -1360,26 +1354,6 @@ final class ChatRegistry {
             case ACTIVITY_RUNNING -> new NarrativeLine(LINE_PREFIX + "plan_started", args, List.of(), at);
             default -> null;
         };
-    }
-
-    /**
-     * @param event   the event's name
-     * @param payload the event's payload
-     * @return the plan's activity the event reports or implies
-     */
-    private static String activityOf(String event, Map<String, Object> payload) {
-        if (EVENT_PLAN_PAUSED.equals(event)) {
-            var state = JsonTree.string(payload, KEY_STATE);
-            if (state == null) {
-                state = JsonTree.string(payload, KEY_ACTIVITY);
-            }
-            return ACTIVITY_PAUSING.equals(state) ? ACTIVITY_PAUSING : ACTIVITY_PAUSED;
-        }
-        if (EVENT_PLAN_RESUMED.equals(event)) {
-            return ACTIVITY_RUNNING;
-        }
-        var activity = JsonTree.string(payload, KEY_ACTIVITY);
-        return activity != null ? activity : "";
     }
 
     private static @Nullable NarrativeLine versionLine(Map<String, Object> payload, String at) {
@@ -1455,8 +1429,7 @@ final class ChatRegistry {
         var events = new ArrayList<ChatEvent>();
         synchronized (this) {
             var queued = facts.queuedRevision(planId);
-            var windowClosed = EVENT_SCOPE_ENDED.equals(event) || EVENT_PLAN_CANCELLED.equals(event)
-                    || !facts.revisionWindowOpen(planId);
+            var windowClosed = EVENT_SCOPE_ENDED.equals(event) || !facts.revisionWindowOpen(planId);
             if (windowClosed) {
                 if (queued != null) {
                     queuedBaseVersions.remove(planId);
@@ -1473,14 +1446,25 @@ final class ChatRegistry {
             }
             var boundary = EVENT_TASK_ENDED.equals(event)
                     && Objects.equals(appliesTask(queued), JsonTree.string(payload, KEY_TASK_ID))
-                    || (EVENT_PLAN_STARTED.equals(event) || EVENT_PLAN_RESUMED.equals(event))
-                    && appliesOnStart(queued);
+                    || startsPlan(event, payload) && appliesOnStart(queued);
             if (!boundary) {
                 return events;
             }
             events.addAll(settle(planId, queued));
         }
         return events;
+    }
+
+    /**
+     * @param event   the event's name
+     * @param payload the event's payload
+     * @return whether the event starts the plan: its scope started, or an act set it running again;
+     *         the registry's own announcement of the plan's row starts nothing
+     */
+    private static boolean startsPlan(String event, Map<String, Object> payload) {
+        return EVENT_SCOPE_STARTED.equals(event)
+                || EVENT_ACTIVITY_CHANGED.equals(event) && !payload.containsKey(INTERNAL_KEY)
+                && ACTIVITY_RUNNING.equals(JsonTree.string(payload, KEY_ACTIVITY));
     }
 
     /**
@@ -1524,8 +1508,9 @@ final class ChatRegistry {
         instancePayload.put(ARG_REASON, "chat");
         instancePayload.put("origin", origin.toMap());
         instancePayload.put(INTERNAL_KEY, true);
+        // The catalogue gives instance.changed the version; the plan, the cause and the origin stay the mock's own.
         events.add(new ChatEvent(EVENT_INSTANCE_CHANGED, new EventScope(EventScopeKind.PLAN, planId, null),
-                instancePayload));
+                CatalogueEvents.sorted(EVENT_INSTANCE_CHANGED, instancePayload)));
         events.addAll(narrateVersion(planId, current + 1));
         return events;
     }

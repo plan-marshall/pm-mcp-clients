@@ -9,7 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,7 +17,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.control.HoldKind;
+import de.planmarshall.api.decision.DecisionEnvelope;
 import de.planmarshall.api.decision.DecisionScope;
+import de.planmarshall.api.decision.Reversibility;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.event.EventKind;
 import de.planmarshall.api.json.JsonNumber;
@@ -69,6 +71,7 @@ public final class ConsoleNotice {
     private static final String KIND_FINDINGS = "findings";
     private static final String KEY_PLAN_ID = "plan_id";
     private static final String KEY_EPIC_ID = "epic_id";
+    private static final String KEY_PROJECT_ID = "project_id";
     private static final String KEY_UNKNOWN = "common.unknown";
     private static final String PLAN_PREFIX = "plan ";
     private static final String EPIC_PREFIX = "epic ";
@@ -76,8 +79,10 @@ public final class ConsoleNotice {
     private static final String EPIC = "epic";
     private static final String KEY_STYLE = "style";
     private static final String OTHER = "other";
-    private static final String SUBJECT_KIND = "subject_kind";
     private static final String WHAT = "what";
+
+    /** The name the stream gives an event it names no other way. */
+    private static final String UNNAMED = "message";
 
     /** The channel of an answer this console posted itself (02-operator-channel.adoc). */
     private static final String CHANNEL_CLI = "cli";
@@ -240,11 +245,11 @@ public final class ConsoleNotice {
         var head = new StringBuilder(BULLET);
         if (gate != null && !gate.isBlank()) {
             head.append(MessageCatalogue.format(locale, "operator.console.notice.waiver",
-                                Map.of(ID, id, SCOPE, catalogueScope(locale, scope), "gate",
+                                Map.of(ID, id, SCOPE, catalogueScopeText(locale, scope), "gate",
                                                     Display.gate(locale, TerminalSanitizer.sanitizeLine(gate)))));
         } else {
             head.append(MessageCatalogue.format(locale, "operator.console.notice.waiver_plain",
-                                Map.of(ID, id, SCOPE, catalogueScope(locale, scope))));
+                                Map.of(ID, id, SCOPE, catalogueScopeText(locale, scope))));
         }
         var notice = style.paint(Style.Role.ATTENTION, head.toString()) + '\n'
                             + style.paint(Style.Role.MUTED,
@@ -420,52 +425,6 @@ public final class ConsoleNotice {
     }
 
     /**
-     * Formats a fresh pairing code notification after the previous code was redeemed.
-     *
-     * @param code       fresh pairing code
-     * @param validUntil validity time string
-     * @param url        pairing URL
-     * @return formatted notice
-     */
-    public static String formatFreshCodeNotice(String code, String validUntil, String url) {
-        return formatFreshCodeNotice(DEFAULT_LOCALE, code, validUntil, url);
-    }
-
-    /**
-     * Formats a fresh pairing code notification after the previous code was redeemed.
-     *
-     * @param locale     the interface locale
-     * @param code       fresh pairing code
-     * @param validUntil validity time string
-     * @param url        pairing URL
-     * @return formatted notice
-     */
-    public static String formatFreshCodeNotice(String locale, String code, String validUntil, String url) {
-        return formatFreshCodeNotice(locale, code, validUntil, url, new Style(false, false));
-    }
-
-    /**
-     * Formats a fresh pairing code notification after the previous code was redeemed, with design
-     * roles.
-     *
-     * @param locale     the interface locale
-     * @param code       fresh pairing code
-     * @param validUntil validity time string
-     * @param url        pairing URL
-     * @param style      the colour roles and weights the terminal allows
-     * @return formatted notice
-     */
-    public static String formatFreshCodeNotice(String locale, String code, String validUntil, String url, Style style) {
-        // The catalogue's line carries its own check mark.
-        return style.paint(Style.Role.DONE,
-                            MessageCatalogue.format(locale, "operator.console.new_code",
-                                                Map.of("code", code, "time", validUntil)))
-                            + "\n" + style.paint(Style.Role.MUTED,
-                            MessageCatalogue.format(locale, "operator.console.url_indent",
-                                                Map.of("url", TerminalSanitizer.sanitizeLine(url))));
-    }
-
-    /**
      * Formats an answered-elsewhere notice in English.
      *
      * @param id      question ID
@@ -522,132 +481,105 @@ public final class ConsoleNotice {
     }
 
     /**
-     * Parses a generic event map from the SSE stream and formats the corresponding notice, if any.
-     *
-     * @param event the event data map
-     * @return formatted notice, or {@code null} if event requires no notice
-     */
-    public static @Nullable String fromEventMap(@Nullable Map<String, Object> event) {
-        return fromEventMap(DEFAULT_LOCALE, null, event);
-    }
-
-    /**
-     * Parses a generic event map from the SSE stream and formats the corresponding notice, if any.
-     *
-     * @param locale the interface locale
-     * @param event  the event data map
-     * @return formatted notice, or {@code null} if event requires no notice
-     */
-    public static @Nullable String fromEventMap(String locale, @Nullable Map<String, Object> event) {
-        return fromEventMap(locale, null, event);
-    }
-
-    /**
-     * Formats the notice an SSE event becomes: the event name decides the notice through the
-     * shared table of {@link EventKind}, and the {@code type} member of the data is the fallback
-     * only (CLI-UC-P-04).
+     * Formats the notice an SSE event becomes, without reading what it only addresses: a decision is
+     * named by its id and its scope.
      *
      * @param locale    the interface locale
      * @param eventName the SSE event name, or {@code null} when the caller has none
-     * @param event     the event data map
+     * @param event     the event: the members of its envelope and of its payload side by side
      * @return formatted notice, or {@code null} if event requires no notice
      */
     public static @Nullable String fromEventMap(String locale, @Nullable String eventName,
                         @Nullable Map<String, Object> event) {
-        return fromEventMap(locale, eventName, event, new Style(false, false));
+        return fromEventMap(locale, eventName, event, null, new Style(false, false));
     }
 
     /**
      * Formats the notice an SSE event becomes with design roles: the event name decides the notice
-     * through the shared table of {@link EventKind}, and the {@code type} member of the data is the
-     * fallback only (CLI-UC-P-04).
+     * through the shared table of {@link EventKind} (CLI-UC-P-04). The event names a decision by its
+     * address only; what the notice says of the question is the decision's own resource.
      *
      * @param locale    the interface locale
      * @param eventName the SSE event name, or {@code null} when the caller has none
-     * @param event     the event data map
+     * @param event     the event: the members of its envelope and of its payload side by side
+     * @param decision  the decision as read at the address of a {@code decision.opened}, or {@code null}
+     *                  where it could not be read
      * @param style     the colour roles and weights the terminal allows
      * @return formatted notice, or {@code null} if event requires no notice
      */
-    public static @Nullable String fromEventMap(String locale, @Nullable String eventName,
-                        @Nullable Map<String, Object> event, Style style) {
+    static @Nullable String fromEventMap(String locale, @Nullable String eventName,
+                        @Nullable Map<String, Object> event, @Nullable DecisionEnvelope decision, Style style) {
         Objects.requireNonNull(style, KEY_STYLE);
         if (event == null) {
             return null;
         }
-        var payload = payloadOf(event);
-        var kind = noticeKindOf(eventName, event);
+        var kind = noticeKindOf(eventName, event, decision);
         if (kind == null) {
             return null;
         }
         return switch (kind) {
-            case QUESTION -> questionLine(locale, payload, style);
-            case WAIVER -> waiverLine(locale, payload, style);
-            case ANSWERED_ELSEWHERE -> answeredElsewhere(locale, payload, style);
-            case PAIRED -> formatPairedNotice(locale, pairedLabel(locale, payload), style);
-            case FRESH_CODE -> freshCodeNotice(locale, payload, style);
-            case OPERATOR_WAIT, INTEGRITY_HOLD, STALLED, OVERDUE, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP,
-                CREDENTIAL, CLEANUP_DUE ->
-                eventHoldLine(locale, kind.notice(), event, detailOf(payload), style);
-            case REPORT -> formatReportNotice(locale, reportOf(payload), style);
-            case HOLD -> null;
+            case QUESTION -> decisionLine(locale, "decision", event, decision, style);
+            case WAIVER -> decisionLine(locale, "waiver", event, decision, style);
+            case ANSWERED_ELSEWHERE -> answeredElsewhere(locale, event, style);
+            case INTEGRITY_HOLD, STALLED, OVERDUE, CONDITION, HELD, LANDING_FAILED ->
+                eventHoldLine(locale, NeedsOperatorKind.fromWireOrOther(kind.notice()), event, style);
+            case REPORT -> formatReportNotice(locale, event, style);
+            // No event of the catalogue becomes one of these.
+            case HOLD, PAIRED, FRESH_CODE, OPERATOR_WAIT, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE -> null;
         };
     }
 
     /**
-     * Formats the one-line notice of a question, with the recommendation shown only for a
-     * reversible decision (the decision dialogue hides it behind {@code ?r} for a costly or
-     * irreversible one).
+     * Formats the one-line notice of a question or a waiver request. A decision that could not be read
+     * is named by what its event says, its id and its scope, and nothing is made up about the rest.
      */
-    private static String questionLine(String locale, Map<String, Object> payload, Style style) {
-        var source = decisionSource(payload);
-        var id = TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(payload, ID, "Q-???")));
-        var subject = subjectOf(locale, source, payload);
-        var summary = summaryOf(locale, source);
-        var recommendation = isReversible(source) ? recommendationOf(source) : null;
-        var safeRecommendation = recommendation != null
-                            ? TerminalSanitizer.sanitizeLine(recommendation) : null;
-        var detail = safeRecommendation != null ? summary + Glyphs.SEP + safeRecommendation : summary;
-        if (DecisionAddress.scopeOf(stringOf(source, SCOPE)) == DecisionScope.PROJECT_SETUP) {
-            detail = setupDetail(locale, source, summary);
+    private static @Nullable String decisionLine(String locale, String act, Map<String, Object> event,
+                        @Nullable DecisionEnvelope decision, Style style) {
+        var address = DecisionAddress.ofEvent(event);
+        if (address == null) {
+            return null;
         }
-        return noticeLine(locale, "decision", id, subject, detail, "answer " + id, style);
+        var id = TerminalSanitizer.sanitizeLine(address.id());
+        var subject = decision == null ? scopeText(locale, address) : subjectOf(locale, decision);
+        var detail = "";
+        if (decision != null) {
+            detail = decision.isWaiver() ? waiverDetail(locale, decision) : questionDetail(locale, decision);
+        }
+        return noticeLine(locale, act, id, subject, detail, "answer " + id, style);
+    }
+
+    /**
+     * What a question blocks, with the recommendation shown only for a reversible decision (the
+     * decision dialogue hides it behind {@code ?r} for a costly or irreversible one).
+     */
+    private static String questionDetail(String locale, DecisionEnvelope decision) {
+        var blocks = DecisionBlockWords.text(locale, decision.blocks());
+        if (decision.scope() == DecisionScope.PROJECT_SETUP) {
+            return setupDetail(locale, decision, blocks);
+        }
+        var recommendation = recommendationOf(decision);
+        return recommendation == null ? blocks
+                            : blocks + Glyphs.SEP + TerminalSanitizer.sanitizeLine(recommendation);
     }
 
     /** A setup's question names its step, where a plan's names its phase, and whether it can be undone. */
-    private static String setupDetail(String locale, Map<String, Object> source, String summary) {
-        var phase = TerminalSanitizer.sanitizeLine(textOr(source, "asking_phase", ""));
+    private static String setupDetail(String locale, DecisionEnvelope decision, String blocks) {
+        var phase = TerminalSanitizer.sanitizeLine(decision.askingPhase());
         var stepKey = "project.step." + phase;
         var step = MessageCatalogue.hasKey(locale, stepKey)
                             ? MessageCatalogue.format(locale, stepKey, Map.of()) : phase;
-        var key = "decision.reversibility." + textOr(source, "reversibility", "reversible");
-        var words = MessageCatalogue.hasKey(locale, key) ? MessageCatalogue.format(locale, key, Map.of()) : "";
-        return Stream.of(step, summary, words).filter(text -> !text.isBlank()).collect(Collectors.joining(Glyphs.SEP));
+        var words = MessageCatalogue.format(locale,
+                            "decision.reversibility." + decision.reversibility().value(), Map.of());
+        return Stream.of(step, blocks, words).filter(text -> !text.isBlank()).collect(Collectors.joining(Glyphs.SEP));
     }
 
-    /**
-     * @param source the decision envelope
-     * @return {@code true} unless the decision says it is costly or cannot be undone
-     */
-    private static boolean isReversible(Map<String, Object> source) {
-        var reversibility = stringOf(source, "reversibility");
-        return reversibility == null || reversibility.isBlank() || "reversible".equalsIgnoreCase(reversibility);
-    }
-
-    /**
-     * Formats the one-line notice of a waiver request, with its reason when the event carries one.
-     */
-    private static String waiverLine(String locale, Map<String, Object> payload, Style style) {
-        var source = decisionSource(payload);
-        var id = TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(payload, ID, "WR-?")));
-        var subject = subjectOf(locale, source, payload);
-        var reason = firstText(source, payload, REASON, "cause", null);
-        var detail = reason != null && !reason.isBlank()
-                            ? TerminalSanitizer.sanitizeLine(reason)
-                            : gateDetail(locale, firstText(source, payload, "waiver_gate", "gate", null));
-        return noticeLine(locale, "waiver", id, subject, detail, "answer " + id, style);
-    }
-
-    private static String gateDetail(String locale, @Nullable String gate) {
+    /** Why a waiver is requested, else the gate it is requested for. */
+    private static String waiverDetail(String locale, DecisionEnvelope decision) {
+        var reason = decision.waiverReason();
+        if (reason != null && !reason.isBlank()) {
+            return TerminalSanitizer.sanitizeLine(reason);
+        }
+        var gate = decision.waiverGate();
         if (gate == null || gate.isBlank()) {
             return "";
         }
@@ -656,79 +588,56 @@ public final class ConsoleNotice {
     }
 
     /**
-     * @return the decision's title or summary as its subject, or the scope when it carries neither
+     * @return the decision's title or description as its subject, or what asked where it carries neither
      */
-    private static String subjectOf(String locale, Map<String, Object> source, Map<String, Object> payload) {
-        var title = firstText(source, payload, "title", "summary", null);
-        if (title != null && !title.isBlank()) {
-            return TerminalSanitizer.sanitizeLine(title);
+    private static String subjectOf(String locale, DecisionEnvelope decision) {
+        if (!decision.title().isBlank()) {
+            return TerminalSanitizer.sanitizeLine(decision.title());
         }
-        var description = firstText(source, payload, "description", "text", null);
+        var description = decision.description();
         if (description != null && !description.isBlank()) {
             return TerminalSanitizer.sanitizeLine(description);
         }
-        return catalogueScope(locale, scopeForNotice(source, payload));
+        return catalogueScopeText(locale, decision.subject());
+    }
+
+    /** What asked, in the words of its address: {@code plan fix-relay}. */
+    private static String scopeText(String locale, DecisionAddress address) {
+        var text = switch (address.scope()) {
+            case PLAN -> PLAN_PREFIX + address.scopeId();
+            case EPIC -> EPIC_PREFIX + address.scopeId();
+            case PROJECT_SETUP -> KEY_PROJECT + " " + address.scopeId();
+            case ENTRY, MACHINE -> address.scopeId();
+            case null -> address.scopeId();
+        };
+        return catalogueScopeText(locale, text);
     }
 
     /**
-     * Formats the one-line notice of a hold or wait kind.
+     * Formats the one-line notice of what holds a plan or an epic, or of an item that waits.
      */
-    private static String holdLine(String locale, String kind, String scope, @Nullable String detail, boolean epic,
-                        String command, Style style) {
+    private static String holdLine(String locale, NeedsOperatorKind kind, String scope, String command, Style style) {
         var safeScope = TerminalSanitizer.sanitizeLine(scope);
-        var safeDetail = TerminalSanitizer.sanitizeLine(detail);
-        var contractKind = KIND_OPERATOR_WAIT.equals(kind) ? "waits_for_you" : kind;
-        String subject;
-        String alternative = "";
-        switch (kind) {
-            case KIND_OPERATOR_WAIT -> {
-                subject = (epic ? EPIC_PREFIX : PLAN_PREFIX) + safeScope;
-                alternative = safeDetail;
-            }
-            case "held" -> {
-                subject = safeScope;
-                alternative = MessageCatalogue.format(locale, "operator.console.badge.held",
-                                    Map.of(COUNT, leadingCount(safeDetail)));
-            }
-            case KIND_FINDINGS -> {
-                subject = safeScope;
-                alternative = MessageCatalogue.format(locale, "operator.console.badge.findings",
-                                    Map.of(COUNT, leadingCount(safeDetail)));
-            }
-            case "credential" -> {
-                subject = credentialSubject(locale, safeScope, safeDetail);
-                alternative = safeScope.isBlank() ? "" : safeDetail;
-            }
-            case "cleanup_due" -> {
-                subject = "";
-                alternative = "";
-            }
-            default -> {
-                subject = safeScope;
-                alternative = safeDetail;
-            }
-        }
-        return noticeLine(locale, contractKind, "", subject, alternative, command, style);
+        var subject = switch (kind) {
+            case CREDENTIAL -> credentialKey(locale, safeScope, "");
+            case CLEANUP_DUE -> "";
+            default -> safeScope;
+        };
+        var detail = switch (kind) {
+            case HELD -> MessageCatalogue.format(locale, "operator.console.badge.held", Map.of(COUNT, 1));
+            case FINDINGS -> MessageCatalogue.format(locale, "operator.console.badge.findings", Map.of(COUNT, 1));
+            default -> "";
+        };
+        return noticeLine(locale, kind.value(), "", subject, detail, command, style);
     }
 
-    /** The line of a hold, a wait or a landing an event names, with the command {@code needs} prints. */
-    private static String eventHoldLine(String locale, String kind, Map<String, Object> event, @Nullable String detail,
+    /** The line of a hold an event names, on what its envelope's scope names, with the command {@code needs} prints. */
+    private static String eventHoldLine(String locale, NeedsOperatorKind kind, Map<String, Object> event,
                         Style style) {
-        var epic = onEpic(kind, event);
-        var scope = holdSubject(event, epic);
-        return holdLine(locale, kind, scope, detail, epic, command(contractKind(kind), withoutLevel(scope), epic),
-                            style);
-    }
-
-    private static NeedsOperatorKind contractKind(String kind) {
-        return NeedsOperatorKind.fromWireOrOther(KIND_OPERATOR_WAIT.equals(kind) ? "waits_for_you" : kind);
-    }
-
-    /** Whether {@code needs} opens the epic of an item that names a plan and an epic, read from its own command. */
-    private static boolean opensTheEpic(NeedsOperatorKind kind) {
-        var item = new NeedsOperatorItem(kind, null, null, new WorkLocation(EPIC, null, null),
-                            new WorkLocation(PLAN_KEY, null, null), null, "nothing");
-        return EPIC.equals(OverviewFormatting.needsItemCommand(item).getFirst());
+        var level = levelOf(event);
+        var scope = scopeOf(event);
+        var epic = EPIC.equals(level);
+        return holdLine(locale, kind, scope, command(kind, epic || PLAN_KEY.equals(level) ? scope : "", epic), style);
     }
 
     /** The one derivation of the command {@code needs}, the act {@code !} and the notice share. */
@@ -738,22 +647,6 @@ public final class ConsoleNotice {
         var item = new NeedsOperatorItem(kind, null, kind == NeedsOperatorKind.SETUP ? place : null,
                             epic ? place : null, epic ? null : place, null, "nothing");
         return OverviewFormatting.commandLine(OverviewFormatting.needsItemCommand(item));
-    }
-
-    private static String withoutLevel(String scope) {
-        for (var level : List.of(EPIC_PREFIX, PLAN_PREFIX)) {
-            if (scope.startsWith(level)) {
-                return scope.substring(level.length());
-            }
-        }
-        return scope;
-    }
-
-    private static String credentialSubject(String locale, String safeScope, String safeDetail) {
-        if (!safeScope.isBlank()) {
-            return safeScope;
-        }
-        return safeDetail.isBlank() ? MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of()) : safeDetail;
     }
 
     /**
@@ -804,9 +697,16 @@ public final class ConsoleNotice {
      * @return the one-line notice of a needs-operator item that no other event announces
      */
     static String formatNeedsLine(String locale, NeedsOperatorItemRef item, String where, Style style) {
+        return holdLine(locale, item.kind(), where, command(item.kind(), where, ofAnEpic(item)), style);
+    }
+
+    /**
+     * @param item a needs-operator item
+     * @return whether it is the new findings of an epic, not of a plan
+     */
+    static boolean ofAnEpic(NeedsOperatorItemRef item) {
         var link = item.link();
-        var epic = item.kind() == NeedsOperatorKind.FINDINGS && (link == null || !link.contains("/plans/"));
-        return holdLine(locale, item.kind().value(), where, "", epic, command(item.kind(), where, epic), style);
+        return item.kind() == NeedsOperatorKind.FINDINGS && (link == null || !link.contains("/plans/"));
     }
 
     /**
@@ -827,53 +727,6 @@ public final class ConsoleNotice {
             return space < 0 ? word : word + text.substring(space);
         }
         return text;
-    }
-
-    private static String catalogueScope(String locale, String scope) {
-        return catalogueScopeText(locale, scope);
-    }
-
-    private static String scopeForNotice(Map<String, Object> source, Map<String, Object> event) {
-        var subject = firstText(source, event, SUBJECT, SCOPE, null);
-        var scope = firstText(source, event, SCOPE, SUBJECT, null);
-        if (subject != null && !subject.isBlank()
-                            && (scope == null || scope.isBlank() || isBareScopeWord(scope))) {
-            return subject;
-        }
-        if (scope != null && !scope.isBlank()) {
-            return scope;
-        }
-        return subject != null ? subject : "plan";
-    }
-
-    private static boolean isBareScopeWord(String text) {
-        return List.of(PLAN_KEY, EPIC, KEY_PROJECT, "machine").contains(text.trim().toLowerCase(Locale.ROOT));
-    }
-
-    /**
-     * @param locale  the interface locale
-     * @param payload the event data
-     * @return the label the paired device carries, or the catalogue's own word when it names none
-     */
-    private static String pairedLabel(String locale, Map<String, Object> payload) {
-        var label = stringOf(payload, LABEL);
-        return label != null && !label.isBlank() ? label : MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of());
-    }
-
-    /**
-     * @param locale  the interface locale
-     * @param payload the event data
-     * @return the fresh code's notice, or {@code null} when the event names no code: a code the
-     *         event does not carry is no code to show
-     */
-    private static @Nullable String freshCodeNotice(String locale, Map<String, Object> payload, Style style) {
-        var code = stringOf(payload, "code");
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        return formatFreshCodeNotice(locale, TerminalSanitizer.sanitize(code),
-                            TerminalSanitizer.sanitize(textOr(payload, "valid_until", "")),
-                            textOr(payload, "url", ""), style);
     }
 
     /**
@@ -898,115 +751,79 @@ public final class ConsoleNotice {
     }
 
     /**
-     * What a hold, a wait or a landing is on, read one way for the notice line and the desktop
-     * notification: the {@code subject_kind} it names, else the scope it declares, else the plan or the
-     * epic it names by id. Where it names both or neither, its kind decides, as in {@code needs}.
-     *
-     * @param kind  the notice kind
-     * @param event the event frame
-     * @return {@code true} when the event is on an epic, {@code false} when it is on a plan
+     * @param event the event
+     * @return the kind of the scope its envelope names, or {@code null}
      */
-    static boolean onEpic(String kind, Map<String, Object> event) {
-        var payload = payloadOf(event);
-        for (var level : Arrays.asList(stringOf(payload, SUBJECT_KIND), stringOf(event, SUBJECT_KIND),
-                            declaredLevel(event), declaredLevel(payload))) {
-            if (EPIC.equals(level) || PLAN_KEY.equals(level)) {
-                return EPIC.equals(level);
-            }
-        }
-        var scope = scopeOf(event);
-        if (scope.startsWith(EPIC_PREFIX) || scope.startsWith(PLAN_PREFIX)) {
-            return scope.startsWith(EPIC_PREFIX);
-        }
-        var epic = firstText(payload, event, EPIC, KEY_EPIC_ID, null) != null;
-        var plan = firstText(payload, event, PLAN_KEY, KEY_PLAN_ID, null) != null;
-        return epic == plan ? opensTheEpic(contractKind(kind)) : epic;
-    }
-
-    private static @Nullable String declaredLevel(Map<String, Object> map) {
-        var declared = JsonTree.object(map, SCOPE);
+    static @Nullable String levelOf(Map<String, Object> event) {
+        var declared = JsonTree.object(event, SCOPE);
         return declared != null ? stringOf(declared, "kind") : null;
     }
 
     /**
-     * @param event the event frame
-     * @param epic  whether the event is on an epic
-     * @return the subject the event names, else the id it names for that level, else its scope
-     */
-    static String holdSubject(Map<String, Object> event, boolean epic) {
-        var payload = payloadOf(event);
-        if (firstText(payload, event, "subject_id", SUBJECT, null) == null
-                            && firstText(payload, event, SCOPE, SCOPE, null) == null) {
-            var own = epic ? firstText(payload, event, EPIC, KEY_EPIC_ID, null)
-                                : firstText(payload, event, PLAN_KEY, KEY_PLAN_ID, null);
-            if (own != null && !own.isBlank()) {
-                return own;
-            }
-        }
-        return scopeOf(event);
-    }
-
-    /**
-     * The data of one streamed event: the runtime frames every event in its envelope
-     * ({@code event}, {@code id}, {@code at}, {@code scope}, {@code data}), so the payload is the
-     * {@code data} member; a legacy event that carries its fields at the top is its own payload.
-     *
-     * @param event the parsed event frame
-     * @return the payload to render from
-     */
-    public static Map<String, Object> payloadOf(Map<String, Object> event) {
-        var data = JsonTree.object(event, "data");
-        return data != null ? data : event;
-    }
-
-    /**
-     * Resolves the notice kind of one event: the event name first, the data's {@code type} only as
-     * the fallback, and the hold family's own {@code kind} for a hold.
+     * Resolves the notice kind of one event without its decision: a waiver request is known by its id.
      *
      * @param eventName the SSE event name, or {@code null}
-     * @param event     the event data
+     * @param event     the event
      * @return the notice kind, or {@code null} when the event becomes no notice
      */
     public static @Nullable EventKind noticeKindOf(@Nullable String eventName, Map<String, Object> event) {
-        var payload = payloadOf(event);
-        var byName = EventKind.fromEventName(eventName);
-        if (byName == null) {
-            byName = EventKind.fromEventName(JsonTree.string(event, "event"));
+        return noticeKindOf(eventName, event, null);
+    }
+
+    /**
+     * Resolves the notice kind of one event: by the event name, which its envelope repeats, and for a
+     * hold by the hold's own {@code kind}.
+     *
+     * @param eventName the SSE event name, or {@code null}
+     * @param event     the event
+     * @param decision  the decision a {@code decision.opened} addresses, or {@code null}
+     * @return the notice kind, or {@code null} when the event becomes no notice
+     */
+    static @Nullable EventKind noticeKindOf(@Nullable String eventName, Map<String, Object> event,
+                        @Nullable DecisionEnvelope decision) {
+        var kind = EventKind.fromEventName(nameOf(eventName, event));
+        if (kind == EventKind.HOLD) {
+            var hold = HoldKind.fromValue(stringOf(event, "kind"));
+            return hold == null ? null : EventKind.fromType(hold.value());
         }
-        if (byName == EventKind.HOLD) {
-            return EventKind.fromType(stringOf(payload, "kind"));
+        return kind == EventKind.QUESTION && isWaiver(event, decision) ? EventKind.WAIVER : kind;
+    }
+
+    /**
+     * @param eventName the SSE event name, or {@code null}
+     * @param event     the event
+     * @return the name of the event: the stream's, else the one its envelope repeats, else nothing
+     */
+    public static String nameOf(@Nullable String eventName, Map<String, Object> event) {
+        if (eventName != null && !eventName.isBlank() && !UNNAMED.equals(eventName)) {
+            return eventName;
         }
-        if (byName != null) {
-            return byName == EventKind.QUESTION && isWaiver(payload) ? EventKind.WAIVER : byName;
-        }
-        var byType = EventKind.fromType(textOr(payload, "type", ""));
-        if (byType == EventKind.QUESTION && isWaiver(payload)) {
-            return EventKind.WAIVER;
-        }
-        return byType == EventKind.HOLD ? EventKind.fromType(stringOf(payload, "kind")) : byType;
+        var repeated = stringOf(event, "event");
+        return repeated == null ? "" : repeated;
     }
 
     /**
      * Formats the answered-elsewhere notice of a decision that another channel answered, or
      * {@code null} for an answer over the console's own channel: a console cannot tell its own
      * answer from another console's, and it never claims that nothing was sent from here about an
-     * answer it may have sent itself.
+     * answer it may have sent itself. The event names the channel alone, so the line names no
+     * device and no answer.
      *
      * @param locale the interface locale
-     * @param event  the event data
+     * @param event  the event
      * @return the notice, or {@code null}
      */
     private static @Nullable String answeredElsewhere(String locale, Map<String, Object> event, Style style) {
         var channel = stringOf(event, CHANNEL);
-        if (channel == null || channel.isBlank() || CHANNEL_CLI.equalsIgnoreCase(channel)) {
+        var address = DecisionAddress.ofEvent(event);
+        if (address == null || channel == null || channel.isBlank() || CHANNEL_CLI.equalsIgnoreCase(channel)) {
             return null;
         }
-        return formatAnsweredElsewhere(locale,
-                            TerminalSanitizer.sanitizeLine(textOr(event, ID, "Q-???")),
-                            channelText(locale, channel),
-                            stringOf(event, "device"),
-                            stringOf(event, "answer"),
-                            style);
+        return style.paint(Style.Role.MUTED,
+                            DASH + MessageCatalogue.format(locale,
+                                                "operator.console.question.answered_elsewhere_channel",
+                                                Map.of(ID, TerminalSanitizer.sanitizeLine(address.id()),
+                                                                    CHANNEL, channelText(locale, channel))));
     }
 
     /**
@@ -1031,76 +848,22 @@ public final class ConsoleNotice {
                             : TerminalSanitizer.sanitizeLine(channel);
     }
 
-    /**
-     * @param event the event data
-     * @return the decision envelope the event nests, or the data itself when it is the envelope
-     */
-    private static Map<String, Object> decisionSource(Map<String, Object> event) {
-        var decision = JsonTree.object(event, "decision");
-        if (decision == null) {
-            decision = JsonTree.object(event, "question");
+    /** Whether a {@code decision.opened} is about a waiver request: the decision says so, else its id. */
+    private static boolean isWaiver(Map<String, Object> event, @Nullable DecisionEnvelope decision) {
+        if (decision != null) {
+            return decision.isWaiver();
         }
-        return decision != null ? decision : event;
+        var address = DecisionAddress.ofEvent(event);
+        return address != null && address.id().startsWith("WR-");
     }
 
     /**
-     * Names the decision an event is about, so that the console can tell whether a dialogue's own
-     * answer concerns the notice the event raised. The scope is the decision's {@code subject} as
-     * the runtime writes it ({@code plan fix-relay}), which is also what the answering dialogue
-     * reads; where the event carries none, the kind and id of the scope its frame declares.
-     *
-     * @param event the parsed event frame
-     * @return the decision by scope and id, or {@code null} when the event names no id or no scope
+     * @param source the decision as its resource gives it
+     * @return {@code true} unless the decision says it is costly or cannot be undone
      */
-    static ConsoleNoticeHold.@Nullable Item decisionItemOf(Map<String, Object> event) {
-        var payload = payloadOf(event);
-        var source = decisionSource(payload);
-        var id = firstText(source, payload, ID, ID, null);
-        var scope = firstText(source, payload, SUBJECT, SUBJECT, null);
-        if (scope == null || scope.isBlank()) {
-            scope = declaredScope(event);
-        }
-        if (id == null || id.isBlank() || scope == null || scope.isBlank()) {
-            return null;
-        }
-        return new ConsoleNoticeHold.Item(scope, id);
-    }
-
-    /**
-     * @param event the parsed event frame
-     * @return the scope the frame declares as its kind and id ({@code plan fix-relay}), the scope it
-     *         spells as one text, or {@code null}
-     */
-    private static @Nullable String declaredScope(Map<String, Object> event) {
-        var declared = JsonTree.object(event, SCOPE);
-        if (declared == null) {
-            return stringOf(event, SCOPE);
-        }
-        var kind = stringOf(declared, "kind");
-        var id = stringOf(declared, ID);
-        return kind == null || id == null ? null : kind + " " + id;
-    }
-
-    /**
-     * @param event the event data, or the decision envelope
-     * @return {@code true} when the runtime opened a waiver request rather than a question
-     */
-    private static boolean isWaiver(Map<String, Object> event) {
-        var source = decisionSource(event);
-        return Boolean.TRUE.equals(JsonTree.bool(source, "is_waiver"))
-                            || "waiver".equals(stringOf(source, "kind"))
-                            || stringOf(source, "waiver_gate") != null
-                            || textOr(source, ID, "").startsWith("WR-");
-    }
-
-    /**
-     * @param locale the interface locale
-     * @param source the decision envelope
-     * @return the decision's word for what it blocks — the unknown word where the wire omits it,
-     *         never a summary or a title standing in for a missing value
-     */
-    private static String summaryOf(String locale, Map<String, Object> source) {
-        return DecisionBlockWords.text(locale, stringOf(source, "blocks"));
+    private static boolean isReversible(Map<String, Object> source) {
+        var reversibility = stringOf(source, "reversibility");
+        return reversibility == null || reversibility.isBlank() || "reversible".equalsIgnoreCase(reversibility);
     }
 
     /**
@@ -1115,19 +878,14 @@ public final class ConsoleNotice {
         return key == null ? null : optionLabel(part, key);
     }
 
-    private static @Nullable String recommendationOf(Map<String, Object> source) {
-        var parts = JsonTree.asArray(source.get("parts"));
-        if (parts != null && !parts.isEmpty()) {
-            var part = JsonTree.asObject(parts.get(0));
-            if (part != null) {
-                var key = stringOf(part, RECOMMENDATION);
-                var label = key != null ? optionLabel(part, key) : null;
-                if (label != null) {
-                    return key + ") " + label;
-                }
-            }
+    /** The key and label of the first part's recommended option, or {@code null} where none may be shown. */
+    private static @Nullable String recommendationOf(DecisionEnvelope decision) {
+        if (decision.reversibility() != Reversibility.REVERSIBLE || decision.parts().isEmpty()) {
+            return null;
         }
-        return stringOf(source, RECOMMENDATION);
+        var part = decision.parts().getFirst();
+        return part.options().stream().filter(option -> option.key().equals(part.recommendation()))
+                            .findFirst().map(option -> option.key() + ") " + option.label()).orElse(null);
     }
 
     private static @Nullable String optionLabel(Map<String, Object> part, String key) {
@@ -1145,94 +903,20 @@ public final class ConsoleNotice {
     }
 
     /**
-     * @param source the map to read first
-     * @param event  the map to read when {@code source} carries no value
-     * @param first  the first key to try
-     * @param second the second key to try
-     * @param absent the value to answer when neither map carries either key
-     * @return the first present text
-     */
-    private static @Nullable String firstText(Map<String, Object> source, Map<String, Object> event,
-                        String first, String second, @Nullable String absent) {
-        var value = stringOf(source, first);
-        if (value == null) {
-            value = stringOf(source, second);
-        }
-        if (value == null && source != event) {
-            value = firstText(event, event, first, second, absent);
-        }
-        return value != null ? value : absent;
-    }
-
-    private static String textOr(Map<String, Object> map, String key, String absent) {
-        var value = stringOf(map, key);
-        return value != null ? value : absent;
-    }
-
-    /**
-     * @param event the event frame, its payload, or a decision envelope
-     * @return the scope a notice names: the subject of a hold, the subject of a decision, the plan,
-     *         epic, or scope it carries, or the scope the runtime's envelope declares
+     * @param event the event
+     * @return what its envelope says the event is on: the scope's id, else its project, else nothing
      */
     static String scopeOf(Map<String, Object> event) {
-        var payload = payloadOf(event);
-        var candidates = List.of(event, payload, decisionSource(payload), decisionSource(event));
-        for (var candidate : candidates) {
-            var found = firstScopeString(candidate);
-            if (found != null) {
-                return found;
-            }
-        }
         var declared = JsonTree.object(event, SCOPE);
         if (declared != null) {
-            var id = stringOf(declared, ID);
-            if (id != null && !id.isBlank()) {
-                return id;
-            }
-            var projectId = stringOf(declared, "project_id");
-            if (projectId != null && !projectId.isBlank()) {
-                return projectId;
-            }
-        }
-        var project = stringOf(event, KEY_PROJECT);
-        return project != null && !project.isBlank() ? project : "";
-    }
-
-    private static @Nullable String firstScopeString(Map<String, Object> map) {
-        for (var key : List.of(SCOPE, "subject_id", SUBJECT, "epic", "plan", KEY_PLAN_ID, KEY_EPIC_ID, "credential_key")) {
-            var value = stringOf(map, key);
-            if (value != null && !value.isBlank()) {
-                return value;
-            }
-        }
-        var link = stringOf(map, "link");
-        if (link != null && link.startsWith("/api/v1/credentials/")) {
-            return link.substring("/api/v1/credentials/".length());
-        }
-        return null;
-    }
-
-    /**
-     * @param event the event data
-     * @return the detail a notice names: what the hold holds it for, else the reason it carries
-     */
-    private static String detailOf(Map<String, Object> event) {
-        for (var key : List.of(DETAIL, REASON, "cause")) {
-            var value = stringOf(event, key);
-            if (value != null && !value.isBlank()) {
-                return value;
+            for (var key : List.of(ID, KEY_PROJECT_ID)) {
+                var value = stringOf(declared, key);
+                if (value != null && !value.isBlank()) {
+                    return value;
+                }
             }
         }
         return "";
-    }
-
-    /**
-     * @param event the event data
-     * @return the report the event carries, or the data itself when it is the report
-     */
-    private static Map<String, Object> reportOf(Map<String, Object> event) {
-        var report = JsonTree.object(event, "report");
-        return report != null ? report : event;
     }
 
     /**
@@ -1284,33 +968,18 @@ public final class ConsoleNotice {
      */
     public static @Nullable String formatReportNotice(String locale, Map<String, Object> event, Style style) {
         Objects.requireNonNull(style, KEY_STYLE);
-        var count = wholeCount(event.get(COUNT));
-        if (count > 1) {
-            var scope = String.valueOf(event.getOrDefault(SCOPE, event.getOrDefault(KEY_PROJECT, "plan-marshall")));
-            return style.paint(Style.Role.MUTED,
-                                QUIET + MessageCatalogue.format(locale, "operator.console.notice.reports_many",
-                                                    Map.of(COUNT, count, SCOPE, TerminalSanitizer.sanitizeLine(scope))));
-        }
-        var id = String.valueOf(event.getOrDefault(ID, ""));
-        var subject = stringOf(event, SUBJECT);
-        var leaf = extractLeaf(event);
-
-        if (subject == null || subject.isBlank()) {
-            subject = stringOf(event, "summary");
-        }
-        if (subject == null || subject.isBlank()) {
-            subject = MessageCatalogue.format(locale, "operator.console.notice.report_new", Map.of());
-        }
-        var safeLeaf = TerminalSanitizer.sanitizeLine(leaf);
-        var safeSubject = TerminalSanitizer.sanitizeLine(subject);
-        if (id.isBlank()) {
+        // The event names the report and where it comes from; its text is read in the reports view.
+        var id = stringOf(event, "report_id");
+        var safeLeaf = TerminalSanitizer.sanitizeLine(reportLeaf(locale, event));
+        var subject = MessageCatalogue.format(locale, "operator.console.notice.report_new", Map.of());
+        if (id == null || id.isBlank()) {
             return style.paint(Style.Role.MUTED,
                                 QUIET + MessageCatalogue.format(locale, "operator.console.notice.report_line",
-                                                    Map.of("leaf", safeLeaf, SUBJECT, safeSubject)));
+                                                    Map.of("leaf", safeLeaf, SUBJECT, subject)));
         }
         return style.paint(Style.Role.MUTED,
                             QUIET + MessageCatalogue.format(locale, "operator.console.notice.report_line_open",
-                                                Map.of("leaf", safeLeaf, SUBJECT, safeSubject,
+                                                Map.of("leaf", safeLeaf, SUBJECT, subject,
                                                                     ID, TerminalSanitizer.sanitizeLine(id))));
     }
 
@@ -1319,22 +988,21 @@ public final class ConsoleNotice {
         return value instanceof String text ? text : null;
     }
 
-    private static String extractLeaf(Map<String, Object> event) {
-        var from = stringOf(event, "from");
-        if (from != null && !from.isBlank()) {
-            if (from.contains(">")) {
-                return from.substring(from.lastIndexOf('>') + 1).trim();
-            } else if (from.contains(Glyphs.CHEVRON)) {
-                return from.substring(from.lastIndexOf(Glyphs.CHEVRON.charAt(0)) + 1).trim();
+    /**
+     * @param locale the interface locale
+     * @param event  the data of a {@code report.sent}
+     * @return the innermost place the report comes from: its plan, else its epic, else its project
+     */
+    private static String reportLeaf(String locale, Map<String, Object> event) {
+        var from = JsonTree.object(event, "from");
+        if (from != null) {
+            for (var key : List.of(KEY_PLAN_ID, KEY_EPIC_ID, KEY_PROJECT_ID)) {
+                var value = stringOf(from, key);
+                if (value != null && !value.isBlank()) {
+                    return value;
+                }
             }
-            return from.trim();
         }
-        if (event.get("plan") != null) {
-            return String.valueOf(event.get("plan"));
-        }
-        if (event.get(KEY_PROJECT) != null) {
-            return String.valueOf(event.get(KEY_PROJECT));
-        }
-        return "plan";
+        return MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of());
     }
 }

@@ -284,8 +284,8 @@ class IdentityMarkScenarioTest {
         try (var mock = Mock.start(StandardScenarios.RUNNING_WORK + "#control.ready")) {
             var path = "/api/v1/epics/relay-hardening";
             var chosen = mock.send("PUT", path + "/mark", mark("HD", "tone:2"));
-            var ended = mock.send("POST", "/mock/broadcast", Map.of("event", "scope.ended", "data",
-                    Map.of("epic_id", "relay-hardening", "project_id", "pm-mcp-clients", "outcome", "completed")));
+            var ended = mock.send("POST", "/mock/broadcast", Broadcasts.sorted(Map.of("event", "scope.ended", "data",
+                    Map.of("epic_id", "relay-hardening", "project_id", "pm-mcp-clients", "outcome", "completed"))));
 
             var refused = mock.send("PUT", path + "/mark", mark("RN", "tone:3"));
 

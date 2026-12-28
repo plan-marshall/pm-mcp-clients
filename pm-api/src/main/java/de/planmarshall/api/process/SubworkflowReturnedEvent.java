@@ -14,72 +14,72 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a sub-workflow completes and returns ({@code subworkflow.returned}).
+ * A sub-workflow returned ({@code subworkflow.returned}, PM-ARCH-11).
  *
- * @param planId          plan identifier
- * @param parentNodeId    parent node identifier
- * @param subworkflowId   identifier of the returned sub-workflow
- * @param state           outcome state ("done", "failed")
- * @param durationSeconds duration in seconds
+ * @param nodeId      the node that called it
+ * @param subworkflow the sub-workflow
+ * @param outcome     the outcome it returned with
  */
-public record SubworkflowReturnedEvent(
-        String planId,
-        String parentNodeId,
-        String subworkflowId,
-        String state,
-        long durationSeconds
-) {
-    public static final String EVENT_NAME = "subworkflow.returned";
+public record SubworkflowReturnedEvent(String nodeId, String subworkflow, String outcome) {
 
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.SUBWORKFLOW_RETURNED.wire();
+
+    private static final String TYPE = "SubworkflowReturnedEvent";
+    private static final String FIELD_SUBWORKFLOW = "subworkflow";
+    private static final String FIELD_OUTCOME = "outcome";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public SubworkflowReturnedEvent {
-        Objects.requireNonNull(planId, "planId");
-        Objects.requireNonNull(parentNodeId, "parentNodeId");
-        Objects.requireNonNull(subworkflowId, "subworkflowId");
-        state = state != null ? state : "done";
+        Objects.requireNonNull(nodeId, "nodeId");
+        Objects.requireNonNull(subworkflow, FIELD_SUBWORKFLOW);
+        Objects.requireNonNull(outcome, FIELD_OUTCOME);
     }
 
+    /**
+     * @return the payload with the catalogue's members, in the catalogue's order
+     */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("plan_id", planId);
-        map.put("parent_node_id", parentNodeId);
-        map.put("subworkflow_id", subworkflowId);
-        map.put("state", state);
-        map.put("duration_seconds", durationSeconds);
+        map.put("node_id", nodeId);
+        map.put(FIELD_SUBWORKFLOW, subworkflow);
+        map.put(FIELD_OUTCOME, outcome);
         return map;
     }
 
+    /**
+     * @return the payload as JSON
+     */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
+    /**
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
+     */
     public static SubworkflowReturnedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) planId = JsonTree.string(map, "planId");
-        if (planId == null) throw new JsonFormatException("Missing plan_id in SubworkflowReturnedEvent");
-
-        var parentNodeId = JsonTree.string(map, "parent_node_id");
-        if (parentNodeId == null) parentNodeId = JsonTree.string(map, "parentNodeId");
-        if (parentNodeId == null) throw new JsonFormatException("Missing parent_node_id in SubworkflowReturnedEvent");
-
-        var subworkflowId = JsonTree.string(map, "subworkflow_id");
-        if (subworkflowId == null) subworkflowId = JsonTree.string(map, "subworkflowId");
-        if (subworkflowId == null) throw new JsonFormatException("Missing subworkflow_id in SubworkflowReturnedEvent");
-
-        var state = JsonTree.string(map, "state");
-        var durNum = JsonTree.number(map, "duration_seconds");
-        long durationSeconds = durNum != null ? durNum.longValue() : 0L;
-
-        return new SubworkflowReturnedEvent(planId, parentNodeId, subworkflowId, state != null ? state : "done", durationSeconds);
+        EventPayloads.requireMembers(EventName.SUBWORKFLOW_RETURNED, map, TYPE);
+        return new SubworkflowReturnedEvent(
+                EventPayloads.string(map, "node_id", TYPE),
+                EventPayloads.string(map, FIELD_SUBWORKFLOW, TYPE),
+                EventPayloads.string(map, FIELD_OUTCOME, TYPE));
     }
 
+    /**
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
+     */
     public static SubworkflowReturnedEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) throw new JsonFormatException("Expected JSON object for SubworkflowReturnedEvent");
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

@@ -207,8 +207,7 @@ class DegradationTest {
                 var context = new OperatorContext(environment, tempDir, true,
                                     ClientEnvironment.capture(environment), () -> terminal, null);
                 var console = new PmConsole(context);
-                console.applyConsoleEvent(null, Map.of("type", "paired", "label", label), reader);
-                console.applyConsoleEvent("device.paired", Map.of("type", "paired", "label", label), reader);
+                console.applyConsoleEvent("device.paired", Map.of("device_id", "dev-1", "label", label), reader);
             }
             var noticeText = notices.toString(StandardCharsets.UTF_8);
 

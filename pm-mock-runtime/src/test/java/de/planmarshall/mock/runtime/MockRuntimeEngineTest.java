@@ -75,6 +75,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.system.RuntimeLifecycleState;
+import de.planmarshall.mock.Broadcasts;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
@@ -331,16 +332,70 @@ class MockRuntimeEngineTest {
     }
 
     @Test
-    @DisplayName("control endpoint: POST /mock/broadcast broadcasts event")
+    @DisplayName("control endpoint: POST /mock/broadcast broadcasts an event of the catalogue")
     void controlBroadcast() throws Exception {
-        var eventName = Generators.letterStrings(4, 10).next().toLowerCase();
-        var body = ("{\"event\":\"" + eventName + "\",\"data\":{\""
-                + Generators.letterStrings(4, 8).next() + "\":\""
-                + Generators.letterStrings(4, 8).next() + "\"}}").getBytes(StandardCharsets.UTF_8);
+        var checkId = Generators.letterStrings(4, 10).next().toLowerCase();
+        var body = JsonTree.write(Map.of("event", "check.result", "data", Map.of("check_id", checkId, "result", "pass")))
+                .getBytes(StandardCharsets.UTF_8);
         var res = send("POST", "/mock/broadcast", Map.of(), body, false);
         assertEquals(200, res.status());
         assertEquals("broadcasted", res.json().get("status"));
-        assertEquals(eventName, res.json().get("event"));
+        assertEquals("check.result", res.json().get("event"));
+    }
+
+    @Test
+    @DisplayName("control endpoint: POST /mock/broadcast refuses a name the catalogue lacks")
+    void controlBroadcastRefusesAnUnknownName() throws Exception {
+        var eventName = "x" + Generators.letterStrings(4, 10).next().toLowerCase() + ".happened";
+        var body = JsonTree.write(Map.of("event", eventName, "data", Map.of())).getBytes(StandardCharsets.UTF_8);
+
+        var res = send("POST", "/mock/broadcast", Map.of(), body, false);
+
+        assertEquals(400, res.status());
+        assertEquals("invalid_arguments", res.json().get("error"));
+        assertTrue(String.valueOf(res.json().get("message")).contains(eventName), String.valueOf(res.json()));
+    }
+
+    @Test
+    @DisplayName("control endpoint: POST /mock/broadcast refuses a member the catalogue does not give the event")
+    void controlBroadcastRefusesAnUnknownMember() throws Exception {
+        var member = "x_" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var body = JsonTree.write(Map.of("event", "runtime.stopping",
+                "data", Map.of("then", "exit", member, Generators.letterStrings(4, 8).next())))
+                .getBytes(StandardCharsets.UTF_8);
+
+        var res = send("POST", "/mock/broadcast", Map.of(), body, false);
+
+        assertEquals(400, res.status());
+        assertEquals("invalid_arguments", res.json().get("error"));
+        assertTrue(String.valueOf(res.json().get("message")).contains(member), String.valueOf(res.json()));
+    }
+
+    @Test
+    @DisplayName("control endpoint: a fact in the body's mock object reaches no client")
+    void controlBroadcastKeepsItsOwnFacts() throws Exception {
+        var fact = "x_" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var checkId = Generators.letterStrings(4, 10).next().toLowerCase();
+        var body = JsonTree.write(Map.of("event", "check.result",
+                "data", Map.of("check_id", checkId, "result", "pass"),
+                "mock", Map.of(fact, Generators.letterStrings(4, 8).next())))
+                .getBytes(StandardCharsets.UTF_8);
+        try (var runtime = startRuntime();
+             var exchange = new UnixSocketHttpClient(runtime.socketPath()).open(HttpRequest.get("/api/v1/events")
+                     .withHeader("Authorization", "Bearer " + runtime.token()))) {
+            var sent = new UnixSocketHttpClient(runtime.socketPath())
+                    .send(new HttpRequest("POST", "/mock/broadcast", Map.of(), body));
+            assertEquals(200, sent.status(), sent.bodyText());
+
+            var event = exchange.events().next();
+
+            assertNotNull(event);
+            assertAll(
+                    () -> assertEquals("check.result", event.event()),
+                    () -> assertTrue(event.data().contains(checkId), event.data()),
+                    () -> assertFalse(event.data().contains(fact), event.data()),
+                    () -> assertFalse(event.data().contains("$mock"), event.data()));
+        }
     }
 
     @Test
@@ -400,7 +455,7 @@ class MockRuntimeEngineTest {
 
             var answer = "{\"event\":\"decision.answered\",\"data\":{\"id\":\"Q-007\",\"answer\":\"Rebase onto main\","
                     + "\"channel\":\"web\",\"device\":\"iPad\"}}";
-            send(showroom, "POST", "/mock/broadcast", Map.of(), answer.getBytes(StandardCharsets.UTF_8), false);
+            send(showroom, "POST", "/mock/broadcast", Map.of(), Broadcasts.sorted(answer).getBytes(StandardCharsets.UTF_8), false);
 
             var after = send(showroom, "GET", "/api/v1/status", auth, new byte[0], false);
             assertEquals(2, JsonTree.integer(JsonTree.asObject(after.json().get("needs_operator")), "decision"));
@@ -416,7 +471,7 @@ class MockRuntimeEngineTest {
             var opened = "{\"event\":\"decision.opened\",\"data\":{\"decision\":{\"id\":\"" + newDecision + "\","
                     + "\"title\":\"" + Generators.letterStrings(4, 10).next()
                     + "\",\"scope\":\"plan\",\"subject\":\"plan fix-relay\"}}}";
-            send(showroom, "POST", "/mock/broadcast", Map.of(), opened.getBytes(StandardCharsets.UTF_8), false);
+            send(showroom, "POST", "/mock/broadcast", Map.of(), Broadcasts.sorted(opened).getBytes(StandardCharsets.UTF_8), false);
 
             var after = send(showroom, "GET", "/api/v1/status", Map.of("Authorization", "Bearer " + runtimeToken),
                     new byte[0], false);
@@ -432,7 +487,7 @@ class MockRuntimeEngineTest {
             var waiver = "{\"event\":\"decision.opened\",\"data\":{\"decision\":{\"id\":\"WR-2\","
                     + "\"title\":\"Waiver\",\"scope\":\"plan\",\"subject\":\"plan fix-relay\",\"is_waiver\":true,"
                     + "\"waiver_gate\":\"sonar\"}}}";
-            send(showroom, "POST", "/mock/broadcast", Map.of(), waiver.getBytes(StandardCharsets.UTF_8), false);
+            send(showroom, "POST", "/mock/broadcast", Map.of(), Broadcasts.sorted(waiver).getBytes(StandardCharsets.UTF_8), false);
 
             var after = send(showroom, "GET", "/api/v1/status", Map.of("Authorization", "Bearer " + runtimeToken),
                     new byte[0], false);
@@ -453,7 +508,7 @@ class MockRuntimeEngineTest {
             var waiver = "{\"event\":\"decision.opened\",\"data\":{\"decision\":{\"id\":\"WR-"
                     + Generators.integers(100, 999).next() + "\",\"title\":\"Waiver\",\"scope\":\"plan\",\"subject\":\"plan fix-relay\","
                     + "\"is_waiver\":true,\"waiver_gate\":\"sonar\"}}}";
-            send(showroom, "POST", "/mock/broadcast", Map.of(), waiver.getBytes(StandardCharsets.UTF_8), false);
+            send(showroom, "POST", "/mock/broadcast", Map.of(), Broadcasts.sorted(waiver).getBytes(StandardCharsets.UTF_8), false);
             var status = send(showroom, "GET", "/api/v1/status", auth, new byte[0], false);
             var waiting = JsonTree.asObject(status.json().get("needs_operator"));
             assertNotNull(waiting);
@@ -793,7 +848,7 @@ class MockRuntimeEngineTest {
     @Test
     @DisplayName("broadcast sends event to active streams")
     void broadcast() {
-        engine.broadcast("custom-evt", Map.of("hello", "world"));
+        engine.broadcast(markerEvent(), Map.of());
         // Does not throw with zero streams
         assertNotNull(engine);
     }
@@ -1477,7 +1532,7 @@ class MockRuntimeEngineTest {
         localRegistry.register(badScenario);
         var decisionId = "Q-" + Generators.integers(1000, 9999).next();
         var renamedLabel = "Renamed before the refused jump";
-        var marker = "probe." + Generators.letterStrings(5, 10).next();
+        var marker = markerEvent();
         var latches = Map.of(marker, new CountDownLatch(1));
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                      .registry(localRegistry)
@@ -1495,7 +1550,7 @@ class MockRuntimeEngineTest {
                 readFullEvents(exchange.events(), events, latches);
 
                 var opened = send(live, "POST", "/mock/broadcast", Map.of(),
-                        decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
+                        Broadcasts.sorted(decisionOpenedBody(decisionId)).getBytes(StandardCharsets.UTF_8), false);
                 assertEquals(200, opened.status(), opened.body());
                 var renamed = send(live, "PATCH", "/api/v1/web/devices/dev-1", auth,
                         ("{\"label\":\"" + renamedLabel + "\"}").getBytes(StandardCharsets.UTF_8), false);
@@ -1616,7 +1671,7 @@ class MockRuntimeEngineTest {
             var decisionId = "Q-" + Generators.integers(1000, 9999).next();
             var renamedLabel = "Renamed before the refused switch";
             var opened = send(live, "POST", "/mock/broadcast", Map.of(),
-                    decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
+                    Broadcasts.sorted(decisionOpenedBody(decisionId)).getBytes(StandardCharsets.UTF_8), false);
             assertEquals(200, opened.status(), opened.body());
             var renamed = send(live, "PATCH", "/api/v1/web/devices/dev-1", auth,
                     ("{\"label\":\"" + renamedLabel + "\"}").getBytes(StandardCharsets.UTF_8), false);
@@ -1651,7 +1706,7 @@ class MockRuntimeEngineTest {
             var decisionId = "Q-" + Generators.integers(1000, 9999).next();
             var renamedLabel = "Renamed before the refused reset";
             var opened = send(live, "POST", "/mock/broadcast", Map.of(),
-                    decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
+                    Broadcasts.sorted(decisionOpenedBody(decisionId)).getBytes(StandardCharsets.UTF_8), false);
             assertEquals(200, opened.status(), opened.body());
             var renamed = send(live, "PATCH", "/api/v1/web/devices/dev-1", auth,
                     ("{\"label\":\"" + renamedLabel + "\"}").getBytes(StandardCharsets.UTF_8), false);
@@ -2004,7 +2059,7 @@ class MockRuntimeEngineTest {
                 }
                 """;
         var broadcastRes = send("POST", "/mock/broadcast", Map.of(),
-                broadcastPayload.getBytes(StandardCharsets.UTF_8), false);
+                Broadcasts.sorted(broadcastPayload).getBytes(StandardCharsets.UTF_8), false);
         assertEquals(200, broadcastRes.status());
 
         var getRes = send("GET", "/api/v1/decisions", auth, new byte[0], false);
@@ -2094,11 +2149,7 @@ class MockRuntimeEngineTest {
                 // Arrange a drain event of an earlier drain: its generation is not the running one.
                 var staleItem = Generators.letterStrings(5, 10).next();
                 var staleGeneration = Generators.integers(1_000_000, 2_000_000).next();
-                live.broadcast(EVENT_DRAINING, Map.of(
-                        "lifecycle_state", "draining",
-                        "remaining_items", List.of(staleItem),
-                        "remaining_work_count", 1,
-                        "drain_generation", staleGeneration));
+                live.broadcast(EVENT_DRAINING, drainStep(List.of(staleItem), staleGeneration));
                 live.broadcast(staleMarker, Map.of());
                 assertTrue(latches.get(staleMarker).await(5, TimeUnit.SECONDS), "the boundary arrives: " + names);
 
@@ -2108,10 +2159,7 @@ class MockRuntimeEngineTest {
 
                 // Control: an event of the running drain, which names no generation, does arrive.
                 var freshItems = List.of(items.getLast());
-                live.broadcast(EVENT_DRAINING, Map.of(
-                        "lifecycle_state", "draining",
-                        "remaining_items", freshItems,
-                        "remaining_work_count", 1));
+                live.broadcast(EVENT_DRAINING, drainStep(freshItems));
                 live.broadcast(freshMarker, Map.of());
                 assertTrue(latches.get(freshMarker).await(5, TimeUnit.SECONDS), "the boundary arrives: " + names);
                 assertTrue(names.subList(names.indexOf(staleMarker), names.indexOf(freshMarker))
@@ -2262,7 +2310,7 @@ class MockRuntimeEngineTest {
                 readFullEvents(exchange.events(), events, latches);
                 var live = runtime.engine();
                 var opened = send(live, "POST", "/mock/broadcast", Map.of(),
-                        decisionOpenedBody(decisionId).getBytes(StandardCharsets.UTF_8), false);
+                        Broadcasts.sorted(decisionOpenedBody(decisionId)).getBytes(StandardCharsets.UTF_8), false);
                 assertEquals(200, opened.status(), opened.body());
 
                 live.goToState(STATE_SYSTEM_RUNNING);
@@ -2275,9 +2323,8 @@ class MockRuntimeEngineTest {
                 var closedText = JsonTree.write(closed);
                 // The envelope carries the payload either flat or under data, as the catalogue shapes it.
                 assertAll(
-                        () -> assertTrue(closedText.contains("\"" + decisionId + "\""), closedText),
-                        () -> assertTrue(closedText.contains("\"withdrawn\""), closedText),
-                        () -> assertTrue(closedText.contains("\"state_left\""), closedText));
+                        () -> assertTrue(closedText.contains("/" + decisionId + "\""), closedText),
+                        () -> assertTrue(closedText.contains("\"withdrawn\""), closedText));
             }
         }
     }
@@ -2299,10 +2346,7 @@ class MockRuntimeEngineTest {
                 var start = new CountDownLatch(1);
                 Future<?> event = executor.submit(() -> {
                     start.await();
-                    engine.broadcast(EVENT_DRAINING, Map.of(
-                            "lifecycle_state", "draining",
-                            "remaining_items", List.of(lateItem),
-                            "remaining_work_count", 1));
+                    engine.broadcast(EVENT_DRAINING, drainStep(List.of(lateItem)));
                     return null;
                 });
                 Future<?> withdraw = executor.submit(() -> {
@@ -2345,10 +2389,7 @@ class MockRuntimeEngineTest {
                 readFullEvents(exchange.events(), events, latches);
                 live.goToState(stateId);
                 live.broadcast(anchor, Map.of());
-                live.broadcast(EVENT_DRAINING, Map.of(
-                        "lifecycle_state", "draining",
-                        "remaining_items", items,
-                        "remaining_work_count", items.size()));
+                live.broadcast(EVENT_DRAINING, drainStep(items));
                 live.broadcast(unrelated, Map.of());
                 assertTrue(latches.get(unrelated).await(5, TimeUnit.SECONDS), "the events arrive: " + events);
                 anchorId = events.stream().filter(event -> anchor.equals(event.event())).findFirst()
@@ -2386,10 +2427,7 @@ class MockRuntimeEngineTest {
         engine.goToState(stateId);
         assertEquals(RuntimeLifecycleState.DRAINING, engine.lifecycleState());
 
-        engine.broadcast(EVENT_DRAINING, Map.of(
-                "lifecycle_state", "draining",
-                "remaining_items", List.of(),
-                "remaining_work_count", 0));
+        engine.broadcast(EVENT_DRAINING, drainStep(List.of()));
 
         assertAll(
                 () -> assertEquals(RuntimeLifecycleState.STOPPED, engine.lifecycleState(),
@@ -2407,10 +2445,7 @@ class MockRuntimeEngineTest {
         var marker = markerEvent();
         var afterMs = Generators.integers(0, 20).next();
         registerSystemState(stateId, drainingFacts(items, THEN_EXIT), List.of(
-                new EventDefinition(afterMs, EVENT_DRAINING, Map.of(
-                        "lifecycle_state", "draining",
-                        "remaining_items", List.of(staleItem),
-                        "remaining_work_count", 1)),
+                new EventDefinition(afterMs, EVENT_DRAINING, drainStep(List.of(staleItem))),
                 new EventDefinition(afterMs + 1, marker, Map.of())));
         var latches = Map.of(marker, new CountDownLatch(1));
         // The engine's scheduler is held until the drain is withdrawn and replaced, so the stale
@@ -3221,8 +3256,23 @@ class MockRuntimeEngineTest {
         return "drain." + Generators.letterStrings(4, 8).next().toLowerCase();
     }
 
+    /** Catalogue events nothing in these tests sends on its own: the mock refuses a name the catalogue lacks. */
+    private static final List<String> MARKER_EVENTS = List.of(
+            "subworkflow.called", "subworkflow.returned", "step.opened", "step.closed");
+    private static final AtomicInteger NEXT_MARKER = new AtomicInteger();
+
     private static String markerEvent() {
-        return "mock.marker." + Generators.letterStrings(4, 8).next().toLowerCase();
+        return MARKER_EVENTS.get(Math.floorMod(NEXT_MARKER.getAndIncrement(), MARKER_EVENTS.size()));
+    }
+
+    /** A step of the running drain as the mock announces it: what it still waits for is the mock's own. */
+    private static Map<String, Object> drainStep(List<String> items) {
+        return CatalogueEvents.withOwn(Map.of(), Map.of("remaining_items", items));
+    }
+
+    /** A step of the drain of the given generation. */
+    private static Map<String, Object> drainStep(List<String> items, int generation) {
+        return CatalogueEvents.withOwn(Map.of(), Map.of("remaining_items", items, "drain_generation", generation));
     }
 
     private static Map<String, Object> drainingFacts(List<String> items, String then) {

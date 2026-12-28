@@ -520,7 +520,7 @@ class OverviewReportsKeysTest {
                             + "\"project.onboarded\",\"subject\":\"new\",\"created_at\":\"2026-10-20T11:55:00Z\","
                             + "\"sent_at\":\"2026-10-20T11:55:00Z\"}");
 
-        app.handleLiveEvent("report.sent", "{\"type\":\"report.sent\",\"report_id\":\"rep-new\"}");
+        app.handleLiveEvent("report.sent", "{\"event\":\"report.sent\",\"report_id\":\"rep-new\"}");
 
         assertEquals(6, app.buildScreen().reportsCount());
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());

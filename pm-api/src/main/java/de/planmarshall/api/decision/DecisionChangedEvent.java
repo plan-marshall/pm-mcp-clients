@@ -13,80 +13,67 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when an open decision is modified or revised ({@code decision.changed}).
+ * A decision changed ({@code decision.changed}, PM-ARCH-11); a client reads it at its address.
  *
- * @param decision      the revised decision envelope
- * @param changeSummary description of what changed
+ * @param address  the decision's address {@code <scope_id>/<question_id>}
+ * @param revision the decision's new revision
  */
-public record DecisionChangedEvent(DecisionEnvelope decision, @Nullable String changeSummary) {
+public record DecisionChangedEvent(String address, int revision) {
 
-    public static final String EVENT_NAME = "decision.changed";
-    private static final String FIELD_DECISION = "decision";
-    private static final String FIELD_CHANGE_SUMMARY = "change_summary";
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.DECISION_CHANGED.wire();
 
+    private static final String TYPE = "DecisionChangedEvent";
+    private static final String FIELD_ADDRESS = "address";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public DecisionChangedEvent {
-        Objects.requireNonNull(decision, FIELD_DECISION);
+        Objects.requireNonNull(address, FIELD_ADDRESS);
     }
 
     /**
-     * Converts to JSON tree map.
-     *
-     * @return map
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(FIELD_DECISION, decision.toMap());
-        if (changeSummary != null) {
-            map.put(FIELD_CHANGE_SUMMARY, changeSummary);
-        }
+        map.put(FIELD_ADDRESS, address);
+        map.put("revision", revision);
         return map;
     }
 
     /**
-     * Serializes to JSON string.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from JSON map.
-     *
-     * @param map tree map
-     * @return parsed event
-     * @throws IOException on error
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
     public static DecisionChangedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var decObj = map.get(FIELD_DECISION);
-        var decMap = JsonTree.asObject(decObj);
-        if (decMap == null) {
-            throw new JsonFormatException("Missing " + FIELD_DECISION + " in DecisionChangedEvent");
-        }
-        var summary = JsonTree.string(map, FIELD_CHANGE_SUMMARY);
-        if (summary == null) summary = JsonTree.string(map, "change");
-        return new DecisionChangedEvent(DecisionEnvelope.fromMap(decMap), summary);
+        EventPayloads.requireMembers(EventName.DECISION_CHANGED, map, TYPE);
+        return new DecisionChangedEvent(
+                EventPayloads.string(map, FIELD_ADDRESS, TYPE),
+                EventPayloads.integer(map, "revision", TYPE));
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param json JSON string
-     * @return parsed event
-     * @throws IOException on error
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
     public static DecisionChangedEvent fromJson(String json) throws IOException {
-        var parsed = JsonTree.parse(json);
-        var map = JsonTree.asObject(parsed);
-        if (map == null) throw new JsonFormatException("Expected JSON object for DecisionChangedEvent");
-        return fromMap(map);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

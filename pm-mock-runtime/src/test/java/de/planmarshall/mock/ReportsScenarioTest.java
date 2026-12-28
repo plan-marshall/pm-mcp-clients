@@ -125,7 +125,7 @@ class ReportsScenarioTest {
                 assertNotNull(event);
                 assertEquals("report.read", event.event());
                 var eventData = JsonTree.asObject(JsonTree.parse(event.data()));
-                assertEquals("rep-0142", JsonTree.string(eventData, "report_id"), event.data());
+                assertEquals(List.of("rep-0142"), eventData.get("report_ids"), event.data());
 
                 // Verify report leaves unread list
                 var listRes = client.send(HttpRequest.get("/api/v1/reports").withHeader("Authorization", auth));

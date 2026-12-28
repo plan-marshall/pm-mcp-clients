@@ -232,8 +232,11 @@ class DesignerScenarioTest {
 
                 var placedEvent = sse.next();
                 assertNotNull(placedEvent);
-                assertEquals("unit.placed", placedEvent.event());
-                assertEquals("unit.landed", sse.next().event());
+                assertEquals("workflow.unit_put", placedEvent.event());
+                var put = JsonTree.asObject(JsonTree.parse(placedEvent.data()));
+                assertEquals("landing.custom", JsonTree.string(put, "unit"));
+                assertEquals("project", JsonTree.string(put, "level"));
+                assertEquals("pm-mcp-clients", JsonTree.string(put, "project_id"));
 
                 // The changed catalogue digest is announced; the list shows the new unit
                 var listRes = client.send(HttpRequest.get("/api/v1/projects/pm-mcp-clients/workflows")
@@ -245,7 +248,7 @@ class DesignerScenarioTest {
                         "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
                         Map.of("Authorization", auth), new byte[0]));
                 assertEquals(200, removed.status());
-                assertEquals("unit.removed", sse.next().event());
+                assertEquals("workflow.unit_deleted", sse.next().event());
 
                 var afterRemoval = client.send(HttpRequest.get("/api/v1/projects/pm-mcp-clients/workflows")
                         .withHeader("Authorization", auth));

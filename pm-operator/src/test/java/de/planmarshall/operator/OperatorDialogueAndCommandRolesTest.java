@@ -191,13 +191,13 @@ class OperatorDialogueAndCommandRolesTest {
         assertAll(
                             () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m Paired: Firefox"),
                                                 "expected DONE on the check glyph: " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m \u001b[1mRetry\u001b[0m  ep-1 · conflict "),
+                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m \u001b[1mRetry\u001b[0m  ep-1  "),
                                                 "expected ATTENTION on the notice glyph and PLACE on the act: "
                                                                     + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m \u001b[1mDecide Q-7\u001b[0m  Continue? · unknown "),
+                            () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m \u001b[1mDecide Q-7\u001b[0m  plan p-1  "),
                                                 "expected ATTENTION on the question glyph: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
-                            () -> assertTrue(TestText.plain(coloured).contains("conflict"),
+                            () -> assertTrue(coloured.contains("  p-1 · 1 held  "),
                                                 "detail stays visible and plain: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
@@ -827,10 +827,14 @@ class OperatorDialogueAndCommandRolesTest {
                 var reader = LineReaderBuilder.builder().terminal(terminal).build();
                 console.applyConsoleEvent("device.paired", Map.of("label", "Firefox"), reader);
                 console.applyConsoleEvent("hold.opened",
-                                    Map.of("kind", "landing_failed", "scope", "ep-1", "detail", "conflict"), reader);
+                                    Map.of("hold_id", "h-1", "kind", "landing_failed",
+                                                        "scope", Map.of("kind", "epic", "id", "ep-1")), reader);
+                console.applyConsoleEvent("hold.opened",
+                                    Map.of("hold_id", "h-2", "kind", "held",
+                                                        "scope", Map.of("kind", "plan", "id", "p-1")), reader);
                 console.applyConsoleEvent("decision.opened",
-                                    Map.of("id", "Q-7", "scope", "plan p-1", "blocks", "phase",
-                                                        "text", "Continue?"),
+                                    Map.of("scope", Map.of("kind", "plan", "id", "p-1"), "address", "p-1/Q-7",
+                                                        "revision", 1),
                                     reader);
             }
             return out.toString() + termOut.toString(StandardCharsets.UTF_8);

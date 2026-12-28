@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.decision.DecisionRoutes;
 import de.planmarshall.api.decision.DecisionScope;
+import de.planmarshall.api.event.EventScopeKind;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.runtime.RuntimeClient;
@@ -80,6 +81,32 @@ public record DecisionAddress(@Nullable DecisionScope scope, String scopeId, Str
             }
         }
         return addresses;
+    }
+
+    /**
+     * Reads the address a decision's event names ({@code 06-event-catalogue.adoc}, States, Process &amp;
+     * Decisions): the event carries no content of the decision, only {@code <scope_id>/<question_id>}, and
+     * the scope of its envelope says what kind of scope that is.
+     *
+     * @param event the event, its envelope's scope and its members side by side
+     * @return the address, or {@code null} for an event that names no decision
+     */
+    static @Nullable DecisionAddress ofEvent(Map<String, Object> event) {
+        var address = JsonTree.string(event, "address");
+        var declared = JsonTree.object(event, "scope");
+        if (address == null || declared == null) {
+            return null;
+        }
+        var slash = address.lastIndexOf('/');
+        if (slash <= 0 || slash == address.length() - 1) {
+            return null;
+        }
+        var kind = JsonTree.string(declared, "kind");
+        // The scope that holds a project's setup is its workspace; a decision calls it the setup.
+        var scope = EventScopeKind.WORKSPACE.wire().equals(kind) ? DecisionScope.PROJECT_SETUP : scopeOf(kind);
+        var scopeId = address.substring(0, slash);
+        var id = address.substring(slash + 1);
+        return new DecisionAddress(scope, scopeId, id, pathOf(scope, scopeId, id));
     }
 
     /** The scope's id as the decision's address names it, else the plan or the project the entry names. */

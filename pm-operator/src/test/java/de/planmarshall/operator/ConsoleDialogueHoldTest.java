@@ -122,7 +122,7 @@ class ConsoleDialogueHoldTest {
         var reason = Generators.letterStrings(6, 12).next();
 
         open.console().applyConsoleEvent("device.paired", Map.of("event", "device.paired",
-                            "data", Map.of("label", device)), open.eventReader());
+                            "device_id", "dev-1", "label", device), open.eventReader());
         open.console().printConnectionLost(open.eventReader(), reason);
         open.console().printReconnected(open.eventReader());
         var during = open.virtual().rawOutput();
@@ -171,11 +171,11 @@ class ConsoleDialogueHoldTest {
     }
 
     @Test
-    @DisplayName("only the notice about the decision this dialogue answered is dropped, matched by scope and id")
+    @DisplayName("only the notice about the decision this dialogue answered is dropped, matched by its scope and id")
     void ownAnswerDropsItsNoticeOnly() throws Exception {
         var open = open(Read.ANSWER);
-        var answeredHere = new Question("Q-007", "plan fix-relay", someTitle());
-        var sameIdElsewhere = new Question("Q-007", "plan " + Generators.letterStrings(5, 10).next(), someTitle());
+        var answeredHere = new Question("Q-007", "fix-relay");
+        var sameIdElsewhere = new Question("Q-007", Generators.letterStrings(5, 10).next());
         var answeredOnAnotherConsole = Question.generated();
         var answeredInTheWebApp = Question.generated();
 
@@ -186,16 +186,17 @@ class ConsoleDialogueHoldTest {
         open.console().applyConsoleEvent("decision.answered", answered(answeredOnAnotherConsole, "cli"), open.eventReader());
         open.console().applyConsoleEvent("decision.answered", answered(answeredInTheWebApp, "web"), open.eventReader());
         open.virtual().type(Read.ANSWER.endKeys);
-        open.awaitRaw(answeredInTheWebApp.title());
+        open.awaitRaw(answeredInTheWebApp.named());
         open.awaitPrompt();
 
         var after = open.virtual().rawOutput();
         assertAll(
                             () -> assertTrue(after.contains("Q-007 answered"), after),
-                            () -> assertFalse(after.contains(answeredHere.title()), "the dialogue answered it: " + after),
-                            () -> assertEquals(1, ConsoleSession.count(after, sameIdElsewhere.title()), after),
-                            () -> assertEquals(1, ConsoleSession.count(after, answeredOnAnotherConsole.title()), after),
-                            () -> assertEquals(1, ConsoleSession.count(after, answeredInTheWebApp.title()), after)
+                            () -> assertEquals(1, ConsoleSession.count(after, "Decide Q-007"),
+                                                "the dialogue answered its own, the one elsewhere stays: " + after),
+                            () -> assertEquals(1, ConsoleSession.count(after, sameIdElsewhere.named()), after),
+                            () -> assertEquals(1, ConsoleSession.count(after, answeredOnAnotherConsole.named()), after),
+                            () -> assertEquals(1, ConsoleSession.count(after, answeredInTheWebApp.named()), after)
         );
     }
 
@@ -203,7 +204,7 @@ class ConsoleDialogueHoldTest {
     @DisplayName("a decision this dialogue closed with none fits leaves no notice about it behind")
     void aWithdrawnDecisionDropsItsNotice() throws Exception {
         var open = open(Read.ANSWER);
-        var closedHere = new Question("Q-007", "plan fix-relay", someTitle());
+        var closedHere = new Question("Q-007", "fix-relay");
         var other = Question.generated();
 
         arrives(open, closedHere);
@@ -211,13 +212,13 @@ class ConsoleDialogueHoldTest {
         open.virtual().type("x\n");
         open.awaitRaw("thinks again and asks anew. Send?");
         open.virtual().type("\n");
-        open.awaitRaw(other.title());
+        open.awaitRaw(other.named());
         open.awaitPrompt();
 
         var after = open.virtual().rawOutput();
         assertAll(
-                            () -> assertFalse(after.contains(closedHere.title()), "the dialogue closed it: " + after),
-                            () -> assertEquals(1, ConsoleSession.count(after, other.title()), after)
+                            () -> assertFalse(after.contains("Decide Q-007"), "the dialogue closed it: " + after),
+                            () -> assertEquals(1, ConsoleSession.count(after, other.named()), after)
         );
     }
 
@@ -225,7 +226,7 @@ class ConsoleDialogueHoldTest {
     @DisplayName("a decision the direct command withdrew leaves no notice about it behind either")
     void aDirectWithdrawalDropsItsNotice() throws Exception {
         var open = start(StandardScenarios.FULLY_ONBOARDED);
-        var closedHere = new Question("Q-007", "plan fix-relay", someTitle());
+        var closedHere = new Question("Q-007", "fix-relay");
         var other = Question.generated();
         var written = new StringWriter();
         var out = new PrintWriter(written, true);
@@ -242,8 +243,8 @@ class ConsoleDialogueHoldTest {
         var after = written.toString();
         assertAll(
                             () -> assertEquals(0, exitCode, after),
-                            () -> assertFalse(after.contains(closedHere.title()), "the command closed it: " + after),
-                            () -> assertEquals(1, ConsoleSession.count(after, other.title()), after)
+                            () -> assertFalse(after.contains("Decide Q-007"), "the command closed it: " + after),
+                            () -> assertEquals(1, ConsoleSession.count(after, other.named()), after)
         );
     }
 
@@ -325,12 +326,12 @@ class ConsoleDialogueHoldTest {
         );
     }
 
-    /** One question the runtime opens: its id, the subject the runtime names, and its title. */
-    private record Question(String id, String subject, String title) {
+    /** One question the runtime opens, by its id and the plan that asks. */
+    private record Question(String id, String plan) {
 
         static Question generated() {
             return new Question("Q-" + Generators.integers(1000, 9999).next() + Generators.letterStrings(3, 5).next(),
-                                "plan " + Generators.letterStrings(5, 10).next(), someTitle());
+                                Generators.letterStrings(5, 10).next());
         }
 
         /** The command the notice ends with, which only the notice prints. */
@@ -338,12 +339,17 @@ class ConsoleDialogueHoldTest {
             return "answer " + id;
         }
 
+        /**
+         * What the notice names the question by, which the notification beside it does not print: the
+         * scenario opens none of the generated questions, so their notices say what the event says.
+         */
+        String named() {
+            return "  plan " + plan + "  ";
+        }
+
         Map<String, Object> opened() {
-            var plan = subject.substring("plan ".length());
-            return Map.of("event", "decision.opened",
-                                "scope", Map.of("kind", "plan", "id", plan),
-                                "data", Map.of("decision", Map.of("id", id, "subject", subject, "scope", "plan",
-                                                    "blocks", "plan", "title", title)));
+            return Map.of("event", "decision.opened", "scope", Map.of("kind", "plan", "id", plan),
+                                "address", plan + "/" + id, "revision", 1);
         }
     }
 
@@ -352,14 +358,9 @@ class ConsoleDialogueHoldTest {
         open.console().applyConsoleEvent("decision.opened", question.opened(), open.eventReader());
     }
 
-    private static String someTitle() {
-        return Generators.letterStrings(8, 14).next();
-    }
-
     private static Map<String, Object> answered(Question question, String channel) {
-        return Map.of("event", "decision.answered",
-                            "scope", Map.of("kind", "plan", "id", question.subject().substring("plan ".length())),
-                            "data", Map.of("id", question.id(), "answer", "1", "channel", channel));
+        return Map.of("event", "decision.answered", "scope", Map.of("kind", "plan", "id", question.plan()),
+                            "address", question.plan() + "/" + question.id(), "revision", 1, "channel", channel);
     }
 
     /** Starts the console and leads it into the dialogue of the read, up to its prompt. */

@@ -65,7 +65,6 @@ import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportKind;
 import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.api.runtime.RuntimeClient;
-import de.planmarshall.api.system.RuntimeDrainingEvent;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.api.system.SystemSnapshot;
@@ -318,7 +317,8 @@ public final class OverviewFullScreenApp {
      */
     private final AtomicReference<Refusals> refusals = new AtomicReference<>(Refusals.NONE);
     private @Nullable String systemBanner;
-    private boolean systemBannerFromEvent;
+    /** Who asked the drain the banner states, as the last {@code runtime.draining} said it. */
+    private @Nullable String drainAskedBy;
     private @Nullable PrintWriter consoleOut;
     private @Nullable TuiScreenDriver activeDriver;
     private VerbRunner verbRunner;
@@ -1151,15 +1151,6 @@ public final class OverviewFullScreenApp {
         };
     }
 
-    static int countOf(Map<String, Object> eventMap, ConsoleNoticeBuffer.Category category) {
-        var payload = ConsoleNotice.payloadOf(eventMap);
-        if (category == ConsoleNoticeBuffer.Category.REPORT
-                            && payload.get("count") instanceof Number number && number.intValue() > 1) {
-            return Math.min(number.intValue(), 10_000);
-        }
-        return 1;
-    }
-
     TuiScreenDriver.KeyHandler keyHandler() {
         return new OverviewKeyHandler();
     }
@@ -1842,24 +1833,21 @@ public final class OverviewFullScreenApp {
         var kind = ConsoleNotice.noticeKindOf(eventName, eventMap);
         holdNotice(eventName, kind, eventMap);
 
-        var name = eventName != null ? eventName : "";
-        var rawType = String.valueOf(eventMap.getOrDefault("type", eventMap.getOrDefault("event", "")));
-        var type = kind != null ? kind.notice() : rawType;
-
-        if (isReportEvent(name, rawType)) {
+        var name = ConsoleNotice.nameOf(eventName, eventMap);
+        if (isReportEvent(name)) {
             refreshOrRecover(this::refreshReports);
             return;
         }
-        if ("runtime.draining".equals(name) || "runtime.draining".equals(type)) {
+        if ("runtime.draining".equals(name)) {
             recovery.keep(() -> applyDrainingBanner(eventMap));
             return;
         }
-        if ("system.metrics".equals(name) || "system.metrics".equals(type)) {
+        if ("system.metrics".equals(name)) {
             refreshOrRecover(this::refreshSystem);
             return;
         }
 
-        if (isStructuralChange(name, type)) {
+        if (isStructuralChange(name)) {
             refreshOrRecover(this::refreshActiveLevels);
         }
     }
@@ -1893,7 +1881,7 @@ public final class OverviewFullScreenApp {
         var notice = ConsoleNotice.fromEventMap(locale, eventName, eventMap);
         if (notice != null) {
             var category = categoryOf(kind != null ? kind.notice() : null);
-            noticeBuffer.hold(category, countOf(eventMap, category));
+            noticeBuffer.hold(category, 1);
             return;
         }
         for (var added : needsNotices.noticesOf(locale, eventName, eventMap)) {
@@ -1901,39 +1889,62 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    static boolean isReportEvent(String name, String type) {
-        return "report.sent".equals(name) || "report.read".equals(name)
-                            || "report.sent".equals(type) || "report.read".equals(type);
+    static boolean isReportEvent(String name) {
+        return "report.sent".equals(name) || "report.read".equals(name);
     }
 
     /**
-     * The progress line below the system view's header while the runtime drains: how many tasks and
-     * jobs are left and which they are ({@code doc/design/terminal-client/25-system.adoc#full-screen}).
+     * The progress line below the system view's header while the runtime drains
+     * ({@code doc/design/terminal-client/25-system.adoc#full-screen}). The event says who asked the
+     * drain; how much is left and which items they are is read from the runtime's status, since the
+     * catalogue gives {@code runtime.draining} no member for it.
      *
      * @param eventMap the {@code runtime.draining} event
      */
     void applyDrainingBanner(Map<String, Object> eventMap) {
-        try {
-            var event = RuntimeDrainingEvent.fromMap(eventMap);
-            var what = String.join(", ", event.remainingItems().stream()
-                                .map(OutputSafety::stripControlSequences).toList());
-            systemBanner = MessageCatalogue.format(locale, "system.stopping.line",
-                                Map.of("count", event.remainingCount(), "what", what));
-            systemBannerFromEvent = true;
-            redrawSoon();
-        } catch (IOException _) {
-            // A malformed event leaves the last line in place.
+        drainAskedBy = JsonTree.string(eventMap, "asked_by");
+        var status = fetchStatus();
+        // The event alone says that the runtime drains: where the status cannot be read, the line names
+        // no figure, so none of an earlier read stands for this drain.
+        systemBanner = status != null ? lifecycleBanner(status) : withAsker(SystemView.drainingLine(locale));
+        redrawSoon();
+    }
+
+    /**
+     * The lifecycle line of the system view as the status states it: a drain names what is left where
+     * the status names it, and who asked it where an event said so; every other state is the plain
+     * line of {@link SystemView#lifecycleLine}.
+     *
+     * @param status the runtime's status
+     * @return the line, or {@code null} while the runtime runs
+     */
+    private @Nullable String lifecycleBanner(RuntimeStatus status) {
+        if (status.state() != RuntimeLifecycleState.DRAINING) {
+            drainAskedBy = null;
+            return SystemView.lifecycleLine(locale, status);
         }
+        var line = SystemView.lifecycleLine(locale, status);
+        if (!status.drainRemainingItems().isEmpty()) {
+            var what = String.join(", ", status.drainRemainingItems().stream()
+                                .map(OutputSafety::stripControlSequences).toList());
+            line = MessageCatalogue.format(locale, "system.stopping.line",
+                                Map.of("count", Math.max(0, status.drainRemainingCount()), "what", what));
+        }
+        return line != null ? withAsker(line) : null;
     }
 
-    static boolean isStructuralChange(String name, String type) {
-        return isStructural(name) || isStructural(type);
+    /** The line of a drain with who asked it behind it, where an event said so and it has a word. */
+    private String withAsker(String line) {
+        var askedKey = "system.stopping.asked." + drainAskedBy;
+        return drainAskedBy != null && MessageCatalogue.hasKey(locale, askedKey)
+                            ? line + Glyphs.SEP + MessageCatalogue.format(locale, askedKey, Map.of())
+                            : line;
     }
 
-    private static boolean isStructural(String kind) {
-        return kind.startsWith("project.") || kind.startsWith("phase.") || kind.startsWith("scope.")
-                            || kind.startsWith("hold.") || kind.startsWith("condition.") || kind.startsWith("task.")
-                            || STRUCTURAL_EVENTS.contains(kind);
+    static boolean isStructuralChange(String name) {
+        return name.startsWith("project.") || name.startsWith("phase.") || name.startsWith("scope.")
+                            || name.startsWith("hold.") || name.startsWith("condition.") || name.startsWith("task.")
+                            || STRUCTURAL_EVENTS.contains(name);
     }
 
     /**
@@ -2575,8 +2586,7 @@ public final class OverviewFullScreenApp {
         // A status that cannot be read leaves the line as it is.
         var status = fetchStatus();
         if (status != null) {
-            systemBanner = SystemView.lifecycleLine(locale, status);
-            systemBannerFromEvent = false;
+            systemBanner = lifecycleBanner(status);
         }
         stack.push(TuiLevel.of(TuiLevel.Kind.SYSTEM, SystemLevel.LEVEL_ID, level.breadcrumb(locale)),
                             level.rows(locale), SystemLevel.ROW_RUNTIME);
@@ -2653,23 +2663,11 @@ public final class OverviewFullScreenApp {
         } catch (IOException _) {
             snapshot = null;
         }
-        // The lifecycle line has two sources of the same fact: the status states it first, and a
-        // progress event refines it with what is left by name. A status read replaces a line the
-        // status wrote, leaves an event's line alone, and clears it once the runtime runs again.
-        // It is read beside the snapshot, so a failed snapshot still corrects the line.
+        // The status states the lifecycle line. It is read beside the snapshot, so a failed snapshot
+        // still corrects the line, and a status that cannot be read leaves it as it is.
         var status = fetchStatus();
         if (status != null) {
-            var lifecycle = SystemView.lifecycleLine(locale, status);
-            if (lifecycle == null) {
-                systemBanner = null;
-                systemBannerFromEvent = false;
-            } else if (!systemBannerFromEvent
-                                || status.state() != RuntimeLifecycleState.DRAINING) {
-                // An event's line refines the drain by name and survives a status that still
-                // drains; any later state is the status's to state.
-                systemBanner = lifecycle;
-                systemBannerFromEvent = false;
-            }
+            systemBanner = lifecycleBanner(status);
         }
         if (snapshot == null) {
             return;

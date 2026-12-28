@@ -381,21 +381,6 @@ class OnboardingRecordsTest {
     @Nested
     @DisplayName("Events")
     class EventTests {
-
-        @Test
-        @DisplayName("round-trip the step-completed and settings-changed events with their names")
-        void shouldRoundTripEvents() throws Exception {
-            var stepIndex = Generators.integers(1, 7).next();
-            var step = new OnboardingStepCompletedEvent(OnboardingAspect.MODELS, "roles.review", stepIndex);
-            assertEquals("onboarding.step_completed", OnboardingStepCompletedEvent.EVENT_NAME);
-            assertEquals(step, OnboardingStepCompletedEvent.fromJson(step.toJson()));
-
-            var revision = Generators.integers(0, 100).next();
-            var origin = Generators.nonBlankStrings().next();
-            var settings = new MachineSettingsChangedEvent("documents_mode", "copy", revision, origin);
-            assertEquals("machine.settings_changed", MachineSettingsChangedEvent.EVENT_NAME);
-            assertEquals(settings, MachineSettingsChangedEvent.fromJson(settings.toJson()));
-        }
     }
 
     @Nested

@@ -46,14 +46,15 @@ class EventEnvelopeTest {
                 "runtime.draining", "runtime.drain_withdrawn", "runtime.stopping", "runtime.upgrading",
                 "runtime.upgraded", "runtime.upgrade_failed", "system.metrics", "cleanup.job_opened",
                 "cleanup.decided", "cleanup.progress", "cleanup.done", "device.paired", "device.renamed",
-                "device.revoked", "listener.changed", "settings.changed",
+                "device.revoked", "listener.changed", "settings.changed", "favourites.changed",
+                "workflow.unit_put", "workflow.unit_deleted",
                 // Overview
                 "project.work_started", "project.work_ended", "project.changed", "project.mark_changed",
                 "scope.started", "scope.ended",
-                "phase.changed", "activity.changed", "plan.revision_queued", "plan.change_captured",
+                "phase.changed", "plan.wait_changed", "activity.changed", "plan.revision_queued",
                 "needs_operator.changed",
                 "condition.raised",
-                "condition.cleared", "hold.opened", "hold.changed", "hold.cleared", "epic.row_changed",
+                "condition.cleared", "hold.opened", "hold.changed", "hold.cleared", "epic.row_changed", "plan.change_captured",
                 "task.off_track",
                 // States, process & decisions
                 "state.entered", "state.left", "subworkflow.called", "subworkflow.returned", "step.opened",

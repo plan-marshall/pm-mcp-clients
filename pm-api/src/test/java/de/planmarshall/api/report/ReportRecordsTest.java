@@ -209,27 +209,6 @@ class ReportRecordsTest {
         assertEquals("ok", parsedResp.status());
     }
 
-    @Test
-    void shouldRoundTripEvents() throws Exception {
-        var created = Instant.ofEpochMilli(Generators.integers(0, 1_000_000).next());
-        var reportId = Generators.nonBlankStrings().next();
-        var device = Generators.nonBlankStrings().next();
-        var item = new ReportItem(reportId, new ReportFrom("p1", null, null), ReportKind.PLAN_STARTED,
-                "Started", Map.of(), null, created, null, null, null, null, null);
-
-        var sentEvent = new ReportSentEvent(item);
-        assertEquals("report.sent", ReportSentEvent.EVENT_NAME);
-        var parsedSent = ReportSentEvent.fromJson(sentEvent.toJson());
-        assertEquals(reportId, parsedSent.report().id());
-
-        var readEvent = new ReportReadEvent(reportId, created, "cli", device);
-        assertEquals("report.read", ReportReadEvent.EVENT_NAME);
-        var parsedRead = ReportReadEvent.fromJson(readEvent.toJson());
-        assertEquals(reportId, parsedRead.reportId());
-        assertEquals("cli", parsedRead.channel());
-        assertEquals(device, parsedRead.device());
-    }
-
     private PlanCompletionReport createFullPlanCompletionReport() {
         var start = Instant.parse("2026-10-16T08:40:00Z");
         var end = Instant.parse("2026-10-16T11:20:00Z");

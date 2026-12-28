@@ -132,7 +132,7 @@ class ChatRevisionQueueTest {
         void pausedPlanAppliesOnStart() throws Exception {
             var routes = ChatRoutes.plan(PLAN);
             try (var runtime = ordered(CHAT_STATE)) {
-                broadcast(runtime, "plan.paused", Map.of(PLAN_ID, PLAN, "state", "paused", "channel", "cli"));
+                broadcast(runtime, "activity.changed", Map.of(PLAN_ID, PLAN, "activity", "paused", "channel", "cli"));
                 open(runtime, routes);
                 var proposal = propose(runtime, routes);
                 // The stream is read as the accept's events flow, as in the running-plan case.
@@ -566,11 +566,11 @@ class ChatRevisionQueueTest {
 
     private static HttpResponse broadcast(MockRuntime runtime, String body) throws IOException {
         return new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.json("POST", BROADCAST,
-                body).withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
+                Broadcasts.sorted(body)).withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
     }
 
     private static void broadcast(MockRuntime runtime, String event, Map<String, Object> data) throws IOException {
-        var response = broadcast(runtime, JsonTree.write(Map.of("event", event, "data", data)));
+        var response = broadcast(runtime, Broadcasts.body(event, data));
         assertEquals(200, response.status(), response.bodyText());
     }
 

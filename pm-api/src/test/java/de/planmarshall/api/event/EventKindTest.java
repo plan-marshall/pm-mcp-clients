@@ -45,7 +45,9 @@ class EventKindTest {
                 () -> assertEquals(EventKind.QUESTION, EventKind.fromEventName("decision.opened")),
                 () -> assertEquals(EventKind.ANSWERED_ELSEWHERE, EventKind.fromEventName("decision.answered")),
                 () -> assertEquals(EventKind.HOLD, EventKind.fromEventName("hold.opened")),
-                () -> assertEquals(EventKind.LANDING_FAILED, EventKind.fromEventName("landing.failed")),
+                () -> assertNull(EventKind.fromEventName("landing.failed"),
+                        "a failed landing is a hold of the kind landing_failed, no event of its own"),
+                () -> assertEquals(EventKind.LANDING_FAILED, EventKind.fromType("landing_failed")),
                 () -> assertEquals(EventKind.REPORT, EventKind.fromEventName("report.sent"))
         );
     }

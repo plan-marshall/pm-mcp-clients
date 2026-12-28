@@ -11,7 +11,6 @@ package de.planmarshall.api.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -116,43 +115,6 @@ class PairedDeviceTest {
     }
 
     @Test
-    void shouldRoundTripEvents() throws Exception {
-        // DeviceRenamedEvent
-        var renamedId = Generators.nonBlankStrings().next();
-        var renamedLabel = Generators.nonBlankStrings().next();
-        var rename = new DeviceRenamedEvent(renamedId, renamedLabel);
-        assertEquals("device.renamed", DeviceRenamedEvent.EVENT_NAME);
-        var renameJson = rename.toJson();
-        var parsedRename = DeviceRenamedEvent.fromJson(renameJson);
-        assertEquals(renamedId, parsedRename.deviceId());
-        assertEquals(renamedLabel, parsedRename.label());
-
-        // DeviceRevokedEvent
-        var revokedId = Generators.nonBlankStrings().next();
-        var revoke = new DeviceRevokedEvent(revokedId);
-        assertEquals("device.revoked", DeviceRevokedEvent.EVENT_NAME);
-        var revokeJson = revoke.toJson();
-        var parsedRevoke = DeviceRevokedEvent.fromJson(revokeJson);
-        assertEquals(revokedId, parsedRevoke.deviceId());
-
-        // StreamClosedEvent
-        var details = Generators.nonBlankStrings().next();
-        var closed = new StreamClosedEvent(StreamClosedEvent.REASON_DEVICE_REVOKED, details, "terminal", "14:10");
-        assertEquals("stream.closed", StreamClosedEvent.EVENT_NAME);
-        var closedJson = closed.toJson();
-        var parsedClosed = StreamClosedEvent.fromJson(closedJson);
-        assertEquals(StreamClosedEvent.REASON_DEVICE_REVOKED, parsedClosed.reason());
-        assertEquals(details, parsedClosed.details());
-        assertEquals("terminal", parsedClosed.revokedBy());
-        assertEquals("14:10", parsedClosed.revokedAt());
-
-        var simpleClosed = new StreamClosedEvent(StreamClosedEvent.REASON_LISTENER_CLOSED, null);
-        var parsedSimple = StreamClosedEvent.fromJson(simpleClosed.toJson());
-        assertEquals(StreamClosedEvent.REASON_LISTENER_CLOSED, parsedSimple.reason());
-        assertNull(parsedSimple.details());
-    }
-
-    @Test
     void shouldHandlePairedDeviceListParsingAndErrors() throws Exception {
         var now = Instant.now();
         var deviceId = Generators.nonBlankStrings().next();
@@ -176,12 +138,6 @@ class PairedDeviceTest {
         assertThrows(JsonFormatException.class, () -> PairedDevice.fromJson("[]"));
         assertThrows(JsonFormatException.class, () -> PairedDevice.fromJson("{}"));
         assertThrows(JsonFormatException.class, () -> PairedDevice.parseList("{}"));
-        assertThrows(JsonFormatException.class, () -> DeviceRenamedEvent.fromJson("[]"));
-        assertThrows(JsonFormatException.class, () -> DeviceRenamedEvent.fromJson("{\"device_id\":\"1\"}"));
-        assertThrows(JsonFormatException.class, () -> DeviceRevokedEvent.fromJson("[]"));
-        assertThrows(JsonFormatException.class, () -> DeviceRevokedEvent.fromJson("{}"));
-        assertThrows(JsonFormatException.class, () -> StreamClosedEvent.fromJson("[]"));
-        assertThrows(JsonFormatException.class, () -> StreamClosedEvent.fromJson("{}"));
         assertThrows(JsonFormatException.class, () -> PairedDevicesResponse.fromJson("\"not json obj\""));
     }
 }

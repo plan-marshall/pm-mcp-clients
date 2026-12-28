@@ -16,9 +16,14 @@ import java.util.Objects;
  *
  * @param afterMs delay in milliseconds relative to state entry
  * @param event   the event name (e.g. {@code check})
- * @param data    the event payload
+ * @param data    the event as the mock announces it: the payload a client is sent, and, where the
+ *                definition has a {@code mock} object, that object as the member {@value #OWN_MEMBER},
+ *                which holds what the mock is to know of the event and is never sent
  */
 public record EventDefinition(long afterMs, String event, Object data) {
+
+    /** The member of {@link #data} that carries the mock's own facts of the event; never sent. */
+    public static final String OWN_MEMBER = "$mock";
 
     /**
      * Compact constructor validating required fields.

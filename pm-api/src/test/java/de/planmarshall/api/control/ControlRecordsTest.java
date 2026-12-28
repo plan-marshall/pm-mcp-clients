@@ -223,38 +223,6 @@ class ControlRecordsTest {
     }
 
     @Test
-    @DisplayName("round-trip serializes the hold and plan control events")
-    void controlEvents() throws Exception {
-        var holdId = Generators.nonBlankStrings().next();
-        var planId = Generators.nonBlankStrings().next();
-        var description = Generators.nonBlankStrings().next();
-        var opened = new HoldChangedEvent(HoldChangedEvent.EVENT_OPENED, holdId, planId, "plan",
-                "condition", description);
-        assertEquals("hold.opened", opened.event());
-        var parsedOpened = HoldChangedEvent.fromJson(HoldChangedEvent.EVENT_OPENED, opened.toJson());
-        assertEquals(holdId, parsedOpened.holdId());
-        assertEquals("condition", parsedOpened.kind());
-
-        var cleared = new HoldChangedEvent(HoldChangedEvent.EVENT_CLEARED, holdId, planId, "plan",
-                null, null);
-        var parsedCleared = HoldChangedEvent.fromJson(HoldChangedEvent.EVENT_CLEARED, cleared.toJson());
-        assertNull(parsedCleared.kind());
-        assertEquals("plan", parsedCleared.subjectKind());
-
-        var paused = new PlanControlEvent(PlanControlEvent.EVENT_PAUSED, planId, "paused", "task", null);
-        assertEquals("plan.paused", paused.event());
-        var parsedPaused = PlanControlEvent.fromJson(PlanControlEvent.EVENT_PAUSED, paused.toJson());
-        assertEquals(planId, parsedPaused.planId());
-        assertEquals("task", parsedPaused.point());
-
-        var reason = Generators.nonBlankStrings().next();
-        var cancelled = new PlanControlEvent(PlanControlEvent.EVENT_CANCELLED, planId, "ended", null,
-                reason);
-        var parsedCancelled = PlanControlEvent.fromJson(PlanControlEvent.EVENT_CANCELLED, cancelled.toJson());
-        assertEquals(reason, parsedCancelled.reason());
-    }
-
-    @Test
     @DisplayName("round-trip serializes PlanActionRequest and its factory methods")
     void planActionRequest() throws Exception {
         var pause = PlanActionRequest.pauseAt("phase");

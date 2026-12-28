@@ -14,102 +14,72 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a plan transitions to a new phase ({@code phase.changed}).
+ * A plan's phase changed ({@code phase.changed}, PM-ARCH-11).
  *
- * @param planId         plan identifier
- * @param oldPhase       previous phase name, or {@code null}
- * @param newPhase       new current phase name
- * @param phaseEnteredAt timestamp when new phase was entered
+ * @param planId         the plan
+ * @param phase          the phase the plan entered
+ * @param phaseEnteredAt when the plan entered it
  */
-public record PhaseChangedEvent(
-        String planId,
-        @Nullable String oldPhase,
-        String newPhase,
-        Instant phaseEnteredAt
-) {
-    public static final String EVENT_NAME = "phase.changed";
+public record PhaseChangedEvent(String planId, String phase, Instant phaseEnteredAt) {
 
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.PHASE_CHANGED.wire();
+
+    private static final String TYPE = "PhaseChangedEvent";
+    private static final String FIELD_PHASE = "phase";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public PhaseChangedEvent {
         Objects.requireNonNull(planId, "planId");
-        Objects.requireNonNull(newPhase, "newPhase");
-        phaseEnteredAt = phaseEnteredAt != null ? phaseEnteredAt : Instant.now();
+        Objects.requireNonNull(phase, FIELD_PHASE);
+        Objects.requireNonNull(phaseEnteredAt, "phaseEnteredAt");
     }
 
     /**
-     * Converts to JSON tree map.
-     *
-     * @return map representation
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("plan_id", planId);
-        if (oldPhase != null) {
-            map.put("old_phase", oldPhase);
-        }
-        map.put("new_phase", newPhase);
+        map.put(FIELD_PHASE, phase);
         map.put("phase_entered_at", phaseEnteredAt.toString());
         return map;
     }
 
     /**
-     * Serializes to JSON string.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from JSON tree map.
-     *
-     * @param map map representation
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
     public static PhaseChangedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) {
-            planId = JsonTree.string(map, "planId");
-        }
-        if (planId == null) {
-            throw new JsonFormatException("Missing plan_id in PhaseChangedEvent");
-        }
-
-        var oldPhase = JsonTree.string(map, "old_phase");
-        var newPhase = JsonTree.string(map, "new_phase");
-        if (newPhase == null) {
-            newPhase = JsonTree.string(map, "phase");
-        }
-        if (newPhase == null) {
-            throw new JsonFormatException("Missing new_phase in PhaseChangedEvent");
-        }
-
-        var enteredAtStr = JsonTree.string(map, "phase_entered_at");
-        Instant enteredAt = enteredAtStr != null ? Instant.parse(enteredAtStr) : Instant.now();
-
-        return new PhaseChangedEvent(planId, oldPhase, newPhase, enteredAt);
+        EventPayloads.requireMembers(EventName.PHASE_CHANGED, map, TYPE);
+        return new PhaseChangedEvent(
+                EventPayloads.string(map, "plan_id", TYPE),
+                EventPayloads.string(map, FIELD_PHASE, TYPE),
+                EventPayloads.instant(map, "phase_entered_at", TYPE));
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param json JSON string
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
     public static PhaseChangedEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) {
-            throw new JsonFormatException("Expected JSON object for PhaseChangedEvent");
-        }
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }
