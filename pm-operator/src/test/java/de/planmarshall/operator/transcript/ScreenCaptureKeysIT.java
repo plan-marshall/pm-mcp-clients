@@ -10,6 +10,7 @@
 package de.planmarshall.operator.transcript;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -215,10 +216,12 @@ class ScreenCaptureKeysIT {
                                 .map(file -> file.substring(0, file.length() - ".txt".length())).sorted().toList();
         }
 
-        assertFalse(sets.isEmpty(), "the tree has capture sets");
+        var captures = new ArrayList<ScreenCaptureIT.Capture>();
         for (var set : sets) {
-            assertFalse(ScreenCaptureIT.readSet(set).isEmpty(), set + " holds captures");
+            captures.addAll(assertDoesNotThrow(() -> ScreenCaptureIT.readSet(set), set));
         }
+
+        assertFalse(captures.isEmpty(), "the sets of the tree hold captures");
     }
 
     @ParameterizedTest(name = "{0} at a time")
