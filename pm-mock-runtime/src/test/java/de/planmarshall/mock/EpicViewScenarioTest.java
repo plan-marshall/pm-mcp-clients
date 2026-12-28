@@ -176,7 +176,7 @@ class EpicViewScenarioTest {
                 var epicEvents = epicStream.events();
                 var otherEvents = otherStream.events();
 
-                runtime.engine().broadcast("epic.row_changed", Map.of(
+                Broadcasts.announce(runtime.engine(), "epic.row_changed", Map.of(
                         "scope", Map.of("kind", "epic", "id", "relay-hardening"),
                         "epic_id", "relay-hardening",
                         "plan_id", "relay-reconnect-metrics",
@@ -190,7 +190,7 @@ class EpicViewScenarioTest {
                 assertEquals("relay-reconnect-metrics", JsonTree.string(data, "plan_id"));
 
                 // The other epic's stream did not receive that event: its first event is its own.
-                runtime.engine().broadcast("epic.row_changed", Map.of(
+                Broadcasts.announce(runtime.engine(), "epic.row_changed", Map.of(
                         "scope", Map.of("kind", "epic", "id", "relay-docs-epic"),
                         "epic_id", "relay-docs-epic",
                         "plan_id", "relay-docs",

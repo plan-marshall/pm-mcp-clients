@@ -123,7 +123,7 @@ class ScenarioLoaderTest {
                         { "after_ms": %8$d, "event": "check.result",
                           "data": { "event": "check.result", "at": "2026-10-16T12:00:00Z",
                                     "scope": { "kind": "machine" },
-                                    "id": "version", "result": "pass" } }
+                                    "check_id": "version", "result": "pass" } }
                       ],
                       "auto": {
                         "after_ms": %9$d,

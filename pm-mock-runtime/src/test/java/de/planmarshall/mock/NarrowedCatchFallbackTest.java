@@ -122,7 +122,7 @@ class NarrowedCatchFallbackTest {
             var body = JsonTree.write(Map.of("event", "decision.opened", "data",
                     Map.of("id", decisionId, "scope", Generators.letterStrings(2, 8).next())));
 
-            var response = client.send(HttpRequest.json("POST", "/mock/broadcast", body)
+            var response = client.send(HttpRequest.json("POST", "/mock/broadcast", Broadcasts.sorted(body))
                     .withHeader("Authorization", "Bearer " + runtime.token()));
 
             assertEquals(200, response.status());

@@ -137,7 +137,7 @@ class LessonSourceScenarioTest {
     }
 
     @Test
-    @DisplayName("claims a lesson with a holding premise and broadcasts source.lesson_claimed")
+    @DisplayName("claims a lesson with a holding premise")
     void shouldClaimLesson() throws Exception {
         try (var runtime = MockRuntime.start(LESSON_SOURCE)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -151,13 +151,6 @@ class LessonSourceScenarioTest {
                 var result = claim(client, auth, PROJECT, "les-0007", false, planId);
                 assertEquals(LessonClaimResult.STATUS_CLAIMED, result.status());
                 assertEquals(planId, result.planId());
-
-                var event = sse.next();
-                assertNotNull(event);
-                assertEquals("source.lesson_claimed", event.event());
-                var data = JsonTree.asObject(JsonTree.parse(event.data()));
-                assertEquals("les-0007", JsonTree.string(data, "lesson_id"));
-                assertEquals(planId, JsonTree.string(data, "plan_id"));
             }
 
             var remaining = listLessons(client, auth, PROJECT);
@@ -252,10 +245,6 @@ class LessonSourceScenarioTest {
                 var notice = LessonRetirementNotice.fromJson(res.bodyText());
                 assertTrue(notice.retired());
                 assertEquals(retireReason, notice.reason());
-
-                var event = sse.next();
-                assertNotNull(event);
-                assertEquals("source.lesson_retired", event.event());
             }
 
             var remaining = listLessons(client, auth, PROJECT);

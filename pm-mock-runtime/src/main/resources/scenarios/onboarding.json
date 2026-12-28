@@ -846,7 +846,9 @@
               "kind": "machine"
             },
             "check_id": "version",
-            "result": "pass",
+            "result": "pass"
+          },
+          "mock": {
             "harness": "Claude Code"
           }
         }

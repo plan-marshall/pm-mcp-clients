@@ -137,9 +137,10 @@ class StartScenarioTest {
 
                 var event = sse.next();
                 assertNotNull(event);
-                assertEquals("plan.started", event.event());
+                assertEquals("scope.started", event.event());
                 var data = JsonTree.asObject(JsonTree.parse(event.data()));
-                assertEquals("add-a-codeberg-provider-for-issues", JsonTree.string(data, "plan_id"));
+                assertEquals("plan", JsonTree.string(data, "kind"));
+                assertEquals("add-a-codeberg-provider-for-issues", JsonTree.string(data, "id"));
 
                 var process = client.send(HttpRequest.get(
                         "/api/v1/plans/" + result.id() + "/process")
@@ -192,7 +193,9 @@ class StartScenarioTest {
 
                 var event = sse.next();
                 assertNotNull(event);
-                assertEquals("epic.started", event.event());
+                assertEquals("scope.started", event.event());
+                assertEquals("epic",
+                        JsonTree.string(JsonTree.asObject(JsonTree.parse(event.data())), "kind"));
             }
         }
     }
@@ -294,10 +297,6 @@ class StartScenarioTest {
                 assertEquals("pm-mcp-clients", draft.projectId());
                 assertEquals(1, draft.sources().size());
                 assertEquals(SourceKind.ISSUE, draft.sources().getFirst().kind());
-
-                var event = sse.next();
-                assertNotNull(event);
-                assertEquals("intake.created", event.event());
             }
         }
     }
@@ -415,10 +414,6 @@ class StartScenarioTest {
                             new EntryOpenRequest(EntryKind.PLAN, title, null, null, null).toJson())
                             .withHeader("Authorization", auth));
                     assertEquals(201, opened.status());
-
-                    var event = sse.next();
-                    assertNotNull(event);
-                    assertEquals("entry.opened", event.event());
                 }
 
                 var unknownEntry = "ent-" + Generators.letterStrings(4, 10).next().toLowerCase();

@@ -23,9 +23,9 @@ import de.planmarshall.api.event.EventPayloads;
  *
  * @param reportId the report
  * @param kind     the report's kind
- * @param from     who sent it
+ * @param from     where it comes from: the project or the machine, with the epic and the plan where there are
  */
-public record ReportSentEvent(String reportId, String kind, String from) {
+public record ReportSentEvent(String reportId, String kind, ReportFrom from) {
 
     /** The event's name in the catalogue. */
     public static final String EVENT_NAME = EventName.REPORT_SENT.wire();
@@ -48,7 +48,7 @@ public record ReportSentEvent(String reportId, String kind, String from) {
         var map = new LinkedHashMap<String, Object>();
         map.put("report_id", reportId);
         map.put("kind", kind);
-        map.put("from", from);
+        map.put("from", from.toMap());
         return map;
     }
 
@@ -70,7 +70,7 @@ public record ReportSentEvent(String reportId, String kind, String from) {
         return new ReportSentEvent(
                 EventPayloads.string(map, "report_id", TYPE),
                 EventPayloads.string(map, "kind", TYPE),
-                EventPayloads.string(map, "from", TYPE));
+                ReportFrom.fromMap(EventPayloads.object(map, "from", TYPE)));
     }
 
     /**

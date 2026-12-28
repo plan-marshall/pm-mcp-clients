@@ -117,9 +117,9 @@ class PlanChangesScenarioTest {
 
     private static HttpResponse broadcastPayload(MockRuntime runtime, String event,
             Map<String, Object> data) throws IOException {
-        var body = JsonTree.write(Map.of("event", event, "data", data));
+        var body = Broadcasts.body(event, data);
         return new UnixSocketHttpClient(runtime.socketPath())
-                .send(HttpRequest.json("POST", "/mock/broadcast", body));
+                .send(HttpRequest.json("POST", "/mock/broadcast", Broadcasts.sorted(body)));
     }
 
     private static String scenarioJson() throws IOException {
@@ -1306,10 +1306,10 @@ class PlanChangesScenarioTest {
             payload.put("at", "2026-10-16T15:40:00Z");
             payload.put("scope", Map.of("kind", "plan", "id", data.get("plan_id"),
                     "project_id", "pm-mcp-clients"));
-            var event = new LinkedHashMap<String, Object>();
+            // The capture an announcement carries is the mock's own fact: a client reads the list for it.
+            var event = new LinkedHashMap<String, Object>(Broadcasts.sorted(
+                    Map.of("event", PlanChangeCapturedEvent.EVENT_NAME, "data", payload)));
             event.put("after_ms", afterMs);
-            event.put("event", PlanChangeCapturedEvent.EVENT_NAME);
-            event.put("data", payload);
             events.add(event);
             return JsonTree.write(root);
         }

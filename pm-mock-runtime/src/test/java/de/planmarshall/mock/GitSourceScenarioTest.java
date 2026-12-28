@@ -67,10 +67,6 @@ class GitSourceScenarioTest {
                     assertTrue(observation.writable());
                     assertEquals(ScreeningOutcome.CLEAN, observation.screening());
                     assertEquals(1, observation.untrustedCount());
-
-                    var event = sse.next();
-                    assertNotNull(event);
-                    assertEquals("source.pr_observed", event.event());
                 }
             }
         }
@@ -200,7 +196,7 @@ class GitSourceScenarioTest {
 
                     var event = sse.next();
                     assertNotNull(event);
-                    assertEquals("source.local_changes_captured", event.event());
+                    assertEquals("scope.started", event.event());
                 }
             }
         }

@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import java.util.Objects;
 import java.util.Set;
 
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -50,7 +52,6 @@ import de.planmarshall.api.control.EpicWaitReason;
 import de.planmarshall.api.control.HoldChangedEvent;
 import de.planmarshall.api.control.HoldKind;
 import de.planmarshall.api.control.HoldRecord;
-import de.planmarshall.api.control.PlanControlEvent;
 import de.planmarshall.api.control.PlanSettingsRecord;
 import de.planmarshall.api.control.PlanSettingsUpdateResult;
 import de.planmarshall.api.control.ReviewDisposition;
@@ -79,6 +80,7 @@ import de.planmarshall.mock.runtime.MockTiming;
 class ControlScenarioTest {
 
     private static final String AUTH_HEADER = "Authorization";
+    private static final String SCOPE_ENDED = "scope.ended";
     private static final String READY = StandardScenarios.RUNNING_WORK + "#control.ready";
     /** The answer naming the open proposal of the plan fix-relay in the state control.chat. */
     private static final String PROPOSAL_ANSWER = new ProposalAnswerRequest("T-0003").toJson();
@@ -228,7 +230,7 @@ class ControlScenarioTest {
 
         @Test
         @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-        @DisplayName("cancelling a held plan announces hold.cleared and plan.cancelled and empties holds")
+        @DisplayName("cancelling a held plan announces hold.cleared and scope.ended and empties holds")
         void planCancelClearsHoldAndAnnouncesIt() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.holds")) {
                 var reason = Generators.letterStrings(4, 12).next();
@@ -245,15 +247,14 @@ class ControlScenarioTest {
                             .filter(e -> HoldChangedEvent.EVENT_CLEARED.equals(e.event()))
                             .toList();
                     var planCancelled = events.stream()
-                            .filter(e -> PlanControlEvent.EVENT_CANCELLED.equals(e.event()))
+                            .filter(e -> SCOPE_ENDED.equals(e.event()))
                             .toList();
 
-                    assertAll("cancelling held plan clears hold H-0001 and emits hold.cleared and plan.cancelled",
+                    assertAll("cancelling held plan clears hold H-0001 and emits hold.cleared and scope.ended",
                             () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty(), "holds should be empty"),
                             () -> assertEquals(1, cleared.size(), "one hold.cleared expected: " + events),
-                            () -> assertEquals("H-0001", HoldChangedEvent.fromJson(
-                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()),
-                            () -> assertEquals(1, planCancelled.size(), "one plan.cancelled expected: " + events),
+                            () -> assertEquals("H-0001", member(cleared.getFirst(), "hold_id")),
+                            () -> assertEquals(1, planCancelled.size(), "one scope.ended expected: " + events),
                             () -> assertEquals(reason, JsonTree.string(
                                     JsonTree.asObject(JsonTree.parse(planCancelled.getFirst().data())), "reason")));
                 }
@@ -367,8 +368,7 @@ class ControlScenarioTest {
                             () -> assertEquals(Boolean.TRUE, cancelled.get("released")),
                             () -> assertTrue(holds(runtime, "fix-relay").isEmpty()),
                             () -> assertEquals(1, cleared.size(), cleared.toString()),
-                            () -> assertEquals("H-2001", HoldChangedEvent.fromJson(
-                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()),
+                            () -> assertEquals("H-2001", member(cleared.getFirst(), "hold_id")),
                             () -> assertEquals("running", actions(runtime, "fix-relay").state(),
                                     "the plan goes on: the wait routes the cancelled run"));
                 }
@@ -545,9 +545,8 @@ class ControlScenarioTest {
 
                     var event = stream.events().next();
                     assertNotNull(event, "the stream ended");
-                    assertEquals(PlanControlEvent.EVENT_CANCELLED, event.event());
-                    assertEquals("relay-cursor-order",
-                            JsonTree.string(JsonTree.asObject(JsonTree.parse(event.data())), "plan_id"));
+                    assertEquals(SCOPE_ENDED, event.event());
+                    assertEquals("relay-cursor-order", member(event, "id"));
 
                     var statuses = rowStatuses(epic(runtime, "relay-hardening"));
                     assertAll("the epic and the plans that ran have ended",
@@ -584,7 +583,7 @@ class ControlScenarioTest {
 
         @Test
         @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-        @DisplayName("brings an already-ended plan's row to cancelled without a second plan.cancelled")
+        @DisplayName("brings an already-ended plan's row to cancelled without a second scope.ended")
         void cancelBringsEndedPlanRowToCancelledWithoutSecondEvent() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
                 var planReason = Generators.letterStrings(4, 12).next();
@@ -602,7 +601,7 @@ class ControlScenarioTest {
                     assertEquals(200, epicCancel.status());
 
                     var cancelledEvents = drainPlanEvents(runtime, stream, "relay-cursor-order").stream()
-                            .filter(e -> PlanControlEvent.EVENT_CANCELLED.equals(e.event()))
+                            .filter(e -> SCOPE_ENDED.equals(e.event()))
                             .toList();
 
                     var epicResource = epic(runtime, "relay-hardening");
@@ -612,14 +611,14 @@ class ControlScenarioTest {
                             .filter(row -> "relay-cursor-order".equals(row.planId()))
                             .findFirst()
                             .orElseThrow();
-                    assertAll("ended plan row is cancelled, every non-shipped row is cancelled, and one plan.cancelled fired",
+                    assertAll("ended plan row is cancelled, every non-shipped row is cancelled, and one scope.ended fired",
                             () -> assertEquals("cancelled", cursorRow.status()),
                             () -> assertEquals(7, statuses.size()),
                             () -> assertEquals("shipped", statuses.getFirst()),
                             () -> assertEquals(1, statuses.stream().filter("shipped"::equals).count()),
                             () -> assertEquals(6, statuses.stream().filter("cancelled"::equals).count(),
                                     "every non-shipped row should be cancelled: " + statuses),
-                            () -> assertEquals(1, cancelledEvents.size(), "exactly one plan.cancelled expected"),
+                            () -> assertEquals(1, cancelledEvents.size(), "exactly one scope.ended expected"),
                             () -> assertEquals(planReason,
                                     JsonTree.string(JsonTree.asObject(
                                             JsonTree.parse(cancelledEvents.getFirst().data())), "reason")));
@@ -632,8 +631,8 @@ class ControlScenarioTest {
         @DisplayName("an epic cancel keeps the outcome of a plan that ended by a scope.ended event")
         void cancelKeepsTheOutcomeOfAnEndedPlan() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
-                runtime.engine().broadcast("scope.ended",
-                        Map.of("plan_id", "relay-cursor-order", "outcome", "failed",
+                runtime.engine().broadcast(SCOPE_ENDED,
+                        Map.of("kind", "plan", "id", "relay-cursor-order", "outcome", "failed",
                                 "scope", Map.of("kind", "plan", "id", "relay-cursor-order",
                                         "project_id", "pm-mcp-clients")));
 
@@ -675,8 +674,7 @@ class ControlScenarioTest {
                     assertAll("epic cancel clears holds and publishes hold.cleared on plan stream",
                             () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty(), "holds should be empty"),
                             () -> assertEquals(1, cleared.size(), "one hold.cleared expected: " + events),
-                            () -> assertEquals("H-0001", HoldChangedEvent.fromJson(
-                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()));
+                            () -> assertEquals("H-0001", member(cleared.getFirst(), "hold_id")));
                 }
             }
         }
@@ -686,8 +684,7 @@ class ControlScenarioTest {
         @DisplayName("epic cancel with with_plans clears and announces holds left on an already-ended plan")
         void epicCancelClearsHoldLeftOnAlreadyEndedPlan() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
-                runtime.engine().broadcast(PlanControlEvent.EVENT_CANCELLED,
-                        Map.of("plan_id", "relay-cursor-order", "state", "ended"));
+                runtime.engine().broadcast(SCOPE_ENDED, Map.of("kind", "plan", "id", "relay-cursor-order"));
                 var reason = Generators.letterStrings(4, 12).next();
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 var auth = "Bearer " + runtime.token();
@@ -702,16 +699,15 @@ class ControlScenarioTest {
                             .filter(e -> HoldChangedEvent.EVENT_CLEARED.equals(e.event()))
                             .toList();
                     var planCancelled = events.stream()
-                            .filter(e -> PlanControlEvent.EVENT_CANCELLED.equals(e.event()))
+                            .filter(e -> SCOPE_ENDED.equals(e.event()))
                             .toList();
 
-                    assertAll("ended child hold is cleared and announced without a second plan.cancelled",
+                    assertAll("ended child hold is cleared and announced without a second scope.ended",
                             () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty(), "holds should be empty"),
                             () -> assertEquals(1, cleared.size(), "one hold.cleared expected: " + events),
-                            () -> assertEquals("H-0001", HoldChangedEvent.fromJson(
-                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()),
+                            () -> assertEquals("H-0001", member(cleared.getFirst(), "hold_id")),
                             () -> assertTrue(planCancelled.isEmpty(),
-                                    "no second plan.cancelled expected: " + planCancelled));
+                                    "no second scope.ended expected: " + planCancelled));
                 }
             }
         }
@@ -731,7 +727,7 @@ class ControlScenarioTest {
 
                     var event = stream.events().next();
                     assertNotNull(event, "the stream ended");
-                    assertEquals(PlanControlEvent.EVENT_RESUMED, event.event());
+                    assertEquals("activity.changed", event.event());
                     assertEquals("relay-reconnect-metrics",
                             JsonTree.string(JsonTree.asObject(JsonTree.parse(event.data())), "plan_id"));
                 }
@@ -758,8 +754,7 @@ class ControlScenarioTest {
         @DisplayName("does not start a staged row whose plan an event already ended")
         void endedPlanIsNotStarted() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
-                runtime.engine().broadcast(PlanControlEvent.EVENT_CANCELLED,
-                        Map.of("plan_id", "relay-reconnect-metrics", "state", "ended"));
+                runtime.engine().broadcast(SCOPE_ENDED, Map.of("kind", "plan", "id", "relay-reconnect-metrics"));
 
                 var answer = JsonTree.asObject(JsonTree.parse(
                         post(runtime, "/api/v1/epics/relay-hardening/actions/next", "{}").bodyText()));
@@ -1104,13 +1099,19 @@ class ControlScenarioTest {
 
     private static List<SseEvent> drainPlanEvents(MockRuntime runtime,
             HttpExchange stream, String planId) throws Exception {
-        var sentinel = "test.sentinel." + Generators.letterStrings(4, 8).next().toLowerCase();
-        runtime.engine().broadcast(sentinel, Map.of("plan_id", planId));
+        // The mock sends only what the catalogue has, so the end of the drain is a check result of a random id.
+        var sentinel = "sentinel-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        runtime.engine().broadcast("check.result", Map.of("check_id", sentinel, "result", "pass"),
+                Map.of("plan_id", planId));
         var collected = new ArrayList<SseEvent>();
         SseEvent event;
-        while ((event = stream.events().next()) != null && !sentinel.equals(event.event())) {
+        while ((event = stream.events().next()) != null && !sentinel.equals(member(event, "check_id"))) {
             collected.add(event);
         }
         return collected;
+    }
+
+    private static @Nullable String member(SseEvent event, String name) throws IOException {
+        return JsonTree.string(JsonTree.asObject(JsonTree.parse(event.data())), name);
     }
 }

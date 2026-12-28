@@ -233,7 +233,7 @@ class ChatProposalRefusalTest {
     }
 
     private static void broadcast(MockRuntime runtime, String event, Map<String, Object> data) throws IOException {
-        var response = post(runtime, BROADCAST, JsonTree.write(Map.of("event", event, "data", data)));
+        var response = post(runtime, BROADCAST, Broadcasts.body(event, data));
         assertEquals(200, response.status(), response.bodyText());
     }
 

@@ -156,7 +156,8 @@ class EventPayloadRecordsTest {
                                 .toMap()),
                 Arguments.of("decision.closed", payload("address", text(), "revision", count(), "closure", "answered"),
                         (Codec) map -> DecisionClosedEvent.fromJson(DecisionClosedEvent.fromMap(map).toJson()).toMap()),
-                Arguments.of("report.sent", payload("report_id", text(), "kind", "plan.ended", "from", text()),
+                Arguments.of("report.sent", payload("report_id", text(), "kind", "plan.ended", "from",
+                        payload("project_id", text(), "plan_id", text())),
                         (Codec) map -> ReportSentEvent.fromJson(ReportSentEvent.fromMap(map).toJson()).toMap()),
                 Arguments.of("report.read", payload("report_ids", List.of(text(), text())),
                         (Codec) map -> ReportReadEvent.fromJson(ReportReadEvent.fromMap(map).toJson()).toMap()));

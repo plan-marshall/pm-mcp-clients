@@ -624,7 +624,7 @@ class ChatProposalsTest {
                 try (var stream = open(runtime, ENDED_PLAN_EVENTS)) {
 
                     var broadcast = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.json("POST",
-                            "/mock/broadcast", JsonTree.write(Map.of("event", "chat.proposal", "data", data))));
+                            "/mock/broadcast", Broadcasts.sorted(JsonTree.write(Map.of("event", "chat.proposal", "data", data)))));
 
                     assertEquals(200, broadcast.status(), broadcast.bodyText());
                     var told = proposalData(stream.events(), chat.id(), "applied");
@@ -650,7 +650,7 @@ class ChatProposalsTest {
                 try (var stream = open(runtime, "/api/v1/plans/" + planId + "/events")) {
 
                     var broadcast = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.json("POST",
-                            "/mock/broadcast", JsonTree.write(Map.of("event", "chat.proposal", "data", data))));
+                            "/mock/broadcast", Broadcasts.sorted(JsonTree.write(Map.of("event", "chat.proposal", "data", data)))));
 
                     assertEquals(200, broadcast.status(), broadcast.bodyText());
                     var told = proposalData(stream.events(), chat.id(), "applied");
@@ -915,7 +915,7 @@ class ChatProposalsTest {
      */
     private static void endAtRunTime(MockRuntime runtime, Map<String, Object> data) throws IOException {
         var response = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.json("POST",
-                "/mock/broadcast", JsonTree.write(Map.of("event", "scope.ended", "data", data))));
+                "/mock/broadcast", Broadcasts.sorted(JsonTree.write(Map.of("event", "scope.ended", "data", data)))));
         assertEquals(200, response.status(), response.bodyText());
     }
 

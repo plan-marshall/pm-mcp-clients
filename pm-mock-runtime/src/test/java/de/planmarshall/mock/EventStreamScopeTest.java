@@ -58,7 +58,7 @@ class EventStreamScopeTest {
                 var firstPlanEvents = firstPlanStream.events();
                 var secondPlanEvents = secondPlanStream.events();
 
-                runtime.engine().broadcast("phase.changed", Map.of(
+                Broadcasts.announce(runtime.engine(), "phase.changed", Map.of(
                         "plan_id", firstPlan, "phase", "execute", "project_id", "pm-mcp-clients"));
 
                 assertEquals("phase.changed", machineEvents.next().event());
@@ -69,7 +69,7 @@ class EventStreamScopeTest {
                 assertEquals("plan", JsonTree.string(JsonTree.object(data, "scope"), "kind"));
 
                 // The unrelated plan stream sees only its own event.
-                runtime.engine().broadcast("phase.changed", Map.of("plan_id", secondPlan, "phase", "refine"));
+                Broadcasts.announce(runtime.engine(), "phase.changed", Map.of("plan_id", secondPlan, "phase", "refine"));
                 var other = secondPlanEvents.next();
                 assertEquals(secondPlan, JsonTree.string(JsonTree.asObject(JsonTree.parse(other.data())), "plan_id"));
             }
@@ -89,15 +89,15 @@ class EventStreamScopeTest {
             var thirdCheck = "third-" + Generators.letterStrings(4, 10).next().toLowerCase();
             try (var first = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
                 var events = first.events();
-                runtime.engine().broadcast("check.result", Map.of("check_id", firstCheck, "result", "pass"));
+                Broadcasts.announce(runtime.engine(), "check.result", Map.of("check_id", firstCheck, "result", "pass"));
                 var seen = events.next();
                 assertEquals("check.result", seen.event());
                 assertNotNull(seen.id());
                 lastId = seen.id();
             }
 
-            runtime.engine().broadcast("check.result", Map.of("check_id", secondCheck, "result", "fail"));
-            runtime.engine().broadcast("check.result", Map.of("check_id", thirdCheck, "result", "pass"));
+            Broadcasts.announce(runtime.engine(), "check.result", Map.of("check_id", secondCheck, "result", "fail"));
+            Broadcasts.announce(runtime.engine(), "check.result", Map.of("check_id", thirdCheck, "result", "pass"));
 
             try (var resumed = client.open(HttpRequest.get("/api/v1/events")
                          .withHeader("Authorization", auth)
@@ -131,7 +131,7 @@ class EventStreamScopeTest {
             String lastId;
             try (var first = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
                 var events = first.events();
-                runtime.engine().broadcast("check.result", Map.of("check_id", "version", "result", "pass"));
+                Broadcasts.announce(runtime.engine(), "check.result", Map.of("check_id", "version", "result", "pass"));
                 lastId = events.next().id();
             }
 
@@ -155,13 +155,13 @@ class EventStreamScopeTest {
             String lastId;
             try (var first = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
                 var events = first.events();
-                runtime.engine().broadcast("check.result", Map.of("check_id", "v1", "result", "pass"));
+                Broadcasts.announce(runtime.engine(), "check.result", Map.of("check_id", "v1", "result", "pass"));
                 lastId = events.next().id();
             }
 
             runtime.engine().goToState("overview.running");
 
-            runtime.engine().broadcast("check.result", Map.of("check_id", "v2", "result", "pass"));
+            Broadcasts.announce(runtime.engine(), "check.result", Map.of("check_id", "v2", "result", "pass"));
 
             try (var resumed = client.open(HttpRequest.get("/api/v1/events")
                          .withHeader("Authorization", auth)

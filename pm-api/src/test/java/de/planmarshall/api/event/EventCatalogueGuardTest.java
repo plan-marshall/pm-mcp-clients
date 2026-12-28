@@ -81,6 +81,7 @@ import de.planmarshall.api.process.SubworkflowReturnedEvent;
 import de.planmarshall.api.process.TaskOffTrackEvent;
 import de.planmarshall.api.process.TokensChangedEvent;
 import de.planmarshall.api.project.ProjectChangedEvent;
+import de.planmarshall.api.report.ReportFrom;
 import de.planmarshall.api.report.ReportReadEvent;
 import de.planmarshall.api.report.ReportSentEvent;
 import de.planmarshall.api.system.CleanupDecidedEvent;
@@ -297,7 +298,7 @@ class EventCatalogueGuardTest {
             exact(ChatEndedEvent.class, EventName.CHAT_ENDED,
                     () -> new ChatEndedEvent("chat-1", ChatEndedEvent.EndedBy.OPERATOR, "web", "device-1").toMap()),
             exact(ReportSentEvent.class, EventName.REPORT_SENT,
-                    () -> new ReportSentEvent("report-1", "plan.ended", "runtime").toMap()),
+                    () -> new ReportSentEvent("report-1", "plan.ended", new ReportFrom("project-1", null, "plan-1")).toMap()),
             exact(ReportReadEvent.class, EventName.REPORT_READ,
                     () -> new ReportReadEvent(List.of("report-1", "report-2")).toMap()),
             subset(ActivityEvent.class, EventName.ACTIVITY, Map::of));

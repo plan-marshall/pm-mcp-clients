@@ -161,7 +161,9 @@ class ChatNarrativeCompletenessTest {
                                 List.of(new DecisionOption("1", "Proceed", null, null, null, null)),
                                 null, null, null, null, false, false)),
                         Instant.now(), false, null, null, null, "pm-mcp-core", PLAN, null, null);
-                broadcast(runtime, DecisionOpenedEvent.EVENT_NAME, new DecisionOpenedEvent(envelope).toMap());
+                broadcast(runtime, DecisionOpenedEvent.EVENT_NAME, Map.of(
+                        "address", PLAN + "/" + envelope.id(), "revision", envelope.revision(),
+                        "decision", envelope.toMap()));
 
                 var lines = allNoticeLines(read(runtime, routes));
                 assertAll("native decision.opened narrative line",
@@ -173,7 +175,7 @@ class ChatNarrativeCompletenessTest {
         }
 
         @Test
-        @DisplayName("actions/pause and plan.paused narrate pausing with point and then paused")
+        @DisplayName("actions/pause and activity.changed narrate pausing with point and then paused")
         void pausingAndPausedPins() throws Exception {
             var pausePlan = "fix-relay";
             var routes = ChatRoutes.plan(pausePlan);
@@ -182,7 +184,7 @@ class ChatNarrativeCompletenessTest {
                         "{\"point\":\"phase\"}");
                 assertEquals(200, pausedResp.status(), pausedResp.bodyText());
 
-                broadcast(runtime, "plan.paused", Map.of("plan_id", pausePlan, "state", "paused", "channel", "cli"));
+                broadcast(runtime, "activity.changed", Map.of("plan_id", pausePlan, "activity", "paused", "channel", "cli"));
                 var lines = allNoticeLines(read(runtime, routes));
                 assertAll("pausing then paused lines",
                         () -> assertEquals(List.of("chat.line.plan_pausing", "chat.line.plan_paused"),
@@ -225,7 +227,7 @@ class ChatNarrativeCompletenessTest {
         }
 
         @Test
-        @DisplayName("applied revision emits instance.changed with cause chat and single version_changed line")
+        @DisplayName("applied revision emits instance.changed with the catalogue's members and single version_changed line")
         void appliedRevisionEmitsInstanceChanged() throws Exception {
             var routes = ChatRoutes.plan(PLAN);
             try (var runtime = ordered(CHAT_STATE)) {
@@ -247,8 +249,10 @@ class ChatNarrativeCompletenessTest {
                     assertAll("applied revision instance.changed and single narrative line",
                             () -> assertEquals(2, Objects.requireNonNull(JsonTree.integer(seenInstance,
                                     "instance_version")).intValue()),
-                            () -> assertEquals("chat", seenInstance.get("cause")),
-                            () -> assertInstanceOf(Map.class, seenInstance.get("origin")),
+                            () -> assertFalse(seenInstance.containsKey("cause"),
+                                    "the catalogue gives instance.changed no cause: " + seenInstance),
+                            () -> assertFalse(seenInstance.containsKey("origin"),
+                                    "the catalogue gives instance.changed no origin: " + seenInstance),
                             () -> assertEquals(1, versionLines.size()));
                 }
             }
@@ -478,7 +482,7 @@ class ChatNarrativeCompletenessTest {
     }
 
     private static void broadcast(MockRuntime runtime, String event, Map<String, Object> data) throws IOException {
-        var response = post(runtime, BROADCAST, JsonTree.write(Map.of("event", event, "data", data)));
+        var response = post(runtime, BROADCAST, Broadcasts.body(event, data));
         assertEquals(200, response.status(), response.bodyText());
     }
 

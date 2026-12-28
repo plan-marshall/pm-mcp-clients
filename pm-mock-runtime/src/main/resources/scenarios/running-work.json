@@ -4875,7 +4875,9 @@
               "kind": "workspace",
               "project_id": "pm-mcp-clients"
             },
-            "project_id": "pm-mcp-clients",
+            "project_id": "pm-mcp-clients"
+          },
+          "mock": {
             "plan_id": "drop-legacy-api"
           }
         },
@@ -4890,8 +4892,12 @@
               "id": "drop-legacy-api",
               "project_id": "pm-mcp-clients"
             },
-            "plan_id": "drop-legacy-api",
-            "outcome": "merged"
+            "outcome": "merged",
+            "kind": "plan",
+            "id": "drop-legacy-api"
+          },
+          "mock": {
+            "plan_id": "drop-legacy-api"
           }
         }
       ]
@@ -5202,6 +5208,10 @@
               "kind": "workspace",
               "project_id": "pm-mcp-clients"
             },
+            "kind": "project",
+            "id": "pm-mcp-clients"
+          },
+          "mock": {
             "project_id": "pm-mcp-clients",
             "plan_id": "relay-metrics"
           }
@@ -5392,10 +5402,16 @@
               "kind": "workspace",
               "project_id": "pm-mcp-clients"
             },
+            "kind": "project",
+            "id": "pm-mcp-clients",
+            "needs_operator": {
+              "count": 11,
+              "items": []
+            }
+          },
+          "mock": {
             "project_id": "pm-mcp-clients",
-            "plan_id": "drop-legacy-api",
-            "kind": "decision",
-            "count": 11
+            "plan_id": "drop-legacy-api"
           }
         }
       ]
@@ -5470,7 +5486,9 @@
               "kind": "workspace",
               "project_id": "pm-mcp-core"
             },
-            "project_id": "pm-mcp-core",
+            "project_id": "pm-mcp-core"
+          },
+          "mock": {
             "plan_id": "nightly-reports"
           }
         }
@@ -7189,8 +7207,10 @@
               "kind": "workspace",
               "project_id": "pm-mcp-clients"
             },
-            "plan_id": "fix-relay",
             "instance_version": 2
+          },
+          "mock": {
+            "plan_id": "fix-relay"
           }
         }
       ]
@@ -7222,7 +7242,9 @@
               "id": "fix-relay",
               "project_id": "pm-mcp-clients"
             },
-            "plan_id": "fix-relay",
+            "plan_id": "fix-relay"
+          },
+          "mock": {
             "task_id": "TASK-003"
           }
         }
@@ -7256,9 +7278,12 @@
               "project_id": "pm-mcp-clients"
             },
             "plan_id": "fix-relay",
-            "task_id": "TASK-003",
             "signal": "repeating",
-            "action": "show"
+            "action": "show",
+            "queue_task_id": "TASK-003"
+          },
+          "mock": {
+            "task_id": "TASK-003"
           }
         }
       ]
@@ -7537,12 +7562,16 @@
               "id": "fix-relay",
               "project_id": "pm-mcp-clients"
             },
-            "plan_id": "fix-relay",
-            "total": 512000,
-            "input": 470000,
-            "output": 42000,
-            "measured_tasks": 17,
-            "tasks_total": 17
+            "total_tokens": 512000,
+            "tokens_in": 470000,
+            "tokens_out": 42000,
+            "coverage": {
+              "tasks_total": 17,
+              "tasks_measured": 17
+            }
+          },
+          "mock": {
+            "plan_id": "fix-relay"
           }
         }
       ]
@@ -7946,10 +7975,13 @@
               "id": "fix-relay",
               "project_id": "pm-mcp-clients"
             },
-            "plan_id": "fix-relay",
-            "not_measured": true,
-            "tasks_total": 17,
-            "tasks_measured": 0
+            "coverage": {
+              "tasks_total": 17,
+              "tasks_measured": 0
+            }
+          },
+          "mock": {
+            "plan_id": "fix-relay"
           }
         }
       ]
@@ -8480,9 +8512,13 @@
               "id": "fix-relay",
               "project_id": "pm-mcp-clients"
             },
+            "channel": "web",
+            "address": "fix-relay/Q-007",
+            "revision": 1
+          },
+          "mock": {
             "id": "Q-007",
-            "answer": "2",
-            "channel": "web"
+            "answer": "2"
           }
         },
         {
@@ -8496,8 +8532,12 @@
               "id": "fix-relay",
               "project_id": "pm-mcp-clients"
             },
-            "id": "Q-007",
-            "closure": "answered"
+            "closure": "answered",
+            "address": "fix-relay/Q-007",
+            "revision": 1
+          },
+          "mock": {
+            "id": "Q-007"
           }
         }
       ]
@@ -8878,6 +8918,10 @@
               "id": "fix-relay",
               "project_id": "pm-mcp-clients"
             },
+            "address": "fix-relay/Q-007",
+            "revision": 2
+          },
+          "mock": {
             "decision_id": "Q-007",
             "change": "withdrawn",
             "replaced_by": "Q-009"

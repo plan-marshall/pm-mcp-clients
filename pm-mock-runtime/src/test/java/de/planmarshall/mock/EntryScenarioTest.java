@@ -455,7 +455,7 @@ class EntryScenarioTest {
                 assertEquals("stream.closed", terminated.event());
                 var data = JsonTree.asObject(JsonTree.parse(terminated.data()));
                 assertEquals("device_revoked", JsonTree.string(data, "reason"));
-                assertEquals("the terminal client", JsonTree.string(data, "revoked_by"));
+                assertEquals("cli", JsonTree.string(data, "channel"));
             }
         }
     }

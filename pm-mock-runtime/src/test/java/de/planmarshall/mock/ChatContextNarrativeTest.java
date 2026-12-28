@@ -317,7 +317,7 @@ class ChatContextNarrativeTest {
 
     private static void broadcast(MockRuntime runtime, String event, Map<String, Object> data) throws IOException {
         var response = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.json("POST", BROADCAST,
-                JsonTree.write(Map.of("event", event, "data", data))).withHeader(AUTH_HEADER,
+                Broadcasts.body(event, data)).withHeader(AUTH_HEADER,
                 "Bearer " + runtime.token()));
         assertEquals(200, response.status(), response.bodyText());
     }

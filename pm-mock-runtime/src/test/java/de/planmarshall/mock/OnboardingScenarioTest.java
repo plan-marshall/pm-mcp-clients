@@ -56,7 +56,6 @@ import de.planmarshall.api.onboarding.MachineOnboardingState;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.onboarding.OnboardingAspect;
-import de.planmarshall.api.onboarding.OnboardingStepCompletedEvent;
 import de.planmarshall.api.onboarding.TokenUsageCoverage;
 import de.planmarshall.api.speech.SpeechProvider;
 import de.planmarshall.mock.runtime.MockTiming;
@@ -185,11 +184,10 @@ class OnboardingScenarioTest {
 
                     var event = sse.next();
                     assertNotNull(event);
-                    assertEquals(OnboardingStepCompletedEvent.EVENT_NAME, event.event());
+                    assertEquals("progress.changed", event.event());
                     var data = JsonTree.asObject(JsonTree.parse(event.data()));
-                    assertEquals(OnboardingAspect.LANGUAGE.wireValue(), JsonTree.string(data, "aspect"));
-                    assertEquals("harness.consent", JsonTree.string(data, "state"));
-                    assertEquals(1, JsonTree.integer(data, "completed_steps"));
+                    assertEquals(1, JsonTree.integer(data, "done"));
+                    assertEquals(7, JsonTree.integer(data, "of"));
 
                     // a declined required consent stays
                     assertEquals("harness.consent", step(client, auth, "no").get("state"));
@@ -569,7 +567,7 @@ class OnboardingScenarioTest {
 
                     var changed = sse.next();
                     assertNotNull(changed);
-                    assertEquals("machine.settings_changed", changed.event());
+                    assertEquals("settings.changed", changed.event());
 
                     var stale = client.send(HttpRequest.json("PUT", "/api/v1/machine/settings",
                             "{\"key\":\"documents_mode\",\"value\":\"move\",\"revision\":4}")

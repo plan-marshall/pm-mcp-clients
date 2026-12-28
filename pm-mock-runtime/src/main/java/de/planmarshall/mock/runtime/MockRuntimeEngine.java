@@ -78,7 +78,6 @@ import de.planmarshall.api.control.HoldResolutionRequest;
 import de.planmarshall.api.control.HoldResolutionResult;
 import de.planmarshall.api.control.PlanAction;
 import de.planmarshall.api.control.PlanActionRequest;
-import de.planmarshall.api.control.PlanControlEvent;
 import de.planmarshall.api.control.PlanSettingsRecord;
 import de.planmarshall.api.control.PlanSettingsUpdateRequest;
 import de.planmarshall.api.control.PlanSettingsUpdateResult;
@@ -135,13 +134,12 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.DocumentsMode;
 import de.planmarshall.api.onboarding.MachineOnboardingState;
-import de.planmarshall.api.onboarding.MachineSettingsChangedEvent;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.onboarding.OnboardingAspect;
-import de.planmarshall.api.onboarding.OnboardingStepCompletedEvent;
 import de.planmarshall.api.onboarding.PlanDefaults;
 import de.planmarshall.api.overview.ActiveEpicSummary;
+import de.planmarshall.api.overview.ActivityChangedEvent;
 import de.planmarshall.api.overview.ChangeSize;
 import de.planmarshall.api.overview.FindKind;
 import de.planmarshall.api.overview.FindMatch;
@@ -155,11 +153,9 @@ import de.planmarshall.api.project.BeingAddedProject;
 import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.FavouritesUpdateRequest;
 import de.planmarshall.api.project.ProjectChangedEvent;
-import de.planmarshall.api.project.ProjectEnrolledEvent;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.project.ProjectReadiness;
 import de.planmarshall.api.project.ProjectReleaseResult;
-import de.planmarshall.api.project.ProjectReleasedEvent;
 import de.planmarshall.api.project.ReleaseWaitStatus;
 import de.planmarshall.api.report.ChangeMapRecord;
 import de.planmarshall.api.report.DecisionRecord;
@@ -171,6 +167,8 @@ import de.planmarshall.api.report.ReplanningRecord;
 import de.planmarshall.api.report.ReportFrom;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportKind;
+import de.planmarshall.api.report.ReportReadEvent;
+import de.planmarshall.api.report.ReportSentEvent;
 import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.api.report.TokenBreakdownItem;
 import de.planmarshall.api.report.TokenComponentRecord;
@@ -213,6 +211,7 @@ import de.planmarshall.api.start.RecipeRef;
 import de.planmarshall.api.start.SourceInput;
 import de.planmarshall.api.start.StartEpicRequest;
 import de.planmarshall.api.start.StartPlanRequest;
+import de.planmarshall.api.system.CleanupDecidedEvent;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.api.system.CleanupItemEntry;
 import de.planmarshall.api.system.CleanupJob;
@@ -222,6 +221,7 @@ import de.planmarshall.api.system.CleanupProjectItem;
 import de.planmarshall.api.system.CleanupResidue;
 import de.planmarshall.api.system.CleanupSummary;
 import de.planmarshall.api.system.ModelMetric;
+import de.planmarshall.api.system.RuntimeDrainingEvent;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeMetrics;
 import de.planmarshall.api.system.SystemSnapshot;
@@ -355,7 +355,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String WITHDRAW_STOP = METHOD_DELETE + " /api/v1/operator/runtime/stop";
     private static final String EVENT_STREAM_CLOSED = "stream.closed";
     private static final String KEY_REASON = "reason";
-    private static final String KEY_DETAILS = "details";
     private static final String CONST_FIX_RELAY = "fix-relay";
     private static final String CONST_RELAY_HARDENING = "relay-hardening";
     private static final String CONST_PM_MCP_CLIENTS = "pm-mcp-clients";
@@ -434,7 +433,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ERR_PROJECT_NOT_ENROLLED = "project_not_enrolled";
     private static final String ERR_SCOPE_NOT_FOUND = "scope_not_found";
     private static final String ERR_TARGET_NOT_FOUND = "target_not_found";
-    private static final String EVENT_PROJECT_CHANGED = "project.changed";
     private static final String KEY_PROJECT_ID = "project_id";
     private static final String KEY_NODE_ID = "node_id";
     private static final String KEY_TITLE = "title";
@@ -487,11 +485,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String FACT_ENROLMENT_TAMPERED = "enrolment_tampered";
     private static final long ENROLMENT_RECORDED_SIZE = 512L;
     private static final long ENROLMENT_CURRENT_SIZE = 540L;
-    private static final String EVENT_PROJECT_UNENROLLED = "project.unenrolled";
-    private static final String EVENT_STORE_EDIT_ACCEPTED = "store.edit_accepted";
-    private static final String KEY_STORE_PATH = "store_path";
     private static final String KEY_CURRENT_SHA256 = "current_sha256";
-    private static final String KEY_NEW_SHA256 = "new_sha256";
     private static final String KEY_STORE_PATH_QUERY = "path";
     private static final String ENROL_STORE_PATH = ".plan/marshal.json";
     private static final String ENROL_RECORDED_SHA256 =
@@ -598,6 +592,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STATUS_STAGED = "staged";
     /** The row status of a plan an epic's cancel ended with the epic. */
     private static final String STATUS_CANCELLED = "cancelled";
+    private static final String HOLD_KIND_CONDITION = "condition";
+    /** When the mock reminds of a postponed cleanup again. */
+    private static final String CLEANUP_REMIND_AT = "2026-10-19T03:00:00Z";
+    /** The steps of the machine's onboarding, the {@code of} of its {@code progress.changed}. */
+    private static final int ONBOARDING_STEPS = 7;
+    private static final Map<String, Object> MACHINE_SCOPE = new EventScope(EventScopeKind.MACHINE, null, null).toMap();
     /** The status of a project onboarding the operator abandoned. */
     private static final String STATUS_ABANDONED = "abandoned";
     private static final String STATUS_SHIPPED = "shipped";
@@ -632,7 +632,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String CHANNEL_WEB = "web";
     private static final String CHANNEL_CLI = "cli";
     /** The member the chat registry marks its own announcements with; it never reaches the wire. */
-    private static final String INTERNAL_KEY = "$internal";
+    private static final String INTERNAL_KEY = CatalogueEvents.INTERNAL_KEY;
     /** The body member a harness step names its chosen harnesses with. */
     private static final String KEY_CHOSEN_HARNESSES = "harnesses";
     /** The fact and body member that names the default harness. */
@@ -691,20 +691,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SUFFIX_PR_ADOPT = "/sources/pr/adopt";
     private static final String SUFFIX_LOCAL_PREVIEW = "/sources/local-changes/preview";
     private static final String SUFFIX_LOCAL_CAPTURE = "/sources/local-changes/capture";
-    private static final String EVENT_PLAN_STARTED = "plan.started";
-    private static final String EVENT_EPIC_STARTED = "epic.started";
-    private static final String EVENT_INTAKE_CREATED = "intake.created";
     private static final String SEGMENT_EPICS = "/epics/";
     private static final String PATH_DECOMPOSITION = "/decomposition";
     private static final String SUFFIX_DECOMPOSITION_CHECK = "/decomposition/check";
     private static final String SUFFIX_DECOMPOSITION_INSTRUCT = "/decomposition/instruct";
     private static final String SUFFIX_DECOMPOSITION_COMMIT = "/decomposition/commit";
-    private static final String EVENT_DECOMPOSITION_UPDATED = "epic.decomposition_updated";
-    private static final String EVENT_EPIC_LAUNCHABLE = "epic.launchable";
     private static final String MESSAGE_PLAN_NOT_FOUND = "Plan not found: ";
     private static final String MESSAGE_CLEANUP_JOB_NOT_FOUND = "Cleanup job not found: ";
-    private static final String EVENT_PR_OBSERVED = "source.pr_observed";
-    private static final String EVENT_LOCAL_CAPTURED = "source.local_changes_captured";
     private static final String ERR_PROJECT_NOT_READY = "project_not_ready";
     /**
      * The catalogue's code of a refused start: the state does not offer the act. The refusal's own
@@ -723,8 +716,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ERR_LANDING_FILES = "landing_files";
     private static final String KEY_PR_REFERENCE = "pr_url";
     private static final String KEY_PLAN_ID = "plan_id";
-    private static final String KEY_SNAPSHOT_COMMIT = "snapshot_commit";
-    private static final String KEY_LANE = "lane";
     private static final String ERR_PREVIEW_STALE = "preview_stale";
     private static final String ERR_NO_LOCAL_CHANGES = "no_local_changes";
     private static final String CONST_LANDING_PR = "pr";
@@ -735,8 +726,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_LESSONS = "lessons";
     private static final String KEY_LESSON_ID = "lesson_id";
     private static final String ACTION_LESSON_RELEASE = "/actions/lesson_release";
-    private static final String EVENT_LESSON_CLAIMED = "source.lesson_claimed";
-    private static final String EVENT_LESSON_RETIRED = "source.lesson_retired";
     private static final String REASON_LESSON_CLAIMED_ELSEWHERE = "lesson_claimed_elsewhere";
     private static final String UPSTREAM_LESSON = "les-0007";
     private static final String REASON_LESSON_RETIRED = "lesson_retired";
@@ -778,9 +767,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String SEGMENT_WORKFLOWS = "/workflows";
     private static final String SEGMENT_CATALOGUE = "/catalogue";
     private static final String SEGMENT_VALIDATE = "/validate";
-    private static final String EVENT_UNIT_PLACED = "unit.placed";
-    private static final String EVENT_UNIT_LANDED = "unit.landed";
-    private static final String EVENT_UNIT_REMOVED = "unit.removed";
     private static final String ERR_UNIT_NAME_INVALID = "unit_name_invalid";
     private static final String ERR_UNIT_NOT_DESIGNABLE = "unit_not_designable";
     private static final String ERR_NO_PROJECT_TO_COMPOSE = "no_project_to_compose";
@@ -788,9 +774,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ERR_UNIT_INVALID = "unit_invalid";
     private static final String FIELD_UNIT = "unit";
     private static final String FIELD_TEXT = "text";
-    private static final String FIELD_TARGET = "target";
     private static final String FIELD_FINDINGS = "findings";
-    private static final String FIELD_CATALOGUE_DIGEST = "catalogue_digest";
     private static final String FIELD_DIGEST = "digest";
     private static final String FIELD_AUTHOR = "author";
     private static final String FIELD_RELEASE = "release";
@@ -2586,8 +2570,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return {@code true} when the payload names the drain it belongs to by its generation
      */
     private static boolean namesDrainGeneration(Object data) {
-        var payload = JsonTree.asObject(data);
-        return payload != null && JsonTree.number(payload, KEY_DRAIN_GENERATION) != null;
+        return JsonTree.number(CatalogueEvents.viewOf(payloadOf(data)), KEY_DRAIN_GENERATION) != null;
     }
 
     /**
@@ -2630,8 +2613,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (!over || aspect == null) {
             return;
         }
-        broadcastEvent(OnboardingStepCompletedEvent.EVENT_NAME,
-                new OnboardingStepCompletedEvent(aspect, target, completedStepsFor(target)).toMap());
+        // The runtime entered an operator wait on its own: a client reads the state's representation.
+        broadcastEvent(EventName.STATE_ENTERED.wire(), CatalogueEvents.members(
+                "node_id", aspect.wireValue(), "state_id", target, KEY_KIND, "operator_wait",
+                EventEnvelope.FIELD_SCOPE, MACHINE_SCOPE));
     }
 
     /**
@@ -2676,6 +2661,20 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * Announces an event with facts only the mock is to know of it, as the body of
+     * {@code POST /mock/broadcast} does with its {@code mock} object: the plan a decision belongs to,
+     * the items a drain waits for. A client is sent the payload alone.
+     *
+     * @param event   the event's name
+     * @param payload the event's payload, the members the catalogue gives the event
+     * @param own     the mock's own facts of the event, which never reach a client
+     * @throws EventOutsideCatalogueException if the catalogue does not have the name or a member of the payload
+     */
+    public void broadcast(String event, Map<String, Object> payload, Map<String, Object> own) {
+        broadcastEvent(event, CatalogueEvents.withOwn(payload, own));
+    }
+
+    /**
      * Broadcasts one event as a valid {@link EventEnvelope} to every stream whose scope it belongs
      * to, buffers it in that scope's bounded ring buffer, and drops a stream that fails to write.
      * The runtime-wide {@code /api/v1/events} stream receives every event; a scoped stream receives
@@ -2687,6 +2686,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param data  the event payload
      */
     private void broadcastEvent(String event, Object data) {
+        CatalogueEvents.require(event, CatalogueEvents.wireOf(payloadOf(data)));
         if (EVENT_RUNTIME_DRAINING.equals(event)) {
             // The check, the item update and the delivery of a drain event are one step against the
             // lifecycle changes (withdraw, stop, the drain's end, a jump), which all hold systemLock:
@@ -2701,7 +2701,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             return;
         }
-        var payload = payloadOf(data);
+        var payload = CatalogueEvents.viewOf(payloadOf(data));
         if (!deliverOrderedEvent(event, data, payload)) {
             return;
         }
@@ -2732,7 +2732,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private static boolean isTerminalPlanEvent(String event) {
-        return EventName.SCOPE_ENDED.wire().equals(event) || PlanControlEvent.EVENT_CANCELLED.equals(event);
+        return EventName.SCOPE_ENDED.wire().equals(event);
     }
 
     private static boolean isInternalNonEndedActivity(String event, Map<String, Object> payload) {
@@ -2762,10 +2762,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void recordPlanProgress(String event, Map<String, Object> payload) {
         var planId = stringMember(payload, KEY_PLAN_ID);
         if (planId == null && EventName.SCOPE_ENDED.wire().equals(event)) {
-            var scope = scopeOf(event, payload);
-            if (scope.kind() == EventScopeKind.PLAN && scope.id() != null) {
-                planId = scope.id();
-            }
+            planId = endedPlanOf(event, payload);
         }
         if (planId == null) {
             return;
@@ -2832,20 +2829,20 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (EventName.ACTIVITY_CHANGED.wire().equals(event)) {
             return stringMember(payload, KEY_ACTIVITY);
         }
-        if (PlanControlEvent.EVENT_PAUSED.equals(event)) {
-            var state = stringMember(payload, KEY_STATE);
-            if (state == null) {
-                state = stringMember(payload, KEY_ACTIVITY);
-            }
-            return ACTIVITY_PAUSING.equals(state) ? ACTIVITY_PAUSING : ACTIVITY_PAUSED;
-        }
-        if (PlanControlEvent.EVENT_RESUMED.equals(event)) {
-            return ACTIVITY_RUNNING;
-        }
-        if (PlanControlEvent.EVENT_CANCELLED.equals(event) || EventName.SCOPE_ENDED.wire().equals(event)) {
+        if (EventName.SCOPE_ENDED.wire().equals(event)) {
             return STATE_ENDED;
         }
         return null;
+    }
+
+    /**
+     * @param event   the name of a {@code scope.ended}
+     * @param payload the event as the mock reads it
+     * @return the plan the event ends, or {@code null} where it ends an epic
+     */
+    private static @Nullable String endedPlanOf(String event, Map<String, Object> payload) {
+        var scope = scopeOf(event, payload);
+        return scope.kind() == EventScopeKind.PLAN ? scope.id() : null;
     }
 
     /**
@@ -2890,10 +2887,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param data  the event payload
      */
     private void deliverEvent(String event, Object data) {
-        var payload = payloadOf(data);
-        // The registry's own markers stay off the wire: a client reads the event the catalogue defines.
-        payload.remove(INTERNAL_KEY);
-        var scope = scopeOf(event, payload);
+        var said = payloadOf(data);
+        // What the mock needs of an event for itself stays off the wire: a client reads the event the
+        // catalogue defines, and an event the catalogue does not define is refused before it is buffered.
+        var scope = scopeOf(event, CatalogueEvents.viewOf(said));
+        var payload = CatalogueEvents.wireOf(said);
+        CatalogueEvents.require(event, payload);
 
         var targets = streamTargetsOf(event, scope);
         var framed = new ArrayList<FramedEvent>();
@@ -2991,6 +2990,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 // A malformed fixture scope falls back to the identifiers in the payload.
             }
         }
+        var named = namedScope(event, payload);
+        if (named != null) {
+            return named;
+        }
         var planId = stringMember(payload, KEY_PLAN_ID);
         if (planId != null) {
             return new EventScope(EventScopeKind.PLAN, planId, stringMember(payload, KEY_PROJECT_ID));
@@ -3021,6 +3024,24 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return new EventScope(EventScopeKind.RUNTIME, null, null);
     }
 
+    /**
+     * @param event   the event's name
+     * @param payload the event as the mock reads it
+     * @return the plan or epic a {@code scope.started} or {@code scope.ended} names by its {@code kind}
+     *         and {@code id}, or {@code null} for another event and where it names none
+     */
+    private static @Nullable EventScope namedScope(String event, Map<String, Object> payload) {
+        if (!EventName.SCOPE_STARTED.wire().equals(event) && !EventName.SCOPE_ENDED.wire().equals(event)) {
+            return null;
+        }
+        var kind = EventScopeKind.fromWireOrNull(Objects.requireNonNullElse(stringMember(payload, KEY_KIND), ""));
+        var id = stringMember(payload, KEY_ID);
+        if (id == null || kind != EventScopeKind.PLAN && kind != EventScopeKind.EPIC) {
+            return null;
+        }
+        return new EventScope(kind, id, stringMember(payload, KEY_PROJECT_ID));
+    }
+
     private static @Nullable String stringMember(Map<String, Object> payload, String key) {
         var value = payload.get(key);
         if (value instanceof String text && !text.isBlank()) {
@@ -3030,10 +3051,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Builds the serialized envelope. A catalogue event is built through {@link EventEnvelope}, so a
-     * malformed payload fails the same way the clients' codec fails it; an engine-internal name that
-     * the closed catalogue does not yet carry is wrapped in the same {@code event}/{@code id}/{@code data}
-     * shape without claiming catalogue membership.
+     * Builds the serialized envelope through {@link EventEnvelope}, so a malformed payload fails the
+     * same way the clients' codec fails it. Every frame the mock writes passes here, and a name or a
+     * member the catalogue does not have is refused ({@link CatalogueEvents#require}).
+     *
+     * @throws EventOutsideCatalogueException if the catalogue does not have the name or a member
      */
     private static String envelopeJson(String event, long id, EventScope scope, Map<String, Object> payload) {
         var at = Instant.now();
@@ -3054,35 +3076,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 // Keep the derived scope when the fixture's scope is not a valid EventScope.
             }
         }
-
-        var payloadWithoutEnvelope = new LinkedHashMap<String, Object>();
-        for (var entry : payload.entrySet()) {
-            if (!EventEnvelope.FIELD_EVENT.equals(entry.getKey())
-                    && !EventEnvelope.FIELD_AT.equals(entry.getKey())
-                    && !EventEnvelope.FIELD_SCOPE.equals(entry.getKey())) {
-                payloadWithoutEnvelope.put(entry.getKey(), entry.getValue());
-            }
+        var name = CatalogueEvents.require(event, payload);
+        try {
+            var envelope = new EventEnvelope(name, id, at, EventScope.fromMap(scopeMap),
+                    CatalogueEvents.membersOf(payload)).toMap();
+            // The SSE event and id fields carry the envelope's outer members; the data line is the
+            // envelope's data object, the shape every client's SseReader expects.
+            return JsonTree.write(envelope.get(EventEnvelope.FIELD_DATA));
+        } catch (IOException e) {
+            throw new EventOutsideCatalogueException(event + " cannot be sent: " + e.getMessage());
         }
-
-        var name = EventName.fromWireOrNull(event);
-        if (name != null) {
-            try {
-                var rebuiltScope = EventScope.fromMap(scopeMap);
-                var envelope = new EventEnvelope(name, id, at, rebuiltScope, payloadWithoutEnvelope).toMap();
-                // The SSE event and id fields carry the envelope's outer members; the data line is the
-                // envelope's data object, the shape every client's SseReader expects.
-                return JsonTree.write(envelope.get(EventEnvelope.FIELD_DATA));
-            } catch (IOException | IllegalArgumentException _) {
-                // Fall through to the shape below: the payload keeps a member the envelope reserves.
-            }
-        }
-
-        var data = new LinkedHashMap<String, Object>();
-        data.put(EventEnvelope.FIELD_EVENT, event);
-        data.put(EventEnvelope.FIELD_AT, at.toString());
-        data.put(EventEnvelope.FIELD_SCOPE, scopeMap);
-        data.putAll(payloadWithoutEnvelope);
-        return JsonTree.write(data);
     }
 
     /**
@@ -3268,7 +3271,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         // project routes included.
         return handleDeviceRoutes(request, response, isWeb)
                 || handleOnboardingRoutes(request, response, isWeb)
-                || handleMachineSettingsRoutes(request, response)
+                || handleMachineSettingsRoutes(request, response, isWeb)
                 || handleConfigCheckRoute(request, response)
                 || handleConfigRoutes(request, response, isWeb)
                 || catalogueRoutes.handle(request, response)
@@ -3277,7 +3280,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || chatRegistry.handle(request, response)
                 || handleIdentityMarkRoutes(request, response)
                 || handleDesignerRoutes(request, response, isWeb)
-                || handleProjectExplorerRoutes(request, response)
+                || handleProjectExplorerRoutes(request, response, isWeb)
                 || handleProjectOverviewRoutes(request, response)
                 || handleNeedsAndFindRoutes(request, response)
                 || handleReportRoutes(request, response, isWeb)
@@ -3875,9 +3878,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         broadcastEvent(DeviceRevokedEvent.EVENT_NAME, revoked.toMap());
         broadcastEvent(EVENT_STREAM_CLOSED, Map.of(
                 KEY_REASON, StreamClosedEvent.DEVICE_REVOKED.wire(),
-                KEY_DETAILS, "Revoked",
-                "revoked_by", isWeb ? "another device" : "the terminal client",
-                "revoked_at", "today at 14:10"
+                KEY_CHANNEL, channelOf(isWeb),
+                "revoked_at", Instant.now().toString()
         ));
     }
 
@@ -3890,10 +3892,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         lanListenerOn = false;
         broadcastListenerChanged(ListenerState.CLOSED);
-        broadcastEvent(EVENT_STREAM_CLOSED, Map.of(
-                KEY_REASON, StreamClosedEvent.LISTENER_CLOSED.wire(),
-                KEY_DETAILS, "The network listener was turned off"
-        ));
+        broadcastEvent(EVENT_STREAM_CLOSED, Map.of(KEY_REASON, StreamClosedEvent.LISTENER_CLOSED.wire()));
         response.json(200, Map.of(FIELD_LAN, false, KEY_STATUS, "listener_off"));
     }
 
@@ -4344,7 +4343,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         if (METHOD_DELETE.equals(method)) {
-            handleDesignerRemove(response, unit, target);
+            handleDesignerRemove(response, unit, target, isWeb);
             return true;
         }
         return false;
@@ -4409,11 +4408,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(409, refusal);
             return;
         }
-        broadcastEvent(EVENT_UNIT_PLACED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
-                FIELD_CATALOGUE_DIGEST, placed.catalogueDigest()));
-        broadcastEvent(EVENT_UNIT_LANDED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
-                KEY_STATUS, placed.status(), FIELD_CATALOGUE_DIGEST, placed.catalogueDigest(),
-                "by_web", isWeb));
+        broadcastEvent(EventName.WORKFLOW_UNIT_PUT.wire(), unitEvent(unit, target, isWeb));
         response.json(200, placed.toMap());
     }
 
@@ -4439,7 +4434,24 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return null;
     }
 
-    private void handleDesignerRemove(MockHttpResponse response, String unit, String target) throws IOException {
+    /**
+     * @param unit   the unit that was put or deleted
+     * @param target the level it belongs to: the machine, or a project by its id
+     * @param isWeb  whether the act came from the web app
+     * @return the members of {@code workflow.unit_put} and {@code workflow.unit_deleted}
+     */
+    private static Map<String, Object> unitEvent(String unit, String target, boolean isWeb) {
+        var machine = DesignerRegistry.MACHINE.equals(target);
+        return CatalogueEvents.members(FIELD_UNIT, unit, "level", machine ? DesignerRegistry.MACHINE : "project",
+                KEY_PROJECT_ID, machine ? null : target, KEY_CHANNEL, channelOf(isWeb));
+    }
+
+    private static String channelOf(boolean isWeb) {
+        return isWeb ? CHANNEL_WEB : CHANNEL_CLI;
+    }
+
+    private void handleDesignerRemove(MockHttpResponse response, String unit, String target, boolean isWeb)
+            throws IOException {
         if (!isValidUnitName(unit)) {
             response.json(400, unitNameInvalid(unit));
             return;
@@ -4459,8 +4471,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(409, refusal);
             return;
         }
-        broadcastEvent(EVENT_UNIT_REMOVED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
-                FIELD_CATALOGUE_DIGEST, removed.catalogueDigest()));
+        broadcastEvent(EventName.WORKFLOW_UNIT_DELETED.wire(), unitEvent(unit, target, isWeb));
         response.json(200, removed.toMap());
     }
 
@@ -4900,28 +4911,24 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void recordStartEvent(StartRegistry.StartEvent event) {
-        if (EVENT_PLAN_STARTED.equals(event.name())) {
-            var planId = JsonTree.string(event.data(), KEY_PLAN_ID);
-            var projectId = JsonTree.string(event.data(), KEY_PROJECT_ID);
-            var title = JsonTree.string(event.data(), KEY_TITLE);
-            if (planId != null && projectId != null) {
-                startedPlans.put(planId, new StartedPlan(title != null ? title : planId, projectId));
-                synchronized (startLock) {
-                    startedPlanIds.add(planId);
-                }
+        if (!EventName.SCOPE_STARTED.wire().equals(event.name())) {
+            return;
+        }
+        var id = JsonTree.string(event.data(), KEY_ID);
+        var projectId = JsonTree.string(event.data(), KEY_PROJECT_ID);
+        var title = JsonTree.string(event.data(), KEY_TITLE);
+        if (id == null) {
+            return;
+        }
+        if (PlanStartResult.KIND_EPIC.equals(JsonTree.string(event.data(), KEY_KIND))) {
+            startedEpics.put(id, new StartedEpic(title != null ? title : id, projectId, Instant.now()));
+            synchronized (startLock) {
+                startedEpicIds.add(id);
             }
-        } else if (EVENT_EPIC_STARTED.equals(event.name())) {
-            var epicId = JsonTree.string(event.data(), KEY_EPIC_ID);
-            var projectId = JsonTree.string(event.data(), KEY_PROJECT_ID);
-            var title = JsonTree.string(event.data(), KEY_LABEL);
-            if (title == null) {
-                title = JsonTree.string(event.data(), KEY_TITLE);
-            }
-            if (epicId != null) {
-                startedEpics.put(epicId, new StartedEpic(title != null ? title : epicId, projectId, Instant.now()));
-                synchronized (startLock) {
-                    startedEpicIds.add(epicId);
-                }
+        } else if (projectId != null) {
+            startedPlans.put(id, new StartedPlan(title != null ? title : id, projectId));
+            synchronized (startLock) {
+                startedPlanIds.add(id);
             }
         }
     }
@@ -5152,8 +5159,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 planId = "lesson-" + lessonId;
             }
             seeds.set(index, seed.claimedBy(planId));
-            broadcastEvent(EVENT_LESSON_CLAIMED, Map.of(KEY_LESSON_ID, lessonId, KEY_PLAN_ID, planId,
-                    KEY_PROJECT_ID, projectId));
             response.json(200, new LessonClaimResult(lessonId, LessonClaimResult.STATUS_CLAIMED, planId).toMap());
         }
     }
@@ -5175,8 +5180,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var seed = seeds.get(index);
             if (!seed.retired()) {
                 seeds.set(index, seed.retiredNow());
-                broadcastEvent(EVENT_LESSON_RETIRED, Map.of(KEY_LESSON_ID, lessonId, "retired", true,
-                        KEY_PROJECT_ID, projectId));
             }
         }
         var reason = JsonTree.string(bodyMap, KEY_REASON);
@@ -5406,8 +5409,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_MESSAGE, MESSAGE_NO_DECOMPOSITION + epicId, KEY_PROJECT_ID, projectId));
             return;
         }
-        broadcastEvent(EVENT_DECOMPOSITION_UPDATED, Map.of(KEY_EVENT, EVENT_DECOMPOSITION_UPDATED,
-                KEY_EPIC_ID, epicId, KEY_PROJECT_ID, projectId, KEY_STATUS, updated.status().wireValue()));
+        broadcastDecompositionChanged(epicId, projectId, updated.status());
         response.json(200, updated.toMap());
     }
 
@@ -5454,8 +5456,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var built = Objects.requireNonNull(updated);
-        broadcastEvent(EVENT_DECOMPOSITION_UPDATED, Map.of(KEY_EVENT, EVENT_DECOMPOSITION_UPDATED,
-                KEY_EPIC_ID, epicId, KEY_PROJECT_ID, projectId, KEY_STATUS, built.status().wireValue()));
+        broadcastDecompositionChanged(epicId, projectId, built.status());
         response.json(200, built.toMap());
     }
 
@@ -5571,26 +5572,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var committedResult = Objects.requireNonNull(committed);
         var launchable = committedResult.stagedPlanCount();
-        broadcastEvent(EVENT_DECOMPOSITION_UPDATED, Map.of(KEY_EVENT, EVENT_DECOMPOSITION_UPDATED,
-                KEY_EPIC_ID, epicId, KEY_PROJECT_ID, projectId, KEY_STATUS,
-                DecompositionState.COMMIT.wireValue()));
-        broadcastEvent(EVENT_EPIC_LAUNCHABLE, Map.of(KEY_EVENT, EVENT_EPIC_LAUNCHABLE,
-                KEY_EPIC_ID, epicId, KEY_PROJECT_ID, projectId, KEY_PLANS, launchablePlanIds(committedResult),
-                KEY_COUNT, launchable));
+        broadcastDecompositionChanged(epicId, projectId, DecompositionState.COMMIT);
         response.json(200, new DecompositionCommitResult(DecompositionCommitResult.STATUS_COMMITTED,
                 committedResult.revision(), launchable).toMap());
     }
 
-    private static List<String> launchablePlanIds(EpicDecomposition decomposition) {
-        var ids = new ArrayList<String>();
-        for (var workstream : decomposition.workstreams()) {
-            for (var plan : workstream.stagedPlans()) {
-                if (plan.dependencies().isEmpty()) {
-                    ids.add(plan.planId());
-                }
-            }
-        }
-        return ids;
+    /**
+     * Announces the draft's new state on the epic's stream ({@code epic.decomposition_changed}); a
+     * client reads the draft again for what the state holds.
+     */
+    private void broadcastDecompositionChanged(String epicId, String projectId, DecompositionState state) {
+        broadcastEvent(EventName.EPIC_DECOMPOSITION_CHANGED.wire(), CatalogueEvents.withOwn(
+                Map.of(KEY_STATE, state.wireValue()), Map.of(KEY_EPIC_ID, epicId, KEY_PROJECT_ID, projectId)));
     }
 
     /**
@@ -5743,13 +5736,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private void broadcastProjectMark(String projectId, IdentityMark mark) {
-        broadcastEvent(EventName.PROJECT_MARK_CHANGED.wire(),
-                Map.of(KEY_PROJECT_ID, projectId, IdentityMark.MEMBER, mark.toMap()));
+        broadcastEvent(EventName.PROJECT_MARK_CHANGED.wire(), Map.of(KEY_PROJECT_ID, projectId));
     }
 
     private void broadcastEpicMark(String epicId, String projectId, IdentityMark mark) {
-        broadcastEvent(EventName.EPIC_MARK_CHANGED.wire(), Map.of(KEY_EPIC_ID, epicId,
-                KEY_PROJECT_ID, projectId, IdentityMark.MEMBER, mark.toMap()));
+        broadcastEvent(EventName.EPIC_MARK_CHANGED.wire(), Map.of(KEY_EPIC_ID, epicId, KEY_PROJECT_ID, projectId));
     }
 
     /**
@@ -5981,9 +5972,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         null);
                 beingAddedProjects.remove(being);
                 enrolledProjects.add(enrolled);
-                broadcastEvent(ProjectChangedEvent.EVENT_NAME,
-                        Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, enrolled.projectId(),
-                                "enrolled", enrolled.projectId()));
+                broadcastProjectChanged(enrolled.projectId());
                 response.json(200, projectOnboardingEntryState(entryId, true));
                 return true;
             }
@@ -6063,8 +6052,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             sendProjectNotFound(response, projectId);
             return;
         }
-        broadcastEvent("entry.opened", Map.of("entry_id", state.entryId(), KEY_PROJECT_ID, projectId,
-                "kind", parsed.kind().wireValue()));
         response.json(201, state.toMap());
     }
 
@@ -6226,7 +6213,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (parsed.recipeId() != null) {
             body.put("recipe_id", parsed.recipeId());
         }
-        broadcastEvent(EVENT_PLAN_STARTED, Map.of(KEY_PLAN_ID, id, KEY_LABEL, title, KEY_PROJECT_ID, projectId));
+        broadcastEvent(EventName.SCOPE_STARTED.wire(),
+                CatalogueEvents.scopeStarted(PlanStartResult.KIND_PLAN, id, projectId, title, null));
         response.json(201, body);
     }
 
@@ -6274,7 +6262,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         body.put(KEY_PROJECT_ID, projectId);
         body.put(KEY_AUTO_START, parsed.autoStart() != null ? parsed.autoStart() : Boolean.TRUE);
         IdentityMark.write(body, IdentityMark.MEMBER, mark);
-        broadcastEvent(EVENT_EPIC_STARTED, Map.of(KEY_EPIC_ID, id, KEY_LABEL, title, KEY_PROJECT_ID, projectId));
+        broadcastEvent(EventName.SCOPE_STARTED.wire(),
+                CatalogueEvents.scopeStarted(PlanStartResult.KIND_EPIC, id, projectId, title, null));
         if (mark != null) {
             broadcastEpicMark(id, projectId, mark);
         }
@@ -6295,7 +6284,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var draft = new IntakeDraft(id, projectId, JsonTree.string(bodyMap, "prompt"),
                 readSources(bodyMap), Instant.now());
-        broadcastEvent(EVENT_INTAKE_CREATED, Map.of("draft_id", id, KEY_PROJECT_ID, projectId));
         response.json(201, draft.toMap());
     }
 
@@ -6337,7 +6325,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var observation = observationFor(number);
-        broadcastEvent(EVENT_PR_OBSERVED, observation.toMap());
         response.json(200, observation.toMap());
     }
 
@@ -6376,8 +6363,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         body.put(KEY_PROJECT_ID, projectId);
         body.put(KEY_PR_REFERENCE, observation.url());
         body.put("screening", observation.screening().wireValue());
-        broadcastEvent(EVENT_PLAN_STARTED, Map.of(KEY_PLAN_ID, planId, KEY_PROJECT_ID, projectId,
-                KEY_LANE, SourceLane.ADOPT.wireValue()));
+        broadcastEvent(EventName.SCOPE_STARTED.wire(),
+                CatalogueEvents.scopeStarted(PlanStartResult.KIND_PLAN, planId, projectId, observation.title(), null));
         response.json(201, body);
     }
 
@@ -6454,8 +6441,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var body = new LinkedHashMap<String, Object>(new LocalChangesCaptureResult(planId, SourceLane.LAND,
                 sha, null).toMap());
         body.put(KEY_PROJECT_ID, projectId);
-        broadcastEvent(EVENT_LOCAL_CAPTURED, Map.of(KEY_PLAN_ID, planId, KEY_SNAPSHOT_COMMIT, sha,
-                KEY_PROJECT_ID, projectId, KEY_LANE, SourceLane.LAND.wireValue()));
+        broadcastEvent(EventName.SCOPE_STARTED.wire(),
+                CatalogueEvents.scopeStarted(PlanStartResult.KIND_PLAN, planId, projectId, planId, null));
         response.json(201, body);
     }
 
@@ -7004,24 +6991,20 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     var point = actionRequest.point() != null ? actionRequest.point() : "task";
                     controlPlanStates.put(planId, ACTIVITY_PAUSING);
                     controlPlanPausePoints.put(planId, point);
-                    published.add(Map.entry(PlanControlEvent.EVENT_PAUSED,
-                            new PlanControlEvent(PlanControlEvent.EVENT_PAUSED, planId, ACTIVITY_PAUSING, point,
-                                    null).toMap()));
+                    published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
+                            new ActivityChangedEvent(planId, ACTIVITY_PAUSING, point).toMap()));
                 }
                 case ACTION_START -> {
                     controlPlanStates.put(planId, ACTIVITY_RUNNING);
                     controlPlanPausePoints.remove(planId);
-                    published.add(Map.entry(PlanControlEvent.EVENT_RESUMED,
-                            new PlanControlEvent(PlanControlEvent.EVENT_RESUMED, planId, ACTIVITY_RUNNING, null,
-                                    null).toMap()));
+                    published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
+                            new ActivityChangedEvent(planId, ACTIVITY_RUNNING, null).toMap()));
                 }
                 case ACTION_CANCEL, ACTION_ABANDON -> {
                     controlPlanStates.put(planId, STATE_ENDED);
                     controlPlanPausePoints.remove(planId);
-                    published.add(Map.entry(PlanControlEvent.EVENT_CANCELLED,
-                            new PlanControlEvent(PlanControlEvent.EVENT_CANCELLED, planId, STATE_ENDED, null,
-                                    actionRequest.reason() != null ? actionRequest.reason()
-                                            : "Cancelled by operator").toMap()));
+                    published.add(Map.entry(EventName.SCOPE_ENDED.wire(), planCancelled(planId,
+                            actionRequest.reason() != null ? actionRequest.reason() : "Cancelled by operator")));
                     clearHoldsOf(planId).forEach(cleared ->
                             published.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
                 }
@@ -7124,9 +7107,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlPlanStates.put(planId, STATE_ENDED);
             controlPlanPausePoints.remove(planId);
             setRowStatus(epicId, planId, STATUS_CANCELLED);
-            transitions.add(Map.entry(PlanControlEvent.EVENT_CANCELLED,
-                    new PlanControlEvent(PlanControlEvent.EVENT_CANCELLED, planId, STATE_ENDED, null,
-                            cancelledReason).toMap()));
+            transitions.add(Map.entry(EventName.SCOPE_ENDED.wire(), planCancelled(planId, cancelledReason)));
             clearHoldsOf(planId).forEach(cleared ->
                     transitions.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
             controlPlanEpics.putIfAbsent(planId, epicId);
@@ -7216,9 +7197,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         controlPlanStates.put(planId, ACTIVITY_RUNNING);
         controlPlanPausePoints.remove(planId);
         controlPlanEpics.put(planId, epicId);
-        published.add(Map.entry(PlanControlEvent.EVENT_RESUMED,
-                new PlanControlEvent(PlanControlEvent.EVENT_RESUMED, planId, ACTIVITY_RUNNING, null, null).toMap()));
-        published.add(Map.entry("epic.row_changed",
+        published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
+                new ActivityChangedEvent(planId, ACTIVITY_RUNNING, null).toMap()));
+        published.add(Map.entry(EventName.EPIC_ROW_CHANGED.wire(),
                 Map.of(EventEnvelope.FIELD_SCOPE, new EventScope(EventScopeKind.EPIC, epicId, null).toMap(),
                         KEY_EPIC_ID, epicId, KEY_PLAN_ID, planId, KEY_STATUS, ACTIVITY_RUNNING)));
     }
@@ -7404,8 +7385,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlEpicOverlap.put(epicId, number.intValue());
         }
         if (autoChanged) {
-            published.add(Map.entry("epic.auto_changed",
-                    Map.of(KEY_EPIC_ID, epicId, KEY_AUTO_START, controlEpicAuto.getOrDefault(epicId, true))));
+            published.add(Map.entry(EventName.EPIC_AUTO_CHANGED.wire(), CatalogueEvents.withOwn(
+                    Map.of(KEY_AUTO_START, controlEpicAuto.getOrDefault(epicId, true)), Map.of(KEY_EPIC_ID, epicId))));
         }
     }
 
@@ -7484,9 +7465,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (endReason == null) {
             endReason = ACTION_ABORT.equals(act) ? "Integrity hold aborted" : "Ended by operator";
         }
-        var cancelled = new PlanControlEvent(PlanControlEvent.EVENT_CANCELLED, planId, STATE_ENDED,
-                null, endReason).toMap();
-        published.add(() -> broadcastEvent(PlanControlEvent.EVENT_CANCELLED, cancelled));
+        var cancelled = planCancelled(planId, endReason);
+        published.add(() -> broadcastEvent(EventName.SCOPE_ENDED.wire(), cancelled));
         return new HoldResolutionResult(holdId, true, null, planId);
     }
 
@@ -7497,8 +7477,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if ("held".equals(controlPlanStates.get(planId))) {
             controlPlanStates.put(planId, ACTIVITY_RUNNING);
         }
-        var cleared = new HoldChangedEvent(HoldChangedEvent.EVENT_CLEARED, hold.holdId(),
-                hold.subjectId(), hold.subjectKind(), null, null).toMap();
+        var cleared = holdEvent(EventName.HOLD_CLEARED, hold);
         published.add(() -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, cleared));
         return new HoldResolutionResult(holdId, true, null, planId);
     }
@@ -7511,10 +7490,36 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 hold.recordedDigest(), hold.currentSize(), hold.currentDigest(), hold.acts(),
                 hold.pullRequestUrl(), hold.since(), hold.awaited());
         controlHolds.put(holdKey(planId, holdId), updated);
-        var changed = new HoldChangedEvent(HoldChangedEvent.EVENT_CHANGED, updated.holdId(),
-                updated.subjectId(), updated.subjectKind(), updated.kind(), updated.cause()).toMap();
+        var changed = holdEvent(EventName.HOLD_CHANGED, updated);
         published.add(() -> broadcastEvent(HoldChangedEvent.EVENT_CHANGED, changed));
         return new HoldResolutionResult(holdId, false, updated.cause(), planId);
+    }
+
+    /**
+     * @param event the hold event's name
+     * @param hold  the hold it is about
+     * @return the event as it travels through the mock: the catalogue's members, a cleared hold as
+     *         cleared by an act, and for the mock itself what the hold is on, which a client reads from
+     *         the envelope's scope
+     */
+    private static Map<String, Object> holdEvent(EventName event, HoldRecord hold) {
+        var kind = Objects.requireNonNullElse(hold.kind(), HOLD_KIND_CONDITION);
+        return CatalogueEvents.withOwn(
+                new HoldChangedEvent(event, hold.holdId(), kind, event == EventName.HOLD_CLEARED ? "act" : null).toMap(),
+                Map.of("subject_id", hold.subjectId(), "subject_kind", hold.subjectKind(),
+                        KEY_REASON, hold.cause()));
+    }
+
+    /**
+     * @param planId the plan the operator ended
+     * @param reason the operator's reason
+     * @return its {@code scope.ended} as it travels through the mock
+     */
+    private static Map<String, Object> planCancelled(String planId, String reason) {
+        return CatalogueEvents.withOwn(
+                CatalogueEvents.members(KEY_KIND, PlanStartResult.KIND_PLAN, KEY_ID, planId,
+                        "terminal_reason", STATUS_CANCELLED, KEY_REASON, reason),
+                Map.of(KEY_PLAN_ID, planId, CONST_OUTCOME, STATUS_CANCELLED));
     }
 
     /**
@@ -7529,8 +7534,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         while (iterator.hasNext()) {
             var candidate = iterator.next();
             if (planId.equals(candidate.subjectId())) {
-                cleared.add(new HoldChangedEvent(HoldChangedEvent.EVENT_CLEARED, candidate.holdId(),
-                        candidate.subjectId(), candidate.subjectKind(), null, null).toMap());
+                cleared.add(holdEvent(EventName.HOLD_CLEARED, candidate));
                 iterator.remove();
             }
         }
@@ -7972,7 +7976,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (reportsLock) {
             mockReports.add(0, item);
         }
-        broadcastEvent("report.sent", Map.of("report", item.toMap()));
+        broadcastEvent(ReportSentEvent.EVENT_NAME,
+                new ReportSentEvent(item.id(), item.kind().value(), item.from()).toMap());
     }
 
     /**
@@ -8188,13 +8193,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         );
     }
 
-    private void broadcastReportRead(String reportId, boolean isWeb) {
-        broadcastEvent("report.read", Map.of(
-                "report_id", reportId,
-                "read_at", Instant.now().toString(),
-                KEY_CHANNEL, isWeb ? "web" : "cli",
-                KEY_DEVICE, isWeb ? "iPad" : KEY_TERMINAL
-        ));
+    /** Announces the reports one marking read, all of them in one {@code report.read}. */
+    private void broadcastReportsRead(List<String> reportIds) {
+        broadcastEvent(ReportReadEvent.EVENT_NAME, new ReportReadEvent(reportIds).toMap());
     }
 
     private void handleMarkSingleReportRead(MockHttpResponse response, String reportId, boolean isWeb) throws IOException {
@@ -8219,7 +8220,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(200, Map.of(KEY_COUNT, 0, KEY_MARKED_COUNT, 0, KEY_STATUS, "already_read"));
             return;
         }
-        broadcastReportRead(target.id(), isWeb);
+        broadcastReportsRead(List.of(target.id()));
         response.json(200, Map.of(KEY_COUNT, 1, KEY_MARKED_COUNT, 1, KEY_STATUS, "ok"));
     }
 
@@ -8253,8 +8254,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 }
             }
         }
-        for (var m : marked) {
-            broadcastReportRead(m.id(), isWeb);
+        if (!marked.isEmpty()) {
+            broadcastReportsRead(marked.stream().map(ReportItem::id).toList());
         }
         response.json(200, Map.of(KEY_COUNT, marked.size(), KEY_MARKED_COUNT, marked.size(), KEY_STATUS, "ok"));
     }
@@ -9844,6 +9845,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void handleControlBroadcast(MockHttpRequest request, MockHttpResponse response) throws IOException {
         String event = KEY_MESSAGE;
         Object data = Map.of();
+        Map<String, Object> own = Map.of();
         if (request.body().length > 0) {
             try {
                 var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
@@ -9856,6 +9858,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     if (declaredData != null) {
                         data = declaredData;
                     }
+                    var declaredOwn = JsonTree.object(parsed, "mock");
+                    if (declaredOwn != null) {
+                        own = declaredOwn;
+                    }
                 }
             } catch (IOException _) {
                 // Ignore parse errors from broadcast body
@@ -9865,14 +9871,28 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (chatRegistry.handleBroadcast(event, data, response)) {
             return;
         }
-        var refusal = PlanChangeCapturedEvent.EVENT_NAME.equals(event) ? applyCapturedChange(data)
-                : ambiguousEnd(event, data);
+        // The body's data is the event as a client is sent it, so it holds the catalogue's members
+        // only; what the mock is to know beside them (the decision an opened one serves, the capture
+        // of a changed plan, the items a drain waits for) stands in the body's own member "mock".
+        var said = payloadOf(data);
+        var outside = CatalogueEvents.refusalOf(event, said);
+        if (outside != null || said.containsKey(CatalogueEvents.OWN_KEY)
+                || said.containsKey(CatalogueEvents.INTERNAL_KEY)) {
+            response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(), KEY_MESSAGE,
+                    outside != null ? outside : "the members $mock and $internal are the mock's own"));
+            return;
+        }
+        var known = CatalogueEvents.viewOf(CatalogueEvents.withOwn(said, own));
+        var refusal = PlanChangeCapturedEvent.EVENT_NAME.equals(event) ? applyCapturedChange(known)
+                : ambiguousEnd(event, known);
         if (refusal != null) {
             response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
                     KEY_MESSAGE, refusal));
             return;
         }
-        broadcastEvent(event, applyDecisionEffect(event, data));
+        var announced = payloadOf(applyDecisionEffect(event, known));
+        broadcastEvent(event, isDecisionEvent(event) ? decisionEvent(event, announced)
+                : CatalogueEvents.sorted(event, announced));
         response.json(200, Map.of(KEY_STATUS, "broadcasted", KEY_EVENT, event));
     }
 
@@ -9886,8 +9906,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the data to announce; unchanged for another event and where it names no decision
      */
     private Object applyDecisionEffect(String event, Object data) {
-        var payload = Set.of(DECISION_OPENED, DECISION_ANSWERED, DECISION_CLOSED).contains(event)
-                ? JsonTree.asObject(data) : null;
+        var payload = isDecisionEvent(event) ? JsonTree.asObject(data) : null;
         if (payload == null) {
             return data;
         }
@@ -9896,6 +9915,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return data;
         }
         return DECISION_OPENED.equals(event) ? opened(payload, envelopeIn(payload), id) : ended(payload, id);
+    }
+
+    private static boolean isDecisionEvent(String event) {
+        return Set.of(DECISION_OPENED, DECISION_ANSWERED, DECISION_CLOSED).contains(event);
     }
 
     private static Map<String, Object> envelopeIn(Map<String, Object> payload) {
@@ -10430,6 +10453,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 && (provider == null || provider.equals(consent.get(KEY_PROVIDER)));
     }
 
+    /**
+     * Announces a changed setting of the machine with the record's new revision ({@code settings.changed},
+     * level {@code machine}); call under the onboarding lock, after the revision moved.
+     *
+     * @param key     the key that changed
+     * @param channel the channel of the client that changed it
+     */
+    private void broadcastMachineSetting(String key, String channel) {
+        broadcastEvent(SETTINGS_CHANGED, Map.of(
+                "level", "machine",
+                "keys", List.of(key),
+                KEY_REVISION, machineSettingsRevision,
+                KEY_CHANNEL, channel));
+    }
+
     private void rememberConsent(ConsentKind kind, @Nullable String provider, String channel) {
         synchronized (onboardingLock) {
             machineRememberedConsents.removeIf(consent -> kind.wireValue().equals(consent.get("kind")));
@@ -10441,9 +10479,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             // The remembered consents are part of the settings snapshot: a change moves its revision,
             // and a settings view open in another client reads the list and the role again.
             machineSettingsRevision++;
-            broadcastEvent(MachineSettingsChangedEvent.EVENT_NAME, new MachineSettingsChangedEvent(
-                    CONSENT_PREFIX + kind.wireValue(), VALUE_REMEMBERED, machineSettingsRevision, channel)
-                    .toMap());
+            broadcastMachineSetting(CONSENT_PREFIX + kind.wireValue(), channel);
         }
     }
 
@@ -10802,8 +10838,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var newAspect = MachineOnboardingState.aspectOf(newState);
         if (previousAspect != null && newAspect != previousAspect) {
             var eventState = newState != null && !newState.isBlank() ? newState : STATE_ONBOARD_COMPLETED;
-            broadcastEvent(OnboardingStepCompletedEvent.EVENT_NAME, new OnboardingStepCompletedEvent(
-                    previousAspect, eventState, completedStepsFor(newState)).toMap());
+            broadcastEvent(EventName.PROGRESS_CHANGED.wire(), Map.of(
+                    "done", completedStepsFor(eventState), "of", ONBOARDING_STEPS,
+                    EventEnvelope.FIELD_SCOPE, MACHINE_SCOPE));
         }
         response.json(link.status(), served);
     }
@@ -11083,7 +11120,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         "level", change.level().wire(),
                         "keys", List.of(change.key()),
                         KEY_REVISION, change.revision(),
-                        KEY_CHANNEL, isWeb ? CHANNEL_WEB : CHANNEL_CLI)));
+                        KEY_CHANNEL, channelOf(isWeb))));
     }
 
     private boolean handleConfigCheckRoute(MockHttpRequest request, MockHttpResponse response) throws IOException {
@@ -11151,7 +11188,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return values;
     }
 
-    private boolean handleMachineSettingsRoutes(MockHttpRequest request, MockHttpResponse response) throws IOException {
+    private boolean handleMachineSettingsRoutes(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
         if (!"/api/v1/machine/settings".equals(request.path())) {
             return false;
         }
@@ -11160,7 +11198,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         if ("PUT".equals(request.method()) || METHOD_POST.equals(request.method())) {
-            handleUpdateMachineSettings(request, response);
+            handleUpdateMachineSettings(request, response, isWeb);
             return true;
         }
         return false;
@@ -11228,7 +11266,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return map;
     }
 
-    private void handleUpdateMachineSettings(MockHttpRequest request, MockHttpResponse response) throws IOException {
+    private void handleUpdateMachineSettings(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
         var update = MachineSettingsUpdateRequest.fromMap(readBodyMap(request));
         synchronized (onboardingLock) {
             if (update.revision() != machineSettingsRevision) {
@@ -11244,8 +11283,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return;
             }
             machineSettingsRevision++;
-            broadcastEvent(MachineSettingsChangedEvent.EVENT_NAME, new MachineSettingsChangedEvent(
-                    update.key(), update.value(), machineSettingsRevision, "web").toMap());
+            broadcastMachineSetting(update.key(), channelOf(isWeb));
             response.json(200, MachineSettingsUpdateResult.applied(machineSettingsRevision).toMap());
         }
     }
@@ -11578,8 +11616,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return {@code true} when the event is to be delivered, {@code false} when it ended the drain
      */
     private boolean syncDrainItems(Object data) {
-        var payload = JsonTree.asObject(data);
-        var items = payload != null ? JsonTree.asArray(payload.get(KEY_REMAINING_ITEMS)) : null;
+        var items = JsonTree.asArray(CatalogueEvents.viewOf(payloadOf(data)).get(KEY_REMAINING_ITEMS));
         if (items == null) {
             return true;
         }
@@ -11614,8 +11651,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (lifecycleState != RuntimeLifecycleState.DRAINING) {
             return true;
         }
-        var payload = JsonTree.asObject(data);
-        var generation = payload != null ? JsonTree.number(payload, KEY_DRAIN_GENERATION) : null;
+        var generation = JsonTree.number(CatalogueEvents.viewOf(payloadOf(data)), KEY_DRAIN_GENERATION);
         return generation != null && generation.longValue() != drainGeneration.get();
     }
 
@@ -11998,10 +12034,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             tamperedEnrolments.remove(projectId);
             acceptedEnrolments.put(projectId, tampered.rebased());
-            broadcastEvent(EVENT_STORE_EDIT_ACCEPTED, Map.of(
-                    KEY_PROJECT_ID, projectId,
-                    KEY_STORE_PATH, tampered.storePath(),
-                    KEY_NEW_SHA256, tampered.currentSha256()));
+            broadcastProjectChanged(projectId);
             response.json(200, new AcceptEditResult(AcceptEditResult.STATUS_ACCEPTED, tampered.currentSha256()).toMap());
         }
     }
@@ -12081,10 +12114,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
 
         var timestamp = Instant.now();
-        broadcastEvent(ProjectEnrolledEvent.EVENT_NAME,
-                new ProjectEnrolledEvent(projectId, projectId, timestamp).toMap());
         broadcastEvent(ProjectChangedEvent.EVENT_NAME,
-                Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, projectId, KEY_STATE, "enrolled"));
+                new ProjectChangedEvent(projectId, projectId, null, null).toMap());
         response.json(200, new EnrolResult(EnrolResult.STATUS_ENROLLED, projectId, pilot).toMap());
     }
 
@@ -12137,10 +12168,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             var rebased = store.rebased();
             mockStores.put(projectId, rebased);
-            broadcastEvent(EVENT_STORE_EDIT_ACCEPTED, Map.of(
-                    KEY_PROJECT_ID, projectId,
-                    KEY_STORE_PATH, accept.storePath(),
-                    KEY_NEW_SHA256, rebased.currentSha256()));
+            broadcastProjectChanged(projectId);
             response.json(200, new AcceptEditResult(AcceptEditResult.STATUS_ACCEPTED, rebased.currentSha256()).toMap());
         }
     }
@@ -12176,13 +12204,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 KEY_MESSAGE, "No store recorded for project " + projectId));
     }
 
-    private boolean handleProjectExplorerRoutes(MockHttpRequest request, MockHttpResponse response) throws IOException {
+    private boolean handleProjectExplorerRoutes(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
         var path = request.path();
         var method = request.method();
 
         return switch (method) {
             case "GET" -> handleProjectExplorerGet(request, response, path);
-            case "PUT" -> handleProjectExplorerPut(request, response, path);
+            case "PUT" -> handleProjectExplorerPut(request, response, path, isWeb);
             case METHOD_POST -> handleProjectExplorerPost(request, response, path);
             case METHOD_DELETE -> handleProjectExplorerDelete(response, path);
             default -> false;
@@ -12232,14 +12261,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return false;
     }
 
-    private boolean handleProjectExplorerPut(MockHttpRequest request, MockHttpResponse response, String path) throws IOException {
+    private boolean handleProjectExplorerPut(MockHttpRequest request, MockHttpResponse response, String path,
+            boolean isWeb) throws IOException {
         if ("/api/v1/explorer/favourites".equals(path)) {
-            handleUpdateFavourites(request, response);
+            handleUpdateFavourites(request, response, isWeb);
             return true;
         }
         if (path.startsWith(PREFIX_PROJECTS) && path.endsWith("/favourite")) {
             var prjId = path.substring(PREFIX_PROJECTS.length(), path.length() - "/favourite".length());
-            handleToggleProjectFavourite(request, response, prjId);
+            handleToggleProjectFavourite(request, response, prjId, isWeb);
             return true;
         }
         return false;
@@ -12349,7 +12379,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private void handleUpdateFavourites(MockHttpRequest request, MockHttpResponse response) throws IOException {
+    /**
+     * Announces a project whose record changed ({@code project.changed}); a client reads the project
+     * and the explorer again for what changed.
+     */
+    private void broadcastProjectChanged(String projectId) {
+        broadcastEvent(ProjectChangedEvent.EVENT_NAME, new ProjectChangedEvent(projectId, null, null, null).toMap());
+    }
+
+    /** Announces the favourite projects in their order ({@code favourites.changed}); call under the projects lock. */
+    private void broadcastFavouritesChanged(boolean isWeb) {
+        broadcastEvent(EventName.FAVOURITES_CHANGED.wire(), Map.of(
+                "project_ids", List.copyOf(favouriteProjectIds), KEY_CHANNEL, channelOf(isWeb)));
+    }
+
+    private void handleUpdateFavourites(MockHttpRequest request, MockHttpResponse response, boolean isWeb)
+            throws IOException {
         var ids = parseFavouriteIds(request.body());
         synchronized (projectsLock) {
             favouriteProjectIds.clear();
@@ -12366,7 +12411,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             enrolledProjects.clear();
             enrolledProjects.addAll(updatedList);
 
-            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, "favourites", favouriteProjectIds));
+            broadcastFavouritesChanged(isWeb);
             response.json(200, Map.of(KEY_STATUS, "ok", "project_ids", favouriteProjectIds));
         }
     }
@@ -12391,7 +12436,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return List.of();
     }
 
-    private void handleToggleProjectFavourite(MockHttpRequest request, MockHttpResponse response, String projectId) throws IOException {
+    private void handleToggleProjectFavourite(MockHttpRequest request, MockHttpResponse response, String projectId,
+            boolean isWeb) throws IOException {
         boolean fav = true;
         if (request.body().length > 0) {
             try {
@@ -12430,7 +12476,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             enrolledProjects.clear();
             enrolledProjects.addAll(updatedList);
 
-            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, projectId, "is_favourite", fav));
+            broadcastFavouritesChanged(isWeb);
             response.json(200, Map.of(KEY_PROJECT_ID, projectId, "is_favourite", fav));
         }
     }
@@ -12498,7 +12544,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (!buildEnvironment.isEmpty()) {
                 entryBuildEnvironments.put(entryIdOf(beingAdded), new LinkedHashMap<>(buildEnvironment));
             }
-            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, FIXTURE_BEING_ADDED, path));
+            broadcastProjectChanged(id);
             response.json(201, Map.of(
                     KEY_STATUS, "started",
                     "onboarding_id", "onb-" + id,
@@ -12618,8 +12664,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             enrolledProjects.addAll(updatedList);
 
             var result = new ProjectReleaseResult(projectId, plans, epics, 0, Instant.now(), reason, ReleaseWaitStatus.NONE);
-            broadcastEvent(ProjectReleasedEvent.EVENT_NAME, result.toMap());
-            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, projectId, "readiness", WORD_RELEASED));
+            broadcastEvent(ProjectChangedEvent.EVENT_NAME,
+                    new ProjectChangedEvent(projectId, null, null, Boolean.TRUE).toMap());
             response.json(200, result.toMap());
         }
     }
@@ -12656,8 +12702,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             synchronized (storeLock) {
                 mockStores.remove(projectId);
             }
-            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, projectId, KEY_STATUS, CONST_UNENROLLED));
-            broadcastEvent(EVENT_PROJECT_UNENROLLED, Map.of(KEY_EVENT, EVENT_PROJECT_UNENROLLED, KEY_PROJECT_ID, projectId));
+            broadcastProjectChanged(projectId);
             var body = new LinkedHashMap<String, Object>(
                     new UnenrolResult(UnenrolResult.STATUS_UNENROLLED).toMap());
             body.put(KEY_PROJECT_ID, projectId);
@@ -12668,7 +12713,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void handleAbandonProjectOnboarding(MockHttpResponse response, String id) throws IOException {
         synchronized (projectsLock) {
             beingAddedProjects.removeIf(b -> b.checkoutPath().contains(id) || (b.abandonLink() != null && b.abandonLink().contains(id)));
-            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, STATUS_ABANDONED, id));
+            broadcastProjectChanged(id);
             response.json(200, Map.of(KEY_STATUS, STATUS_ABANDONED, "id", id));
         }
     }
@@ -12718,8 +12763,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 enrolledProjects.clear();
                 enrolledProjects.addAll(updatedList);
             }
-            broadcastEvent(ProjectChangedEvent.EVENT_NAME,
-                    new ProjectChangedEvent(projectId, ProjectReadiness.READY, Instant.now()).toMap());
+            broadcastEvent(ProjectChangedEvent.EVENT_NAME, new ProjectChangedEvent(projectId, null,
+                    ProjectReadiness.READY.value(), null).toMap());
         }
         projectSetupStates.put(projectId, current);
         response.json(200, projectSetupState(projectId, current));
@@ -13037,10 +13082,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         canWithdrawStop = false;
         drainRemainingItems.set(List.of());
         lifecycleState = RuntimeLifecycleState.STOPPING;
-        broadcastEvent(EVENT_RUNTIME_STOPPING, Map.of(
-                KEY_LIFECYCLE_STATE, LIFECYCLE_STOPPING,
-                KEY_THEN, thenVal
-        ));
+        broadcastEvent(EVENT_RUNTIME_STOPPING, Map.of(KEY_THEN, thenVal));
         return Map.of(
                 KEY_STATUS, LIFECYCLE_STOPPING,
                 KEY_STATE, LIFECYCLE_STOPPING,
@@ -13073,14 +13115,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         drainRemainingItems.set(drainItems);
         var by = Objects.requireNonNull(drainingBy);
         var withdrawable = canWithdrawStop;
-        broadcastEvent(EVENT_RUNTIME_DRAINING, Map.of(
-                KEY_LIFECYCLE_STATE, LIFECYCLE_DRAINING,
-                KEY_DRAINING_BY, by,
-                KEY_REMAINING_ITEMS, drainItems,
-                KEY_REMAINING_WORK_COUNT, drainItems.size(),
-                KEY_CAN_WITHDRAW, withdrawable,
-                KEY_DRAIN_GENERATION, generation
-        ));
+        broadcastEvent(EVENT_RUNTIME_DRAINING, drainingEvent(generation));
         response.json(200, Map.of(
                 KEY_STATUS, LIFECYCLE_DRAINING,
                 KEY_STATE, LIFECYCLE_DRAINING,
@@ -13128,6 +13163,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
+     * The drain as its event tells it: who asked, whether it can be withdrawn and what follows, the
+     * catalogue's members. What the drain still waits for is no member of the event: a client reads
+     * the status resource for it. The drain's generation and the items stay with the mock, which
+     * drops an event of a drain that is over and keeps its status list in step. Call under the system lock.
+     *
+     * @param generation the drain the event belongs to
+     * @return {@code runtime.draining} as it travels through the mock
+     */
+    private Map<String, Object> drainingEvent(long generation) {
+        var signal = drainingBy != null && drainingBy.contains("signal");
+        return CatalogueEvents.withOwn(
+                new RuntimeDrainingEvent(signal ? "signal" : "operator", canWithdrawStop, drainThen, null).toMap(),
+                Map.of(KEY_DRAIN_GENERATION, generation, KEY_REMAINING_ITEMS, drainRemainingItems.get()));
+    }
+
+    /**
      * Lets the work of a drain finish one item at a time: each step re-emits the shorter list, as
      * the runtime does when a running task or a job ends. The steps are the drain's own tasks, kept
      * apart from the state's, so a withdraw or a new drain cancels them and nothing else.
@@ -13171,14 +13222,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 endDrain();
                 return;
             }
-            broadcastEvent(EVENT_RUNTIME_DRAINING, Map.of(
-                    KEY_LIFECYCLE_STATE, LIFECYCLE_DRAINING,
-                    KEY_DRAINING_BY, drainingBy != null ? drainingBy : ACTOR_CONSOLE,
-                    KEY_REMAINING_ITEMS, drainRemainingItems.get(),
-                    KEY_REMAINING_WORK_COUNT, drainRemainingItems.get().size(),
-                    KEY_CAN_WITHDRAW, canWithdrawStop,
-                    KEY_DRAIN_GENERATION, generation
-            ));
+            broadcastEvent(EVENT_RUNTIME_DRAINING, drainingEvent(generation));
         }
     }
 
@@ -13197,10 +13241,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         drainRemainingItems.set(List.of());
         drainGeneration.incrementAndGet();
         cancelDrainTasks();
-        broadcastEvent(EVENT_RUNTIME_STOPPING, Map.of(
-                KEY_LIFECYCLE_STATE, lifecycleState.value(),
-                KEY_THEN, then
-        ));
+        broadcastEvent(EVENT_RUNTIME_STOPPING, Map.of(KEY_THEN, then));
     }
 
     /**
@@ -13227,10 +13268,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 drainThen = THEN_EXIT;
                 drainGeneration.incrementAndGet();
                 drainRemainingItems.set(List.of());
-                broadcastEvent("runtime.drain_withdrawn", Map.of(
-                        KEY_LIFECYCLE_STATE, ACTIVITY_RUNNING,
-                        KEY_STATUS, "drain_withdrawn"
-                ));
+                broadcastEvent(EventName.RUNTIME_DRAIN_WITHDRAWN.wire(), Map.of());
                 response.json(200, Map.of(
                         KEY_STATUS, OUTCOME_WITHDRAWN,
                         KEY_LIFECYCLE_STATE, ACTIVITY_RUNNING
@@ -13274,10 +13312,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         synchronized (systemLock) {
             lifecycleState = RuntimeLifecycleState.UPGRADING;
-            broadcastEvent("runtime.upgrading", Map.of(
-                    KEY_LIFECYCLE_STATE, LIFECYCLE_UPGRADING,
+            // The upgrade's first step of the catalogue; the act that withdraws it is offered while it runs.
+            broadcastEvent(EventName.RUNTIME_UPGRADING.wire(), Map.of(
                     FIELD_VERSION, targetVersion,
-                    "step", "preparing"
+                    "step", "fetching",
+                    "withdrawable", true
             ));
             response.json(200, Map.of(
                     KEY_STATUS, LIFECYCLE_UPGRADING,
@@ -13377,20 +13416,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     activeCleanupJob.links()
             );
 
-            broadcastEvent(EVENT_CLEANUP_DECIDED, Map.of(
+            broadcastEvent(EVENT_CLEANUP_DECIDED, new CleanupDecidedEvent(jobId, LINK_DELETE, null).toMap());
+            broadcastEvent(EventName.CLEANUP_DONE.wire(), Map.of(
                     KEY_JOB_ID, jobId,
-                    CONST_DECISION, LINK_DELETE,
-                    "by", OPERATOR_FIELD,
-                    KEY_CHANNEL, isWeb ? "web" : "cli",
-                    KEY_DEVICE, isWeb ? "iPad" : KEY_TERMINAL,
-                    FIELD_FREED_BYTES, freedBytes
-            ));
-            broadcastEvent("cleanup.done", Map.of(
-                    KEY_JOB_ID, jobId,
-                    FIELD_FREED_BYTES, freedBytes,
-                    "deleted_plans", deletedPlans,
-                    "deleted_epics", deletedEpics,
-                    "deleted_logs", deletedLogs
+                    "deleted", deletedPlans + deletedEpics + deletedLogs,
+                    "failed", 0,
+                    "kept", keptItems.size()
             ));
 
             response.json(200, Map.of(
@@ -13477,7 +13508,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         KEY_JOB_ID, jobId,
                         CONST_DECISION, LINK_REMIND,
                         KEY_REMIND_AFTER_DAYS, machineCleanupDurations.get(KEY_REMIND_AFTER_DAYS),
-                        "remind_at", "2026-10-19T03:00:00Z"
+                        "remind_at", CLEANUP_REMIND_AT
                 ));
                 return;
             }
@@ -13491,20 +13522,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     activeCleanupJob.links()
             );
 
-            broadcastEvent(EVENT_CLEANUP_DECIDED, Map.of(
-                    KEY_JOB_ID, jobId,
-                    CONST_DECISION, LINK_REMIND,
-                    "by", OPERATOR_FIELD,
-                    KEY_CHANNEL, isWeb ? "web" : "cli",
-                    KEY_REMIND_AFTER_DAYS, machineCleanupDurations.get(KEY_REMIND_AFTER_DAYS)
-            ));
+            broadcastEvent(EVENT_CLEANUP_DECIDED,
+                    new CleanupDecidedEvent(jobId, LINK_REMIND, Instant.parse(CLEANUP_REMIND_AT)).toMap());
 
             response.json(200, Map.of(
                     KEY_STATUS, "postponed",
                     KEY_JOB_ID, jobId,
                     CONST_DECISION, LINK_REMIND,
                     KEY_REMIND_AFTER_DAYS, machineCleanupDurations.get(KEY_REMIND_AFTER_DAYS),
-                    "remind_at", "2026-10-19T03:00:00Z"
+                    "remind_at", CLEANUP_REMIND_AT
             ));
         }
     }
@@ -13540,12 +13566,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     activeCleanupJob.links()
             );
 
-            broadcastEvent(EVENT_CLEANUP_DECIDED, Map.of(
-                    KEY_JOB_ID, jobId,
-                    CONST_DECISION, LINK_IGNORE,
-                    "by", OPERATOR_FIELD,
-                    KEY_CHANNEL, isWeb ? "web" : "cli"
-            ));
+            broadcastEvent(EVENT_CLEANUP_DECIDED, new CleanupDecidedEvent(jobId, LINK_IGNORE, null).toMap());
 
             response.json(200, Map.of(
                     KEY_STATUS, "done",
@@ -13680,7 +13701,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void broadcastDecision(String event, DecisionEnvelope decision, Map<String, Object> members) {
         var payload = namedIn(decision);
         payload.putAll(members);
-        broadcastEvent(event, payload);
+        broadcastEvent(event, decisionEvent(event, payload));
+    }
+
+    /**
+     * @param event the decision event's name
+     * @param facts what the mock knows of it; its {@code outcome} is the {@code closure} of a close
+     * @return the event as it travels through the mock: the address, the revision, the channel of an
+     *         answer and the closure of a close as members, everything else as the mock's own
+     */
+    private static Map<String, Object> decisionEvent(String event, Map<String, Object> facts) {
+        var known = new LinkedHashMap<>(facts);
+        var outcome = JsonTree.string(known, CONST_OUTCOME);
+        if (DECISION_CLOSED.equals(event) && outcome != null) {
+            known.putIfAbsent("closure", outcome);
+        }
+        return CatalogueEvents.sorted(event, known);
     }
 
     /** What every event of a decision names it by. */
@@ -13688,6 +13724,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var payload = new LinkedHashMap<String, Object>();
         payload.put(KEY_ID, decision.id());
         payload.put(KEY_ADDRESS, addressOf(decision));
+        payload.put(KEY_REVISION, decision.revision());
         payload.put(EventEnvelope.FIELD_SCOPE, eventScopeOf(decision, scopeIdOf(decision)).toMap());
         return payload;
     }

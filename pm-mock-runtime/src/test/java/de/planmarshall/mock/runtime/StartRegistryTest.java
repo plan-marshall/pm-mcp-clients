@@ -242,8 +242,9 @@ class StartRegistryTest {
             assertEquals(epicId, adopted.entry().planId());
             assertEquals(title, adopted.entry().title());
             assertEquals(1, events.size());
-            assertEquals("epic.started", events.getFirst().name());
-            assertEquals(epicId, events.getFirst().data().get("epic_id"));
+            assertEquals("scope.started", events.getFirst().name());
+            assertEquals("epic", events.getFirst().data().get("kind"));
+            assertEquals(epicId, events.getFirst().data().get("id"));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -442,8 +443,9 @@ class StartRegistryTest {
             assertEquals("start.committed", created.operator().stateId());
             assertEquals(List.of(), created.operator().links(), "a committed entry offers no act");
             assertEquals(planId, created.entry().planId());
-            assertEquals("plan.started", events.getLast().name());
-            assertEquals(planId, events.getLast().data().get("plan_id"));
+            assertEquals("scope.started", events.getLast().name());
+            assertEquals("plan", events.getLast().data().get("kind"));
+            assertEquals(planId, events.getLast().data().get("id"));
         }
 
         @Test
@@ -474,8 +476,9 @@ class StartRegistryTest {
             assertNotNull(created);
             assertEquals("start-epic.committed", created.operator().stateId());
             assertEquals(epicId, created.entry().planId());
-            assertEquals("epic.started", events.getLast().name());
-            assertEquals(epicId, events.getLast().data().get("epic_id"));
+            assertEquals("scope.started", events.getLast().name());
+            assertEquals("epic", events.getLast().data().get("kind"));
+            assertEquals(epicId, events.getLast().data().get("id"));
         }
 
         @ParameterizedTest(name = "of a {0}")
