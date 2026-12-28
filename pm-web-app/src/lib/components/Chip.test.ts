@@ -141,7 +141,7 @@ describe('Chip', () => {
 
   it.each([
     ['en', 'Copy a0f80a3f'],
-    ['de', 'a0f80a3f kopieren'],
+    ['de', 'Kopiere a0f80a3f'],
   ] as const)('names the copy act and the value in its accessible name in %s', (locale, name) => {
     useCatalogue(locale);
     render(Chip, { props: { value: 'a0f80a3f' } });

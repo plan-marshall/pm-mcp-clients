@@ -975,6 +975,8 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           await expect(page.getByTestId('first-call-view')).toBeVisible();
           await page.getByTestId(`first-theme-${theme}`).click();
           await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+          // The page applied the theme itself; this waits until its colours have changed over.
+          await setTheme(page, theme);
 
           await auditView(page, testInfo, { view: 'FirstCallView', theme, viewport: vp });
         });
