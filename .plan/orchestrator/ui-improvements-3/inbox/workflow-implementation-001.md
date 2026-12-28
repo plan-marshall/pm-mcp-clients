@@ -3,7 +3,7 @@ sender_type=orchestrator
 sender_id=workflow-implementation
 epic=ui-improvements-3
 kind=finding
-created=2026-12-28T14:53:20Z
+created=2026-12-28T15:00:26Z
 
 # `PM-2`: the message this epic looks for, brought up to date
 
@@ -17,7 +17,7 @@ The task is `PM-2` of `cui-workflow/doc/development/plan.adoc`: pm-web-app on th
 
 - The snapshot repository (`https://central.sonatype.com/repository/maven-snapshots/`) holds `de.cuioss:cui-workflow-ui:0.1.0-SNAPSHOT` with the classifier `packages` (read 2026-12-28: `0.1.0-20261227.212551-22`). It is a new dependency here and needs the operator's approval.
 - The JAR holds two built npm packages, `ui-base/` (`@cuioss/ui-base`) and `workflow-ui/` (`@cuioss/workflow-ui`). The host's Maven build unpacks it, and the web app takes both through `file:` dependencies (`cui-workflow/doc/development/rollout-ui.adoc`, _Publishing_; ADR-0010).
-- `@cuioss/workflow-ui/viewer` exports `UnitFlow`, `UnitOutline`, `UnitView`, `UnitText`, `Findings` and `WorkflowIcon`. `./contract` holds the types, `./messages/*` the texts in English and German.
+- `@cuioss/workflow-ui/viewer` exports `UnitFlow`, `UnitOutline`, `UnitView`, `UnitText`, `Findings` and `WorkflowIcon`. `UnitPath`, which PLAN-UI3-3 names, is a part of `UnitFlow` and `UnitOutline` and is not exported: a host does not draw it itself. `./contract` holds the types, `./messages/*` the texts in English and German.
 - `rollout-ui.adoc`, _What changes in each web app_, says what pm-web-app replaces. The editor is `PM-3`, after `UI-5`.
 
 ## What changed since 2026-12-25
