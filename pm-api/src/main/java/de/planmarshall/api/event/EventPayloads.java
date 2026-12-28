@@ -282,8 +282,8 @@ public class EventPayloads {
      * @return the object member, or {@code null} when the payload has none
      * @throws JsonFormatException if it is present and no object
      */
-    public static @Nullable Map<String, Object> optionalObject(Map<String, Object> payload, String name,
-                                                               String type) throws JsonFormatException {
+    public static @Nullable Map<String, Object> optionalObject(Map<String, Object> payload, String name, String type)
+            throws JsonFormatException {
         return payload.get(name) == null ? null : object(payload, name, type);
     }
 
