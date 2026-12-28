@@ -230,6 +230,10 @@ A more exact word is used where the place knows the case:
 |waits for a free model slot
 |wartet auf einen freien Modell-Slot
 
+|A task whose harness has used up its allowance, on the plan’s own page and in the row of a list
+|waits for the usage limit of Claude Code, until 18:00
+|wartet auf das Nutzungslimit von Claude Code, bis 18:00
+
 |A build that has no slot yet, on the plan’s own page
 |waits for a build slot
 |wartet auf einen Build-Slot
@@ -283,7 +287,7 @@ A plan that is paused and also waits for an answer says that it waits. The pause
 * *Nothing waits*: Then the plan does something itself: _plan-marshall works_, with the time it has been in its state. A wait that was over within that state is part of this time.
 * *Nothing was recorded*: The whole duration stays, and one line says _where the time went was not recorded_. No bar is drawn.
 * *Builds*: Only a build or test run that plan-marshall starts itself is a part of its own, with its wait for a free build slot. What a model builds or tests within its task is that model’s work, because the runtime sees no more of it.
-* *Waiting for a model*: The time a task waited for a free model slot is a figure inside “models worked”, from one minute on: _35 min of it waited for a free model slot_.
+* *Waiting for a model*: The time a task waited for a free model slot is a figure inside “models worked”, from one minute on: _35 min of it waited for a free model slot_. It includes the wait for a usage limit, which the plan’s own page names while it lasts (link:plan-view.adoc#leaf[A Leaf]).
 * *The clock and the night*: An age counts by the clock: a question of yesterday afternoon has waited _14 h 2 min_ this morning. The parts count the 7 h 3 min in which the machine slept as sleep, not as waiting for you.
 * *Paused, and a question is open*: The plan waits for you: the question leads, and the pause stands beside it, because the answer alone does not start the plan.
 * *A hold*: A hold because files were changed from outside counts as waiting for you. Any other hold is shown with its age while it lasts; once it is over nothing records it, so its time stands in “not measured”. Only one kind stops nothing: when a wait takes too long, it goes on, and “! overdue” stands beside it.

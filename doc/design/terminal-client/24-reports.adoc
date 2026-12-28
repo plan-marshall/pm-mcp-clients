@@ -18,6 +18,7 @@ What a report is, what it shows, and how it is read is link:../shared/reports.ad
 ----
   reports [--project <project_id>|.] [--older] [--json]   the unread reports, grouped, newest first; the next page
   reports read <report_id>... | --all       mark one or several read, or the reports the first page it reads lists
+  reports unread <report_id>...             takes the reading back, on every device
   reports open <report_id>                  its detail; reads it
   plan report <plan_id> [--time] [--tokens [--components]]   an ended plan's completion report; with its time by phase; with its tokens by phase, role, and model
 ----

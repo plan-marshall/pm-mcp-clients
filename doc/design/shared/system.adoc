@@ -73,7 +73,7 @@ The view has six parts, always in this order; the terminal prints the same parts
 |the runtime's share of the machine's processors over the last minute
 
 |Machine store
-|the size of `<PM_MCP_BASE>` and the free space of the disk it lies on, with when they were measured: the periodic sweep measures them, not the request
+|the size of `<PM_MCP_BASE>` and the free space of the disk it lies on, with when they were measured: the periodic sweep measures them, not the request; below it one line for each other disk that holds an enrolled project, and on a short disk how many jobs wait for space, with _Clean up_ beside it (link:cleanup.adoc[Cleanup])
 
 |Listeners
 |the runtime's socket, always; then the two web listeners side by side, each open or closed on its own (link:../../../../plan-marshall-documentation/doc/specification/cli-and-security/03-web-server.adoc#two-listeners[Loopback and LAN Listeners Side by Side]): the loopback listener with its address, or `loopback off`; the network listener with its address and the number of paired devices, or `network off` (link:paired-devices.adoc#listener-off[Paired Devices, Turning the Network Listener Off])
