@@ -194,6 +194,33 @@ class ScreenCaptureKeysIT {
         assertTrue(refused.getMessage().contains(variable), refused.getMessage());
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"../outside", "inner/name", "..", ".hidden", "with space"})
+    @DisplayName("a capture name is a file name below the output directory, never a path")
+    void nameCannotLeaveTheOutputDirectory(String name) {
+        var line = name + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | -";
+
+        var refused = assertThrows(IllegalArgumentException.class, () -> ScreenCaptureIT.parse(line));
+
+        assertTrue(refused.getMessage().contains("name"), refused.getMessage());
+    }
+
+    @Test
+    @DisplayName("every checked-in set is still read: no rule of the lines refuses what a set of the tree uses")
+    void everyCheckedInSetIsRead() throws Exception {
+        var directory = Path.of(ScreenCaptureIT.class.getClassLoader().getResource("screen-captures").toURI());
+        List<String> sets;
+        try (var files = Files.list(directory)) {
+            sets = files.map(file -> file.getFileName().toString()).filter(file -> file.endsWith(".txt"))
+                                .map(file -> file.substring(0, file.length() - ".txt".length())).sorted().toList();
+        }
+
+        assertFalse(sets.isEmpty(), "the tree has capture sets");
+        for (var set : sets) {
+            assertFalse(ScreenCaptureIT.readSet(set).isEmpty(), set + " holds captures");
+        }
+    }
+
     @ParameterizedTest(name = "{0} at a time")
     @ValueSource(ints = {1, 3})
     @DisplayName("a run records every capture, and a failed line keeps the others")
