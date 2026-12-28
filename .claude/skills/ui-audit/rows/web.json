@@ -168,7 +168,7 @@
     {"id":"start-showroom","area":"D","route":"/entries/[id]","path":"/entries/ent-showroom","scenario":"fully-onboarded","state":"showroom.active"},
     {"id":"start-sources","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.sources","rest":true},
     {"id":"start-chat","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.chat"},
-    {"id":"start-create-refused","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.create-refused"},
+    {"id":"start-create-refused","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.create-refused","steps":["ready-start","?[data-testid=\"start-create-refused\"]"]},
     {"id":"start-documents","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.documents"},
     {"id":"start-entry-continue","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.entry-continue"},
     {"id":"start-follow-up","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.follow-up"},

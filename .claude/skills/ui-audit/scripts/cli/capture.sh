@@ -48,7 +48,12 @@ printf '%s\n' "$KEY" > "$SCREENS/.key"
 # goes first, so that nothing of a try that failed stands beside the new one.
 if [ -n "$RESUME" ] && [ -f "$SCREENS/results.tsv" ]; then
     awk -F '\t' '$2 != "OK" { print $1 }' "$SCREENS/results.tsv" | while IFS= read -r NAME; do
-        [ -n "$NAME" ] && find "$SCREENS" -maxdepth 1 -type f -name "$NAME.*" -delete
+        [ -n "$NAME" ] || continue
+        # A file belongs to the capture with the longest name it begins with: `a.b.txt` is `a.b`'s, not `a`'s.
+        find "$SCREENS" -maxdepth 1 -type f -name "$NAME.*" | while IFS= read -r FILE; do
+            OWNER="$(awk -F '\t' -v file="$(basename "$FILE")" 'index(file, $1 ".") == 1 && length($1) > length(owner) { owner = $1 } END { print owner }' "$SCREENS/results.tsv")"
+            [ "$OWNER" = "$NAME" ] && rm -f "$FILE"
+        done
     done
 fi
 : > "$MARK"

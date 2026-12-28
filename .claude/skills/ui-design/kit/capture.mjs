@@ -114,41 +114,45 @@ for (const part of fs.existsSync(sheet) ? fs.readFileSync(sheet, 'utf8').split(/
   if (id) parts.set(id[1], part.slice(id[0].length).replace(/\n$/, ''));
 }
 let written = 0;
-for (const id of ids) {
-  const row = rows.find((entry) => entry.id === id);
-  if (!row) throw new Error(`no such row in ui-audit/rows/web.json: ${id}`);
-  for (const width of widths) {
-    for (const lang of langs) {
-      await enter(row);
-      // A row of the pairing screen is taken on a page that holds no pairing, as the audit takes it.
-      const page = row.unpaired ? (unpairedPage ??= await newPage(browser)) : pairedPage;
-      // Always the light theme: the app's dark theme is a set of rules under its theme attribute, so the replay
-      // shows either theme from one capture.
-      const status = await open(page, { width, lang, theme: 'light', height: row.height }, row.path);
-      // An error page is no screen of the row, as in the audit's capture; the dev server draws its own with 200.
-      if (row.status === undefined ? status >= 400 : status !== row.status) throw new Error(`${id}: the app answered ${status} for ${row.path}: no frame written`);
-      let settled = await settle(page);
-      if (row.steps) {
-        await play(page, lang, row.steps);
-        // What counts is the page after its steps: data may have arrived while they waited.
-        settled = await settle(page);
+// The styles are written whatever happens: a row that fails must not leave the frames written before it without them.
+try {
+  for (const id of ids) {
+    const row = rows.find((entry) => entry.id === id);
+    if (!row) throw new Error(`no such row in ui-audit/rows/web.json: ${id}`);
+    for (const width of widths) {
+      for (const lang of langs) {
+        await enter(row);
+        // A row of the pairing screen is taken on a page that holds no pairing, as the audit takes it.
+        const page = row.unpaired ? (unpairedPage ??= await newPage(browser)) : pairedPage;
+        // Always the light theme: the app's dark theme is a set of rules under its theme attribute, so the replay
+        // shows either theme from one capture.
+        const status = await open(page, { width, lang, theme: 'light', height: row.height }, row.path);
+        // An error page is no screen of the row, as in the audit's capture; the dev server draws its own with 200.
+        if (row.status === undefined ? status >= 400 : status !== row.status) throw new Error(`${id}: the app answered ${status} for ${row.path}: no frame written`);
+        let settled = await settle(page);
+        if (row.steps) {
+          await play(page, lang, row.steps);
+          // What counts is the page after its steps: data may have arrived while they waited.
+          settled = await settle(page);
+        }
+        const said = (await page.evaluate(() => document.body.innerText)).trim();
+        if (row.status === undefined && /^[45]\d\d\b/.test(said) && said.length < 200) {
+          throw new Error(`${id}: the app drew an error page (${said.replace(/\s+/g, ' ')}): no frame written`);
+        }
+        if (settled.loading) throw new Error(`${id} at ${width} ${lang} was still loading: no frame written`);
+        const { frame, styles } = await page.evaluate(grab);
+        for (const [key, text] of styles) if (!parts.has(key.replace(/\*\//g, ''))) parts.set(key.replace(/\*\//g, ''), text);
+        const key = `${id}__${width}__${lang}`;
+        fs.writeFileSync(
+          path.join(round, 'frames', `${key}.js`),
+          `(window.FRAMES ??= {})[${JSON.stringify(key)}] = ${JSON.stringify(frame).replace(/</g, '\\u003c')};\n`,
+        );
+        written += 1;
       }
-      const said = (await page.evaluate(() => document.body.innerText)).trim();
-      if (row.status === undefined && /^[45]\d\d\b/.test(said) && said.length < 200) {
-        throw new Error(`${id}: the app drew an error page (${said.replace(/\s+/g, ' ')}): no frame written`);
-      }
-      if (settled.loading) throw new Error(`${id} at ${width} ${lang} was still loading: no frame written`);
-      const { frame, styles } = await page.evaluate(grab);
-      for (const [key, text] of styles) if (!parts.has(key.replace(/\*\//g, ''))) parts.set(key.replace(/\*\//g, ''), text);
-      const key = `${id}__${width}__${lang}`;
-      fs.writeFileSync(
-        path.join(round, 'frames', `${key}.js`),
-        `(window.FRAMES ??= {})[${JSON.stringify(key)}] = ${JSON.stringify(frame).replace(/</g, '\\u003c')};\n`,
-      );
-      written += 1;
     }
   }
+} finally {
+  await browser.close();
+  fs.writeFileSync(sheet, [...parts].map(([id, text]) => `/* part: ${id} */\n${text}`).join('\n'));
 }
-await browser.close();
-fs.writeFileSync(sheet, [...parts].map(([id, text]) => `/* part: ${id} */\n${text}`).join('\n'));
 console.log(`${written} frames and app.css (${parts.size} style parts of the running app) in ${round}`);

@@ -64,14 +64,16 @@ export function readTree(root) {
     .map((file) => `/${path.dirname(file) === '.' ? '' : path.dirname(file).split(path.sep).join('/')}`)
     .sort();
   const states = {};
+  const starts = {};
   for (const file of fs.readdirSync(path.join(root, SCENARIOS)).filter((name) => name.endsWith('.json'))) {
     const scenario = JSON.parse(fs.readFileSync(path.join(root, SCENARIOS, file), 'utf8'));
     states[file.replace('.json', '')] = Object.keys(scenario.states ?? {});
+    starts[file.replace('.json', '')] = scenario.start;
   }
   const level = fs.readFileSync(path.join(root, COMMANDS, 'tui/TuiLevel.java'), 'utf8');
   const kinds = /enum Kind \{([\s\S]*?)\n {4}\}/.exec(level)?.[1] ?? '';
   const views = [...kinds.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\b([A-Z][A-Z_]+)\b/g)].map((match) => match[1]);
-  return { routes, scenarios: Object.keys(states).sort(), states, verbs: readVerbs(path.join(root, COMMANDS)), views };
+  return { routes, scenarios: Object.keys(states).sort(), states, starts, verbs: readVerbs(path.join(root, COMMANDS)), views };
 }
 
 /**
@@ -173,7 +175,8 @@ export function checkScenarios(web, cli, tree) {
     }
     // The other direction: a state the mock has and no row enters is a screen nobody would look at.
     for (const state of tree.states[scenario]) {
-      const entered = rows.some((row) => row.scenario === scenario && (row.state ?? '').split(',').includes(state));
+      // A row without a state enters the scenario where the mock starts it.
+      const entered = rows.some((row) => row.scenario === scenario && (row.state ?? tree.starts?.[scenario] ?? '').split(',').includes(state));
       if (!entered) found.push(`scenario ${scenario}: no row enters its state ${state}`);
     }
   }

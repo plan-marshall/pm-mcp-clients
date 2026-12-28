@@ -409,9 +409,13 @@ class ScreenCaptureIT {
         builder.environment().clear();
         builder.environment().putAll(environment(runtime, capture));
         var process = builder.start();
-        if (!process.waitFor(READY_TIMEOUT)) {
+        try {
+            if (!process.waitFor(READY_TIMEOUT)) {
+                throw new AssertionError(capture.name() + " did not exit within " + READY_TIMEOUT);
+            }
+        } finally {
+            // Also when the wait is interrupted: no child outlives the capture that started it.
             process.destroyForcibly();
-            throw new AssertionError(capture.name() + " did not exit within " + READY_TIMEOUT);
         }
         Files.writeString(output.resolve(capture.name() + ".exit.txt"), process.exitValue() + "\n",
                             StandardCharsets.UTF_8);
@@ -495,15 +499,14 @@ class ScreenCaptureIT {
     }
 
     /**
-     * Whether a variable places the client: the base and state directories, the home, the search
-     * path, the user, the host and the language. The harness sets them, and a line of a set, which
-     * may come from outside the tree, must not point the client at anything but its fixture.
+     * The variables a line may set: what a capture is there to vary (colour, the kind of terminal,
+     * the language of the messages), the marker of a coding agent, which the operator gate
+     * refuses, and the switch that keeps the client from opening a browser. Everything else is
+     * the harness's: where the client finds its base and state, its search path, and whatever a
+     * launcher reads before the client runs. A set may come from outside the tree.
      */
-    private static boolean keepsTheFixture(String variable) {
-        // PM_TEST_NO_BROWSER only keeps the client from opening a browser; it moves nothing.
-        return (variable.startsWith("PM_") && !"PM_TEST_NO_BROWSER".equals(variable)) || variable.startsWith("XDG_")
-                            || Set.of("HOME", "PATH", "USER", "HOSTNAME", "LANG").contains(variable);
-    }
+    private static final Set<String> LINE_VARIABLES = Set.of("NO_COLOR", "TERM", "LC_MESSAGES", "CLAUDECODE",
+                        "PM_TEST_NO_BROWSER");
 
     private static Map<String, String> environment(MockRuntime runtime, Capture capture) {
         var environment = new HashMap<String, String>();
@@ -759,9 +762,9 @@ class ScreenCaptureIT {
                 throw new IllegalArgumentException("A capture environment entry is KEY=VALUE: " + pair);
             }
             var variable = pair.substring(0, split);
-            if (keepsTheFixture(variable)) {
-                throw new IllegalArgumentException("A capture line cannot set " + variable
-                                    + ": it keeps the client inside the fixture");
+            if (!LINE_VARIABLES.contains(variable)) {
+                throw new IllegalArgumentException("A capture line cannot set " + variable + ", only one of "
+                                    + LINE_VARIABLES.stream().sorted().toList());
             }
             environment.put(variable, pair.substring(split + 1));
         }
