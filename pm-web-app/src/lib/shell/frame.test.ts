@@ -7,6 +7,7 @@ const LEADING: FrameState = {
   isRevoked: false,
   isOnboarded: true,
   isOffline: false,
+  isStopped: false,
   isListenerClosed: false,
   currentRoute: 'overview',
   firstCall: null,
@@ -27,6 +28,7 @@ describe('the frame of a page', () => {
     ['the first call', { firstCall: FIRST_CALL }, false],
     ['the onboarding', { isOnboarded: false, currentRoute: 'onboarding' }, true],
     ['a runtime that is not reachable', { isOffline: true }, true],
+    ['a stopped runtime', { isStopped: true }, true],
     ['a machine that was never read', { statusOwed: true }, true],
     ['the closed network listener', { isListenerClosed: true, currentRoute: 'listener-off' }, true],
   ])('offers no destination on %s', (_page, change, topBar) => {
@@ -42,6 +44,7 @@ describe('the frame of a page', () => {
 
   it.each<[string, Partial<FrameState>]>([
     ['an unreachable runtime', { isOffline: true }],
+    ['a stopped runtime', { isStopped: true }],
     ['the closed network listener', { isListenerClosed: true, currentRoute: 'listener-off' }],
   ])('keeps the top bar where %s stands in front of an open first call', (_page, change) => {
     expect(pageHasTopBar({ ...LEADING, firstCall: FIRST_CALL, ...change })).toBe(true);

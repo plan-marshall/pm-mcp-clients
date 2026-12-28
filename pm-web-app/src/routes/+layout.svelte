@@ -1,7 +1,7 @@
 <script lang="ts">
   import '../styles/tokens.css';
   import '../styles/base.css';
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { t, initI18n, messagesStore } from '../lib/i18n';
   import { actFailureReason, isClientError } from '../lib/api/errors';
   import {
@@ -21,6 +21,7 @@
   import { attentionStore } from '../lib/stores/attention';
   import { ROUTE_TITLES, parseAddress, replaceLegacyAddress, type AppRoute } from '../lib/routes';
   import { writeAddress } from '../lib/navigation/history';
+  import { focusOpenedHeading } from '../lib/navigation/openedHeading';
   import { applyTheme, watchSystemTheme } from '../lib/theme';
   import { runtimeCovers } from '../lib/shell/frame';
   import { currentThemeChoice } from '../lib/shell/preferences';
@@ -31,6 +32,7 @@
   import OnboardingView from '../lib/views/OnboardingView.svelte';
   import ListenerOffView from '../lib/views/ListenerOffView.svelte';
   import FirstCallView from '../lib/views/FirstCallView.svelte';
+  import StoppedView from '../lib/views/StoppedView.svelte';
   import UnreachableView from '../lib/views/UnreachableView.svelte';
   import { holdFigure } from '../lib/stores/heldFigure';
   import GitSourceIntakeModal from '../lib/components/GitSourceIntakeModal.svelte';
@@ -39,6 +41,7 @@
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
   import Toast from '../lib/components/Toast.svelte';
   import ErrorState from '../lib/components/ErrorState.svelte';
+  import Icon from '../lib/components/Icon.svelte';
   import { RUNTIME_ACTS } from '../lib/actions/byState';
   import { gitSourceModalStore, closeGitSource } from '../lib/stores/gitSource';
 
@@ -209,6 +212,33 @@
     }
   }
 
+  /** Whether an attempt of the stream's notice runs; the notice stands still meanwhile. */
+  let streamRetryBusy = $state(false);
+  /** The notice's act while the focus is owed back to it, or to the page once the notice is gone. */
+  let streamRetryAct: HTMLElement | null = null;
+
+  /** Tries the stream and the runtime again, and lets the act say so until both answered. */
+  async function retryStream(): Promise<void> {
+    const act = document.activeElement;
+    streamRetryAct = act instanceof HTMLButtonElement ? act : null;
+    streamRetryBusy = true;
+    try {
+      await retryEventStream();
+    } finally {
+      streamRetryBusy = false;
+    }
+    // A browser takes the focus from an act that is disabled while it runs.
+    await tick();
+    if (document.activeElement === document.body) streamRetryAct?.focus();
+  }
+
+  /** @param event a press beside the act: the person went on, and no focus is owed any longer */
+  function forgetStreamRetry(event: PointerEvent): void {
+    if (event.target instanceof Node && !streamRetryAct?.contains(event.target)) {
+      streamRetryAct = null;
+    }
+  }
+
   interface Props {
     children?: import('svelte').Snippet;
   }
@@ -236,6 +266,21 @@
 
   /** Whether a page of the frame covers the open view, which stays mounted behind it. */
   const covered = $derived(runtimeCovers($runtimeStore));
+
+  /** Whether the notice of the lost stream stands above the page. */
+  const showsStreamNotice = $derived(
+    $runtimeStore.isPaired &&
+      !$runtimeStore.isRevoked &&
+      $runtimeStore.streamState === 'offline' &&
+      !covered,
+  );
+
+  // The notice leaves with its act once the stream is back: the focus then goes to the page.
+  $effect(() => {
+    if (showsStreamNotice || streamRetryAct === null) return;
+    streamRetryAct = null;
+    void focusOpenedHeading({ onlyIfLost: true });
+  });
 
   onMount(() => {
     // Native buttons and the views rendered later get their hover advisory from the observer.
@@ -369,6 +414,8 @@
   });
 </script>
 
+<svelte:document onpointerdown={forgetStreamRetry} />
+
 {#if devRoute}
   <main class="app-body">
     {@render children?.()}
@@ -426,14 +473,19 @@
           {/if}
         </div>
       {/if}
-      {#if $runtimeStore.isPaired && !$runtimeStore.isRevoked && $runtimeStore.streamState === 'offline' && !$runtimeStore.isOffline}
+      {#if showsStreamNotice}
         <ErrorState
           code="stream_offline"
           actionLabel={$t('web.stream.retry')}
-          onAct={retryEventStream}
+          onAct={() => void retryStream()}
+          busy={streamRetryBusy}
           compact
           titleLevel={2}
         />
+      {/if}
+      {#if $runtimeStore.goneNotice}
+        <!-- The words are announced by the frame's polite region, so the line has no role. -->
+        <p class="gone-notice" data-testid="gone-notice">{$runtimeStore.goneNotice}</p>
       {/if}
     {/snippet}
 
@@ -447,9 +499,12 @@
       {:else if !$runtimeStore.isOnboarded && !covered && $runtimeStore.currentRoute !== 'onboarding'}
         <OnboardingView />
       {:else}
-        <!-- The runtime that is not reachable covers the open view without replacing it: the view
-             stays mounted but hidden, so its state and unsent input survive the reconnection. -->
-        {#if covered}
+        <!-- A runtime that is stopped or not reachable covers the open view without replacing it:
+             the view stays mounted but hidden, so its state and unsent input survive the
+             reconnection. A runtime known to be stopped says so also once it no longer answers. -->
+        {#if $runtimeStore.isStopped}
+          <StoppedView />
+        {:else if covered}
           <UnreachableView />
         {/if}
         <!-- Nothing opens behind the first call, also while the runtime is not reachable. -->
@@ -475,6 +530,10 @@
   <div class="sr-only" aria-live="polite">
     {$runtimeStore.quietNavigationNotice || ''}
   </div>
+
+  <!-- The mark of a failure is a file of its own, first asked for where it is drawn. A machine that
+       no longer answers cannot send it then, so the app loads it while the machine still does. -->
+  <div class="sr-only" aria-hidden="true"><Icon name="state.error" size={24} /></div>
 
   <!-- A pairing that asked nothing says under which name the browser is paired; the first call
        carries that line itself. The names are changed in the settings, which a new machine has not. -->
@@ -544,6 +603,16 @@
     font-size: var(--text-sm);
     font-weight: 500;
     border-bottom: 1px solid var(--color-border);
+  }
+
+  .gone-notice {
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    border-block-end: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    line-height: var(--line-height-sm);
+    overflow-wrap: anywhere;
   }
 
   .draining-actions {

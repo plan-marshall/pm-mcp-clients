@@ -1555,6 +1555,27 @@ describe('OverviewView component', () => {
     expect(window.location.search).toContain('group=epic');
   });
 
+  it('takes the line about an object that is gone away with another project', async () => {
+    runtimeStore.update((s) => ({ ...s, goneNotice: 'Fix Relay no longer exists.' }));
+    render(OverviewView);
+
+    await fireEvent.click(await screen.findByTestId('project-row-pm-mcp-core'));
+
+    expect(get(runtimeStore).goneNotice).toBeNull();
+  });
+
+  it.each([
+    ['another grouping', 'radio', 'by epic'],
+    ['the ended work', 'button', 'Ended work'],
+  ])('takes the line about an object that is gone away with %s', async (_what, role, name) => {
+    runtimeStore.update((s) => ({ ...s, goneNotice: 'Fix Relay no longer exists.' }));
+    render(OverviewView);
+
+    await fireEvent.click(await screen.findByRole(role, { name }));
+
+    expect(get(runtimeStore).goneNotice).toBeNull();
+  });
+
   it('reads the new project’s ended page when the address changes project while ended work is open', async () => {
     render(OverviewView);
 

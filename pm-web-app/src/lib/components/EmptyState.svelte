@@ -27,7 +27,7 @@
   /** Reports the act the person took. */
   export let onAct: () => void = () => {};
   /** The heading level of the title, so a view keeps its outline in order. */
-  export let titleLevel: 2 | 3 | 4 | 5 | 6 = 3;
+  export let titleLevel: 1 | 2 | 3 | 4 | 5 | 6 = 3;
   /** Test id for querying in tests. */
   export let testid: string = 'empty-state';
 

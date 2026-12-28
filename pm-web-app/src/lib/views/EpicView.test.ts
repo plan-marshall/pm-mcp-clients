@@ -292,6 +292,41 @@ describe('EpicView component', () => {
     await waitFor(() => expect(process).toHaveBeenCalledTimes(2));
   });
 
+  const missing = (): Error => Object.assign(new Error('scope_not_found'), { status: 404 });
+
+  it('says that there is no such epic and leads to Running work instead of offering a retry', async () => {
+    vi.spyOn(apiClient, 'getEpicProcess').mockRejectedValue(missing());
+    vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(missing());
+
+    render(EpicView);
+
+    const error = await screen.findByTestId('epic-error');
+    expect(within(error).getByRole('heading')).toHaveTextContent('There is no such epic');
+    expect(within(error).queryByRole('button', { name: 'Try again' })).toBeNull();
+    await fireEvent.click(within(error).getByRole('button', { name: 'Running work' }));
+    expect(get(runtimeStore).currentRoute).toBe('overview');
+  });
+
+  it('leaves an epic that is gone while its page shows it, for its project, and says so', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onEvent = handler;
+      return () => {};
+    });
+    const process = vi.spyOn(apiClient, 'getEpicProcess').mockResolvedValue(mockEpic);
+    const record = vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+    render(EpicView);
+    await screen.findByTestId('epic-title');
+
+    process.mockRejectedValue(missing());
+    record.mockRejectedValue(missing());
+    onEvent?.('epic.row_changed', {});
+
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
+    expect(get(runtimeStore).goneNotice).toBe(`${mockEpic.title} no longer exists.`);
+    expect(get(runtimeStore).lensProject).toBe(mockResource.project_id);
+  });
+
   it('shows the error of a failed epic-resource read, retries it, and stops claiming the read runs', async () => {
     vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
       subject_id: 'relay-hardening',

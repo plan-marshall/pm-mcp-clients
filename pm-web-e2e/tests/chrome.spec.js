@@ -732,13 +732,13 @@ test.describe('The stream offline notice', () => {
     await dropMockStream();
     const notice = page
       .getByTestId('error-state')
-      .filter({ hasText: 'The event stream is offline' });
+      .filter({ hasText: 'No live connection. What you see may be out of date.' });
     await expect(notice).toBeVisible({ timeout: STREAM_OFFLINE_NOTICE_TIMEOUT_MS });
     await expect(notice).toHaveClass(/error-state--compact/);
     await expect(
-      notice.getByRole('heading', { level: 2, name: 'The event stream is offline' }),
+      notice.getByRole('heading', { level: 2, name: /^No live connection/ }),
     ).toBeVisible();
-    await expect(notice.locator('.error-state__mark')).toHaveCount(0);
+    await expect(notice.locator('.error-state__mark')).toBeVisible();
     await expect(notice.locator('details')).not.toHaveAttribute('open');
 
     const reconnected = page.waitForResponse(

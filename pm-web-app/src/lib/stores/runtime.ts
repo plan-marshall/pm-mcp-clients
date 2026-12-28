@@ -42,6 +42,7 @@ import {
   type WriteIntent,
 } from '../navigation/history';
 import {
+  isFillableStart,
   readRememberedPlace,
   runningWorkAddress,
   startAddress,
@@ -168,6 +169,8 @@ export interface RuntimeState {
    * runtime was not reached, so that the code may still be good.
    */
   refusedCode?: string;
+  /** The one line above the page that says what is gone; the next navigation takes it away. */
+  goneNotice?: string | null;
   projectEventNotice?: string | null;
   /**
    * Counts the events that announce a changed identity mark. A place that draws a mark from a
@@ -297,6 +300,7 @@ const initialState: RuntimeState = {
   openDecisionsCount: 0,
   quietDecisionNotice: null,
   quietNavigationNotice: null,
+  goneNotice: null,
   projectEventNotice: null,
   identityMarkChanges: 0,
   selectedPlanId: null,
@@ -601,13 +605,13 @@ async function probeExistingPairing(): Promise<PairingProbe> {
 /**
  * The address the bar names, mapped to the start point it is.
  *
- * `/` is the list of what waits and parses here like any route; a path the app cannot open
- * answers `null`, so the start rule opens what waits instead of guessing.
+ * `/` is the list of what waits and parses here like any route; a path that is none of the app's
+ * is the page that says so (`entry.adoc#unknown-address`), never another view in its place.
  *
- * @returns the address of the bar, or `null` when it names a path the app cannot open
+ * @returns the address of the bar
  */
-function fillableStart(): Address | null {
-  return currentAddress();
+function requestedStart(): Address {
+  return currentAddress() ?? { route: 'nowhere' };
 }
 
 /** Drops the code fragment after the browser is known to be paired. */
@@ -754,24 +758,66 @@ export function startRouteFor(
  *
  * @param summary the projects summary, or `null` when it could not be read
  * @param place the remembered place
+ * @param objectEnded whether the remembered plan or epic was read and has ended
  * @returns the facts the fall-backs read
  */
 export function factsOf(
   summary: ProjectOverviewResponse | null,
   place: RememberedPlace,
+  objectEnded = false,
 ): PlaceFacts {
   const projects = summary?.projects ?? [];
   const project = place.project
     ? projects.find((entry) => entry.project_id === place.project)
     : undefined;
-  const projectRuns = project ? hasWork({ projects: [project] }) : true;
+  // A project the machine no longer lists runs nothing; one that was never read may.
+  const projectRuns = project ? hasWork({ projects: [project] }) : !(summary && place.project);
   return {
     workRunning: hasWork(summary),
     projectRuns,
     // The summary names no plan, so a remembered plan opens while its project still runs work and
     // falls back to the project otherwise.
-    planEnded: projectRuns ? false : undefined,
+    planEnded: projectRuns ? objectEnded : undefined,
   };
+}
+
+/** The remembered place a start may open, and whether the object it names has ended. */
+interface PlaceAtStart {
+  place: RememberedPlace;
+  objectEnded: boolean;
+}
+
+/** Forgets the plan or the epic of the remembered place; its project and its grouping stay. */
+function forgetRememberedObject(): void {
+  const { project, group } = readRememberedPlace();
+  writeRememberedPlace({ project, group });
+}
+
+/**
+ * Asks the runtime for the remembered plan or epic before the start opens it.
+ *
+ * One this machine no longer has is forgotten, and the start opens its project instead of a page
+ * that says it is missing. A read that fails for any other reason leaves the place as it is: the
+ * view it opens says what went wrong.
+ *
+ * @param fills whether the start opens the remembered place at all; nothing is asked otherwise
+ * @returns the place to start from
+ */
+async function placeAtStart(fills: boolean): Promise<PlaceAtStart> {
+  const { planId, epicId } = readRememberedPlace();
+  let objectEnded = false;
+  try {
+    if (fills && planId) {
+      objectEnded = Boolean((await apiClient.getPlanProcess(planId)).ended);
+    } else if (fills && epicId) {
+      objectEnded = Boolean((await apiClient.getEpicResource(epicId)).terminal_reason);
+    }
+  } catch (err: unknown) {
+    const now = readRememberedPlace();
+    const same = now.planId === planId && now.epicId === epicId;
+    if (same && (err as { status?: number }).status === 404) forgetRememberedObject();
+  }
+  return { place: readRememberedPlace(), objectEnded };
 }
 
 /**
@@ -865,13 +911,19 @@ function fieldsOfAddress(address: Address): Partial<RuntimeState> {
  * Opens Running work and fills it from the remembered place, by a push.
  *
  * The rail's entry and the phone's bottom bar both call it; the pushed entry carries the app's
- * mark, so a reload of it stays as it is.
+ * mark, so a reload of it stays as it is. A remembered project that runs nothing any more gives way
+ * to the list of projects, in the same entry.
  */
 export async function openRunningWork(): Promise<void> {
   if (!apiClient.isPaired()) {
     return;
   }
   const intent = beginNavigation();
+  const place = readRememberedPlace();
+  // The click is answered at once; the project's work is read behind the lens it opened.
+  show(runningWorkAddress(place, { workRunning: true }), 'push');
+  if (!place.project) return;
+  const opened = lensSelection();
   const epoch = navigationEpochOf();
   const summary = await apiClient.getProjects().catch(() => null);
   // The person picked another destination while the summary was in flight, or a later navigation
@@ -879,8 +931,16 @@ export async function openRunningWork(): Promise<void> {
   if (intent !== navigationIntent || epoch !== navigationEpochOf()) {
     return;
   }
-  const place = readRememberedPlace();
-  show(runningWorkAddress(place, factsOf(summary, place)), 'push');
+  // Another project, grouping or mode selected in the lens meanwhile is the person's choice too.
+  if (lensSelection() !== opened) return;
+  const settled = runningWorkAddress(place, factsOf(summary, place));
+  if (settled.route !== 'overview') show(settled, 'replace');
+}
+
+/** @returns what is selected in the lens: its project, its mode and its grouping, as one value */
+function lensSelection(): string {
+  const { lensProject, lensMode, lensGroup } = get(runtimeStore);
+  return JSON.stringify([lensProject ?? null, lensMode ?? null, lensGroup ?? null]);
 }
 
 /**
@@ -999,6 +1059,10 @@ export function endPairing(info: RevokedInfo, assumed = false): void {
       revokedReason: told.reason ?? 'device_revoked',
       revokedInfo: told,
       currentRoute: 'revoked',
+      goneNotice: null,
+      // The live region stands outside the paired part of the page: what it said last, the title
+      // of a plan that is gone among it, does not stay on the page of an ended pairing.
+      quietNavigationNotice: null,
       pairedNote: false,
     };
   });
@@ -1116,7 +1180,11 @@ export async function initRuntime(keepLive = false): Promise<void> {
 
     // The landing point depends on whether work runs or waits; the explorer summary answers it.
     // A paired browser that the runtime reports as not onboarded needs no summary.
-    const summary = onboarded ? await apiClient.getProjects().catch(() => null) : null;
+    const fills = onboarded && fromOutside && isFillableStart(requestedStart());
+    const [summary, { place, objectEnded }] = await Promise.all([
+      onboarded ? apiClient.getProjects().catch(() => null) : null,
+      placeAtStart(fills),
+    ]);
     if (!apiClient.isPaired()) {
       // The pairing ended after the first read.
       openEnded();
@@ -1127,11 +1195,10 @@ export async function initRuntime(keepLive = false): Promise<void> {
     const currentState: StateRepresentation = (status as unknown as StateRepresentation) || null;
 
     // A person who moved while the reads were in flight stays where they went.
-    const place = readRememberedPlace();
-    const facts = factsOf(summary, place);
+    const facts = factsOf(summary, place, objectEnded);
     const start = startAddress({
       fromOutside,
-      requested: fillableStart(),
+      requested: requestedStart(),
       onboarded,
       place,
       facts,
@@ -1222,23 +1289,18 @@ export async function initRuntime(keepLive = false): Promise<void> {
  * Retries the event stream after it gave up, and re-reads the runtime.
  *
  * The offline notice's `Try again` calls it: the stream reconnects at once, and the status read
- * that follows settles whether the machine is reachable again.
+ * that follows settles whether the machine is reachable again. The notice stands until the stream is
+ * connected, so nothing here writes the stream's state.
+ *
+ * @returns settles once the runtime was read again, so the act can show that it runs
  */
-export function retryEventStream(): void {
-  // A retry that is already in flight owns the notice: a second click while its status read is
-  // pending must not write `connecting` over the live state the first retry keeps.
+export async function retryEventStream(): Promise<void> {
   if (retryInFlight) return;
-  // A stream the store still reports connected is kept: it is the one Try again revives, and a
-  // second stream would lose the events in between (UA-045). Only a stream that is gone needs the
-  // store to say it is connecting again.
-  const keepLive = get(runtimeStore).streamState === 'connected';
-  if (!keepLive) {
-    runtimeStore.update((s) => ({ ...s, streamState: 'connecting' }));
-  }
   apiClient.retryEventStream();
-  // Through the guarded retry, never the initialization directly: a click while a retry of the
-  // initialization is already in flight starts no second one.
-  void retryRuntime(keepLive);
+  // The stream is kept, live or not: it goes on trying by itself, it is the one Try again revives,
+  // and a second stream would lose the events in between (UA-045). Through the guarded retry, never
+  // the initialization directly: a click while one is in flight starts no second one.
+  await retryRuntime(true);
 }
 
 /**
@@ -1323,6 +1385,34 @@ function handleListenerChanged(data: unknown): void {
  */
 export function announceNavigation(text: string): void {
   runtimeStore.update((s) => ({ ...s, quietNavigationNotice: text }));
+}
+
+/**
+ * Says that the object the page showed is gone: one line above the page that took its place, and
+ * the same words in the frame's polite live region.
+ *
+ * @param text the sentence that names the object
+ */
+function tellGone(text: string): void {
+  runtimeStore.update((s) => ({ ...s, goneNotice: text }));
+  announceNavigation(text);
+}
+
+/**
+ * Leaves a plan or an epic the runtime no longer has while its page shows it
+ * (`navigation.adoc#missing`): Running work of its project takes its place, the address is
+ * replaced, so Back never returns to it, and one line says what is gone.
+ *
+ * @param name the name the page showed
+ * @param projectId the project it belonged to, or `null` when the page never learned it
+ */
+export function leaveGoneObject(name: string, projectId: string | null): void {
+  forgetRememberedObject();
+  show(
+    projectId ? { route: 'overview', project: projectId } : unfilledLensAddress(),
+    'replace',
+  );
+  tellGone(translate(get(currentLocale), 'web.nav.gone', { name }));
 }
 
 /**
@@ -2021,7 +2111,7 @@ async function fallBackFromCleanup(): Promise<void> {
     applyRoute(parent.route, parent);
   }
   writeAddress(addressOfState(get(runtimeStore)), 'replace');
-  announceNavigation(notice);
+  tellGone(notice);
 }
 
 /** Counts the reads of the held epic that mark events started. */
@@ -2188,6 +2278,7 @@ export async function pairBrowser(code: string): Promise<void> {
     firstCall,
     pairedNote: false,
     statusOwed,
+    goneNotice: null,
     // The name of the pairing the browser holds: another tab may have replaced this one meanwhile.
     deviceLabel: apiClient.getLabel() ?? res.label,
     machineName,
@@ -2313,6 +2404,7 @@ function applyRoute(route: AppRoute, params: RouteParams): void {
   runtimeStore.update((s) => ({
     ...s,
     currentRoute: route,
+    goneNotice: null,
     // A tab belongs to the object it was chosen on: a route reached by a push starts without one,
     // so a project never inherits the tab a settings page was left at.
     objectTab: null,
@@ -2489,7 +2581,8 @@ export function replaceDesignerProject(projectId: string | null): void {
 }
 
 /**
- * Takes the route the address bar names, if it names one of the app's routes.
+ * Takes the route the address bar names; an address that is none of the app's is the page that says
+ * so, and stays in the bar.
  *
  * The whole address is read: the selection, the lens's mode and grouping, the tab, the object
  * opened in place, the node, the file and the chat, so a reload and the browser's back return the
@@ -2499,11 +2592,15 @@ export function replaceDesignerProject(projectId: string | null): void {
  */
 export function adoptRouteFromLocation(): AppRoute | null {
   const match = matchPath(window.location.pathname);
-  if (match) {
+  if (!match) {
+    runtimeStore.update((s) => ({ ...s, currentRoute: 'nowhere', goneNotice: null }));
+    noteNavigationAdopted();
+  } else {
     const address = currentAddress();
     runtimeStore.update((s) => ({
       ...s,
       currentRoute: match.route,
+      goneNotice: null,
       // The reports route keeps its plan in the query, so a reload or the browser's back
       // between two reports opens the one the address names.
       selectedReportDetailPlanId:

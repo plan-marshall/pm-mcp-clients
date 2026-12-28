@@ -111,6 +111,20 @@ test.describe('System View, Runtime Lifecycle & Cleanup (UC-SYS-1..3)', () => {
     await expect(modal).not.toBeVisible();
   });
 
+  test('covers the open view with one page once the runtime is stopped', async ({ page }) => {
+    await chooseRuntimeAct(page, 'Stop…');
+    await page.getByRole('radio', { name: /^Now/ }).click();
+    await page.getByRole('button', { name: 'Stop now' }).click();
+
+    const stopped = page.getByTestId('stopped-view');
+    await expect(stopped.getByRole('heading', { level: 1 })).toContainText(
+      'The runtime is stopped',
+    );
+    await expect(stopped.getByRole('button', { name: /pm-operator runtime start/ })).toBeVisible();
+    await expect(page.getByTestId('system-view')).toBeHidden();
+    await expect(page.locator('.nav-rail')).toHaveCount(0);
+  });
+
   test('navigates to cleanup review, unchecks item, and opens deletion modal', async ({ page }) => {
     const reviewBtn = page.getByRole('button', { name: /Review…/i });
     await expect(reviewBtn).toBeVisible();

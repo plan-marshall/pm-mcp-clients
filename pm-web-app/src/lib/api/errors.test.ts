@@ -37,6 +37,32 @@ describe('errorCodeOf', () => {
   });
 });
 
+describe('errorCodeOf for a failure of the server', () => {
+  /** A failure as the client raises it for an answer with this status. */
+  function answered(message: string, status: number): Error {
+    return Object.assign(new Error(message), { status });
+  }
+
+  it.each([
+    ['HTTP 500', 500],
+    ['HTTP 502', 502],
+    ['some_new_server_code', 503],
+  ])('reads %s as the failure of the server', (message, status) => {
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+    expect(errorCodeOf(answered(message, status))).toBe('server_failed');
+  });
+
+  it('keeps a code the catalogue names, and a refusal that is no failure of the server', () => {
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+    expect(errorCodeOf(answered('runtime_recovering', 503))).toBe('runtime_recovering');
+    expect(errorCodeOf(answered('internal_error', 500))).toBe('internal_error');
+    expect(errorCodeOf(answered('HTTP 404', 404))).toBe('');
+    expect(errorCodeOf(answered('some_new_refusal', 409))).toBe('some_new_refusal');
+  });
+});
+
 describe('isClientError', () => {
   it('tells a failure the client raised from any other', () => {
     expect(isClientError(new ClientError('timeout'))).toBe(true);
@@ -73,6 +99,13 @@ describe('actFailureText', () => {
     expect(actFailureText(new Error('unknown_future_wire_code'), 'Failed to mark report read')).toBe(
       'Failed to mark report read',
     );
+    // A failure of the server says no more than the act's own text, which names what failed.
+    expect(
+      actFailureText(
+        Object.assign(new Error('HTTP 500'), { status: 500 }),
+        'Failed to mark report read',
+      ),
+    ).toBe('Failed to mark report read');
   });
 });
 

@@ -167,6 +167,46 @@ function waitForOpenedHeading(keeps: () => boolean, untilLost: boolean): void {
   document.addEventListener('keydown', stop, true);
 }
 
+/** How many covering pages stand now: one can follow another before the view is back. */
+let covers = 0;
+/** What had the focus when the first of them came; null while the view is not covered. */
+let heldUnderCover: Element | null = null;
+
+/**
+ * An action for the heading of a page that covers the open view for a while (a runtime that is
+ * stopped or not reachable): the heading takes the focus from the view it hides, and the control
+ * that had it gets it back when no such page is left. A dialog lies above the page and stays open:
+ * the person who works in it keeps the focus.
+ *
+ * @param heading the heading of the covering page
+ * @returns the end of the action, which gives the focus back
+ */
+export function holdFocusOverTheView(heading: HTMLElement): { destroy: () => void } {
+  covers += 1;
+  heldUnderCover ??= document.activeElement;
+  if (!heldByADialog(document.activeElement)) {
+    focusHeading(heading);
+  }
+  return {
+    destroy(): void {
+      covers -= 1;
+      // The view is shown again in the same change, so the focus waits until it is. Another
+      // covering page may have come in that change: the control stays held for it then.
+      void tick().then(() => {
+        if (covers > 0) return;
+        const before = heldUnderCover;
+        heldUnderCover = null;
+        if (!focusIsLost() || before === null || before === document.body) return;
+        if (before instanceof HTMLElement && before.isConnected) {
+          before.focus();
+        } else {
+          void focusOpenedHeading({ onlyIfLost: true });
+        }
+      });
+    },
+  };
+}
+
 /** Ends a wait for a heading that has not appeared yet: the caller that began it is going away. */
 export function cancelOpenedHeadingWait(): void {
   endPendingWait?.();

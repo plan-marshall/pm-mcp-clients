@@ -168,6 +168,8 @@
   const requestedProjectId = $derived(
     $runtimeStore.currentRoute === 'project' ? ($runtimeStore.selectedProjectId ?? null) : null,
   );
+  /** The value the texts of a refused read name: the project the page shows. */
+  const failureParams = $derived({ project_id: requestedProjectId ?? '…' });
   const activeTab = $derived($runtimeStore.objectTab === 'setup' ? 'setup' : 'work');
 
   const listProjects = $derived.by(() => {
@@ -1444,6 +1446,7 @@
               <div class="alert alert--danger">
                 <ErrorState
                   code={detailError}
+                  params={failureParams}
                   actionLabel={$t('common.action.retry')}
                   onAct={() => requestedProjectId && loadProjectPage(requestedProjectId)}
                   titleLevel={2}
@@ -1528,6 +1531,7 @@
                   <div class="alert alert--danger">
                     <ErrorState
                       code={endedError}
+                      params={failureParams}
                       actionLabel={$t('common.action.retry')}
                       onAct={() => requestedProjectId && loadEndedWork(requestedProjectId)}
                       titleLevel={2}
@@ -1605,6 +1609,7 @@
               <div class="alert alert--danger">
                 <ErrorState
                   code={settingsLoadError}
+                  params={failureParams}
                   actionLabel={$t('common.action.retry')}
                   onAct={() => requestedProjectId && loadSetup(requestedProjectId)}
                   titleLevel={2}
@@ -1721,6 +1726,7 @@
                   <div class="alert alert--danger" data-testid="project-mark-unread">
                     <ErrorState
                       code={detailError}
+                      params={failureParams}
                       actionLabel={$t('common.action.retry')}
                       onAct={() => requestedProjectId && loadProjectPage(requestedProjectId)}
                       titleLevel={3}
@@ -1786,30 +1792,34 @@
               </div>
             </section>
 
-            <h2 class="section-title">{$t('project.onboarding.steps')}</h2>
-            {#if isLoadingOnboarding}
-              <Skeleton shape="card" rows={2} label={$t('project.onboarding.loading')} />
-            {:else if onboardingError !== null}
-              <div class="alert alert--danger">
-                <ErrorState
-                  code={onboardingError}
-                  actionLabel={$t('common.action.retry')}
-                  onAct={() => requestedProjectId && loadSetup(requestedProjectId)}
-                  titleLevel={2}
-                />
-              </div>
-            {:else if onboarding?.steps && onboarding.steps.length > 0}
-              <ul class="setup-steps list-rows" data-testid="project-setup-steps">
-                {#each onboarding.steps as step (step.step)}
-                  <li class="setup-step list-row" data-step={step.step}>
-                    <span class="setup-step__number">{step.step}</span>
-                    {#if step.summary}
-                      <span class="setup-step__name">{step.summary}</span>
-                    {/if}
-                    <span class="setup-step__status text-xs text-muted">{stepStatus(step)}</span>
-                  </li>
-                {/each}
-              </ul>
+            <!-- One failure behind both parts of the setup is said once, by the first. -->
+            {#if onboardingError === null || onboardingError !== settingsLoadError}
+              <h2 class="section-title">{$t('project.onboarding.steps')}</h2>
+              {#if isLoadingOnboarding}
+                <Skeleton shape="card" rows={2} label={$t('project.onboarding.loading')} />
+              {:else if onboardingError !== null}
+                <div class="alert alert--danger">
+                  <ErrorState
+                    code={onboardingError}
+                    params={failureParams}
+                    actionLabel={$t('common.action.retry')}
+                    onAct={() => requestedProjectId && loadSetup(requestedProjectId)}
+                    titleLevel={2}
+                  />
+                </div>
+              {:else if onboarding?.steps && onboarding.steps.length > 0}
+                <ul class="setup-steps list-rows" data-testid="project-setup-steps">
+                  {#each onboarding.steps as step (step.step)}
+                    <li class="setup-step list-row" data-step={step.step}>
+                      <span class="setup-step__number">{step.step}</span>
+                      {#if step.summary}
+                        <span class="setup-step__name">{step.summary}</span>
+                      {/if}
+                      <span class="setup-step__status text-xs text-muted">{stepStatus(step)}</span>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
             {/if}
 
             <h2 class="section-title">{$t('project.page.end_of_setup')}</h2>

@@ -1054,6 +1054,29 @@ describe('the one project page', () => {
     expect(screen.getByTestId('setting-input-landing')).toBeInTheDocument();
   });
 
+  it('says a changed enrolment file once on the setup tab, with the project’s id in the command', async () => {
+    const tampered = (): Error =>
+      Object.assign(new Error('enrolment_tampered'), { status: 409, code: 'enrolment_tampered' });
+    vi.spyOn(apiClient, 'getProjectSettings').mockRejectedValue(tampered());
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockRejectedValue(tampered());
+    runtimeStore.set(
+      state({
+        currentRoute: 'project',
+        selectedProjectId: 'pm-mcp-clients',
+        objectTab: 'setup',
+      }),
+    );
+
+    render(ProjectExplorerView);
+
+    const setup = await screen.findByTestId('project-page-setup');
+    await waitFor(() =>
+      expect(setup).toHaveTextContent('pm-operator accept-edit enrolment pm-mcp-clients.'),
+    );
+    expect(within(setup).getAllByText('The enrolment file was changed')).toHaveLength(1);
+    expect(within(setup).queryByRole('heading', { name: 'Steps of the setup' })).toBeNull();
+  });
+
   it('says so when the running work cannot be read', async () => {
     vi.spyOn(apiClient, 'getProjectDetail').mockRejectedValue(new ClientError('network_offline'));
 

@@ -2,12 +2,16 @@
  * The derived files of the mascot figure and the one place that maps a pose to them
  * (brand-mark-mascot.adoc, Asset Rules and Poses).
  *
- * A surface names a pose and a crop, never a file: `mascotFiles` resolves them here. Every pose
- * still maps to the default marshal, `source`, so giving a state its own pose changes its row below
- * and no surface. The files are imported through Vite as files of the app's own origin; the
+ * A surface names a pose and a crop, never a file: `mascotFiles` resolves them here. Every pose but
+ * `questioning` still maps to the default marshal, `source`, so giving a state its own pose changes
+ * its row below and no surface. The files are imported through Vite as files of the app's own origin; the
  * build's `assetsInlineLimit: 0` keeps any of them from becoming a `data:` URL.
  */
 
+import questioningBust1xUrl from './mascot-questioning-bust-1x.webp?url';
+import questioningBust2xUrl from './mascot-questioning-bust-2x.webp?url';
+import questioningFull1xUrl from './mascot-questioning-full-1x.webp?url';
+import questioningFull2xUrl from './mascot-questioning-full-2x.webp?url';
 import bust1xUrl from './mascot-source-bust-1x.webp?url';
 import bust2xUrl from './mascot-source-bust-2x.webp?url';
 import full1xUrl from './mascot-source-full-1x.webp?url';
@@ -21,6 +25,7 @@ export const MASCOT_POSES = [
   'start-here',
   'searching',
   'access-ended',
+  'questioning',
 ] as const;
 
 /** A pose of the mascot. */
@@ -50,7 +55,13 @@ const SOURCE_FILES: Readonly<Record<MascotCrop, MascotFiles>> = {
   bust: { src1x: bust1xUrl, src2x: bust2xUrl, width: 250, height: 200 },
 };
 
-/** The files each pose draws: the default marshal for all of them. */
+/** The files of the marshal with a paw at his chin, between two question marks. */
+const QUESTIONING_FILES: Readonly<Record<MascotCrop, MascotFiles>> = {
+  full: { src1x: questioningFull1xUrl, src2x: questioningFull2xUrl, width: 275, height: 360 },
+  bust: { src1x: questioningBust1xUrl, src2x: questioningBust2xUrl, width: 232, height: 200 },
+};
+
+/** The files each pose draws: the default marshal for all but one of them. */
 const POSE_FILES: Readonly<Record<MascotPose, Readonly<Record<MascotCrop, MascotFiles>>>> = {
   welcome: SOURCE_FILES,
   done: SOURCE_FILES,
@@ -58,6 +69,7 @@ const POSE_FILES: Readonly<Record<MascotPose, Readonly<Record<MascotCrop, Mascot
   'start-here': SOURCE_FILES,
   searching: SOURCE_FILES,
   'access-ended': SOURCE_FILES,
+  questioning: QUESTIONING_FILES,
 };
 
 /**

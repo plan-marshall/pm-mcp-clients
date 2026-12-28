@@ -1213,7 +1213,7 @@ describe('the stream offline notice', () => {
 
       expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('heading', { name: 'The event stream is offline' }),
+        screen.queryByRole('heading', { name: /^No live connection/ }),
       ).not.toBeInTheDocument();
     },
   );
@@ -1225,26 +1225,108 @@ describe('the stream offline notice', () => {
 
     const heading = await screen.findByRole('heading', {
       level: 2,
-      name: 'The event stream is offline',
+      name: /^No live connection/,
     });
     const notice = screen.getByTestId('error-state');
     expect(notice).toHaveClass('error-state--compact');
     expect(notice).toContainElement(heading);
-    expect(notice.querySelector('.error-state__mark')).toBeNull();
+    expect(notice.querySelector('.error-state__mark')).not.toBeNull();
     expect(notice.querySelector('.error-state__message')).toBeNull();
     const details = notice.querySelector('details');
     expect(details).not.toBeNull();
     expect(details).not.toHaveAttribute('open');
     expect(details?.textContent).toContain(
-      'The runtime stopped answering on the event stream after repeated attempts; its other answers may still arrive.',
+      'The connection over which the runtime reports changes is lost. The app keeps trying by itself.',
     );
     const main = document.querySelector('main.app-body');
     expect(main).not.toBeNull();
     expect(main).not.toContainElement(notice);
     expect(notice.compareDocumentPosition(main!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    await fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    let settle: () => void = () => {};
+    vi.mocked(retryEventStream).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        settle = resolve;
+      }),
+    );
+    const act = within(notice).getByRole('button', { name: 'Try again' });
+    await fireEvent.click(act);
     expect(retryEventStream).toHaveBeenCalledTimes(1);
+    // The notice stands still while the attempt runs, and its act says that one runs.
+    expect(act).toHaveAttribute('aria-busy', 'true');
+    settle();
+    await waitFor(() => expect(act).not.toHaveAttribute('aria-busy', 'true'));
+  });
+
+  it('gives the focus back to Try again after an attempt, and to the page once the notice is gone', async () => {
+    const page = createRawSnippet(() => ({ render: () => '<h1>Reports</h1>' }));
+    render(Layout, { props: { children: page } });
+    await screen.findByTestId('top-bar');
+    runtimeStore.set(makeRuntimeState({ streamState: 'offline' }));
+    const act = await screen.findByRole('button', { name: 'Try again' });
+    let settle: () => void = () => {};
+    vi.mocked(retryEventStream).mockReturnValueOnce(
+      new Promise<void>((resolve) => (settle = resolve)),
+    );
+    act.focus();
+    await fireEvent.click(act);
+    // A browser takes the focus from a control that is disabled while its act runs.
+    act.blur();
+
+    settle();
+    await waitFor(() => expect(act).toHaveFocus());
+
+    runtimeStore.update((state) => ({ ...state, streamState: 'connected' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Reports' })).toHaveFocus());
+  });
+
+  it('owes the page no focus once the person pressed beside Try again', async () => {
+    const page = createRawSnippet(() => ({ render: () => '<h1>Reports</h1>' }));
+    render(Layout, { props: { children: page } });
+    await screen.findByTestId('top-bar');
+    runtimeStore.set(makeRuntimeState({ streamState: 'offline' }));
+    const act = await screen.findByRole('button', { name: 'Try again' });
+    act.focus();
+    await fireEvent.click(act);
+    await waitFor(() => expect(act).not.toHaveAttribute('aria-busy', 'true'));
+
+    await fireEvent.pointerDown(document.body);
+    act.blur();
+    runtimeStore.update((state) => ({ ...state, streamState: 'connected' }));
+    await waitFor(() => expect(act).not.toBeInTheDocument());
+    await tick();
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('draws no offline notice beside the page of the stopped runtime', async () => {
+    render(Layout);
+    await screen.findByTestId('top-bar');
+    runtimeStore.set(makeRuntimeState({ streamState: 'offline', isStopped: true }));
+
+    expect(await screen.findByTestId('stopped-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
+  });
+
+  it('says in one line above the page what is gone', async () => {
+    render(Layout);
+    await screen.findByTestId('top-bar');
+    expect(screen.queryByTestId('gone-notice')).not.toBeInTheDocument();
+    runtimeStore.set(makeRuntimeState({ goneNotice: 'Fix Relay no longer exists.' }));
+
+    expect(await screen.findByTestId('gone-notice')).toHaveTextContent(
+      'Fix Relay no longer exists.',
+    );
+  });
+
+  it('loads the mark of a failure with the app, before a failure needs it', async () => {
+    // A machine that hangs answers no further file: a mark first asked for then stays away.
+    render(Layout);
+    await screen.findByTestId('top-bar');
+
+    const mark = document.querySelector('[data-icon="state.error"]');
+    expect(mark).not.toBeNull();
+    expect(mark?.parentElement).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('draws no offline notice beside the unreachable page', async () => {
@@ -1254,7 +1336,7 @@ describe('the stream offline notice', () => {
 
     expect(await screen.findByTestId('unreachable-view')).toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { name: 'The event stream is offline' }),
+      screen.queryByRole('heading', { name: /^No live connection/ }),
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
   });
@@ -1266,7 +1348,7 @@ describe('the stream offline notice', () => {
     await tick();
 
     expect(
-      screen.queryByRole('heading', { name: 'The event stream is offline' }),
+      screen.queryByRole('heading', { name: /^No live connection/ }),
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
   });
@@ -1278,7 +1360,7 @@ describe('the stream offline notice', () => {
     await tick();
 
     expect(
-      screen.queryByRole('heading', { name: 'The event stream is offline' }),
+      screen.queryByRole('heading', { name: /^No live connection/ }),
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
   });
@@ -1526,6 +1608,26 @@ describe('the runtime that is not reachable', () => {
     expect(screen.queryByTestId('unreachable-view')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['not reachable', { isOffline: true }, { isOffline: false }],
+    ['stopped', { isStopped: true }, { isStopped: false }],
+  ])(
+    'takes the focus while the runtime is %s and gives it back to the field that had it',
+    async (_case, covering, uncovering) => {
+      await renderStartedShell();
+      const input = screen.getByTestId('open-view-input');
+      input.focus();
+
+      runtimeStore.update((state) => ({ ...state, ...covering }));
+
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+
+      runtimeStore.update((state) => ({ ...state, ...uncovering }));
+
+      await waitFor(() => expect(input).toHaveFocus());
+    },
+  );
+
   it('shows the same open view with its unsent input again after the runtime is back', async () => {
     await renderStartedShell();
     const input = screen.getByTestId('open-view-input') as HTMLInputElement;
@@ -1548,8 +1650,92 @@ describe('the runtime that is not reachable', () => {
   });
 });
 
-/** The one line that stands while a code of the address is redeemed (entry.adoc, Pairing). */
-describe('a code in the address', () => {
+/**
+ * The runtime that was stopped (`shared/system.adoc#stopped`): one page of the frame in place of
+ * the view that was open, whichever it was. The view stays mounted but hidden, as for a runtime
+ * that is not reachable.
+ */
+describe('the runtime that is stopped', () => {
+  const openView = createRawSnippet(() => ({
+    render: () => '<input data-testid="open-view-input" aria-label="Unsent input" />',
+  }));
+
+  beforeEach(async () => {
+    localStorage.clear();
+    keepBrowserChoices();
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    localStorage.setItem('pm_theme', 'dark');
+    localStorage.setItem('pm_locale', 'en');
+    window.history.replaceState(null, '', '/reports');
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue(loadMessages('en'));
+    messagesStore.set(loadMessages('en'));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(STATUS);
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
+      loopback_open: true,
+      lan_enabled: false,
+      paired_devices_count: 1,
+      onboarded: true,
+    });
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(REPORTS);
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [], total: 0 } as never);
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+    runtimeStore.set(makeRuntimeState({ isInitialized: false, currentRoute: 'pair' }));
+    render(Layout, { props: { children: openView } });
+    await screen.findByTestId('open-view-input');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('takes the place of the view that was open, on any page, and keeps its input', async () => {
+    const input = screen.getByTestId('open-view-input') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'half a sentence' } });
+
+    runtimeStore.update((state) => ({ ...state, isStopped: true }));
+
+    const page = await screen.findByTestId('stopped-view');
+    // The event carries neither who nor when: the page invents neither.
+    expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent(
+      /^The runtime is stopped\.$/,
+    );
+    expect(page).toHaveTextContent('This page connects again by itself once it runs.');
+    expect(page).toHaveTextContent('pm-operator runtime start');
+    // One sentence is announced; the heading is read with the focus it takes.
+    expect(within(page).getByRole('alert')).toHaveTextContent(/^Start it/);
+    expect(within(page).getByRole('button', { name: /pm-operator runtime start/ })).toBeVisible();
+    expect(screen.getByTestId('open-view')).toHaveAttribute('hidden');
+
+    runtimeStore.update((state) => ({ ...state, isStopped: false }));
+    await waitFor(() => expect(screen.queryByTestId('stopped-view')).not.toBeInTheDocument());
+    expect(screen.getByTestId('open-view')).not.toHaveAttribute('hidden');
+    expect(screen.getByTestId('open-view-input')).toBe(input);
+    expect(input.value).toBe('half a sentence');
+  });
+
+  it('stays the one page when the stopped runtime no longer answers', async () => {
+    runtimeStore.update((state) => ({ ...state, isStopped: true, isOffline: true }));
+
+    expect(await screen.findByTestId('stopped-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('unreachable-view')).not.toBeInTheDocument();
+  });
+
+  it('connects again by itself once the runtime runs', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    runtimeStore.update((state) => ({ ...state, isStopped: true }));
+    await screen.findByTestId('stopped-view');
+
+    await vi.advanceTimersByTimeAsync(RECONNECT_INTERVAL_MS);
+
+    await waitFor(() => expect(screen.queryByTestId('stopped-view')).not.toBeInTheDocument());
+    expect(screen.getByTestId('open-view-input')).toBeVisible();
+  });
+});
+
+/** An address that is not one of the app's (`entry.adoc#unknown-address`), in the frame. */
+describe('an address that leads nowhere', () => {
   beforeEach(() => {
     localStorage.clear();
     keepBrowserChoices();
@@ -1572,6 +1758,18 @@ describe('a code in the address', () => {
     vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
     resetAttention();
     runtimeStore.set(makeRuntimeState({ isInitialized: false, currentRoute: 'pair' }));
+  });
+
+  it('keeps the rail with no destination marked, names itself, and leaves the address', async () => {
+    window.history.replaceState(null, '', '/no/such/page');
+
+    render(Layout);
+
+    const rail = await screen.findByTestId('nav-rail');
+    expect(rail.querySelector('[aria-current]')).toBeNull();
+    expect(screen.getByTestId('top-bar')).toHaveTextContent('Unknown address');
+    await waitFor(() => expect(document.title).toBe('There is no such page'));
+    expect(window.location.pathname).toBe('/no/such/page');
   });
 
   it('says that it pairs also while the code replaces a secret the runtime refused', async () => {

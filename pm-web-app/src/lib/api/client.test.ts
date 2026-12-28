@@ -230,6 +230,25 @@ describe('ApiClient', () => {
       off();
     });
 
+    it('is back at its quick pace also after it had given up, for the machine answered', async () => {
+      const off = client.subscribeEvents(() => {});
+      for (let attempt = 1; attempt <= 10; attempt += 1) {
+        answerWith(503);
+        await vi.advanceTimersByTimeAsync(attempt < 10 ? 2_000 : 0);
+      }
+      expect(states.at(-1)).toBe('offline');
+      window.dispatchEvent(new Event('focus'));
+      expect(fetched).toHaveBeenCalledTimes(11);
+      localStorage.setItem('pm_device_secret', 'pmw_new');
+
+      answerWith(401);
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(fetched).toHaveBeenCalledTimes(12);
+      expect(states.at(-1)).not.toBe('offline');
+      off();
+    });
+
     it('ends, and says so, when no pairing is left at its next attempt', async () => {
       const onRevoked = vi.fn();
       client.setOnRevoked(onRevoked);
@@ -1471,7 +1490,7 @@ describe('ApiClient', () => {
         await vi.advanceTimersByTimeAsync(0);
         await vi.advanceTimersByTimeAsync(9 * 2000);
 
-        // Assert: the stream state names what the stream does, and the attempts stop at the limit
+        // Assert: the stream state names what the stream does, and the quick attempts end at the limit
         expect(fetchMock).toHaveBeenCalledTimes(10);
         expect(states).toEqual(['connecting', 'reconnecting', 'offline']);
         await vi.advanceTimersByTimeAsync(10 * 2000);
@@ -1481,9 +1500,9 @@ describe('ApiClient', () => {
         client.retryEventStream();
         await vi.advanceTimersByTimeAsync(0);
 
-        // Assert: one new attempt, reported as connecting again
+        // Assert: one new attempt, and the notice stays until the stream is connected
         expect(fetchMock).toHaveBeenCalledTimes(11);
-        expect(states.slice(3)).toEqual(['connecting', 'reconnecting']);
+        expect(states.slice(3)).toEqual([]);
         off();
         expect(states.at(-1)).toBe('offline');
       },

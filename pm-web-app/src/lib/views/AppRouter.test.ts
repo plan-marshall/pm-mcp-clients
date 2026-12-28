@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { get } from 'svelte/store';
 import AppRouter from './AppRouter.svelte';
 import { runtimeStore, type RuntimeState } from '../stores/runtime';
+import { apiClient } from '../api/client';
+import { currentLocale, messagesStore } from '../i18n';
 import { makeRuntimeState } from '../test/runtimeState';
+import { loadMessages } from '../../test/catalogue-fixture';
 
 /**
  * Every view the router dispatches to is replaced by a stand-in that names it and shows the props
@@ -115,6 +119,41 @@ describe('AppRouter', () => {
 
     expect(shownView()).toBe(view);
   });
+
+  it.each([
+    [
+      'en',
+      'There is no such page',
+      'Check the address, or begin with what waits for you.',
+      'What waits',
+    ],
+    [
+      'de',
+      'Diese Seite gibt es nicht',
+      'Prüfe die Adresse, oder beginne mit dem, was auf dich wartet.',
+      'Was wartet',
+    ],
+  ] as const)(
+    'says in %s that an address leads nowhere, and offers what waits',
+    async (locale, title, sentence, act) => {
+      currentLocale.set(locale);
+      messagesStore.set(loadMessages(locale));
+      vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+      runtimeStore.set(makeRuntimeState({ currentRoute: 'nowhere' }));
+
+      render(AppRouter);
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(title);
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+      expect(screen.getByTestId('mascot-figure')).toHaveAttribute('data-pose', 'questioning');
+      expect(screen.getAllByRole('button')).toHaveLength(1);
+      await fireEvent.click(screen.getByRole('button', { name: act }));
+      expect(get(runtimeStore).currentRoute).toBe('inbox');
+
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+    },
+  );
 
   it('opens the start of an unpaired browser too, with its project, entry and kind', () => {
     runtimeStore.set(

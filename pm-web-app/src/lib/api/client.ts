@@ -3506,8 +3506,8 @@ export class ApiClient {
   /**
    * Retries the shared event stream at once, after it gave up.
    *
-   * The stream reports `connecting` and then either `connected` or, after its limit, `offline`
-   * again; a call while the stream is live does nothing.
+   * A stream that gave up keeps reporting `offline` until it is connected, so its notice stands
+   * still while the attempt runs; a call while the stream is live does nothing.
    */
   public retryEventStream(): void {
     this.eventStreamRetry?.();
@@ -5569,8 +5569,10 @@ export class ApiClient {
    *
    * A dropped stream retries at once after a short pause, reports `reconnecting` while it does,
    * and gives up after {@link STREAM_RETRY_LIMIT} attempts with `offline` — the state whose
-   * `Try again` calls {@link retryEventStream}. The retry is the stream's own, so a subscription
-   * that is already open is revived instead of being replaced.
+   * `Try again` calls {@link retryEventStream}. It then goes on trying on a slow timer, and at once
+   * when the window takes the focus or the browser is online again; it reports nothing but
+   * `offline` until it is connected. The retry is the stream's own, so a subscription that is
+   * already open is revived instead of being replaced.
    *
    * @param path the stream's path
    * @param onEvent the callback per event
@@ -5591,6 +5593,8 @@ export class ApiClient {
     let currentReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     let connecting = false;
     let failures = 0;
+    /** Whether the quick attempts are spent; only a connection ends it. */
+    let gaveUp = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     /**
      * The last `id:` this stream saw, held in memory for this stream only and never stored. Every
@@ -5625,20 +5629,37 @@ export class ApiClient {
       }
     };
 
-    /** Schedules the next attempt, or reports the stream offline once the limit is spent. */
+    /** Reports an attempt, unless the stream gave up: `offline` then stands until it is connected. */
+    const reportAttempt = (state: EventStreamState) => {
+      if (!gaveUp) onState?.(state);
+    };
+
+    /** Schedules the next attempt; once the limit is spent it reports offline and slows down. */
     const reconnect = () => {
       failures += 1;
-      if (failures >= retryLimit) {
+      if (failures >= retryLimit && !gaveUp) {
+        gaveUp = true;
         onState?.('offline');
-        return;
       }
-      onState?.('reconnecting');
+      reportAttempt('reconnecting');
       clearRetry();
-      retryTimer = setTimeout(() => {
-        retryTimer = null;
-        void connect();
-      }, STREAM_RETRY_DELAY_MS);
+      retryTimer = setTimeout(
+        () => {
+          retryTimer = null;
+          void connect();
+        },
+        gaveUp ? STREAM_SLOW_RETRY_DELAY_MS : STREAM_RETRY_DELAY_MS,
+      );
     };
+
+    /** Tries at once where the slow timer runs: the person is back, or the network is. */
+    const wake = () => {
+      if (!gaveUp || retryTimer === null) return;
+      clearRetry();
+      void connect();
+    };
+    window.addEventListener('focus', wake, { signal: internalController.signal });
+    window.addEventListener('online', wake, { signal: internalController.signal });
 
     /** Drops the ended or failed reader and reconnects, unless the stream was stopped. */
     const resumeAfterLoss = () => {
@@ -5663,6 +5684,7 @@ export class ApiClient {
       void currentReader?.cancel().catch(() => {});
       // The machine answered: this is no failure of the connection.
       failures = 0;
+      gaveUp = false;
       resumeAfterLoss();
     };
 
@@ -5715,7 +5737,7 @@ export class ApiClient {
       const secret = takeSecret();
       if (secret === null) return;
       connecting = true;
-      onState?.(failures === 0 ? 'connecting' : 'reconnecting');
+      reportAttempt(failures === 0 ? 'connecting' : 'reconnecting');
 
       // A connect that is accepted and never answers must end like a failed one, or `connecting`
       // would stay true (and the retry limit uncounted) for as long as the machine kept the socket.
@@ -5744,6 +5766,7 @@ export class ApiClient {
           throw new Error(`SSE failed: ${res.status}`);
         }
 
+        gaveUp = false;
         onState?.('connected');
         this.onOnlineCallback?.();
         const reader = res.body.getReader();
@@ -5778,8 +5801,7 @@ export class ApiClient {
     registerRetry?.(() => {
       if (!active || internalController.signal.aborted || currentReader || connecting) return;
       clearRetry();
-      failures = 0;
-      onState?.('connecting');
+      if (!gaveUp) failures = 0;
       void connect();
     });
 
@@ -5797,7 +5819,10 @@ const STREAM_RETRY_DELAY_MS = 2000;
 /** The deadline for a connect attempt to answer with a response. */
 const CONNECT_TIMEOUT_MS = 10_000;
 
-/** The attempts after which the stream reports `offline` and waits for `Try again`. */
+/** The pause between two attempts of a stream that gave up. */
+const STREAM_SLOW_RETRY_DELAY_MS = 30_000;
+
+/** The attempts after which the stream reports `offline` and goes on slowly. */
 const STREAM_RETRY_LIMIT = 10;
 
 /**

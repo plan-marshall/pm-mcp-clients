@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { focusOpenedHeading, keepFocusOffThePage } from './openedHeading';
+import { focusOpenedHeading, holdFocusOverTheView, keepFocusOffThePage } from './openedHeading';
 import { openPlanView, pushRoute, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 
@@ -244,5 +244,85 @@ describe('the focus after something was opened (WR2-265)', () => {
     heading.dataset.testid = 'object-page-title';
 
     await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+});
+
+describe('the focus while a page covers the open view', () => {
+  let main: HTMLElement;
+  let row: HTMLButtonElement;
+
+  beforeEach(() => {
+    main = mountMain();
+    row = add(main, 'button', 'Fix Relay');
+    row.focus();
+  });
+
+  afterEach(() => {
+    main.remove();
+  });
+
+  /** @returns the end of a covering page whose heading took over, with the heading it had */
+  function cover(title: string): { heading: HTMLElement; end: () => void } {
+    const heading = add(document.body, 'h1', title);
+    const { destroy } = holdFocusOverTheView(heading);
+    return {
+      heading,
+      end: () => {
+        heading.remove();
+        destroy();
+      },
+    };
+  }
+
+  it('goes to the heading of the page and back to the control that had it', async () => {
+    const page = cover('The runtime is stopped.');
+    expect(page.heading).toHaveFocus();
+
+    page.end();
+    await tick();
+
+    expect(row).toHaveFocus();
+  });
+
+  it('stays in a dialog that is open above the page', async () => {
+    const dialog = add(document.body, 'div', '');
+    dialog.setAttribute('role', 'dialog');
+    const field = add(dialog, 'input', '');
+    field.focus();
+
+    const page = cover('The runtime is not reachable.');
+    expect(field).toHaveFocus();
+
+    page.end();
+    await tick();
+    expect(field).toHaveFocus();
+    dialog.remove();
+  });
+
+  it.each([
+    ['comes before the first one goes', true],
+    ['comes in the moment after it', false],
+  ])('returns to the control also when a second page %s', async (_order, overlaps) => {
+    const first = cover('The runtime is not reachable.');
+    if (!overlaps) first.end();
+    const second = cover('The runtime is stopped.');
+    if (overlaps) first.end();
+    await tick();
+    expect(second.heading).toHaveFocus();
+
+    second.end();
+    await tick();
+
+    expect(row).toHaveFocus();
+  });
+
+  it('goes to the heading of the view when the control left it meanwhile', async () => {
+    const heading = add(main, 'h1', 'Reports');
+    const page = cover('The runtime is stopped.');
+    row.remove();
+
+    page.end();
+
+    await waitFor(() => expect(heading).toHaveFocus());
   });
 });

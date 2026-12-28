@@ -20,7 +20,7 @@ import { ClientError } from '../api/errors';
 import { reportBox } from '../test/resizeObserver';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { formatTime } from '../display/format';
-import { runtimeStore, openPlanView, adoptRouteFromLocation } from '../stores/runtime';
+import { runtimeStore, navigateTo, openPlanView, adoptRouteFromLocation } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
 import { IDENTITY_MARK_EVENTS, PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -1267,7 +1267,7 @@ describe('PlanView component', () => {
     expect(screen.queryByTestId('plan-error')).not.toBeInTheDocument();
   });
 
-  it('shows the error pattern of the scope code and leads back to the plans list instead of offering a retry', async () => {
+  it('says that there is no such plan and leads to Running work instead of offering a retry', async () => {
     const process = vi
       .spyOn(apiClient, 'getPlanProcess')
       .mockRejectedValue(new Error('scope_not_found'));
@@ -1275,21 +1275,72 @@ describe('PlanView component', () => {
     render(PlanView);
 
     const error = await screen.findByTestId('plan-error');
-    expect(error).toHaveTextContent('This entry does not exist');
-    expect(error).toHaveTextContent('Check the id or pick the entry from the list again.');
+    expect(within(error).getByRole('heading')).toHaveTextContent('There is no such plan');
+    expect(error).toHaveTextContent('Open the running work and choose a plan.');
     expect(error.querySelector('details')?.querySelector('code')).toHaveTextContent(
-      'scope_not_found',
+      'plan_not_found',
     );
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Back to the plans list' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Running work' }));
     await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
     expect(process).toHaveBeenCalledTimes(1);
   });
 
-  it('pins the German action of the missing plan', async () => {
-    const { loadMessages } = await import('../../test/catalogue-fixture');
-    const de = loadMessages('de');
-    expect(de['plan.view.back_to_list']).toBe('Zurück zur Planliste');
+  it('leaves a plan that is gone while its page shows it, for its project, and says so', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onEvent = handler;
+      return () => {};
+    });
+    window.history.replaceState({}, '', `/plans/${mockPlan.plan_id}`);
+    runtimeStore.update((s) => ({
+      ...s,
+      currentRoute: 'plan',
+      selectedPlanId: mockPlan.plan_id,
+    }));
+    const read = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlan);
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    read.mockRejectedValue(Object.assign(new Error('scope_not_found'), { status: 404 }));
+    onEvent?.('project.work_ended', { project_id: 'pm-mcp-clients' });
+
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
+    expect(get(runtimeStore).goneNotice).toBe(`${mockPlan.title} no longer exists.`);
+    expect(window.location.search).toBe(`?project=${mockPlan.project.project_id}`);
+  });
+
+  it('leaves the page a person went to alone when the plan turns out to be gone afterwards', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onEvent = handler;
+      return () => {};
+    });
+    window.history.replaceState({}, '', `/plans/${mockPlan.plan_id}`);
+    runtimeStore.update((s) => ({
+      ...s,
+      currentRoute: 'plan',
+      selectedPlanId: mockPlan.plan_id,
+      goneNotice: null,
+    }));
+    const read = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlan);
+    const { unmount } = render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    let refuse: (err: Error) => void = () => {};
+    const late = new Promise<never>((_resolve, reject) => (refuse = reject));
+    read.mockReturnValue(late);
+    read.mockClear();
+    onEvent?.('project.work_ended', { project_id: 'pm-mcp-clients' });
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    navigateTo('decisions');
+    unmount();
+    refuse(Object.assign(new Error('scope_not_found'), { status: 404 }));
+    await expect(late).rejects.toThrow('scope_not_found');
+    await tick();
+
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'decisions', goneNotice: null });
+    expect(window.location.pathname).toBe('/decisions');
   });
 
   it('keeps a nested not_in_plan node out of the tree and the narrative', async () => {

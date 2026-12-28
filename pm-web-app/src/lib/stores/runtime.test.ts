@@ -24,6 +24,8 @@ import {
   handleRuntimeEvent,
   initRuntime,
   isRuntimeRecovering,
+  leaveGoneObject,
+  lifecycleFieldsOf,
   startRouteFor,
   navigateTo,
   openAttention,
@@ -62,7 +64,7 @@ import {
   type RouteParams,
 } from './runtime';
 import { makeRuntimeState } from '../test/runtimeState';
-import { writeRememberedPlace } from '../navigation/rememberedPlace';
+import { readRememberedPlace, writeRememberedPlace } from '../navigation/rememberedPlace';
 import { formatAddress } from '../routes';
 import { resetOpenedFromOutside } from '../navigation/history';
 import { IDENTITY_MARK_EVENTS, PROJECT_REFRESH_EVENTS } from './refreshEvents';
@@ -771,6 +773,117 @@ describe('the remembered place at the start', () => {
     expect(replace).toHaveBeenCalled();
   });
 
+  it.each([
+    ['plan', { planId: 'fix-relay' }, 'getPlanProcess'],
+    ['epic', { epicId: 'relay-hardening' }, 'getEpicResource'],
+  ] as const)(
+    'opens the project without a message when the remembered %s is gone, and forgets it',
+    async (_kind, object, read) => {
+      writeRememberedPlace({ project: 'p-1', ...object });
+      window.history.replaceState(null, '', '/');
+      vi.spyOn(apiClient, read).mockRejectedValue(
+        Object.assign(new Error('scope_not_found'), { status: 404 }),
+      );
+
+      await initRuntime();
+
+      expect(window.location.pathname + window.location.search).toBe('/overview?project=p-1');
+      expect(get(runtimeStore)).toMatchObject({
+        currentRoute: 'overview',
+        lensProject: 'p-1',
+        selectedPlanId: null,
+        selectedEpicId: null,
+      });
+      expect(readRememberedPlace()).toEqual({ project: 'p-1', group: 'plan' });
+    },
+  );
+
+  it.each([
+    ['plan', { planId: 'fix-relay' }, 'getPlanProcess', { ended: { outcome: 'merged' } }],
+    ['epic', { epicId: 'relay-hardening' }, 'getEpicResource', { terminal_reason: 'completed' }],
+  ] as const)(
+    'opens the project of a remembered %s that has ended',
+    async (_kind, object, read, answer) => {
+      writeRememberedPlace({ project: 'p-1', ...object });
+      window.history.replaceState(null, '', '/');
+      vi.spyOn(apiClient, read).mockResolvedValue(answer as never);
+
+      await initRuntime();
+
+      expect(window.location.pathname + window.location.search).toBe('/overview?project=p-1');
+    },
+  );
+
+  it('asks for no remembered object where the address names its own page', async () => {
+    window.history.replaceState(null, '', '/reports');
+    const plan = vi.spyOn(apiClient, 'getPlanProcess');
+
+    await initRuntime();
+
+    expect(get(runtimeStore).currentRoute).toBe('reports');
+    expect(plan).not.toHaveBeenCalled();
+  });
+
+  it('shows Running work at once, before the projects were read', async () => {
+    window.history.replaceState({ path: '/reports', pmApp: true }, '', '/reports');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'reports' }));
+    let answer: (value: ProjectOverviewResponse) => void = () => {};
+    vi.spyOn(apiClient, 'getProjects').mockReturnValue(
+      new Promise<ProjectOverviewResponse>((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    const opened = openRunningWork();
+
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'overview', lensProject: 'p-1' });
+    expect(window.location.search).toBe('?project=p-1');
+
+    // The remembered project runs nothing any more: the list of projects takes the place, and Back
+    // returns to the page the person came from, not to the place that fell away.
+    const entries = window.history.length;
+    answer({ projects: [{ project_id: 'p-1', active_plans_count: 0 }] } as never);
+    await opened;
+    expect(get(runtimeStore).currentRoute).toBe('projects');
+    expect(window.location.pathname).toBe('/projects');
+    expect(window.history.length).toBe(entries);
+  });
+
+  it('keeps the project a person selected in Running work while the projects were being read', async () => {
+    window.history.replaceState({ path: '/reports', pmApp: true }, '', '/reports');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'reports' }));
+    let answer: (value: ProjectOverviewResponse) => void = () => {};
+    vi.spyOn(apiClient, 'getProjects').mockReturnValue(
+      new Promise<ProjectOverviewResponse>((resolve) => (answer = resolve)),
+    );
+    const opened = openRunningWork();
+
+    // The lens writes the selection itself: the store and the address, and no navigation.
+    runtimeStore.update((s) => ({ ...s, lensProject: 'p-2' }));
+    window.history.replaceState(window.history.state, '', '/overview?project=p-2');
+    answer({ projects: [{ project_id: 'p-1', active_plans_count: 0 }] } as never);
+    await opened;
+
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'overview', lensProject: 'p-2' });
+    expect(window.location.search).toBe('?project=p-2');
+  });
+
+  it('keeps the ended work a person opened in the same project meanwhile', async () => {
+    window.history.replaceState({ path: '/reports', pmApp: true }, '', '/reports');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'reports' }));
+    let answer: (value: ProjectOverviewResponse) => void = () => {};
+    vi.spyOn(apiClient, 'getProjects').mockReturnValue(
+      new Promise<ProjectOverviewResponse>((resolve) => (answer = resolve)),
+    );
+    const opened = openRunningWork();
+
+    runtimeStore.update((s) => ({ ...s, lensMode: 'ended' }));
+    answer({ projects: [{ project_id: 'p-1', active_plans_count: 0 }] } as never);
+    await opened;
+
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'overview', lensProject: 'p-1' });
+  });
+
   it('leaves the destination a person picked while Running work was being read', async () => {
     // Arrange: the summary read is held open while the person taps What waits.
     localStorage.setItem('pm_device_secret', 'pmw_valid');
@@ -900,6 +1013,97 @@ describe('the remembered place at the start', () => {
     // Assert: the return navigation stands; Running work did not push the remembered project.
     expect(get(runtimeStore).currentRoute).toBe('overview');
     expect(get(runtimeStore).lensProject).toBeNull();
+  });
+});
+
+/** An address that is not one of the app's (`entry.adoc#unknown-address`). */
+describe('an address that leads nowhere', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    vi.restoreAllMocks();
+    resetOpenedFromOutside();
+    window.history.replaceState(null, '', '/no/such/page?x=1');
+    runtimeStore.set(makeRuntimeState({ isInitialized: false, currentRoute: 'pair' }));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+  });
+
+  afterEach(() => {
+    stopRuntimeRecovery();
+  });
+
+  it('is a page of its own at the start, and stays in the address bar', async () => {
+    adoptRouteFromLocation();
+    await initRuntime();
+
+    expect(get(runtimeStore).currentRoute).toBe('nowhere');
+    expect(window.location.pathname + window.location.search).toBe('/no/such/page?x=1');
+  });
+
+  it('stays that page when the machine cannot be reached', async () => {
+    vi.spyOn(apiClient, 'getStatus').mockRejectedValue(new ClientError('network_offline'));
+
+    adoptRouteFromLocation();
+    await initRuntime();
+
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'nowhere', isOffline: true });
+  });
+
+  it('gives way to the onboarding on a machine that is not set up, and to the page of an ended pairing', async () => {
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ status: 'ready', onboarded: false });
+    adoptRouteFromLocation();
+    await initRuntime();
+    expect(get(runtimeStore).currentRoute).toBe('onboarding');
+
+    localStorage.removeItem('pm_device_secret');
+    window.history.replaceState(null, '', '/no/such/page');
+    adoptRouteFromLocation();
+    await initRuntime();
+    expect(get(runtimeStore).currentRoute).toBe('revoked');
+  });
+
+  it('comes back with the browser’s back', () => {
+    adoptRouteFromLocation();
+    openAttention();
+    expect(get(runtimeStore).currentRoute).toBe('inbox');
+
+    window.history.replaceState(null, '', '/no/such/page');
+    adoptRouteFromLocation();
+    expect(get(runtimeStore).currentRoute).toBe('nowhere');
+  });
+});
+
+/** An object that is gone while it is shown (`navigation.adoc#missing`). */
+describe('leaving an object that is gone', () => {
+  it('replaces its address by Running work of its project, and says so in one line', () => {
+    window.history.pushState({ path: '/plans/fix-relay', pmApp: true }, '', '/plans/fix-relay');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'plan', selectedPlanId: 'fix-relay' }));
+    const entries = window.history.length;
+
+    writeRememberedPlace({ project: 'pm-mcp-clients', planId: 'fix-relay' });
+
+    leaveGoneObject('Fix Relay Transport', 'pm-mcp-clients');
+
+    expect(window.location.pathname + window.location.search).toBe(
+      '/overview?project=pm-mcp-clients',
+    );
+    expect(window.history.length).toBe(entries);
+    expect(get(runtimeStore)).toMatchObject({
+      currentRoute: 'overview',
+      lensProject: 'pm-mcp-clients',
+      goneNotice: 'Fix Relay Transport no longer exists.',
+      quietNavigationNotice: 'Fix Relay Transport no longer exists.',
+    });
+
+    expect(readRememberedPlace()).toEqual({ project: 'pm-mcp-clients', group: 'plan' });
+
+    // The line belongs to the page it was said on.
+    navigateTo('reports');
+    expect(get(runtimeStore).goneNotice).toBeNull();
   });
 });
 
@@ -1714,16 +1918,22 @@ describe('the pairing state the store keeps', () => {
       expect(get(runtimeStore).revokedInfo).toEqual({ reason: 'unauthorized' });
     });
 
-    it('takes the note of the pairing with it', async () => {
+    it('takes the notes of the page and of the pairing with it', async () => {
       const onRevoked = await hookOfStart();
       runtimeStore.update((s) => ({
         ...s,
+        goneNotice: 'Fix Relay no longer exists.',
+        quietNavigationNotice: 'Fix Relay no longer exists.',
         pairedNote: true,
       }));
 
       onRevoked('unauthorized');
 
-      expect(get(runtimeStore)).toMatchObject({ pairedNote: false });
+      expect(get(runtimeStore)).toMatchObject({
+        goneNotice: null,
+        quietNavigationNotice: null,
+        pairedNote: false,
+      });
     });
   });
 
@@ -2027,6 +2237,14 @@ describe('the pairing state the store keeps', () => {
       expect(get(runtimeStore).currentRoute).not.toBe('onboarding');
     });
 
+    it('takes the line about an object that is gone away', async () => {
+      runtimeStore.update((s) => ({ ...s, goneNotice: 'Fix Relay no longer exists.' }));
+
+      await pairBrowser('KXQB-MRTN');
+
+      expect(get(runtimeStore).goneNotice).toBeNull();
+    });
+
     it('notes the pairing only once the page that says it is drawn', async () => {
       localStorage.setItem('pm_theme', 'dark');
       localStorage.setItem('pm_locale', 'de');
@@ -2096,13 +2314,14 @@ describe('the pairing state the store keeps', () => {
     const unsubscribe = runtimeStore.subscribe((s) => shown.push(s.streamState));
 
     // Act
-    retryEventStream();
+    const retried = retryEventStream();
     unsubscribe();
 
-    // Assert: the notice's act says it connects, the stream is retried, and the start runs again,
-    // which finds that the browser holds no pairing any more
-    expect(shown.slice(0, 2)).toEqual(['offline', 'connecting']);
+    // Assert: the notice stays until the stream is connected, the stream is retried, the start runs
+    // again and finds no pairing any more, and the caller learns when that is over
+    expect(shown).toEqual(['offline']);
     expect(retry).toHaveBeenCalledTimes(1);
+    await retried;
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('revoked'));
     expect(status).not.toHaveBeenCalled();
   });

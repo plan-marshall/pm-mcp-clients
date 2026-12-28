@@ -85,6 +85,50 @@ describe('the event stream state', () => {
     unsubscribe();
   });
 
+  it('goes on trying after it gave up, slowly, and stays offline until it is connected', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error('the machine is away'));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const unsubscribe = client.subscribeEvents(() => {});
+    await vi.advanceTimersByTimeAsync(9 * 2000);
+    expect(states).toEqual(['connecting', 'reconnecting', 'offline']);
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+
+    // Two more attempts, half a minute apart, and no other word than offline.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(12);
+    expect(states).toEqual(['connecting', 'reconnecting', 'offline']);
+
+    fetchMock.mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(states).toEqual(['connecting', 'reconnecting', 'offline', 'connected']);
+
+    unsubscribe();
+  });
+
+  it.each(['focus', 'online'])(
+    'tries at once when the window reports %s after it gave up',
+    async (event) => {
+      const fetchMock = vi.fn().mockRejectedValue(new Error('the machine is away'));
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      const unsubscribe = client.subscribeEvents(() => {});
+      await vi.advanceTimersByTimeAsync(9 * 2000);
+      expect(fetchMock).toHaveBeenCalledTimes(10);
+
+      fetchMock.mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
+      window.dispatchEvent(new Event(event));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(11);
+      expect(states.at(-1)).toBe('connected');
+
+      // A live stream has nothing to try, and an ended one listens no longer.
+      window.dispatchEvent(new Event(event));
+      unsubscribe();
+      window.dispatchEvent(new Event(event));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetchMock).toHaveBeenCalledTimes(11);
+    },
+  );
+
   it('reaches offline when the machine accepts the stream and ends it again without data', async () => {
     // A proxy or a half-open connection can accept the stream and close it at once. Only data
     // proves the connection alive, so these attempts count and the stream gives up eventually.
