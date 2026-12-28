@@ -622,6 +622,12 @@
   let columnWidth = $state(0);
   /** The object column this view draws into; its width decides the side-by-side layout. */
   let columnElement = $state<HTMLElement | null>(null);
+  /**
+   * A node of the plan's object page. The column engine takes the object column off the page and
+   * puts it back (a look at an earlier level, a chat that takes the room); the node is then a new
+   * one, and the measuring below has to find the new main region.
+   */
+  let objectMark = $state<HTMLElement | null>(null);
   /** Whether the column is at least `720 px` wide, so Process and Changes stand side by side. */
   const wideColumn = $derived(columnWidth >= 720);
 
@@ -630,6 +636,7 @@
     // only exists once the process has loaded.
     void plan;
     void isLoading;
+    void objectMark;
     const host = columnElement;
     if (host === null) {
       return;
@@ -2768,7 +2775,7 @@
         {@render taskColumn(taskLevelTaskId)}
       {:else}
         <ObjectPage inColumn>
-          <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
+          <span slot="kind" data-testid="plan-kind" bind:this={objectMark}><KindMark kind="plan" /></span>
           <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
           <span slot="id" class="plan-id-chip" data-testid="plan-id-chip"
           ><Chip value={plan.plan_id} /></span

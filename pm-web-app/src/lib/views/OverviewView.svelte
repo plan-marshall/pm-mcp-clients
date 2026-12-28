@@ -268,7 +268,6 @@
   $: selectedProject =
     projects.find((p) => p.project_id === selectedProjectId) ??
     (pinnedProject && pinnedProject.project_id === selectedProjectId ? pinnedProject : null);
-  /** Whether the selected project's setup waits for the operator, which holds its starts back. */
   /** The width of the column window's container, as the engine measured it. */
   let windowContainer = MEASURE_FALLBACK;
   /**
@@ -324,6 +323,7 @@
     $t('overview.running.title'),
     objectShown && selectedProject ? selectedProject : null,
   );
+  /** Whether the selected project's setup waits for the operator, which holds its starts back. */
   $: setupWaits = selectedProject?.setup_needs_operator === true;
   $: setupFirstReason = setupWaits ? $t('overview.project.setup_first') : undefined;
 

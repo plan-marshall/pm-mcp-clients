@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { focusOpenedHeading, keepFocusOffThePage } from './openedHeading';
 import { openPlanView, pushRoute, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -99,6 +100,19 @@ describe('the focus after something was opened (WR2-265)', () => {
     expect(document.activeElement).toBe(heading);
   });
 
+  it('leaves the focus in a dialog the operator opened before the opening answered', async () => {
+    add(main, 'h1', 'Running work');
+    const panel = add(document.body, 'div', '');
+    panel.setAttribute('role', 'dialog');
+    const field = add(panel, 'input', '');
+    field.focus();
+
+    await focusOpenedHeading();
+
+    expect(document.activeElement).toBe(field);
+    panel.remove();
+  });
+
   it('stops waiting when the operator acts first', async () => {
     await focusOpenedHeading();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
@@ -191,8 +205,10 @@ describe('the focus after something was opened (WR2-265)', () => {
     row.focus();
 
     openPlanView('other');
-    await Promise.resolve();
-    await Promise.resolve();
+    await tick();
+    await tick();
+    add(main, 'p', 'A later change of the page');
+    await tick();
 
     expect(document.activeElement).toBe(row);
   });

@@ -282,6 +282,7 @@ class EpicViewCatalogueTest {
     @DisplayName("should keep the wait reason texts for every closed reason")
     void shouldKeepAWaitTextForEveryClosedReason() {
         var en = epicTexts("en");
+        var de = epicTexts("de");
         for (var reason : EpicWaitReason.values()) {
             if (reason == EpicWaitReason.NONE) {
                 continue;
@@ -294,6 +295,10 @@ class EpicViewCatalogueTest {
             assertFalse(
                     en.get(key).contains("{plan}"),
                     "The wait text for '" + reason.value() + "' must not name the plan again");
+            assertTrue(de.containsKey(key), "A German wait text for '" + reason.value() + "' must exist");
+            assertFalse(
+                    de.get(key).contains("{plan}"),
+                    "The German wait text for '" + reason.value() + "' must not name the plan again");
         }
         assertFalse(en.containsKey("epic.views.wait.stale"), "The retired wait text must be gone");
     }

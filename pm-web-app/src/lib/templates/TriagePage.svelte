@@ -320,7 +320,12 @@
     // key for the left then leads to its neighbour, the key for the right into the object itself.
     const current = focusedColumn();
     const last = layout.start + layout.columns - 1;
-    const next = current === null ? (direction === -1 ? last - 1 : last) : current + direction;
+    let next = last;
+    if (current !== null) {
+      next = current + direction;
+    } else if (direction === -1) {
+      next = last - 1;
+    }
     if (next < 0 || next > levels.length - 1) {
       return;
     }

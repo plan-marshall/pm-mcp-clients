@@ -55,6 +55,22 @@ function placedByTheView(before: Element | null): boolean {
 }
 
 /**
+ * Whether the operator works in a dialog that is still open: the control that had the focus when
+ * the opening began still has it and stands in a dialog. An opening that answers late (a read
+ * comes first) must not take the focus out of a panel the operator opened meanwhile.
+ *
+ * @param before the element that had the focus when the opening began
+ * @returns `true` when that control keeps the focus
+ */
+function heldByADialog(before: Element | null): boolean {
+  return (
+    before !== null &&
+    before === document.activeElement &&
+    before.closest('[role="dialog"], dialog[open]') !== null
+  );
+}
+
+/**
  * Whether the focus is on nothing: the page body, or a control that left the page.
  *
  * @returns `true` when no control of the page has the focus
@@ -87,7 +103,7 @@ export async function focusOpenedHeading(
     if (options.onlyIfLost === true) {
       return !focusIsLost();
     }
-    return options.always !== true && placedByTheView(before);
+    return options.always !== true && (placedByTheView(before) || heldByADialog(before));
   };
 
   await tick();
