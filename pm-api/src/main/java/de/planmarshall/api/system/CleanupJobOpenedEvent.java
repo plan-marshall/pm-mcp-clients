@@ -31,13 +31,14 @@ public record CleanupJobOpenedEvent(String jobId, Map<String, Integer> counts, l
     public static final String EVENT_NAME = EventName.CLEANUP_JOB_OPENED.wire();
 
     private static final String TYPE = "CleanupJobOpenedEvent";
+    private static final String FIELD_COUNTS = "counts";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public CleanupJobOpenedEvent {
         Objects.requireNonNull(jobId, "jobId");
-        counts = Map.copyOf(Objects.requireNonNull(counts, "counts"));
+        counts = Map.copyOf(Objects.requireNonNull(counts, FIELD_COUNTS));
     }
 
     /**
@@ -46,7 +47,7 @@ public record CleanupJobOpenedEvent(String jobId, Map<String, Integer> counts, l
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("job_id", jobId);
-        map.put("counts", counts);
+        map.put(FIELD_COUNTS, counts);
         map.put("freed_bytes", freedBytes);
         return map;
     }
@@ -68,7 +69,7 @@ public record CleanupJobOpenedEvent(String jobId, Map<String, Integer> counts, l
         EventPayloads.requireMembers(EventName.CLEANUP_JOB_OPENED, map, TYPE);
         return new CleanupJobOpenedEvent(
                 EventPayloads.string(map, "job_id", TYPE),
-                EventPayloads.counts(map, "counts", TYPE),
+                EventPayloads.counts(map, FIELD_COUNTS, TYPE),
                 EventPayloads.longInteger(map, "freed_bytes", TYPE));
     }
 

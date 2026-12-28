@@ -33,13 +33,14 @@ public record CleanupDecidedEvent(String jobId, String decision, @Nullable Insta
     public static final String EVENT_NAME = EventName.CLEANUP_DECIDED.wire();
 
     private static final String TYPE = "CleanupDecidedEvent";
+    private static final String FIELD_DECISION = "decision";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public CleanupDecidedEvent {
         Objects.requireNonNull(jobId, "jobId");
-        Objects.requireNonNull(decision, "decision");
+        Objects.requireNonNull(decision, FIELD_DECISION);
     }
 
     /**
@@ -48,7 +49,7 @@ public record CleanupDecidedEvent(String jobId, String decision, @Nullable Insta
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("job_id", jobId);
-        map.put("decision", decision);
+        map.put(FIELD_DECISION, decision);
         if (remindAt != null) {
             map.put("remind_at", remindAt.toString());
         }
@@ -72,7 +73,7 @@ public record CleanupDecidedEvent(String jobId, String decision, @Nullable Insta
         EventPayloads.requireMembers(EventName.CLEANUP_DECIDED, map, TYPE);
         return new CleanupDecidedEvent(
                 EventPayloads.string(map, "job_id", TYPE),
-                EventPayloads.string(map, "decision", TYPE),
+                EventPayloads.string(map, FIELD_DECISION, TYPE),
                 EventPayloads.optionalInstant(map, "remind_at", TYPE));
     }
 

@@ -38,14 +38,16 @@ public record TaskOffTrackEvent(
     public static final String EVENT_NAME = EventName.TASK_OFF_TRACK.wire();
 
     private static final String TYPE = "TaskOffTrackEvent";
+    private static final String FIELD_SIGNAL = "signal";
+    private static final String FIELD_ACTION = "action";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public TaskOffTrackEvent {
         Objects.requireNonNull(queueTaskId, "queueTaskId");
-        Objects.requireNonNull(signal, "signal");
-        Objects.requireNonNull(action, "action");
+        Objects.requireNonNull(signal, FIELD_SIGNAL);
+        Objects.requireNonNull(action, FIELD_ACTION);
     }
 
     /**
@@ -60,8 +62,8 @@ public record TaskOffTrackEvent(
             map.put("epic_id", epicId);
         }
         map.put("queue_task_id", queueTaskId);
-        map.put("signal", signal);
-        map.put("action", action);
+        map.put(FIELD_SIGNAL, signal);
+        map.put(FIELD_ACTION, action);
         return map;
     }
 
@@ -84,8 +86,8 @@ public record TaskOffTrackEvent(
                 EventPayloads.optionalString(map, "plan_id", TYPE),
                 EventPayloads.optionalString(map, "epic_id", TYPE),
                 EventPayloads.string(map, "queue_task_id", TYPE),
-                EventPayloads.string(map, "signal", TYPE),
-                EventPayloads.string(map, "action", TYPE));
+                EventPayloads.string(map, FIELD_SIGNAL, TYPE),
+                EventPayloads.string(map, FIELD_ACTION, TYPE));
     }
 
     /**

@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.event.EventEnvelope;
 import de.planmarshall.api.event.EventName;
-import de.planmarshall.api.event.EventPayloads;
+import de.planmarshall.mock.scenario.CatalogueMembers;
 import de.planmarshall.mock.scenario.EventDefinition;
 
 /**
@@ -155,9 +155,25 @@ class CatalogueEvents {
         if (name == null) {
             return "the catalogue has no event " + event;
         }
-        var outside = EventPayloads.membersOutsideCatalogue(name, membersOf(wire));
+        var outside = CatalogueMembers.outside(name, membersOf(wire));
         return outside.isEmpty() ? null
                 : "the catalogue gives " + event + " no member " + String.join(", ", outside);
+    }
+
+    /**
+     * Holds the facts a request names as the mock's own to what no client is sent: a member of the
+     * event, of the envelope or of the mock's own markers among them would reach the wire or steer it.
+     *
+     * @param event the event's name
+     * @param own   the facts the request says are the mock's own
+     * @return why the facts are refused, or {@code null} where none of them is a client's
+     */
+    static @Nullable String refusalOfOwn(String event, Map<String, Object> own) {
+        var name = EventName.fromWireOrNull(event);
+        var sent = own.keySet().stream().filter(member -> member.startsWith("$")
+                || ENVELOPE_MEMBERS.contains(member) || name != null && name.allowsMember(member)).toList();
+        return sent.isEmpty() ? null
+                : "mock holds only what no client is sent of " + event + ", never " + String.join(", ", sent);
     }
 
     /**

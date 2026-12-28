@@ -333,7 +333,7 @@ The form of the time is specified (link:../../../../plan-marshall-documentation/
 |The client reads the project’s plans beside it and joins the two by the plan’s id
 
 |The event of a wait
-|`plan.wait_changed`, which carries the short form of a row when a wait opens or closes. It is specified, and nobody sends it yet.
+|`plan.wait_changed`, which carries the short form of a row when a wait opens or closes. It is specified; the mock runtime sends it when a state change opens, changes or closes a plan's wait, and nothing here is proven against a daemon.
 |Every row of a list
 |The state it was last served, read anew with the next event of the plan; until then a row can name a wait that has ended
 

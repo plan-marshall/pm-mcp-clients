@@ -37,12 +37,13 @@ public record TokensChangedEvent(
     public static final String EVENT_NAME = EventName.TOKENS_CHANGED.wire();
 
     private static final String TYPE = "TokensChangedEvent";
+    private static final String FIELD_COVERAGE = "coverage";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public TokensChangedEvent {
-        coverage = Map.copyOf(Objects.requireNonNull(coverage, "coverage"));
+        coverage = Map.copyOf(Objects.requireNonNull(coverage, FIELD_COVERAGE));
     }
 
     /**
@@ -59,7 +60,7 @@ public record TokensChangedEvent(
         if (tokensOut != null) {
             map.put("tokens_out", tokensOut);
         }
-        map.put("coverage", coverage);
+        map.put(FIELD_COVERAGE, coverage);
         return map;
     }
 
@@ -82,7 +83,7 @@ public record TokensChangedEvent(
                 EventPayloads.optionalLong(map, "total_tokens", TYPE),
                 EventPayloads.optionalLong(map, "tokens_in", TYPE),
                 EventPayloads.optionalLong(map, "tokens_out", TYPE),
-                EventPayloads.counts(map, "coverage", TYPE));
+                EventPayloads.counts(map, FIELD_COVERAGE, TYPE));
     }
 
     /**

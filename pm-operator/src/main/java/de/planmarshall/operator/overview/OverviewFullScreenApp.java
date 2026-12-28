@@ -1904,11 +1904,9 @@ public final class OverviewFullScreenApp {
     void applyDrainingBanner(Map<String, Object> eventMap) {
         drainAskedBy = JsonTree.string(eventMap, "asked_by");
         var status = fetchStatus();
-        if (status == null) {
-            // A status that cannot be read leaves the last line in place.
-            return;
-        }
-        systemBanner = lifecycleBanner(status);
+        // The event alone says that the runtime drains: where the status cannot be read, the line names
+        // no figure, so none of an earlier read stands for this drain.
+        systemBanner = status != null ? lifecycleBanner(status) : withAsker(SystemView.drainingLine(locale));
         redrawSoon();
     }
 
@@ -1932,11 +1930,15 @@ public final class OverviewFullScreenApp {
             line = MessageCatalogue.format(locale, "system.stopping.line",
                                 Map.of("count", Math.max(0, status.drainRemainingCount()), "what", what));
         }
+        return line != null ? withAsker(line) : null;
+    }
+
+    /** The line of a drain with who asked it behind it, where an event said so and it has a word. */
+    private String withAsker(String line) {
         var askedKey = "system.stopping.asked." + drainAskedBy;
-        if (line != null && drainAskedBy != null && MessageCatalogue.hasKey(locale, askedKey)) {
-            line += Glyphs.SEP + MessageCatalogue.format(locale, askedKey, Map.of());
-        }
-        return line;
+        return drainAskedBy != null && MessageCatalogue.hasKey(locale, askedKey)
+                            ? line + Glyphs.SEP + MessageCatalogue.format(locale, askedKey, Map.of())
+                            : line;
     }
 
     static boolean isStructuralChange(String name) {

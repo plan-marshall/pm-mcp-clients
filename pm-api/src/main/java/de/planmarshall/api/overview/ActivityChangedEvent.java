@@ -32,13 +32,14 @@ public record ActivityChangedEvent(String planId, String activity, @Nullable Str
     public static final String EVENT_NAME = EventName.ACTIVITY_CHANGED.wire();
 
     private static final String TYPE = "ActivityChangedEvent";
+    private static final String FIELD_ACTIVITY = "activity";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public ActivityChangedEvent {
         Objects.requireNonNull(planId, "planId");
-        Objects.requireNonNull(activity, "activity");
+        Objects.requireNonNull(activity, FIELD_ACTIVITY);
     }
 
     /**
@@ -47,7 +48,7 @@ public record ActivityChangedEvent(String planId, String activity, @Nullable Str
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("plan_id", planId);
-        map.put("activity", activity);
+        map.put(FIELD_ACTIVITY, activity);
         if (point != null) {
             map.put("point", point);
         }
@@ -71,7 +72,7 @@ public record ActivityChangedEvent(String planId, String activity, @Nullable Str
         EventPayloads.requireMembers(EventName.ACTIVITY_CHANGED, map, TYPE);
         return new ActivityChangedEvent(
                 EventPayloads.string(map, "plan_id", TYPE),
-                EventPayloads.string(map, "activity", TYPE),
+                EventPayloads.string(map, FIELD_ACTIVITY, TYPE),
                 EventPayloads.optionalString(map, "point", TYPE));
     }
 

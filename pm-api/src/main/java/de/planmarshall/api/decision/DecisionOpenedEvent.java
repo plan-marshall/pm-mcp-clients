@@ -30,12 +30,13 @@ public record DecisionOpenedEvent(String address, int revision) {
     public static final String EVENT_NAME = EventName.DECISION_OPENED.wire();
 
     private static final String TYPE = "DecisionOpenedEvent";
+    private static final String FIELD_ADDRESS = "address";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public DecisionOpenedEvent {
-        Objects.requireNonNull(address, "address");
+        Objects.requireNonNull(address, FIELD_ADDRESS);
     }
 
     /**
@@ -43,7 +44,7 @@ public record DecisionOpenedEvent(String address, int revision) {
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("address", address);
+        map.put(FIELD_ADDRESS, address);
         map.put("revision", revision);
         return map;
     }
@@ -64,7 +65,7 @@ public record DecisionOpenedEvent(String address, int revision) {
     public static DecisionOpenedEvent fromMap(Map<String, Object> map) throws IOException {
         EventPayloads.requireMembers(EventName.DECISION_OPENED, map, TYPE);
         return new DecisionOpenedEvent(
-                EventPayloads.string(map, "address", TYPE),
+                EventPayloads.string(map, FIELD_ADDRESS, TYPE),
                 EventPayloads.integer(map, "revision", TYPE));
     }
 

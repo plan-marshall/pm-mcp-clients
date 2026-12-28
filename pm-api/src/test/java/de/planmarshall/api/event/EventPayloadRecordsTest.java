@@ -211,6 +211,16 @@ class EventPayloadRecordsTest {
         assertThrows(JsonFormatException.class, () -> codec.roundTrip(wrong));
     }
 
+    /** Reads a payload into its record. */
+    @FunctionalInterface
+    private interface Reader {
+        Object read(Map<String, Object> payload) throws IOException;
+    }
+
+    private static void assertUnreadable(Reader reader, Map<String, Object> payload) {
+        assertThrows(JsonFormatException.class, () -> reader.read(payload));
+    }
+
     @Nested
     @DisplayName("members that belong to a case")
     class CaseMembers {
@@ -222,14 +232,15 @@ class EventPayloadRecordsTest {
 
             var opened = new HoldChangedEvent(EventName.HOLD_OPENED, holdId, "stalled", "act").toMap();
             var changed = new HoldChangedEvent(EventName.HOLD_CHANGED, holdId, "stalled", null).toMap();
+            var early = payload("hold_id", holdId, "kind", "stalled", "cleared_by", "act");
 
             assertAll(
                     () -> assertEquals(List.of("hold_id", "kind"), List.copyOf(opened.keySet())),
                     () -> assertEquals(List.of("hold_id", "kind"), List.copyOf(changed.keySet())),
                     () -> assertThrows(JsonFormatException.class,
                             () -> HoldChangedEvent.fromMap(EventName.HOLD_CLEARED, changed)),
-                    () -> assertThrows(JsonFormatException.class, () -> HoldChangedEvent.fromMap(EventName.HOLD_OPENED,
-                            payload("hold_id", holdId, "kind", "stalled", "cleared_by", "act"))));
+                    () -> assertThrows(JsonFormatException.class,
+                            () -> HoldChangedEvent.fromMap(EventName.HOLD_OPENED, early)));
         }
 
         @Test
@@ -265,28 +276,28 @@ class EventPayloadRecordsTest {
         @DisplayName("a value of a member that has another type is refused, whichever member it is")
         void refusesEveryWrongType() {
             assertAll(
-                    () -> assertThrows(JsonFormatException.class, () -> RuntimeDrainingEvent.fromMap(payload(
-                            "asked_by", "operator", "withdrawable", "yes", "then", "exit"))),
-                    () -> assertThrows(JsonFormatException.class, () -> RuntimeDrainingEvent.fromMap(payload(
-                            "asked_by", "operator", "withdrawable", true, "then", "exit", "deadline_at", "soon"))),
-                    () -> assertThrows(JsonFormatException.class, () -> StepOpenedEvent.fromMap(payload(
-                            "node_id", "n", "step_id", "s", "firing", 1.5))),
-                    () -> assertThrows(JsonFormatException.class, () -> StepOpenedEvent.fromMap(payload(
-                            "node_id", "n", "step_id", "s", "firing", 1L + Integer.MAX_VALUE))),
-                    () -> assertThrows(JsonFormatException.class, () -> ReportReadEvent.fromMap(payload(
-                            "report_ids", List.of("r-1", 2)))),
-                    () -> assertThrows(JsonFormatException.class, () -> ReportReadEvent.fromMap(payload(
-                            "report_ids", "r-1"))),
-                    () -> assertThrows(JsonFormatException.class, () -> CleanupJobOpenedEvent.fromMap(payload(
-                            "job_id", "j", "counts", Map.of("plans", "two"), "freed_bytes", 1L))),
-                    () -> assertThrows(JsonFormatException.class, () -> PlanWaitChangedEvent.fromMap(payload(
-                            "plan_id", "p", "state_entered_at", "2026-03-01T08:30:00Z", "wait", "none"))),
-                    () -> assertThrows(JsonFormatException.class, () -> ProjectChangedEvent.fromMap(payload(
-                            "project_id", "p", "released", "yes"))),
-                    () -> assertThrows(JsonFormatException.class, () -> ProjectChangedEvent.fromMap(payload(
-                            "project_id", "p", "display_name", 7))),
-                    () -> assertThrows(JsonFormatException.class, () -> TokensChangedEvent.fromMap(payload(
-                            "total_tokens", "many", "coverage", Map.of()))),
+                    () -> assertUnreadable(RuntimeDrainingEvent::fromMap, payload(
+                            "asked_by", "operator", "withdrawable", "yes", "then", "exit")),
+                    () -> assertUnreadable(RuntimeDrainingEvent::fromMap, payload(
+                            "asked_by", "operator", "withdrawable", true, "then", "exit", "deadline_at", "soon")),
+                    () -> assertUnreadable(StepOpenedEvent::fromMap, payload(
+                            "node_id", "n", "step_id", "s", "firing", 1.5)),
+                    () -> assertUnreadable(StepOpenedEvent::fromMap, payload(
+                            "node_id", "n", "step_id", "s", "firing", 1L + Integer.MAX_VALUE)),
+                    () -> assertUnreadable(ReportReadEvent::fromMap, payload(
+                            "report_ids", List.of("r-1", 2))),
+                    () -> assertUnreadable(ReportReadEvent::fromMap, payload(
+                            "report_ids", "r-1")),
+                    () -> assertUnreadable(CleanupJobOpenedEvent::fromMap, payload(
+                            "job_id", "j", "counts", Map.of("plans", "two"), "freed_bytes", 1L)),
+                    () -> assertUnreadable(PlanWaitChangedEvent::fromMap, payload(
+                            "plan_id", "p", "state_entered_at", "2026-03-01T08:30:00Z", "wait", "none")),
+                    () -> assertUnreadable(ProjectChangedEvent::fromMap, payload(
+                            "project_id", "p", "released", "yes")),
+                    () -> assertUnreadable(ProjectChangedEvent::fromMap, payload(
+                            "project_id", "p", "display_name", 7)),
+                    () -> assertUnreadable(TokensChangedEvent::fromMap, payload(
+                            "total_tokens", "many", "coverage", Map.of())),
                     () -> assertThrows(JsonFormatException.class, () -> RuntimeDrainingEvent.fromJson("[]")),
                     () -> assertThrows(JsonFormatException.class, () -> RuntimeDrainingEvent.fromJson("7")));
         }

@@ -1552,8 +1552,9 @@ public final class PmConsole {
 
     /**
      * Reads the decision a {@code decision.opened} addresses: the event names it by its address and its
-     * revision only, and the notice says what it is about. The read is bounded like every other the
-     * event stream makes, so a runtime that does not answer does not hold the stream up.
+     * revision only, and the notice says what it is about. The read runs while the event is handled, on
+     * the thread that reads the event stream: this event's notice and every event behind it wait until
+     * the runtime answers, at most the refresh bound (5 seconds). After that the event's own words stand.
      *
      * @return the decision, or {@code null} when the event opens none or it could not be read
      */

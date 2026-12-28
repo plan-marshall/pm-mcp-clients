@@ -31,6 +31,7 @@ public record StateLeftEvent(String nodeId, String stateId, String kind, String 
     public static final String EVENT_NAME = EventName.STATE_LEFT.wire();
 
     private static final String TYPE = "StateLeftEvent";
+    private static final String FIELD_OUTCOME = "outcome";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
@@ -39,7 +40,7 @@ public record StateLeftEvent(String nodeId, String stateId, String kind, String 
         Objects.requireNonNull(nodeId, "nodeId");
         Objects.requireNonNull(stateId, "stateId");
         Objects.requireNonNull(kind, "kind");
-        Objects.requireNonNull(outcome, "outcome");
+        Objects.requireNonNull(outcome, FIELD_OUTCOME);
     }
 
     /**
@@ -50,7 +51,7 @@ public record StateLeftEvent(String nodeId, String stateId, String kind, String 
         map.put("node_id", nodeId);
         map.put("state_id", stateId);
         map.put("kind", kind);
-        map.put("outcome", outcome);
+        map.put(FIELD_OUTCOME, outcome);
         return map;
     }
 
@@ -73,7 +74,7 @@ public record StateLeftEvent(String nodeId, String stateId, String kind, String 
                 EventPayloads.string(map, "node_id", TYPE),
                 EventPayloads.string(map, "state_id", TYPE),
                 EventPayloads.string(map, "kind", TYPE),
-                EventPayloads.string(map, "outcome", TYPE));
+                EventPayloads.string(map, FIELD_OUTCOME, TYPE));
     }
 
     /**

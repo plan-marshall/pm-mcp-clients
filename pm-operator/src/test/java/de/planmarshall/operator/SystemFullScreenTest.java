@@ -680,6 +680,25 @@ class SystemFullScreenTest {
             }
         }
 
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"operator,asked in a client", "signal,by a signal", "service_manager,by the service manager"})
+        @DisplayName("a drain whose status cannot be read shows the plain line with who the event says asked")
+        void aDrainWithoutAReadableStatusShowsThePlainLine(String askedBy, String asked) throws Exception {
+            try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+                var context = createContext(virtual);
+                var thread = startAndOpenSystem(virtual, createApp(context, virtual));
+                statusCode.set(500);
+
+                sendEvent("runtime.draining",
+                                    "{\"asked_by\":\"" + askedBy + "\",\"withdrawable\":false,\"then\":\"exit\"}");
+
+                await(() -> shows(virtual, "draining \u00b7 " + asked));
+
+                virtual.type("q");
+                join(thread);
+            }
+        }
+
         @Test
         @DisplayName("a status read after the event follows the status: the line is never older than the last read")
         void aStatusReadAfterTheEventFollowsTheStatus() throws Exception {

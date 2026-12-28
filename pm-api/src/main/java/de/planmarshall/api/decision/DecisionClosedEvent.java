@@ -30,13 +30,15 @@ public record DecisionClosedEvent(String address, int revision, String closure) 
     public static final String EVENT_NAME = EventName.DECISION_CLOSED.wire();
 
     private static final String TYPE = "DecisionClosedEvent";
+    private static final String FIELD_ADDRESS = "address";
+    private static final String FIELD_CLOSURE = "closure";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public DecisionClosedEvent {
-        Objects.requireNonNull(address, "address");
-        Objects.requireNonNull(closure, "closure");
+        Objects.requireNonNull(address, FIELD_ADDRESS);
+        Objects.requireNonNull(closure, FIELD_CLOSURE);
     }
 
     /**
@@ -44,9 +46,9 @@ public record DecisionClosedEvent(String address, int revision, String closure) 
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("address", address);
+        map.put(FIELD_ADDRESS, address);
         map.put("revision", revision);
-        map.put("closure", closure);
+        map.put(FIELD_CLOSURE, closure);
         return map;
     }
 
@@ -66,9 +68,9 @@ public record DecisionClosedEvent(String address, int revision, String closure) 
     public static DecisionClosedEvent fromMap(Map<String, Object> map) throws IOException {
         EventPayloads.requireMembers(EventName.DECISION_CLOSED, map, TYPE);
         return new DecisionClosedEvent(
-                EventPayloads.string(map, "address", TYPE),
+                EventPayloads.string(map, FIELD_ADDRESS, TYPE),
                 EventPayloads.integer(map, "revision", TYPE),
-                EventPayloads.string(map, "closure", TYPE));
+                EventPayloads.string(map, FIELD_CLOSURE, TYPE));
     }
 
     /**

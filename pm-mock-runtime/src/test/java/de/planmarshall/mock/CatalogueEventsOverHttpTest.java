@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -32,15 +33,21 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.http.HttpExchange;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.SseReader;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.PlanWaitChangedEvent;
 import de.planmarshall.api.start.StartPlanRequest;
 import de.planmarshall.mock.scenario.ScenarioLoader;
 import de.planmarshall.mock.scenario.ScenarioValidationException;
@@ -78,6 +85,12 @@ class CatalogueEventsOverHttpTest {
 
         int act(String method, String path, String body) throws IOException {
             return client.send(HttpRequest.json(method, path, body).withHeader(AUTHORIZATION, auth)).status();
+        }
+
+        /** Sends the body to {@code POST /mock/broadcast}, as it stands. */
+        HttpResponse broadcast(Map<String, Object> body) throws IOException {
+            return client.send(HttpRequest.json("POST", "/mock/broadcast", JsonTree.write(body))
+                    .withHeader(AUTHORIZATION, auth));
         }
 
         HttpExchange stream() throws IOException {
@@ -275,6 +288,187 @@ class CatalogueEventsOverHttpTest {
     }
 
     @Nested
+    @DisplayName("a state that changes what a plan waits for")
+    class PlanWait {
+
+        private static void assertWaitChanged(SseEvent event, String planId, String stateEnteredAt,
+                Map<String, Object> wait) throws IOException {
+            var data = dataOf(event);
+            assertAll(
+                    () -> assertEquals("plan.wait_changed", event.event()),
+                    () -> assertEquals(planId, JsonTree.string(data, "plan_id")),
+                    () -> assertEquals(stateEnteredAt, JsonTree.string(data, "state_entered_at")),
+                    () -> assertEquals(wait.isEmpty() ? null : wait, JsonTree.object(data, "wait")),
+                    () -> assertEquals(wait.isEmpty() ? Set.of("plan_id", "state_entered_at")
+                            : Set.of("plan_id", "state_entered_at", "wait"), payloadMembers(data)),
+                    () -> assertEquals("plan", JsonTree.string(JsonTree.object(data, "scope"), "kind")),
+                    () -> assertEquals(planId, JsonTree.string(JsonTree.object(data, "scope"), "id")));
+        }
+
+        @Test
+        @DisplayName("is plan.wait_changed with the plan, its state's start and the wait that opened, for that plan alone")
+        void opened() throws Exception {
+            var marker = "p-" + Generators.letterStrings(4, 9).next().toLowerCase();
+            try (var runtime = new Runtime(StandardScenarios.TYPICAL_RUN + "#finalize.concurrent-wait");
+                 var exchange = runtime.stream()) {
+                var events = exchange.events();
+
+                assertEquals(200, runtime.act("POST", "/mock/goto/plan.held", "{}"));
+                assertEquals(200, runtime.broadcast(Map.of("event", "project.changed",
+                        "data", Map.of("project_id", marker))).status());
+
+                assertWaitChanged(next(events), "offline-queue", "2026-11-03T08:51:46Z", Map.of(
+                        "group", "operator", "reason", "integrity_hold", "since", "2026-11-03T08:54:46Z"));
+                assertEquals(marker, JsonTree.string(dataOf(next(events)), "project_id"),
+                        "the plans whose wait stayed send nothing");
+            }
+        }
+
+        @Test
+        @DisplayName("is plan.wait_changed without a wait where the plan's wait closed")
+        void closed() throws Exception {
+            try (var runtime = new Runtime(StandardScenarios.TYPICAL_RUN + "#plan.held");
+                 var exchange = runtime.stream()) {
+                var events = exchange.events();
+
+                assertEquals(200, runtime.act("POST", "/mock/goto/merge.mutex", "{}"));
+
+                assertWaitChanged(next(events), "offline-queue", "2026-11-03T12:27:48Z", Map.of(
+                        "group", "other_work", "reason", "merge_mutex", "since", "2026-11-03T12:27:48Z"));
+                assertWaitChanged(next(events), "conflict-rules", "2026-11-03T12:23:53Z", Map.of());
+            }
+        }
+
+        @Test
+        @DisplayName("is not announced by a reset, whose own event tells a client to read again")
+        void reset() throws Exception {
+            var marker = "p-" + Generators.letterStrings(4, 9).next().toLowerCase();
+            try (var runtime = new Runtime(StandardScenarios.TYPICAL_RUN + "#plan.held")) {
+                assertEquals(200, runtime.act("POST", "/mock/goto/merge.mutex", "{}"));
+                try (var exchange = runtime.stream()) {
+                    var events = exchange.events();
+
+                    assertEquals(200, runtime.act("POST", "/mock/reset", "{}"));
+                    assertEquals(200, runtime.broadcast(Map.of("event", "project.changed",
+                            "data", Map.of("project_id", marker))).status());
+
+                    var event = next(events);
+                    while ("reset".equals(event.event())) {
+                        event = next(events);
+                    }
+                    assertEquals(marker, JsonTree.string(dataOf(event), "project_id"));
+                }
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /mock/broadcast")
+    class Broadcast {
+
+        /** Sends a body that is refused, then an event that is sent: the stream carries the second alone. */
+        private static void assertRefusedAndNotSent(Map<String, Object> body, String named) throws IOException {
+            var marker = "p-" + Generators.letterStrings(4, 9).next().toLowerCase();
+            try (var runtime = new Runtime(CONTROL); var exchange = runtime.stream()) {
+                var events = exchange.events();
+
+                var refused = runtime.broadcast(body);
+                var sent = runtime.broadcast(Map.of("event", "project.changed", "data", Map.of("project_id", marker)));
+
+                var answer = JsonTree.asObject(JsonTree.parse(refused.bodyText()));
+                var first = next(events);
+                var data = dataOf(first);
+                assertAll(
+                        () -> assertEquals(400, refused.status(), refused.bodyText()),
+                        () -> assertEquals("invalid_arguments", JsonTree.string(answer, "error")),
+                        () -> assertTrue(String.valueOf(JsonTree.string(answer, "message")).contains(named),
+                                refused.bodyText()),
+                        () -> assertEquals(200, sent.status(), sent.bodyText()),
+                        () -> assertEquals("project.changed", first.event()),
+                        () -> assertEquals(marker, JsonTree.string(data, "project_id")));
+            }
+        }
+
+        static Stream<Arguments> factsAClientWouldBeSent() {
+            return Stream.of(
+                    Arguments.of("decision.answered", "channel"),
+                    Arguments.of("activity.changed", "activity"),
+                    Arguments.of("runtime.draining", "asked_by"),
+                    Arguments.of("project.changed", "event"),
+                    Arguments.of("project.changed", "at"),
+                    Arguments.of("project.changed", "scope"),
+                    Arguments.of("project.changed", "$internal"),
+                    Arguments.of("project.changed", "$mock"));
+        }
+
+        @ParameterizedTest(name = "{0}: {1}")
+        @MethodSource("factsAClientWouldBeSent")
+        @DisplayName("refuses a fact of the mock's own that a client would be sent as the event's member")
+        void refusesOwnFactsOfTheWire(String event, String member) throws Exception {
+            var value = Generators.letterStrings(3, 9).next();
+
+            assertRefusedAndNotSent(Map.of("event", event, "data", Map.of(), "mock", Map.of(member, value)), member);
+        }
+
+        @Test
+        @DisplayName("sends no member of the mock's own facts to a client")
+        void sendsNoOwnFact() throws Exception {
+            var plan = "p-" + Generators.letterStrings(4, 9).next().toLowerCase();
+            var harness = Generators.letterStrings(3, 9).next();
+            try (var runtime = new Runtime(CONTROL); var exchange = runtime.stream()) {
+                var events = exchange.events();
+
+                assertEquals(200, runtime.broadcast(Map.of("event", "check.result", "data", Map.of("check_id", "c-1"),
+                        "mock", Map.of("plan_id", plan, "harness", harness))).status());
+
+                var data = dataOf(next(events));
+                assertAll(
+                        () -> assertEquals(Set.of("check_id"), payloadMembers(data)),
+                        () -> assertEquals(plan, JsonTree.string(JsonTree.object(data, "scope"), "id")));
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"project.changed", "activity"})
+        @DisplayName("refuses data that is no object")
+        void refusesDataThatIsNoObject(String event) throws Exception {
+            var data = Generators.<Object>fixedValues(List.of("x"), Generators.letterStrings(2, 8).next(), 7, true).next();
+
+            assertRefusedAndNotSent(Map.of("event", event, "data", data), "data");
+        }
+
+        static Stream<Arguments> nestedMembers() {
+            return Stream.of(
+                    Arguments.of("plan.wait_changed", Map.of("plan_id", "p", "state_entered_at", "2026-11-03T08:51:46Z",
+                            "wait", Map.of("group", "operator", "reason", "integrity_hold", "x_age", 3)), "wait.x_age"),
+                    Arguments.of("report.sent", Map.of("report_id", "r-1", "kind", "summary",
+                            "from", Map.of("project_id", "p", "x_age", 3)), "from.x_age"),
+                    Arguments.of("needs_operator.changed", Map.of("kind", "plan", "id", "p",
+                            "needs_operator", Map.of("count", 0, "items", List.of(), "x_age", 3)),
+                            "needs_operator.x_age"),
+                    Arguments.of("needs_operator.changed", Map.of("kind", "plan", "id", "p", "needs_operator",
+                            Map.of("count", 1, "items", List.of(Map.of("kind", "decision", "x_age", 3)))),
+                            "needs_operator.items.x_age"));
+        }
+
+        @ParameterizedTest(name = "{0}: {2}")
+        @MethodSource("nestedMembers")
+        @DisplayName("refuses a member the catalogue does not give an object inside the event")
+        void refusesNestedMembers(String event, Map<String, Object> data, String member) throws Exception {
+            assertRefusedAndNotSent(Map.of("event", event, "data", data), member);
+        }
+
+        @Test
+        @DisplayName("refuses a chat event with a member its record does not know")
+        void refusesAChatEventsUnknownMember() throws Exception {
+            var member = "x_" + Generators.letterStrings(3, 8).next().toLowerCase();
+
+            assertRefusedAndNotSent(Map.of("event", "chat.turn.delta", "data", Map.of("chat_id", "C-0004",
+                    "turn_id", "T-1", "text", Generators.letterStrings(2, 8).next(), member, "x")), member);
+        }
+    }
+
+    @Nested
     @DisplayName("a scenario file")
     class ScenarioFile {
 
@@ -306,6 +500,45 @@ class CatalogueEventsOverHttpTest {
                     () -> assertTrue(refusal.getMessage().contains("'" + state + "'"), refusal.getMessage()),
                     () -> assertTrue(refusal.getMessage().contains(member), refusal.getMessage()),
                     () -> assertTrue(refusal.getMessage().contains("runtime.stopping"), refusal.getMessage()));
+        }
+
+        @Test
+        @DisplayName("with data that is no object does not load: file, state and field")
+        void refusesDataThatIsNoObject(@TempDir Path directory) throws Exception {
+            var state = "s" + Generators.letterStrings(3, 8).next().toLowerCase();
+            var event = Generators.fixedValues("runtime.stopping", "activity").next();
+            var data = Generators.fixedValues("[\"x\"]", "\"x\"", "7", "true").next();
+            var file = directory.resolve("no-object.json");
+            Files.writeString(file, """
+                    {"format_version":1,"name":"x","start":"%1$s",
+                     "states":{"%1$s":{"representation":{"scope":{"kind":"machine"},
+                      "state":{"state_id":"%1$s","kind":"operator_wait"},"links":[]},
+                      "events":[{"after_ms":1,"event":"%2$s","data":%3$s}]}}}
+                    """.formatted(state, event, data));
+
+            var refusal = assertThrows(ScenarioValidationException.class, () -> ScenarioLoader.load(file));
+
+            assertAll(
+                    () -> assertEquals(state, refusal.state()),
+                    () -> assertTrue(refusal.getMessage().contains("events[0].data"), refusal.getMessage()),
+                    () -> assertTrue(refusal.getMessage().contains("the data of an event is an object"),
+                            refusal.getMessage()));
+        }
+
+        @Test
+        @DisplayName("with a member the catalogue does not give an object inside the event does not load")
+        void refusesANestedMember(@TempDir Path directory) throws Exception {
+            var state = "s" + Generators.letterStrings(3, 8).next().toLowerCase();
+            var member = "x_" + Generators.letterStrings(3, 8).next().toLowerCase();
+            var file = directory.resolve("nested.json");
+            Files.writeString(file, scenario(state, "report.sent",
+                    "\"report_id\":\"r-1\",\"from\":{\"project_id\":\"p\",\"" + member + "\":1}"));
+
+            var refusal = assertThrows(ScenarioValidationException.class, () -> ScenarioLoader.load(file));
+
+            assertAll(
+                    () -> assertEquals(state, refusal.state()),
+                    () -> assertTrue(refusal.getMessage().contains("from." + member), refusal.getMessage()));
         }
 
         @Test

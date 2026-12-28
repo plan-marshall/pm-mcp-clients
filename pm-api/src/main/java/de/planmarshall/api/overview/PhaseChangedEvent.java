@@ -31,13 +31,14 @@ public record PhaseChangedEvent(String planId, String phase, Instant phaseEntere
     public static final String EVENT_NAME = EventName.PHASE_CHANGED.wire();
 
     private static final String TYPE = "PhaseChangedEvent";
+    private static final String FIELD_PHASE = "phase";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public PhaseChangedEvent {
         Objects.requireNonNull(planId, "planId");
-        Objects.requireNonNull(phase, "phase");
+        Objects.requireNonNull(phase, FIELD_PHASE);
         Objects.requireNonNull(phaseEnteredAt, "phaseEnteredAt");
     }
 
@@ -47,7 +48,7 @@ public record PhaseChangedEvent(String planId, String phase, Instant phaseEntere
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("plan_id", planId);
-        map.put("phase", phase);
+        map.put(FIELD_PHASE, phase);
         map.put("phase_entered_at", phaseEnteredAt.toString());
         return map;
     }
@@ -69,7 +70,7 @@ public record PhaseChangedEvent(String planId, String phase, Instant phaseEntere
         EventPayloads.requireMembers(EventName.PHASE_CHANGED, map, TYPE);
         return new PhaseChangedEvent(
                 EventPayloads.string(map, "plan_id", TYPE),
-                EventPayloads.string(map, "phase", TYPE),
+                EventPayloads.string(map, FIELD_PHASE, TYPE),
                 EventPayloads.instant(map, "phase_entered_at", TYPE));
     }
 

@@ -48,7 +48,6 @@ import de.planmarshall.api.designer.WorkflowCatalogue;
 import de.planmarshall.api.designer.WorkflowUnit;
 import de.planmarshall.api.event.EventEnvelope;
 import de.planmarshall.api.event.EventName;
-import de.planmarshall.api.event.EventPayloads;
 import de.planmarshall.api.intent.EpicIntentResource;
 import de.planmarshall.api.intent.OutlineResource;
 import de.planmarshall.api.intent.PlanIntentResource;
@@ -95,8 +94,9 @@ public class ScenarioLoader {
     private static final String FIELD_ROUTES = "routes";
 
     /** The member of an event and of an automatic transition that names its delay. */
-    private static final String FIELD_MOCK = "mock";
     private static final String FIELD_AFTER_MS = "after_ms";
+    /** The member of an event that holds what the mock needs of the event for itself. */
+    private static final String FIELD_MOCK = "mock";
 
     private static final Set<String> ROOT_FIELDS = Set.of(
             "format_version", "name", "description", "start", "pairing_code", FIELD_ROUTES, "states");
@@ -1196,7 +1196,8 @@ public class ScenarioLoader {
      */
     private static void requireCatalogueMembers(EventDefinition event, int index, String scenario, String stateId) {
         if (!(event.data() instanceof Map<?, ?> data)) {
-            return;
+            throw new ScenarioValidationException(scenario, stateId, eventField(index),
+                    CatalogueMembers.DATA_IS_NO_OBJECT);
         }
         var payload = new LinkedHashMap<String, Object>();
         data.forEach((key, value) -> {
@@ -1205,7 +1206,7 @@ public class ScenarioLoader {
                 payload.put(member, value);
             }
         });
-        var outside = EventPayloads.membersOutsideCatalogue(EventName.fromWire(event.event()), payload);
+        var outside = CatalogueMembers.outside(EventName.fromWire(event.event()), payload);
         if (!outside.isEmpty()) {
             throw new ScenarioValidationException(scenario, stateId, eventField(index),
                     "the catalogue gives " + event.event() + " no member " + String.join(", ", outside));

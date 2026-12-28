@@ -98,13 +98,12 @@ class DecisionRecordsTest {
         @DisplayName("should refuse an envelope without an id, or with a blank one, as a malformed message")
         void shouldRefuseAnEnvelopeWithoutId() {
             var plan = Generators.nonBlankStrings().next();
-            var blank = " ".repeat(Generators.integers(0, 3).next());
+            var withoutId = Map.<String, Object>of("plan", plan);
+            var blankId = Map.<String, Object>of("id", " ".repeat(Generators.integers(0, 3).next()), "plan", plan);
 
             assertAll(
-                    () -> assertThrows(JsonFormatException.class,
-                            () -> DecisionEnvelope.fromMap(Map.of("plan", plan))),
-                    () -> assertThrows(JsonFormatException.class,
-                            () -> DecisionEnvelope.fromMap(Map.of("id", blank, "plan", plan))));
+                    () -> assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromMap(withoutId)),
+                    () -> assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromMap(blankId)));
         }
 
         @Test

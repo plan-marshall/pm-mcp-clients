@@ -31,6 +31,7 @@ public record StepClosedEvent(String nodeId, String stepId, int firing, String o
     public static final String EVENT_NAME = EventName.STEP_CLOSED.wire();
 
     private static final String TYPE = "StepClosedEvent";
+    private static final String FIELD_OUTCOME = "outcome";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
@@ -38,7 +39,7 @@ public record StepClosedEvent(String nodeId, String stepId, int firing, String o
     public StepClosedEvent {
         Objects.requireNonNull(nodeId, "nodeId");
         Objects.requireNonNull(stepId, "stepId");
-        Objects.requireNonNull(outcome, "outcome");
+        Objects.requireNonNull(outcome, FIELD_OUTCOME);
     }
 
     /**
@@ -49,7 +50,7 @@ public record StepClosedEvent(String nodeId, String stepId, int firing, String o
         map.put("node_id", nodeId);
         map.put("step_id", stepId);
         map.put("firing", firing);
-        map.put("outcome", outcome);
+        map.put(FIELD_OUTCOME, outcome);
         return map;
     }
 
@@ -72,7 +73,7 @@ public record StepClosedEvent(String nodeId, String stepId, int firing, String o
                 EventPayloads.string(map, "node_id", TYPE),
                 EventPayloads.string(map, "step_id", TYPE),
                 EventPayloads.integer(map, "firing", TYPE),
-                EventPayloads.string(map, "outcome", TYPE));
+                EventPayloads.string(map, FIELD_OUTCOME, TYPE));
     }
 
     /**

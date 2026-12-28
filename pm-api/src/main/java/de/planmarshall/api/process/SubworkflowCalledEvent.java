@@ -29,13 +29,14 @@ public record SubworkflowCalledEvent(String nodeId, String subworkflow) {
     public static final String EVENT_NAME = EventName.SUBWORKFLOW_CALLED.wire();
 
     private static final String TYPE = "SubworkflowCalledEvent";
+    private static final String FIELD_SUBWORKFLOW = "subworkflow";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public SubworkflowCalledEvent {
         Objects.requireNonNull(nodeId, "nodeId");
-        Objects.requireNonNull(subworkflow, "subworkflow");
+        Objects.requireNonNull(subworkflow, FIELD_SUBWORKFLOW);
     }
 
     /**
@@ -44,7 +45,7 @@ public record SubworkflowCalledEvent(String nodeId, String subworkflow) {
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("node_id", nodeId);
-        map.put("subworkflow", subworkflow);
+        map.put(FIELD_SUBWORKFLOW, subworkflow);
         return map;
     }
 
@@ -65,7 +66,7 @@ public record SubworkflowCalledEvent(String nodeId, String subworkflow) {
         EventPayloads.requireMembers(EventName.SUBWORKFLOW_CALLED, map, TYPE);
         return new SubworkflowCalledEvent(
                 EventPayloads.string(map, "node_id", TYPE),
-                EventPayloads.string(map, "subworkflow", TYPE));
+                EventPayloads.string(map, FIELD_SUBWORKFLOW, TYPE));
     }
 
     /**

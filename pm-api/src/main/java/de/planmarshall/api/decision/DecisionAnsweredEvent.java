@@ -31,13 +31,15 @@ public record DecisionAnsweredEvent(String address, int revision, String channel
     public static final String EVENT_NAME = EventName.DECISION_ANSWERED.wire();
 
     private static final String TYPE = "DecisionAnsweredEvent";
+    private static final String FIELD_ADDRESS = "address";
+    private static final String FIELD_CHANNEL = "channel";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
      */
     public DecisionAnsweredEvent {
-        Objects.requireNonNull(address, "address");
-        Objects.requireNonNull(channel, "channel");
+        Objects.requireNonNull(address, FIELD_ADDRESS);
+        Objects.requireNonNull(channel, FIELD_CHANNEL);
     }
 
     /**
@@ -45,9 +47,9 @@ public record DecisionAnsweredEvent(String address, int revision, String channel
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("address", address);
+        map.put(FIELD_ADDRESS, address);
         map.put("revision", revision);
-        map.put("channel", channel);
+        map.put(FIELD_CHANNEL, channel);
         return map;
     }
 
@@ -67,9 +69,9 @@ public record DecisionAnsweredEvent(String address, int revision, String channel
     public static DecisionAnsweredEvent fromMap(Map<String, Object> map) throws IOException {
         EventPayloads.requireMembers(EventName.DECISION_ANSWERED, map, TYPE);
         return new DecisionAnsweredEvent(
-                EventPayloads.string(map, "address", TYPE),
+                EventPayloads.string(map, FIELD_ADDRESS, TYPE),
                 EventPayloads.integer(map, "revision", TYPE),
-                EventPayloads.string(map, "channel", TYPE));
+                EventPayloads.string(map, FIELD_CHANNEL, TYPE));
     }
 
     /**

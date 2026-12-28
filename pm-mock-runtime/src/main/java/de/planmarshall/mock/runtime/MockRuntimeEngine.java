@@ -147,6 +147,7 @@ import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.api.overview.PlanWaitChangedEvent;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.api.process.ProcessTokens;
 import de.planmarshall.api.project.BeingAddedProject;
@@ -237,6 +238,7 @@ import de.planmarshall.mock.http.MockEventStream;
 import de.planmarshall.mock.http.MockHttpRequest;
 import de.planmarshall.mock.http.MockHttpResponse;
 import de.planmarshall.mock.junit5.MockRuntimeLogMessages;
+import de.planmarshall.mock.scenario.CatalogueMembers;
 import de.planmarshall.mock.scenario.LinkDefinition;
 import de.planmarshall.mock.scenario.RouteDefinition;
 import de.planmarshall.mock.scenario.Scenario;
@@ -1823,6 +1825,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         this.pairingCounter = 0;
         this.fixtureStateId.set(currentScenario.get().start());
         seedStateFixtures();
+        // As in a scenario switch, the start state is current before it is entered: a client reads
+        // everything again after the reset, so no wait is announced as changed.
+        this.currentStateId.set(currentScenario.get().start());
         // The reset goes first, as in a scenario switch: the start state's ordered events must survive it.
         streamDropped = false;
         cancelPendingTasks();
@@ -2429,6 +2434,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         cancelPendingTasks();
+        var waitsBefore = PlanWaits.of(projectDetails());
         this.currentStateId.set(nextStateId);
 
         // Every caller names a declared state: a scenario's start, a link's or an auto transition's
@@ -2443,6 +2449,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         // The chat failures the state names, each played once by the next chat request or reply.
         chatRegistry.arm(stateDef.chatFailures());
+
+        // What a plan waits for is told before the state's own events, as the rows the state serves have it.
+        PlanWaits.changed(waitsBefore, PlanWaits.of(projectDetails()))
+                .forEach(changed -> broadcastEvent(PlanWaitChangedEvent.EVENT_NAME, changed.toMap()));
 
         // Play events through the timing seam; a drain event belongs to the drain running when it was
         // played.
@@ -5694,7 +5704,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             identityMarks.setProject(projectId, mark);
         }
-        broadcastProjectMark(projectId, mark);
+        broadcastProjectMark(projectId);
         return true;
     }
 
@@ -5731,15 +5741,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         body.put(KEY_EPIC_ID, epicId);
         body.put(KEY_PROJECT_ID, projectId);
         body.put(IdentityMark.MEMBER, mark.toMap());
-        broadcastEpicMark(epicId, projectId, mark);
+        broadcastEpicMark(epicId, projectId);
         response.json(200, body);
     }
 
-    private void broadcastProjectMark(String projectId, IdentityMark mark) {
+    private void broadcastProjectMark(String projectId) {
         broadcastEvent(EventName.PROJECT_MARK_CHANGED.wire(), Map.of(KEY_PROJECT_ID, projectId));
     }
 
-    private void broadcastEpicMark(String epicId, String projectId, IdentityMark mark) {
+    private void broadcastEpicMark(String epicId, String projectId) {
         broadcastEvent(EventName.EPIC_MARK_CHANGED.wire(), Map.of(KEY_EPIC_ID, epicId, KEY_PROJECT_ID, projectId));
     }
 
@@ -6265,7 +6275,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         broadcastEvent(EventName.SCOPE_STARTED.wire(),
                 CatalogueEvents.scopeStarted(PlanStartResult.KIND_EPIC, id, projectId, title, null));
         if (mark != null) {
-            broadcastEpicMark(id, projectId, mark);
+            broadcastEpicMark(id, projectId);
         }
         response.json(201, body);
     }
@@ -9172,6 +9182,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return merged;
     }
 
+    /**
+     * @return the project details the current state serves
+     */
+    private List<RouteDefinition> projectDetails() {
+        return mergedRoutes().entrySet().stream().filter(entry -> isProjectDetailRoute(entry.getKey()))
+                .map(Map.Entry::getValue).toList();
+    }
+
     private List<Map<String, Object>> rowsOfRoute(String method, String path, String key) {
         var route = activeRoute(method, path);
         if (route == null) {
@@ -9842,52 +9860,71 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private void handleControlBroadcast(MockHttpRequest request, MockHttpResponse response) throws IOException {
-        String event = KEY_MESSAGE;
-        Object data = Map.of();
-        Map<String, Object> own = Map.of();
+    /**
+     * What the body of {@code POST /mock/broadcast} says.
+     *
+     * @param event the event's name
+     * @param data  the event as a client is sent it: the catalogue's members, and the envelope's own
+     *              where the sender names them
+     * @param own   what only the mock is to know of the event
+     */
+    private record BroadcastBody(String event, Object data, Map<String, Object> own) {
+    }
+
+    private static BroadcastBody readBroadcast(MockHttpRequest request) {
+        Map<String, Object> body = null;
         if (request.body().length > 0) {
             try {
-                var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
-                if (parsed != null) {
-                    var declaredEvent = JsonTree.string(parsed, KEY_EVENT);
-                    if (declaredEvent != null) {
-                        event = declaredEvent;
-                    }
-                    var declaredData = parsed.get("data");
-                    if (declaredData != null) {
-                        data = declaredData;
-                    }
-                    var declaredOwn = JsonTree.object(parsed, "mock");
-                    if (declaredOwn != null) {
-                        own = declaredOwn;
-                    }
-                }
+                body = JsonTree.asObject(JsonTree.parse(request.body()));
             } catch (IOException _) {
-                // Ignore parse errors from broadcast body
+                // A body that is no JSON names no event, which the catalogue refuses.
             }
         }
-        // A chat event plays another device: the chat registry applies it and sends it on the chat's stream.
-        if (chatRegistry.handleBroadcast(event, data, response)) {
-            return;
+        if (body == null) {
+            return new BroadcastBody(KEY_MESSAGE, Map.of(), Map.of());
         }
+        return new BroadcastBody(Objects.requireNonNullElse(JsonTree.string(body, KEY_EVENT), KEY_MESSAGE),
+                Objects.requireNonNullElse(body.get("data"), Map.of()),
+                Objects.requireNonNullElse(JsonTree.object(body, "mock"), Map.of()));
+    }
+
+    private static void refuseArguments(MockHttpResponse response, String reason) throws IOException {
+        response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(), KEY_MESSAGE, reason));
+    }
+
+    private void handleControlBroadcast(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        var body = readBroadcast(request);
+        var event = body.event();
         // The body's data is the event as a client is sent it, so it holds the catalogue's members
         // only; what the mock is to know beside them (the decision an opened one serves, the capture
-        // of a changed plan, the items a drain waits for) stands in the body's own member "mock".
-        var said = payloadOf(data);
-        var outside = CatalogueEvents.refusalOf(event, said);
-        if (outside != null || said.containsKey(CatalogueEvents.OWN_KEY)
-                || said.containsKey(CatalogueEvents.INTERNAL_KEY)) {
-            response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(), KEY_MESSAGE,
-                    outside != null ? outside : "the members $mock and $internal are the mock's own"));
+        // of a changed plan, the items a drain waits for) stands in the body's own member "mock", and
+        // nothing a client is sent stands there.
+        var unusable = body.data() instanceof Map<?, ?> ? CatalogueEvents.refusalOfOwn(event, body.own())
+                : CatalogueMembers.DATA_IS_NO_OBJECT;
+        if (unusable != null) {
+            refuseArguments(response, unusable);
             return;
         }
-        var known = CatalogueEvents.viewOf(CatalogueEvents.withOwn(said, own));
+        // A chat event plays another device: the chat registry reads it through its strict record,
+        // applies it and sends it on the chat's stream.
+        if (chatRegistry.handleBroadcast(event, body.data(), response)) {
+            return;
+        }
+        var said = payloadOf(body.data());
+        var outside = CatalogueEvents.refusalOf(event, said);
+        if (outside == null && (said.containsKey(CatalogueEvents.OWN_KEY)
+                || said.containsKey(CatalogueEvents.INTERNAL_KEY))) {
+            outside = "the members $mock and $internal are the mock's own";
+        }
+        if (outside != null) {
+            refuseArguments(response, outside);
+            return;
+        }
+        var known = CatalogueEvents.viewOf(CatalogueEvents.withOwn(said, body.own()));
         var refusal = PlanChangeCapturedEvent.EVENT_NAME.equals(event) ? applyCapturedChange(known)
                 : ambiguousEnd(event, known);
         if (refusal != null) {
-            response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(),
-                    KEY_MESSAGE, refusal));
+            refuseArguments(response, refusal);
             return;
         }
         var announced = payloadOf(applyDecisionEffect(event, known));
@@ -12873,7 +12910,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             if (sub.endsWith(SEGMENT_REMIND)) {
                 var jobId = sub.substring(0, sub.length() - SEGMENT_REMIND.length());
-                handleRemindCleanupJob(response, jobId, isWeb);
+                handleRemindCleanupJob(response, jobId);
                 return true;
             }
             if (sub.endsWith(SEGMENT_IGNORE)) {
@@ -13496,7 +13533,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         );
     }
 
-    private void handleRemindCleanupJob(MockHttpResponse response, String jobId, boolean isWeb) throws IOException {
+    private void handleRemindCleanupJob(MockHttpResponse response, String jobId) throws IOException {
         synchronized (systemLock) {
             if (activeCleanupJob == null || !activeCleanupJob.jobId().equals(jobId)) {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, MESSAGE_CLEANUP_JOB_NOT_FOUND + jobId));
