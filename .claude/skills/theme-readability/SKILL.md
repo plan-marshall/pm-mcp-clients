@@ -56,3 +56,4 @@ Follow `AGENTS.md` (Ports) and `pm-web-app/README.md` (and inspect `pm-web-e2e/p
 - `doc/design/web-app/theme-readability.adoc` — colour token contract, luminance/alpha-compositing contrast thresholds, and verification tiers.
 - `.github/workflows/theme-readability.yml` — `main`-only workflow configuration and artifact upload.
 - `pm-web-e2e/playwright.config.js` — `chromium` vs `theme-readability` project split (`npm run test:theme`).
+- `/ui-audit web visual` (`.claude/skills/ui-audit/SKILL.md`) — what a person sees on every view, beyond the contrast and axe checks of this audit; it reads the last result of this audit on `main` and names a red check as a finding; it does not run this skill, and this skill never runs it.
