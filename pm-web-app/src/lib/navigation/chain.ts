@@ -142,7 +142,7 @@ function buildTaskChain(facts: ChainFacts, translate: Translator): ChainSegment[
   segments.push({
     kind: 'task',
     title: facts.taskTitle || facts.taskId || translate('common.kind.task'),
-    id: true,
+    ...(facts.taskTitle ? {} : { id: true }),
   });
 
   return segments;
@@ -185,7 +185,8 @@ function buildPlanChain(facts: ChainFacts, translate: Translator): ChainSegment[
   segments.push({
     kind: 'plan',
     title: planTitle,
-    id: true,
+    // A loaded title is copy; only a plan with no title of its own shows an id.
+    ...(plan?.title ? {} : { id: true }),
   });
 
   return segments;
@@ -344,14 +345,10 @@ function buildFallbackChain(
   facts: ChainFacts,
   translate: Translator,
 ): ChainSegment[] {
-  const rawCrumbs = pathOf(route, facts.titleState ?? {});
-  return rawCrumbs.map((crumb, idx) => ({
+  return pathOf(route, facts.titleState ?? {}).map((crumb) => ({
     title: translate(crumb.key, crumb.args),
-    id: crumb.id,
-    address:
-      idx < rawCrumbs.length - 1 && route === 'cleanup' && crumb.key === 'system.view.title'
-        ? { route: 'system' }
-        : undefined,
+    ...(crumb.kind ? { kind: crumb.kind } : {}),
+    ...(crumb.route ? { address: { route: crumb.route } } : {}),
   }));
 }
 

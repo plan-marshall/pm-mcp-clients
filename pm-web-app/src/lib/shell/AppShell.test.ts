@@ -1,12 +1,13 @@
 import path from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
+import { get } from 'svelte/store';
 import AppShell from './AppShell.svelte';
 import FilterInput from '../components/FilterInput.svelte';
 import SideColumn from '../templates/SideColumn.svelte';
 import { runtimeStore } from '../stores/runtime';
-import { commandPaletteOpen } from '../stores/searchIndex';
+import { commandPaletteOpen, searchIndexStore } from '../stores/searchIndex';
 import { clearAllShortcuts } from '../components/shortcuts';
 import { makeRuntimeState } from '../test/runtimeState';
 import { currentLocale, messagesStore } from '../i18n';
@@ -57,6 +58,29 @@ describe('AppShell', () => {
     expect(screen.queryByTestId('command-palette')).toBeNull();
   });
 
+  // The rail, the bars, the shortcuts and the search ask one question (`frame.test.ts`).
+  it.each([
+    ['the onboarding', { isOnboarded: false, currentRoute: 'onboarding' as const }],
+    ['the pairing page', { isPaired: false }],
+    ['the page of an ended pairing', { isRevoked: true }],
+    ['an unreachable runtime', { isOffline: true }],
+  ])('draws %s without the rail, its bars, its shortcuts and the search', async (_page, change) => {
+    arrange(true);
+    runtimeStore.update((state) => ({ ...state, ...change }));
+    const route = window.location.pathname;
+
+    render(AppShell, { props: { content } });
+    await fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
+    await fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG' });
+    await fireEvent.keyDown(document.body, { key: '5', code: 'Digit5' });
+
+    expect(screen.getByText('page')).toBeInTheDocument();
+    for (const part of ['nav-rail', 'bottom-bar', 'skip-link', 'command-palette']) {
+      expect(screen.queryByTestId(part), part).toBeNull();
+    }
+    expect(window.location.pathname).toBe(route);
+  });
+
   it('opens the command palette once the machine is onboarded', async () => {
     arrange(true);
 
@@ -68,6 +92,31 @@ describe('AppShell', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
 
     expect(await screen.findByTestId('command-palette')).toBeInTheDocument();
+  });
+
+  // The frame withdraws both dialogs with the rail; the runtime's return must not open them again.
+  it.each([
+    ['the command palette', { key: 'k', metaKey: true }, 'command-palette'],
+    ['the shortcut help', { key: '?' }, 'shortcut-help-dialog'],
+  ])('keeps %s closed after a break of the runtime', async (_dialog, key, testid) => {
+    arrange(true);
+    render(AppShell, { props: { content } });
+    await fireEvent.keyDown(document.body, key);
+    expect(await screen.findByTestId(testid)).toBeInTheDocument();
+    if (testid === 'command-palette') {
+      await fireEvent.input(screen.getByRole('combobox'), { target: { value: 'relay' } });
+      expect(get(searchIndexStore).text).toBe('relay');
+    }
+
+    runtimeStore.update((state) => ({ ...state, isOffline: true }));
+    await tick();
+    expect(screen.queryByTestId(testid)).toBeNull();
+    runtimeStore.update((state) => ({ ...state, isOffline: false }));
+    await tick();
+
+    expect(screen.getByTestId('nav-rail')).toBeInTheDocument();
+    expect(screen.queryByTestId(testid)).toBeNull();
+    expect(get(searchIndexStore).text).toBe('');
   });
 
   it('makes the shell regions inert while the phone chat takes the screen', async () => {
@@ -235,6 +284,10 @@ describe('AppShell', () => {
 
       expect(body).toMatch(/overflow-y:\s*auto/);
       expect(body).toMatch(/min-block-size:\s*0/);
+    });
+
+    it('keeps room at the edges for a control the keyboard scrolls into view (WR2-270)', () => {
+      expect(ruleOf(wide, '.app-body')).toMatch(/scroll-padding-block:\s*var\(--space-4\)/);
     });
 
     it('keeps the frame bound on a phone, the view above the bottom bar', () => {

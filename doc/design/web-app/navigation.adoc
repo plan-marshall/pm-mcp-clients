@@ -127,7 +127,7 @@ The window for the deepest chain (lens › project › epic › plan › task), 
 |Viewport (the container widths it gives) |Content, rail expanded |Window, rail expanded |Content, rail collapsed |Window, rail collapsed
 
 |`360 px`
-2+|`336 px`, no rail: one column, Up, the breadcrumb shortened in the middle, no strip (<<phone>>)
+2+|`336 px`, no rail: one column, Up, the breadcrumb as the page and the way up, no strip (<<phone>>)
 2+|the same
 
 |`768 px`
@@ -271,9 +271,9 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 [#phone]
 == The Phone
 
-* *One column*, Up in its head, and the breadcrumb in the top bar shortened in the middle; no gap strip.
+* *One column*, Up in its head, and the breadcrumb in the top bar as the page and the way up (link:components.adoc#breadcrumb[Components, Breadcrumb]); no gap strip.
 * *Running work in one column*, on the phone and wherever the window has room for one column only: the list of the lens stands alone until a project is chosen; the chosen project then stands alone, with Up to the list. A project the app filled on its own — the first of the list, the remembered one — is shown only where the list stands beside it, since in one column it would hide the list the person came for.
-* *The bottom bar* is What waits · Running work · Decisions · More. Reports stands in More, and its count of unread reports shows on More. *More* takes the active state while the current route's lens is one it holds (link:README.adoc#shell[Web App, The App Shell]).
+* *The bottom bar* is What waits · Running work · Decisions · More. Reports stands in More, and its count of unread reports shows on More and beside its entry in the sheet. *More* takes the active state while the current route's lens is one it holds (link:README.adoc#shell[Web App, The App Shell]).
 
 [#scope]
 == Where It Does Not Apply

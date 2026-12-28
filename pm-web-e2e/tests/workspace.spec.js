@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
-import { pair } from './helpers/pairing.js';
+import { pair, startAsAskedBrowser } from './helpers/pairing.js';
 
 test.describe('Routing, History & Frame', () => {
   test.beforeEach(async ({ page, request }) => {
@@ -12,7 +12,7 @@ test.describe('Routing, History & Frame', () => {
 
     // Clear localStorage and pair with the scenario's code
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
 
@@ -69,10 +69,11 @@ test.describe('Routing, History & Frame', () => {
   });
 
   test('switches the theme between the three choices', async ({ page }) => {
-    await page.getByTestId('theme-dark').click();
+    await page.goto('/settings?tab=browser');
+    await page.getByTestId('browser-theme-dark').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-    await page.getByTestId('theme-light').click();
+    await page.getByTestId('browser-theme-light').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 });

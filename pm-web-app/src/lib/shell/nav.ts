@@ -5,10 +5,21 @@
  * is named once and its label, its icon and the group it belongs to cannot drift apart.
  */
 
+import type { Kind } from '../components/KindMark.svelte';
 import { ROUTE_TITLES, type AppRoute, type TitleState } from '../routes';
 
 /** The three groups of the rail, in the order the design draws them. */
 export type NavGroupId = 'work' | 'records' | 'machine';
+
+/** The counts a destination can carry. */
+export type NavCountId = 'decisions' | 'reports' | 'attention';
+
+/** The catalogue text that names each count for a screen reader. */
+export const COUNT_LABEL_KEYS: Readonly<Record<NavCountId, string>> = {
+  attention: 'overview.needs.count',
+  decisions: 'decisions.list.open',
+  reports: 'report.list.unread',
+};
 
 /** One destination of the shell. */
 export interface ShellNavItem {
@@ -23,7 +34,9 @@ export interface ShellNavItem {
   /** The id an end-to-end test finds it by. */
   testId: string;
   /** The count it carries, when it carries one. */
-  count?: 'decisions' | 'reports' | 'attention';
+  count?: NavCountId;
+  /** The kind of the objects a lens lists, its mark in the trail; a lens of every kind has none. */
+  kind?: Kind;
 }
 
 /** One group of destinations, with the heading that names it. */
@@ -59,6 +72,7 @@ export const RAIL_GROUPS: readonly ShellNavGroup[] = [
         labelKey: 'overview.running.title',
         icon: 'nav.running',
         testId: 'nav-overview-btn',
+        kind: 'plan',
       },
       {
         id: 'projects',
@@ -66,6 +80,7 @@ export const RAIL_GROUPS: readonly ShellNavGroup[] = [
         labelKey: 'project.explorer.title',
         icon: 'nav.projects',
         testId: 'nav-projects-btn',
+        kind: 'project',
       },
       {
         id: 'decisions',
@@ -74,6 +89,7 @@ export const RAIL_GROUPS: readonly ShellNavGroup[] = [
         icon: 'nav.decisions',
         testId: 'nav-decisions-btn',
         count: 'decisions',
+        kind: 'decision',
       },
     ],
   },
@@ -88,6 +104,7 @@ export const RAIL_GROUPS: readonly ShellNavGroup[] = [
         icon: 'nav.reports',
         testId: 'nav-reports-btn',
         count: 'reports',
+        kind: 'report',
       },
     ],
   },
@@ -185,39 +202,50 @@ export interface PathCrumb {
   key: string;
   /** The names the text carries. */
   args?: Record<string, string>;
-  /** Whether the segment is an identifier that a phone shortens in its middle. */
-  id?: boolean;
+  /** The kind of the objects the segment stands for. */
+  kind?: Kind;
+  /** The route the segment leads back to; the page itself has none. */
+  route?: AppRoute;
 }
 
 /**
- * The trail of a route: its group, the way back to its parent, and the page itself.
+ * @param route a route with a title of its own
+ * @param state the store's names, for a title that carries one
+ * @returns the segment that names it
+ */
+function titleCrumb(route: AppRoute, state: TitleState): PathCrumb {
+  const { key, args } = ROUTE_TITLES[route](state);
+  return args ? { key, args } : { key };
+}
+
+/**
+ * The trail of a route: where it stands, the way back to its parent, and the page itself.
  *
- * A page outside the navigation carries its own title alone, so the top bar always names where the
- * person stands.
+ * The entries of _Work_ and _Records_ are lenses, so a trail there starts with the lens and never
+ * with the group (`navigation.adoc`, Lenses and the Rail). A page of the machine starts with its
+ * group. A page outside the navigation carries its own title alone, so the top bar always names
+ * where the person stands.
  *
  * @param route the route the store shows
  * @param state the store's names, for a title that carries one
  * @returns the segments, the first to the last
  */
 export function pathOf(route: AppRoute, state: TitleState): PathCrumb[] {
-  const crumbs: PathCrumb[] = [];
   const group = navGroupOf(route);
-  if (group) {
-    crumbs.push({ key: group.labelKey });
+  if (!group) {
+    return [titleCrumb(route, state)];
   }
-  if (route === 'cleanup') {
-    crumbs.push({ key: 'system.view.title' }, { key: 'system.cleanup.title' });
-    return crumbs;
+  if (group.id === 'machine') {
+    const page: PathCrumb[] =
+      route === 'cleanup'
+        ? [{ key: 'system.view.title', route: 'system' }, { key: 'system.cleanup.title' }]
+        : [titleCrumb(route, state)];
+    return [{ key: group.labelKey }, ...page];
   }
-  const title = ROUTE_TITLES[route](state);
-  const crumb: PathCrumb = { key: title.key };
-  if (title.args) {
-    crumb.args = title.args;
-  }
-  // A plan, an epic and a decomposition carry their title, never an id: a title is copy, so a phone
-  // never shortens it as it shortens an identifier (`Breadcrumb.svelte`).
-  crumbs.push(crumb);
-  return crumbs;
+  const lensRoute = activeNavRoute(route);
+  const kind = group.items.find((item) => item.route === lensRoute)?.kind;
+  const lens = { ...titleCrumb(lensRoute, state), ...(kind ? { kind } : {}) };
+  return route === lensRoute ? [lens] : [{ ...lens, route: lensRoute }, titleCrumb(route, state)];
 }
 
 /** The storage key of the rail's collapsed state, kept per browser. */
