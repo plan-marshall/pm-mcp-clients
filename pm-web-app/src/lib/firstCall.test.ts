@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { askedAtFirstCall } from './firstCall';
+import { askedAtFirstCall, settleFirstCall } from './firstCall';
 
 /** What the first call asks (entry.adoc, The First Call): only what the browser does not keep. */
 describe('askedAtFirstCall', () => {
@@ -19,5 +19,17 @@ describe('askedAtFirstCall', () => {
     for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, value);
 
     expect(askedAtFirstCall()).toEqual(asked);
+  });
+
+  it('asks no second time in one visit where the browser refuses to keep the answer', () => {
+    settleFirstCall();
+    expect(askedAtFirstCall()).toBeNull();
+
+    // An answer the browser kept needs no such memory: a value lost later is asked for.
+    localStorage.setItem('pm_theme', 'dark');
+    localStorage.setItem('pm_locale', 'de');
+    settleFirstCall();
+    localStorage.removeItem('pm_locale');
+    expect(askedAtFirstCall()).toEqual({ theme: false, language: true });
   });
 });

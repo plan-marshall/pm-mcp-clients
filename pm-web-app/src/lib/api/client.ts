@@ -3432,12 +3432,14 @@ export class ApiClient {
    *
    * @param secret the pairing secret that was sent
    * @param info what the runtime reported about the end
+   * @returns whether the pairing this browser holds ended; `false` for one it replaced
    */
-  private endPairingOf(secret: string, info?: string | RevokedEventData): void {
+  private endPairingOf(secret: string, info?: string | RevokedEventData): boolean {
     const held = this.getSecret();
-    if (held !== null && held !== secret) return;
+    if (held !== null && held !== secret) return false;
     this.clearAuth();
     this.reportRevoked(info);
+    return true;
   }
 
   /** @param info what the runtime reported about the pairing it ended */
@@ -5598,6 +5600,22 @@ export class ApiClient {
       }
     };
 
+    /**
+     * Leaves a pairing the runtime no longer accepts.
+     *
+     * @param ended whether this browser held it: the stream then ends with it, and is else
+     *   connected again with the pairing that replaced it
+     */
+    const leavePairing = (ended: boolean) => {
+      if (ended) {
+        abortAll();
+        onState?.('offline');
+        return;
+      }
+      void currentReader?.cancel().catch(() => {});
+      resumeAfterLoss();
+    };
+
     /** The secret the open stream was connected with. */
     let streamSecret = '';
 
@@ -5605,7 +5623,7 @@ export class ApiClient {
      * Hands every complete message to the callback.
      *
      * @param messages the complete messages of the buffer
-     * @returns `true` when a message revoked this device, which ends the stream
+     * @returns `true` when a message revoked the pairing of this stream, which is left then
      */
     const dispatchMessages = (messages: string[]): boolean => {
       for (const chunk of messages) {
@@ -5616,7 +5634,7 @@ export class ApiClient {
         if (!parsed.eventData) continue;
 
         const revoked = handleSseMessage(parsed.eventType, parsed.eventData, onEvent, (reason) => {
-          this.endPairingOf(streamSecret, reason);
+          leavePairing(this.endPairingOf(streamSecret, reason));
         });
 
         if (revoked) return true;
@@ -5651,9 +5669,7 @@ export class ApiClient {
         if (res.status === 401) {
           // The stream always carries the secret (connect returns without one), so this is a
           // genuine auth loss.
-          this.endPairingOf(secret, 'unauthorized');
-          abortAll();
-          onState?.('offline');
+          leavePairing(this.endPairingOf(secret, 'unauthorized'));
           return;
         }
 
@@ -5682,11 +5698,7 @@ export class ApiClient {
           const { frames, rest } = splitSseFrames(buffer);
           buffer = rest;
 
-          if (dispatchMessages(frames)) {
-            abortAll();
-            onState?.('offline');
-            return;
-          }
+          if (dispatchMessages(frames)) return;
         }
       } catch {
         resumeAfterLoss();

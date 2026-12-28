@@ -98,7 +98,7 @@ Vite is configured to automatically proxy `/api` and `/mock` calls to `http://12
 
 ### Reaching the app from a phone
 
-The Vite development server binds to all interfaces on purpose, so a phone on the same network opens the `Network` URL. This is a development-only exposure: the `/api` proxy keeps the mock runtime's own listener on loopback, and the real runtime keeps its loopback/LAN listener security. The `/mock` control proxy is restricted to clients on this machine, so a phone cannot change the scenario or read/issue pairing codes through the dev server. Set `PM_WEB_HOST=127.0.0.1` when no network exposure is wanted; `start.sh` then prints only the local URL and a loopback `Paired:` URL.
+The Vite development server binds to all interfaces on purpose, so a phone on the same network opens the `Network` URL. It is plain HTTP, where a browser offers no clipboard, so the _Copy_ acts do nothing there; the runtime serves the app over loopback or HTTPS, where they work. This is a development-only exposure: the `/api` proxy keeps the mock runtime's own listener on loopback, and the real runtime keeps its loopback/LAN listener security. The `/mock` control proxy is restricted to clients on this machine, so a phone cannot change the scenario or read/issue pairing codes through the dev server. Set `PM_WEB_HOST=127.0.0.1` when no network exposure is wanted; `start.sh` then prints only the local URL and a loopback `Paired:` URL.
 
 The `Paired:` URL is printed on the resolved host, never on a substituted primary IPv4: a phone that opens it stays on the address the operator chose. With a loopback `PM_WEB_HOST`, that URL stays on the loopback host.
 

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { t, currentLocale, keepLocale, LOCALES, wishedLanguage } from '../i18n';
   import { apiClient } from '../api/client';
+  import { settleFirstCall } from '../firstCall';
   import Button from '../components/Button.svelte';
   import BrandMark from '../components/BrandMark.svelte';
   import Icon from '../components/Icon.svelte';
@@ -63,6 +64,7 @@
   function keepChoices(): void {
     if (asked.theme) chooseTheme(currentThemeChoice());
     if (asked.language) keepLocale();
+    settleFirstCall();
     runtimeStore.update((s) => ({ ...s, firstCall: null }));
   }
 

@@ -1100,7 +1100,6 @@ export async function initRuntime(keepLive = false): Promise<void> {
   }
 
   const secret = apiClient.getSecret();
-  const label = apiClient.getLabel() || '';
   const requested = matchPath(window.location.pathname);
   const mark = routeMark();
 
@@ -1160,7 +1159,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
       isInitialized: true,
       isPaired: true,
       isOnboarded: onboarded,
-      deviceLabel: label,
+      deviceLabel: apiClient.getLabel() ?? '',
       firstCall: askedAtFirstCall(),
       machineName,
       ...route,
@@ -1196,7 +1195,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
       // a person who moved while the read was in flight.
       isPaired: true,
       isOffline: true,
-      deviceLabel: label,
+      deviceLabel: apiClient.getLabel() ?? '',
       // What this browser is asked first is its own, so it is known without the machine.
       firstCall: askedAtFirstCall(),
       statusOwed: s.statusOwed === true || !s.isInitialized,
@@ -2102,7 +2101,8 @@ export async function pairBrowser(code: string): Promise<void> {
     firstCall,
     pairedNote: false,
     statusOwed,
-    deviceLabel: res.label,
+    // The name of the pairing the browser holds: another tab may have replaced this one meanwhile.
+    deviceLabel: apiClient.getLabel() ?? res.label,
     machineName,
     isOnboarded: onboarded,
     currentRoute: startRouteFor(

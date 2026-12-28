@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/sve
 import { get } from 'svelte/store';
 import FirstCallView from './FirstCallView.svelte';
 import { apiClient } from '../api/client';
+import { askedAtFirstCall, settleFirstCall } from '../firstCall';
 import { currentLocale, messagesStore } from '../i18n';
 import { themeChoiceStore } from '../shell/preferences';
 import { runtimeStore } from '../stores/runtime';
@@ -97,6 +98,22 @@ describe('FirstCallView', () => {
     expect(localStorage.getItem('pm_theme')).toBe('dark');
     expect(localStorage.getItem('pm_locale')).toBe('en');
     expect(get(runtimeStore)).toMatchObject({ firstCall: null, currentRoute: 'inbox' });
+  });
+
+  it('is over for this visit where the browser refuses to keep the choices', async () => {
+    const refused = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    render(FirstCallView);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    refused.mockRestore();
+    expect(get(runtimeStore).firstCall).toBeNull();
+    expect(askedAtFirstCall()).toBeNull();
+    localStorage.setItem('pm_theme', 'system');
+    localStorage.setItem('pm_locale', 'en');
+    settleFirstCall();
   });
 
   it('asks only for the value the browser does not keep, and leaves the other alone', async () => {

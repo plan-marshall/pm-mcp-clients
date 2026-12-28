@@ -1740,17 +1740,27 @@ describe('the pairing state the store keeps', () => {
       expect(get(runtimeStore).isPaired).toBe(true);
     });
 
-    it('starts with the pairing another tab made meanwhile', async () => {
+    it.each([
+      ['refused', new Error('unauthorized')],
+      ['answered', null],
+    ])('starts with the pairing another tab made meanwhile (%s)', async (_case, failure) => {
+      localStorage.setItem('pm_device_label', 'Firefox');
       vi.spyOn(apiClient, 'getStatus')
         .mockImplementationOnce(async () => {
           localStorage.setItem('pm_device_secret', 'pmw_other_tab');
-          throw new Error('unauthorized');
+          localStorage.setItem('pm_device_label', 'Firefox in the other tab');
+          if (failure) throw failure;
+          return PAIRED_STATUS;
         })
         .mockResolvedValue(PAIRED_STATUS);
 
       await initRuntime();
 
-      expect(get(runtimeStore)).toMatchObject({ isInitialized: true, isPaired: true });
+      expect(get(runtimeStore)).toMatchObject({
+        isInitialized: true,
+        isPaired: true,
+        deviceLabel: 'Firefox in the other tab',
+      });
       expect(apiClient.subscribeEvents).toHaveBeenCalledOnce();
     });
 
@@ -1816,6 +1826,18 @@ describe('the pairing state the store keeps', () => {
       await pairBrowser('KXQB-MRTN');
 
       expect(get(runtimeStore)).toMatchObject({ firstCall: null, pairedNote: true });
+    });
+
+    it('names the pairing the browser holds, also where another tab made it meanwhile', async () => {
+      vi.mocked(apiClient.getStatus).mockImplementation(async () => {
+        localStorage.setItem('pm_device_secret', 'pmw_other_tab');
+        localStorage.setItem('pm_device_label', 'Firefox in the other tab');
+        return PAIRED_STATUS;
+      });
+
+      await pairBrowser('KXQB-MRTN');
+
+      expect(get(runtimeStore).deviceLabel).toBe('Firefox in the other tab');
     });
 
     describe('that the runtime ends before the app opened', () => {

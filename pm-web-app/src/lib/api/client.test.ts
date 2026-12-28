@@ -167,6 +167,40 @@ describe('ApiClient', () => {
     expect(onRevoked).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['is told its device was revoked', 200],
+    ['is refused', 401],
+  ])('connects the stream with the new pairing when that of the replaced one %s', async (_case, status) => {
+    vi.useFakeTimers();
+    localStorage.setItem('pm_device_secret', 'pmw_ended');
+    const states: string[] = [];
+    client.setOnStreamState((state) => states.push(state));
+    let answer: (response: unknown) => void = () => {};
+    const fetched = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockReturnValue(new Promise(() => {}));
+    globalThis.fetch = fetched as unknown as typeof fetch;
+    const off = client.subscribeEvents(() => {});
+
+    // Another tab is paired while the stream of the ended pairing is under way.
+    localStorage.setItem('pm_device_secret', 'pmw_new');
+    const body = new ReadableStream({
+      start(controller) {
+        const last = 'event: stream.closed\ndata: {"reason":"device_revoked"}\n\n';
+        controller.enqueue(new TextEncoder().encode(last));
+      },
+    });
+    answer({ ok: status === 200, status, body, json: async () => ({}) });
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    expect(fetched).toHaveBeenCalledTimes(2);
+    expect(fetched.mock.calls[1][1].headers.Authorization).toBe('Bearer pmw_new');
+    expect(states).not.toContain('offline');
+    off();
+    vi.useRealTimers();
+  });
+
   it('follows hypermedia link with proper HTTP method', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_secret');
