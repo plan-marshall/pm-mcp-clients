@@ -48,11 +48,12 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
   test('offers no navigation and marks no step before the machine is onboarded', async ({
     page,
   }) => {
-    // The frame carries the brand, the machine, the language and the theme, and nothing else.
-    await expect(page.getByTestId('brand-inert')).toBeVisible();
-    await expect(page.getByTestId('header-machine')).toBeVisible();
-    await expect(page.getByTestId('language-toggle')).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Theme' })).toBeVisible();
+    // The top bar carries the brand and the machine, and nothing else: there is no rail yet.
+    const topBar = page.getByTestId('top-bar');
+    await expect(topBar.getByTestId('brand-inert')).toHaveText('plan-marshall');
+    await expect(topBar.getByTestId('header-machine')).toBeVisible();
+    await expect(page.getByTestId('nav-rail')).toHaveCount(0);
+    await expect(page.getByTestId('breadcrumb')).toHaveCount(0);
 
     // No destination, no way into the pages of the app and no search before onboarding is done.
     const destinations = destinationTestIds();
@@ -209,8 +210,6 @@ test.describe('The recorded interface language', () => {
     await expect(freshPage.getByTestId('onboarding-view')).toBeVisible({ timeout: 20000 });
     // The frame carries the brand, and the brand opens nothing before onboarding is done.
     await expect(freshPage.getByTestId('brand-inert')).toBeVisible({ timeout: 20000 });
-    await expect(freshPage.getByRole('button', { name: 'Sprache wechseln' })).toBeVisible();
-    // The frame's own text is German too, not only the control's accessible name.
     await expect(freshPage.locator('.step-bar')).toContainText('Sprache');
     const stored = await freshPage.evaluate(() => localStorage.getItem('pm_locale'));
     expect(stored).toBeNull();

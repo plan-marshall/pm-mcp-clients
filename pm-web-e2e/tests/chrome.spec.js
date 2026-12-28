@@ -49,14 +49,8 @@ test.describe('Web chrome, navigation and action advisories', () => {
     await expect(page.getByTestId('nav-projects-btn')).not.toHaveAttribute('title');
     await expect(page.getByTestId('nav-designer-btn')).not.toHaveAttribute('title');
 
-    // The theme is three explicit choices in one radio group, each with a visible label that
-    // needs no tooltip.
-    const theme = page.getByRole('group', { name: 'Theme' });
-    await expect(theme.getByRole('radio')).toHaveCount(3);
-    for (const name of ['Light', 'Dark', 'System']) {
-      await expect(theme.getByRole('radio', { name })).toBeVisible();
-      await expect(page.getByTestId(`theme-${name.toLowerCase()}`)).not.toHaveAttribute('title');
-    }
+    // Theme and language are asked at the first call and changed in the settings, never here.
+    await expect(page.getByTestId('nav-rail').getByRole('radio')).toHaveCount(0);
 
     // No control repeats its own visible label on hover.
     const repeated = await page.locator('.app-header__actions button').evaluateAll((buttons) =>
@@ -93,18 +87,19 @@ test.describe('Web chrome, navigation and action advisories', () => {
   });
 
   test('keeps the chosen theme across a full load', async ({ page }) => {
+    await page.goto('/settings?tab=browser');
     // The choice is this browser's, not the operating system's. The system preference is set
     // against the choice in each direction, so a start-up that follows the machine instead of the
     // stored choice fails here instead of passing by accident.
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.getByTestId('theme-dark').click();
+    await page.getByTestId('browser-theme-dark').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.getByTestId('theme-light').click();
+    await page.getByTestId('browser-theme-light').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
     await page.reload();
@@ -257,6 +252,111 @@ test.describe('The app shell on fully-onboarded', () => {
     await expect(page.getByTestId('nav-rail')).not.toHaveClass(/nav-rail--collapsed/);
   });
 
+  // README.adoc, The App Shell: the rail is as long as its destinations and fades below the last.
+  test('ends the rail below its last destination, with the bear from 680 px height on', async ({
+    page,
+  }) => {
+    const rail = page.getByTestId('nav-rail');
+    /** @returns {Promise<object>} the rail's box, what it holds, and what closes it */
+    const read = () =>
+      rail.evaluate((element) => {
+        const groups = element.querySelector('.nav-rail__groups');
+        const last = element.querySelector('[data-testid="nav-settings-btn"]');
+        const end = getComputedStyle(element, '::after');
+        return {
+          height: element.getBoundingClientRect().height,
+          belowLast: element.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom,
+          room: groups.scrollHeight - groups.clientHeight,
+          bear: end.backgroundImage.includes('url('),
+          faint: Number(end.opacity),
+          ground: getComputedStyle(element, '::before').maskImage,
+        };
+      });
+
+    for (const locale of ['en', 'de']) {
+      await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/overview');
+      await expect(page.getByTestId('overview-view')).toBeVisible();
+
+      const tall = await read();
+      expect(tall.belowLast).toBeCloseTo(208, 0);
+      expect(tall.height).toBeLessThan(700);
+      expect(tall.bear).toBe(true);
+      expect(tall.faint).toBeLessThanOrEqual(0.18);
+      expect(tall.ground).toContain('linear-gradient');
+
+      // At the bear's lowest window every destination still stands without scrolling.
+      await page.setViewportSize({ width: 1440, height: 680 });
+      expect(await read()).toMatchObject({ bear: true, room: 0 });
+
+      await page.setViewportSize({ width: 1440, height: 679 });
+      const low = await read();
+      expect(low.belowLast).toBeCloseTo(96, 0);
+      expect(low.bear).toBe(false);
+    }
+  });
+
+  test('scrolls the groups of the rail in a low window and keeps its head', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 400 });
+    await page.goto('/overview');
+    const rail = page.getByTestId('nav-rail');
+    await expect(rail).toBeVisible();
+
+    await page.getByTestId('nav-settings-btn').focus();
+
+    await expect(page.getByTestId('nav-settings-btn')).toBeInViewport();
+    await expect(page.getByTestId('brand-home')).toBeInViewport();
+    await expect(page.getByTestId('rail-toggle')).toBeInViewport();
+    const box = await rail.boundingBox();
+    expect(box.y).toBe(0);
+    expect(box.height).toBeLessThanOrEqual(400);
+  });
+
+  test('folds the rail from its head: at the end of the wordmark, below the icon once folded', async ({
+    page,
+  }) => {
+    const brand = page.getByTestId('brand-home');
+    const fold = page.getByTestId('rail-toggle');
+    const brandBox = await brand.boundingBox();
+    const foldBox = await fold.boundingBox();
+    expect(foldBox.width).toBe(32);
+    expect(foldBox.height).toBe(32);
+    expect(foldBox.x).toBeGreaterThanOrEqual(brandBox.x + brandBox.width);
+    expect(foldBox.y).toBeLessThan(brandBox.y + brandBox.height);
+
+    await fold.click();
+    await expect(page.getByTestId('nav-rail')).toHaveClass(/nav-rail--collapsed/);
+    const folded = await fold.boundingBox();
+    const icon = await brand.boundingBox();
+    expect(folded.y).toBeGreaterThanOrEqual(icon.y + icon.height);
+    expect(folded.x + folded.width).toBeLessThanOrEqual(64);
+  });
+
+  // WR2-287: the mark "! 18" covered the upper part of the icon of What waits.
+  test('sets the counts of the folded rail outside their icons', async ({ page, request }) => {
+    await switchScenario(request, 'fully-onboarded');
+    await pair(page, request);
+    await expect(page.getByTestId('nav-decisions-btn-count')).toBeVisible();
+    await page.getByTestId('rail-toggle').click();
+    await expect(page.getByTestId('nav-rail')).toHaveClass(/nav-rail--collapsed/);
+
+    const counts = page.getByTestId('nav-rail').locator('.nav-rail__count');
+    expect(await counts.count()).toBeGreaterThan(0);
+    const boxes = await counts.evaluateAll((elements) =>
+      elements.map((element) => {
+        const icon = element.closest('a').querySelector('[data-icon]').getBoundingClientRect();
+        const count = element.getBoundingClientRect();
+        return { count: count.toJSON(), icon: icon.toJSON() };
+      }),
+    );
+    for (const { count, icon } of boxes) {
+      expect(count.bottom).toBeLessThanOrEqual(icon.top);
+      expect(count.left).toBeGreaterThanOrEqual(0);
+      expect(count.right).toBeLessThanOrEqual(64);
+    }
+  });
+
   test('renders every route of the rail and the top bar inside the shell', async ({ page }) => {
     const routes = [
       { path: '/overview', view: '[data-testid="overview-view"]' },
@@ -290,6 +390,19 @@ test.describe('The app shell on fully-onboarded', () => {
     await page.goto('/plans/fix-relay');
     await expect(topBar).toContainText('Running work');
     await expect(topBar).toContainText('Fix Relay Transport');
+
+    // WR2-292: a lens starts its own trail, without the group of the rail above it.
+    for (const { path, name, kind } of [
+      { path: '/projects', name: 'Projects', kind: 'project' },
+      { path: '/decisions', name: 'Decisions', kind: 'decision' },
+      { path: '/reports', name: 'Reports', kind: 'report' },
+    ]) {
+      await page.goto(path);
+      const segments = page.getByTestId('breadcrumb').getByRole('listitem');
+      await expect(segments).toHaveCount(1);
+      await expect(segments).toContainText(name);
+      await expect(segments.locator(`[data-kind="${kind}"]`)).toBeVisible();
+    }
   });
 
   test('shows the bottom bar on the phone, with What waits first', async ({ page }) => {

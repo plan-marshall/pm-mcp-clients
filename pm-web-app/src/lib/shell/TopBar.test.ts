@@ -49,6 +49,43 @@ describe('TopBar on the onboarding frame (D3)', () => {
     expect(screen.queryByRole('navigation')).toBeNull();
   });
 
+  // `entry.adoc`, Pages without the Rail: the brand moves from the rail's head into the top bar.
+  it.each([
+    ['the onboarding', {}],
+    ['an unreachable runtime', { isOnboarded: true, isOffline: true }],
+    [
+      'the closed network listener',
+      { isOnboarded: true, isListenerClosed: true, currentRoute: 'listener-off' as const },
+    ],
+  ])('carries the brand icon and the wordmark, which lead nowhere, on %s', (_page, change) => {
+    runtimeStore.update((state) => ({ ...state, ...change }));
+
+    render(TopBar);
+
+    const brand = screen.getByTestId('brand-inert');
+    const mark = brand.querySelector('[data-testid="brand-mark"]');
+    expect(mark).toHaveAttribute('data-size', '28');
+    expect(mark).toHaveAttribute('data-rendering', 'colour');
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(brand).toHaveTextContent('plan-marshall');
+    expect(brand.closest('a, button')).toBeNull();
+    expect(screen.queryByTestId('search-trigger')).toBeNull();
+    expect(screen.queryByTestId('breadcrumb')).toBeNull();
+  });
+
+  // The page itself carries the brand there; WR2-296: an ended pairing offered the search.
+  it.each([
+    ['the pairing page', { isPaired: false }],
+    ['the page of an ended pairing', { isRevoked: true }],
+  ])('draws no top bar on %s', (_page, change) => {
+    runtimeStore.update((state) => ({ ...state, isOnboarded: true, ...change }));
+
+    render(TopBar);
+
+    expect(screen.queryByTestId('top-bar')).toBeNull();
+    expect(screen.queryByTestId('search-trigger')).toBeNull();
+  });
+
   it('shows the path and the search once the machine is onboarded', () => {
     runtimeStore.update((state) => ({ ...state, isOnboarded: true }));
 
@@ -56,6 +93,8 @@ describe('TopBar on the onboarding frame (D3)', () => {
 
     expect(screen.getByTestId('search-trigger')).toBeInTheDocument();
     expect(screen.getByTestId('header-machine')).toBeInTheDocument();
+    // The rail carries the brand here.
+    expect(screen.queryByTestId('brand-inert')).toBeNull();
   });
 });
 
@@ -247,19 +286,13 @@ describe('TopBar component (PLAN-144 D2)', () => {
     expect(ruleOf(style, '.app-header__actions')).toContain('justify-content: flex-end');
 
     const phone = blockOf(style, '@media (max-width: 767px)');
-    expect(ruleOf(phone, '.app-header')).toContain('flex-wrap: nowrap');
-    expect(ruleOf(phone, '.app-header__path')).toContain('overflow: hidden');
-    expect(ruleOf(phone, '.app-header__path :global(.breadcrumb__list)')).toContain(
-      'flex-wrap: nowrap',
-    );
-    expect(ruleOf(phone, '.app-header__actions')).toContain('flex-wrap: nowrap');
-    const item = ruleOf(phone, '.app-header__path :global(.breadcrumb__item)');
-    expect(item).toContain('white-space: nowrap');
-    expect(item).toContain('overflow: hidden');
-    expect(item).toContain('text-overflow: ellipsis');
-    expect(item).toContain('overflow-wrap: normal');
-    const link = ruleOf(phone, '.app-header__path :global(.breadcrumb__link)');
-    expect(link).toContain('text-overflow: ellipsis');
+    // WR2-038: the machine's name gives way first, down to a floor; then the trail, which cuts its
+    // own words (`Breadcrumb.test.ts`).
+    expect(ruleOf(phone, '.app-header__path')).toMatch(/flex:\s*0 1 auto/);
+    const actions = ruleOf(phone, '.app-header__actions');
+    expect(actions).toMatch(/flex:\s*0 9999 auto/);
+    expect(actions).toMatch(/min-inline-size:\s*10rem/);
+    expect(actions).toContain('flex-wrap: nowrap');
   });
 
   it('draws the machine chip with the visually hidden label and an adjacent connection description', () => {

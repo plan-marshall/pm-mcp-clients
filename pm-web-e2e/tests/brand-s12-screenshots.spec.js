@@ -26,7 +26,7 @@ const __dirname = path.dirname(__filename);
  * The same run writes the browser evidence of the mascot figure on every surface it stands on
  * (`mascot-{surface}-{lang}-{theme}-{width}.png`): the pairing hero, the revoked device, the
  * network listener turned off, the runtime that is not reachable, the reports page without unread
- * reports, and the rail-foot bear expanded and collapsed, above and below its free-height threshold.
+ * reports, and the bear of the rail expanded and collapsed, in a window tall enough and too low for it.
  *
  * The set is evidence for a review, not a regression check, so it stays out of the default suite:
  * it runs only where `PM_E2E_BRAND_SHOTS` is `1`, from Maven with `-Pe2e -Dpm.e2e.brandShots=1`
@@ -295,8 +295,7 @@ async function openShell(page, request, { scenario, locale, theme }) {
   await waitForApp(page);
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-  // The toggle offers the other language, so it names the one that is not active.
-  await expect(page.getByTestId('language-toggle')).toHaveText(locale === 'en' ? 'DE' : 'EN');
+  await expect(page.locator('html')).toHaveAttribute('lang', locale);
   await expect(page.getByTestId('nav-rail').getByTestId('brand-mark')).toBeVisible();
 }
 
@@ -444,11 +443,8 @@ test.describe('S12 mark comparison sheets', () => {
 /** A desktop below the pairing hero's free-height threshold (520 px). */
 const SHORT_DESKTOP = { width: 1280, height: 480 };
 
-/** A desktop tall enough to leave the rail-foot bear its 260 px of free height. */
+/** A desktop tall enough for the bear of the rail, 680 px and more (brand-mark-mascot.adoc). */
 const TALL_DESKTOP = { width: 1280, height: 1400 };
-
-/** The free height below the last destination the rail-foot bear needs (brand-mark-mascot.adoc). */
-const BEAR_FREE_HEIGHT = 260;
 
 /**
  * Waits until the app holds the figure of the disconnected states as an object URL, which it
@@ -540,14 +536,12 @@ async function captureEvidence(page, surface, { locale, theme, width }) {
 
 /**
  * @param {import('@playwright/test').Page} page the page that shows the rail
- * @returns {Promise<{ freeHeight: number, background: string }>} the free height below the last
- *   destination and the background the bear draws there
+ * @returns {Promise<string>} the background drawn in the fade below the last destination
  */
-async function railFoot(page) {
-  return page.getByTestId('rail-spacer').evaluate((spacer) => ({
-    freeHeight: spacer.getBoundingClientRect().height,
-    background: getComputedStyle(spacer.querySelector('.nav-rail__bear')).backgroundImage,
-  }));
+async function railEnd(page) {
+  return page
+    .getByTestId('nav-rail')
+    .evaluate((rail) => getComputedStyle(rail, '::after').backgroundImage);
 }
 
 /** The API path the Reports view reads its list from. */
@@ -705,7 +699,7 @@ test.describe('S12 mascot evidence', () => {
           await captureEvidence(page, 'reports-no-reports', shot);
         });
 
-        test(`rail-foot bear (${where})`, async ({ page, request }) => {
+        test(`bear of the rail (${where})`, async ({ page, request }) => {
           await openShell(page, request, { scenario: 'fully-onboarded', locale, theme });
 
           if (!desktop) {
@@ -719,22 +713,18 @@ test.describe('S12 mascot evidence', () => {
           const rail = page.getByTestId('nav-rail');
           await page.setViewportSize(TALL_DESKTOP);
           await expect(rail).toHaveClass(/nav-rail--bear/);
-          const above = await railFoot(page);
-          expect(above.freeHeight).toBeGreaterThanOrEqual(BEAR_FREE_HEIGHT);
-          expect(above.background).toContain('url(');
+          expect(await railEnd(page)).toContain('url(');
           await captureEvidence(page, 'rail-foot-expanded-above', shot);
 
           await page.setViewportSize(SHORT_DESKTOP);
-          const below = await railFoot(page);
-          expect(below.freeHeight).toBeLessThan(BEAR_FREE_HEIGHT);
-          expect(below.background).toBe('none');
+          expect(await railEnd(page)).toBe('none');
           await captureEvidence(page, 'rail-foot-expanded-below', shot);
 
           await page.setViewportSize(TALL_DESKTOP);
           await page.getByTestId('rail-toggle').click();
           await expect(rail).toHaveClass(/nav-rail--collapsed/);
           await expect(rail).not.toHaveClass(/nav-rail--bear/);
-          expect((await railFoot(page)).background).toBe('none');
+          expect(await railEnd(page)).toBe('none');
           await captureEvidence(page, 'rail-foot-collapsed', shot);
         });
       }

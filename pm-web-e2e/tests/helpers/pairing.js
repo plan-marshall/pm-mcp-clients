@@ -39,6 +39,23 @@ export async function openPairingCode(request) {
 }
 
 /**
+ * Empties the browser's storage and keeps the two values of a browser that has chosen both.
+ *
+ * The design asks a browser once for its theme and its language, right after its pairing
+ * (`entry.adoc`, The First Call). A spec about anything else starts as a browser that has chosen,
+ * so it reads the same before and after that call is built.
+ *
+ * @param page the Playwright page, on an address of the app
+ */
+export async function startAsAskedBrowser(page) {
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pm_theme', 'system');
+    localStorage.setItem('pm_locale', 'en');
+  });
+}
+
+/**
  * Pairs a fresh browser with the active scenario's code and waits for the app shell.
  *
  * @param page the Playwright page
@@ -47,7 +64,7 @@ export async function openPairingCode(request) {
 export async function pair(page, request) {
   const code = await openPairingCode(request);
   await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
+  await startAsAskedBrowser(page);
   await page.goto(`/#code=${code}`);
   await expect(page.locator('.app-header__machine')).toContainText('Machine:', {
     timeout: 20000,

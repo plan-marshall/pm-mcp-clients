@@ -10,11 +10,8 @@ const SHORT_DESKTOP = { width: 1280, height: 480 };
 /** The phone, where the page carries no hero. */
 const PHONE = { width: 390, height: 844 };
 
-/**
- * A desktop wider than a phone whose page, beside the expanded rail, is too narrow for the hero
- * and a whole card: the hero follows the page's width, not the viewport's.
- */
-const MID_DESKTOP = { width: 900, height: 800 };
+/** A desktop whose page is too narrow for the hero and a whole card beside each other. */
+const MID_DESKTOP = { width: 800, height: 800 };
 
 test.describe('Web Client Pairing Flow', () => {
   test.beforeEach(async ({ page, request }) => {
@@ -153,16 +150,13 @@ test.describe('Web Client Pairing Flow', () => {
     });
   }
 
-  test('hides the hero and keeps the command rows whole beside the expanded rail at 900 px', async ({
+  test('hides the hero and keeps the command rows whole on a narrow desktop', async ({
     page,
   }) => {
     await page.setViewportSize(MID_DESKTOP);
     await page.goto('/pair');
 
-    // The rail is expanded, so the page is narrower than the viewport by the rail's width.
-    const rail = page.getByTestId('nav-rail');
-    await expect(rail).toBeVisible();
-    await expect(rail).not.toHaveClass(/nav-rail--collapsed/);
+    await expect(page.getByTestId('nav-rail')).toHaveCount(0);
 
     const card = page.getByTestId('pairing-view');
     await expect(card).toBeVisible();
@@ -188,41 +182,6 @@ test.describe('Web Client Pairing Flow', () => {
     }
   });
 
-  for (const [where, viewport, shows] of [
-    ['the bear beside the hidden hero at 900 px', MID_DESKTOP, 'bear'],
-    ['the hero and no bear at 1280 px', TALL_DESKTOP, 'hero'],
-  ]) {
-    test(`shows exactly one mascot beside the expanded rail: ${where}`, async ({ page }) => {
-      await page.setViewportSize(viewport);
-      await page.goto('/pair');
-
-      const rail = page.getByTestId('nav-rail');
-      await expect(rail).toBeVisible();
-      await expect(rail).not.toHaveClass(/nav-rail--collapsed/);
-      await expect(page.getByTestId('pairing-view')).toBeVisible();
-
-      // A mounted hero the page hides keeps no box and does not hide the bear; a shown one does.
-      const hero = page.getByTestId('pairing-hero').getByTestId('mascot-figure');
-      await expect(hero).toHaveCount(1);
-      if (shows === 'hero') {
-        await expect(hero).toBeVisible();
-        await expect(rail).not.toHaveClass(/nav-rail--bear/);
-      } else {
-        await expect(hero).toBeHidden();
-        await expect(rail).toHaveClass(/nav-rail--bear/);
-      }
-
-      // Exactly one mascot is drawn: the figures with a box, and the bear where it draws its bust.
-      const figures = await page
-        .getByTestId('mascot-figure')
-        .evaluateAll((all) => all.filter((figure) => figure.getClientRects().length > 0).length);
-      const bear = await rail
-        .locator('.nav-rail__bear')
-        .evaluate((element) => getComputedStyle(element).backgroundImage !== 'none');
-      expect(figures + (bear ? 1 : 0)).toBe(1);
-    });
-  }
-
   test('enables pair button and pairs successfully with code', async ({ page }) => {
     await page.goto('/');
 
@@ -235,7 +194,6 @@ test.describe('Web Client Pairing Flow', () => {
     await pairBtn.click();
 
     // After pairing against web-pairing scenario, should transition to onboard.mode or the start point
-    await expect(page.locator('.nav-rail__title')).toHaveText('plan-marshall');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
   });
 

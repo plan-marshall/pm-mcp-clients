@@ -1,15 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import path from 'node:path';
 import { flushSync } from 'svelte';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import NavRail from './NavRail.svelte';
 import MascotFigure from '../components/MascotFigure.svelte';
-import { mascotFiles } from '../assets/mascot/mascotFiles';
 import * as runtime from '../stores/runtime';
 import { runtimeStore } from '../stores/runtime';
 import { attentionStore } from '../stores/attention';
 import { currentLocale, messagesStore } from '../i18n';
-import { apiClient } from '../api/client';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { reportBox } from '../test/resizeObserver';
@@ -17,8 +15,8 @@ import { ALL_NAV_ITEMS } from './nav';
 
 const COMPONENT_PATH = path.resolve(__dirname, 'NavRail.svelte');
 
-/** The size query under which the rail-foot bear shows: enough free height below the destinations. */
-const BEAR_CONTAINER = '@container rail-free (min-height: 260px)';
+/** The window heights the bear of the rail shows in (brand-mark-mascot.adoc, The Bear of the Rail). */
+const BEAR_WINDOW = '@media (min-height: 680px)';
 
 function useCatalogue(locale: 'de' | 'en'): void {
   currentLocale.set(locale);
@@ -117,23 +115,26 @@ describe('NavRail component', () => {
     expect(screen.getByRole('link', { name: 'Einstellungen' })).toBeInTheDocument();
   });
 
-  it('switches the interface language when the language toggle is clicked', async () => {
+  it('carries neither the theme nor the language: both are asked at the first call', () => {
     useCatalogue('en');
-    vi.spyOn(apiClient, 'getMessages').mockImplementation((locale) =>
-      Promise.resolve(loadMessages(locale === 'de' ? 'de' : 'en')),
-    );
-    renderRail(false);
-    const toggle = screen.getByTestId('language-toggle');
-    expect(toggle).toHaveTextContent('DE');
-    expect(toggle).toHaveAccessibleName('Toggle language: DE');
 
-    await fireEvent.click(toggle);
+    const rail = renderRail(false);
 
-    // The rail reads German, and the toggle offers the way back.
-    expect(await screen.findByRole('link', { name: 'Einstellungen' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
-    expect(toggle).toHaveTextContent('EN');
-    expect(toggle).toHaveAccessibleName('Sprache wechseln: EN');
+    expect(rail.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+    expect(within(rail).getAllByRole('button')).toEqual([
+      screen.getByTestId('brand-home'),
+      screen.getByTestId('rail-toggle'),
+    ]);
+  });
+
+  // The conditions themselves are `frame.test.ts`'s.
+  it('is absent on a page that leads nowhere yet', () => {
+    useCatalogue('en');
+    runtimeStore.update((state) => ({ ...state, isPaired: false }));
+
+    render(NavRail, { props: { collapsed: false, onToggle: () => {} } });
+
+    expect(screen.queryByTestId('nav-rail')).not.toBeInTheDocument();
   });
 
   it('collapses the rail when its toggle is clicked, and expands it on the next click', async () => {
@@ -234,7 +235,10 @@ describe('NavRail component', () => {
     const labelRule = ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__item-label');
     expect(labelRule).not.toMatch(/display:\s*none/);
     expect(labelRule).toMatch(/clip-path:\s*inset\(50%\)/);
-    const countRule = ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__count');
+    const countRule = ruleOf(
+      stylesheet,
+      '.nav-rail--collapsed .nav-rail__entry :global(.nav-rail__count)',
+    );
     expect(countRule).toMatch(/position:\s*absolute/);
     expect(countRule).not.toMatch(/(^|[^-])order:/);
   });
@@ -246,13 +250,22 @@ describe('NavRail component', () => {
     expect(rule).not.toMatch(/display:\s*none/);
   });
 
-  it('keeps the collapsed rail’s count badges inside the rail, so no horizontal scrollbar appears', () => {
+  it('sets a count of the collapsed rail to the corner above its icon, inside the rail (WR2-287)', () => {
     const stylesheet = stylesheetOf(COMPONENT_PATH);
 
     expect(ruleOf(stylesheet, '.nav-rail__groups')).toMatch(/overflow-x:\s*hidden/);
-    const collapsedCount = ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__count');
-    expect(collapsedCount).toMatch(/inset-inline-end:\s*0/);
-    expect(collapsedCount).not.toMatch(/translate\(\s*14px/);
+    const count = ruleOf(
+      stylesheet,
+      '.nav-rail--collapsed .nav-rail__entry :global(.nav-rail__count)',
+    );
+    expect(count).toMatch(/inset-inline-end:\s*0/);
+    expect(count).not.toMatch(/transform/);
+    // The entry grows by the height of the count, so the icon starts below it.
+    const item = ruleOf(
+      stylesheet,
+      '.nav-rail--collapsed .nav-rail__entry :global(.nav-rail__item:has(.nav-rail__count))',
+    );
+    expect(item).toMatch(/padding-block-start:\s*calc\(20px \+ var\(--space-1\)\)/);
   });
 
   it('renders CountBadge with attention tone for What waits and neutral for other counts', () => {
@@ -286,32 +299,20 @@ describe('NavRail component', () => {
   });
 
   describe('the head', () => {
-    /** Leaves the browser unpaired, so the head draws the inert brand. */
-    function unpair(): void {
-      runtimeStore.update((state) => ({ ...state, isPaired: false }));
-    }
+    it('draws the 28 px colour mark without a plate', () => {
+      useCatalogue('en');
+      renderRail(false);
 
-    it.each([
-      ['brand-home', false],
-      ['brand-inert', true],
-    ] as const)(
-      'draws the 28 px colour mark without a plate in the %s branch',
-      (testId, unpaired) => {
-        useCatalogue('en');
-        if (unpaired) unpair();
-        renderRail(false);
+      const brand = screen.getByTestId('brand-home');
+      const marks = brand.querySelectorAll('[data-testid="brand-mark"]');
 
-        const brand = screen.getByTestId(testId);
-        const marks = brand.querySelectorAll('[data-testid="brand-mark"]');
-
-        expect(marks).toHaveLength(1);
-        expect(marks[0]).toHaveAttribute('data-size', '28');
-        expect(marks[0]).toHaveAttribute('data-rendering', 'colour');
-        expect(marks[0]).toHaveAttribute('aria-hidden', 'true');
-        expect(screen.queryByTestId('brand-mark-plate')).not.toBeInTheDocument();
-        expect(brand.querySelector('.brand-mark-plate')).toBeNull();
-      },
-    );
+      expect(marks).toHaveLength(1);
+      expect(marks[0]).toHaveAttribute('data-size', '28');
+      expect(marks[0]).toHaveAttribute('data-rendering', 'colour');
+      expect(marks[0]).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.queryByTestId('brand-mark-plate')).not.toBeInTheDocument();
+      expect(brand.querySelector('.brand-mark-plate')).toBeNull();
+    });
 
     it.each(['en', 'de'] as const)(
       'names the brand on the collapsed home control in %s',
@@ -323,68 +324,94 @@ describe('NavRail component', () => {
       },
     );
 
-    it.each(['en', 'de'] as const)(
-      'names the brand by the mark of the collapsed inert head in %s',
-      (locale) => {
-        useCatalogue(locale);
-        unpair();
-        renderRail(true);
+    it.each([false, true])(
+      'carries the control that folds the rail, a quiet icon of a window (collapsed: %s)',
+      (collapsed) => {
+        useCatalogue('en');
+        const rail = renderRail(collapsed);
 
-        const inert = screen.getByTestId('brand-inert');
-        const mark = inert.querySelector('[data-testid="brand-mark"]');
-
-        expect(mark).toHaveAttribute('role', 'img');
-        expect(mark).toHaveAccessibleName(/plan-marshall/);
-        expect(mark).not.toHaveAttribute('aria-hidden');
+        const head = rail.querySelector('.nav-rail__head') as HTMLElement;
+        const fold = within(head).getByTestId('rail-toggle');
+        expect(fold.querySelector('[data-icon="act.rail"]')).not.toBeNull();
+        expect(within(head).getByTestId('brand-home').compareDocumentPosition(fold)).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        );
       },
     );
+
+    it('draws the control at 32 px at the end of the head, and below the icon when collapsed', () => {
+      const stylesheet = stylesheetOf(COMPONENT_PATH);
+
+      const fold = ruleOf(stylesheet, '.nav-rail__head :global(.nav-rail__fold)');
+      expect(fold).toMatch(/inline-size:\s*32px/);
+      expect(fold).toMatch(/block-size:\s*32px/);
+      expect(fold).not.toMatch(/border:\s*1px/);
+      expect(ruleOf(stylesheet, '.nav-rail__head')).toMatch(/justify-content:\s*space-between/);
+      expect(ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__head')).toMatch(
+        /flex-direction:\s*column/,
+      );
+    });
   });
 
-  describe('the rail-foot bear', () => {
+  // README.adoc, The App Shell: the rail is as long as its destinations and fades below the last.
+  describe('the length of the rail', () => {
     const stylesheet = stylesheetOf(COMPONENT_PATH);
+
+    it('ends with its content, at most at the end of the window, where its groups scroll', () => {
+      const rail = ruleOf(stylesheet, '.nav-rail');
+      expect(rail).toMatch(/align-self:\s*flex-start/);
+      expect(rail).toMatch(/max-block-size:\s*100%/);
+      expect(rail).not.toMatch(/min-block-size/);
+
+      const groups = ruleOf(stylesheet, '.nav-rail__groups');
+      expect(groups).toMatch(/flex:\s*0 1 auto/);
+      expect(groups).toMatch(/overflow-y:\s*auto/);
+      expect(ruleOf(stylesheet, '.nav-rail__head')).toMatch(/flex:\s*0 0 auto/);
+    });
+
+    it('fades its ground and its line over 6rem below the last destination', () => {
+      expect(ruleOf(stylesheet, '.nav-rail')).toMatch(/--rail-fade:\s*6rem/);
+
+      const ground = ruleOf(stylesheet, '.nav-rail::before');
+      expect(ground).toMatch(/background-color:\s*var\(--color-bg-rail\)/);
+      expect(ground).toMatch(/border-inline-end:\s*1px solid var\(--color-border\)/);
+      expect(ground).toMatch(
+        /[^-]mask-image:\s*linear-gradient\([^;]*var\(--rail-fade\)[^;]*transparent/,
+      );
+
+      // The room of the fade follows the last destination, so the fade lies behind no label.
+      expect(ruleOf(stylesheet, '.nav-rail::after')).toMatch(/flex:\s*0 0 var\(--rail-fade\)/);
+    });
+  });
+
+  describe('the bear of the rail', () => {
+    const stylesheet = stylesheetOf(COMPONENT_PATH);
+    /** @returns the rules of a window tall enough for the bear */
+    const tall = (): string => blockOf(stylesheet, BEAR_WINDOW);
 
     beforeEach(() => useCatalogue('en'));
 
     it('carries the bear class on the expanded rail', () => {
-      const rail = renderRail(false);
-
-      expect(rail).toHaveClass('nav-rail--bear');
-      expect(screen.getByTestId('rail-spacer').querySelector('.nav-rail__bear')).toHaveAttribute(
-        'aria-hidden',
-        'true',
-      );
+      expect(renderRail(false)).toHaveClass('nav-rail--bear');
     });
 
     it('drops the bear class on the collapsed rail', () => {
-      const rail = renderRail(true);
-
-      expect(rail).not.toHaveClass('nav-rail--bear');
+      expect(renderRail(true)).not.toHaveClass('nav-rail--bear');
     });
 
     it('drops the bear class while a mascot figure is on screen', () => {
       render(MascotFigure, { props: { pose: 'all-clear', crop: 'bust', height: 140 } });
       reportBox(screen.getByTestId('mascot-figure'), 108, 140);
 
-      const rail = renderRail(false);
-
-      expect(rail).not.toHaveClass('nav-rail--bear');
-    });
-
-    it('keeps the bear beside a mounted figure the page hides', () => {
-      // The pairing page between 768 and 1032 px with the expanded rail: its container query sets
-      // the hero to display: none, so the figure is mounted but has no box.
-      render(MascotFigure, { props: { pose: 'welcome', height: 320, eager: true } });
-
-      const rail = renderRail(false);
-
-      expect(screen.getByTestId('mascot-figure')).toBeInTheDocument();
-      expect(rail).toHaveClass('nav-rail--bear');
+      expect(renderRail(false)).not.toHaveClass('nav-rail--bear');
     });
 
     it('follows the figure as the page hides and shows it again', () => {
       render(MascotFigure, { props: { pose: 'welcome', height: 320, eager: true } });
       const figure = screen.getByTestId('mascot-figure');
       const rail = renderRail(false);
+      // A mounted figure without a box is a figure the page hides.
+      expect(rail).toHaveClass('nav-rail--bear');
 
       reportBox(figure, 218, 320);
       flushSync();
@@ -394,58 +421,36 @@ describe('NavRail component', () => {
       reportBox(figure, 0, 0);
       flushSync();
       expect(rail).toHaveClass('nav-rail--bear');
-
-      // The page widens again.
-      reportBox(figure, 218, 320);
-      flushSync();
-      expect(rail).not.toHaveClass('nav-rail--bear');
     });
 
-    it('sets no style attribute on the rail, the free height or the bear', () => {
+    it('sets no style attribute on the rail', () => {
       const rail = renderRail(false);
-      const spacer = screen.getByTestId('rail-spacer');
 
       expect(rail).not.toHaveAttribute('style');
-      expect(spacer).not.toHaveAttribute('style');
-      expect(spacer.querySelectorAll('[style]')).toHaveLength(0);
     });
 
-    it('draws the bust of the default marshal from the stylesheet at 0.18 in the light theme', () => {
-      const bear = ruleOf(blockOf(stylesheet, BEAR_CONTAINER), '.nav-rail--bear .nav-rail__bear');
+    it('fades over 13rem, and draws the bust of the default marshal there at 0.18', () => {
+      expect(ruleOf(tall(), '.nav-rail--bear')).toMatch(/--rail-fade:\s*13rem/);
 
+      const bear = ruleOf(tall(), '.nav-rail--bear::after');
       expect(bear).toMatch(
         /image-set\(\s*url\('\.\.\/assets\/mascot\/mascot-source-bust-1x\.webp'\)\s*1x,/,
       );
       expect(bear).toMatch(/url\('\.\.\/assets\/mascot\/mascot-source-bust-2x\.webp'\)\s*2x/);
+      expect(bear).toMatch(/bottom center \/ 100% auto no-repeat/);
       expect(bear).toMatch(/opacity:\s*0\.18\s*;/);
-      expect(bear).toMatch(/pointer-events:\s*none\s*;/);
+      expect(bear).toMatch(/[^-]mask-image:\s*linear-gradient\([^;]*transparent\)/);
       expect(bear).not.toMatch(/animation|transition/);
     });
 
     it('draws the bust at 0.12 in the dark theme', () => {
-      const dark = ruleOf(
-        blockOf(stylesheet, BEAR_CONTAINER),
-        ":global([data-theme='dark']) .nav-rail--bear .nav-rail__bear",
-      );
-
-      expect(dark).toMatch(/opacity:\s*0\.12\s*;/);
-    });
-
-    it('sets aspect-ratio matching the bust crop dimensions in mascotFiles.ts', () => {
-      const bear = ruleOf(blockOf(stylesheet, BEAR_CONTAINER), '.nav-rail--bear .nav-rail__bear');
-      const bust = mascotFiles('welcome', 'bust');
-      expect(bear).toMatch(
-        new RegExp(String.raw`aspect-ratio:\s*${bust.width}\s*/\s*${bust.height}\s*;`),
+      expect(ruleOf(tall(), ":global([data-theme='dark']) .nav-rail--bear::after")).toMatch(
+        /opacity:\s*0\.12\s*;/,
       );
     });
 
-    it('shows only where the free height below the destinations reaches 260 px', () => {
-      expect(ruleOf(stylesheet, '.nav-rail__spacer')).toMatch(
-        /container:\s*rail-free\s*\/\s*size\s*;/,
-      );
-      // Outside the size query no rule draws the bear, so too little free height leaves it empty.
-      const outside = stylesheet.replace(blockOf(stylesheet, BEAR_CONTAINER), '');
-      expect(outside).not.toContain('.nav-rail__bear');
+    it('shows only in a window from 680 px height on', () => {
+      expect(stylesheet.replace(tall(), '')).not.toContain('nav-rail--bear');
     });
 
     it('is hidden on the phone with the rail', () => {

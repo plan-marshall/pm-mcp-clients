@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 /**
  * The epic page, UC-PLN-5 and UX-P-10: the epic as an object page — its head, the tokens line with
@@ -24,7 +25,7 @@ async function pair(page, request, scenario) {
   expect(switchRes.ok()).toBeTruthy();
 
   await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
+  await startAsAskedBrowser(page);
   await page.goto(`/#code=${PAIRING_CODE}`);
   await expect(page.locator('.app-header__machine')).toContainText('Machine:');
 }

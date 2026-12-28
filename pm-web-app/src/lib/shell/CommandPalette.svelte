@@ -465,6 +465,9 @@
     return () => {
       cancelOpenedHeadingWait();
       unregister();
+      // The frame withdraws the panel with the rail; it must not come back open, its field empty
+      // over the matches of the search before.
+      closeCommandPalette();
     };
   });
 </script>

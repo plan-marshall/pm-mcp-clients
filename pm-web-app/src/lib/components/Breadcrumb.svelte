@@ -9,8 +9,8 @@
     /** The address the segment leads to; the last segment carries none. */
     href?: string;
     /**
-     * Whether the label is an identifier. Only an identifier is shortened in its middle on a phone:
-     * a sentence a person reads is never cut, however long it is.
+     * Whether the label is an identifier. Where a phone has no room for it, an identifier is
+     * shortened in its middle and a title at its end.
      */
     id?: boolean;
     /** The kind of the object, for the KindMark. */
@@ -25,8 +25,6 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { shortenMiddle } from '../utils/shortenMiddle';
   import KindMark from './KindMark.svelte';
   import SubjectMark from './SubjectMark.svelte';
 
@@ -35,10 +33,10 @@
    * `--color-text-secondary`, the last segment in `--color-text-primary` and marked as the current
    * page.
    *
-   * A phone has little room for the trail, so a segment that is longer than a row can hold is
-   * shortened in its middle — the head names the kind, the tail tells two ids apart — while a
-   * desktop draws every segment in full. A trail that still does not fit wraps rather than clipping
-   * a word.
+   * A phone has one row for the trail (WR2-038): the page itself and the way up to the segment
+   * above it, whose mark stands for its name. A word the row cannot hold ends with an ellipsis; an
+   * identifier gives way in its middle, since its head names the kind and its tail tells two apart.
+   * A wider window draws every segment in full and wraps rather than clipping a word.
    *
    * The segment of a project or an epic carries its identity mark in place of the kind icon, and
    * the kind icon where the record carries no mark. The name follows the mark, so the mark is
@@ -48,36 +46,25 @@
   /** The accessible name of the trail, from the view's catalogue key. */
   export let label: string;
 
-  /** The longest segment a phone row keeps; the ellipsis is part of it. */
-  const PHONE_MAX = 24;
+  /** An identifier longer than this is split, so its tail stays while its head gives way. */
+  const SPLIT_FROM = 24;
+  /** The characters of the tail that tell two identifiers apart. */
+  const TAIL = 8;
 
-  /** Whether the viewport is a phone, where the trail has one row. */
-  let phone = false;
-
-  onMount(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const query = window.matchMedia('(max-width: 767px)');
-    phone = query.matches;
-    const onChange = (event: MediaQueryListEvent): void => {
-      phone = event.matches;
-    };
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  });
-
-  /** The rows the trail draws; the shortening follows the viewport, so the template reads a value. */
+  /** The rows the trail draws, each with its place in the phone's one row. */
   $: rows = crumbs.map((crumb, index) => {
-    // Only an identifier the view classifies as such is shortened: a label is copy until the view
-    // says otherwise, and copy is never cut — a catalogue label may be one long word.
-    const shown = phone && crumb.id === true ? shortenMiddle(crumb.label, PHONE_MAX) : crumb.label;
+    const last = crumbs.length - 1;
+    const leads = index < last && crumb.href !== undefined;
+    const above = index === last - 1 && leads;
     return {
       ...crumb,
-      shown,
-      shortened: shown !== crumb.label,
-      current: index === crumbs.length - 1,
-      leads: index < crumbs.length - 1 && crumb.href !== undefined,
+      tail: crumb.id === true && crumb.label.length > SPLIT_FROM ? crumb.label.slice(-TAIL) : '',
+      current: index === last,
+      leads,
+      /** On a phone the segment above the page leads up, by its mark where it has one. */
+      up: above && crumb.kind !== undefined,
+      /** A phone leaves out what is neither the page nor the way up from it. */
+      far: index < last && !above,
     };
   });
 </script>
@@ -90,33 +77,42 @@
   {/if}
 {/snippet}
 
+<!-- A split identifier is a picture of the label; its name stays the whole label. -->
+{#snippet text(row: Crumb & { tail: string })}
+  {#if row.tail}
+    <span class="breadcrumb__text breadcrumb__text--split" aria-hidden="true"
+      ><span class="breadcrumb__head">{row.label.slice(0, -TAIL)}</span><span
+        class="breadcrumb__tail">{row.tail}</span
+      ></span
+    ><span class="sr-only">{row.label}</span>
+  {:else}
+    <span class="breadcrumb__text">{row.label}</span>
+  {/if}
+{/snippet}
+
 <nav class="breadcrumb" data-testid="breadcrumb" aria-label={label}>
   <ol class="breadcrumb__list">
-    {#each rows as row}
-      <li class="breadcrumb__item">
+    {#each rows as row, index (index)}
+      <li
+        class="breadcrumb__item"
+        class:breadcrumb__item--up={row.up}
+        class:breadcrumb__item--far={row.far}
+      >
         {#if row.leads}
-          <!-- The shortened text is the visual form; the accessible name stays the whole label. -->
           <a
             class="breadcrumb__link"
             href={row.href}
-            aria-label={row.shortened ? row.label : undefined}
             onclick={(e) => {
               if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               if (row.onclick) {
                 e.preventDefault();
                 row.onclick();
               }
-            }}>{@render mark(row)}{row.shown}</a
+            }}>{@render mark(row)}{@render text(row)}</a
           >
-        {:else if row.shortened}
-          <span class="breadcrumb__current" aria-current={row.current ? 'page' : undefined}>
-            {@render mark(row)}<span aria-hidden="true">{row.shown}</span><span class="sr-only"
-              >{row.label}</span
-            >
-          </span>
         {:else}
           <span class="breadcrumb__current" aria-current={row.current ? 'page' : undefined}>
-            {@render mark(row)}{row.label}
+            {@render mark(row)}{@render text(row)}
           </span>
         {/if}
       </li>
@@ -169,5 +165,67 @@
 
   .breadcrumb__current {
     color: var(--color-text-primary);
+  }
+
+  @media (max-width: 767px) {
+    .breadcrumb__list {
+      flex-wrap: nowrap;
+    }
+
+    .breadcrumb__item--far {
+      display: none;
+    }
+
+    .breadcrumb__item--far + .breadcrumb__item::before {
+      content: none;
+    }
+
+    .breadcrumb__item--up {
+      flex: none;
+    }
+
+    .breadcrumb__link,
+    .breadcrumb__current {
+      min-inline-size: 0;
+    }
+
+    .breadcrumb__text,
+    .breadcrumb__head {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .breadcrumb__text--split {
+      display: flex;
+    }
+
+    .breadcrumb__tail {
+      flex: none;
+    }
+
+    /* The mark stands for the name; the name stays the link's. */
+    .breadcrumb__item--up .breadcrumb__text {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+    }
+
+    /* The mark alone is a small target: the link answers in the 44 px around it. */
+    .breadcrumb__item--up .breadcrumb__link {
+      position: relative;
+    }
+
+    .breadcrumb__item--up .breadcrumb__link::after {
+      content: '';
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      inline-size: 44px;
+      block-size: 44px;
+      transform: translate(-50%, -50%);
+    }
   }
 </style>

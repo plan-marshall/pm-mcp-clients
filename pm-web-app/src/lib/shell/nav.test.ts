@@ -86,36 +86,40 @@ describe('the shell navigation model', () => {
     expect(navGroupOf('onboarding')).toBeUndefined();
   });
 
-  it('draws the trail of a page from its group and its title', () => {
-    expect(pathOf('overview', state)).toEqual([
-      { key: 'web.frame.rail.groups.work' },
-      { key: 'overview.running.title' },
-    ]);
+  // WR2-292: the entries of Work and Records are lenses, and a trail inside one starts with it.
+  it('starts the trail of a lens with the lens and its kind, never with its group', () => {
+    expect(pathOf('overview', state)).toEqual([{ key: 'overview.running.title', kind: 'plan' }]);
+    expect(pathOf('projects', state)).toEqual([{ key: 'project.explorer.title', kind: 'project' }]);
+    expect(pathOf('decisions', state)).toEqual([{ key: 'decisions.list.title', kind: 'decision' }]);
+    expect(pathOf('reports', state)).toEqual([{ key: 'report.list.title', kind: 'report' }]);
 
+    // What waits holds objects of every kind, so it names none.
     expect(pathOf('inbox', { attentionTotal: 4 })).toEqual([
-      { key: 'web.frame.rail.groups.work' },
       { key: 'web.inbox.title', args: { count: '4' } },
     ]);
     // The top bar hands the store's own state, which carries no attention total: the trail names
     // the page, and the count is the tab title's and the rail's.
-    expect(pathOf('inbox', {})).toEqual([
-      { key: 'web.frame.rail.groups.work' },
-      { key: 'overview.needs.title' },
-    ]);
+    expect(pathOf('inbox', {})).toEqual([{ key: 'overview.needs.title' }]);
+  });
 
+  it('leads a page inside a lens back to the lens', () => {
+    const lens = { key: 'overview.running.title', kind: 'plan', route: 'overview' };
     expect(pathOf('plan', state)).toEqual([
-      { key: 'web.frame.rail.groups.work' },
+      lens,
       { key: 'plan.view.title', args: { plan: 'Fix relay' } },
     ]);
     // Until the plan's own read lands the trail names the page, never the id it was opened by.
     expect(pathOf('plan', { selectedPlanId: 'fix-relay' })).toEqual([
-      { key: 'web.frame.rail.groups.work' },
+      lens,
       { key: 'plan.view.title.loading' },
     ]);
+  });
 
+  it('draws the trail of a page of the machine from its group and its title', () => {
+    expect(pathOf('settings', state)[0]).toEqual({ key: 'web.frame.rail.groups.machine' });
     expect(pathOf('cleanup', state)).toEqual([
       { key: 'web.frame.rail.groups.machine' },
-      { key: 'system.view.title' },
+      { key: 'system.view.title', route: 'system' },
       { key: 'system.cleanup.title' },
     ]);
 
