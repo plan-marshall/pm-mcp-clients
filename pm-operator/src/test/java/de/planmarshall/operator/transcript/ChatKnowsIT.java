@@ -92,7 +92,7 @@ class ChatKnowsIT {
             assertTrue(session.awaitText("you  \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
             for (int index = 1; index <= 4; index++) {
                 assertEquals(200, harness.send(HttpRequest.json("POST", "/mock/broadcast",
-                                    "{\"event\":\"task.ended\",\"data\":{\"plan_id\":\"" + PLAN_EMPTY_CHAT
+                                    "{\"event\":\"task.ended\",\"data\":{},\"mock\":{\"plan_id\":\"" + PLAN_EMPTY_CHAT
                                                         + "\",\"task_id\":\"TASK-" + index
                                                         + "\",\"status\":\"done\"}}")).status());
             }

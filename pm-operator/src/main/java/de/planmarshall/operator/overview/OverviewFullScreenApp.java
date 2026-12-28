@@ -1833,24 +1833,21 @@ public final class OverviewFullScreenApp {
         var kind = ConsoleNotice.noticeKindOf(eventName, eventMap);
         holdNotice(eventName, kind, eventMap);
 
-        var name = eventName != null ? eventName : "";
-        var rawType = String.valueOf(eventMap.getOrDefault("type", eventMap.getOrDefault("event", "")));
-        var type = kind != null ? kind.notice() : rawType;
-
-        if (isReportEvent(name, rawType)) {
+        var name = ConsoleNotice.nameOf(eventName, eventMap);
+        if (isReportEvent(name)) {
             refreshOrRecover(this::refreshReports);
             return;
         }
-        if ("runtime.draining".equals(name) || "runtime.draining".equals(type)) {
+        if ("runtime.draining".equals(name)) {
             recovery.keep(() -> applyDrainingBanner(eventMap));
             return;
         }
-        if ("system.metrics".equals(name) || "system.metrics".equals(type)) {
+        if ("system.metrics".equals(name)) {
             refreshOrRecover(this::refreshSystem);
             return;
         }
 
-        if (isStructuralChange(name, type)) {
+        if (isStructuralChange(name)) {
             refreshOrRecover(this::refreshActiveLevels);
         }
     }
@@ -1892,9 +1889,8 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    static boolean isReportEvent(String name, String type) {
-        return "report.sent".equals(name) || "report.read".equals(name)
-                            || "report.sent".equals(type) || "report.read".equals(type);
+    static boolean isReportEvent(String name) {
+        return "report.sent".equals(name) || "report.read".equals(name);
     }
 
     /**
@@ -1906,7 +1902,7 @@ public final class OverviewFullScreenApp {
      * @param eventMap the {@code runtime.draining} event
      */
     void applyDrainingBanner(Map<String, Object> eventMap) {
-        drainAskedBy = JsonTree.string(ConsoleNotice.payloadOf(eventMap), "asked_by");
+        drainAskedBy = JsonTree.string(eventMap, "asked_by");
         var status = fetchStatus();
         if (status == null) {
             // A status that cannot be read leaves the last line in place.
@@ -1943,14 +1939,10 @@ public final class OverviewFullScreenApp {
         return line;
     }
 
-    static boolean isStructuralChange(String name, String type) {
-        return isStructural(name) || isStructural(type);
-    }
-
-    private static boolean isStructural(String kind) {
-        return kind.startsWith("project.") || kind.startsWith("phase.") || kind.startsWith("scope.")
-                            || kind.startsWith("hold.") || kind.startsWith("condition.") || kind.startsWith("task.")
-                            || STRUCTURAL_EVENTS.contains(kind);
+    static boolean isStructuralChange(String name) {
+        return name.startsWith("project.") || name.startsWith("phase.") || name.startsWith("scope.")
+                            || name.startsWith("hold.") || name.startsWith("condition.") || name.startsWith("task.")
+                            || STRUCTURAL_EVENTS.contains(name);
     }
 
     /**

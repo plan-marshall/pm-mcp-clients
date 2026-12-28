@@ -692,10 +692,12 @@ class OverviewFullScreenTest {
                                 + "\"needs_operator_count\":1},"));
             await(() -> activeStream.get() != null);
             var stream = activeStream.get();
-            stream.send("decision", "{\"project_id\":\"pm-mcp-clients\",\"type\":\"decision\",\"message\":\"waiver needed\"}");
-            stream.send("report", "{\"project_id\":\"pm-mcp-clients\",\"type\":\"report\",\"count\":3}");
-            stream.send("hold.requested", "{\"project_id\":\"pm-mcp-clients\",\"type\":\"hold.requested\"}");
-            stream.send("phase.changed", "{\"project_id\":\"pm-mcp-clients\",\"plan_id\":\"pln-console-history\",\"phase\":\"execute\"}");
+            var scope = "\"scope\":{\"kind\":\"plan\",\"id\":\"pln-console-history\"}";
+            stream.send("decision.opened", "{" + scope + ",\"address\":\"pln-console-history/Q-1\",\"revision\":1}");
+            stream.send("report.sent", "{\"report_id\":\"rep-1\",\"kind\":\"plan.ended\","
+                                + "\"from\":{\"project_id\":\"pm-mcp-clients\"}}");
+            stream.send("hold.opened", "{" + scope + ",\"hold_id\":\"h-1\",\"kind\":\"stalled\"}");
+            stream.send("phase.changed", "{\"plan_id\":\"pln-console-history\",\"phase\":\"execute\"}");
             await(() -> virtual.screen().lines().stream().anyMatch(l -> l.contains(added)));
 
             // Selection remains on Overview resource

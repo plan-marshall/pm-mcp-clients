@@ -29,8 +29,8 @@ import de.planmarshall.api.message.MessageCatalogue;
  * line is kept, and when the dialogue ends the kept lines are printed in the order they arrived.
  * Two rules shorten what is printed then:
  * <ul>
- * <li>a notice about an item the dialogue itself answered is dropped, matched by the item's scope
- * and id, because the operator has just dealt with it; an answer from another console or from the
+ * <li>a notice about an item the dialogue itself answered is dropped, matched by the path of the
+ * decision, because the operator has just dealt with it; an answer from another console or from the
  * web app drops nothing, since only an answer this console sent is recorded here;</li>
  * <li>at most {@value #MAX_NOTICES} notices are printed, and one catalogue line names how many more
  * were held; the console's own lines (a paired device, a fresh code, the connection) are always
@@ -52,14 +52,12 @@ final class ConsoleNoticeHold {
     /**
      * What a notice is about, so that a dialogue's own answer can be matched to it.
      *
-     * @param scope the scope of the item as the runtime names it, such as {@code plan fix-relay}
-     * @param id    the id of the item within that scope, such as {@code Q-007}
+     * @param path the path the decision is read and answered at, which names its scope and its id
      */
-    record Item(String scope, String id) {
+    record Item(String path) {
 
         Item {
-            scope = Objects.requireNonNull(scope, "scope").strip();
-            id = Objects.requireNonNull(id, "id").strip();
+            Objects.requireNonNull(path, "path");
         }
     }
 
@@ -130,12 +128,11 @@ final class ConsoleNoticeHold {
      * Records that the open dialogue itself sent an accepted answer for an item. Outside a dialogue
      * nothing is recorded: there is nothing held that the answer could concern.
      *
-     * @param scope the scope of the answered item as the runtime names it
-     * @param id    the id of the answered item
+     * @param path the path the answer was sent to, without the act
      */
-    synchronized void answered(String scope, String id) {
+    synchronized void answered(String path) {
         if (depth > 0) {
-            answered.add(new Item(scope, id));
+            answered.add(new Item(path));
         }
     }
 

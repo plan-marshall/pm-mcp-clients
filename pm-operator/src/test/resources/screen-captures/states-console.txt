@@ -35,8 +35,8 @@ completion-verbs-80x24-ascii | running-work | - |  | \cexit\n | 80x24 | C | - | 
 completion-ids-80x24-en | running-work | - |  | \cexit\n | 80x24 | en_US.UTF-8 | - | plan \t\t
 completion-ids-80x24-de | running-work | - |  | \cexit\n | 80x24 | de_DE.UTF-8 | - | plan \t\t
 
-notice-80x24-en | running-work | - |  | exit\n | 80x24 | en_US.UTF-8 | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
-notice-80x24-de | running-work | - |  | exit\n | 80x24 | de_DE.UTF-8 | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
-notice-80x24-nocolor | running-work | - |  | exit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
-notice-80x24-ascii | running-work | - |  | exit\n | 80x24 | C | - | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
-notice-80x24-dumb | running-work | - |  | exit\n | 80x24 | en_US.UTF-8 | TERM=dumb | - | {"event":"decision.opened","data":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
+notice-80x24-en | running-work | - |  | exit\n | 80x24 | en_US.UTF-8 | - | - | {"event":"decision.opened","data":{},"mock":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
+notice-80x24-de | running-work | - |  | exit\n | 80x24 | de_DE.UTF-8 | - | - | {"event":"decision.opened","data":{},"mock":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
+notice-80x24-nocolor | running-work | - |  | exit\n | 80x24 | en_US.UTF-8 | NO_COLOR=1 | - | {"event":"decision.opened","data":{},"mock":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
+notice-80x24-ascii | running-work | - |  | exit\n | 80x24 | C | - | - | {"event":"decision.opened","data":{},"mock":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -
+notice-80x24-dumb | running-work | - |  | exit\n | 80x24 | en_US.UTF-8 | TERM=dumb | - | {"event":"decision.opened","data":{},"mock":{"decision":{"id":"Q-042","subject":"plan fix-relay","blocks":"plan","description":"Which branch is the base?"}}} | - | - | -

@@ -17,9 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import de.planmarshall.api.control.HoldKind;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.operator.tui.Style;
@@ -52,39 +54,36 @@ class ConsoleTextsTest {
     }
 
     @Test
-    @DisplayName("questions, waivers, pairing, fresh codes, and answered-elsewhere render in both languages")
+    @DisplayName("questions, waivers, pairing, and answered-elsewhere render in both languages")
     void noticeVariants() {
         assertTrue(ConsoleNotice.formatQuestion("de", "Q-1", "plan x", "blocks", "text", "option")
                             .contains("Frage Q-1"));
         assertTrue(ConsoleNotice.formatWaiverRequest("de", "WR-1", "plan x", "gate").contains("Waiver-Anfrage"));
         assertTrue(ConsoleNotice.formatWaiverRequest("de", "WR-1", "plan x", null).contains("Waiver-Anfrage"));
         assertTrue(ConsoleNotice.formatPairedNotice("de", "iPad").contains("Gekoppelt"));
-        assertTrue(ConsoleNotice.formatFreshCodeNotice("de", "CODE", "12:00", "http://x").contains("CODE"));
         assertTrue(ConsoleNotice.formatAnsweredElsewhere("de", "Q-1", "web", "iPad", "yes").contains("Q-1"));
         assertTrue(ConsoleNotice.formatAnsweredElsewhere("de", "Q-1", "console", null, "yes").contains("Q-1"));
     }
 
     @Test
-    @DisplayName("every event type of the pushed catalogue is dispatched")
+    @DisplayName("every event that announces something itself has its notice in both languages")
     void eventDispatch() {
-        var events = List.of(
-                            Map.<String, Object>of("type", "question", "id", "Q-1"),
-                            Map.<String, Object>of("type", "decision", "id", "Q-2"),
-                            Map.<String, Object>of("type", "waiver_request", "id", "WR-1"),
-                            Map.<String, Object>of("type", "paired", "label", "iPad"),
-                            Map.<String, Object>of("type", "fresh_code", "code", "C", "url", "u"),
-                            Map.<String, Object>of("type", "operator_wait", "scope", "plan x"),
-                            Map.<String, Object>of("type", "integrity_hold", "scope", "plan x"),
-                            Map.<String, Object>of("type", "stalled", "scope", "plan x"),
-                            Map.<String, Object>of("type", "condition", "scope", "plan x"),
-                            Map.<String, Object>of("type", "held", "scope", "epic x"),
-                            Map.<String, Object>of("type", "landing_failed", "scope", "epic x"),
-                            Map.<String, Object>of("type", "findings", "scope", "epic x"),
-                            Map.<String, Object>of("type", "setup", "scope", "project x"),
-                            Map.<String, Object>of("type", "report", "report_id", "r-1"));
+        var scope = Map.<String, Object>of("kind", "plan", "id", "x");
+        var events = new ArrayList<Map<String, Object>>();
+        events.add(Map.of("event", "decision.opened", "scope", scope, "address", "x/Q-1", "revision", 1));
+        events.add(Map.of("event", "decision.opened", "scope", scope, "address", "x/WR-1", "revision", 1));
+        events.add(Map.of("event", "decision.answered", "scope", scope, "address", "x/Q-1", "revision", 1,
+                            "channel", "web"));
+        events.add(Map.of("event", "condition.raised", "scope", scope, "condition", "c"));
+        events.add(Map.of("event", "report.sent", "scope", scope, "report_id", "r-1", "kind", "plan.ended",
+                            "from", Map.of("project_id", "p")));
+        for (var kind : HoldKind.values()) {
+            events.add(Map.of("event", "hold.opened", "scope", scope, "hold_id", "h-1", "kind", kind.value()));
+        }
         for (var event : events) {
-            assertNotNull(ConsoleNotice.fromEventMap("de", event), "no notice for " + event);
-            assertNotNull(ConsoleNotice.fromEventMap("en", event), "no notice for " + event);
+            var name = String.valueOf(event.get("event"));
+            assertNotNull(ConsoleNotice.fromEventMap("de", name, event), "no notice for " + event);
+            assertNotNull(ConsoleNotice.fromEventMap("en", name, event), "no notice for " + event);
         }
     }
 

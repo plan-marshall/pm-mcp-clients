@@ -20,5 +20,5 @@ chat-stop-prompt-120x30-de | running-work | - | plan chat relay-auth-v2 | Wie ar
 chat-left-120x30-en | running-work | - | plan chat fix-relay | q\n | 120x30 | en_US.UTF-8 | -
 chat-left-120x30-de | running-work | - | plan chat fix-relay | v\n | 120x30 | de_DE.UTF-8 | -
 
-chat-overtaken-120x30-en | running-work | - | plan chat fix-relay | r\nq\n | 120x30 | en_US.UTF-8 | - | \n | {"event":"instance.changed","data":{"plan_id":"fix-relay","instance_version":9,"cause":"replan"}}
-chat-overtaken-120x30-de | running-work | - | plan chat fix-relay | l\nv\n | 120x30 | de_DE.UTF-8 | - | \n | {"event":"instance.changed","data":{"plan_id":"fix-relay","instance_version":9,"cause":"replan"}}
+chat-overtaken-120x30-en | running-work | - | plan chat fix-relay | r\nq\n | 120x30 | en_US.UTF-8 | - | \n | {"event":"instance.changed","data":{"instance_version":9},"mock":{"plan_id":"fix-relay","cause":"replan"}}
+chat-overtaken-120x30-de | running-work | - | plan chat fix-relay | l\nv\n | 120x30 | de_DE.UTF-8 | - | \n | {"event":"instance.changed","data":{"instance_version":9},"mock":{"plan_id":"fix-relay","cause":"replan"}}

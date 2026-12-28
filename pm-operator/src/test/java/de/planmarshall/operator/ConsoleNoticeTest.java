@@ -12,18 +12,18 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.event.EventKind;
-import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.decision.DecisionEnvelope;
 import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +31,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
 @DisplayName("ConsoleNotice")
@@ -213,20 +215,6 @@ class ConsoleNoticeTest {
         }
 
         @Test
-        @DisplayName("formats fresh code notice")
-        void freshCodeNotice() {
-            var notice = ConsoleNotice.formatFreshCodeNotice("KXQB-MRTN", "14:32", "http://127.0.0.1:7420/pair#code=KXQB-MRTN");
-            assertAll(
-                                // One check mark: the catalogue line carries its own, and the notice adds none.
-                                () -> assertEquals("✓ New code: KXQB-MRTN, valid until 14:32. The previous code no longer works.",
-                                                    notice.lines().findFirst().orElseThrow()),
-                                () -> assertTrue(notice.contains("✓ New code: KXQB-MRTN, valid until 14:32")),
-                                () -> assertTrue(notice.contains("The previous code no longer works.")),
-                                () -> assertTrue(notice.contains("http://127.0.0.1:7420/pair#code=KXQB-MRTN"))
-            );
-        }
-
-        @Test
         @DisplayName("formats answered elsewhere notice")
         void answeredElsewhere() {
             var withDevice = ConsoleNotice.formatAnsweredElsewhere("Q-007", "web app", "iPad", "Rebase onto main");
@@ -240,307 +228,236 @@ class ConsoleNoticeTest {
     }
 
     @Nested
-    @DisplayName("event map dispatch")
-    class EventMapDispatch {
+    @DisplayName("the notice of an event")
+    class NoticeOfAnEvent {
 
         @Test
-        @DisplayName("dispatches question and waiver events")
-        void questionAndWaiver() {
-            var qEvent = Map.<String, Object>of(
-                                "type", "question",
-                                "id", "Q-001",
-                                "scope", "plan fix-relay",
-                                "summary", "merge conflict",
-                                "text", "Conflicts in File.java",
-                                "recommendation", "Rebase"
-            );
-            var wrEvent = Map.<String, Object>of(
-                                "type", "waiver_request",
-                                "id", "WR-1",
-                                "scope", "plan fix-relay",
-                                "gate", "sonar"
-            );
-
-            var wrNotice = ConsoleNotice.fromEventMap(wrEvent);
-
-            assertAll(
-                                () -> assertNotNull(ConsoleNotice.fromEventMap(qEvent)),
-                                () -> assertNotNull(wrNotice),
-                                () -> assertTrue(wrNotice.contains("! Waive WR-1"), wrNotice),
-                                () -> assertTrue(wrNotice.contains("plan fix-relay"), wrNotice),
-                                () -> assertTrue(wrNotice.contains("→  answer WR-1"), wrNotice)
-            );
-        }
-
-        @Test
-        @DisplayName("reads the legacy type waiver_request as the waiver kind")
-        void legacyWaiverTypeIsTheWaiverKind() {
-            assertAll(
-                                () -> assertEquals(EventKind.WAIVER, EventKind.fromType("waiver_request")),
-                                () -> assertEquals("waiver", EventKind.WAIVER.notice())
-            );
-        }
-
-        @Test
-        @DisplayName("dispatches paired and fresh code events")
-        void pairedAndFreshCode() {
-            var pairedEvent = Map.<String, Object>of(
-                                "type", "paired",
-                                "label", "local browser"
-            );
-            var freshEvent = Map.<String, Object>of(
-                                "type", "fresh_code",
-                                "code", "NEWCODE1",
-                                "valid_until", "15:00",
-                                "url", "http://127.0.0.1:7420/pair#code=NEWCODE1"
-            );
-
-            assertAll(
-                                () -> assertTrue(ConsoleNotice.fromEventMap(pairedEvent).contains("✓ Paired: local browser")),
-                                () -> assertTrue(ConsoleNotice.fromEventMap(freshEvent).contains("✓ New code: NEWCODE1"))
-            );
-        }
-
-        @Test
-        @DisplayName("a paired event without a label names the device unknown, never null")
-        void pairedWithoutLabel() {
-            var withNull = new HashMap<String, Object>();
-            withNull.put("type", "paired");
-            withNull.put("label", null);
-            var unknown = MessageCatalogue.format("en", "common.unknown", Map.of());
-
-            assertAll(
-                                () -> assertEquals("✓ Paired: " + unknown, ConsoleNotice.fromEventMap(withNull)),
-                                () -> assertEquals("✓ Paired: " + unknown,
-                                                    ConsoleNotice.fromEventMap(Map.of("type", "paired", "label", "  ")))
-            );
-        }
-
-        @Test
-        @DisplayName("a fresh code event that names no code raises no notice instead of a code null")
-        void freshCodeWithoutCode() {
-            assertAll(
-                                () -> assertNull(ConsoleNotice.fromEventMap(Map.of("type", "fresh_code", "valid_until", "15:00"))),
-                                () -> assertNull(ConsoleNotice.fromEventMap(Map.of("type", "fresh_code", "code", " ")))
-            );
-        }
-
-        @Test
-        @DisplayName("returns null for null map or unknown event type")
-        void nullOrUnknown() {
-            assertAll(
-                                () -> assertNull(ConsoleNotice.fromEventMap(null)),
-                                () -> assertNull(ConsoleNotice.fromEventMap(Map.of("type", "unknown_ping")))
-            );
-        }
-
-        @Test
-        @DisplayName("dispatches report notice events")
-        void reportNoticeDispatch() {
-            var single = Map.<String, Object>of(
-                                "type", "report",
-                                "report_id", "rep-101",
-                                "from", Map.of("project_id", "pm-mcp-clients", "epic_id", "relay-hardening",
-                                                    "plan_id", "fix-relay")
-            );
-            var fallback = Map.<String, Object>of(
-                                "type", "report"
-            );
-
-            assertAll(
-                                () -> assertEquals("▪ fix-relay: New report · reports open rep-101", ConsoleNotice.fromEventMap(single)),
-                                () -> assertEquals("▪ unknown: New report", ConsoleNotice.fromEventMap(fallback))
-            );
-        }
-    }
-
-    @Nested
-    @DisplayName("event name dispatch")
-    class NamedEventDispatch {
-
-        @Test
-        @DisplayName("maps decision.opened from the envelope to the question notice")
-        void decisionOpened() {
-            var event = Map.<String, Object>of(
-                                "event", "decision.opened",
-                                "id", 42,
-                                "scope", Map.of("kind", "plan", "id", "fix-relay"),
-                                "data", Map.of("decision", Map.of(
-                                                    "id", "Q-007",
-                                                    "subject", "plan fix-relay",
-                                                    "blocks", "plan",
-                                                    "description", "The change conflicts with main in RelayServer.java.",
-                                                    "parts", List.of(Map.of(
-                                                                        "part_id", "1",
-                                                                        "question", "How should the conflict be resolved?",
-                                                                        "options", List.of(
-                                                                                            Map.of("key", "1", "label", "Merge main into the branch"),
-                                                                                            Map.of("key", "2", "label", "Rebase onto main")),
-                                                                        "recommendation", "2")))));
-
-            var notice = ConsoleNotice.fromEventMap("en", "decision.opened", event);
-
-            assertAll(
-                                () -> assertNotNull(notice),
-                                () -> assertTrue(notice.startsWith("! Decide Q-007  "), notice),
-                                () -> assertTrue(notice.contains("The change conflicts with main in RelayServer.java."), notice),
-                                () -> assertTrue(notice.contains("blocks the plan"), notice),
-                                () -> assertTrue(notice.contains("2) Rebase onto main"), notice),
-                                () -> assertTrue(notice.contains("→  answer Q-007"), notice)
-            );
-        }
-
-        @Test
-        @DisplayName("maps a waiver request that arrives as decision.opened to the waiver notice")
-        void waiverOpened() {
-            var event = Map.<String, Object>of("decision", Map.of(
-                                "id", "WR-2",
-                                "subject", "plan fix-relay",
-                                "is_waiver", true,
-                                "waiver_gate", "ci_check:integration-tests"));
-
-            var notice = ConsoleNotice.fromEventMap("en", "decision.opened", event);
-
-            assertAll(
-                                () -> assertNotNull(notice),
-                                () -> assertTrue(notice.startsWith("! Waive WR-2  plan fix-relay"), notice),
-                                () -> assertTrue(notice.contains("gate CI check · integration-tests"), notice),
-                                () -> assertTrue(notice.contains("answer WR-2"), notice)
-            );
-        }
-
-        @Test
-        @DisplayName("maps decision.answered from the web app to the answered-elsewhere notice")
-        void decisionAnswered() {
-            var event = Map.<String, Object>of(
+        @DisplayName("decision.opened becomes the question notice with what the decision's resource says")
+        void decisionOpened() throws Exception {
+            var decision = Map.<String, Object>of(
                                 "id", "Q-007",
-                                "answer", "Rebase onto main",
-                                "channel", "web",
-                                "device", "iPad");
+                                "scope", "plan",
+                                "subject", "plan fix-relay",
+                                "blocks", "plan",
+                                "description", "The change conflicts with main in RelayServer.java.",
+                                "parts", List.of(Map.of(
+                                                    "part_id", "1",
+                                                    "question", "How should the conflict be resolved?",
+                                                    "options", List.of(
+                                                                        Map.of("key", "1", "label", "Merge main into the branch"),
+                                                                        Map.of("key", "2", "label", "Rebase onto main")),
+                                                    "recommendation", "2")));
 
-            var notice = ConsoleNotice.fromEventMap("en", "decision.answered", event);
-            var ownConsole = ConsoleNotice.fromEventMap("en", "decision.answered", Map.of(
-                                "id", "Q-008",
-                                "answer", "Abort",
-                                "channel", "cli"));
+            assertEquals("! Decide Q-007  The change conflicts with main in RelayServer.java. · blocks the plan"
+                                + " · 2) Rebase onto main  →  answer Q-007", opened("en", decision));
+        }
+
+        @ParameterizedTest(name = "is_waiver = {0}")
+        @ValueSource(booleans = {true, false})
+        @DisplayName("a waiver request that arrives as decision.opened becomes the waiver notice, by its mark or its id")
+        void waiverOpened(boolean marked) throws Exception {
+            var decision = Map.<String, Object>of(
+                                "id", "WR-2",
+                                "scope", "plan",
+                                "subject", "plan fix-relay",
+                                "is_waiver", marked,
+                                "waiver_gate", "ci_check:integration-tests");
+
+            assertEquals("! Waive WR-2  plan fix-relay · gate CI check · integration-tests  →  answer WR-2",
+                                opened("en", decision));
+        }
+
+        @Test
+        @DisplayName("a waiver notice shows the request's reason in place of the gate, and neither where it has neither")
+        void waiverReason() throws Exception {
+            var withReason = opened("en", Map.of("id", "WR-2", "scope", "plan", "subject", "plan fix-relay",
+                                "waiver_gate", "ci_check:integration-tests",
+                                "waiver_reason", "the flaky check is unrelated"));
+            var withNeither = opened("en", Map.of("id", "WR-3", "scope", "plan", "subject", "plan fix-relay"));
 
             assertAll(
-                                () -> assertEquals("– Q-007 was answered in the web app (iPad): Rebase onto main. Nothing was sent from here.",
-                                                    notice),
-                                () -> assertNull(ownConsole)
+                                () -> assertEquals("! Waive WR-2  plan fix-relay · the flaky check is unrelated  →  answer WR-2",
+                                                    withReason),
+                                () -> assertEquals("! Waive WR-3  plan fix-relay  →  answer WR-3", withNeither)
             );
         }
 
         @Test
-        @DisplayName("maps hold.opened to the notice of the hold's kind")
-        void holdOpened() {
-            var event = Map.<String, Object>of(
-                                "hold_id", "h-1",
-                                "scope", Map.of("kind", "plan", "id", "fix-relay"),
-                                "kind", "stalled",
-                                "cause", "worker died");
+        @DisplayName("a waiver request that was not read is known by its id")
+        void unreadWaiver() {
+            assertEquals("! Waive WR-2  plan fix-relay  →  answer WR-2",
+                                ConsoleNotice.fromEventMap("en", "decision.opened", addressed("WR-2")));
+        }
 
-            var notice = ConsoleNotice.fromEventMap("en", "hold.opened", event);
+        @ParameterizedTest(name = "asked by {0}")
+        @CsvSource(delimiter = '|', value = {
+                            "plan | plan x | Plan x", "epic | epic x | Epic x", "workspace | project x | Projekt x",
+                            "entry | x | x"})
+        @DisplayName("a decision that was not read is named by its scope, in the words of the language")
+        void unreadDecisionNamesItsScope(String kind, String english, String german) {
+            var event = Map.<String, Object>of("event", "decision.opened", "scope", Map.of("kind", kind, "id", "x"),
+                                "address", "x/Q-1", "revision", 1);
 
-            assertEquals("! Restart  fix-relay · worker died  →  plan fix-relay", notice);
+            assertAll(
+                                () -> assertEquals("! Decide Q-1  " + english + "  →  answer Q-1",
+                                                    ConsoleNotice.fromEventMap("en", "decision.opened", event)),
+                                () -> assertEquals("! Entscheiden Q-1  " + german + "  →  answer Q-1",
+                                                    ConsoleNotice.fromEventMap("de", "decision.opened", event))
+            );
+        }
+
+        @Test
+        @DisplayName("decision.answered names the channel, by its wire name where the catalogue has no word for it")
+        void decisionAnswered() {
+            assertAll(
+                                () -> assertEquals("– Q-007 was answered in the web app. Nothing was sent from here.",
+                                                    answeredOver("en", "web")),
+                                () -> assertEquals("– Q-007 wurde in der Web-App beantwortet. Von hier wurde nichts gesendet.",
+                                                    answeredOver("de", "web")),
+                                () -> assertEquals("– Q-007 was answered in the mobile. Nothing was sent from here.",
+                                                    answeredOver("en", "mobile")),
+                                () -> assertNull(answeredOver("en", "cli")),
+                                () -> assertNull(ConsoleNotice.fromEventMap("en", "decision.answered", addressed("Q-007")))
+            );
+        }
+
+        @Test
+        @DisplayName("a hold on a scope that is no plan and no epic names the project and opens the list of plans")
+        void holdOutsideAPlan() {
+            var workspace = hold(Map.of("kind", "workspace", "project_id", "pm-mcp-clients"), "stalled");
+            var machine = hold(Map.of("kind", "machine"), "stalled");
+
+            assertAll(
+                                () -> assertEquals("! Restart  pm-mcp-clients  →  plans", workspace),
+                                () -> assertEquals("! Restart  →  plans", machine)
+            );
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"operator_wait", "setup", "findings", "credential", "cleanup_due", "question",
+                            "quota_exhausted"})
+        @DisplayName("a kind outside the closed list of holds raises no notice as a hold")
+        void noHoldOfAnotherKind(String kind) {
+            assertNull(hold(Map.of("kind", "plan", "id", "fix-relay"), kind));
+        }
+
+        @Test
+        @DisplayName("condition.raised becomes the notice of a plan that needs a fix")
+        void conditionRaised() {
+            assertEquals("! Fix  fix-relay  →  plan fix-relay", ConsoleNotice.fromEventMap("en", "condition.raised",
+                                Map.of("scope", Map.of("kind", "plan", "id", "fix-relay"), "condition", "ci_red")));
+        }
+
+        @ParameterizedTest(name = "stream name {0}")
+        @NullSource
+        @ValueSource(strings = {"", "message"})
+        @DisplayName("an event the stream names no other way is known by the name its envelope repeats")
+        void nameOfTheEnvelope(@Nullable String eventName) {
+            var event = Map.<String, Object>of("event", "hold.opened",
+                                "scope", Map.of("kind", "plan", "id", "fix-relay"), "hold_id", "h-1", "kind", "stalled");
+
+            assertEquals("! Restart  fix-relay  →  plan fix-relay",
+                                ConsoleNotice.fromEventMap("en", eventName, event));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"question", "waiver_request", "paired", "fresh_code", "stalled", "report"})
+        @DisplayName("a member type names no event: only the event name does")
+        void typeIsNotRead(String type) {
+            var event = Map.<String, Object>of("type", type, "id", "Q-001", "scope", "plan fix-relay",
+                                "label", "iPad", "code", "C");
+
+            assertAll(
+                                () -> assertNull(ConsoleNotice.fromEventMap("en", null, event)),
+                                () -> assertNull(ConsoleNotice.fromEventMap("en", "task.off_track", event))
+            );
         }
 
         @Test
         @DisplayName("sanitizes a recommendation label in the one-line question notice")
-        void questionRecommendationIsSanitized() {
-            var event = Map.<String, Object>of("event", "decision.opened",
-                                "data", Map.of("decision", Map.of(
-                                                    "id", "Q-022",
-                                                    "subject", "plan fix-relay",
-                                                    "blocks", "plan",
-                                                    "description", "The change conflicts with main.",
-                                                    "parts", List.of(Map.of(
-                                                                        "recommendation", "2",
-                                                                        "options", List.of(
-                                                                                            Map.of("key", "1", "label", "Keep"),
-                                                                                            Map.of("key", "2",
-                                                                                                                "label",
-                                                                                                                "Rebase\nonto main\u0007")))))));
-            var notice = ConsoleNotice.fromEventMap("en", "decision.opened", event);
+        void questionRecommendationIsSanitized() throws Exception {
+            var notice = opened("en", Map.of(
+                                "id", "Q-022",
+                                "scope", "plan",
+                                "subject", "plan fix-relay",
+                                "blocks", "plan",
+                                "description", "The change conflicts with main.",
+                                "parts", List.of(Map.of(
+                                                    "recommendation", "2",
+                                                    "options", List.of(
+                                                                        Map.of("key", "1", "label", "Keep"),
+                                                                        Map.of("key", "2", "label", "Rebase\nonto main\u0007"))))));
 
-            assertAll(
-                                () -> assertNotNull(notice),
-                                () -> assertFalse(notice.contains("\n"), notice),
-                                () -> assertFalse(notice.contains("\u0007"), notice),
-                                () -> assertTrue(notice.contains("2) Rebase onto main"), notice)
-            );
+            assertEquals("! Decide Q-022  The change conflicts with main. · blocks the plan · 2) Rebase onto main"
+                                + "  →  answer Q-022", notice);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"irreversible", "costly"})
+        @DisplayName("omits the recommendation of a costly or irreversible decision")
+        void irreversibleDecisionHidesRecommendation(String reversibility) throws Exception {
+            var notice = opened("en", Map.of(
+                                "id", "Q-020",
+                                "scope", "plan",
+                                "subject", "plan fix-relay",
+                                "blocks", "plan",
+                                "reversibility", reversibility,
+                                "title", "Delete the store",
+                                "parts", List.of(Map.of(
+                                                    "recommendation", "2",
+                                                    "options", List.of(Map.of("key", "2", "label", "Delete"),
+                                                                        Map.of("key", "1", "label", "Keep"))))));
+
+            assertEquals("! Decide Q-020  Delete the store · blocks the plan  →  answer Q-020", notice);
         }
 
         @Test
-        @DisplayName("omits the recommendation of a costly or irreversible decision")
-        void irreversibleDecisionHidesRecommendation() {
-            for (var reversibility : List.of("irreversible", "costly")) {
-                var event = Map.<String, Object>of("event", "decision.opened",
-                                    "data", Map.of("decision", Map.of(
-                                                        "id", "Q-020",
-                                                        "subject", "plan fix-relay",
-                                                        "blocks", "plan",
-                                                        "reversibility", reversibility,
-                                                        "title", "Delete the store",
-                                                        "parts", List.of(Map.of(
-                                                                            "recommendation", "2",
-                                                                            "options", List.of(Map.of("key", "2",
-                                                                                                                    "label", "Delete"),
-                                                                                                Map.of("key", "1",
-                                                                                                                    "label", "Keep")))))));
-                var notice = ConsoleNotice.fromEventMap("en", "decision.opened", event);
+        @DisplayName("a recommendation that names no option of the question is not shown")
+        void recommendationWithoutItsOption() throws Exception {
+            var notice = opened("en", Map.of("id", "Q-008", "scope", "epic", "subject", "epic storage-v2",
+                                "blocks", "epic",
+                                "parts", List.of(Map.of("recommendation", "3",
+                                                    "options", List.of(Map.of("key", "1", "label", "Merge"))))));
 
-                assertAll(
-                                    () -> assertNotNull(notice),
-                                    () -> assertTrue(notice.contains("! Decide Q-020"), notice),
-                                    () -> assertTrue(notice.contains("Delete the store"), notice),
-                                    () -> assertFalse(notice.contains("2) Delete"), notice)
-                );
-            }
+            assertEquals("! Decide Q-008  epic storage-v2 · blocks the epic  →  answer Q-008", notice);
         }
 
         @Test
         @DisplayName("prints the catalogue's scope word, not the wire word, in German")
-        void questionNoticeUsesCatalogueScopeWord() {
-            var event = Map.<String, Object>of("event", "decision.opened",
-                                "data", Map.of("decision", Map.of(
-                                                    "id", "Q-021",
-                                                    "scope", "plan",
-                                                    "subject", "plan fix-relay",
-                                                    "blocks", "plan")));
+        void questionNoticeUsesCatalogueScopeWord() throws Exception {
+            var german = opened("de", Map.of("id", "Q-021", "scope", "plan", "subject", "plan fix-relay",
+                                "blocks", "plan"));
 
-            var german = ConsoleNotice.fromEventMap("de", "decision.opened", event);
-
-            assertAll(
-                                () -> assertNotNull(german),
-                                () -> assertTrue(german.contains("Plan fix-relay"), german),
-                                () -> assertFalse(german.contains(" plan fix-relay"), german)
-            );
+            assertTrue(german.startsWith("! Entscheiden Q-021  Plan fix-relay · "), german);
         }
 
         @Test
-        @DisplayName("carries the waiver's reason and the stalled notice's command line")
-        void waiverReasonAndStalledCommand() {
-            var waiver = ConsoleNotice.formatWaiverRequest("en", "WR-2", "plan fix-relay",
-                                "ci_check:integration-tests", "the flaky check is unrelated",
-                                new Style(false, false));
-            var stalled = ConsoleNotice.fromEventMap("en", "hold.opened", Map.of(
-                                "scope", Map.of("kind", "plan", "id", "fix-relay"), "kind", "stalled",
-                                "reason", "worker died"));
+        @DisplayName("words an absent blocks and one outside the vocabulary as unknown, never a title in its place")
+        void absentBlocksShowsUnknown() throws Exception {
+            var nothing = opened("en", Map.of("id", "Q-010", "scope", "plan", "subject", "plan fix-relay",
+                                "blocks", "nothing"));
+            var absent = opened("en", Map.of("id", "Q-011", "scope", "plan", "subject", "plan fix-relay",
+                                "title", "A title"));
+            var outside = opened("en", Map.of("id", "Q-013", "scope", "plan", "subject", "plan fix-relay",
+                                "blocks", "landing-train"));
+            var absentDe = opened("de", Map.of("id", "Q-012", "scope", "plan", "subject", "plan fix-relay"));
 
             assertAll(
-                                () -> assertTrue(waiver.contains("plan fix-relay"), waiver),
-                                () -> assertTrue(waiver.contains("Reason: the flaky check is unrelated"), waiver),
-                                () -> assertEquals("! Restart  fix-relay · worker died  →  plan fix-relay", stalled)
-            );
+                                () -> assertEquals("! Decide Q-010  plan fix-relay · blocks nothing  →  answer Q-010", nothing),
+                                () -> assertEquals("! Decide Q-011  A title · unknown  →  answer Q-011", absent),
+                                () -> assertEquals("! Decide Q-013  plan fix-relay · unknown  →  answer Q-013", outside),
+                                () -> assertTrue(absentDe.contains("unbekannt"), absentDe));
         }
 
         @Test
         @DisplayName("gives landing.failed no notice: the catalogue has no such event, a failed landing is a hold")
         void landingFailed() {
-            var event = Map.<String, Object>of("epic", "storage-v2", "reason", "git conflict");
+            var scope = Map.<String, Object>of("kind", "epic", "id", "storage-v2");
 
-            assertNull(ConsoleNotice.fromEventMap("en", "landing.failed", event));
+            assertAll(
+                                () -> assertNull(ConsoleNotice.fromEventMap("en", "landing.failed", Map.of("scope", scope))),
+                                () -> assertEquals("! Retry  storage-v2  →  epic storage-v2", hold(scope, "landing_failed"))
+            );
         }
 
         @Test
@@ -556,155 +473,6 @@ class ConsoleNoticeTest {
         }
 
         @Test
-        @DisplayName("keeps the type field as the fallback of an unnamed or unknown event")
-        void typeFallback() {
-            var unnamed = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "type", "stalled", "scope", "fix-relay", "reason", "worker died"));
-            var wait = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "type", "operator_wait", "scope", "fix-relay", "detail", "token approval"));
-            var unknownName = ConsoleNotice.fromEventMap("en", "task.off_track", Map.of(
-                                "type", "question", "id", "Q-001", "scope", "plan fix-relay"));
-            var unnamedWaiver = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "type", "decision", "id", "WR-2", "scope", "plan fix-relay",
-                                "is_waiver", true, "waiver_gate", "sonar"));
-
-            assertAll(
-                                () -> assertEquals("! Restart  fix-relay · worker died  →  plan fix-relay", unnamed),
-                                () -> assertEquals("! Answer  plan fix-relay · token approval  →  plan fix-relay", wait),
-                                () -> assertNotNull(unknownName),
-                                () -> assertTrue(unknownName.startsWith("! Decide Q-001  plan fix-relay"), unknownName),
-                                () -> assertNotNull(unnamedWaiver),
-                                () -> assertTrue(unnamedWaiver.contains("! Waive WR-2"), unnamedWaiver)
-            );
-        }
-
-        @Test
-        @DisplayName("names an epic's operator wait as the epic's, from the hold and from the envelope")
-        void epicOperatorWait() {
-            var fromHold = ConsoleNotice.fromEventMap("en", "hold.opened", Map.of(
-                                "hold_id", "h-2",
-                                "scope", Map.of("kind", "epic", "id", "storage-v2"),
-                                "kind", "operator_wait",
-                                "detail", "the decomposition"));
-            var fromEnvelope = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "event", "hold.opened",
-                                "scope", Map.of("kind", "epic", "id", "storage-v2"),
-                                "data", Map.of("kind", "operator_wait", "detail", "the decomposition")));
-            var german = ConsoleNotice.fromEventMap("de", "hold.opened", Map.of(
-                                "scope", Map.of("kind", "epic", "id", "storage-v2"),
-                                "kind", "operator_wait",
-                                "detail", "die Zerlegung"));
-            var plan = ConsoleNotice.fromEventMap("en", "hold.opened", Map.of(
-                                "scope", Map.of("kind", "plan", "id", "fix-relay"),
-                                "kind", "operator_wait",
-                                "detail", "token approval"));
-
-            assertAll(
-                                () -> assertEquals("! Answer  epic storage-v2 · the decomposition  →  epic storage-v2",
-                                                    fromHold),
-                                () -> assertEquals("! Answer  epic storage-v2 · the decomposition  →  epic storage-v2",
-                                                    fromEnvelope),
-                                () -> assertEquals("! Antworten  epic storage-v2 · die Zerlegung  →  epic storage-v2",
-                                                    german),
-                                () -> assertEquals("! Answer  plan fix-relay · token approval  →  plan fix-relay", plan)
-            );
-        }
-
-        @Test
-        @DisplayName("takes the scope the envelope declares when the data names none")
-        void envelopeScope() {
-            var byId = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "event", "hold.opened",
-                                "scope", Map.of("kind", "plan", "id", "fix-relay"),
-                                "data", Map.of("kind", "stalled", "reason", "worker died")));
-            var byProject = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "event", "hold.opened",
-                                "scope", Map.of("kind", "project", "project_id", "pm-mcp-clients"),
-                                "data", Map.of("kind", "setup", "detail", "a credential")));
-            var byTopLevelProject = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "type", "setup", "project", "pm-mcp-clients", "detail", "a credential"));
-            var none = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "event", "hold.opened",
-                                "scope", Map.of("kind", "machine"),
-                                "data", Map.of("kind", "cleanup_due")));
-
-            assertAll(
-                                () -> assertEquals("! Restart  fix-relay · worker died  →  plan fix-relay", byId),
-                                () -> assertEquals("! Set up  pm-mcp-clients · a credential  →  project setup pm-mcp-clients",
-                                                    byProject),
-                                () -> assertEquals("! Set up  pm-mcp-clients · a credential  →  project setup pm-mcp-clients",
-                                                    byTopLevelProject),
-                                () -> assertEquals("! Clean up  →  cleanup", none)
-            );
-        }
-
-        @Test
-        @DisplayName("names a credential by its key, by its link, or as unknown")
-        void credentialKey() {
-            var byLink = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "type", "credential", "link", "/api/v1/credentials/sonar"));
-            var byDetail = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "type", "credential", "detail", "github"));
-            var unnamed = ConsoleNotice.fromEventMap("en", null, Map.of(
-                                "type", "credential", "link", "/api/v1/projects/pm-mcp-clients"));
-
-            assertAll(
-                                () -> assertEquals("! Renew  sonar  →  credentials", byLink),
-                                () -> assertEquals("! Renew  github  →  credentials", byDetail),
-                                () -> assertEquals("! Renew  unknown  →  credentials", unnamed)
-            );
-        }
-
-        @Test
-        @DisplayName("shows a channel and a recommendation, and words a block value without a catalogue text as unknown")
-        void valuesWithoutCatalogueText() {
-            var answered = ConsoleNotice.fromEventMap("en", "decision.answered", Map.of(
-                                "id", "Q-007", "answer", "Rebase", "channel", "mobile"));
-            var question = ConsoleNotice.fromEventMap("en", "decision.opened", Map.of("decision", Map.of(
-                                "id", "Q-008",
-                                "subject", "epic storage-v2",
-                                "blocks", "landing-train",
-                                "recommendation", "rebase",
-                                "parts", List.of(Map.of(
-                                                    "recommendation", "3",
-                                                    "options", List.of(Map.of("key", "1", "label", "Merge")))))));
-            var noAnswerChannel = ConsoleNotice.fromEventMap("en", "decision.answered", Map.of(
-                                "id", "Q-009", "answer", "Merge"));
-
-            assertAll(
-                                () -> assertEquals("– Q-007 was answered in the mobile: Rebase. Nothing was sent from here.",
-                                                    answered),
-                                () -> assertNotNull(question),
-                                () -> assertTrue(question.startsWith("! Decide Q-008  epic storage-v2"), question),
-                                () -> assertTrue(question.contains("unknown"), question),
-                                () -> assertTrue(question.contains("rebase"), question),
-                                () -> assertNull(noAnswerChannel)
-            );
-        }
-
-        @Test
-        @DisplayName("words an absent blocks as unknown in both languages, never a summary or a title")
-        void absentBlocksShowsUnknown() {
-            var nothing = ConsoleNotice.fromEventMap("en", "decision.opened", Map.of("decision", Map.of(
-                                "id", "Q-010", "subject", "plan fix-relay", "blocks", "nothing")));
-            var absent = ConsoleNotice.fromEventMap("en", "decision.opened", Map.of("decision", Map.of(
-                                "id", "Q-011", "subject", "plan fix-relay", "summary", "Needs a word",
-                                "title", "A title")));
-            var absentDe = ConsoleNotice.fromEventMap("de", "decision.opened", Map.of("decision", Map.of(
-                                "id", "Q-012", "subject", "plan fix-relay")));
-
-            assertAll(
-                                () -> assertNotNull(nothing),
-                                () -> assertTrue(nothing.contains("blocks nothing"), nothing),
-                                () -> assertNotNull(absent),
-                                () -> assertTrue(absent.contains("unknown"), absent),
-                                () -> assertFalse(absent.contains("Needs a word"), absent),
-                                () -> assertTrue(absent.contains("A title"), absent),
-                                () -> assertNotNull(absentDe),
-                                () -> assertTrue(absentDe.contains("unbekannt"), absentDe));
-        }
-
-        @Test
         @DisplayName("names the innermost place a report comes from, and reads no member outside the catalogue")
         void reportOrigins() {
             var epic = ConsoleNotice.fromEventMap("en", "report.sent", Map.of(
@@ -714,18 +482,21 @@ class ConsoleNoticeTest {
             var outside = ConsoleNotice.fromEventMap("en", "report.sent", Map.of(
                                 "count", 4, "scope", "relay-hardening", "subject", "merged", "id", "rep-9",
                                 "from", Map.of("project_id", "pm-mcp-clients")));
+            var nowhere = ConsoleNotice.fromEventMap("en", "report.sent", Map.of());
 
             assertAll(
                                 () -> assertEquals("▪ relay-hardening: New report", epic),
                                 () -> assertEquals("▪ pm-mcp-clients: New report", project),
-                                () -> assertEquals("▪ pm-mcp-clients: New report", outside)
+                                () -> assertEquals("▪ pm-mcp-clients: New report", outside),
+                                () -> assertEquals("▪ unknown: New report", nowhere)
             );
         }
 
         @Test
-        @DisplayName("prints no notice for an event with no notice kind")
+        @DisplayName("prints no notice for no event and for an event with no notice kind")
         void noNoticeForUnmappedEvents() {
             assertAll(
+                                () -> assertNull(ConsoleNotice.fromEventMap("en", "decision.opened", null)),
                                 () -> assertNull(ConsoleNotice.fromEventMap("en", "task.off_track", Map.of())),
                                 () -> assertNull(ConsoleNotice.fromEventMap("en", "hold.cleared", Map.of("hold_id", "h-1")))
             );
@@ -737,15 +508,37 @@ class ConsoleNoticeTest {
                         "en | ! Decide Q-031  %s · Descriptions · blocks the project's setup · can be undone  →",
                         "de | ! Entscheiden Q-031  %s · Beschreibungen · blockiert die Einrichtung des Projekts · lässt sich rückgängig machen  →"})
     @DisplayName("a setup's question names its step and whether it can be undone (TE-179)")
-    void setupQuestionNamesStepAndReversibility(String locale, String line) {
+    void setupQuestionNamesStepAndReversibility(String locale, String line) throws Exception {
         var title = Generators.letterStrings(8, 20).next();
         var decision = Map.<String, Object>of("id", "Q-031", "scope", "setup", "title", title,
                             "subject", "setup of pm-mcp-clients", "asking_phase", "descriptions", "blocks", "setup",
                             "reversibility", "reversible");
 
-        var notice = ConsoleNotice.fromEventMap(locale, "decision.opened",
-                            Map.of("event", "decision.opened", "data", Map.of("decision", decision)));
+        var notice = opened(locale, decision);
 
-        assertTrue(String.valueOf(notice).contains(line.formatted(title)), String.valueOf(notice));
+        assertTrue(notice.contains(line.formatted(title)), notice);
+    }
+
+    /** The notice of a {@code decision.opened} whose decision was read at its address. */
+    private static String opened(String locale, Map<String, Object> decision) throws IOException {
+        return String.valueOf(ConsoleNotice.fromEventMap(locale, "decision.opened",
+                            addressed(String.valueOf(decision.get("id"))), DecisionEnvelope.fromMap(decision),
+                            new Style(false, false)));
+    }
+
+    private static @Nullable String answeredOver(String locale, String channel) {
+        var event = new HashMap<>(addressed("Q-007"));
+        event.put("channel", channel);
+        return ConsoleNotice.fromEventMap(locale, "decision.answered", event);
+    }
+
+    private static @Nullable String hold(Map<String, Object> scope, String kind) {
+        return ConsoleNotice.fromEventMap("en", "hold.opened",
+                            Map.of("event", "hold.opened", "scope", scope, "hold_id", "h-1", "kind", kind));
+    }
+
+    /** The members every decision event has: the envelope's scope, the address and the revision. */
+    private static Map<String, Object> addressed(String id) {
+        return Map.of("scope", Map.of("kind", "plan", "id", "fix-relay"), "address", "fix-relay/" + id, "revision", 1);
     }
 }

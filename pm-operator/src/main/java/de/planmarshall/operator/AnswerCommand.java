@@ -627,7 +627,7 @@ public final class AnswerCommand implements Callable<Integer> {
                         String locale) throws IOException {
         var response = sendAct(runtime, PATH_WITHDRAW, withdrawal(envelope, note));
         if (isAccepted(response.status())) {
-            answeredHere(envelope);
+            answeredHere();
             printNoneFitsDone(out, envelope, locale);
             return 0;
         }
@@ -697,7 +697,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         var response = sendAct(runtime, PATH_ANSWER, JsonTree.write(directPayload(envelope, effectiveAction)));
         if (isAccepted(response.status())) {
-            answeredHere(envelope);
+            answeredHere();
             printAnswerSuccess(out, envelope, effectiveAction, locale);
             return 0;
         }
@@ -746,11 +746,9 @@ public final class AnswerCommand implements Callable<Integer> {
      * Tells the console that this verb's own answer was accepted, so that a notice about the same
      * decision that arrived while the dialogue was open is not printed after it. Outside a console
      * dialogue nothing is held and nothing is recorded.
-     *
-     * @param envelope the decision the answer was accepted for
      */
-    private void answeredHere(DecisionEnvelope envelope) {
-        context.noticeHold().answered(envelope.subject(), envelope.id());
+    private void answeredHere() {
+        context.noticeHold().answered(decisionPath);
     }
 
     /**
@@ -1301,7 +1299,7 @@ public final class AnswerCommand implements Callable<Integer> {
 
         var ansRes = sendAct(runtime, PATH_ANSWER, JsonTree.write(payload));
         if (isAccepted(ansRes.status())) {
-            answeredHere(envelope);
+            answeredHere();
             printWaiverDone(out, envelope, act, locale);
             return 0;
         }
@@ -2590,7 +2588,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         var response = sendAct(session.runtime(), PATH_ANSWER, JsonTree.write(payload));
         if (isAccepted(response.status())) {
-            answeredHere(envelope);
+            answeredHere();
             styled(session.out(), Style.Role.DONE, MessageCatalogue.format(session.locale(),
                                 "operator.decision.answered_parts", Map.of(ID_KEY, envelope.id())));
             endChatIfPresent(envelope);
@@ -2612,7 +2610,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         var response = sendAct(session.runtime(), PATH_ANSWER, JsonTree.write(payload));
         if (isAccepted(response.status())) {
-            answeredHere(envelope);
+            answeredHere();
             var read = answer.reading();
             var reading = read == null ? answer.value() : read;
             var line = answer.ownOption()
@@ -2665,7 +2663,7 @@ public final class AnswerCommand implements Callable<Integer> {
             }
             var response = sendAct(session.runtime(), PATH_WITHDRAW, withdrawal(envelope, note));
             if (isAccepted(response.status())) {
-                answeredHere(envelope);
+                answeredHere();
                 printNoneFitsDone(out, envelope, locale);
                 return done(note);
             }
@@ -2903,7 +2901,7 @@ public final class AnswerCommand implements Callable<Integer> {
         if (!isAccepted(ansRes.status())) {
             throw new OperatorRefusedException("answer " + envelope.id(), ansRes);
         }
-        answeredHere(envelope);
+        answeredHere();
         var goesOn = hasMajority(option)
                             ? MessageCatalogue.format(locale, "operator.decision.goes_on", Map.of(
                             SCOPE_KEY, scopeSelector(envelope),

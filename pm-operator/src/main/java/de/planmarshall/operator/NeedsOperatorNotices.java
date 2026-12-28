@@ -56,8 +56,9 @@ public final class NeedsOperatorNotices {
      * @param text  the rendered notice
      * @param place the scope the notice names; for a due cleanup, which belongs to no place, the
      *              catalogue's word for the machine ({@code common.kind.machine})
+     * @param level what the place is: {@code plan}, {@code epic} or {@code project}
      */
-    public record Notice(String kind, String text, String place) {
+    public record Notice(String kind, String text, String place, String level) {
     }
 
     /** The kinds no other event announces, so {@code needs_operator.changed} is their only notice. */
@@ -183,7 +184,7 @@ public final class NeedsOperatorNotices {
             var where = placeOfItem(item);
             var text = ConsoleNotice.formatNeedsLine(locale, item, where, style);
             var scope = where.isBlank() ? MessageCatalogue.format(locale, "common.kind.machine", Map.of()) : where;
-            notices.add(new Notice(item.kind().value(), text, scope));
+            notices.add(new Notice(item.kind().value(), text, scope, levelOf(item)));
         }
         return notices;
     }
@@ -199,11 +200,7 @@ public final class NeedsOperatorNotices {
     }
 
     private static @Nullable NeedsOperatorSummary summaryOf(Map<String, Object> event) {
-        var payload = ConsoleNotice.payloadOf(event);
-        var raw = JsonTree.asObject(payload.get(NEEDS_OPERATOR_KEY));
-        if (raw == null) {
-            raw = JsonTree.asObject(event.get(NEEDS_OPERATOR_KEY));
-        }
+        var raw = JsonTree.asObject(event.get(NEEDS_OPERATOR_KEY));
         if (raw == null) {
             return null;
         }
@@ -214,17 +211,10 @@ public final class NeedsOperatorNotices {
         }
     }
 
+    /** The place whose summary changed, by the event's {@code kind} and {@code id}; the machine has no id. */
     private static String placeOf(Map<String, Object> event) {
-        for (var key : List.of("project_id", "plan_id", "epic_id")) {
-            var value = JsonTree.string(event, key);
-            if (value == null) {
-                value = JsonTree.string(ConsoleNotice.payloadOf(event), key);
-            }
-            if (value != null && !value.isBlank()) {
-                return key + ":" + value;
-            }
-        }
-        return MACHINE;
+        return Objects.requireNonNullElse(JsonTree.string(event, "kind"), MACHINE) + ":"
+                            + Objects.requireNonNullElse(JsonTree.string(event, "id"), "");
     }
 
     /**
@@ -257,6 +247,18 @@ public final class NeedsOperatorNotices {
      */
     private static String placeOfItem(NeedsOperatorItemRef item) {
         return item.kind() == NeedsOperatorKind.CLEANUP_DUE ? "" : tailOf(item.link());
+    }
+
+    /**
+     * @param item an item of a kind no other event announces
+     * @return the level of the place the item names, as the desktop notification words it
+     */
+    private static String levelOf(NeedsOperatorItemRef item) {
+        return switch (item.kind()) {
+            case SETUP -> "project";
+            case FINDINGS -> ConsoleNotice.ofAnEpic(item) ? "epic" : "plan";
+            default -> "plan";
+        };
     }
 
     private static String tailOf(@Nullable String link) {
