@@ -557,6 +557,22 @@ function readAfterTheStreamCameBack(): void {
 type PairingProbe = 'unpaired' | 'still-paired' | 'refused' | 'offline';
 
 /**
+ * What became of the secret a read was sent with. Every tab of the browser shares it, so it can be
+ * gone or be another one by the time the read answers.
+ *
+ * @param secret the secret the read was sent with
+ * @param failure the message of the read's failure, or `null` where it was answered
+ * @returns `ended` where no pairing is left, `replaced` where a refusal was about a secret another
+ *   tab replaced meanwhile, else `kept`
+ */
+function fateOfSecret(secret: string, failure: string | null): 'kept' | 'ended' | 'replaced' {
+  const held = apiClient.getSecret();
+  if (!held) return 'ended';
+  if (failure !== 'unauthorized') return 'kept';
+  return held === secret ? 'ended' : 'replaced';
+}
+
+/**
  * Probes the stored secret before a code in the address bar is redeemed.
  *
  * @returns what the probe found
@@ -570,11 +586,10 @@ async function probeExistingPairing(): Promise<PairingProbe> {
   } catch (err: unknown) {
     failure = (err as Error)?.message ?? '';
   }
-  if (!apiClient.isPaired()) return 'refused';
-  if (failure === null) return 'still-paired';
-  if (failure !== 'unauthorized') return 'offline';
-  // Another tab was paired meanwhile: the refusal was about the secret it replaced.
-  return apiClient.getSecret() === secret ? 'refused' : probeExistingPairing();
+  const fate = fateOfSecret(secret, failure);
+  if (fate === 'replaced') return probeExistingPairing();
+  if (fate === 'ended') return 'refused';
+  return failure === null ? 'still-paired' : 'offline';
 }
 
 /**
@@ -1018,23 +1033,8 @@ function openEnded(): void {
   openUnpaired();
 }
 
-/**
- * Starts the runtime: the pairing probe, the status read, the route and the shared stream.
- *
- * @param keepLive whether this start is a retry, which keeps a stream that is still open
- */
-export async function initRuntime(keepLive = false): Promise<void> {
-  // Whether the app was opened from outside is read before anything writes: dropping a pairing
-  // fragment is a write of this load, and it must not make the load look app-created.
-  const fromOutside = openedFromOutside();
-  const stopsAtStart = recoveryStops;
-  if (!hashListenerRegistered) {
-    window.addEventListener('hashchange', () => {
-      void checkUrlHashForCode();
-    });
-    hashListenerRegistered = true;
-  }
-
+/** Hands the client what it tells the store: the end of the pairing, the connection, the stream. */
+function listenToClient(): void {
   apiClient.setOnRevoked((info) => {
     endPairing(typeof info === 'object' ? info : { reason: info ?? 'device_revoked' });
   });
@@ -1066,6 +1066,33 @@ export async function initRuntime(keepLive = false): Promise<void> {
       readAfterTheStreamCameBack();
     }
   });
+}
+
+/** Opens the page of a browser that holds no secret when the app starts, or starts again. */
+function openWithoutSecret(): void {
+  // A page that was open with a pairing has lost it; any other browser is here for the first time.
+  if (get(runtimeStore).isPaired) openEnded();
+  else openUnpaired();
+}
+
+/**
+ * Starts the runtime: the pairing probe, the status read, the route and the shared stream.
+ *
+ * @param keepLive whether this start is a retry, which keeps a stream that is still open
+ */
+export async function initRuntime(keepLive = false): Promise<void> {
+  // Whether the app was opened from outside is read before anything writes: dropping a pairing
+  // fragment is a write of this load, and it must not make the load look app-created.
+  const fromOutside = openedFromOutside();
+  const stopsAtStart = recoveryStops;
+  if (!hashListenerRegistered) {
+    window.addEventListener('hashchange', () => {
+      void checkUrlHashForCode();
+    });
+    hashListenerRegistered = true;
+  }
+
+  listenToClient();
 
   const hasCodeInHash = await checkUrlHashForCode();
   if (hasCodeInHash) {
@@ -1078,9 +1105,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
   const mark = routeMark();
 
   if (!secret) {
-    // A page that was open with a pairing has lost it; any other browser is here for the first time.
-    if (get(runtimeStore).isPaired) openEnded();
-    else openUnpaired();
+    openWithoutSecret();
     return;
   }
 
@@ -1154,12 +1179,9 @@ export async function initRuntime(keepLive = false): Promise<void> {
     void refreshDecisionsCount();
     void loadAttention();
   } catch (err: unknown) {
-    const refused = (err as Error)?.message === 'unauthorized';
-    if (refused && apiClient.isPaired() && apiClient.getSecret() !== secret) {
-      // Another tab was paired meanwhile: the refusal was about the secret it replaced.
-      return initRuntime();
-    }
-    if (refused || !apiClient.isPaired()) {
+    const fate = fateOfSecret(secret, (err as Error)?.message ?? '');
+    if (fate === 'replaced') return initRuntime();
+    if (fate === 'ended') {
       openEnded();
       return;
     }

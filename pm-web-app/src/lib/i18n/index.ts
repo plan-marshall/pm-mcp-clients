@@ -445,7 +445,7 @@ function wishedLanguages(): string[] {
 
 /** @param language a language code @returns whether the app has a pack of it */
 function hasPack(language: string): language is Locale {
-  return LOCALES.some((locale) => locale === language);
+  return (LOCALES as readonly string[]).includes(language);
 }
 
 /**
