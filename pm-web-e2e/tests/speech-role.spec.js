@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import { auditViewA11y, formatViolation } from './helpers/a11y.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 /**
  * The speech role in the roles step and in the machine settings (PM-WF-24; PLAN-36 D3), against
@@ -42,7 +43,7 @@ test.describe('The speech role (PM-WF-24)', () => {
     expect(res.ok()).toBeTruthy();
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/pair#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
     const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/roles.reconfigure`);

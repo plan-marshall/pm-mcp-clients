@@ -45,6 +45,27 @@ describe('Dialog', () => {
     expect(dialog.querySelector('.dialog__footer')).not.toBeNull();
   });
 
+  it('offers a visible close beside its title only where the caller names one', async () => {
+    const onClose = vi.fn();
+    const rendered = render(Dialog, { props: { open: true, title: 'All destinations', onClose } });
+    expect(screen.queryByRole('button')).toBeNull();
+
+    await rendered.rerender({
+      open: true,
+      title: 'All destinations',
+      onClose,
+      closeLabel: 'Close',
+    });
+
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(close).toHaveTextContent('Close');
+    expect(close.parentElement).toContainElement(
+      screen.getByRole('heading', { name: 'All destinations' }),
+    );
+    await fireEvent.click(close);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('closes on Escape and gives the focus back to the control that opened it', async () => {
     render(DialogFixture, { props: FIXTURE });
     const opener = screen.getByRole('button', { name: 'Delete' });
@@ -486,5 +507,4 @@ describe('Dialog', () => {
     expect(document.documentElement.style.overflow).toBe('scroll');
     document.documentElement.style.overflow = '';
   });
-
 });

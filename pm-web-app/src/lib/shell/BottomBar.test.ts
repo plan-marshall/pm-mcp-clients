@@ -29,10 +29,13 @@ function openRoute(route: AppRoute): void {
   }));
 }
 
-/** @returns the bar, rendered against the English catalogue */
-function renderBar() {
-  currentLocale.set('en');
-  messagesStore.set(loadMessages('en'));
+/**
+ * @param locale the language of the catalogue
+ * @returns the bar, rendered against that catalogue
+ */
+function renderBar(locale: 'de' | 'en' = 'en') {
+  currentLocale.set(locale);
+  messagesStore.set(loadMessages(locale));
   return render(BottomBar);
 }
 
@@ -92,10 +95,37 @@ describe('BottomBar component', () => {
     await fireEvent.click(getByTestId('bottom-more'));
 
     expect(queryByTestId('sheet-group-frame')).toBeNull();
-    expect(queryByTestId('sheet-language-toggle')).toBeNull();
     expect(queryByTestId('sheet-theme-light')).toBeNull();
     expect(getByTestId('sheet-reports')).toBeInTheDocument();
   });
+
+  // WR2-053: the sheet carries the rail's list, its counts included, and a close a person can see.
+  it.each([
+    ['en', 'Close'],
+    ['de', 'Schließen'],
+  ] as const)(
+    'carries the counts of the rail and a visible close in the sheet (%s)',
+    async (locale, close) => {
+      openRoute('overview');
+      attentionStore.update((state) => ({ ...state, total: 18 }));
+      runtimeStore.update((state) => ({ ...state, openDecisionsCount: 3, unreadReportsCount: 5 }));
+      const { getByTestId, getByRole, queryByTestId, queryByRole } = renderBar(locale);
+
+      getByTestId('bottom-more').focus();
+      await fireEvent.click(getByTestId('bottom-more'));
+
+      expect(getByTestId('sheet-needs-count')).toHaveTextContent('! 18');
+      expect(getByTestId('sheet-decisions-count')).toHaveTextContent('3');
+      expect(getByTestId('sheet-reports-count')).toHaveTextContent('5');
+      expect(queryByTestId('sheet-running-count')).toBeNull();
+
+      const button = getByRole('button', { name: close });
+      expect(button).toHaveTextContent(close);
+      await fireEvent.click(button);
+      expect(queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(getByTestId('bottom-more'));
+    },
+  );
 
   it('calls openAttention when What waits is clicked', async () => {
     openRoute('overview');
@@ -128,7 +158,9 @@ describe('BottomBar component', () => {
 
     const { getByTestId } = renderBar();
 
-    const needsBadge = getByTestId('bottom-needs-count').querySelector('[data-testid="count-badge"]');
+    const needsBadge = getByTestId('bottom-needs-count').querySelector(
+      '[data-testid="count-badge"]',
+    );
     expect(needsBadge).toHaveClass('count-badge--attention');
     expect(needsBadge).toHaveTextContent('! 18');
 

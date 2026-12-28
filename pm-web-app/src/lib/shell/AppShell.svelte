@@ -11,6 +11,7 @@
   import Link from '../components/Link.svelte';
   import { ALL_NAV_ITEMS, readRailCollapsed, writeRailCollapsed } from './nav';
   import { activateNavItem } from './navActions';
+  import { pageLeadsOn } from './frame';
   import { registerShortcuts } from '../components/shortcuts';
 
   interface Props {
@@ -21,6 +22,9 @@
   }
 
   let { notices, content }: Props = $props();
+
+  /** Whether the page leads on to the destinations, so the frame offers them at all. */
+  const leadsOn = $derived(pageLeadsOn($runtimeStore));
 
   /** Whether the rail shows icons only; this browser keeps the choice. */
   let collapsed = $state(readRailCollapsed());
@@ -49,11 +53,7 @@
         scope: 'global' as const,
         keys: `g ${index + 1}`,
         labelKey: item.labelKey,
-        when: () =>
-          $runtimeStore.isPaired &&
-          $runtimeStore.isOnboarded &&
-          !$runtimeStore.isRevoked &&
-          !($runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'),
+        when: () => leadsOn,
         handler: () => {
           activateNavItem(item);
         },
@@ -100,14 +100,17 @@
 </script>
 
 <div class="app-shell" bind:this={shell}>
-  <Link
-    href="#main-content"
-    look="bare"
-    class="skip-link"
-    testid="skip-link"
-    label={$t('shortcuts.skip_to_main')}
-    onactivate={skipToMain}
-  />
+  <!-- Without the rail and the search nothing stands before the content that a person would skip. -->
+  {#if leadsOn}
+    <Link
+      href="#main-content"
+      look="bare"
+      class="skip-link"
+      testid="skip-link"
+      label={$t('shortcuts.skip_to_main')}
+      onactivate={skipToMain}
+    />
+  {/if}
   <NavRail {collapsed} onToggle={toggle} />
 
   <div class="app-shell__main">
@@ -122,8 +125,8 @@
 
   <BottomBar />
 
-  <!-- The onboarding fills the whole app and offers no search: the palette opens no page yet. -->
-  {#if $runtimeStore.isOnboarded}
+  <!-- A page that leads nowhere yet offers no search: the palette opens no page there. -->
+  {#if leadsOn}
     <CommandPalette />
     <ShortcutHelp />
   {/if}
@@ -189,6 +192,8 @@
     min-block-size: 0;
     overflow-x: hidden;
     overflow-y: auto;
+    /* A control the keyboard scrolls into view stops clear of the edge, its focus ring included. */
+    scroll-padding-block: var(--space-4);
   }
 
   @media (max-width: 767px) {

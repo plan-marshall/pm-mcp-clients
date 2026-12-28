@@ -127,7 +127,6 @@ describe('the navigation chain (PLAN-144 D2)', () => {
     expect(chain[4]).toEqual({
       kind: 'task',
       title: 'Verify socket connection',
-      id: true,
     });
 
     // Up from task leads to plan
@@ -320,6 +319,56 @@ describe('the navigation chain (PLAN-144 D2)', () => {
         true,
       );
     });
+  });
+
+  // WR2-292: "Work / What waits" and "Work / Projects" stood beside "Running work" with its mark.
+  it.each([
+    ['en', 'projects', 'project', 'Projects'],
+    ['en', 'decisions', 'decision', 'Decisions'],
+    ['en', 'reports', 'report', 'Reports'],
+    ['en', 'inbox', undefined, 'What waits'],
+    ['de', 'projects', 'project', 'Projekte'],
+    ['de', 'decisions', 'decision', 'Entscheidungen'],
+    ['de', 'reports', 'report', 'Berichte'],
+    ['de', 'inbox', undefined, 'Was wartet'],
+  ] as const)('names a lens alone, with its kind (%s, %s)', (locale, route, kind, title) => {
+    useCatalogue(locale);
+
+    const chain = buildChain(route, {});
+
+    expect(chain.map((segment) => [segment.kind, segment.title])).toEqual([[kind, title]]);
+  });
+
+  it('leads the page that starts work back to Running work', () => {
+    const chain = buildChain('start', {});
+
+    expect(chain).toHaveLength(2);
+    expect(chain[0]).toMatchObject({
+      kind: 'plan',
+      title: 'Running work',
+      address: { route: 'overview' },
+    });
+    expect(chain[1].address).toBeUndefined();
+  });
+
+  it('leads the cleanup back to the system, in the group of the machine', () => {
+    const chain = buildChain('cleanup', {});
+
+    expect(chain.map((segment) => segment.title)).toEqual(['Machine', 'System', 'Cleanup']);
+    expect(chain.map((segment) => segment.address)).toEqual([
+      undefined,
+      { route: 'system' },
+      undefined,
+    ]);
+  });
+
+  it('marks a plan and a task as an identifier only while no title is known', () => {
+    const titled = { plan: mockProcessTree, taskId: 'TASK-1', taskTitle: 'Verify the socket' };
+    expect(buildChain('plan', titled).at(-1)?.id).toBeUndefined();
+    expect(buildChain('task', titled).at(-1)?.id).toBeUndefined();
+
+    expect(buildChain('plan', { planId: 'fix-relay' }).at(-1)?.id).toBe(true);
+    expect(buildChain('task', { taskId: 'TASK-1' }).at(-1)?.id).toBe(true);
   });
 
   it('returns no Up for the unfilled lens list', () => {

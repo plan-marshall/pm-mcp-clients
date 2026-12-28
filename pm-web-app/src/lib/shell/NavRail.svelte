@@ -1,18 +1,22 @@
 <script lang="ts">
   import { runtimeStore, openStartPage } from '../stores/runtime';
-  import { attentionStore } from '../stores/attention';
-  import { currentLocale, setLocale, t } from '../i18n';
+  import { t } from '../i18n';
   import { ALL_NAV_ITEMS, RAIL_GROUPS, activeNavRoute, type ShellNavItem } from './nav';
+  import { pageLeadsOn } from './frame';
   import BrandMark from '../components/BrandMark.svelte';
   import Button from '../components/Button.svelte';
-  import CountBadge from '../components/CountBadge.svelte';
   import IconButton from '../components/IconButton.svelte';
   import NavLink from '../components/NavLink.svelte';
-  import ThemeChoice from './ThemeChoice.svelte';
+  import NavCount from './NavCount.svelte';
   import { navItemHref, activateNavItem } from './navActions';
   import Icon from '../components/Icon.svelte';
   import { mascotFiguresOnScreen } from '../components/MascotFigure.svelte';
 
+  /**
+   * The rail of the shell: the brand, the control that folds it, and the three groups of
+   * destinations (README.adoc, The App Shell). It is as long as its destinations and fades into the
+   * page below the last one; a page that leads nowhere yet has none.
+   */
   interface Props {
     /** Whether the rail shows icons only. */
     collapsed: boolean;
@@ -23,95 +27,31 @@
   let { collapsed, onToggle }: Props = $props();
 
   /**
-   * The brand is inert while the app has no usable page to open.
-   *
-   * Before the machine is onboarded the onboarding fills the whole app (onboarding.adoc, Frame), so
-   * the brand opens nothing either: the frame carries it, and no destination is offered yet.
-   */
-  const canGoHome = $derived(
-    $runtimeStore.isPaired &&
-      $runtimeStore.isOnboarded &&
-      !$runtimeStore.isRevoked &&
-      !($runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'),
-  );
-
-  /**
-   * Whether the rail-foot bear may show (brand-mark-mascot.adoc, The Rail-Foot Bear): not on the
-   * collapsed rail, and never beside a mascot figure, so a screen shows one mascot at most. The
-   * stylesheet hides it where the free height below the last destination is too small.
+   * Whether the bear of the rail may show (brand-mark-mascot.adoc, The Bear of the Rail): not on
+   * the collapsed rail, and never beside a mascot figure, so a screen shows one mascot at most. The
+   * stylesheet hides it in a window that is too low for it.
    */
   const showsBear = $derived(!collapsed && $mascotFiguresOnScreen === 0);
 
   /** The destination that stays selected for the shown route. */
   const active = $derived(activeNavRoute($runtimeStore.currentRoute));
 
-  /**
-   * Whether the destinations may be opened.
-   *
-   * The onboarding shows itself until the machine is onboarded, and a browser that lost the
-   * network listener waits on its own page: a destination there would only rewrite the address.
-   */
-  const canNavigate = $derived(
-    $runtimeStore.isPaired &&
-      !$runtimeStore.isRevoked &&
-      $runtimeStore.isOnboarded &&
-      !($runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'),
-  );
-
   /** Returns the registry shortcut id for a rail item's `g 1`..`g 9` binding. */
   function navShortcutId(item: ShellNavItem): string | undefined {
     const index = ALL_NAV_ITEMS.indexOf(item);
     return index >= 0 && index < 9 ? `nav.lens.${index + 1}` : undefined;
   }
-
-  /**
-   * The count a destination carries, or `0` when it carries none.
-   *
-   * The attention count is the list's own total, the figure the tab title and the tab icon read,
-   * so the three never disagree.
-   *
-   * @param item the destination
-   * @returns the items that wait, the open decisions or the unread reports
-   */
-  function countOf(item: ShellNavItem): number {
-    if (item.count === 'attention') {
-      return $attentionStore.total;
-    }
-    if (item.count === 'decisions') {
-      return $runtimeStore.openDecisionsCount;
-    }
-    if (item.count === 'reports') {
-      return $runtimeStore.unreadReportsCount;
-    }
-    return 0;
-  }
-
-  /**
-   * The accessible name of a destination's count.
-   *
-   * @param item the destination
-   * @param count the count it shows
-   * @returns the catalogue text the badge carries
-   */
-  function countLabel(item: ShellNavItem, count: number): string {
-    if (item.count === 'attention') {
-      return $t('overview.needs.count', { count });
-    }
-    return item.count === 'decisions'
-      ? $t('decisions.list.open', { count })
-      : $t('report.list.unread', { count });
-  }
 </script>
 
-<nav
-  class="nav-rail"
-  class:nav-rail--collapsed={collapsed}
-  class:nav-rail--bear={showsBear}
-  data-testid="nav-rail"
-  aria-label={$t('web.frame.rail.label')}
->
-  <div class="nav-rail__head">
-    {#if canGoHome}
+{#if pageLeadsOn($runtimeStore)}
+  <nav
+    class="nav-rail"
+    class:nav-rail--collapsed={collapsed}
+    class:nav-rail--bear={showsBear}
+    data-testid="nav-rail"
+    aria-label={$t('web.frame.rail.label')}
+  >
+    <div class="nav-rail__head">
       <Button
         look="bare"
         class="nav-rail__brand"
@@ -123,24 +63,22 @@
         <BrandMark size={28} />
         <span class="nav-rail__title">{$t('web.frame.brand')}</span>
       </Button>
-    {:else}
-      <!-- Collapsed, the mark stands alone and carries the wordmark as its name; expanded, the
-           visible wordmark beside it names the brand and the mark stays decorative. -->
-      <span class="nav-rail__brand nav-rail__brand--inert" data-testid="brand-inert">
-        <BrandMark size={28} label={collapsed ? $t('web.frame.brand') : undefined} />
-        <span class="nav-rail__title">{$t('web.frame.brand')}</span>
-      </span>
-    {/if}
-  </div>
+      <IconButton
+        look="bare"
+        class="nav-rail__fold"
+        data-testid="rail-toggle"
+        icon="act.rail"
+        label={$t(collapsed ? 'web.frame.rail.expand' : 'web.frame.rail.collapse')}
+        onclick={onToggle}
+      />
+    </div>
 
-  {#if canNavigate}
     <div class="nav-rail__groups">
       {#each RAIL_GROUPS as group (group.id)}
         <section class="nav-rail__group" data-testid={`rail-group-${group.id}`}>
           <h2 class="nav-rail__group-title" class:sr-only={collapsed}>{$t(group.labelKey)}</h2>
           <ul class="nav-rail__list">
             {#each group.items as item (item.id)}
-              {@const count = countOf(item)}
               <li class="nav-rail__entry">
                 <NavLink
                   href={navItemHref(item)}
@@ -155,15 +93,7 @@
                 >
                   <Icon name={item.icon} size={20} />
                   <span class="nav-rail__item-label">{$t(item.labelKey)}</span>
-                  {#if count > 0}
-                    <span class="nav-rail__count" data-testid={`${item.testId}-count`}>
-                      <CountBadge
-                        {count}
-                        attention={item.count === 'attention'}
-                        label={countLabel(item, count)}
-                      />
-                    </span>
-                  {/if}
+                  <NavCount {item} class="nav-rail__count" testId={`${item.testId}-count`} />
                 </NavLink>
               </li>
             {/each}
@@ -171,51 +101,48 @@
         </section>
       {/each}
     </div>
-  {/if}
-
-  <!-- The free height below the last destination; the rail-foot bear stands at its bottom. -->
-  <div class="nav-rail__spacer" data-testid="rail-spacer">
-    <span class="nav-rail__bear" aria-hidden="true"></span>
-  </div>
-
-  <div class="nav-rail__foot">
-    <Button
-      look="bare"
-      class="nav-rail__foot-control"
-      data-testid="language-toggle"
-      onclick={() => setLocale($currentLocale === 'en' ? 'de' : 'en')}
-      aria-label={`${$t('web.frame.toggle_language')}: ${$currentLocale === 'en' ? 'DE' : 'EN'}`}
-      data-advisory={$t('web.frame.toggle_language.title')}
-    >
-      {$currentLocale === 'en' ? 'DE' : 'EN'}
-    </Button>
-
-    <div class="nav-rail__theme" data-testid="rail-theme">
-      <ThemeChoice legendHidden />
-    </div>
-
-    <IconButton
-      look="bare"
-      class="nav-rail__foot-control nav-rail__toggle"
-      data-testid="rail-toggle"
-      icon="act.back"
-      label={$t(collapsed ? 'web.frame.rail.expand' : 'web.frame.rail.collapse')}
-      onclick={onToggle}
-    />
-  </div>
-</nav>
+  </nav>
+{/if}
 
 <style>
+  /* As long as its destinations and never longer than the window, where its groups scroll. */
   .nav-rail {
+    --rail-fade: 6rem;
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 0 0 auto;
+    align-self: flex-start;
     inline-size: 232px;
-    min-block-size: 100vh;
-    padding: var(--space-3) var(--space-2);
+    max-block-size: 100%;
+    padding: var(--space-3) var(--space-2) 0;
     gap: var(--space-4);
+  }
+
+  /* The ground and the line of the rail fade out at its end; the head and the groups stand on it. */
+  .nav-rail::before {
+    content: '';
+    position: absolute;
+    inset: 0;
     background-color: var(--color-bg-rail);
     border-inline-end: 1px solid var(--color-border);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      var(--color-text-primary) calc(100% - var(--rail-fade)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      var(--color-text-primary) calc(100% - var(--rail-fade)),
+      transparent
+    );
+  }
+
+  /* The room of the fade, right below the last destination, so it lies behind no label. */
+  .nav-rail::after {
+    content: '';
+    flex: 0 0 var(--rail-fade);
+    margin-block-start: calc(-1 * var(--space-4));
   }
 
   .nav-rail--collapsed {
@@ -224,16 +151,21 @@
   }
 
   .nav-rail__head {
-    padding-inline: var(--space-2);
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-inline-start: var(--space-2);
   }
 
   .nav-rail--collapsed .nav-rail__head {
+    flex-direction: column;
     padding-inline: 0;
-    display: flex;
-    justify-content: center;
   }
 
-  .nav-rail__brand {
+  .nav-rail__head :global(.nav-rail__brand) {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -244,27 +176,24 @@
     text-align: start;
   }
 
-  :global(.nav-rail__brand) {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-inline-size: 0;
-    padding: var(--space-1) 0;
-    color: var(--color-text-primary);
-    border-radius: var(--radius-sm);
-    text-align: start;
-  }
-
-  :global(.nav-rail__brand):hover .nav-rail__title {
+  .nav-rail__head :global(.nav-rail__brand:hover .nav-rail__title) {
     text-decoration: underline;
   }
 
-  .nav-rail__brand--inert {
-    cursor: default;
+  .nav-rail__head :global(.nav-rail__fold) {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
   }
 
-  .nav-rail__brand--inert:hover .nav-rail__title {
-    text-decoration: none;
+  .nav-rail__head :global(.nav-rail__fold:hover) {
+    background-color: var(--color-bg-subtle);
+    color: var(--color-text-primary);
   }
 
   .nav-rail__title {
@@ -291,6 +220,7 @@
   }
 
   .nav-rail__groups {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 0 1 auto;
@@ -366,115 +296,56 @@
     justify-content: center;
   }
 
-  .nav-rail__count {
+  .nav-rail__entry :global(.nav-rail__count) {
     display: inline-flex;
     flex: 0 0 auto;
   }
 
-  /* Anchored to the entry's own corner: a wider badge such as "! 18" stays inside the 64 px rail. */
-  .nav-rail--collapsed .nav-rail__count {
+  /*
+   * The 64 px have no room for a count beside its icon: it stands in the entry's corner above the
+   * icon, and the entry grows by the count's own 20 px, so a wide one such as "! 18" covers nothing.
+   */
+  .nav-rail--collapsed .nav-rail__entry :global(.nav-rail__item:has(.nav-rail__count)) {
+    padding-block-start: calc(20px + var(--space-1));
+  }
+
+  .nav-rail--collapsed .nav-rail__entry :global(.nav-rail__count) {
     position: absolute;
-    inset-block-start: 0;
+    inset-block-start: 2px;
     inset-inline-end: 0;
-    transform: translateY(-4px);
   }
 
   /*
-   * The free height below the last destination, measured as a size container for the bear. It
-   * takes back the rail's gap above it, so the destinations and the foot keep their spacing.
+   * The bear closes the rail: the bust of the default marshal, as wide as the rail, stands in the
+   * room of the fade. From the middle of the figure on it dissolves with the ground.
    */
-  .nav-rail__spacer {
-    position: relative;
-    flex: 1 1 0;
-    min-block-size: 0;
-    margin-block-start: calc(-1 * var(--space-4));
-    container: rail-free / size;
-  }
+  @media (min-height: 680px) {
+    .nav-rail--bear {
+      --rail-fade: 13rem;
+    }
 
-  /*
-   * The rail-foot bear: the bust of the default marshal as a faint background, as wide as the rail
-   * and anchored to the bottom of the free height, its box ending --space-2 above the foot. It shows
-   * only with the class on the rail and where the free height reaches 260 px; it never moves.
-   */
-  @container rail-free (min-height: 260px) {
-    .nav-rail--bear .nav-rail__bear {
-      position: absolute;
-      inset-inline: calc(-1 * var(--space-2));
-      inset-block-end: calc(var(--space-2) - var(--space-4));
-      aspect-ratio: 250 / 200;
+    .nav-rail--bear::after {
+      margin-inline: calc(-1 * var(--space-2));
       background: image-set(
           url('../assets/mascot/mascot-source-bust-1x.webp') 1x,
           url('../assets/mascot/mascot-source-bust-2x.webp') 2x
         )
         bottom center / 100% auto no-repeat;
       opacity: 0.18;
+      -webkit-mask-image: linear-gradient(to bottom, var(--color-text-primary) 55%, transparent);
+      mask-image: linear-gradient(to bottom, var(--color-text-primary) 55%, transparent);
       pointer-events: none;
     }
 
-    :global([data-theme='dark']) .nav-rail--bear .nav-rail__bear {
+    :global([data-theme='dark']) .nav-rail--bear::after {
       opacity: 0.12;
     }
-  }
-
-  .nav-rail__foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2);
-    border-block-start: 1px solid var(--color-border);
-  }
-
-  .nav-rail--collapsed .nav-rail__foot {
-    flex-direction: column;
-    padding-inline: 0;
-  }
-
-  :global(.nav-rail__foot-control) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-inline-size: 32px;
-    min-block-size: 32px;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border-strong);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    color: var(--color-text-secondary);
-  }
-
-  :global(.nav-rail__foot-control):hover {
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-primary);
-  }
-
-  /* The rail toggle turns its glyph to say which way the rail goes; the control's box is symmetric. */
-  :global(.nav-rail__toggle) {
-    transition: transform var(--duration-fast) var(--ease-standard);
-  }
-
-  .nav-rail--collapsed :global(.nav-rail__toggle) {
-    transform: rotate(180deg);
-  }
-
-  /* The theme choices are one setting: a radio group, so the frame says they belong together. */
-  .nav-rail__theme {
-    display: flex;
-    inline-size: 100%;
-    min-inline-size: 0;
   }
 
   @media (max-width: 767px) {
     /* The phone has no rail: the bottom bar carries the destinations. */
     .nav-rail {
       display: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :global(.nav-rail__toggle) {
-      transition: none;
     }
   }
 </style>

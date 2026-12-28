@@ -1,9 +1,11 @@
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import path from 'node:path';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import Breadcrumb, { type Crumb } from './Breadcrumb.svelte';
 import { buildChain, type ChainFacts } from '../navigation/chain';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import type { EpicResource } from '../api/client';
 
 /**
@@ -20,113 +22,116 @@ const TRAIL = [
   { label: 'Plan 31: web core components, containers' },
 ];
 
-/**
- * @param matches whether the viewport matches the phone query
- * @returns the listener the component registered, so the test can drive it
- */
-function stubMediaQuery(matches: boolean): { fire: (next: boolean) => void } {
-  const listeners = new Set<(event: MediaQueryListEvent) => void>();
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches,
-    media: query,
-    addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) =>
-      listeners.add(listener),
-    removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) =>
-      listeners.delete(listener),
-  })) as unknown as typeof window.matchMedia;
-  return {
-    fire(next: boolean): void {
-      for (const listener of listeners) {
-        listener({ matches: next } as MediaQueryListEvent);
-      }
-    },
-  };
-}
-
-const ORIGINAL_MATCH_MEDIA = window.matchMedia;
-
-afterEach(() => {
-  window.matchMedia = ORIGINAL_MATCH_MEDIA;
-});
+const COMPONENT_PATH = path.resolve(__dirname, 'Breadcrumb.svelte');
 
 describe('Breadcrumb', () => {
   it('draws the trail as a list, with links up to the current page', () => {
-    stubMediaQuery(false);
     render(Breadcrumb, { props: { crumbs: TRAIL, label: LABEL } });
-    const links = screen.getAllByRole('link');
 
-    expect(links.map((link) => link.textContent)).toEqual([
-      'Projects',
-      'plan-marshall/pm-mcp-clients',
+    expect(screen.getAllByRole('link')).toEqual([
+      screen.getByRole('link', { name: 'Projects' }),
+      screen.getByRole('link', { name: 'plan-marshall/pm-mcp-clients' }),
     ]);
-    expect(screen.getByText('Plan 31: web core components, containers')).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(
+      screen.getByText('Plan 31: web core components, containers').closest('[aria-current]'),
+    ).toHaveAttribute('aria-current', 'page');
   });
 
   it('names the trail for a screen reader', () => {
-    stubMediaQuery(false);
     render(Breadcrumb, { props: { crumbs: TRAIL, label: LABEL } });
 
     expect(screen.getByRole('navigation', { name: LABEL })).toBeInTheDocument();
   });
 
   it('keeps the last segment as text, never as a link', () => {
-    stubMediaQuery(false);
     render(Breadcrumb, { props: { crumbs: TRAIL, label: LABEL } });
 
     expect(screen.queryByRole('link', { name: /Plan 31/ })).toBeNull();
   });
 
-  it('shortens an identifier in the middle on a phone, keeping the whole label as its name', async () => {
-    stubMediaQuery(true);
-    render(Breadcrumb, { props: { crumbs: TRAIL, label: LABEL } });
-    const middle = await screen.findByRole('link', { name: 'plan-marshall/pm-mcp-clients' });
-    const visible = middle.textContent ?? '';
-
-    expect(visible.startsWith('plan-m')).toBe(true);
-    expect(visible.endsWith('clients')).toBe(true);
-    expect(visible.length).toBeLessThan('plan-marshall/pm-mcp-clients'.length);
-    expect(middle.getAttribute('href')).toBe('/projects/pm-mcp-clients');
-  });
-
-  it('draws the whole segment on a desktop row', () => {
-    stubMediaQuery(false);
+  it('splits a long identifier before its tail, so a phone shortens it in its middle', () => {
     render(Breadcrumb, { props: { crumbs: TRAIL, label: LABEL } });
 
-    expect(screen.getByRole('link', { name: 'plan-marshall/pm-mcp-clients' })).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'plan-marshall/pm-mcp-clients' });
+    expect(link.querySelector('.breadcrumb__head')).toHaveTextContent('plan-marshall/pm-mcp');
+    expect(link.querySelector('.breadcrumb__tail')).toHaveTextContent('-clients');
+    expect(link).toHaveAttribute('href', '/projects/pm-mcp-clients');
   });
 
-  it('follows the viewport when it turns into a phone and back', async () => {
-    const media = stubMediaQuery(false);
-    render(Breadcrumb, { props: { crumbs: TRAIL, label: LABEL } });
-    await screen.findByRole('link', { name: 'plan-marshall/pm-mcp-clients' });
+  it('names an identifier that is the current page once, and whole', () => {
+    const id = 'plan-that-does-not-exist-here';
+    render(Breadcrumb, { props: { crumbs: [{ label: id, id: true }], label: LABEL } });
 
-    media.fire(true);
-
-    const link = await screen.findByRole('link', { name: 'plan-marshall/pm-mcp-clients' });
-    expect(link.textContent).toContain('…');
+    const current = document.querySelector('.breadcrumb__current') as HTMLElement;
+    expect(current.querySelector('.breadcrumb__text')).toHaveAttribute('aria-hidden', 'true');
+    expect(current.querySelector('.sr-only')).toHaveTextContent(id);
   });
 
-  it('never cuts a label the view did not classify as an id', () => {
-    stubMediaQuery(true);
+  it('splits neither a short identifier nor a label that is copy', () => {
     render(Breadcrumb, {
       props: {
         crumbs: [
-          { label: 'Projects' },
-          // One long word, and still copy: only an id is shortened.
+          { label: 'TASK-1', id: true, href: '/tasks/1' },
+          // One long word, and still copy: only an identifier has a tail that tells two apart.
           { label: 'Plan31webcorecomponentscontainers' },
         ],
         label: LABEL,
       },
     });
 
+    expect(document.querySelector('.breadcrumb__tail')).toBeNull();
     expect(screen.getByText('Plan31webcorecomponentscontainers')).toBeInTheDocument();
   });
 
+  // WR2-038: a phone cut the trail in the middle of a letter, "Laufenc / does-".
+  describe('on a phone', () => {
+    /** @returns the rules of the phone's one row */
+    const phone = (): string => blockOf(stylesheetOf(COMPONENT_PATH), '@media (max-width: 767px)');
+
+    /** @param crumbs the trail @returns which of its segments a phone keeps, and which is the way up */
+    function onPhone(crumbs: Crumb[]): string[] {
+      render(Breadcrumb, { props: { crumbs, label: LABEL } });
+      return Array.from(document.querySelectorAll('.breadcrumb__item')).map((item) => {
+        if (item.classList.contains('breadcrumb__item--far')) return 'far';
+        return item.classList.contains('breadcrumb__item--up') ? 'up' : 'shown';
+      });
+    }
+
+    it('keeps the last segment and the one above it, whose mark stands for its name', () => {
+      expect(
+        onPhone([
+          { label: 'Running work', href: '/overview', kind: 'plan' },
+          { label: 'pm-mcp-clients', href: '/overview?project=pm-mcp-clients', kind: 'project' },
+          { label: 'Fix Relay', kind: 'plan' },
+        ]),
+      ).toEqual(['far', 'up', 'shown']);
+      // The name leaves the row and stays the link's name.
+      expect(screen.getByRole('link', { name: /pm-mcp-clients/ })).toBeInTheDocument();
+      expect(ruleOf(phone(), '.breadcrumb__item--far')).toMatch(/display:\s*none/);
+      expect(ruleOf(phone(), '.breadcrumb__item--up .breadcrumb__text')).toMatch(
+        /clip-path:\s*inset\(50%\)/,
+      );
+    });
+
+    it('keeps the name of a segment above that has no mark, and drops one that leads nowhere', () => {
+      expect(
+        onPhone([{ label: 'Machine' }, { label: 'System', href: '/system' }, { label: 'Cleanup' }]),
+      ).toEqual(['far', 'shown', 'shown']);
+      document.body.innerHTML = '';
+      expect(onPhone([{ label: 'Machine' }, { label: 'Settings' }])).toEqual(['far', 'shown']);
+    });
+
+    it('ends a word that does not fit with an ellipsis, on the box that holds the word', () => {
+      expect(ruleOf(phone(), '.breadcrumb__list')).toMatch(/flex-wrap:\s*nowrap/);
+      const text = ruleOf(phone(), '.breadcrumb__text,\n    .breadcrumb__head');
+      expect(text).toMatch(/overflow:\s*hidden/);
+      expect(text).toMatch(/text-overflow:\s*ellipsis/);
+      expect(text).toMatch(/white-space:\s*nowrap/);
+      expect(ruleOf(phone(), '.breadcrumb__tail')).toMatch(/flex:\s*none/);
+    });
+  });
+
   it('keeps the current page as text even when it carries an address', () => {
-    stubMediaQuery(false);
     render(Breadcrumb, {
       props: {
         crumbs: [
@@ -137,12 +142,14 @@ describe('Breadcrumb', () => {
       },
     });
 
-    expect(screen.getByText('Plan 31')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('Plan 31').closest('[aria-current]')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(screen.queryByRole('link', { name: 'Plan 31' })).toBeNull();
   });
 
   it('draws two segments that read the same, which a trail must allow', () => {
-    stubMediaQuery(false);
     render(Breadcrumb, {
       props: {
         crumbs: [{ label: 'Plan', href: '/plans/1' }, { label: 'Plan' }],
@@ -154,7 +161,6 @@ describe('Breadcrumb', () => {
   });
 
   it('draws each segment with its KindMark when kind is provided (PLAN-144 D2)', () => {
-    stubMediaQuery(false);
     render(Breadcrumb, {
       props: {
         crumbs: [
@@ -176,7 +182,6 @@ describe('Breadcrumb', () => {
   });
 
   it('draws the identity mark of a project and an epic in place of the kind icon, hidden beside the name', () => {
-    stubMediaQuery(false);
     render(Breadcrumb, {
       props: {
         crumbs: [
@@ -217,7 +222,6 @@ describe('Breadcrumb', () => {
   });
 
   it('keeps the kind icon for a project and an epic whose record carries no mark', () => {
-    stubMediaQuery(false);
     render(Breadcrumb, {
       props: {
         crumbs: [
@@ -237,7 +241,6 @@ describe('Breadcrumb', () => {
   });
 
   it('invokes onclick and prevents default navigation when segment is clicked', async () => {
-    stubMediaQuery(false);
     const onclickSpy = vi.fn();
     render(Breadcrumb, {
       props: {
@@ -344,7 +347,6 @@ const epic: EpicResource = {
 describe('Breadcrumb names every object route', () => {
   beforeEach(() => {
     useCatalogue('en');
-    stubMediaQuery(false);
     document.body.innerHTML = '';
   });
 

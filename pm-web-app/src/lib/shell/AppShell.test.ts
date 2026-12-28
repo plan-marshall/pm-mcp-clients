@@ -57,6 +57,29 @@ describe('AppShell', () => {
     expect(screen.queryByTestId('command-palette')).toBeNull();
   });
 
+  // The rail, the bars, the shortcuts and the search ask one question (`frame.test.ts`).
+  it.each([
+    ['the onboarding', { isOnboarded: false, currentRoute: 'onboarding' as const }],
+    ['the pairing page', { isPaired: false }],
+    ['the page of an ended pairing', { isRevoked: true }],
+    ['an unreachable runtime', { isOffline: true }],
+  ])('draws %s without the rail, its bars, its shortcuts and the search', async (_page, change) => {
+    arrange(true);
+    runtimeStore.update((state) => ({ ...state, ...change }));
+    const route = window.location.pathname;
+
+    render(AppShell, { props: { content } });
+    await fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
+    await fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG' });
+    await fireEvent.keyDown(document.body, { key: '5', code: 'Digit5' });
+
+    expect(screen.getByText('page')).toBeInTheDocument();
+    for (const part of ['nav-rail', 'bottom-bar', 'skip-link', 'command-palette']) {
+      expect(screen.queryByTestId(part), part).toBeNull();
+    }
+    expect(window.location.pathname).toBe(route);
+  });
+
   it('opens the command palette once the machine is onboarded', async () => {
     arrange(true);
 
@@ -235,6 +258,10 @@ describe('AppShell', () => {
 
       expect(body).toMatch(/overflow-y:\s*auto/);
       expect(body).toMatch(/min-block-size:\s*0/);
+    });
+
+    it('keeps room at the edges for a control the keyboard scrolls into view (WR2-270)', () => {
+      expect(ruleOf(wide, '.app-body')).toMatch(/scroll-padding-block:\s*var\(--space-4\)/);
     });
 
     it('keeps the frame bound on a phone, the view above the bottom bar', () => {

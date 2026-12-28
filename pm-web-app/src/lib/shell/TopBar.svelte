@@ -6,6 +6,8 @@
   import { formatAddress } from '../routes';
   import { buildChain } from '../navigation/chain';
   import { isLoopbackSession } from '../utils/loopback';
+  import { pageHasTopBar, pageLeadsOn } from './frame';
+  import BrandMark from '../components/BrandMark.svelte';
   import Breadcrumb, { type Crumb } from '../components/Breadcrumb.svelte';
   import Button from '../components/Button.svelte';
   import Chip from '../components/Chip.svelte';
@@ -102,15 +104,11 @@
   );
 
   /**
-   * Whether the frame shows the header of the onboarding only.
-   *
-   * Until the machine is onboarded the onboarding fills the whole app (onboarding.adoc, Frame): the
-   * header carries the machine beside the frame's own brand, language and theme, and offers no
-   * path and no search. A machine that has not been paired yet shows no header at all; its page
-   * carries its own head. A paired browser that was revoked or lost its listener is onboarded, so
-   * it keeps the full header like every other page.
+   * Whether the page leads on, so the bar carries its path and the way into the search. A page that
+   * leads nowhere yet has no rail, and the brand of the rail's head stands here instead
+   * (`entry.adoc`, Pages without the Rail).
    */
-  const frameOnly = $derived(!$runtimeStore.isOnboarded);
+  const leadsOn = $derived(pageLeadsOn($runtimeStore));
 
   // The connection status follows the session: read on mount, on a listener/device event, and on a
   // heartbeat, so a machine that went away or came back is seen without a reload. Only the latest
@@ -145,32 +143,21 @@
   });
 </script>
 
-{#if !frameOnly || $runtimeStore.isPaired}
+{#if pageHasTopBar($runtimeStore)}
   <header class="app-header" data-testid="top-bar">
-    {#if frameOnly}
-      <div class="app-header__actions">
-        <span class="app-header__machine" data-testid="header-machine">
-          <Chip
-            value={$runtimeStore.machineName}
-            prefix={$t('web.frame.machine.label')}
-            describedBy="machine-connection"
-          />
-        </span>
-        <span
-          id="machine-connection"
-          class="sr-only"
-          data-connection-mode={connectionMode}
-          data-testid="header-machine-connection"
-        >
-          {connectionTitle}
-        </span>
-      </div>
-    {:else}
+    {#if leadsOn}
       <div class="app-header__path">
         <Breadcrumb {crumbs} label={$t('web.frame.path.label')} />
       </div>
+    {:else}
+      <span class="app-header__brand" data-testid="brand-inert">
+        <BrandMark size={28} />
+        <span>{$t('web.frame.brand')}</span>
+      </span>
+    {/if}
 
-      <div class="app-header__actions">
+    <div class="app-header__actions">
+      {#if leadsOn}
         <Button
           variant="ghost"
           size="sm"
@@ -181,26 +168,24 @@
         >
           {$t('web.frame.search')}
         </Button>
+      {/if}
 
-        {#if $runtimeStore.isPaired}
-          <span class="app-header__machine" data-testid="header-machine">
-            <Chip
-              value={$runtimeStore.machineName}
-              prefix={$t('web.frame.machine.label')}
-              describedBy="machine-connection"
-            />
-          </span>
-          <span
-            id="machine-connection"
-            class="sr-only"
-            data-connection-mode={connectionMode}
-            data-testid="header-machine-connection"
-          >
-            {connectionTitle}
-          </span>
-        {/if}
-      </div>
-    {/if}
+      <span class="app-header__machine" data-testid="header-machine">
+        <Chip
+          value={$runtimeStore.machineName}
+          prefix={$t('web.frame.machine.label')}
+          describedBy="machine-connection"
+        />
+      </span>
+      <span
+        id="machine-connection"
+        class="sr-only"
+        data-connection-mode={connectionMode}
+        data-testid="header-machine-connection"
+      >
+        {connectionTitle}
+      </span>
+    </div>
   </header>
 {/if}
 
@@ -219,6 +204,15 @@
   .app-header__path {
     min-inline-size: 0;
     flex: 1 1 0;
+  }
+
+  .app-header__brand {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 700;
+    white-space: nowrap;
   }
 
   .app-header__actions {
@@ -260,40 +254,22 @@
       padding-inline: var(--space-3);
     }
 
+    /*
+     * One row: the machine's name gives way first, down to the search and a part of the name, and
+     * then the trail, which ends its own words with an ellipsis (`Breadcrumb.svelte`).
+     */
     .app-header__path {
-      min-inline-size: 0;
-      overflow: hidden;
-    }
-
-    .app-header__path :global(.breadcrumb__list) {
-      flex-wrap: nowrap;
-      overflow: hidden;
-      white-space: nowrap;
-    }
-
-    .app-header__path :global(.breadcrumb__item) {
       flex: 0 1 auto;
-      min-inline-size: 0;
-      overflow: hidden;
-      white-space: nowrap;
-      overflow-wrap: normal;
-      text-overflow: ellipsis;
-    }
-
-    .app-header__path :global(.breadcrumb__link) {
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-
-    .app-header__path :global(.breadcrumb__current) {
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
     }
 
     .app-header__actions {
+      flex: 0 9999 auto;
       flex-wrap: nowrap;
+      min-inline-size: 10rem;
+    }
+
+    .app-header__actions :global(.btn) {
+      flex: none;
     }
   }
 </style>

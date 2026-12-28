@@ -41,6 +41,7 @@ const ALLOWLISTED_LOCAL_TOKENS = new Set([
   '--identity-ring', // The ground colour a place hands EpicMark for the ring between its two tiles
   '--designer-line-height', // Component-local line height shared by the gutter, the text and the scroll
   '--diff-numbers', // Component-local count of line-number columns PlanChanges binds on a file's hunks
+  '--rail-fade', // Local to NavRail: the height over which the rail fades below its last destination
   '--scroll-mask', // Local to base.css: the opaque part of the mask a marked scroll edge fades from
   '--scroll-fade', // Local to base.css: the width of the fade at a marked scroll edge
   '--scroll-fade-width', // The fade width a scrolling box sets for itself (Tabs), read by base.css
@@ -1558,5 +1559,17 @@ describe('forced colours: the focus mark survives', () => {
       '@media (forced-colors: active)',
     );
     expect(ruleOf(workflowForced, '.workflow-icon')).toMatch(/forced-color-adjust:\s*none\s*;/);
+  });
+});
+
+// WR2-039: every heading inherited the 20 px line of the body, so a large heading of two lines
+// printed one line over the other.
+describe('the line of a heading', () => {
+  it('grows with the size of the heading and never falls below the line of the body', () => {
+    const base = fs.readFileSync(path.resolve(__dirname, 'base.css'), 'utf8');
+
+    expect(ruleOf(withoutComments(base), 'h1,\nh2,\nh3,\nh4,\nh5,\nh6')).toMatch(
+      /line-height:\s*max\(var\(--line-height-base\), 1\.25em\);/,
+    );
   });
 });

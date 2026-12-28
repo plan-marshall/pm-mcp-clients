@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 test.describe('Web Client Entry & Connection (UC-ENT-1)', () => {
   test.beforeEach(async ({ page, request }) => {
@@ -10,7 +11,7 @@ test.describe('Web Client Entry & Connection (UC-ENT-1)', () => {
     expect(res.ok()).toBeTruthy();
 
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
   });
