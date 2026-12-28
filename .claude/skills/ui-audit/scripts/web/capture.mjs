@@ -226,6 +226,13 @@ for (const row of rows) {
       const settled = await settle(target);
       if (row.steps) await play(target, variant.lang, row.steps);
       const measured = await measure(target);
+      // The dev server draws its own error page with status 200: a page that says only a status is no picture either.
+      if (/^[45]\d\d\b/.test(measured.text.trim()) && measured.text.trim().length < 200) {
+        refused += 1;
+        record({ ...entry, refused: `the app shows an error page for ${row.path}: ${measured.text.trim().slice(0, 60)}` });
+        console.error(`refused ${name}: ${measured.text.trim().slice(0, 60)}`);
+        continue;
+      }
       const [lang, theme, width] = measured.shown;
       if (lang !== variant.lang || (theme && theme !== variant.theme) || width !== variant.width) {
         refused += 1;
