@@ -1,12 +1,10 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import path from 'node:path';
-import { get } from 'svelte/store';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/svelte';
 import PairingView from './PairingView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
 import { apiClient } from '../api/client';
-import { themeChoiceStore } from '../shell/preferences';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { makeRuntimeState } from '../test/runtimeState';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
@@ -24,6 +22,9 @@ const COMPONENT_PATH = path.resolve(__dirname, 'PairingView.svelte');
  * whole card. It reads the page's width, not the viewport's, which the rail also takes from.
  */
 const HERO_HIDDEN_NARROW = '@container pairing-page (max-width: 50rem)';
+
+/** The container query under which the card reaches both edges of the page: a phone. */
+const CARD_FILLS_PAGE = '@container pairing-page (max-width: 30rem)';
 
 /** The media query under which the hero is hidden: too little free height. */
 const HERO_HIDDEN_SHORT = '@media (max-height: 520px)';
@@ -57,43 +58,10 @@ describe('PairingView component', () => {
     );
   });
 
-  it('offers the theme and language choices and applies them at once', async () => {
-    currentLocale.set('en');
-    messagesStore.set(loadMessages('en'));
-    themeChoiceStore.set('system');
-    vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
-      loadMessages(locale as 'en' | 'de'),
-    );
-
-    try {
-      render(PairingView);
-
-      expect(screen.getByTestId('pairing-preferences')).toBeInTheDocument();
-      expect(screen.getByTestId('pairing-theme-dark')).toBeInTheDocument();
-      expect(screen.getByTestId('pairing-language-toggle')).toBeInTheDocument();
-
-      await fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
-      expect(get(themeChoiceStore)).toBe('dark');
-      expect(document.documentElement.dataset.theme).toBe('dark');
-
-      await fireEvent.click(screen.getByTestId('pairing-language-toggle'));
-      await waitFor(() => expect(get(currentLocale)).toBe('de'));
-      // The texts are in the other language now: the theme option reads German.
-      expect(screen.getByTestId('pairing-theme-dark')).toHaveTextContent('Dunkel');
-    } finally {
-      currentLocale.set('en');
-      messagesStore.set(loadMessages('en'));
-      themeChoiceStore.set('system');
-    }
-  });
-
-  it('places the pairing form before the theme and language controls in DOM order', () => {
+  it('carries neither theme nor language: both are asked once the browser is paired', () => {
     render(PairingView);
 
-    const form = document.querySelector('.pair-card__form') as HTMLElement;
-    const preferences = screen.getByTestId('pairing-preferences');
-    expect(form).not.toBeNull();
-    expect(form.compareDocumentPosition(preferences) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
   });
 
   it('renders pairing page title and input with CodeField', () => {
@@ -141,6 +109,7 @@ describe('PairingView component', () => {
     runtimeStore.update((s) => ({
       ...s,
       pairingFailed: true,
+      refusedCode: 'KXQB-MRTN',
     }));
 
     const { container } = render(PairingView);
@@ -159,43 +128,50 @@ describe('PairingView component', () => {
     expect(container.querySelector('.alert--danger')).toBeNull();
   });
 
-  it('renders the two commands to get a code as Chips that copy on click', async () => {
+  it('offers a visible Copy beside each of the two commands', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, {
-      clipboard: { writeText },
-    });
-
-    const { container } = render(PairingView);
-
-    const chips = container.querySelectorAll('.chip');
-    expect(chips).toHaveLength(2);
-
-    const localChip = chips[0];
-    const remoteChip = chips[1];
-
-    expect(localChip).toHaveTextContent('pm-operator web open --pair');
-    expect(remoteChip).toHaveTextContent('pm-operator web pair');
-
-    await fireEvent.click(localChip);
-    expect(writeText).toHaveBeenCalledWith('pm-operator web open --pair');
-
-    await fireEvent.click(remoteChip);
-    expect(writeText).toHaveBeenCalledWith('pm-operator web pair');
-  });
-
-  it('displays revoked banner when device was revoked', () => {
-    runtimeStore.update((s) => ({
-      ...s,
-      isRevoked: true,
-      revokedReason: 'It was revoked in the terminal at 14:32.',
-    }));
-
+    Object.assign(navigator, { clipboard: { writeText } });
     render(PairingView);
 
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'This browser is no longer paired',
-    );
-    expect(screen.getByText('It was revoked in the terminal at 14:32.')).toBeInTheDocument();
+    for (const command of ['pm-operator web open --pair', 'pm-operator web pair']) {
+      expect(screen.getByText(command)).toBeInTheDocument();
+      const copy = screen.getByRole('button', { name: `Copy ${command}` });
+      expect(copy).toHaveTextContent('Copy');
+
+      await fireEvent.click(copy);
+
+      expect(writeText).toHaveBeenLastCalledWith(command);
+    }
+  });
+
+  describe('the QR code of a refused code', () => {
+    /** The line below the QR code, which stands with it and is drawn without a wait. */
+    const hint = /^It carries the pairing code and reaches no server\./;
+
+    /** Types a code and submits it. */
+    async function submit(code: string): Promise<void> {
+      await fireEvent.input(screen.getByLabelText('Code'), { target: { value: code } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Pair this browser' }));
+    }
+
+    it('goes with the refusal and comes back, without the refusal, for another code', async () => {
+      vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));
+      const refusal = 'A code works once. Get a fresh one in a terminal of the machine.';
+      render(PairingView);
+
+      await submit('KXQB-MRTN');
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+      expect(screen.queryByText(hint)).toBeNull();
+
+      // The same code in another spelling is still the refused one.
+      await fireEvent.input(screen.getByLabelText('Code'), { target: { value: 'kxqbmrtn' } });
+      expect(screen.queryByText(hint)).toBeNull();
+
+      await fireEvent.input(screen.getByLabelText('Code'), { target: { value: 'ABCD-EFGH' } });
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      expect(await screen.findByTestId('pairing-qr')).toBeInTheDocument();
+      expect(screen.queryByText(refusal)).toBeNull();
+    });
   });
 
   it('gives the pairing spinner the catalogue label while pairing is in flight', async () => {
@@ -280,8 +256,8 @@ describe('PairingView component', () => {
       );
       expect(ruleOf(topLevel, '.pairing-page__hero')).not.toMatch(/display:\s*none/);
       // The phone rules of the viewport shape the card only; the hero follows the page.
-      expect(blockOf(stylesheet, '@media (max-width: 767px)')).not.toContain('.pairing-page__hero');
-      expect(blockOf(stylesheet, '@media (max-width: 767px)')).not.toContain('.pair-card__mark');
+      expect(blockOf(stylesheet, CARD_FILLS_PAGE)).not.toContain('.pairing-page__hero');
+      expect(blockOf(stylesheet, CARD_FILLS_PAGE)).not.toContain('.pair-card__mark');
     });
 
     it('stands inside the query container, which the page itself is not', () => {
@@ -293,11 +269,13 @@ describe('PairingView component', () => {
       expect(hero.parentElement?.parentElement).toHaveClass('pairing-frame');
     });
 
-    it('drops the page margin where the page is narrow', () => {
+    it('keeps the page margin without the hero, and drops it only where the card fills the page', () => {
       const narrow = blockOf(stylesheet, HERO_HIDDEN_NARROW);
+      const filled = blockOf(stylesheet, CARD_FILLS_PAGE);
 
-      expect(ruleOf(narrow, '.pairing-page')).toMatch(/padding:\s*0\s*;/);
       expect(ruleOf(narrow, '.pairing-page')).toMatch(/margin:\s*var\(--space-4\) auto\s*;/);
+      expect(ruleOf(narrow, '.pairing-page')).not.toMatch(/padding/);
+      expect(ruleOf(filled, '.pairing-page')).toMatch(/padding:\s*0\s*;/);
     });
   });
 
@@ -331,22 +309,207 @@ describe('PairingView component', () => {
     });
   });
 
-  describe('the revoked banner', () => {
-    it('takes no figure, and the page keeps the welcome hero alone', () => {
+  describe('a code the address brought and the runtime refused', () => {
+    beforeEach(() => {
+      runtimeStore.update((s) => ({ ...s, pairingFailed: true, refusedCode: 'KXQB-MRTN' }));
+    });
+
+    it('is refused still when it is typed again', async () => {
+      render(PairingView);
+
+      await fireEvent.input(screen.getByLabelText(/code/i), { target: { value: 'kxqbmrtn' } });
+
+      expect(screen.getByText(/A code works once/)).toBeInTheDocument();
+      expect(screen.queryByTestId('pairing-qr')).toBeNull();
+    });
+
+    it('is the newer refusal after one of the form, and goes with another code alone', async () => {
+      runtimeStore.update((s) => ({ ...s, pairingFailed: false }));
+      vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));
+      render(PairingView);
+      const field = screen.getByLabelText(/code/i);
+      await fireEvent.input(field, { target: { value: 'ABCD-EFGH' } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Pair this browser' }));
+      await screen.findByText(/A code works once/);
+
+      runtimeStore.update((s) => ({ ...s, pairingFailed: true }));
+      await fireEvent.input(screen.getByLabelText(/code/i), { target: { value: 'KXQB-MRTN' } });
+
+      expect(screen.getByText(/A code works once/)).toBeInTheDocument();
+    });
+
+    it('is no refusal where the runtime was not reached: the code may be typed again', async () => {
+      runtimeStore.update((s) => ({ ...s, refusedCode: undefined }));
+      render(PairingView);
+      expect(screen.getByText(/The machine cannot be reached right now/)).toBeInTheDocument();
+
+      await fireEvent.input(screen.getByLabelText(/code/i), { target: { value: 'KXQB-MRTN' } });
+
+      expect(screen.queryByText(/The machine cannot be reached right now/)).toBeNull();
+      expect(await screen.findByTestId('pairing-qr')).toBeInTheDocument();
+    });
+
+    it('is answered for good once another complete code was typed', async () => {
+      render(PairingView);
+      const field = screen.getByLabelText(/code/i);
+      await fireEvent.input(field, { target: { value: 'ABCD-EFGH' } });
+      expect(screen.queryByText(/A code works once/)).toBeNull();
+
+      await fireEvent.input(field, { target: { value: 'ABCD-EFG' } });
+
+      expect(screen.queryByText(/A code works once/)).toBeNull();
+    });
+  });
+
+  it('says that the pairing ended again, and asks for another code', async () => {
+    // The app offers a way to the start; without the pairing nothing may lead there.
+    window.history.replaceState(null, '', '/pair');
+    vi.spyOn(apiClient, 'pair').mockResolvedValue({
+      device_secret: 'pmw_1',
+      device_id: 'dev-1',
+      label: 'Firefox',
+    });
+    // The secret is gone again when the status is read.
+    vi.spyOn(apiClient, 'getStatus').mockRejectedValue(new Error('unauthorized'));
+    localStorage.clear();
+    render(PairingView);
+    await fireEvent.input(screen.getByLabelText(/code/i), { target: { value: 'KXQB-MRTN' } });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Pair this browser' }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+    expect(screen.getByRole('alert')).toHaveTextContent('Its pairing is no longer accepted.');
+    expect(screen.getByLabelText(/code/i)).toHaveValue('');
+    expect(screen.queryByTestId('pairing-qr')).toBeNull();
+    expect(window.location.pathname).toBe('/pair');
+  });
+
+  describe('the page of an ended pairing', () => {
+    /** @param revokedInfo what the runtime reported, or null when no page was open */
+    function ended(revokedInfo: Record<string, string> | null): void {
       runtimeStore.update((s) => ({
         ...s,
         isRevoked: true,
-        revokedReason: 'It was revoked in the terminal at 14:32.',
+        currentRoute: 'revoked',
+        revokedInfo: revokedInfo as never,
       }));
+    }
 
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 16, 18, 45) });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+    });
+
+    /** 14:32 of the pinned day, in the zone of the browser, as the runtime sends an instant. */
+    const TODAY = new Date(2026, 9, 16, 14, 32).toISOString();
+    const EARLIER = new Date(2026, 8, 2, 9, 5).toISOString();
+
+    it.each([
+      [
+        'a device',
+        { reason: 'device_revoked', revoked_by: 'iPad (Safari)', revoked_at: TODAY },
+        'It was revoked from iPad (Safari) today 14:32.',
+        'Er wurde heute 14:32 von iPad (Safari) aus entfernt.',
+      ],
+      [
+        'the terminal',
+        { reason: 'device_revoked', revoked_by: 'terminal', revoked_at: EARLIER },
+        'It was revoked in the terminal 2 Sept, 09:05.',
+        'Er wurde 2. Sept., 09:05 im Terminal entfernt.',
+      ],
+      [
+        'the label an older runtime gives the terminal',
+        { reason: 'device_revoked', revoked_by: 'the terminal client', revoked_at: TODAY },
+        'It was revoked in the terminal today 14:32.',
+        'Er wurde heute 14:32 im Terminal entfernt.',
+      ],
+      [
+        'a device whose label contains terminal',
+        { reason: 'device_revoked', revoked_by: 'Terminal Mac', revoked_at: TODAY },
+        'It was revoked from Terminal Mac today 14:32.',
+        'Er wurde heute 14:32 von Terminal Mac aus entfernt.',
+      ],
+      [
+        'the idle time, with the last use',
+        { reason: 'device_expired', revoked_at: EARLIER },
+        'It expired after not being used since 2 Sept, 09:05.',
+        'Er ist abgelaufen, weil er seit 2. Sept., 09:05 nicht benutzt wurde.',
+      ],
+      [
+        'the idle time alone',
+        { reason: 'device_expired' },
+        'It expired because it was not used for a long time.',
+        'Er ist abgelaufen, weil er lange nicht benutzt wurde.',
+      ],
+      [
+        'nobody the runtime named',
+        { reason: 'device_revoked', revoked_at: TODAY },
+        'Its pairing is no longer accepted.',
+        'Seine Kopplung wird nicht mehr akzeptiert.',
+      ],
+      [
+        'a refused request',
+        { reason: 'unauthorized' },
+        'Its pairing is no longer accepted.',
+        'Seine Kopplung wird nicht mehr akzeptiert.',
+      ],
+      [
+        'a moment that is no instant',
+        { reason: 'device_revoked', revoked_by: 'terminal', revoked_at: 'some time' },
+        'Its pairing is no longer accepted.',
+        'Seine Kopplung wird nicht mehr akzeptiert.',
+      ],
+    ])('says why it ended by %s, in both languages', async (_by, info, english, german) => {
+      ended(info as unknown as Record<string, string>);
       render(PairingView);
-      const banner = screen.getByRole('heading', { level: 2 }).closest('.revoked-banner');
-      const figures = screen.getAllByTestId('mascot-figure');
 
-      expect(banner).not.toBeNull();
-      expect(banner?.querySelector('img')).toBeNull();
-      expect(figures).toHaveLength(1);
-      expect(figures[0]).toHaveAttribute('data-pose', 'welcome');
+      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(english);
+
+      currentLocale.set('de');
+      messagesStore.set(loadMessages('de'));
+      await waitFor(() =>
+        expect(screen.getByTestId('revoked-reason')).toHaveTextContent(german),
+      );
+    });
+
+    it('is the pairing page with the reason above the field, the commands and the act', () => {
+      ended(null);
+      render(PairingView);
+
+      const heading = screen.getByRole('heading', { level: 1 });
+      const reason = screen.getByTestId('revoked-reason');
+      const field = screen.getByLabelText('Code');
+      expect(screen.getAllByRole('heading')).toHaveLength(1);
+      expect(heading).toHaveTextContent('This browser is no longer paired');
+      expect(reason).toHaveTextContent('Its pairing is no longer accepted.');
+      expect(
+        reason.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Copy pm-operator web pair' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Pair this browser' })).toBeDisabled();
+    });
+
+    it('takes the focus to its heading, which the page before it no longer holds', async () => {
+      ended(null);
+      render(PairingView);
+
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+      // The heading is read with the focus; the alert adds the reason and nothing twice.
+      expect(screen.getByRole('alert')).toHaveTextContent(/^Its pairing is no longer accepted\.$/);
+    });
+
+    it('draws the access-ended figure at 180 px in place of the hero', () => {
+      ended(null);
+      render(PairingView);
+
+      const figure = screen.getByTestId('mascot-figure');
+      expect(figure).toHaveAttribute('data-pose', 'access-ended');
+      expect(figure).toHaveAttribute('height', '180');
     });
   });
 });

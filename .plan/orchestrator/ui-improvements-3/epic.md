@@ -154,14 +154,17 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 ## Watches
 
-- The runtime must follow "Limit stays" (`over_scope` instead of `raise_scope`) and serve the acts of an epic's hold, the subject of a chat's reference and the probe of a harness's version. Trigger: the landing of PLAN-UI3-14; the request to core needs the operator's word.
+- PLAN-40 lands in three parts, the first without the web app (#1024). Until its part 2 is on `main`, the browser suite does not match the mock there: PLAN-UI3-5 merges `main` and runs that suite. Trigger: part 2 merged; then PLAN-UI3-4, -11 and -12 become free.
+  [keep: open_item — sequence between two running plans]
+
+- The runtime must follow "Limit stays" (`over_scope` instead of `raise_scope`) and serve the title of an epic, a key for the reason of a refused act, the acts of an epic's hold, the subject of a chat's reference and the probe of a harness's version. Trigger: the landing of PLAN-UI3-14; the request to core needs the operator's word.
   [keep: owed_outside — the runtime is core's]
 
 - What the agreed work still has no plan for: the timeline, the decisions of a plan, the harness bundles, the escalation of a role, `kit`, the export of the log of decisions, plan E, the web app's catalogue settings. Trigger: a design accepted, or a contract answered.
   [keep: open_item — each becomes a plan on the operator's word]
 
-- `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. The ledger there says that a message about it was queued in the inbox of `ui-improvements-2` on 2026-12-25; no such message is in this ledger or its history. Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.
-  [keep: open_item — found 2026-12-27, needs the operator's word]
+- `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. Its message arrived on 2026-12-28 (#1022, `inbox/archive/`, sender `workflow-implementation`) and keeps the order: the web plans, PLAN-UI3-3, then `PM-2`. It needs the operator's approval of a new dependency (`de.cuioss:cui-workflow-ui`, classifier `packages`, today a snapshot). Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.
+  [keep: open_item — needs the operator's word]
 
 - Four questions of PLAN-39 to the contract's owner are not filed: the item of a drafted plan, `commit_refused`, the chat of a turn, the kind of a scope. PLAN-UI3-4, -9 and -14 keep the affected act off until the first is answered. Trigger: the next request to the documentation goes out.
   [keep: owed_outside — the answer is the contract owner's; found unfiled 2026-12-28]

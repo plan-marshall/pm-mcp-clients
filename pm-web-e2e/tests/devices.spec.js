@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import { expectNothingRedAtRest, openOverflow } from './helpers/acts.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 test.describe('Paired Devices Flow (UC-ENT-2)', () => {
   test.beforeEach(async ({ page, request }) => {
@@ -12,7 +13,7 @@ test.describe('Paired Devices Flow (UC-ENT-2)', () => {
 
     // Clear localStorage and pair with code
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
 
@@ -98,7 +99,7 @@ test.describe('Paired Devices Flow (UC-ENT-2)', () => {
     await expect(page.getByTestId('device-row-dev-3')).not.toBeVisible();
   });
 
-  test('revoking this browser redirects to revoked page or pairing', async ({ page }) => {
+  test('revoking this browser opens the pairing page with the reason above its form', async ({ page }) => {
     // The pairing names the device this browser is; its row is the one that ends the session.
     const deviceId = await page.evaluate(() => localStorage.getItem('pm_device_id'));
     const row = page.getByTestId(`device-row-${deviceId}`);
@@ -112,7 +113,8 @@ test.describe('Paired Devices Flow (UC-ENT-2)', () => {
     await confirmBtn.click();
 
     // Revoking this browser clears its secret and lands on the page that says so.
-    await expect(page.getByTestId('revoked-view')).toBeVisible();
+    await expect(page.getByTestId('revoked-reason')).toBeVisible();
+    await expect(page.locator('#pairing-code')).toBeVisible();
   });
 
   test('asks for the typed name before revoking all others', async ({ page }) => {

@@ -7,8 +7,10 @@ export type FrameState = Pick<
   | 'isRevoked'
   | 'isOnboarded'
   | 'isOffline'
+  | 'statusOwed'
   | 'isListenerClosed'
   | 'currentRoute'
+  | 'firstCall'
 >;
 
 /** @param state the store's fields @returns whether the page of the closed network listener shows */
@@ -17,12 +19,23 @@ function showsListenerOff(state: FrameState): boolean {
 }
 
 /**
+ * Whether the page of the unreachable runtime covers the open view: it is not reachable, or it was
+ * never read, so that nothing is known of the machine yet.
+ *
+ * @param state the store's fields the answer depends on
+ * @returns whether the open view waits behind that page
+ */
+export function runtimeCovers(state: Pick<FrameState, 'isOffline' | 'statusOwed'>): boolean {
+  return state.isOffline || state.statusOwed === true;
+}
+
+/**
  * Whether the page the app shows leads on to the destinations of the rail.
  *
  * A page that leads nowhere yet has no rail, no bottom bar, no trail and no search (`entry.adoc`,
- * Pages without the Rail): the pairing page, the page of an ended pairing, the network listener
- * turned off, a runtime that is not reachable, and the onboarding. The rail, the bars and the
- * shortcuts of the rail ask this one question, so they never disagree.
+ * Pages without the Rail): the pairing page with or without a reason, the first call, the network
+ * listener turned off, a runtime that is not reachable, and the onboarding. The rail, the bars and
+ * the shortcuts of the rail ask this one question, so they never disagree.
  *
  * @param state the store's fields the answer depends on
  * @returns whether the frame offers its destinations
@@ -32,7 +45,8 @@ export function pageLeadsOn(state: FrameState): boolean {
     state.isPaired &&
     !state.isRevoked &&
     state.isOnboarded &&
-    !state.isOffline &&
+    !state.firstCall &&
+    !runtimeCovers(state) &&
     !showsListenerOff(state)
   );
 }
@@ -40,13 +54,17 @@ export function pageLeadsOn(state: FrameState): boolean {
 /**
  * Whether the page the app shows has a top bar.
  *
- * The pairing page and the page of an ended pairing carry the brand above their own heading and
- * have none (`entry.adoc`, Pages without the Rail). Every other page has one; a page without the
- * rail carries the brand in it.
+ * The pairing page, with or without a reason, and the first call that follows in its place carry
+ * the brand above their own heading and have none (`entry.adoc`, Pages without the Rail). Every
+ * other page has one; a page without the rail carries the brand in it.
  *
  * @param state the store's fields the answer depends on
  * @returns whether the frame draws its top bar
  */
 export function pageHasTopBar(state: FrameState): boolean {
-  return state.isPaired && !state.isRevoked;
+  if (!state.isPaired || state.isRevoked) {
+    return false;
+  }
+  // A runtime that cannot be reached and a closed listener stand in front of the first call.
+  return !state.firstCall || runtimeCovers(state) || showsListenerOff(state);
 }

@@ -2,9 +2,9 @@
  * The theme this browser chose, shared by every control that offers it.
  *
  * The storage and the document's `data-theme` stay the work of `theme.ts` (PLAN-04, PLAN-211);
- * this store only lets the rail's control and the controls on the entry and settings pages read
- * and set the same choice without threading a prop through every route page. The chosen locale
- * needs no store here: `currentLocale` and `setLocale` of `i18n` already are the one source.
+ * this store only lets the first call of a browser and its settings read and set the same choice.
+ * The chosen locale needs no store here: `currentLocale` and `setLocale` of `i18n` already are the
+ * one source.
  */
 
 import { writable, get } from 'svelte/store';
@@ -57,10 +57,11 @@ export const singleKeyShortcutsStore = writable<boolean>(initialSingleKey);
  * Applies a theme the person picked and keeps it for the next visit.
  *
  * @param choice the picked theme
+ * @param options `keep` is false where the choice is shown before it is saved (the first call)
  */
-export function chooseTheme(choice: ThemeChoice): void {
+export function chooseTheme(choice: ThemeChoice, options: { keep?: boolean } = {}): void {
   themeChoiceStore.set(choice);
-  writeThemeChoice(choice);
+  if (options.keep ?? true) writeThemeChoice(choice);
   applyTheme(choice);
 }
 

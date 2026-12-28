@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
-import { openPairingCode } from './helpers/pairing.js';
+import { openPairingCode, startAsAskedBrowser } from './helpers/pairing.js';
 
 /**
  * The onboarding route (UC-ONB-1..10) at desktop and phone width, in light and dark.
@@ -26,7 +26,7 @@ async function openOnboarding(page, request, scenario = 'onboarding') {
   expect(res.ok()).toBeTruthy();
 
   await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
+  await startAsAskedBrowser(page);
   await page.goto('/pair#code=KXQB-MRTN');
   await expect(page.locator('.app-header__machine')).toContainText('Machine:');
 }
@@ -75,8 +75,6 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
 
   test('asks the harness-scan consent and holds on not now', async ({ page }) => {
     await page.getByRole('button', { name: /Begin with step 1/i }).click();
-    // The consent's flow is read in English here: the interface language is chosen explicitly so
-    // the recorded language does not turn the very next screen into German.
     await page.locator('input[name="interface-language"][value="en"]').check();
     await page.getByTestId('language-record').click();
 
@@ -159,7 +157,7 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
     expect(background.toUpperCase()).toBe('#0E1116');
   });
 
-  test('shows the screen after "Use Deutsch for both" in German', async ({ page }) => {
+  test('stays in the language of this browser after "Use Deutsch for both"', async ({ page }) => {
     await page.getByRole('button', { name: /Begin with step 1/i }).click();
     await expect(page.getByTestId('language-screen')).toBeVisible();
 
@@ -170,18 +168,16 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
     await expect(page.getByTestId('language-record')).toHaveText('Use Deutsch for both');
     await page.getByTestId('language-record').click();
 
-    // The next screen is the harness-scan consent, in the language the step just recorded — no
-    // reload, and no frame still in English. The runtime's own sentence in the card is its
-    // fixture's, so the check reads the words the app itself supplies: the frame's step bar, the
-    // page title and the consent's acts.
-    await expect(page.getByRole('button', { name: 'Nicht jetzt' })).toBeVisible();
-    await expect(page).toHaveTitle('Maschine für plan-marshall einrichten');
-    await expect(page.locator('.step-bar')).toContainText('Sprache');
+    // The next screen is the harness-scan consent, in the language this browser keeps: what the
+    // step recorded is the language of the terminal client and of the runtime's own texts.
+    await expect(page.getByRole('button', { name: 'Not now' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.step-bar')).toContainText('Language');
   });
 });
 
-test.describe('The recorded interface language', () => {
-  test('a fresh browser opens in German after onboarding recorded Deutsch for both', async ({
+test.describe('The language of a fresh browser', () => {
+  test('a fresh browser is asked for its own language, whatever onboarding recorded', async ({
     page,
     request,
     browser,
@@ -192,9 +188,8 @@ test.describe('The recorded interface language', () => {
     await page.locator('input[name="interface-language"][value="de"]').check();
     await page.locator('input[name="model-language"][value="de"]').check();
     await page.getByTestId('language-record').click();
-    // The consent screen comes up in the language just recorded, as the previous case asserts.
     await expect(
-      page.getByRole('heading', { name: 'Auf dieser Maschine nach Harnesses suchen?' }),
+      page.getByRole('heading', { name: 'Look for harnesses on this machine?' }),
     ).toBeVisible();
 
     // Act: a fresh browser — empty storage — pairs with the same machine.
@@ -205,14 +200,18 @@ test.describe('The recorded interface language', () => {
     await freshPage.evaluate(() => localStorage.clear());
     await freshPage.goto(`/#code=${code}`);
 
-    // Assert: it opens in the recorded language, without a reload. The onboarding state is shared
-    // with the browser above, so the page may stand on any step; the frame is German either way.
-    await expect(freshPage.getByTestId('onboarding-view')).toBeVisible({ timeout: 20000 });
-    // The frame carries the brand, and the brand opens nothing before onboarding is done.
-    await expect(freshPage.getByTestId('brand-inert')).toBeVisible({ timeout: 20000 });
+    // Assert: the language onboarding recorded is the machine's; the browser is asked for its own.
+    await expect(freshPage.getByTestId('first-call-view')).toBeVisible({ timeout: 20000 });
+    await expect(freshPage.locator('html')).toHaveAttribute('lang', 'en');
+    expect(await freshPage.evaluate(() => localStorage.getItem('pm_locale'))).toBeNull();
+
+    // The choice opens the onboarding in that language; its brand opens nothing before it is done.
+    const languages = freshPage.getByTestId('first-language-choice');
+    await languages.getByRole('radio', { name: 'Deutsch' }).check();
+    await freshPage.getByRole('button', { name: 'Speichern' }).click();
+    await expect(freshPage.getByTestId('onboarding-view')).toBeVisible();
+    await expect(freshPage.getByTestId('brand-inert')).toBeVisible();
     await expect(freshPage.locator('.step-bar')).toContainText('Sprache');
-    const stored = await freshPage.evaluate(() => localStorage.getItem('pm_locale'));
-    expect(stored).toBeNull();
     await freshContext.close();
   });
 });
@@ -267,7 +266,7 @@ test.describe('Project onboarding step line and page edges (VA-29)', () => {
     expect(res.ok()).toBeTruthy();
 
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/pair#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
     await page.goto('/projects/onboarding');

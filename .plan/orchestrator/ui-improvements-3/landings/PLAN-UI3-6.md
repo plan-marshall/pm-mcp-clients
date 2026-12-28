@@ -2,7 +2,7 @@
 
 epic: ui-improvements-3
 workstream: WS-05
-pr: #1016 (merge commit `516f0cba5`, 73 files) and #1017 (merge commit `09e6b7ab8`, 75 files), both 2026-12-28
+pr: #1016 (merge commit `516f0cba5`, 73 files) and #1017 (merge commit `09e6b7ab8`, 75 files), both 2026-12-28; afterwards the repair #1019 (merge commit `649f464e9`, 1 file, the same day)
 
 > Landing record, analysed 2026-12-28 from the descriptions of both pull requests and two read-only leaves, one for each. Nothing was built or run. Points marked CHECKED were re-read by the orchestrator at `09e6b7ab8`.
 
@@ -18,6 +18,14 @@ The blocker WR2-001 is repaired on the pages of a plan, a task, an epic and Runn
 | D4 — a grey act says why | shipped |
 | D5 — search and filters | shipped |
 | D6 — one table of tones | shipped; settles WC-009 of the code audit too |
+
+## The repair #1019 and the message
+
+- After #1017 the Theme Readability Audit on `main` was cancelled at its time limit: three tests expected plans on the bare `/overview` at 375 and 320 px, where the list now stands alone. They choose a project first, and the list alone is audited too. Read by the orchestrator (tests only, one file): correct. All five runs on `649f464e9` are green (CHECKED). The audit runs on `main` only; the staged web specs now ask for a local run.
+- The message arrived after this record. It counts 4 of 6 deliverables as met and names the same two gaps: the object in place (PLAN-UI3-7) and the ring on a focused heading (PLAN-UI3-5). It corrects the sentence of #1017 on 480 px itself.
+- It knows no open part of WR2-077, 337 and 347. The parts named below were read in the code and stay with their plans, which look again.
+- `inbox landing-check`: `complete: false`, `total_tokens` is `unknown`.
+- Asks to core, not filed: a title for the epic's resource (WR2-051), and a key for the reason of a refused act.
 
 ## Findings
 

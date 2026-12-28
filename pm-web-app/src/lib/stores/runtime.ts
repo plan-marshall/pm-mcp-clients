@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { writable, get } from 'svelte/store';
 import {
   apiClient,
@@ -49,13 +50,12 @@ import {
   type RememberedPlace,
 } from '../navigation/rememberedPlace';
 import {
-  adoptRecordedLocale,
-  adoptRecordedLocaleBeforeStep,
   currentLocale,
   t,
   translate,
 } from '../i18n';
 import { formatTime } from '../display/format';
+import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import { focusOpenedHeading } from '../navigation/openedHeading';
 import { actFailureReason, errorCodeOf } from '../api/errors';
 import { isLoopbackSession } from '../utils/loopback';
@@ -78,7 +78,6 @@ export interface RevokedInfo {
   reason?: string;
   revoked_by?: string;
   revoked_at?: string;
-  details?: string;
 }
 
 /**
@@ -110,8 +109,20 @@ export interface RuntimeState {
   isRevoked: boolean;
   revokedReason: string;
   revokedInfo?: RevokedInfo | null;
-  /** A code in the address bar was refused; the pairing page shows why. */
+  /** Whether `revokedInfo` is what a page assumed of its own act, before the runtime reported it. */
+  revokedInfoAssumed?: boolean;
+  /** A code in the address bar was not redeemed; the pairing page shows why. */
   pairingFailed?: boolean;
+  /**
+   * What the first call still asks this browser, or nothing once it keeps both values
+   * (`entry.adoc`, The First Call).
+   */
+  firstCall?: FirstCall | null;
+  /**
+   * Whether the app still owes the note `Paired as …` of a pairing that asked nothing; the first
+   * call carries that line itself.
+   */
+  pairedNote?: boolean;
   isOffline: boolean;
   /** The state of the event stream, for the offline notice. */
   streamState: StreamState;
@@ -140,6 +151,16 @@ export interface RuntimeState {
   quietDecisionNotice?: string | null;
   /** What the column engine announces after a window shift, in the frame's polite live region. */
   quietNavigationNotice?: string | null;
+  /**
+   * Whether the machine was never read since the app started, because the start failed: nothing
+   * is known of its setup yet, so no page may say anything about it.
+   */
+  statusOwed?: boolean;
+  /**
+   * The code of the address the runtime refused, while `pairingFailed` stands; undefined where the
+   * runtime was not reached, so that the code may still be good.
+   */
+  refusedCode?: string;
   projectEventNotice?: string | null;
   /**
    * Counts the events that announce a changed identity mark. A place that draws a mark from a
@@ -252,6 +273,8 @@ const initialState: RuntimeState = {
   revokedReason: '',
   revokedInfo: null,
   pairingFailed: false,
+  firstCall: null,
+  pairedNote: false,
   isOffline: false,
   streamState: 'connecting',
   isListenerClosed: false,
@@ -528,9 +551,26 @@ function readAfterTheStreamCameBack(): void {
  * What the probe of an existing pairing found.
  *
  * `still-paired` keeps the pairing and never redeems; `refused` means the stored secret is no
- * longer accepted, so the code in the address bar is redeemed; `offline` keeps the fragment.
+ * longer accepted, or was dropped while it was asked about, so the code in the address bar is
+ * redeemed; `offline` keeps the fragment.
  */
 type PairingProbe = 'unpaired' | 'still-paired' | 'refused' | 'offline';
+
+/**
+ * What became of the secret a read was sent with. Every tab of the browser shares it, so it can be
+ * gone or be another one by the time the read answers.
+ *
+ * @param secret the secret the read was sent with
+ * @param failure the message of the read's failure, or `null` where it was answered
+ * @returns `ended` where no pairing is left, `replaced` where a refusal was about a secret another
+ *   tab replaced meanwhile, else `kept`
+ */
+function fateOfSecret(secret: string, failure: string | null): 'kept' | 'ended' | 'replaced' {
+  const held = apiClient.getSecret();
+  if (!held) return 'ended';
+  if (failure !== 'unauthorized') return 'kept';
+  return held === secret ? 'ended' : 'replaced';
+}
 
 /**
  * Probes the stored secret before a code in the address bar is redeemed.
@@ -538,15 +578,18 @@ type PairingProbe = 'unpaired' | 'still-paired' | 'refused' | 'offline';
  * @returns what the probe found
  */
 async function probeExistingPairing(): Promise<PairingProbe> {
-  if (!apiClient.isPaired()) {
-    return 'unpaired';
-  }
+  const secret = apiClient.getSecret();
+  if (!secret) return 'unpaired';
+  let failure: string | null = null;
   try {
     await apiClient.getStatus();
-    return 'still-paired';
   } catch (err: unknown) {
-    return (err as Error)?.message === 'unauthorized' ? 'refused' : 'offline';
+    failure = (err as Error)?.message ?? '';
   }
+  const fate = fateOfSecret(secret, failure);
+  if (fate === 'replaced') return probeExistingPairing();
+  if (fate === 'ended') return 'refused';
+  return failure === null ? 'still-paired' : 'offline';
 }
 
 /**
@@ -598,16 +641,25 @@ export async function checkUrlHashForCode(): Promise<boolean> {
   try {
     return await mine.done;
   } finally {
-    if (redemption === mine) redemption = null;
+    if (redemption === mine) {
+      redemption = null;
+      // The page of a pairing that ended meanwhile waited for this code; it shows now.
+      runtimeStore.update((s) => (s.isRevoked ? { ...s, isInitialized: true } : s));
+    }
   }
 }
 
+/** @returns the code the fragment of the address carries, as it is written there */
+function codeOfAddress(): string | null {
+  return /code=([^&]+)/.exec(window.location.hash)?.[1] ?? null;
+}
+
 async function redeemCodeOfAddress(): Promise<boolean> {
-  const match = /code=([^&]+)/.exec(window.location.hash);
-  if (!match?.[1]) {
+  const written = codeOfAddress();
+  if (written === null) {
     return false;
   }
-  const extracted = decodeURIComponent(match[1]);
+  const extracted = decodedCode(written);
 
   // A code is single use and this browser already holds a secret: probe it rather than redeeming
   // again (the spec's Redeem rule). Only a refused secret falls through.
@@ -626,12 +678,34 @@ async function redeemCodeOfAddress(): Promise<boolean> {
     await pairBrowser(extracted);
     dropCodeFragment();
     return true;
-  } catch {
+  } catch (err: unknown) {
     // Keep the fragment: a premature rewrite loses the code and makes the refusal look like a
-    // plain redirect to /pair. The pairing page shows that the code was refused.
-    runtimeStore.update((s) => ({ ...s, pairingFailed: true }));
+    // plain redirect to /pair. The pairing page shows why the code did not pair.
+    runtimeStore.update((s) => ({
+      ...s,
+      pairingFailed: true,
+      refusedCode: runtimeWasMissed(err) ? undefined : extracted,
+    }));
     return false;
   }
+}
+
+/** @param written the code as the address carries it @returns the code; as written where it is no valid encoding */
+function decodedCode(written: string): string {
+  try {
+    return decodeURIComponent(written);
+  } catch {
+    return written;
+  }
+}
+
+/**
+ * @param err the failure of a pairing
+ * @returns whether the runtime gave no answer, which says nothing about the code
+ */
+export function runtimeWasMissed(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : '';
+  return message === 'network_offline' || message === 'timeout';
 }
 
 /** Reads whether the machine is onboarded, and its name, from a status response. */
@@ -897,38 +971,72 @@ function drainInfoOf(
   };
 }
 
-/**
- * Starts the runtime: the pairing probe, the status read, the route and the shared stream.
- *
- * @param keepLive whether this start is a retry, which keeps a stream that is still open
- */
-export async function initRuntime(keepLive = false): Promise<void> {
-  // Whether the app was opened from outside is read before anything writes: dropping a pairing
-  // fragment is a write of this load, and it must not make the load look app-created.
-  const fromOutside = openedFromOutside();
-  const stopsAtStart = recoveryStops;
-  if (!hashListenerRegistered) {
-    window.addEventListener('hashchange', () => {
-      void checkUrlHashForCode();
-    });
-    hashListenerRegistered = true;
-  }
+/** @returns how much a report says of an ended pairing: its reason, its actor and its moment */
+function factsOfEnd(info: RevokedInfo): number {
+  const known = info.reason === 'device_revoked' || info.reason === 'device_expired';
+  return [known, info.revoked_by, info.revoked_at].filter(Boolean).length;
+}
 
-  apiClient.setOnRevoked((info) => {
-    const reasonStr = typeof info === 'string' ? info : info?.reason || 'device_revoked';
-    const revokedObj: RevokedInfo =
-      typeof info === 'object' && info !== null ? info : { reason: reasonStr };
-    runtimeStore.update((s) => ({
+/**
+ * Ends the pairing of this browser: the pairing page says why, above its form.
+ *
+ * One end can be reported twice, by the event stream with its actor and its moment and by a
+ * request that was refused with neither: the report that says more stands. Where both say as much,
+ * the runtime's stands and not what this page assumed of its own act.
+ *
+ * @param info what is known of the end
+ * @param assumed whether this page says it itself, before the runtime reported it
+ */
+export function endPairing(info: RevokedInfo, assumed = false): void {
+  runtimeStore.update((s) => {
+    const known = s.isRevoked ? s.revokedInfo : null;
+    const lead = known ? factsOfEnd(known) - factsOfEnd(info) : -1;
+    const knownStands = lead > 0 || (lead === 0 && s.revokedInfoAssumed !== true);
+    const told = known && knownStands ? known : info;
+    return {
       ...s,
+      // While a code of the address is redeemed, or is about to be at the start, the app waits:
+      // the page would show an end that the code is about to replace.
+      isInitialized: redemption === null && (s.isInitialized || codeOfAddress() === null),
+      revokedInfoAssumed: told === info ? assumed : s.revokedInfoAssumed,
       isPaired: false,
       isRevoked: true,
-      revokedReason: reasonStr,
-      revokedInfo: revokedObj,
+      revokedReason: told.reason ?? 'device_revoked',
+      revokedInfo: told,
       currentRoute: 'revoked',
-    }));
-    // The revoked page keeps no list of what a lost pairing waits for.
-    resetAttention();
-    forgetMachineSpeech();
+      pairedNote: false,
+    };
+  });
+  // The page of an ended pairing keeps no list of what a lost pairing waits for.
+  resetAttention();
+  forgetMachineSpeech();
+}
+
+/** Opens the page of a browser without a pairing: the first visit's, or the ended pairing's. */
+function openUnpaired(): void {
+  stopRuntimeRecovery();
+  runtimeStore.update((s) => ({
+    ...s,
+    isInitialized: true,
+    isPaired: false,
+    // A pairing that ended keeps its page, which says so above the form.
+    currentRoute: s.isRevoked ? 'revoked' : 'pair',
+  }));
+}
+
+/**
+ * Opens the page of the ended pairing for a browser whose secret went while the app was read. It
+ * may have gone without a word to this page, as when another tab met the end.
+ */
+function openEnded(): void {
+  endPairing({ reason: 'unauthorized' });
+  openUnpaired();
+}
+
+/** Hands the client what it tells the store: the end of the pairing, the connection, the stream. */
+function listenToClient(): void {
+  apiClient.setOnRevoked((info) => {
+    endPairing(typeof info === 'object' ? info : { reason: info ?? 'device_revoked' });
   });
 
   apiClient.setOnOffline(() => {
@@ -951,32 +1059,57 @@ export async function initRuntime(keepLive = false): Promise<void> {
   apiClient.setOnStreamState((state) => {
     const previous = get(runtimeStore).streamState;
     if (previous !== state) {
-      runtimeStore.update((s) => ({ ...s, streamState: state }));
+      runtimeStore.update((s) => ({
+        ...s,
+        streamState: state,
+        // A stream goes on with the pairing another tab made meanwhile: its name is the one to show.
+        deviceLabel: (state === 'connected' && apiClient.getLabel()) || s.deviceLabel,
+      }));
     }
     // The stream came back: what it missed while it was away is read, not announced.
     if (state === 'connected' && (previous === 'reconnecting' || previous === 'offline')) {
       readAfterTheStreamCameBack();
     }
   });
+}
+
+/** Opens the page of a browser that holds no secret when the app starts, or starts again. */
+function openWithoutSecret(): void {
+  // A page that was open with a pairing has lost it; any other browser is here for the first time.
+  if (get(runtimeStore).isPaired) openEnded();
+  else openUnpaired();
+}
+
+/**
+ * Starts the runtime: the pairing probe, the status read, the route and the shared stream.
+ *
+ * @param keepLive whether this start is a retry, which keeps a stream that is still open
+ */
+export async function initRuntime(keepLive = false): Promise<void> {
+  // Whether the app was opened from outside is read before anything writes: dropping a pairing
+  // fragment is a write of this load, and it must not make the load look app-created.
+  const fromOutside = openedFromOutside();
+  const stopsAtStart = recoveryStops;
+  if (!hashListenerRegistered) {
+    window.addEventListener('hashchange', () => {
+      void checkUrlHashForCode();
+    });
+    hashListenerRegistered = true;
+  }
+
+  listenToClient();
 
   const hasCodeInHash = await checkUrlHashForCode();
   if (hasCodeInHash) {
     return;
   }
 
-  const isPaired = apiClient.isPaired();
-  const label = apiClient.getLabel() || '';
+  const secret = apiClient.getSecret();
   const requested = matchPath(window.location.pathname);
   const mark = routeMark();
 
-  if (!isPaired) {
-    stopRuntimeRecovery();
-    runtimeStore.update((s) => ({
-      ...s,
-      isInitialized: true,
-      isPaired: false,
-      currentRoute: 'pair',
-    }));
+  if (!secret) {
+    openWithoutSecret();
     return;
   }
 
@@ -988,6 +1121,11 @@ export async function initRuntime(keepLive = false): Promise<void> {
     // The landing point depends on whether work runs or waits; the explorer summary answers it.
     // A paired browser that the runtime reports as not onboarded needs no summary.
     const summary = onboarded ? await apiClient.getProjects().catch(() => null) : null;
+    if (!apiClient.isPaired()) {
+      // The pairing ended after the first read.
+      openEnded();
+      return;
+    }
 
     // If there is a current state reported in status, store it
     const currentState: StateRepresentation = (status as unknown as StateRepresentation) || null;
@@ -1026,7 +1164,8 @@ export async function initRuntime(keepLive = false): Promise<void> {
       isInitialized: true,
       isPaired: true,
       isOnboarded: onboarded,
-      deviceLabel: label,
+      deviceLabel: apiClient.getLabel() ?? '',
+      firstCall: askedAtFirstCall(),
       machineName,
       ...route,
       currentState,
@@ -1034,6 +1173,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
       ...lifecycleFieldsOf(status),
       isOffline: false,
       isRevoked: false,
+      statusOwed: false,
     }));
 
     // The runtime's state is loaded: no retry is owed any longer.
@@ -1043,8 +1183,10 @@ export async function initRuntime(keepLive = false): Promise<void> {
     void refreshDecisionsCount();
     void loadAttention();
   } catch (err: unknown) {
-    if ((err as Error)?.message === 'unauthorized') {
-      stopRuntimeRecovery();
+    const fate = fateOfSecret(secret, (err as Error)?.message ?? '');
+    if (fate === 'replaced') return initRuntime();
+    if (fate === 'ended') {
+      openEnded();
       return;
     }
     const moved = navigatedSince(mark);
@@ -1058,6 +1200,10 @@ export async function initRuntime(keepLive = false): Promise<void> {
       // a person who moved while the read was in flight.
       isPaired: true,
       isOffline: true,
+      deviceLabel: apiClient.getLabel() ?? '',
+      // What this browser is asked first is its own, so it is known without the machine.
+      firstCall: askedAtFirstCall(),
+      statusOwed: s.statusOwed === true || !s.isInitialized,
       currentRoute:
         !moved && requested && requested.route !== 'pair' && requested.route !== 'entry'
           ? requested.route
@@ -1912,11 +2058,22 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
   }
 }
 
+/**
+ * Pairs this browser with a code and opens the app.
+ *
+ * The runtime can end the new pairing before the app is read: the browser then stays on the page of
+ * the ended pairing, with the reason of this one.
+ *
+ * @param code the pairing code, as it was typed or as the address carries it
+ */
 export async function pairBrowser(code: string): Promise<void> {
   const res = await apiClient.pair(code);
-  const status: StatusResponse = await apiClient
-    .getStatus()
-    .catch(() => ({ status: 'ready', onboarded: false }) as StatusResponse);
+  const formerEnd = get(runtimeStore).revokedInfo;
+  const read = await apiClient.getStatus().catch(() => null);
+  // A machine that was not read is not one that is not set up: the page of the lost connection
+  // stands until it was, and it goes on trying.
+  const statusOwed = read === null;
+  const status = read ?? ({ status: 'ready' } as StatusResponse);
   const onboarded =
     status.onboarded ??
     (typeof status.machine === 'object' && status.machine ? status.machine.onboarded : false) ??
@@ -1927,21 +2084,39 @@ export async function pairBrowser(code: string): Promise<void> {
   // deep link opened with the code keeps its route and its identifiers.
   const requested = matchPath(window.location.pathname);
   const summary = onboarded ? await apiClient.getProjects().catch(() => null) : null;
+  if (!apiClient.isPaired()) {
+    // What is known of the end before does not explain this one.
+    runtimeStore.update((s) =>
+      s.revokedInfo === formerEnd ? { ...s, revokedInfo: null } : s,
+    );
+    openEnded();
+    return;
+  }
   const place = readRememberedPlace();
 
-  // The recorded interface language is settled before the shell first renders, so the app never
-  // paints one language and then switches under the operator.
-  await adoptRecordedLocale();
-
+  const firstCall = askedAtFirstCall();
   runtimeStore.update((s) => ({
     ...s,
     isInitialized: true,
     isPaired: true,
     isRevoked: false,
-    deviceLabel: res.label,
+    revokedReason: '',
+    revokedInfo: null,
+    pairingFailed: false,
+    firstCall,
+    pairedNote: false,
+    statusOwed,
+    // The name of the pairing the browser holds: another tab may have replaced this one meanwhile.
+    deviceLabel: apiClient.getLabel() ?? res.label,
     machineName,
     isOnboarded: onboarded,
-    currentRoute: startRouteFor(currentAddress(), onboarded, place, factsOf(summary, place), false),
+    currentRoute: startRouteFor(
+      currentAddress(),
+      onboarded || statusOwed,
+      place,
+      factsOf(summary, place),
+      false,
+    ),
     selectedPlanId: currentAddress()?.planId ?? requested?.planId ?? null,
     selectedEpicId: requested?.epicId ?? null,
     startProjectId: requested?.projectId ?? null,
@@ -1954,6 +2129,11 @@ export async function pairBrowser(code: string): Promise<void> {
   void refreshReportsCount();
   void refreshDecisionsCount();
   void loadAttention();
+  if (firstCall !== null) return;
+  // The note is said into a region that already stands in the page: a pairing from the address
+  // draws the page only now, and text that arrives with its region is not announced.
+  await tick();
+  runtimeStore.update((s) => ({ ...s, pairedNote: s.isPaired }));
 }
 
 /**
@@ -2384,28 +2564,19 @@ export async function loadOnboardingState(): Promise<OnboardingState | null> {
 /**
  * Takes one onboarding step and applies the state it answers.
  *
- * The language step records the interface language, so its next screen WAITS for that language:
- * a browser that chose no language of its own shows the recorded one before the state is applied
- * (UC-ONB-3, `onboarding-step-1.adoc`). A browser whose own choice is stored keeps it.
- *
  * A state the runtime reported while the step was in flight is newer than the step's own answer
  * when it was asked after that step; the newer request wins, whichever answer lands first.
  *
  * @param link the link the step names
  * @param body what the step records
- * @param options `adoptLocale` for the step that records the interface language
  */
 export async function stepOnboarding(
   link: string,
   body: Record<string, unknown> = {},
-  options: { adoptLocale?: boolean } = {},
 ): Promise<void> {
   const seq = beginOnboardingRequest();
   try {
     const next = await apiClient.stepOnboarding(link, body);
-    // The adoption is bounded, so a runtime that stops answering cannot keep the record button
-    // spinning; a late answer still switches the screen (see `adoptRecordedLocaleBeforeStep`).
-    if (options.adoptLocale) await adoptRecordedLocaleBeforeStep();
     applyOnboardingState(next, seq);
   } catch (err) {
     // A refused step leaves the state as it is; the refusal is shown, so the operator sees why the
@@ -2499,7 +2670,6 @@ export async function startOnboardingAuto(): Promise<void> {
   try {
     const seq = beginOnboardingRequest();
     const next = await apiClient.startOnboardingAuto();
-    await adoptRecordedLocale();
     applyOnboardingState(next, seq);
   } catch {
     // A refused automatic run leaves the state as it is.

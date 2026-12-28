@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { copyToClipboard } from '../chat/client';
+  import { copyToClipboard } from '../utils/clipboard';
   import { translateChatMessage } from '../chat/messages';
   import { hrefForTurnRef } from '../chat/markdown';
   import type { ChatScopeKind, ChatSubject, LocalChatTurn } from '../chat/types';

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Token, Tokens } from 'marked';
-  import { copyToClipboard } from '../chat/client';
+  import { copyToClipboard } from '../utils/clipboard';
   import {
     formatExternalLabel,
     hrefForTurnRef,

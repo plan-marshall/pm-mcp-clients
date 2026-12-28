@@ -10,6 +10,8 @@ import {
   openStartSources,
   addDescription,
   continueAndStart,
+  startAsAskedBrowser,
+  openPairingCode,
 } from './helpers/pairing.js';
 import { collectTextGuardViolations, formatViolation } from './helpers/textGuard.js';
 import { auditViewA11y, formatViolation as formatA11yViolation } from './helpers/a11y.js';
@@ -410,7 +412,7 @@ const GUARD_JOURNEYS = [
     async open(page, request, locale) {
       await switchScenario(request, 'onboarding');
       await page.goto('/');
-      await page.evaluate(() => localStorage.clear());
+      await startAsAskedBrowser(page);
       await storeLocale(page, locale);
       await page.goto('/pair#code=KXQB-MRTN');
       await waitForApp(page);
@@ -440,26 +442,20 @@ const GUARD_JOURNEYS = [
     },
   },
   {
-    title: 'revoked',
-    views: ['RevokedView'],
+    title: 'first call',
+    views: ['FirstCallView'],
     async open(page, request, locale) {
-      await pairInLocale(page, request, 'paired-devices', locale);
+      await switchScenario(request, 'paired-devices');
+      await page.goto('/');
+      await page.evaluate(() => localStorage.clear());
+      // The browser keeps its language and is asked for its theme alone.
+      await storeLocale(page, locale);
+      await page.goto(`/pair#code=${await openPairingCode(request)}`);
+      await waitForApp(page);
     },
     async walk(page, record) {
-      await page.goto('/settings');
-      await expect(page.locator('.settings-view')).toBeVisible();
-      await page.getByRole('tab').nth(1).click();
-
-      const row = page.getByTestId('device-row-dev-1');
-      await row.getByTestId('action-bar-overflow').click();
-      const revoke = row.getByTestId('action-revoke');
-      await expect(revoke).toBeVisible();
-      await revoke.click();
-      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
-      await page.getByTestId('confirm-dialog-confirm').click();
-      await expect(page.getByTestId('revoked-view')).toBeVisible();
-      await expect(page.getByTestId('revoked-view').locator('h1.revoked-title')).toBeVisible();
-      await record('RevokedView');
+      await expect(page.getByTestId('first-call-view').getByRole('radio').first()).toBeVisible();
+      await record('FirstCallView');
     },
   },
   {
@@ -938,7 +934,7 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
         test(`OnboardingView in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
           await switchScenario(request, 'onboarding');
           await page.goto('/');
-          await page.evaluate(() => localStorage.clear());
+          await startAsAskedBrowser(page);
           await page.goto('/pair#code=KXQB-MRTN');
           await setTheme(page, theme);
 
@@ -960,7 +956,7 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           await auditView(page, testInfo, { view: 'PairingView', theme, viewport: vp });
         });
 
-        test(`RevokedView in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
+        test(`PairingView with its reason in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
           await switchScenario(request, 'paired-devices');
           await pair(page, request);
           await setTheme(page, theme);
@@ -980,8 +976,22 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           const confirmBtn = page.getByTestId('confirm-dialog-confirm');
           await confirmBtn.click();
 
-          await expect(page.getByTestId('revoked-view')).toBeVisible();
-          await auditView(page, testInfo, { view: 'RevokedView', theme, viewport: vp });
+          await expect(page.getByTestId('revoked-reason')).toBeVisible();
+          await auditView(page, testInfo, { view: 'PairingView', theme, viewport: vp });
+        });
+
+        test(`FirstCallView in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
+          await switchScenario(request, 'paired-devices');
+          await page.goto('/');
+          await page.evaluate(() => localStorage.clear());
+          await page.goto(`/pair#code=${await openPairingCode(request)}`);
+          await expect(page.getByTestId('first-call-view')).toBeVisible();
+          await page.getByTestId(`first-theme-${theme}`).click();
+          await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+          // The page applied the theme itself; this waits until its colours have changed over.
+          await setTheme(page, theme);
+
+          await auditView(page, testInfo, { view: 'FirstCallView', theme, viewport: vp });
         });
 
         test(`ListenerOffView in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
