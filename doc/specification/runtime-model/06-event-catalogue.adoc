@@ -126,6 +126,7 @@ The events of a chat are sent on the stream of the scope that holds it: a plan's
 
 |`report.sent` |Rep |`report_id`, `kind`, `from` (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#reports[Reports to the Operator])
 |`report.read` |Rep |the `report_id` values read
+|`report.unread` |Rep |the `report_id` values unread again
 |`activity` |A |one entry of the task's activity journal in the journal's own form (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/store-schemas/16-task-queue.adoc#activity-journal[Store Schemas, Activity Journal]): the members of the entry are the members of the payload, none renamed, and the entry's `at` is the event's. The SSE `id` is the entry's `seq`, and the stream opens at the client's `cursor` (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#task-activity[Runtime & Interaction Model, A Task's Activity]). Its fields are untrusted plain text (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/harness-profiles/01-profile-schema.adoc#worker-activity[Harness Profiles Specification, What a Worker Does]); a client keeps an entry whose `kind` it does not know as an entry of an unknown kind
 |===
 
