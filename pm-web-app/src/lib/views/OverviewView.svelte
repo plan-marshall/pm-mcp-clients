@@ -1588,28 +1588,6 @@
           </div>
         </div>
 
-        {#if controlSubject}
-          <!-- The row menu's act runner: the shared panel, without a bar or a side panel. -->
-          <WorkControlPanel
-            bind:this={controlPanel}
-            subjectId={controlSubject.id}
-            subjectKind={controlSubject.kind}
-            projectId={selectedProjectId ?? ''}
-            hideBar={true}
-            onReview={() => {
-              if (controlSubject?.kind === 'epic') {
-                openEpicView(controlSubject.id);
-              }
-            }}
-            onDecompose={() => {
-              if (controlSubject?.kind === 'epic') {
-                openEpicView(controlSubject.id);
-              }
-            }}
-            onChanged={refreshAll}
-          />
-        {/if}
-
         {#if isLoadingDetail}
           <div class="detail-loading">
             <Skeleton shape="card" rows={3} label={$t('overview.details.loading')} />
@@ -1897,6 +1875,29 @@
     object={objectShown ? objectColumn : undefined}
     onMeasure={takeMeasure}
   />
+  {#if controlSubject}
+    <!-- The row menu's act runner: the shared panel, without a bar or a side panel. It stands
+       outside the columns: a window that narrows to the list alone takes the project's column
+       off the page, and a dialog the operator is in must not leave with it. -->
+    <WorkControlPanel
+      bind:this={controlPanel}
+      subjectId={controlSubject.id}
+      subjectKind={controlSubject.kind}
+      projectId={selectedProjectId ?? ''}
+      hideBar={true}
+      onReview={() => {
+        if (controlSubject?.kind === 'epic') {
+          openEpicView(controlSubject.id);
+        }
+      }}
+      onDecompose={() => {
+        if (controlSubject?.kind === 'epic') {
+          openEpicView(controlSubject.id);
+        }
+      }}
+      onChanged={refreshAll}
+    />
+  {/if}
 </div>
 
 <style>

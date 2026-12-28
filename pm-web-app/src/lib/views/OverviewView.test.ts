@@ -284,6 +284,40 @@ describe('OverviewView component', () => {
     expect(await screen.findByTestId('control-dialog-pause')).toBeInTheDocument();
   });
 
+  it('keeps the dialog of a row act while the window narrows to the list alone', async () => {
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
+      subject_id: 'pln-console-history',
+      subject_kind: 'plan',
+      state: 'running',
+      pausing_point: 'task',
+      actions: [
+        { action: 'pause', available: true },
+        { action: 'chat', available: true },
+        { action: 'settings', available: true },
+        { action: 'cancel', available: true },
+      ],
+    });
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
+
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    const row = screen.getAllByTestId('plan-card')[0];
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /Console history of answers/ }),
+    );
+    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Pause' }));
+
+    expect(await screen.findByTestId('control-dialog-pause')).toBeInTheDocument();
+
+    // The project was filled by the app: in one column the list stands alone and the project's
+    // column leaves the page. The dialog the operator is in must not leave with it.
+    reportBox(screen.getByTestId('triage-page'), 600, 800);
+    await waitFor(() => expect(screen.queryByTestId('triage-detail')).toBeNull());
+
+    expect(screen.getByTestId('control-dialog-pause')).toBeInTheDocument();
+  });
+
   it('never renders the project list as tabs, and names the selected link current', async () => {
     render(OverviewView);
     await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
