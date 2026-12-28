@@ -109,7 +109,7 @@ class EventCatalogueGuardTest {
 
     /** A payload record of {@code pm-api}: the events it carries and a payload with every member. */
     private record Payload(Class<?> type, List<EventName> events,
-            Function<EventName, Map<String, Object>> written, boolean everyMember) {
+                           Function<EventName, Map<String, Object>> written, boolean everyMember) {
     }
 
     /** A record whose payload here carries every member the catalogue gives its event. */
