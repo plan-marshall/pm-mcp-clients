@@ -184,7 +184,7 @@ class ScreenCaptureKeysIT {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"PM_MCP_BASE", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "HOME", "PATH", "USER", "HOSTNAME", "LANG",
-            "LC_ALL", "JAVA_TOOL_OPTIONS", "LD_PRELOAD"})
+                        "LC_ALL", "JAVA_TOOL_OPTIONS", "LD_PRELOAD"})
     @DisplayName("a line sets only the variables a capture is for: none that places the client or changes how it starts")
     void lineCannotLeaveTheFixture(String variable) {
         var name = Generators.letterStrings(4, 12).next();
