@@ -3511,6 +3511,31 @@ describe('DecisionView component', () => {
       );
     });
 
+    it('does not ask for a read-back of a part that is hidden again (WR2-111)', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...multipartDecision,
+          parts: multipartDecision.parts.map((part) => ({ ...part, allow_own_words: true })),
+        },
+      ]);
+      const detail = await renderOpen('dec-multipart');
+      await fireEvent.click(
+        within(detail).getByTestId('options-dec-multipart-0').querySelector('input[value="1"]')!,
+      );
+      await waitFor(() =>
+        expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2),
+      );
+      // Part 2 goes to own words; then part 1 loses its answer, and part 2 is hidden with it.
+      await fireEvent.click(within(detail).getAllByText('In my own words')[1]);
+      await fireEvent.click(within(detail).getAllByText('In my own words')[0]);
+      await fireEvent.click(within(detail).getAllByText('In my own words')[0]);
+      await waitFor(() =>
+        expect(within(detail).queryByTestId('options-dec-multipart-1')).toBeNull(),
+      );
+
+      expect(visibleReasonOf(detail, 'Decide')).toHaveTextContent('Answer every part first.');
+    });
+
     it('shows the reason of the grey "Chat about it first" beside it (WR2-112)', async () => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
         { ...mockDecision, id: 'dec-1', plan: undefined, scope: 'machine', address: 'machine/dec-1' },

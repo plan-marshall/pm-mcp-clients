@@ -49,29 +49,21 @@ test.describe('The speech role (PM-WF-24)', () => {
     expect(moved.ok()).toBeTruthy();
   });
 
-  // WR2-347: one line above the dictation and one above the acts, never two with nothing between.
-  test('draws one line between the last role and the dictation, and one above the acts', async ({
-    page,
-  }) => {
+  // WR2-347: one line above the dictation and one above the acts. This state lists no role above
+  // the dictation and the mock has no state for the setup's summary, so the rule that a list ending
+  // right above one of the two draws no line of its own is held by the unit test of the onboarding
+  // view; this test guards the two lines themselves.
+  test('draws one line above the dictation and one above the acts', async ({ page }) => {
     await page.goto('/onboarding');
     await expect(page.getByTestId('roles-screen')).toBeVisible();
     await expect(page.getByTestId('speech-line')).toBeVisible();
-    const rules = await page.getByTestId('roles-screen').evaluate((screen) => {
-      const rows = screen.querySelectorAll('.roles-group:last-child .list-row');
-      return {
-        // This state lists no role above the dictation; where one stands there, it ends without a
-        // rule of its own, so the dictation's line is the only one between the two.
-        lastRole:
-          rows.length === 0 ? '0px' : getComputedStyle(rows[rows.length - 1]).borderBottomWidth,
-        dictation: getComputedStyle(screen.querySelector('[data-testid="speech-line"]'))
-          .borderTopWidth,
-        foot: getComputedStyle(screen.querySelector('[data-testid="wizard-page-footer"]'))
-          .borderTopWidth,
-      };
-    });
-    expect(rules).toEqual({ lastRole: '0px', dictation: '1px', foot: '1px' });
-    // The list that ends right above the acts (the setup's summary) has no state in the mock: the
-    // unit test of the onboarding view holds its rule.
+    const rules = await page.getByTestId('roles-screen').evaluate((screen) => ({
+      dictation: getComputedStyle(screen.querySelector('[data-testid="speech-line"]'))
+        .borderTopWidth,
+      foot: getComputedStyle(screen.querySelector('[data-testid="wizard-page-footer"]'))
+        .borderTopWidth,
+    }));
+    expect(rules).toEqual({ dictation: '1px', foot: '1px' });
   });
 
   test('allows two methods, shows them in the settings, and follows a withdrawn consent', async ({

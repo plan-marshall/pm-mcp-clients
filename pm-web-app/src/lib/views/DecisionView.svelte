@@ -1369,7 +1369,10 @@
       });
     }
     if (allPartsAnswered(dec)) return undefined;
-    const ownWords = dec.parts.some((part, index) => ownWordsMode[keyOf(dec, part, index)]);
+    // A part that is hidden again keeps its own-words mark and offers no read-back: it does not count.
+    const ownWords = dec.parts.some(
+      (part, index) => partAvailable(dec, part, index) && ownWordsMode[keyOf(dec, part, index)],
+    );
     if (ownWords) return $t('decision.confirm.waits', { state: 'read_back' });
     return $t('decision.confirm.waits', { state: dec.parts.length > 1 ? 'parts' : 'choice' });
   }

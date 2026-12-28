@@ -277,7 +277,7 @@
         icon="state.check"
         loading={busy}
         disabled={acceptDisabled}
-        showReason={false}
+        showReason={!findingText}
         disabledReason={acceptReason}
         onclick={accept}
       >
