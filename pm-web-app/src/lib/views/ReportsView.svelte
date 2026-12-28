@@ -598,26 +598,56 @@
     }
   }
 
+  /** The order the reports arrived in, by their id: a later one has the higher number. */
+  const arrivalOrder = new Map<string, number>();
+  let arrivals = 0;
+  /** The arrivals whose report is being read. */
+  const arriving = new Set<string>();
+
   /**
-   * Puts an arrived report at the head of the list. The event names the report and its origin; the
-   * report itself is read, and where it cannot be, the list is.
+   * Puts an arrived report into the list, the newest first. The event names the report and its
+   * origin; the report itself is read, and where it cannot be, the list is. It counts from its
+   * arrival, so a read of it that is reported meanwhile takes the count back.
    *
    * @param reportId the report the event names
    */
   async function addArrivedReport(reportId: string | undefined): Promise<void> {
-    const report = reportId ? await apiClient.getReport(reportId).catch(() => null) : null;
-    if (!isMounted) return;
-    if (!report?.id) {
+    if (!reportId) {
       void loadReports();
       return;
     }
-    if (items.some((shown) => shown.id === report.id)) return;
+    if (arriving.has(reportId) || items.some((shown) => shown.id === reportId)) return;
+    arriving.add(reportId);
+    arrivalOrder.set(reportId, ++arrivals);
     unreadCount++;
+    // A list on its way may be older than this report: it is read again instead of being shown.
     listEpoch++;
-    // Read on another client while its own read ran: the count took it off already.
-    if (countedReadIds.has(report.id)) return;
-    items = [report, ...items];
-    showArrivalNotice(report);
+    const generation = loadGeneration;
+    // The row brings its mark, like the rows of a list: a mark that changes meanwhile waits for it.
+    rowReads += 1;
+    try {
+      const report = await apiClient.getReport(reportId).catch(() => null);
+      if (!isMounted) return;
+      if (!report?.id) {
+        void loadReports();
+        return;
+      }
+      // A list that was asked for after the arrival says itself whether the report is unread.
+      if (generation !== loadGeneration || countedReadIds.has(reportId)) return;
+      insertArrival(report);
+      showArrivalNotice(report);
+    } finally {
+      arriving.delete(reportId);
+      rowReads -= 1;
+      readOwedMarks();
+    }
+  }
+
+  /** @param report the arrived report, which stands below those that arrived after it */
+  function insertArrival(report: ReportItem): void {
+    const order = arrivalOrder.get(report.id) ?? 0;
+    const at = items.findIndex((shown) => (arrivalOrder.get(shown.id) ?? 0) < order);
+    items = items.toSpliced(at < 0 ? items.length : at, 0, report);
   }
 
   /**

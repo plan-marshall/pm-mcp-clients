@@ -44,6 +44,7 @@
   import {
     runtimeStore,
     refreshDecisionsCount,
+    runtimeWasMissed,
     setChatOpen,
   } from '../stores/runtime';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
@@ -173,10 +174,19 @@
   /** The decisions whose own outcome line the reload already wrote; a late event adds no second one. */
   const announcedOwnAnswers = new Set<string>();
 
+  /**
+   * The decisions whose answer was sent and never confirmed, as the response was lost: the runtime
+   * may have taken it, so the event that ends one does not say whose answer it was.
+   */
+  const unconfirmedAnswers = new Set<string>();
+
   /** The names of every decision the list ever held, by its key. */
   const everNamed = new Map<string, string[]>();
 
-  /** The read each announced decision waits for, by its key; the end of the decision drops it. */
+  /**
+   * The read each announced decision waits for, by its key; the end of the decision drops it, and so
+   * does a list that was asked for later, which says itself whether the decision is open.
+   */
   const announcedReads = new Map<string, symbol>();
 
   let unsubscribeEvents: (() => void) | null = null;
@@ -921,6 +931,7 @@
   function acceptAnswer(key: string, requestId: string, answer: string): void {
     // An event that already dropped the decision owns the answer: no words to keep for it.
     if (seenKeys.has(key)) pendingOwnAnswers.set(key, answer);
+    unconfirmedAnswers.delete(key);
     settleAnswer(key, requestId);
   }
 
@@ -935,6 +946,32 @@
     if (settled?.requestId !== requestId) return;
     answering.delete(key);
     for (const [event, data] of settled.held) handleEvent(event, data);
+  }
+
+  /**
+   * Handles an answer that failed: a refusal changed nothing, and a lost response leaves open
+   * whether the runtime took the answer.
+   *
+   * @param dec the decision that was answered
+   * @param requestId the request that failed
+   * @param owner the act that owns the failure's banner
+   * @param err the failure
+   */
+  async function handleFailedAnswer(
+    dec: DecisionEnvelope,
+    requestId: string,
+    owner: string,
+    err: unknown,
+  ): Promise<void> {
+    const key = decisionKeyOf(dec);
+    const isUnconfirmed = runtimeWasMissed(err);
+    if (isUnconfirmed) unconfirmedAnswers.add(key);
+    // Clear only this attempt's record: a newer attempt keeps its own.
+    settleAnswer(key, requestId);
+    // An end that waited for the response has said that the question is over.
+    if (isUnconfirmed && !unconfirmedAnswers.has(key)) return;
+    if (await showsNewerRevision(dec, err)) return;
+    showActFailure(owner, actFailureText(err, $t('decision.answer.failed')));
   }
 
   /**
@@ -1028,6 +1065,13 @@
       // it never stands open over the next decision. An in-place decision owns none of the caller's
       // chat, so its answer never closes the chat beside its caller.
       if (ownsChatOf(key)) hideDecisionChat();
+    } else if (channel !== 'cli' && unconfirmedAnswers.delete(key)) {
+      outcome = { tone: 'neutral', text: $t('decision.outcome.answered_unconfirmed') };
+      // The failure that asked to try again is over with the question.
+      if (errorOwner === `answer:${key}` || errorOwner?.startsWith(`answer:${key}:`)) {
+        clearActFailure(errorOwner);
+      }
+      endChatOf(key, $t('decision.chat.answered', { id: named.id }));
     } else {
       // The event names the channel and not the answer, and no text names the one without the other.
       outcome = { tone: 'neutral', text: $t('decision.refused.already_answered') };
@@ -1081,6 +1125,7 @@
 
   async function readDecisions(keepBanner: boolean): Promise<void> {
     const request = ++decisionsRequest;
+    const announcedBefore = [...announcedReads];
     isLoading = true;
     loadError = null;
     // A reload answers for the act the banner reported too: the act's failure is no longer news.
@@ -1092,6 +1137,9 @@
       const loaded = await apiClient.getDecisions();
       // A response an older read started is dropped: a newer list already answers this view.
       if (request !== decisionsRequest) return;
+      for (const [key, read] of announcedBefore) {
+        if (announcedReads.get(key) === read) announcedReads.delete(key);
+      }
       // A reload can answer for an own answer before its event arrives: keep the displayed order.
       const previous = displayedDecisions;
       for (const dec of loaded) {
@@ -1444,10 +1492,7 @@
       acceptAnswer(decisionKeyOf(dec), requestId, answerText);
       void loadDecisions(true);
     } catch (err: unknown) {
-      // Clear only this attempt's record: a newer confirmation keeps its own.
-      settleAnswer(decisionKeyOf(dec), requestId);
-      if (await showsNewerRevision(dec, err)) return;
-      showActFailure(`answer:${key}`, actFailureText(err, $t('decision.answer.failed')));
+      await handleFailedAnswer(dec, requestId, `answer:${key}`, err);
     } finally {
       isSubmitting[key] = false;
     }
@@ -1495,10 +1540,7 @@
       if (ownsChatOf(decisionKeyOf(dec))) hideDecisionChat();
       void loadDecisions(true);
     } catch (err: unknown) {
-      // Clear only this attempt's record: a newer attempt keeps its own.
-      settleAnswer(decisionKeyOf(dec), requestId);
-      if (await showsNewerRevision(dec, err)) return;
-      showActFailure(`answer:${submittingKey}`, actFailureText(err, $t('decision.answer.failed')));
+      await handleFailedAnswer(dec, requestId, `answer:${submittingKey}`, err);
     } finally {
       isSubmitting[submittingKey] = false;
     }

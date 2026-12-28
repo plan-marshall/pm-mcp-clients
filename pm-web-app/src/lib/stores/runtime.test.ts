@@ -3604,6 +3604,29 @@ describe('the shared stream and the counts', () => {
     await vi.advanceTimersByTimeAsync(DECISION_BURST_MS);
   }
 
+  /** Puts the tab in the background of a browser that may notify. @returns the notifications it shows */
+  function inTheBackground(): { title: string; onclick: (() => void) | null }[] {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+    const shown: { title: string; onclick: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      'Notification',
+      class {
+        static readonly permission = 'granted';
+        onclick: (() => void) | null = null;
+        constructor(readonly title: string) {
+          shown.push(this);
+        }
+      },
+    );
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    vi.spyOn(window, 'focus').mockImplementation(() => {});
+    return shown;
+  }
+
   it('reads an opened decision at its address and says what it asks', async () => {
     vi.useFakeTimers();
     vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
@@ -3638,25 +3661,7 @@ describe('the shared stream and the counts', () => {
   });
 
   it('notifies of a decision it cannot read, and opens it at the address the event names', async () => {
-    // Arrange: a tab in the background, whose browser may notify
-    vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-      vi.restoreAllMocks();
-    });
-    const shown: { title: string; onclick: (() => void) | null }[] = [];
-    vi.stubGlobal(
-      'Notification',
-      class {
-        static readonly permission = 'granted';
-        onclick: (() => void) | null = null;
-        constructor(readonly title: string) {
-          shown.push(this);
-        }
-      },
-    );
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    vi.spyOn(window, 'focus').mockImplementation(() => {});
+    const shown = inTheBackground();
     vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
     vi.spyOn(apiClient, 'getDecision').mockRejectedValue(new ClientError('network_offline'));
 
@@ -3672,6 +3677,103 @@ describe('the shared stream and the counts', () => {
     expect(get(runtimeStore)).toMatchObject({
       currentRoute: 'decision',
       selectedDecisionId: 'fix-relay/Q-unread',
+    });
+  });
+
+  it('makes one notification of what arrives within a second, however long the reads take', async () => {
+    const shown = inTheBackground();
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getDecision').mockImplementation(
+      async ({ id }) =>
+        await new Promise((resolve) =>
+          setTimeout(
+            () => resolve({ id, scope: 'plan', address: `fix-relay/${id}` } as DecisionEnvelope),
+            id === 'Q-slow' ? 1_400 : 0,
+          ),
+        ),
+    );
+
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-quick'));
+    await vi.advanceTimersByTimeAsync(100);
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-slow'));
+    await vi.advanceTimersByTimeAsync(3 * DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual([
+      translate('en', 'decision.notify.several', { count: 2 }),
+    ]);
+  });
+
+  it('names the subject in the notification once the decision is read', async () => {
+    const shown = inTheBackground();
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getDecision').mockResolvedValue({
+      id: 'Q-named',
+      scope: 'plan',
+      address: 'fix-relay/Q-named',
+      subject: 'plan fix-relay',
+    } as DecisionEnvelope);
+
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-named'));
+    await endTheBurst();
+
+    expect(shown.map((notification) => notification.title)).toEqual([
+      translate('en', 'decision.notify.title', {
+        subject: 'other',
+        name: 'fix-relay',
+        kind: 'decision',
+      }),
+    ]);
+  });
+
+  describe('when the pairing ended', () => {
+    it('says nothing of a report or a decision that was still being read', async () => {
+      const shown = inTheBackground();
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+      const report = Promise.withResolvers<ReportItem>();
+      const decision = Promise.withResolvers<DecisionEnvelope>();
+      vi.spyOn(apiClient, 'getReport').mockReturnValue(report.promise);
+      vi.spyOn(apiClient, 'getDecision').mockReturnValue(decision.promise);
+      handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+      handleRuntimeEvent('decision.opened', decisionEvent('Q-late'));
+
+      endPairing({ reason: 'device_revoked' });
+      report.resolve({ id: 'rep-1', subject: 'a subject' } as ReportItem);
+      decision.resolve({ id: 'Q-late', title: 'a title' } as DecisionEnvelope);
+      await endTheBurst();
+
+      expect(get(runtimeStore).quietReportNotice ?? null).toBeNull();
+      expect(get(runtimeStore).quietDecisionNotice ?? null).toBeNull();
+      expect(shown).toEqual([]);
+    });
+
+    it('takes back what it said, and the notification that waits', async () => {
+      const shown = inTheBackground();
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+      vi.spyOn(apiClient, 'getReport').mockResolvedValue({
+        id: 'rep-1',
+        subject: 'a subject',
+      } as ReportItem);
+      vi.spyOn(apiClient, 'getDecision').mockResolvedValue({
+        id: 'Q-said',
+        title: 'a title',
+        scope: 'plan',
+        address: 'fix-relay/Q-said',
+      } as DecisionEnvelope);
+      handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+      handleRuntimeEvent('decision.opened', decisionEvent('Q-said'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(get(runtimeStore)).toMatchObject({
+        quietReportNotice: 'a subject',
+        quietDecisionNotice: 'a title',
+      });
+
+      endPairing({ reason: 'device_revoked' });
+      await endTheBurst();
+
+      expect(get(runtimeStore)).toMatchObject({ quietReportNotice: null, quietDecisionNotice: null });
+      expect(shown).toEqual([]);
     });
   });
 
@@ -3860,98 +3962,13 @@ function catalogueNames(): Set<string> {
   return names;
 }
 
-/** Every event of the catalogue, written out: a name the store follows is one of these. */
-const CATALOGUE_NAMES: readonly string[] = [
-  'reset',
-  'stream.closed',
-  'runtime.draining',
-  'runtime.drain_withdrawn',
-  'runtime.stopping',
-  'runtime.upgrading',
-  'runtime.upgraded',
-  'runtime.upgrade_failed',
-  'system.metrics',
-  'cleanup.job_opened',
-  'cleanup.decided',
-  'cleanup.progress',
-  'cleanup.done',
-  'device.paired',
-  'device.renamed',
-  'device.revoked',
-  'listener.changed',
-  'settings.changed',
-  'favourites.changed',
-  'workflow.unit_put',
-  'workflow.unit_deleted',
-  'project.work_started',
-  'project.work_ended',
-  'project.changed',
-  'project.mark_changed',
-  'scope.started',
-  'scope.ended',
-  'phase.changed',
-  'plan.wait_changed',
-  'activity.changed',
-  'plan.revision_queued',
-  'needs_operator.changed',
-  'condition.raised',
-  'condition.cleared',
-  'hold.opened',
-  'hold.changed',
-  'hold.cleared',
-  'epic.row_changed',
-  'plan.change_captured',
-  'task.off_track',
-  'state.entered',
-  'state.left',
-  'subworkflow.called',
-  'subworkflow.returned',
-  'step.opened',
-  'step.closed',
-  'instance.changed',
-  'tokens.changed',
-  'progress.changed',
-  'check.result',
-  'decision.opened',
-  'decision.changed',
-  'decision.answered',
-  'decision.closed',
-  'source.added',
-  'source.removed',
-  'source.flagged',
-  'entry.started',
-  'entry.abandoned',
-  'entry.moved',
-  'task.offered',
-  'task.ended',
-  'job.started',
-  'job.ended',
-  'worker.started',
-  'worker.recycled',
-  'worker.replaced',
-  'epic.auto_changed',
-  'epic.register_changed',
-  'epic.decomposition_changed',
-  'epic.mark_changed',
-  'chat.turn.started',
-  'chat.turn.delta',
-  'chat.turn.progress',
-  'chat.turn.completed',
-  'chat.proposal',
-  'chat.ended',
-  'report.sent',
-  'report.read',
-  'activity',
-];
-
 describe('the runtime events the store matches', () => {
-  it('holds the written-out catalogue against EventName', () => {
-    expect([...CATALOGUE_NAMES].sort()).toEqual([...catalogueNames()].sort());
-  });
-
   it('follows only names of the catalogue, without an exception', () => {
     expect(RUNTIME_EVENT_NAMES.length).toBeGreaterThan(10);
-    expect(RUNTIME_EVENT_NAMES.filter((event) => !CATALOGUE_NAMES.includes(event))).toEqual([]);
+    const catalogue = catalogueNames();
+    // A source read that finds no name would let every name pass as unknown, never as known.
+    expect(catalogue).toContain('decision.opened');
+    expect(RUNTIME_EVENT_NAMES.filter((event) => !catalogue.has(event))).toEqual([]);
   });
 
   it('pins the set as a literal inventory, so a dropped member fails', () => {

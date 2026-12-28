@@ -706,8 +706,9 @@ function decodedCode(written: string): string {
 }
 
 /**
- * @param err the failure of a pairing
- * @returns whether the runtime gave no answer, which says nothing about the code
+ * @param err the failure of a request
+ * @returns whether the runtime gave no answer, which says nothing about a code, nor whether an answer
+ *   was taken
  */
 export function runtimeWasMissed(err: unknown): boolean {
   const message = err instanceof Error ? err.message : '';
@@ -1014,6 +1015,7 @@ export function endPairing(info: RevokedInfo, assumed = false): void {
   // The page of an ended pairing keeps no list of what a lost pairing waits for.
   resetAttention();
   forgetMachineSpeech();
+  forgetArrivals();
 }
 
 /** Opens the page of a browser without a pairing: the first visit's, or the ended pairing's. */
@@ -1438,8 +1440,12 @@ export interface DecisionAnnouncer {
   prime: () => Promise<void>;
   /** A decision arrived; it is announced once, inside its burst. */
   decisionOpened: (decision: AnnouncedDecision) => void;
+  /** An arrived decision was read: a burst that has not shown yet names its subject by the read. */
+  decisionRead: (decision: AnnouncedDecision) => void;
   /** A decision closed; it is dropped from a burst that has not shown yet. */
   decisionClosed: (closed: AddressedDecision) => void;
+  /** The pairing that may read the decisions ended: the burst that has not shown yet is dropped. */
+  pairingEnded: () => void;
 }
 
 /**
@@ -1512,9 +1518,18 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
       timer ??= deps.setTimer(flush, DECISION_BURST_MS);
     },
 
+    decisionRead(read: AnnouncedDecision): void {
+      const key = decisionKeyOf(read);
+      burst = burst.map((decision) => (decisionKeyOf(decision) === key ? read : decision));
+    },
+
     decisionClosed(closed: AddressedDecision): void {
       const key = decisionKeyOf(closed);
       burst = burst.filter((decision) => decisionKeyOf(decision) !== key);
+    },
+
+    pairingEnded(): void {
+      burst = [];
     },
   };
 }
@@ -1596,8 +1611,9 @@ const openedReads = new Map<string, symbol>();
 
 /**
  * Announces an opened decision. The event names the decision; what it asks is read at its address.
- * A decision that ended before the read answered is not announced, and one that cannot be read is
- * still announced, by what the event names and without its subject.
+ * The notification's burst begins with the arrival, whatever the read takes: one that is not read
+ * by its end, or cannot be, is announced by what the event names and without its subject. A decision
+ * that ended before the read answered is not announced.
  *
  * @param data the payload of `decision.opened`
  */
@@ -1609,6 +1625,7 @@ async function announceDecision(data: unknown): Promise<void> {
     const read = Symbol(key);
     let isGone = false;
     openedReads.set(key, read);
+    decisionAnnouncer.decisionOpened(named);
     try {
       opened = await apiClient.getDecision(named);
     } catch (err: unknown) {
@@ -1616,12 +1633,26 @@ async function announceDecision(data: unknown): Promise<void> {
     }
     if (openedReads.get(key) !== read) return;
     openedReads.delete(key);
-    if (isGone) return;
+    if (isGone) {
+      decisionAnnouncer.decisionClosed(named);
+      return;
+    }
+    if (opened) decisionAnnouncer.decisionRead(opened);
   }
-  const announced = opened ?? named;
-  if (announced) decisionAnnouncer.decisionOpened(announced);
   const notice = opened?.title || translate(get(currentLocale), 'decision.arrival.quiet');
   runtimeStore.update((s) => ({ ...s, quietDecisionNotice: notice }));
+}
+
+/**
+ * Takes back what the ended pairing let this page say: the notices on screen, the notification that
+ * waits for its burst, and the reads on their way, whose answers would name a report or a decision
+ * on the page of a browser that may no longer read them.
+ */
+function forgetArrivals(): void {
+  latestArrival += 1;
+  openedReads.clear();
+  decisionAnnouncer.pairingEnded();
+  runtimeStore.update((s) => ({ ...s, quietReportNotice: null, quietDecisionNotice: null }));
 }
 
 /** A new or closed decision: one re-read of the open count, the announcement and the arrival notice. */

@@ -66,6 +66,9 @@
     draining: 'wait',
   };
 
+  /** The places of the check list up to the switch of the links: a failure there changed nothing. */
+  const STEPS_BEFORE_SWITCH: ReadonlySet<string> = new Set(['fetch', 'verify', 'install']);
+
   /** Where the upgrade is: offered, consented to, running, failed, or waiting to reload. */
   type UpgradePhase = 'idle' | 'consent' | 'progress' | 'withdrawn' | 'failed' | 'reload';
   let upgradePhase = $state<UpgradePhase>('idle');
@@ -247,6 +250,13 @@
         step: PLACE_OF_STEP[step ?? ''] ?? upgradeInfo.step,
         withdrawable,
       };
+      return;
+    }
+    if (event === 'runtime.stopping') {
+      // Once the runtime stops for the upgrade, nothing more is offered (`system.adoc#upgrade-progress`).
+      if (upgradePhase === 'progress') {
+        upgradeInfo = { ...upgradeInfo, step: 'stop', withdrawable: false };
+      }
       return;
     }
     if (event === 'runtime.upgraded') {
@@ -481,8 +491,9 @@
 
   /**
    * The sentence of a failed upgrade: a rollback says that the new release did not start and the
-   * installed one runs again; without one nothing was changed. The event names no step, so a client
-   * that saw none says the reason alone.
+   * installed one runs again; a failure before the links are switched changed nothing. The event
+   * names no step, so a client that saw none says the reason alone, and so does one that saw the
+   * links switched and hears of no rollback: nothing says which release runs then.
    */
   const upgradeFailure = $derived.by(() => {
     const reason = upgradeInfo.reason ?? $t('system.figure.unavailable');
@@ -492,8 +503,9 @@
       installed: upgradeInfo.installed ?? snapshot?.runtime.version ?? '',
     };
     if (upgradeInfo.rolledBack) return $t('system.upgrade.failed_start', releases);
-    if (!upgradeInfo.step) return reason;
-    return $t('system.upgrade.failed_before', { ...releases, step: upgradeInfo.step });
+    const { step } = upgradeInfo;
+    if (!step || !STEPS_BEFORE_SWITCH.has(step)) return reason;
+    return $t('system.upgrade.failed_before', { ...releases, step });
   });
 
   /**

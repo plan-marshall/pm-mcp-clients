@@ -1325,6 +1325,31 @@ describe('DecisionView component', () => {
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
     });
 
+    it.each([
+      ['arrives before the answer is given up', true],
+      ['arrives after the answer was given up', false],
+    ])('leaves open whose answer it was when the response is lost and the end %s', async (_case, isFirst) => {
+      const emit = captureEvents();
+      let lose: (error: Error) => void = () => {};
+      vi.mocked(apiClient.answerDecision).mockReturnValue(
+        new Promise((_resolve, reject) => (lose = reject)),
+      );
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+
+      const end = () => emit('decision.answered', eventOf(mockDecision, { channel: 'web' }));
+      const giveUp = () => act(() => lose(new ClientError('timeout')));
+      for (const step of isFirst ? [end, giveUp] : [giveUp, end]) await step();
+
+      expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(
+        'The question is answered; whether by your answer is not confirmed.',
+      );
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+      // The question is over: nothing asks to try again.
+      expect(screen.queryByText(/Try again/)).toBeNull();
+    });
+
     it('names the own answer to a waiver by the act that gave it', async () => {
       const emit = captureEvents();
       const detail = await renderOpen('WR-001');
@@ -1339,6 +1364,24 @@ describe('DecisionView component', () => {
       expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(
         'Decided: Waive the gate',
       );
+    });
+
+    it('leaves out a decision whose own read is older than a list without it', async () => {
+      const emit = captureEvents();
+      render(DecisionView);
+      await screen.findByText('Select merge strategy');
+      const late = { ...mockDecision, id: 'dec-900', title: 'Asked and answered', address: undefined };
+      const read = Promise.withResolvers<DecisionEnvelope>();
+      vi.mocked(apiClient.getDecision).mockReturnValue(read.promise);
+      await emit('decision.opened', eventOf(late));
+      vi.mocked(apiClient.getDecisions).mockClear();
+
+      // The list that is read after the announcement does not hold the decision any more.
+      await emit('decision.opened', {});
+      await waitFor(() => expect(apiClient.getDecisions).toHaveBeenCalled());
+      await act(() => read.resolve(late as DecisionEnvelope));
+
+      expect(rowOf('dec-900')).toBeNull();
     });
 
     it('says that a decision was answered elsewhere, and invents no answer', async () => {

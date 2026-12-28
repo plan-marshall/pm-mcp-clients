@@ -248,14 +248,21 @@ describe('EpicDecompositionView', () => {
       deliver = callback;
       return () => {};
     });
+    vi.spyOn(apiClient, 'getEpicProcess').mockResolvedValue({
+      title: 'Relay hardening',
+    } as Awaited<ReturnType<typeof apiClient.getEpicProcess>>);
     const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
     render(EpicDecompositionView);
     await screen.findByTestId('plan-relay-cursor-order');
     read.mockClear();
 
+    // The change of this epic follows: once its read ran, a read for the other one would have too.
     deliver?.('epic.decomposition_changed', cutChangedOf('platform-setup'));
+    deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
 
-    expect(read).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(read).toHaveBeenCalled());
+    await tick();
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the loading state when a reload overtakes the first read', async () => {

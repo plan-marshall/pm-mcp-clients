@@ -663,7 +663,7 @@ describe('SystemView component', () => {
     });
 
     const failed = await screen.findByTestId('upgrade-failed');
-    expect(failed).toHaveTextContent('failed while verify: digest_mismatch');
+    expect(failed).toHaveTextContent('failed while verifying: digest_mismatch');
     expect(screen.getByRole('button', { name: /Try again/i })).toBeInTheDocument();
   });
 
@@ -838,7 +838,7 @@ describe('SystemView component', () => {
         'without a rollback',
         false,
         'digest_mismatch',
-        'The upgrade to 0.10.0 failed while verify: digest_mismatch. 0.9.1 keeps running; nothing was changed.',
+        'The upgrade to 0.10.0 failed while verifying: digest_mismatch. 0.9.1 keeps running; nothing was changed.',
       ],
       [
         'with a rollback',
@@ -856,6 +856,50 @@ describe('SystemView component', () => {
       });
 
       expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(sentence);
+    });
+
+    it.each([
+      ['fetching', 'Die Aktualisierung auf 0.10.0 ist beim Holen fehlgeschlagen'],
+      ['verifying', 'Die Aktualisierung auf 0.10.0 ist beim Prüfen fehlgeschlagen'],
+      ['unpacking', 'Die Aktualisierung auf 0.10.0 ist beim Installieren fehlgeschlagen'],
+    ])('names the step %s of a failure in German too', async (step, sentence) => {
+      await renderUpgrading(step);
+      useCatalogue('de');
+
+      eventHandler?.('runtime.upgrade_failed', {
+        version: '0.10.0',
+        reason: 'fetch_failed',
+        rolled_back: false,
+      });
+
+      expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(sentence);
+    });
+
+    it('claims no running release for a failure after the links were switched and not switched back', async () => {
+      await renderUpgrading('draining', false);
+
+      eventHandler?.('runtime.upgrade_failed', {
+        version: '0.10.0',
+        reason: 'successor_unresponsive',
+        rolled_back: false,
+      });
+
+      const failed = await screen.findByTestId('upgrade-failed');
+      expect(failed).toHaveTextContent('successor_unresponsive');
+      expect(failed).not.toHaveTextContent('keeps running');
+    });
+
+    it('offers nothing more once the runtime stops for the upgrade', async () => {
+      await renderUpgrading('draining', false);
+      expect(screen.getByRole('button', { name: 'Upgrade now' })).toBeInTheDocument();
+
+      eventHandler?.('runtime.stopping', { then: 'restart' });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('upgrade-step-stop')).toHaveClass('upgrade-step--running'),
+      );
+      expect(screen.queryByRole('button', { name: 'Upgrade now' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Withdraw the upgrade' })).toBeNull();
     });
 
     it('names no step of a failure when it saw none, as the event carries none', async () => {
@@ -908,7 +952,7 @@ describe('SystemView component', () => {
 
       expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'now');
       expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(
-        'The upgrade to 0.10.0 failed while fetch: Reload the view and choose an act the state offers',
+        'The upgrade to 0.10.0 failed while fetching: Reload the view and choose an act the state offers',
       );
     });
 

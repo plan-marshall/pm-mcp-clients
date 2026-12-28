@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ReportsView from './ReportsView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -801,6 +801,104 @@ describe('ReportsView component', () => {
     expect(notice).toHaveAttribute('aria-live', 'polite');
     expect(notice).toHaveTextContent('2 new reports · relay-hardening');
     expect(document.title).toBe(originalTitle);
+  });
+
+  describe('an arrival whose own read is slow', () => {
+    /** @param id the id of a report @returns the report, unread, of the project `pm-mcp-clients` */
+    function arrivedReport(id: string): ReportItem {
+      return {
+        id,
+        from: { project: 'pm-mcp-clients' },
+        kind: 'plan.started',
+        subject: `subject of ${id}`,
+        created_at: '2026-10-21T10:00:00Z',
+        created: 'today 10:00',
+      };
+    }
+
+    /** Announces reports whose reads wait. @returns the act that answers the read of one of them */
+    async function announce(...ids: string[]): Promise<(id: string) => Promise<void>> {
+      const reads = new Map(ids.map((id) => [id, Promise.withResolvers<ReportItem>()]));
+      vi.spyOn(apiClient, 'getReport').mockImplementation((id) => reads.get(id)!.promise);
+      for (const id of ids) eventHandler?.('report.sent', { report_id: id });
+      await tick();
+      return async (id) => {
+        await act(() => reads.get(id)?.resolve(arrivedReport(id)));
+      };
+    }
+
+    /** @returns the ids of the rows, as they stand */
+    function shownIds(): (string | null)[] {
+      return [...document.querySelectorAll('.report-card')].map((card) =>
+        card.getAttribute('data-report-id'),
+      );
+    }
+
+    it('counts nothing when the report was read elsewhere meanwhile', async () => {
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+        items: [],
+        unread_count: 0,
+        has_older: false,
+        older_count: 0,
+      });
+      render(ReportsView);
+      await waitFor(() => expect(apiClient.getReports).toHaveBeenCalled());
+      await act(() => {});
+      const answer = await announce('rep-9001');
+
+      eventHandler?.('report.read', { report_ids: ['rep-9001'] });
+      await answer('rep-9001');
+
+      expect(shownIds()).toEqual([]);
+      expect(screen.queryByText(/\d+ unread/)).toBeNull();
+    });
+
+    it('leaves the list alone that was read after the arrival and does not hold it', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      const before = shownIds();
+      const answer = await announce('rep-9001');
+      const lists = vi.mocked(apiClient.getReports).mock.calls.length;
+
+      eventHandler?.('report.read', {});
+      await waitFor(() =>
+        expect(vi.mocked(apiClient.getReports).mock.calls.length).toBeGreaterThan(lists),
+      );
+      await act(() => {});
+      await answer('rep-9001');
+
+      expect(shownIds()).toEqual(before);
+    });
+
+    it('keeps the newest arrival first, whichever read answers last', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      const answer = await announce('rep-9001', 'rep-9002');
+
+      await answer('rep-9002');
+      await answer('rep-9001');
+
+      expect(shownIds().filter((id) => id?.startsWith('rep-900'))).toEqual([
+        'rep-9002',
+        'rep-9001',
+      ]);
+    });
+
+    it('reads the marks again once its row is there when a mark changed meanwhile', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      const answer = await announce('rep-9001');
+      const lists = vi.mocked(apiClient.getReports).mock.calls.length;
+
+      eventHandler?.('project.mark_changed', {});
+      await tick();
+      expect(vi.mocked(apiClient.getReports).mock.calls).toHaveLength(lists);
+      await answer('rep-9001');
+
+      await waitFor(() =>
+        expect(vi.mocked(apiClient.getReports).mock.calls).toHaveLength(lists + 1),
+      );
+    });
   });
 
   /** @param value the filter text @returns the filter input */
