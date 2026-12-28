@@ -116,6 +116,7 @@ public final class StateDialogue {
     private static final String STEP_DONE = "onboard.step.done";
     private static final String DONE = "done";
     private static final String ONBOARD_COMPLETED = "onboard.completed";
+    private static final String LANGUAGE_CHOOSE = "language.choose";
     private static final String PROJECT_COMPLETED = "project.completed";
     private static final String TOTAL_PARAM = "total";
 
@@ -1344,6 +1345,10 @@ public final class StateDialogue {
         }
         lines.addAll(SpeechDialogue.consentContent(locale, frame));
         addFacts(lines, frame);
+        if (LANGUAGE_CHOOSE.equals(frame.stateId())) {
+            // The terminal records the machine's languages; a browser keeps one of its own.
+            lines.add(MessageCatalogue.format(locale, "onboard.language.choose.web_note", Map.of()));
+        }
         var speech = SpeechDialogue.overviewLine(locale, frame);
         if (speech != null) {
             lines.add(speech);

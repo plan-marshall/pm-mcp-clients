@@ -4,7 +4,6 @@
   import OnboardingView from './OnboardingView.svelte';
   import SettingsView from './SettingsView.svelte';
   import ProcessDesigner from './ProcessDesigner.svelte';
-  import RevokedView from './RevokedView.svelte';
   import ListenerOffView from './ListenerOffView.svelte';
   import OverviewView from './OverviewView.svelte';
   import InboxView from './InboxView.svelte';
@@ -28,7 +27,7 @@
 </script>
 
 {#if $runtimeStore.currentRoute === 'revoked'}
-  <RevokedView />
+  <PairingView />
 {:else if $runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'}
   <ListenerOffView />
 {:else if $runtimeStore.currentRoute === 'start'}
@@ -41,8 +40,8 @@
   {/key}
 {:else if !$runtimeStore.isPaired}
   <PairingView />
-{:else if $runtimeStore.currentRoute === 'onboarding' || $runtimeStore.currentRoute === 'project-onboarding' || (!$runtimeStore.isOnboarded && !$runtimeStore.isOffline)}
-  <!-- The onboarding routes, and every route of a machine that is not onboarded while it answers. -->
+{:else if $runtimeStore.currentRoute === 'onboarding' || $runtimeStore.currentRoute === 'project-onboarding' || (!$runtimeStore.isOnboarded && !$runtimeStore.isOffline && !$runtimeStore.statusOwed)}
+  <!-- The onboarding routes, and every route of a machine that was read, answers and is not onboarded. -->
   <OnboardingView />
 {:else if $runtimeStore.currentRoute === 'inbox'}
   <InboxView />

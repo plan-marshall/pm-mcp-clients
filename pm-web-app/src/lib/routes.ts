@@ -363,7 +363,7 @@ export const ROUTE_TITLES: Record<AppRoute, (state: TitleState) => RouteTitle> =
   cleanup: () => plainTitle('system.view.title'),
   designer: () => plainTitle('designer.view.title'),
   start: startTitle,
-  revoked: () => plainTitle('devices.revoked.title'),
+  revoked: () => plainTitle('web.revoked.page.title'),
   'listener-off': () => plainTitle('web.entry.lan_off.title'),
 };
 

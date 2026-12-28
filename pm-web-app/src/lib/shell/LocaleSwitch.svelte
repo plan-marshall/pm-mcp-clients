@@ -1,36 +1,32 @@
 <script lang="ts">
   import { get } from 'svelte/store';
-  import { t, currentLocale, setLocale, type Locale } from '../i18n';
-  import Button from '../components/Button.svelte';
+  import { t, currentLocale, LOCALES, setLocale, type Locale } from '../i18n';
   import RadioGroup from '../components/RadioGroup.svelte';
 
   /**
-   * The interface language of this browser.
+   * The language of the app in this browser: one native radio group, applied at once.
    *
-   * The compact `toggle` form stands on the entry pages: it names the other language (`DE` while the
-   * screen is English) and switches on one click. The `choice` form marks which language the screen
-   * shows now, for the settings page, where a switch is a deliberate setting rather than a quick
-   * toggle. The chosen locale stays `i18n`'s, under `pm_locale`.
+   * It stands where the browser is asked once (the first call) and in the settings' tab _This
+   * browser_, and nowhere else (`README.adoc`, Themes). A language is written in itself in both
+   * packs, so a person who cannot read the page still finds theirs. The chosen locale stays
+   * `i18n`'s, under `pm_locale`.
    */
   interface Props {
-    /** A prefix for the control's test id, so several controls on one page stay distinguishable. */
-    idPrefix?: string;
-    /** `toggle` (the entry pages) or `choice` (the settings page). */
-    variant?: 'toggle' | 'choice';
-    /** The choice form's visible legend. */
-    legend?: string;
+    /** A prefix for the control's name and test ids, so controls stay distinguishable. */
+    idPrefix: string;
+    /** The visible legend. */
+    legend: string;
+    /** Whether a choice is kept at once; the first call keeps it with its own Save. */
+    keep?: boolean;
   }
 
-  let { idPrefix = '', variant = 'toggle', legend }: Props = $props();
+  let { idPrefix, legend, keep = true }: Props = $props();
 
-  const prefix = $derived(idPrefix ? `${idPrefix}-` : '');
-  const languages = $derived([
-    { value: 'en', label: $t('onboard.value.en') },
-    { value: 'de', label: $t('onboard.value.de') },
-  ]);
-  const other = $derived($currentLocale === 'en' ? 'de' : 'en');
+  const languages = $derived(
+    LOCALES.map((value) => ({ value, label: $t(`onboard.language.name.${value}`) })),
+  );
 
-  /** The language the choice form marks; it always follows the language the screen really shows. */
+  /** The language the control marks; it always follows the language the screen really shows. */
   let chosen = $state<Locale>(get(currentLocale));
 
   $effect(() => {
@@ -44,30 +40,17 @@
    * @param value the language the person chose
    */
   async function chooseLanguage(value: string): Promise<void> {
-    await setLocale(value as Locale);
+    await setLocale(value as Locale, { keep });
     chosen = get(currentLocale);
   }
 </script>
 
-{#if variant === 'choice'}
-  <RadioGroup
-    legend={legend ?? $t('web.frame.toggle_language')}
-    name={`${prefix}language`}
-    bind:value={chosen}
-    options={languages}
-    testid={`${prefix}language-choice`}
-    optionTestIdPrefix={`${prefix}language`}
-    onchange={(value) => void chooseLanguage(value)}
-  />
-{:else}
-  <Button
-    variant="secondary"
-    size="sm"
-    data-testid={`${prefix}language-toggle`}
-    aria-label={`${$t('web.frame.toggle_language')}: ${other === 'de' ? 'DE' : 'EN'}`}
-    data-advisory={$t('web.frame.toggle_language.title')}
-    on:click={() => void setLocale(other)}
-  >
-    {other === 'de' ? 'DE' : 'EN'}
-  </Button>
-{/if}
+<RadioGroup
+  {legend}
+  name={`${idPrefix}-language`}
+  bind:value={chosen}
+  options={languages}
+  testid={`${idPrefix}-language-choice`}
+  optionTestIdPrefix={`${idPrefix}-language`}
+  onchange={(value) => void chooseLanguage(value)}
+/>

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 /**
  * The number the heading names as unread. The scenario also announces a read of a report outside
@@ -23,7 +24,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
 
     // Clear localStorage and pair with code
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
   });
@@ -253,7 +254,7 @@ test.describe('Reports: paths, details, and the quiet notice (UC-PLN-6)', () => 
     expect(res.ok()).toBeTruthy();
 
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
     await page
@@ -368,7 +369,7 @@ test.describe('Reports: token tables fit the card at 1024 px (VA-17)', () => {
     expect(res.ok()).toBeTruthy();
 
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
     await page.locator('.nav-rail').getByRole('link', { name: /Reports/i }).click();

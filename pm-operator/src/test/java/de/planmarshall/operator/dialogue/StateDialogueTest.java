@@ -128,6 +128,7 @@ class StateDialogueTest {
         assertTrue(output.contains("[1/7] Language \u00b7 Choose your languages"), output);
         assertTrue(output.contains("Interface language: Deutsch"), output);
         assertTrue(output.contains("Model language: same as above"), output);
+        assertTrue(output.contains("The web app asks each browser for its own language."), output);
         assertTrue(output.contains("This machine is ready"), output);
         assertFalse(output.contains(MODE), "a raw state id reached the screen: " + output);
         assertFalse(output.contains(LANGUAGE), "a raw state id reached the screen: " + output);

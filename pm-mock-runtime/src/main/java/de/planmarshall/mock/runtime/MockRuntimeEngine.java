@@ -3877,7 +3877,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 KEY_REASON, StreamClosedEvent.DEVICE_REVOKED.wire(),
                 KEY_DETAILS, "Revoked",
                 "revoked_by", isWeb ? "another device" : "the terminal client",
-                "revoked_at", "today at 14:10"
+                "revoked_at", Instant.now().toString()
         ));
     }
 

@@ -1,16 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import path from 'node:path';
-import { get } from 'svelte/store';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/svelte';
 import OnboardingView from './OnboardingView.svelte';
 import { apiClient, type OnboardingState } from '../api/client';
 import { runtimeStore } from '../stores/runtime';
-import { currentLocale, messagesStore } from '../i18n';
-import { themeChoiceStore } from '../shell/preferences';
-import { applyTheme } from '../theme';
 import { makeRuntimeState } from '../test/runtimeState';
-import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
-import { loadMessages } from '../../test/catalogue-fixture';
 
 describe('OnboardingView component', () => {
   beforeEach(() => {
@@ -360,108 +353,10 @@ describe('OnboardingView component', () => {
     });
   });
 
-  describe('the choices', () => {
-    /**
-     * Puts the language, the theme and the document back where the next case starts from, whatever
-     * the run did.
-     */
-    function restoreChoices(): void {
-      currentLocale.set('en');
-      messagesStore.set(loadMessages('en'));
-      themeChoiceStore.set('system');
-      // The light theme is what `system` resolves to here (no matchMedia); it makes the dark this
-      // case applies an observable change rather than the state the previous case left.
-      applyTheme('light');
-    }
+  it('carries neither theme nor language nor a brand of its own', () => {
+    render(OnboardingView);
 
-    it('offers the theme and language choices in the machine branch and applies them at once', async () => {
-      restoreChoices();
-      expect(document.documentElement.dataset.theme).toBe('light');
-      vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
-        loadMessages(locale as 'en' | 'de'),
-      );
-
-      try {
-        render(OnboardingView);
-
-        // The machine branch draws the step frame; the project branch draws its own view instead.
-        screen.getByTestId('onboarding-view');
-        const preferences = screen.getByTestId('onboarding-preferences');
-        expect(within(preferences).getByTestId('onboarding-theme-dark')).toBeInTheDocument();
-        expect(within(preferences).getByTestId('onboarding-language-toggle')).toBeInTheDocument();
-
-        await fireEvent.click(within(preferences).getByRole('radio', { name: 'Dark' }));
-        expect(get(themeChoiceStore)).toBe('dark');
-        expect(document.documentElement.dataset.theme).toBe('dark');
-
-        await fireEvent.click(within(preferences).getByTestId('onboarding-language-toggle'));
-        await waitFor(() => expect(get(currentLocale)).toBe('de'));
-        // The texts are in the other language now: the theme option reads German.
-        expect(within(preferences).getByTestId('onboarding-theme-dark')).toHaveTextContent('Dunkel');
-      } finally {
-        restoreChoices();
-      }
-    });
-
-    it('offers the same choices in the project-onboarding branch and applies them at once', async () => {
-      restoreChoices();
-      expect(document.documentElement.dataset.theme).toBe('light');
-      runtimeStore.update((state) => ({
-        ...state,
-        currentRoute: 'project-onboarding',
-        selectedProjectId: 'pm-mcp-clients',
-        currentState: { state: 'project.checkout', summary: 'Check the checkout' },
-      }));
-      vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
-        loadMessages(locale as 'en' | 'de'),
-      );
-      // The branch's own body reads a run; a failed read leaves the header this case names.
-      vi.spyOn(apiClient, 'getProjectOnboarding').mockRejectedValue(new Error('offline'));
-
-      try {
-        render(OnboardingView);
-
-        // The project branch's own view answers the failed read: the machine frame never draws it.
-        await screen.findByTestId('project-onboarding-error');
-        const preferences = screen.getByTestId('onboarding-preferences');
-        expect(within(preferences).getByTestId('onboarding-theme-dark')).toBeInTheDocument();
-        expect(within(preferences).getByTestId('onboarding-language-toggle')).toBeInTheDocument();
-
-        await fireEvent.click(within(preferences).getByRole('radio', { name: 'Dark' }));
-        expect(get(themeChoiceStore)).toBe('dark');
-        expect(document.documentElement.dataset.theme).toBe('dark');
-
-        await fireEvent.click(within(preferences).getByTestId('onboarding-language-toggle'));
-        await waitFor(() => expect(get(currentLocale)).toBe('de'));
-        // The texts are in the other language now: the theme option reads German.
-        expect(within(preferences).getByTestId('onboarding-theme-dark')).toHaveTextContent('Dunkel');
-      } finally {
-        restoreChoices();
-      }
-    });
-  });
-
-  describe('the brand on a phone', () => {
-    const stylesheet = stylesheetOf(path.resolve(__dirname, 'OnboardingView.svelte'));
-
-    it('carries one colour mark at 28 px beside the wordmark', () => {
-      render(OnboardingView);
-
-      const header = screen.getByTestId('onboarding-brand');
-      const marks = within(header).getAllByTestId('brand-mark');
-
-      expect(marks).toHaveLength(1);
-      expect(marks[0]).toHaveAttribute('data-size', '28');
-      expect(marks[0]).toHaveAttribute('data-rendering', 'colour');
-      expect(header).toHaveTextContent('plan-marshall');
-    });
-
-    it('shows that header below 768 px, where the rail is hidden, and nowhere else', () => {
-      const topLevel = withoutBlocks(stylesheet, '@media (max-width: 767px)');
-      const phone = blockOf(stylesheet, '@media (max-width: 767px)');
-
-      expect(ruleOf(topLevel, '.onboarding__brand')).toMatch(/display:\s*none\s*;/);
-      expect(ruleOf(phone, '.onboarding__brand')).toMatch(/display:\s*flex\s*;/);
-    });
+    expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull();
+    expect(screen.queryByTestId('brand-mark')).toBeNull();
   });
 });

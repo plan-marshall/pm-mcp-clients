@@ -2,12 +2,13 @@ import { writable, derived, get } from 'svelte/store';
 import { apiClient } from '../api/client';
 import { reloadDeferred } from '../stores/reloadDeferred';
 
-export type Locale = 'en' | 'de';
+/** The languages the app has a pack of, in the order they are offered. */
+export const LOCALES = ['en', 'de'] as const;
+
+export type Locale = (typeof LOCALES)[number];
 
 /** The storage key of the locale the person last chose. */
 const LOCALE_STORAGE_KEY = 'pm_locale';
-/** The language this browser chose in this visit, kept even where the browser cannot store it. */
-let explicitChoiceThisVisit: Locale | null = null;
 /** The storage key prefix of a cached catalogue, one entry per locale and runtime version. */
 const CATALOGUE_STORAGE_PREFIX = 'pm_i18n_messages_';
 
@@ -61,13 +62,19 @@ currentLocale.subscribe((locale) => {
  * retired, so the choice waits for the reload instead of fetching a pack now
  * (texts-and-languages.adoc, Keys and Packs, Delivery).
  */
-let pendingLocale: Locale | null = null;
+let pendingLocale: { locale: Locale; keep: boolean } | null = null;
+
+/**
+ * The language asked for last while the screen does not show it yet: its catalogue is on the way,
+ * or waits for the reload. It is what the person chose, so it is what is kept.
+ */
+let wantedLocale: Locale | null = null;
 
 reloadDeferred.subscribe((deferred) => {
   if (deferred || pendingLocale === null) return;
-  const requested = pendingLocale;
+  const { locale, keep } = pendingLocale;
   pendingLocale = null;
-  void setLocale(requested);
+  void setLocale(locale, { keep });
 });
 
 function skipWhitespace(text: string, startIndex: number): number {
@@ -423,36 +430,39 @@ function storedLocale(): Locale | null {
   if (!storage) return null;
   try {
     const saved = storage.getItem(LOCALE_STORAGE_KEY);
-    return saved === 'en' || saved === 'de' ? saved : null;
+    return saved !== null && hasPack(saved) ? saved : null;
   } catch {
     return null;
   }
 }
 
-/** @returns the saved locale, the browser's language, or English */
-function detectInitialLocale(): Locale {
-  const saved = storedLocale();
-  if (saved) return saved;
-  return typeof navigator !== 'undefined' && navigator.language?.startsWith('de') ? 'de' : 'en';
+/** @returns the primary languages of the browser's own list, in its order (`de` for `de-AT`) */
+function wishedLanguages(): string[] {
+  if (typeof navigator === 'undefined') return [];
+  const listed = navigator.languages?.length ? navigator.languages : [navigator.language];
+  return listed.filter(Boolean).map((tag) => tag.toLowerCase().split('-')[0]);
+}
+
+/** @param language a language code @returns whether the app has a pack of it */
+function hasPack(language: string): language is Locale {
+  return (LOCALES as readonly string[]).includes(language);
 }
 
 /**
- * Reads the interface language the machine recorded at onboarding (UC-ONB-3).
+ * The language this browser wishes, where no language of its list has a pack.
  *
- * The header switch overrides it for this browser, so this is read only where the browser holds no
- * choice of its own. A machine that cannot be asked — an unpaired browser, a runtime that is down —
- * answers nothing, and the browser's own language decides.
+ * The first call then says why it starts in English (`entry.adoc`, The First Call).
  *
- * @returns the recorded locale, or null when none can be read
+ * @returns the first wished language, or null when one of the list has a pack or the list is empty
  */
-async function recordedLocale(): Promise<Locale | null> {
-  try {
-    const settings = await apiClient.getMachineSettings();
-    const recorded = settings.language_interface?.trim().toLowerCase();
-    return recorded === 'en' || recorded === 'de' ? recorded : null;
-  } catch {
-    return null;
-  }
+export function wishedLanguage(): string | null {
+  const wished = wishedLanguages();
+  return wished.some(hasPack) ? null : (wished[0] ?? null);
+}
+
+/** @returns the kept locale, else the first of the browser's own list with a pack, else English */
+function detectInitialLocale(): Locale {
+  return storedLocale() ?? wishedLanguages().find(hasPack) ?? 'en';
 }
 
 /**
@@ -543,14 +553,17 @@ function baseFor(locale: Locale): Record<string, string> {
  * release's code, so the choice is kept as a pending one and applied when the reload is released.
  *
  * @param locale the locale to switch to
+ * @param options `keep` is false where the choice is shown before it is saved (the first call)
  */
-export async function setLocale(locale: Locale): Promise<void> {
+export async function setLocale(locale: Locale, options: { keep?: boolean } = {}): Promise<void> {
+  const keep = options.keep ?? true;
   const generation = ++switchGeneration;
   if (locale === get(currentLocale) && messagesLocale === locale) {
     // The language the screen shows is the one asked for, so a pending choice an earlier deferred
     // request left behind is superseded by this one.
     pendingLocale = null;
-    rememberLocaleChoice(locale);
+    wantedLocale = null;
+    if (keep) keepLocale(locale);
     return;
   }
 
@@ -558,35 +571,32 @@ export async function setLocale(locale: Locale): Promise<void> {
     // The reload waits for unsent input and the page is the old release's code: a pack that is not
     // in hand is not fetched now, because the newer runtime may have retired the keys this code
     // asks for. The choice is kept and applied when the reload is released.
-    pendingLocale = locale;
-    rememberLocaleChoice(locale);
+    pendingLocale = { locale, keep };
+    wantedLocale = locale;
+    if (keep) keepLocale(locale);
     return;
   }
 
+  wantedLocale = locale;
   const loaded = await loadCatalogueFor(locale);
-  if (!loaded || generation !== switchGeneration) {
-    // Nothing was loaded, or a later switch has been asked for since: the language and its
-    // catalogue stay as they are, whole.
-    return;
-  }
+  // A later switch has been asked for since: the language and its catalogue are its to settle.
+  if (generation !== switchGeneration) return;
+  wantedLocale = null;
+  // Nothing was loaded: the language and its catalogue stay as they are, whole.
+  if (!loaded) return;
 
-  rememberLocaleChoice(locale);
+  if (keep) keepLocale(locale);
   currentLocale.set(locale);
   messagesStore.set(loaded);
   messagesLocale = locale;
 }
 
 /**
- * Keeps the person's choice for this browser; the header switch overrides the machine's recorded
- * language, and says so in its advisory.
+ * Keeps a language for this browser, so its next visit starts in it.
  *
- * The choice also lives in memory for this visit: where the browser refuses to store it, the
- * explicit choice must still beat the machine's recorded language.
- *
- * @param locale the chosen locale
+ * @param locale the language to keep; the one chosen last when none is named
  */
-function rememberLocaleChoice(locale: Locale): void {
-  explicitChoiceThisVisit = locale;
+export function keepLocale(locale: Locale = wantedLocale ?? get(currentLocale)): void {
   const storage = catalogueStorage();
   try {
     storage?.setItem(LOCALE_STORAGE_KEY, locale);
@@ -595,22 +605,9 @@ function rememberLocaleChoice(locale: Locale): void {
   }
 }
 
-/**
- * @returns whether this browser chose a language of its own — stored, or made in this visit
- */
-function browserChoseItsOwnLanguage(): boolean {
-  return explicitChoiceThisVisit !== null || storedLocale() !== null;
-}
-
-/**
- * Forgets the choice this visit made, so a test starts as a browser that chose nothing.
- *
- * The choice lives in memory for the visit because a browser that refuses to store it must still
- * win over the machine's recorded language; a module lives for the whole test file, so the test
- * that asserts the adoption clears it first.
- */
-export function forgetVisitChoice(): void {
-  explicitChoiceThisVisit = null;
+/** @returns whether this browser keeps a language of its own */
+export function keepsLocale(): boolean {
+  return storedLocale() !== null;
 }
 
 /**
@@ -665,86 +662,14 @@ function rememberEnglish(locale: Locale, messages: Record<string, string>): void
 }
 
 /**
- * Applies the interface language the machine recorded, where this browser chose none itself.
- *
- * Called after pairing, when the machine can be asked: the wait is bounded so the first paint is
- * never held up by a slow runtime, and the read goes on so a late answer still switches the screen.
- *
- * @see adoptRecordedLocaleBeforeStep for the onboarding's record step, which bounds this wait so the
- *      button cannot spin on a runtime that stopped answering
- */
-export async function adoptRecordedLocale(): Promise<void> {
-  const generation = switchGeneration;
-  await withinBound(adoptRecordedLocaleUntimed(generation), ADOPTION_BOUND_MS);
-}
-
-/**
- * Applies the interface language the machine recorded, for the step that records it.
- *
- * The record button must not spin on a runtime that stopped answering, so the step waits at most
- * the pairing bound; the read itself goes on and switches the screen when it lands.
- *
- * @returns when the recorded language is applied, or the bound passed first
- */
-export async function adoptRecordedLocaleBeforeStep(): Promise<void> {
-  await withinBound(adoptRecordedLocaleUntimed(++switchGeneration), ADOPTION_BOUND_MS);
-}
-
-/**
- * Applies the interface language the machine recorded, and WAITS for it without a bound.
- *
- * A caller that must show the next screen in that language (UC-ONB-3, `onboarding-step-1.adoc`) uses
- * this form; the onboarding's record step uses {@link adoptRecordedLocaleBeforeStep}, which bounds
- * the wait so a slow runtime cannot hold the button. Starting the adoption also invalidates every
- * adoption still in flight, so a language recorded later is never overwritten by an earlier read.
- *
- * @returns when the recorded language is applied, or could not be read
- */
-export async function adoptRecordedLocaleNow(): Promise<void> {
-  await adoptRecordedLocaleUntimed(++switchGeneration);
-}
-
-/**
- * @param generation the switch generation the adoption was asked under
- */
-async function adoptRecordedLocaleUntimed(generation: number): Promise<void> {
-  await readCatalogueVersion();
-  if (browserChoseItsOwnLanguage()) return;
-  const recorded = await recordedLocale();
-  if (!recorded || recorded === get(currentLocale) || generation !== switchGeneration) return;
-  const loaded = await loadCatalogueFor(recorded);
-  if (!loaded || generation !== switchGeneration || browserChoseItsOwnLanguage()) return;
-  currentLocale.set(recorded);
-  messagesStore.set(loaded);
-  messagesLocale = recorded;
-}
-
-/** How long a screen waits for the recorded language before it paints in its current one. */
-const ADOPTION_BOUND_MS = 2000;
-
-/**
- * @param work the promise to bound
- * @param ms the bound in milliseconds
- * @returns the promise's value, or `null` when the bound passed first — the work itself is left to
- *          finish, so nothing it applies is lost
- */
-function withinBound<T>(work: Promise<T>, ms: number): Promise<T | null> {
-  return Promise.race([
-    work,
-    new Promise<null>((resolve) => {
-      setTimeout(() => resolve(null), ms);
-    }),
-  ]);
-}
-
-/**
  * Settles the locale and shows its catalogue, from the browser's cache first.
  *
- * The precedence is the design's: the choice this browser made, then the interface language the
- * machine recorded at onboarding, then the browser's own language.
+ * The language of the app belongs to the browser alone (`entry.adoc`, The First Call): the one it
+ * keeps, else the first of its own list with a pack, else English. The machine's interface language
+ * is that of the terminal client and is never read here.
  */
 export async function initI18n(): Promise<void> {
-  // First paint: the locale this browser can settle without asking the runtime, from its cache.
+  // First paint: the locale is settled without asking the runtime, and shown from its cache.
   const browserLocale = detectInitialLocale();
   currentLocale.set(browserLocale);
   const hydratedBefore = hydrateFromCache(browserLocale);
@@ -763,7 +688,7 @@ export async function initI18n(): Promise<void> {
     englishLookupAttempted = false;
     // The session history is a pack of the same pre-version paint: a template it kept must not
     // outlive the version the cache was just reset for.
-    for (const locale of ['en', 'de'] as const) {
+    for (const locale of LOCALES) {
       for (const key of Object.keys(sessionMessages[locale])) {
         delete sessionMessages[locale][key];
       }
@@ -776,20 +701,8 @@ export async function initI18n(): Promise<void> {
     englishLookupAttempted = false;
   }
 
-  const initialLocale = storedLocale() ?? (await recordedLocale()) ?? browserLocale;
-  const generation = switchGeneration;
-  if (initialLocale === browserLocale) {
-    await loadMessages(initialLocale, 'all');
-    return;
-  }
-
-  const loaded = await loadCatalogueFor(initialLocale);
-  if (!loaded || generation !== switchGeneration) {
-    return;
-  }
-  currentLocale.set(initialLocale);
-  messagesStore.set(loaded);
-  messagesLocale = initialLocale;
+  // A person who switched while the version was read is shown the language they chose.
+  await loadMessages(get(currentLocale), 'all');
 }
 
 /** @param messages a catalogue @param key a message key @returns its text, if the catalogue has it */

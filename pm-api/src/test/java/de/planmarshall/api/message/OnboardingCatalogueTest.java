@@ -55,6 +55,7 @@ class OnboardingCatalogueTest {
                 "onboard.entry.title", "onboard.mode.auto", "onboard.mode.guided",
                 "onboard.frame.progress",
                 "onboard.language.choose.title", "onboard.language.choose.why",
+                "onboard.language.choose.web_note",
                 "onboard.harness.consent.title", "onboard.harness.none.title",
                 "onboard.harness.choose.title", "onboard.harness.probe.title",
                 "onboard.harness.blocked.title", "onboard.harness.confirm.title",

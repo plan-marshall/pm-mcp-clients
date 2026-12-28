@@ -3379,6 +3379,8 @@ export class ApiClient {
 
   private readonly baseUrl: string;
   private onRevokedCallback?: (info?: string | RevokedEventData) => void;
+  /** The end of the pairing that was reported while no callback was registered. */
+  private unheardRevocation: string | RevokedEventData | null = null;
   private onOfflineCallback?: () => void;
   private onOnlineCallback?: () => void;
   /** Called with the state of the shared event stream, for the offline notice. */
@@ -3407,8 +3409,46 @@ export class ApiClient {
     this.baseUrl = baseUrl;
   }
 
+  /**
+   * Registers the callback for a pairing the runtime no longer accepts.
+   *
+   * The texts are read before the runtime store starts, so the refusal can arrive while nobody
+   * listens yet: it is told to the callback as soon as one registers, or the browser would open the
+   * page of a first visit (`entry.adoc`, A Revoked Device). A browser that holds a secret again was
+   * paired meanwhile, in another tab, and the old end says nothing about that pairing.
+   *
+   * @param callback called with what the runtime reported
+   */
   public setOnRevoked(callback: (info?: string | RevokedEventData) => void): void {
     this.onRevokedCallback = callback;
+    const missed = this.unheardRevocation;
+    this.unheardRevocation = null;
+    if (missed !== null && !this.isPaired()) callback(missed);
+  }
+
+  /**
+   * Ends the pairing a request or a stream was sent with. A late answer to a secret this browser
+   * has replaced since says nothing about the pairing it holds now.
+   *
+   * @param secret the pairing secret that was sent
+   * @param info what the runtime reported about the end
+   * @returns whether the pairing this browser holds ended; `false` for one it replaced
+   */
+  private endPairingOf(secret: string, info?: string | RevokedEventData): boolean {
+    const held = this.getSecret();
+    if (held !== null && held !== secret) return false;
+    this.clearAuth();
+    this.reportRevoked(info);
+    return true;
+  }
+
+  /** @param info what the runtime reported about the pairing it ended */
+  private reportRevoked(info: string | RevokedEventData = 'unauthorized'): void {
+    if (this.onRevokedCallback) {
+      this.onRevokedCallback(info);
+    } else {
+      this.unheardRevocation = info;
+    }
   }
 
   public setOnOffline(callback: () => void): void {
@@ -4726,10 +4766,7 @@ export class ApiClient {
   private failUnauthorized(secret: string | null): never {
     // Only an authenticated request can lose a pairing: an unauthenticated 401 means the route
     // needs pairing, not that the device was revoked.
-    if (secret) {
-      this.clearAuth();
-      this.onRevokedCallback?.('unauthorized');
-    }
+    if (secret) this.endPairingOf(secret, 'unauthorized');
     throw new ClientError('unauthorized');
   }
 
@@ -5564,10 +5601,49 @@ export class ApiClient {
     };
 
     /**
+     * Leaves a pairing the runtime no longer accepts.
+     *
+     * @param ended whether this browser held it: the stream then ends with it, and is else
+     *   connected again with the pairing that replaced it
+     */
+    const leavePairing = (ended: boolean) => {
+      if (ended) {
+        abortAll();
+        onState?.('offline');
+        return;
+      }
+      void currentReader?.cancel().catch(() => {});
+      // The machine answered: this is no failure of the connection.
+      failures = 0;
+      resumeAfterLoss();
+    };
+
+    /** The secret the stream was connected with last; empty before its first attempt. */
+    let streamSecret = '';
+
+    /**
+     * Takes the secret this browser holds now for the next attempt.
+     *
+     * @returns the secret, or `null` where none is held: a stream that had one ends then
+     */
+    const takeSecret = (): string | null => {
+      const secret = this.getSecret();
+      if (!secret) {
+        if (streamSecret !== '') leavePairing(this.endPairingOf(streamSecret, 'unauthorized'));
+        return null;
+      }
+      // The shared stream reads everything again once it is back, so it needs no replay, which could
+      // repeat the end of the pairing before. The other streams have nothing but their position.
+      if (streamSecret !== '' && secret !== streamSecret && onState) lastEventId = null;
+      streamSecret = secret;
+      return secret;
+    };
+
+    /**
      * Hands every complete message to the callback.
      *
      * @param messages the complete messages of the buffer
-     * @returns `true` when a message revoked this device, which ends the stream
+     * @returns `true` when a message revoked the pairing of this stream, which is left then
      */
     const dispatchMessages = (messages: string[]): boolean => {
       for (const chunk of messages) {
@@ -5578,8 +5654,7 @@ export class ApiClient {
         if (!parsed.eventData) continue;
 
         const revoked = handleSseMessage(parsed.eventType, parsed.eventData, onEvent, (reason) => {
-          this.clearAuth();
-          this.onRevokedCallback?.(reason);
+          leavePairing(this.endPairingOf(streamSecret, reason));
         });
 
         if (revoked) return true;
@@ -5588,9 +5663,9 @@ export class ApiClient {
     };
 
     const connect = async () => {
-      const secret = this.getSecret();
-      if (!secret || !active || internalController.signal.aborted) return;
-      if (connecting || currentReader) return;
+      if (!active || internalController.signal.aborted || connecting || currentReader) return;
+      const secret = takeSecret();
+      if (secret === null) return;
       connecting = true;
       onState?.(failures === 0 ? 'connecting' : 'reconnecting');
 
@@ -5613,10 +5688,7 @@ export class ApiClient {
         if (res.status === 401) {
           // The stream always carries the secret (connect returns without one), so this is a
           // genuine auth loss.
-          this.clearAuth();
-          this.onRevokedCallback?.('unauthorized');
-          abortAll();
-          onState?.('offline');
+          leavePairing(this.endPairingOf(secret, 'unauthorized'));
           return;
         }
 
@@ -5645,11 +5717,7 @@ export class ApiClient {
           const { frames, rest } = splitSseFrames(buffer);
           buffer = rest;
 
-          if (dispatchMessages(frames)) {
-            abortAll();
-            onState?.('offline');
-            return;
-          }
+          if (dispatchMessages(frames)) return;
         }
       } catch {
         resumeAfterLoss();

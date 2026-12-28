@@ -116,6 +116,9 @@
    * Reports to `oncomplete` a code the operator completes: once when it becomes complete, and again
    * only for a different code, so typing the dash into a complete code (KXQBMRTN, then KXQB-MRTN)
    * reports nothing new. A code the parent writes is known to the parent and is not reported.
+   *
+   * It is the one writer of the value for what a person types: with `bind:value` beside it, a browser
+   * runs the effect above between the two listeners, and every typed code reads as already held.
    */
   function handleInput(e: Event & { currentTarget: HTMLInputElement }): void {
     value = e.currentTarget.value;
@@ -145,7 +148,7 @@
     class:code-field__input--invalid={Boolean(error)}
     type="text"
     {name}
-    bind:value
+    {value}
     autocomplete="one-time-code"
     spellcheck="false"
     autocapitalize="characters"

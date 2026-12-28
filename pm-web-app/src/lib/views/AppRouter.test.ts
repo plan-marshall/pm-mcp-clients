@@ -25,7 +25,6 @@ vi.mock('./OnboardingView.svelte', () => stubFor('OnboardingView'));
 vi.mock('./SettingsView.svelte', () => stubFor('SettingsView'));
 vi.mock('./MachineSettingsView.svelte', () => stubFor('MachineSettingsView'));
 vi.mock('./ProcessDesigner.svelte', () => stubFor('ProcessDesigner'));
-vi.mock('./RevokedView.svelte', () => stubFor('RevokedView'));
 vi.mock('./ListenerOffView.svelte', () => stubFor('ListenerOffView'));
 vi.mock('./OverviewView.svelte', () => stubFor('OverviewView'));
 vi.mock('./ReportsView.svelte', () => stubFor('ReportsView'));
@@ -81,7 +80,7 @@ describe('AppRouter', () => {
     [
       'a revoked browser, whatever else holds',
       { currentRoute: 'revoked', isPaired: false },
-      'RevokedView',
+      'PairingView',
     ],
     [
       'a closed network listener',
@@ -102,6 +101,11 @@ describe('AppRouter', () => {
     [
       'a machine not onboarded that does not answer, on the route it named',
       { currentRoute: 'plan', isOnboarded: false, isOffline: true },
+      'PlanView',
+    ],
+    [
+      'a machine that answers again and was never read, on the route it named',
+      { currentRoute: 'plan', isOnboarded: false, statusOwed: true },
       'PlanView',
     ],
   ])('shows %s', (_case, state, view) => {

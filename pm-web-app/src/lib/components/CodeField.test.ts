@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { flushSync } from 'svelte';
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
 import CodeField from './CodeField.svelte';
@@ -115,6 +116,20 @@ describe('CodeField', () => {
 
     expect(oncomplete).toHaveBeenCalledTimes(2);
     expect(oncomplete).toHaveBeenLastCalledWith('KXQB-MRTA');
+  });
+
+  it('reports a typed code in a browser, which runs the effects between two listeners', async () => {
+    const oncomplete = vi.fn();
+    const { container } = render(CodeField, { props: { label: 'Code', oncomplete } });
+    const input = container.querySelector('input') as HTMLInputElement;
+    // A browser empties the microtask queue after each listener of an event a person causes; a
+    // dispatched event does not. The listener on the element runs before the delegated ones.
+    input.addEventListener('input', () => flushSync());
+
+    await fireEvent.input(input, { target: { value: 'KXQB-MRTN' } });
+    await fireEvent.input(input, { target: { value: 'ABCD-EFGH' } });
+
+    expect(oncomplete.mock.calls).toEqual([['KXQB-MRTN'], ['ABCD-EFGH']]);
   });
 
   it('reports the same code again when it is pasted after the parent cleared the field', async () => {

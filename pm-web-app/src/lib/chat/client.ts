@@ -155,44 +155,6 @@ export function createClientTurnId(): string {
 }
 
 /**
- * Copies text to the clipboard with a selection-based fallback when `navigator.clipboard` is
- * unavailable (for example over plain LAN HTTP) or refuses.
- *
- * @param text text to copy
- * @returns whether copying succeeded
- */
-export async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall through to selection copy.
-  }
-  if (typeof document === 'undefined' || !document.body) {
-    return false;
-  }
-  const field = document.createElement('textarea');
-  field.value = text;
-  field.setAttribute('readonly', '');
-  field.style.position = 'fixed';
-  field.style.opacity = '0';
-  document.body.appendChild(field);
-  field.select();
-  try {
-    const exec = Reflect.get(document, 'execCommand');
-    return typeof exec === 'function'
-      ? Boolean((exec as (commandId: string) => boolean).call(document, 'copy'))
-      : false;
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-  }
-}
-
-/**
  * Opens the SSE stream of `target`'s subject before reading chat state.
  *
  * @param target the chat's subject

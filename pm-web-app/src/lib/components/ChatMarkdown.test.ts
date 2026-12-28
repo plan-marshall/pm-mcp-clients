@@ -196,10 +196,9 @@ describe('ChatMarkdown', () => {
     expect(misc.container.querySelector('.chat-markdown__code-lang')?.textContent).toBe('Text');
   });
 
-  it('checks hostname word boundaries, whole reference IDs, and clipboard execCommand fallback', async () => {
-    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
-    const execCommand = vi.fn().mockReturnValue(true);
-    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+  it('checks hostname word boundaries, whole reference IDs, and copies a code block', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
     const { container } = render(ChatMarkdown, {
       props: {
@@ -215,7 +214,7 @@ describe('ChatMarkdown', () => {
     expect(container.textContent).toContain('other-example.org (example.org)');
 
     await fireEvent.click(container.querySelector('.chat-markdown__code-head button')!);
-    expect(execCommand).toHaveBeenCalledWith('copy');
+    expect(writeText).toHaveBeenCalledWith('copy me');
   });
 
   it('keeps unfinished container fences literal, ignores 4-space indented fences, and reports failed code copy', async () => {
@@ -240,10 +239,6 @@ describe('ChatMarkdown', () => {
     // 4-space indented code is not a fence; closed block after it still renders and reports copy errors.
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
-      configurable: true,
-    });
-    Object.defineProperty(document, 'execCommand', {
-      value: vi.fn().mockReturnValue(false),
       configurable: true,
     });
     await rerender({

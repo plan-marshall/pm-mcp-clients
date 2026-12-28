@@ -66,11 +66,7 @@
   </section>
 
   <section class="browser-settings__section">
-    <LocaleSwitch
-      idPrefix="browser"
-      variant="choice"
-      legend={$t('web.settings.browser.language')}
-    />
+    <LocaleSwitch idPrefix="browser" legend={$t('web.settings.browser.language')} />
   </section>
 
   <section class="browser-settings__section">

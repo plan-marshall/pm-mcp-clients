@@ -77,6 +77,7 @@ describe('TopBar on the onboarding frame (D3)', () => {
   it.each([
     ['the pairing page', { isPaired: false }],
     ['the page of an ended pairing', { isRevoked: true }],
+    ['the first call', { firstCall: { theme: true, language: true } }],
   ])('draws no top bar on %s', (_page, change) => {
     runtimeStore.update((state) => ({ ...state, isOnboarded: true, ...change }));
 

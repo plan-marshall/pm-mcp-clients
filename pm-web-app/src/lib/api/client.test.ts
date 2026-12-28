@@ -99,6 +99,155 @@ describe('ApiClient', () => {
     expect(onRevoked).toHaveBeenCalledWith('unauthorized');
   });
 
+  it('keeps the new pairing when a request of the ended one is refused late', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_ended');
+    const onRevoked = vi.fn();
+    client.setOnRevoked(onRevoked);
+    let refuse: () => void = () => {};
+    globalThis.fetch = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        refuse = () => resolve({ ok: false, status: 401, json: async () => ({}) });
+      }),
+    );
+    const late = client.getStatus();
+
+    localStorage.setItem('pm_device_secret', 'pmw_new');
+    refuse();
+
+    await expect(late).rejects.toThrow('unauthorized');
+    expect(client.getSecret()).toBe('pmw_new');
+    expect(onRevoked).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['tells the end nobody heard to the one who listens later', null, 1],
+    ['forgets it where the browser was paired again meanwhile', 'pmw_new', 0],
+  ])('%s', async (_case, secret, calls) => {
+    localStorage.setItem('pm_device_secret', 'pmw_ended');
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
+    await expect(client.getStatus()).rejects.toThrow('unauthorized');
+    if (secret !== null) localStorage.setItem('pm_device_secret', secret);
+    const onRevoked = vi.fn();
+
+    client.setOnRevoked(onRevoked);
+
+    expect(onRevoked).toHaveBeenCalledTimes(calls);
+    // It is told once, whoever listens next.
+    client.setOnRevoked(onRevoked);
+    expect(onRevoked).toHaveBeenCalledTimes(calls);
+  });
+
+  it('keeps the new pairing when the stream of the ended one closes late', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_ended');
+    const onRevoked = vi.fn();
+    client.setOnRevoked(onRevoked);
+    let close: () => void = () => {};
+    const body = new ReadableStream({
+      start(controller) {
+        close = () => {
+          const last = 'event: stream.closed\ndata: {"reason":"device_revoked"}\n\n';
+          controller.enqueue(new TextEncoder().encode(last));
+          controller.close();
+        };
+      },
+    });
+    const fetched = vi.fn().mockResolvedValue({ ok: true, status: 200, body });
+    globalThis.fetch = fetched as unknown as typeof fetch;
+    const listener = vi.fn();
+    const off = client.subscribeEvents(listener);
+    await vi.waitFor(() => expect(fetched).toHaveBeenCalled());
+
+    localStorage.setItem('pm_device_secret', 'pmw_new');
+    close();
+
+    const last = ['stream.closed', { reason: 'device_revoked' }];
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledWith(...last));
+    off();
+    expect(client.getSecret()).toBe('pmw_new');
+    expect(onRevoked).not.toHaveBeenCalled();
+  });
+
+  describe('a stream whose pairing another tab replaced', () => {
+    const REVOKED = 'id: 41\nevent: stream.closed\ndata: {"reason":"device_revoked"}\n\n';
+    let states: string[];
+    let fetched: ReturnType<typeof vi.fn>;
+    let answer: (response: unknown) => void;
+    let cancelled: ReturnType<typeof vi.fn<() => void>>;
+
+    /** @param status the status the stream is answered with @param text what it delivers */
+    function answerWith(status: number, text = ''): void {
+      const body = new ReadableStream({
+        start: (controller) => controller.enqueue(new TextEncoder().encode(text)),
+        cancel: () => cancelled(),
+      });
+      answer({ ok: status === 200, status, body, json: async () => ({}) });
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.setItem('pm_device_secret', 'pmw_ended');
+      states = [];
+      cancelled = vi.fn<() => void>();
+      client.setOnStreamState((state) => states.push(state));
+      fetched = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+      globalThis.fetch = fetched as unknown as typeof fetch;
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      ['is told that its device was revoked', 200, REVOKED],
+      ['is refused', 401, ''],
+    ])('goes on with the new one when it %s', async (_case, status, text) => {
+      const off = client.subscribeEvents(() => {});
+      localStorage.setItem('pm_device_secret', 'pmw_new');
+
+      answerWith(status, text);
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(fetched).toHaveBeenCalledTimes(2);
+      // The position belongs to the stream of the ended pairing, whose end a replay would repeat.
+      expect(fetched.mock.calls[1][1].headers).toEqual({ Authorization: 'Bearer pmw_new' });
+      expect(cancelled).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+      expect(states).not.toContain('offline');
+      off();
+    });
+
+    it('is not counted as a failure of the connection', async () => {
+      const off = client.subscribeEvents(() => {});
+      for (let attempt = 1; attempt < 10; attempt += 1) {
+        answerWith(503);
+        await vi.advanceTimersByTimeAsync(2_000);
+      }
+      expect(fetched).toHaveBeenCalledTimes(10);
+      localStorage.setItem('pm_device_secret', 'pmw_new');
+
+      answerWith(401);
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(fetched).toHaveBeenCalledTimes(11);
+      expect(states).not.toContain('offline');
+      off();
+    });
+
+    it('ends, and says so, when no pairing is left at its next attempt', async () => {
+      const onRevoked = vi.fn();
+      client.setOnRevoked(onRevoked);
+      const off = client.subscribeEvents(() => {});
+      localStorage.setItem('pm_device_secret', 'pmw_new');
+      answerWith(200, REVOKED);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      localStorage.removeItem('pm_device_secret');
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(fetched).toHaveBeenCalledOnce();
+      expect(states.at(-1)).toBe('offline');
+      expect(onRevoked).toHaveBeenCalledExactlyOnceWith('unauthorized');
+      off();
+    });
+  });
+
   it('follows hypermedia link with proper HTTP method', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_secret');

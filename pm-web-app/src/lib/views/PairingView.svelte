@@ -1,16 +1,28 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t } from '../i18n';
+  import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
   import Spinner from '../components/Spinner.svelte';
   import BrandMark from '../components/BrandMark.svelte';
   import PairingQr from '../components/PairingQr.svelte';
-  import MascotFigure from '../components/MascotFigure.svelte';
+  import MascotFigure, { FIGURE_HEIGHT } from '../components/MascotFigure.svelte';
   import CodeField from '../components/CodeField.svelte';
-  import Chip from '../components/Chip.svelte';
-  import ThemeChoice from '../shell/ThemeChoice.svelte';
-  import LocaleSwitch from '../shell/LocaleSwitch.svelte';
-  import { pairBrowser, runtimeStore, navigateTo } from '../stores/runtime';
+  import CopyCommand from '../components/CopyCommand.svelte';
+  import { formatTime } from '../display/format';
+  import { focusOpenedHeading } from '../navigation/openedHeading';
+  import {
+    navigateTo,
+    pairBrowser,
+    runtimeStore,
+    runtimeWasMissed,
+    type RevokedInfo,
+  } from '../stores/runtime';
+
+  /**
+   * The pairing page (`entry.adoc`, The Pairing Page): the way in for a browser without a pairing,
+   * and for one whose pairing ended, which reads the reason above the same form (`entry.adoc`,
+   * A Revoked Device).
+   */
 
   /**
    * The hero's height, within the design's 280–360 px (entry.adoc, The Pairing Page). The page's
@@ -18,47 +30,95 @@
    */
   const HERO_HEIGHT = 320;
 
-  let codeInput = '';
-  let isPairing = false;
-  let errorMessage = '';
-  let isCodeValid = false;
-  let isHeroVisible = true;
-  let pairingFrame: HTMLElement | null = null;
+  /** The two commands that give a code: on this machine, and from another computer. */
+  const COMMANDS = [
+    { where: 'web.pair.page.this_machine', command: 'pm-operator web open --pair' },
+    { where: 'web.pair.page.other_computer', command: 'pm-operator web pair' },
+  ];
 
+  /**
+   * The actor labels that name the terminal: the engine's `terminal` and the `the terminal client`
+   * an older runtime sends. A device label is never matched by a substring, so a device called
+   * `Terminal Mac` keeps its own sentence.
+   */
+  const TERMINAL_ACTORS = new Set(['terminal', 'the terminal client']);
+
+  let codeInput = $state('');
+  let isCodeValid = $state(false);
+  let isPairing = $state(false);
+  /** The last refusal this page met, with the code it was about. */
+  let refusal = $state<{ code: string; text: string } | null>(null);
+  let isHeroVisible = $state(true);
+  let pairingFrame: HTMLElement | null = $state(null);
+
+  const code = $derived(plainCode(codeInput));
+  /** What the page says of the code: a refusal stays until another complete code is typed. */
+  const refused = $derived(
+    // Every submission forgets what the address brought, so what the store reports is the newer.
+    $runtimeStore.pairingFailed
+      ? {
+          code: plainCode($runtimeStore.refusedCode ?? ''),
+          text: $t($runtimeStore.refusedCode ? 'web.pair.page.invalid' : 'web.pair.page.offline'),
+        }
+      : refusal,
+  );
+  const codeError = $derived(refused?.text ?? null);
+  const pairingUrl = $derived(`${window.location.origin}/pair#code=${code}`);
+  const hasEnded = $derived($runtimeStore.isRevoked);
+  const endReason = $derived(endReasonOf($runtimeStore.revokedInfo));
+
+  /** @param written a code as a person writes it @returns it as the runtime reads it: no dash, in capitals */
+  function plainCode(written: string): string {
+    return written.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  }
+
+  /** Takes the refusal off the page, whoever met it: this form or the code of the address. */
+  function forgetRefusal(): void {
+    refusal = null;
+    runtimeStore.update((s) => ({ ...s, pairingFailed: false }));
+  }
+
+  /** @param completed the complete code the person typed; the refused one stays refused */
+  function takeCompleteCode(completed: string): void {
+    if (refused && plainCode(completed) !== refused.code) forgetRefusal();
+  }
+
+  /**
+   * The sentence of why the pairing ended, from the facts the runtime reported.
+   *
+   * @param info the reason, the actor and the moment; a page that was not open knows none of them
+   * @returns the sentence; the generic one where the reason, its actor or its moment is missing
+   */
+  function endReasonOf(info: RevokedInfo | null | undefined): string {
+    const time = formatTime(info?.revoked_at, 'short', $currentLocale);
+    if (info?.reason === 'device_expired') {
+      return time ? $t('web.revoked.reason.idle_since', { time }) : $t('web.revoked.reason.idle');
+    }
+    const actor = info?.revoked_by?.trim() ?? '';
+    if (info?.reason !== 'device_revoked' || !actor || !time) {
+      return $t('web.revoked.reason.unknown');
+    }
+    return TERMINAL_ACTORS.has(actor.toLowerCase())
+      ? $t('web.revoked.reason.terminal', { time })
+      : $t('web.revoked.reason.device', { device: actor, time });
+  }
+
+  /** Whether the stylesheet shows the hero, so a hidden one is not loaded eagerly. */
   function updateHeroVisibility(): void {
-    const width =
-      pairingFrame?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 0);
-    const height = typeof window !== 'undefined' ? window.innerHeight : 0;
+    const width = pairingFrame?.clientWidth || window.innerWidth;
+    const height = window.innerHeight;
     isHeroVisible = width > 800 && (height > 520 || height === 0);
   }
 
-  if (typeof window !== 'undefined') {
-    updateHeroVisibility();
-  }
-
   onMount(() => {
+    // The page of an ended pairing takes the place of the one the person was on, focus included.
+    if (hasEnded) void focusOpenedHeading({ onlyIfLost: true });
     updateHeroVisibility();
-    const ro =
-      typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => updateHeroVisibility())
-        : null;
-    if (pairingFrame && ro) {
-      ro.observe(pairingFrame);
-    }
-    window.addEventListener('resize', updateHeroVisibility);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', updateHeroVisibility);
-    };
+    if (typeof ResizeObserver === 'undefined' || !pairingFrame) return undefined;
+    const observer = new ResizeObserver(updateHeroVisibility);
+    observer.observe(pairingFrame);
+    return () => observer.disconnect();
   });
-
-  const cmdLocal = 'pm-operator web open --pair';
-  const cmdRemote = 'pm-operator web pair';
-
-  $: pairingUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/pair#code=${codeInput.replace(/[^A-Za-z0-9]/g, '').toUpperCase()}`
-      : '';
 
   /**
    * Explains a refused pairing attempt without treating every failure as an invalid code.
@@ -68,7 +128,7 @@
    */
   function pairingErrorText(err: unknown): string {
     const message = err instanceof Error ? err.message : '';
-    if (message === 'network_offline') {
+    if (runtimeWasMissed(err)) {
       return $t('web.pair.page.offline');
     }
     if (message === 'unauthorized') {
@@ -77,27 +137,32 @@
     return $t('web.pair.page.invalid');
   }
 
-  async function submitPairing(codeToPair: string) {
-    if (!codeToPair || isPairing) return;
+  /** @param event the submission of the form, which stays on this page */
+  async function submitPairing(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (!isCodeValid || isPairing) return;
+    const submitted = code;
     isPairing = true;
-    errorMessage = '';
-    runtimeStore.update((s) => ({ ...s, pairingFailed: false }));
+    forgetRefusal();
 
     try {
-      await pairBrowser(codeToPair);
-      navigateTo($runtimeStore.currentRoute);
+      await pairBrowser(codeInput);
+      if ($runtimeStore.isPaired) {
+        navigateTo($runtimeStore.currentRoute);
+      } else {
+        // The runtime ended the new pairing at once: the page says so, and the code is used up.
+        codeInput = '';
+        void focusOpenedHeading({ always: true });
+      }
     } catch (err: unknown) {
-      errorMessage = pairingErrorText(err);
+      refusal = { code: submitted, text: pairingErrorText(err) };
     } finally {
       isPairing = false;
     }
   }
-
-  function handleManualSubmit(e: Event) {
-    e.preventDefault();
-    submitPairing(codeInput);
-  }
 </script>
+
+<svelte:window onresize={updateHeroVisibility} />
 
 <!-- The hero stands beside the card on a wide, tall page; the stylesheet hides it where the page is
      too narrow to hold both and below the free-height threshold, and switches the brand icon from
@@ -105,15 +170,6 @@
 <div class="pairing-frame" bind:this={pairingFrame}>
   <div class="pairing-page">
     <div class="pair-card" data-testid="pairing-view">
-      {#if $runtimeStore.isRevoked}
-        <div class="revoked-banner" role="alert">
-          <h2 class="revoked-banner__title">{$t('web.revoked.page.title')}</h2>
-          <p class="revoked-banner__reason">
-            {$runtimeStore.revokedReason || $t('web.revoked.reason.unknown')}
-          </p>
-        </div>
-      {/if}
-
       {#if isPairing}
         <div class="pair-card__loading" role="status">
           <Spinner size="2rem" label={$t('web.pair.page.pairing')} />
@@ -131,20 +187,26 @@
         </div>
 
         <div class="pair-card__header">
-          <h1 class="pair-card__title">{$t('web.pair.page.title')}</h1>
-          <p class="pair-card__intro">{$t('web.pair.page.intro')}</p>
+          {#if hasEnded}
+            <h1 class="pair-card__title">{$t('web.revoked.page.title')}</h1>
+            <!-- The heading is read with the focus the page takes; the alert adds the reason. -->
+            <p class="pair-card__reason" data-testid="revoked-reason" role="alert">{endReason}</p>
+            <p class="pair-card__intro">{$t('web.revoked.page.intro')}</p>
+          {:else}
+            <h1 class="pair-card__title">{$t('web.pair.page.title')}</h1>
+            <p class="pair-card__intro">{$t('web.pair.page.intro')}</p>
+          {/if}
         </div>
 
-        <form class="pair-card__form" on:submit={handleManualSubmit}>
+        <form class="pair-card__form" onsubmit={submitPairing}>
           <div class="form-group">
             <CodeField
               id="pairing-code"
               label={$t('web.pair.page.code')}
               bind:value={codeInput}
               bind:complete={isCodeValid}
-              error={errorMessage ||
-                ($runtimeStore.pairingFailed ? $t('web.pair.page.invalid') : null)}
-              disabled={isPairing}
+              oncomplete={takeCompleteCode}
+              error={codeError}
               placeholder={$t('web.pair.page.code_placeholder')}
               testid="pairing-code"
             />
@@ -152,17 +214,15 @@
 
           <div class="pair-card__help">
             <p class="pair-card__help-title">{$t('web.pair.page.get_code')}</p>
-            <div class="cmd-row">
-              <span class="cmd-row__desc">{$t('web.pair.page.this_machine')}</span>
-              <Chip value={cmdLocal} />
-            </div>
-            <div class="cmd-row">
-              <span class="cmd-row__desc">{$t('web.pair.page.other_computer')}</span>
-              <Chip value={cmdRemote} />
-            </div>
+            {#each COMMANDS as { where, command } (command)}
+              <div class="cmd-row">
+                <span class="cmd-row__desc">{$t(where)}</span>
+                <CopyCommand {command} />
+              </div>
+            {/each}
           </div>
 
-          {#if isCodeValid}
+          {#if isCodeValid && !codeError}
             <div class="pair-card__qr">
               <PairingQr value={pairingUrl} label={$t('web.pair.qr.label')} />
               <p class="pair-card__qr-hint">{$t('web.pair.qr.hint')}</p>
@@ -170,21 +230,19 @@
           {/if}
 
           <div class="pair-card__footer">
-            <Button type="submit" variant="primary" disabled={!isCodeValid} loading={isPairing}>
+            <Button type="submit" variant="primary" disabled={!isCodeValid}>
               {$t('web.pair.page.action')}
             </Button>
           </div>
         </form>
       {/if}
-      <!-- Below 768 px the rail is hidden, so this page carries the browser's two choices; from
-           768 px up the rail foot carries them, and two controls never stand on one screen. -->
-      <div class="entry-preferences" data-testid="pairing-preferences">
-        <ThemeChoice idPrefix="pairing" />
-        <LocaleSwitch idPrefix="pairing" />
-      </div>
     </div>
     <div class="pairing-page__hero" data-testid="pairing-hero">
-      <MascotFigure pose="welcome" height={HERO_HEIGHT} eager={isHeroVisible} entrance />
+      {#if hasEnded}
+        <MascotFigure pose="access-ended" height={FIGURE_HEIGHT} />
+      {:else}
+        <MascotFigure pose="welcome" height={HERO_HEIGHT} eager={isHeroVisible} entrance />
+      {/if}
     </div>
   </div>
 </div>
@@ -192,21 +250,11 @@
 <style>
   /*
    * The query container. It stretches across the view area, so its width is the page's and never
-   * the content's; the page inside it is centred by its own margins. The hero follows this width,
-   * not the viewport's, because the rail takes up to 232 px of the viewport.
+   * the content's; the page inside it is centred by its own margins, and the hero follows this
+   * width.
    */
   .pairing-frame {
     container: pairing-page / inline-size;
-  }
-
-  /* The phone's own choices: the rail hides below 768 px, so this page carries them there. */
-  .entry-preferences {
-    display: none;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    padding: 0 var(--space-6) var(--space-4);
   }
 
   .pairing-page {
@@ -226,24 +274,6 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-2);
     overflow: hidden;
-  }
-
-  .revoked-banner {
-    background-color: var(--color-danger-subtle);
-    border-bottom: 1px solid var(--color-danger);
-    padding: var(--space-4) var(--space-6);
-  }
-
-  .revoked-banner__title {
-    font-size: var(--text-base);
-    font-weight: 600;
-    color: var(--color-danger);
-    margin-bottom: var(--space-1);
-  }
-
-  .revoked-banner__reason {
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
   }
 
   .pairing-page__hero {
@@ -282,6 +312,13 @@
     font-weight: 700;
     color: var(--color-text-primary);
     margin-bottom: var(--space-2);
+  }
+
+  .pair-card__reason {
+    font-size: var(--text-base);
+    line-height: var(--line-height-base);
+    color: var(--color-text-primary);
+    margin-bottom: var(--space-3);
   }
 
   .pair-card__intro {
@@ -372,7 +409,7 @@
    * Where the hero is hidden, first: where the page is too narrow to hold it beside a card that
    * keeps its command rows and its button whole. The threshold leaves room for the hero's 218 px wide
    * figure, the gap, the page's side padding and a card of about 30rem. Without the hero the icon stands at
-   * 64 px above the wordmark and the page drops its outer margin.
+   * 64 px above the wordmark; the page keeps its side margin until the card fills it.
    */
   @container pairing-page (max-width: 50rem) {
     .pairing-page__hero {
@@ -393,7 +430,6 @@
 
     .pairing-page {
       margin: var(--space-4) auto;
-      padding: 0;
     }
   }
 
@@ -420,10 +456,10 @@
     }
   }
 
-  @media (max-width: 767px) {
-    .entry-preferences {
-      display: flex;
-      padding-inline: var(--space-4);
+  /* Where the page is no wider than the card's own text, a phone: the card fills it. */
+  @container pairing-page (max-width: 30rem) {
+    .pairing-page {
+      padding: 0;
     }
 
     .pair-card {

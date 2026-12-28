@@ -19,7 +19,7 @@ Status: `AGREED`. How a browser gets into the web app: the pairing page, the fir
 
 The URL the terminal client opens or shows carries the code in its fragment (`http://127.0.0.1:7420/pair#code=KXQB-MRTN`), which the browser never sends to a server.
 
-* *With a code in the URL*: the page reads it, removes the fragment from the address bar, and redeems it at once: opening the URL the terminal gave is the operator's act. While it redeems it shows one line, `Pairing this browser …`; then the first call follows (<<first-call>>), or, in a browser that was asked before, the app opens (<<after-pairing>>); either shows the note `Paired as Firefox on mbp-oliver`, and on a machine that is set up a link _Rename_ to the paired devices (link:../shared/paired-devices.adoc[Paired Devices]). On a new machine the link is left out, because the settings open only once the setup is done.
+* *With a code in the URL*: the page reads it, removes the fragment from the address bar, and redeems it at once: opening the URL the terminal gave is the operator's act. While it redeems, from the first moment of the load on, it shows one line, `Pairing this browser …`, also where the code replaces a secret the runtime no longer accepts; then the first call follows (<<first-call>>), or, in a browser that was asked before, the app opens (<<after-pairing>>); either shows the note `Paired as Firefox on mbp-oliver`, and on a machine that is set up a link _Rename_ to the paired devices (link:../shared/paired-devices.adoc[Paired Devices]). On a new machine the link is left out, because the settings open only once the setup is done.
 * *A browser that is paired already* does not redeem the code: it opens its start view, after the first call where it does not keep its two values yet (<<first-call>>), and the code expires unused.
 * *Without a code* (another browser, a cleared storage, the code typed from the terminal), the page asks for it:
 
@@ -52,7 +52,7 @@ The URL the terminal client opens or shows carries the code in its fragment (`ht
 * *The hero figure.* Beside the card stands the mascot, full figure, `280`–`360` px tall, in the pose `welcome` (the default marshal until this place switches to it). The page is the first screen a buyer sees, and the figure is its one large drawing; it is loaded eagerly, enters with one fade and rise of at most `300 ms` (none with reduced motion), and is decorative: the heading and the sentence say everything. It is hidden on a phone, where the page is too narrow to hold it beside the card, and where the page's free height is below the figure's (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]). While the page shows the reason of a revoked or expired device above the form (<<revoked>>), the figure takes the pose `access-ended` instead (the default marshal until this place switches to it), quieter: `160`–`200` px beside the text.
 * *Waits on this page* use the neutral `Spinner` (`Pairing this browser …`), never the waiting mark, because the page shows a figure (link:brand-mark.adoc#waiting-uses[Brand Mark and Mascot, The Waiting Mark]).
 * *The QR code.* Once eight code characters are in the field, the page also shows the same pairing URL as a QR code, drawn locally. Its caption names what the code carries and, on the local address, points at the machine's network address, because a phone cannot reach a loopback page.
-* *A code that does not work* (mistyped, used, expired, replaced by a newer one, or the runtime restarted) gets one answer, since the runtime does not say which: the line under the input `A code works once. Get a fresh one in a terminal of the machine.` with the two commands. After too many failed tries the open code stops working even when typed right; the same answer covers it.
+* *A code that does not work* (mistyped, used, expired, replaced by a newer one, or the runtime restarted) gets one answer, since the runtime does not say which: the line under the input `A code works once. Get a fresh one in a terminal of the machine.` with the two commands. After too many failed tries the open code stops working even when typed right; the same answer covers it. A code the runtime never answered, because the machine was not reached, is no refused code: the line then says `The machine cannot be reached right now. Check the connection and try again.`, and the same code may be typed again. The answer to a refused code stays, and the QR code of the refused code goes, until another complete code is in the field.
 * *On the network listener* (HTTPS) the page also shows the certificate's fingerprint, to compare with the one the terminal printed (`Fingerprint SHA-256  4F:1A:9C:…:E2:07`, _Show in full_).
 
 [#first-call]
@@ -95,14 +95,17 @@ A browser is asked once for its theme and its language: right after its pairing,
 |A paired browser that left the page and keeps neither value
 |The first call again, before the app opens.
 
+|A paired browser that keeps one of the two values
+|The first call for the other value alone, with `web.first.page.intro_one` in place of the sentence about both.
+
 |A browser that was asked before (it keeps both values)
 |Nothing; the app opens, and a toast says `Paired as …`, on a machine that is set up with _Rename_.
 
 |A revoked or expired device (<<revoked>>)
 |Nothing on its page, and nothing after it was paired again: the browser still keeps both values.
 
-|A browser whose storage cannot be read
-|The first call after each pairing; without a stored choice the app follows the system's theme and the browser's language.
+|A browser that keeps no site data
+|Nothing: it could not keep its pairing either, so it is not paired (<<pairing>>).
 
 |The network listener turned off, or a runtime that is not reachable (<<listener-off>>, <<after-pairing>>)
 |Nothing; these pages use what the browser keeps.
@@ -110,7 +113,7 @@ A browser is asked once for its theme and its language: right after its pairing,
 
 The texts are in the area `pairing`. The two legends are `web.settings.browser.theme` and `web.settings.browser.language`, the options those of the settings' tab _This browser_, and the names of the languages `onboard.language.name.<locale>`. In the settings the second legend is _Language of the web app_, because the machine's languages stand on the same page (link:machine-settings.adoc#layout[Machine Settings, Layout]).
 
-.Texts to add
+.Texts
 [cols="3,3,3",options="header"]
 |===
 |Key |English |German
@@ -122,6 +125,10 @@ The texts are in the area `pairing`. The two legends are `web.settings.browser.t
 |`web.first.page.intro`
 |Both apply to this browser only. Later you change them in {settings}, {tab}.
 |Beides gilt nur für diesen Browser. Später änderst du es in den {settings}, {tab}.
+
+|`web.first.page.intro_one`
+|It applies to this browser only. Later you change it in {settings}, {tab}.
+|Das gilt nur für diesen Browser. Später änderst du es in den {settings}, {tab}.
 
 |`web.first.page.no_pack`
 |Your browser asks for {language}. plan-marshall speaks {packs}, so English is chosen.
@@ -145,7 +152,7 @@ When the device is revoked, its open pages are told at once (the runtime ends it
 ----
   This browser is no longer paired
 
-  It was revoked from iPad (Safari) at 14:32.
+  It was revoked from iPad (Safari) today 14:32.
 
   A paired browser can act on this machine as you do. To pair this one
   again, get a code in a terminal of the machine.
@@ -158,22 +165,25 @@ When the device is revoked, its open pages are told at once (the runtime ends it
                                                     [ Pair this browser ]
 ----
 
-The reason names what the runtime reported. The client turns the wire's `device_revoked` and `device_expired` into these lines (other `stream.closed` reasons — the network listener, a stop — have their own pages); a line the wire cannot tell apart is not drawn:
+The heading takes the focus, since the page before it is gone. The reason names what the runtime reported; one end can be told twice, by the event stream with its actor and its moment and by a refused request with neither, and the fuller report stands; what this page knows of its own act stands only until the runtime reports it. The client turns the wire's `device_revoked` and `device_expired` into these lines (other `stream.closed` reasons — the network listener, a stop — have their own pages); a line the wire cannot tell apart is not drawn:
 
 [cols="1,2",options="header"]
 |===
 |Reason |Line
 
 |revoked by a device (`device_revoked`, `revoked_by` a device label)
-|`It was revoked from iPad (Safari) 14:32.`
+|`It was revoked from iPad (Safari) today 14:32.`
 
 |revoked in the terminal (`device_revoked`, `revoked_by` `terminal` or `the terminal client`)
-|`It was revoked in the terminal 14:32.`
+|`It was revoked in the terminal today 14:32.`
 
-|expired (`device_expired`)
-|`It expired after not being used since yesterday.`
+|expired (`device_expired`), with the moment of the last use in `revoked_at`
+|`It expired after not being used since 2 Sept, 09:05.`
 
-|no reason known (the page was not open)
+|expired, without a moment
+|`It expired because it was not used for a long time.`
+
+|no reason known: the page was not open, or a revocation came without its actor or without a moment
 |`Its pairing is no longer accepted.`
 |===
 
@@ -301,25 +311,25 @@ Keys of the area `web`; the copy button is `web.common.copy`, the fingerprint's 
 |This browser is no longer paired
 |Dieser Browser ist nicht mehr gekoppelt
 
+|`web.revoked.page.intro`
+|A paired browser can act on this machine as you do. To pair this one again, get a code in a terminal of the machine.
+|Ein gekoppelter Browser kann auf dieser Maschine handeln wie du. Um ihn erneut zu koppeln, hole einen Code im Terminal.
+
 |`web.revoked.reason.device`
-|It was revoked from {device} at {time}.
-|Er wurde um {time} von {device} aus entfernt.
+|It was revoked from {device} {time}.
+|Er wurde {time} von {device} aus entfernt.
 
 |`web.revoked.reason.terminal`
 |It was revoked in the terminal {time}.
 |Er wurde {time} im Terminal entfernt.
 
-|`web.revoked.reason.others`
-|All other devices were revoked from {device} at {time}.
-|Alle anderen Geräte wurden um {time} von {device} aus entfernt.
-
-|`web.revoked.reason.self`
-|You revoked this browser at {time}.
-|Du hast diesen Browser um {time} entfernt.
+|`web.revoked.reason.idle_since`
+|It expired after not being used since {time}.
+|Er ist abgelaufen, weil er seit {time} nicht benutzt wurde.
 
 |`web.revoked.reason.idle`
-|It was not used for 30 days, so its pairing expired.
-|Er wurde 30 Tage nicht genutzt und ist abgelaufen.
+|It expired because it was not used for a long time.
+|Er ist abgelaufen, weil er lange nicht benutzt wurde.
 
 |`web.revoked.reason.unknown`
 |Its pairing is no longer accepted.

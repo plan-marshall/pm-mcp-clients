@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import { expectNothingRedAtRest } from './helpers/acts.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 /**
  * Opens the runtime card's act menu and chooses one of its lifecycle acts: a stop, a restart and
@@ -24,7 +25,7 @@ test.describe('System View, Runtime Lifecycle & Cleanup (UC-SYS-1..3)', () => {
 
     // Clear localStorage and pair with code
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
 
@@ -154,7 +155,7 @@ test.describe('System: figures, filters, upgrade, and cleanup preview (UC-SYS-1.
     });
     expect(res.ok()).toBeTruthy();
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
     await page.getByRole('link', { name: /System/i }).click();

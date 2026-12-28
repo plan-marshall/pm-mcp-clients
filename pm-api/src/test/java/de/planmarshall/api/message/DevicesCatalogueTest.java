@@ -65,11 +65,7 @@ class DevicesCatalogueTest {
                 "devices.listener_off.confirm_title",
                 "devices.listener_off.confirm_explain",
                 "devices.listener_off.done",
-                "devices.revoke.others_done",
-                "devices.revoked.title",
-                "devices.revoked.reason",
-                "devices.revoked.how_back",
-                "devices.revoked.pair"
+                "devices.revoke.others_done"
         };
 
         for (String key : requiredKeys) {

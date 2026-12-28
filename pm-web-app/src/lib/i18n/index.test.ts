@@ -11,11 +11,10 @@ import {
   persistCatalogue,
   t,
   initI18n,
-  adoptRecordedLocale,
-  adoptRecordedLocaleBeforeStep,
-  adoptRecordedLocaleNow,
-  forgetVisitChoice,
   humanizeKey,
+  keepLocale,
+  keepsLocale,
+  wishedLanguage,
 } from './index';
 import { get } from 'svelte/store';
 import { apiClient } from '../api/client';
@@ -696,116 +695,111 @@ describe('the page declares the language it shows', () => {
   });
 });
 
-describe('the recorded language of the machine', () => {
+describe('the language of a browser is its own', () => {
+  /** @param languages the browser's own list, in its order */
+  function browserWishes(...languages: string[]): void {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(languages[0] ?? '');
+  }
+
   beforeEach(() => {
     localStorage.clear();
-    forgetVisitChoice();
     messagesStore.set({});
     currentLocale.set('en');
     vi.restoreAllMocks();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('applies the recorded language even when its catalogue answers after the bound', async () => {
-    // Arrange: the runtime records Deutsch, but its catalogue answers only after the bound.
-    vi.useFakeTimers();
     vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ version: '1.0.0' } as never);
-    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
-      language_interface: 'de',
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue({
+      'web.pair.page.title': 'Titel',
     } as never);
-    let answer: ((messages: Record<string, string>) => void) | undefined;
+  });
+
+  it.each([
+    [['de-AT', 'en'], 'de'],
+    [['fr-FR', 'de', 'en'], 'de'],
+    [['en-GB', 'de'], 'en'],
+    [['fr', 'it'], 'en'],
+    [[], 'en'],
+  ])('starts a browser that wishes %j in %s', async (wished, expected) => {
+    browserWishes(...wished);
+
+    await initI18n();
+
+    expect(get(currentLocale)).toBe(expected);
+  });
+
+  it('never asks the machine for its recorded language', async () => {
+    browserWishes('en');
+    const settings = vi
+      .spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValue({ language_interface: 'de' } as never);
+
+    await initI18n();
+
+    expect(settings).not.toHaveBeenCalled();
+    expect(get(currentLocale)).toBe('en');
+  });
+
+  it('names the wished language only where no language of the list has a pack', () => {
+    browserWishes('fr-FR', 'it');
+    expect(wishedLanguage()).toBe('fr');
+    browserWishes('fr-FR', 'de');
+    expect(wishedLanguage()).toBeNull();
+    browserWishes();
+    expect(wishedLanguage()).toBeNull();
+  });
+
+  it('shows a language without keeping it until it is kept', async () => {
+    await setLocale('de', { keep: false });
+
+    expect(get(currentLocale)).toBe('de');
+    expect(keepsLocale()).toBe(false);
+
+    keepLocale();
+
+    expect(keepsLocale()).toBe(true);
+    expect(localStorage.getItem('pm_locale')).toBe('de');
+  });
+
+  it('keeps the language that was chosen, also before its catalogue has arrived', async () => {
+    let answer: (pack: Record<string, string>) => void = () => {};
     vi.spyOn(apiClient, 'getMessages').mockReturnValue(
-      new Promise<Record<string, string>>((resolve) => {
-        answer = resolve;
-      }) as never,
+      new Promise((resolve) => (answer = resolve)),
     );
+    const switched = setLocale('de', { keep: false });
 
-    // Act: the screen stops waiting at the bound and keeps the language it shows.
-    const adoption = adoptRecordedLocale();
-    await vi.advanceTimersByTimeAsync(2000);
-    await adoption;
+    keepLocale();
+    answer({ 'deferred.only.label': 'Deutsch' });
+    await switched;
 
-    // Assert: nothing switched yet, and the late answer still switches the screen.
-    expect(get(currentLocale)).toBe('en');
-    answer?.({ 'web.pair.page.title': 'Titel' });
-    await vi.advanceTimersByTimeAsync(0);
-    await Promise.resolve();
     expect(get(currentLocale)).toBe('de');
-  });
-  it('applies the recorded language without a bound when the step that records it asks', async () => {
-    // Arrange
-    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ version: '1.0.0' } as never);
-    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
-      language_interface: 'de',
-    } as never);
-    vi.spyOn(apiClient, 'getMessages').mockResolvedValue({
-      'web.pair.page.title': 'Titel',
-    } as never);
-
-    // Act
-    await adoptRecordedLocaleNow();
-
-    // Assert: the step that records the language waits for it.
-    expect(get(currentLocale)).toBe('de');
+    expect(localStorage.getItem('pm_locale')).toBe('de');
   });
 
-  it('keeps the language this visit chose over the recorded one', async () => {
-    // Arrange: the header switch is the operator's own choice for this visit.
-    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ version: '1.0.0' } as never);
-    vi.spyOn(apiClient, 'getMessages').mockResolvedValue({
-      'web.pair.page.title': 'Titel',
-    } as never);
-    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({
-      language_interface: 'en',
-    } as never);
-    await setLocale('de');
+  it('keeps the language on screen once the chosen one could not be loaded', async () => {
+    vi.spyOn(apiClient, 'getMessages').mockRejectedValue(new Error('network_offline'));
+    await setLocale('de', { keep: false });
 
-    // Act
-    await adoptRecordedLocaleNow();
+    keepLocale();
 
-    // Assert
-    expect(get(currentLocale)).toBe('de');
+    expect(localStorage.getItem('pm_locale')).toBe('en');
   });
 
-  it('gives up the wait when no runtime answers, and still resolves', async () => {
-    // Arrange
-    vi.useFakeTimers();
-    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ version: '1.0.0' } as never);
-    vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new Error('network_offline'));
+  it('keeps nothing when a choice that waited for the reload is applied without keeping', async () => {
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue({ 'deferred.only.label': 'Deutsch' });
+    setReloadDeferred(true);
+    await setLocale('de', { keep: false });
 
-    // Act
-    const adoption = adoptRecordedLocaleNow();
-    await vi.advanceTimersByTimeAsync(0);
-    await adoption;
+    setReloadDeferred(false);
 
-    // Assert: the screen keeps its language instead of spinning forever.
-    expect(get(currentLocale)).toBe('en');
+    await vi.waitFor(() => expect(get(currentLocale)).toBe('de'));
+    expect(keepsLocale()).toBe(false);
   });
 
-  it('bounds the record step’s wait when the machine never answers', async () => {
-    // Arrange: the record button must not spin on a runtime that stopped answering.
-    vi.useFakeTimers();
-    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ version: '1.0.0' } as never);
-    let settle: ((settings: never) => void) | undefined;
-    vi.spyOn(apiClient, 'getMachineSettings').mockReturnValue(
-      new Promise<never>((resolve) => {
-        settle = resolve;
-      }) as never,
-    );
+  it('keeps nothing when the shown language is chosen without keeping', async () => {
+    await setLocale('de', { keep: false });
+    await setLocale('de', { keep: false });
 
-    // Act: advancing the bound settles the step's own promise while the read is still out.
-    const step = adoptRecordedLocaleBeforeStep();
-    const settled = await Promise.race([
-      step.then(() => 'bounded'),
-      vi.advanceTimersByTimeAsync(2000).then(() => 'still-pending'),
-    ]);
-
-    // Assert: the bound, not the lost read, ends the wait.
-    expect(settled).toBe('bounded');
-    settle?.({ language_interface: 'de' } as never);
+    expect(keepsLocale()).toBe(false);
   });
 });
 

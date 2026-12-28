@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import BrowserSettingsView from './BrowserSettingsView.svelte';
-import { currentLocale, messagesStore, setLocale, forgetVisitChoice } from '../i18n';
+import { currentLocale, messagesStore, setLocale } from '../i18n';
 import { apiClient } from '../api/client';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { themeChoiceStore } from '../shell/preferences';
@@ -21,7 +21,6 @@ describe('BrowserSettingsView component', () => {
     currentLocale.set('en');
     messagesStore.set(loadMessages('en'));
     themeChoiceStore.set('system');
-    forgetVisitChoice();
     vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
       loadMessages(locale as 'en' | 'de'),
     );
