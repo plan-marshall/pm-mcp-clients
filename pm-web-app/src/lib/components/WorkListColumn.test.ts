@@ -268,6 +268,31 @@ describe('WorkListColumn component', () => {
     expect(row.querySelector('.status-label--running')).not.toBeNull();
   });
 
+  it('gives a plan row the dot of the shared tone table: waiting for you amber, paused neutral (WR2-069)', async () => {
+    const detail: ProjectDetailResponse = {
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [
+        { ...planRow('relay-auth', 'Relay auth'), phase_state: 'waiting_for_you' },
+        pausedPlanRow(),
+        { ...planRow('relay-docs', 'Relay docs'), phase_state: 'held' },
+      ],
+      epics: [],
+      alongside_landings: [],
+    };
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(detail);
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'relay-auth' });
+
+    await waitFor(() => expect(screen.getByTestId('work-item-relay-auth')).toBeInTheDocument());
+
+    const toneOf = (id: string) =>
+      screen.getByTestId(`work-item-${id}`).querySelector('.status-label')?.className ?? '';
+    expect(toneOf('relay-auth')).toContain('status-label--attention');
+    expect(toneOf('relay-metrics')).toContain('status-label--neutral');
+    expect(toneOf('relay-docs')).toContain('status-label--attention');
+  });
+
   /** Gives a rendered row the box a browser would report, so a scroll can be measured in jsdom. */
   function giveRowBox(element: HTMLElement, top: number): void {
     Object.defineProperty(element, 'offsetTop', { configurable: true, value: top });
@@ -406,45 +431,11 @@ describe('WorkListColumn component', () => {
     await waitFor(() => expect(column.scrollTop).toBe(0));
   });
 
-  it('brings the open row into the column when the window widens from phone width (D2, D-3)', async () => {
-    // The column is hidden below 1024 px; a window that widens past it must bring the open row in,
-    // because the scroll box had no usable geometry while the column was hidden.
-    // The environment starts from the controlled baseline function: a stub a previous case installed
-    // was restored by the hook, so this case never runs on another case's stub, in any order of the file.
+  it('places the open row at a narrow viewport too: the column engine decides whether the column is shown (WR2-001)', async () => {
+    // The column no longer reads the viewport: where the engine renders it, it is in view — also
+    // below 1024 px with the rail collapsed — and a column that is not in the window is not mounted.
     expect(window.matchMedia).toBe(baselineMatchMedia);
-    const media = installMatchMedia(false);
-    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
-
-    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
-    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
-
-    const column = screen.getByTestId('work-list-column');
-    giveColumnHeight(column, 100);
-    giveRowBox(screen.getByTestId('work-item-staged-plan'), 0);
-    giveRowBox(screen.getByTestId('work-item-fix-relay'), 40);
-    giveRowBox(screen.getByTestId('work-item-staged-epic'), 80);
-    giveRowBox(screen.getByTestId('work-item-relay-hardening'), 120);
-
-    column.scrollTop = 0;
-    media.set(true);
-    await tick();
-    // Hidden, the column cannot place the row: the position is untouched.
-    expect(column.scrollTop).toBe(0);
-
-    media.set(false);
-    await tick();
-    await tick();
-    // Shown again, the column puts the open row inside its window.
-    expect(column.scrollTop).toBe(60);
-
-    // The case really replaced the baseline function, so the hook's restore measures something:
-    // the check would be worthless if the stub had never been installed.
-    expect(window.matchMedia).not.toBe(baselineMatchMedia);
-  });
-
-  it('starts from the restored baseline matchMedia and keeps the geometry still while narrow although it scrolls when wide', async () => {
-    expect(window.matchMedia).toBe(baselineMatchMedia);
-    const media = installMatchMedia(true);
+    installMatchMedia(true);
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
     const { rerender } = render(WorkListColumn, {
@@ -461,19 +452,30 @@ describe('WorkListColumn component', () => {
     giveRowBox(screen.getByTestId('work-item-relay-hardening'), 120);
     column.scrollTop = 0;
 
-    // The open row changes by a new prop while narrow, after the geometry exists: the effect runs
-    // again and must leave the scroll position alone although the new row would scroll into view
-    // in a wide layout.
     await rerender({ projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
-    await tick();
-    expect(column.scrollTop).toBe(0);
 
-    media.set(false);
-    await tick();
-    await tick();
-    expect(column.scrollTop).toBe(60);
-
+    await waitFor(() => expect(column.scrollTop).toBe(60));
     expect(window.matchMedia).not.toBe(baselineMatchMedia);
+  });
+
+  it('carries Up in its head at a narrow viewport too (WR2-001)', async () => {
+    expect(window.matchMedia).toBe(baselineMatchMedia);
+    installMatchMedia(true);
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    runtime.openPlanView('fix-relay');
+    runtime.runtimeStore.update((s) => ({
+      ...s,
+      currentProcessTree: {
+        plan_id: 'fix-relay',
+        title: 'Fix Relay Transport',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients', link: '' },
+        epic: { epic_id: 'relay-hardening', title: 'Relay Hardening', link: '' },
+      } as unknown as ProcessTree,
+    }));
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+
+    await waitFor(() => expect(screen.getByTestId('up-link')).toHaveTextContent('Relay Hardening'));
   });
 
   it('keeps a reader’s place when the open row is named by another prop with the same id (D7)', async () => {
@@ -813,7 +815,7 @@ describe('WorkListColumn component', () => {
     }
   });
 
-  it('bounds the list column between 220 px and 320 px and lets its ground reach the page end', async () => {
+  it('takes the width and the height the column engine gives, and scrolls its rows inside (WR2-001, WR2-087)', async () => {
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
     render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
     await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
@@ -823,16 +825,26 @@ describe('WorkListColumn component', () => {
     const ground = scroll.closest('.work-list-column');
     expect(ground).not.toBeNull();
 
+    const source = styleOf(path.resolve(__dirname, './WorkListColumn.svelte'));
     const stylesheet = stylesheetOf(path.resolve(__dirname, './WorkListColumn.svelte'));
     const column = ruleOf(stylesheet, '.work-list-column');
-    expect(column).toContain('min-inline-size: 220px');
-    expect(column).toContain('max-inline-size: 320px');
-    expect(column).not.toContain('max-block-size');
-    expect(column).toContain('background-color: var(--color-bg-surface)');
+    // No width of its own and no viewport query: `columnWindow.ts` bounds a list column between
+    // 220 px and 320 px and leaves it out of the window where it does not fit.
+    expect(column).toContain('inline-size: 100%');
+    expect(column).not.toMatch(/inline-size:\s*\d+px/);
+    expect(column).toContain('block-size: 100%');
+    // A list column of the window like any other lens's: no panel ground and no rule of its own,
+    // which would end inside the window's inset instead of at the page's end.
+    expect(column).not.toContain('background');
+    expect(column).not.toMatch(/border(-inline|-block)?(-start|-end)?:/);
+    expect(source).not.toContain('@media');
+    expect(source).not.toContain('display: none');
 
     const scroller = ruleOf(stylesheet, '.work-list-column__scroll');
-    expect(scroller).toContain('max-block-size: var(--view-band-block-size)');
+    expect(scroller).toContain('flex: 1 1 auto');
+    expect(scroller).toContain('min-block-size: 0');
     expect(scroller).toContain('overflow-y: auto');
+    expect(scroller).not.toContain('--view-band-block-size');
   });
 
   it('separates every item with a 1px rule in --color-border', async () => {

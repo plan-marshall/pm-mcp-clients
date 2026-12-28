@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
@@ -10,6 +11,7 @@ import { clearAllShortcuts } from '../components/shortcuts';
 import { makeRuntimeState } from '../test/runtimeState';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 
 /**
  * The frame's own gate: the command palette opens no page while the onboarding fills the app.
@@ -210,5 +212,36 @@ describe('AppShell', () => {
     await fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG' });
     await fireEvent.keyDown(document.body, { key: '3', code: 'Digit3' });
     expect(window.location.pathname).toBe('/projects');
+  });
+
+  describe('the frame keeps the height of the window (WR2-264)', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'AppShell.svelte'));
+    const wide = withoutBlocks(stylesheet, '@media (max-width: 767px)');
+
+    it('binds the shell to the window, so the rail and the top bar never scroll away', () => {
+      const shell = ruleOf(wide, '.app-shell');
+
+      expect(shell).toMatch(/(^|[\s;])block-size:\s*100dvh/);
+      expect(shell).toMatch(/overflow:\s*hidden/);
+      expect(shell).not.toMatch(/min-block-size/);
+    });
+
+    it('lets the column of the top bar and the view shrink to the window', () => {
+      expect(ruleOf(wide, '.app-shell__main')).toMatch(/min-block-size:\s*0/);
+    });
+
+    it('scrolls the content alone, as the one scroll container of the frame', () => {
+      const body = ruleOf(wide, '.app-body');
+
+      expect(body).toMatch(/overflow-y:\s*auto/);
+      expect(body).toMatch(/min-block-size:\s*0/);
+    });
+
+    it('keeps the frame bound on a phone, the view above the bottom bar', () => {
+      const phone = blockOf(stylesheet, '@media (max-width: 767px)');
+
+      expect(phone).not.toMatch(/min-block-size:\s*100vh/);
+      expect(ruleOf(phone, '.app-shell__main')).toMatch(/min-block-size:\s*0/);
+    });
   });
 });

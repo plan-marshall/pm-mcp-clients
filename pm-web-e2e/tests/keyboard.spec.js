@@ -53,6 +53,52 @@ test.describe('Keyboard shortcuts, help dialog, skip link and focus rings', () =
     await expect(dialog).toBeHidden();
   });
 
+  for (const { locale, slash, search } of [
+    {
+      locale: 'en',
+      slash: 'Filter the list, or search where there is none',
+      search: 'Open the search',
+    },
+    {
+      locale: 'de',
+      slash: 'Filtere die Liste oder suche, wo es keine gibt',
+      search: 'Öffne die Suche',
+    },
+  ]) {
+    test(`lists / once in the shortcut help and names the search as the app does, in ${locale} (WR2-052)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
+      const dialog = page.getByTestId('shortcut-help-dialog');
+      /** The rows of the help whose key is `/`. */
+      const slashRows = dialog
+        .locator('.shortcut-help__row')
+        .filter({ has: page.locator('kbd', { hasText: /^\/$/ }) });
+
+      // A view with a filter of its own, and one without: the key stands once in both.
+      for (const address of ['/overview', '/settings']) {
+        await page.goto(address);
+        await expect(page.locator('html')).toHaveAttribute('lang', locale);
+        await expect(page.getByTestId('top-bar')).toBeVisible();
+        if (address === '/overview') {
+          await expect(page.getByTestId('filter-input')).toBeVisible();
+        }
+        await page.locator('main#main-content').focus();
+        await page.keyboard.press('?');
+        await expect(dialog).toBeVisible();
+
+        await expect(slashRows).toHaveCount(1);
+        await expect(slashRows).toContainText(slash);
+        await expect(dialog).toContainText(search);
+        await expect(dialog).not.toContainText(/command palette|Befehlspalette/i);
+
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+      }
+    });
+  }
+
   test('drives search, go to a lens, create, save and close by keyboard only', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
 

@@ -216,11 +216,19 @@ describe('TriagePage as the column engine', () => {
     expect(ruleOf(style, '.triage-page__column')).toContain('min-inline-size: 0');
   });
 
-  it('declares each column its own scroll (the shell height follows in PLAN-144)', () => {
-    const column = ruleOf(styleOf(SOURCE), '.triage-page__column');
+  it('scrolls each column on its own inside the height the frame gives (WR2-087, WR2-264)', () => {
+    const style = styleOf(SOURCE);
+    const page = ruleOf(style, '.triage-page');
+    const window_ = ruleOf(style, '.triage-page__window');
+    const column = ruleOf(style, '.triage-page__column');
 
-    // The declaration is pinned; the height it caps against is the app shell's, which keeps only a
-    // minimum today (PLAN-144), so the cap resolves to none and the page scrolls as one.
+    // The template fills the content area of the frame and never grows past it: the window shrinks
+    // to that height, and a column longer than it scrolls alone, so a list's head stays in view.
+    expect(page).toContain('flex: 1 1 auto');
+    expect(page).toContain('min-block-size: 0');
+    expect(page).toContain('block-size: 100%');
+    expect(window_).toContain('flex: 1 1 auto');
+    expect(window_).toContain('min-block-size: 0');
     expect(column).toContain('overflow-y: auto');
     expect(column).toContain('max-block-size: 100%');
   });
@@ -476,6 +484,72 @@ describe('the gap strip, the peek, the focus and the keys', () => {
 
     expect(document.activeElement).toBe(field);
     expect(document.querySelector('.triage-page__window')).toHaveAttribute('data-start', start);
+  });
+
+  it('moves between the columns while the focus is on nothing (WR2-268)', async () => {
+    await renderWindow(1168);
+    const shown = columns();
+    const start = document.querySelector('.triage-page__window')?.getAttribute('data-start');
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    // The reader is at the object: the key for the left leads to the column beside it …
+    await fireEvent.keyDown(document.body, { key: '[' });
+
+    expect(shown.at(-2)).toContainElement(document.activeElement as HTMLElement);
+    expect(get(runtimeStore).quietNavigationNotice).not.toBe('');
+
+    // … and the key for the right into the object itself, without moving the window.
+    (document.activeElement as HTMLElement).blur();
+    await fireEvent.keyDown(document.body, { key: 'ArrowRight', ctrlKey: true });
+
+    const object = shown.at(-1) as HTMLElement;
+    expect(object === document.activeElement || object.contains(document.activeElement)).toBe(true);
+    expect(document.querySelector('.triage-page__window')).toHaveAttribute('data-start', start);
+  });
+
+  it('answers no key from an unfocused page while a style rule hides the window', async () => {
+    await renderWindow(1168);
+    const frame = screen.getByTestId('triage-page');
+    Object.defineProperty(frame, 'checkVisibility', { configurable: true, value: () => false });
+    (document.activeElement as HTMLElement | null)?.blur();
+    const before = get(runtimeStore).quietNavigationNotice;
+
+    await fireEvent.keyDown(document.body, { key: '[' });
+
+    expect(document.activeElement).toBe(document.body);
+    expect(get(runtimeStore).quietNavigationNotice).toBe(before);
+  });
+
+  it('leaves the keys to a control outside the columns', async () => {
+    await renderWindow(1168);
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    outside.focus();
+    const before = get(runtimeStore).quietNavigationNotice;
+
+    try {
+      await fireEvent.keyDown(outside, { key: '[' });
+      await fireEvent.keyDown(outside, { key: 'ArrowLeft', ctrlKey: true });
+
+      expect(document.activeElement).toBe(outside);
+      expect(document.querySelector('.triage-page__window')).toHaveAttribute('data-start', '2');
+      expect(get(runtimeStore).quietNavigationNotice).toBe(before);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('leaves the keys alone while the page that holds the columns is hidden', async () => {
+    const { container } = await renderWindow(1168);
+    container.hidden = true;
+    (document.activeElement as HTMLElement | null)?.blur();
+    const before = get(runtimeStore).quietNavigationNotice;
+
+    await fireEvent.keyDown(document.body, { key: '[' });
+
+    expect(document.querySelector('.triage-page__window')).toHaveAttribute('data-start', '2');
+    expect(get(runtimeStore).quietNavigationNotice).toBe(before);
   });
 
   it('slides a shift on the columns and not at all under reduced motion', () => {
@@ -863,6 +937,22 @@ describe('the side column of the chat', () => {
       'data-column-index',
       '3',
     );
+  });
+
+  it('gives the chat a bounded height, so its transcript scrolls and its field stays in view (WR2-032)', () => {
+    const style = styleOf(path.resolve(__dirname, './SideColumn.svelte'));
+    const column = ruleOf(style, '.side-column');
+    const body = ruleOf(style, '.side-column__body');
+
+    // The chat follows the conversation in its own scroll box (`ChatTranscript`): that box exists
+    // only while the column hands the chat a definite height. A column that scrolled as a whole
+    // pushed the composer below the window with every turn.
+    expect(column).toMatch(/(^|[\s;])block-size: 100%/);
+    expect(column).toContain('overflow: hidden');
+    expect(column).not.toContain('overflow-y: auto');
+    expect(body).toContain('flex: 1 1 auto');
+    expect(body).toContain('min-block-size: 0');
+    expect(body).toContain('display: flex');
   });
 
   it('takes the whole screen on a phone, the bottom bar included', async () => {

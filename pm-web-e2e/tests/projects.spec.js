@@ -157,7 +157,7 @@ test.describe('The setup chat is a modal dialog (UA-002, UA-021 input)', () => {
           const noSidewaysScroll = await page.evaluate(
             () =>
               document.documentElement.scrollWidth <= window.innerWidth &&
-              // Nothing leaves the content sideways either.
+              // The frame's content is its own scroller and clips what leaves it sideways.
               (document.querySelector('#main-content')?.scrollWidth ?? 0) <=
                 (document.querySelector('#main-content')?.clientWidth ?? 0) + 1,
           );

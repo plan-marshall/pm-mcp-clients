@@ -395,6 +395,14 @@ describe('StartView', () => {
     });
   });
 
+  it('lets the docked chat fill the side column and shrink below its transcript (WR2-032)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'StartView.svelte'));
+    const chat = ruleOf(sheet, '.start-view__chat');
+
+    expect(chat).toContain('flex: 1 1 auto');
+    expect(chat).toContain('min-block-size: 0');
+  });
+
   describe('the card’s divider (D4)', () => {
     it('draws the nested panel as a divider instead of a card inside the card', () => {
       const sheet = stylesheetOf(path.resolve(__dirname, 'StartView.svelte'));

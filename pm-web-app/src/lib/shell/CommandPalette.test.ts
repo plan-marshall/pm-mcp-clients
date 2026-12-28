@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
+import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { loadMessages } from '../../test/catalogue-fixture';
+import { ruleOf, styleOf } from '../../test/templateStyle';
 import FilterInput from '../components/FilterInput.svelte';
-import { registerShortcut } from '../components/shortcuts';
+import { registerShortcut, shortcutsStore } from '../components/shortcuts';
 import { tick } from 'svelte';
 import CommandPalette from './CommandPalette.svelte';
 import { apiClient } from '../api/client';
@@ -54,6 +58,9 @@ const PLAN_MATCH: FindMatch = {
   ended: true,
   outcome: 'done',
 };
+
+/** The mark of the project the matches below belong to. */
+const CL_MARK = { letters: 'CL', colour: 'indigo' };
 
 /**
  * Opens the panel in one state.
@@ -237,6 +244,219 @@ describe('the command palette listbox', () => {
     expect(window.location.pathname).toBe(`/decisions/${address}`);
   });
 
+  describe('the groups, the places and the lines of the matches', () => {
+    const style = styleOf(path.resolve(__dirname, './CommandPalette.svelte'));
+    const ENDED_EPIC: FindMatch = {
+      ...EPIC_MATCH,
+      id: 'relay-docs',
+      title: 'Relay Docs',
+      ended: true,
+      outcome: 'abandoned',
+    };
+
+    /** @returns the visible headings of the groups, in the order drawn */
+    function headings(): string[] {
+      return Array.from(screen.getByRole('listbox').querySelectorAll('h3'))
+        .filter((heading) => !heading.classList.contains('sr-only'))
+        .map((heading) => heading.textContent?.trim() ?? '');
+    }
+
+    /** @param title a match's title @returns its option */
+    function optionTitled(title: string): HTMLElement {
+      return screen.getByText(title).closest('[role="option"]') as HTMLElement;
+    }
+
+    it('heads each kind once and the ended matches of every kind "ended" (WR2-051)', () => {
+      openPalette({
+        text: 'rel',
+        matches: [
+          EPIC_MATCH,
+          { ...PLAN_MATCH, ended: false, outcome: null },
+          ENDED_EPIC,
+          PLAN_MATCH,
+        ],
+        status: 'done',
+      });
+
+      render(CommandPalette);
+
+      expect(headings()).toEqual(['epic', 'plan', 'ended']);
+      expect(screen.getByRole('listbox').querySelectorAll('h3')).toHaveLength(3);
+      expectOptionsAndGroupsOnly(screen.getByRole('listbox'));
+    });
+
+    it('shows the kind of an ended match in words, because its heading no longer says it (WR2-051)', () => {
+      openPalette({ text: 'rel', matches: [EPIC_MATCH, ENDED_EPIC, PLAN_MATCH], status: 'done' });
+
+      render(CommandPalette);
+
+      const running = optionTitled('Relay Hardening').querySelector('.kind-mark__word');
+      const endedEpic = optionTitled('Relay Docs').querySelector('.kind-mark__word');
+      const endedPlan = optionTitled('Fix Relay Transport').querySelector('.kind-mark__word');
+      expect(running).toHaveClass('sr-only');
+      expect(endedEpic).toHaveTextContent('epic');
+      expect(endedEpic).not.toHaveClass('sr-only');
+      expect(endedPlan).toHaveTextContent('plan');
+      expect(endedPlan).not.toHaveClass('sr-only');
+      // The heading says "ended"; the row adds the outcome and does not repeat the word.
+      expect(
+        optionTitled('Relay Docs')
+          .querySelector('.command-palette__match-ended')
+          ?.textContent?.trim(),
+      ).toBe('abandoned');
+    });
+
+    it.each([
+      ['an epic', { kind: 'epic' as const, project: { id: 'pm-mcp-clients' } }, 'pm-mcp-clients'],
+      [
+        'a decision',
+        { kind: 'decision' as const, project: { id: 'pm-mcp-clients' }, plan: { id: 'fix-relay' } },
+        'pm-mcp-clients › fix-relay',
+      ],
+      [
+        'a report',
+        {
+          kind: 'report' as const,
+          project: { id: 'pm-mcp-clients', title: 'PM MCP Clients' },
+          epic: { id: 'relay-hardening', title: null },
+        },
+        'PM MCP Clients › relay-hardening',
+      ],
+    ])(
+      'shows the place of %s, by its id where the runtime serves no title (WR2-051)',
+      (_name, served, place) => {
+        const match: FindMatch = {
+          ...EPIC_MATCH,
+          id: 'M-1',
+          title: 'The match',
+          epic: null,
+          plan: null,
+          ...served,
+        };
+        openPalette({ text: 'match', matches: [match], status: 'done' });
+
+        render(CommandPalette);
+
+        expect(
+          optionTitled('The match').querySelector('.command-palette__match-location'),
+        ).toHaveTextContent(place);
+      },
+    );
+
+    it('shows at the edge of the list that it goes on, without an element in the listbox (WR2-051)', () => {
+      expect(ruleOf(style, '.command-palette__results')).toContain('container-type: scroll-state');
+      expect(ruleOf(style, '.command-palette__results::after')).toContain('inset-block-end: 0');
+      expect(style).toContain('position: sticky');
+      expect(style).toContain('@container scroll-state(scrollable: block-end)');
+      expect(style).toContain(
+        '@supports (not (container-type: scroll-state)) and (animation-timeline: scroll())',
+      );
+    });
+
+    it('keeps tile, icon and title on one line and lets a long title wrap beside its icon (WR2-300)', () => {
+      openPalette({
+        text: 'rel',
+        matches: [
+          {
+            ...PLAN_MATCH,
+            project: { id: 'pm-mcp-clients', title: 'pm-mcp-clients', mark: CL_MARK },
+          },
+        ],
+        status: 'done',
+      });
+
+      render(CommandPalette);
+
+      const option = optionTitled('Fix Relay Transport');
+      const [marks, text] = Array.from(option.children) as HTMLElement[];
+      expect(option.children).toHaveLength(2);
+      expect(marks).toHaveClass('command-palette__match-marks');
+      expect(marks?.querySelector('.identity-mark')).not.toBeNull();
+      expect(marks?.querySelector('.kind-mark')).not.toBeNull();
+      expect(text).toHaveClass('command-palette__match-text');
+      expect(text).toHaveTextContent('Fix Relay Transport');
+      expect(text?.querySelector('.command-palette__match-location')).not.toBeNull();
+
+      const row = ruleOf(style, '.command-palette__row');
+      expect(row).not.toContain('flex-wrap');
+      expect(row).toContain('align-items: flex-start');
+      expect(ruleOf(style, '.command-palette__match-marks')).toContain('flex: 0 0 auto');
+      expect(ruleOf(style, '.command-palette__match-marks')).toContain('min-block-size: 1lh');
+      expect(ruleOf(style, '.command-palette__match-text')).toContain('min-inline-size: 0');
+    });
+
+    it('leads a decision with the tile of its project, before the diamond (WR2-301)', () => {
+      openPalette({
+        text: 'waiver',
+        matches: [
+          {
+            ...EPIC_MATCH,
+            kind: 'decision',
+            id: 'WR-2',
+            title: 'fix-relay asks for a waiver',
+            project: { id: 'pm-mcp-clients', mark: CL_MARK },
+            plan: { id: 'fix-relay' },
+          },
+        ],
+        status: 'done',
+      });
+
+      render(CommandPalette);
+
+      const option = optionTitled('fix-relay asks for a waiver');
+      const tile = option.querySelector('.identity-mark') as HTMLElement;
+      const diamond = option.querySelector('.kind-mark[data-kind="decision"]') as HTMLElement;
+      expect(tile).toHaveAttribute('aria-label', 'CL');
+      expect(tile.compareDocumentPosition(diamond) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  it('says that the search did not work, before the act that tries it again (WR2-061)', () => {
+    openPalette({ text: 'relay', matches: [], status: 'failed' });
+
+    render(CommandPalette);
+
+    const said = screen.getByText('The search did not work.');
+    const retry = screen.getByTestId('command-palette-retry');
+    expect(screen.getByRole('listbox').contains(said)).toBe(false);
+    expect(said.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(said.closest('[role="alert"]')).not.toBeNull();
+  });
+
+  it('lists / once in the help: the filter of a view that has one, the search elsewhere (WR2-052)', async () => {
+    render(CommandPalette);
+    const slash = (): string[] =>
+      get(shortcutsStore)
+        .filter((binding) => binding.keys === '/' && (!binding.when || binding.when()))
+        .map((binding) => `${binding.scope}:${binding.labelKey}`);
+
+    expect(slash()).toEqual(['global:shortcuts.action.find_or_filter']);
+
+    const filter = render(FilterInput, { label: 'Filter plans', onchange: vi.fn() });
+    await tick();
+
+    expect(slash()).toEqual(['lens:shortcuts.action.find_or_filter']);
+
+    filter.unmount();
+    await tick();
+
+    expect(slash()).toEqual(['global:shortcuts.action.find_or_filter']);
+  });
+
+  it.each([
+    ['en', 'Filter the list, or search where there is none', 'Open the search'],
+    ['de', 'Filtere die Liste oder suche, wo es keine gibt', 'Öffne die Suche'],
+  ] as const)(
+    'names / and the search in the app’s own words in %s (WR2-052)',
+    (locale, slash, search) => {
+      const messages = loadMessages(locale);
+
+      expect(messages['shortcuts.action.find_or_filter']).toBe(slash);
+      expect(messages['shortcuts.action.palette']).toBe(search);
+      expect(messages['shortcuts.action.filter']).toBeUndefined();
+    },
+  );
+
   describe('the identity marks of the matches', () => {
     const CR = { letters: 'CR', colour: 'ocean' };
     const CL = { letters: 'CL', colour: 'indigo' };
@@ -323,7 +543,10 @@ describe('the command palette listbox', () => {
       runtimeStore.update((s) => ({ ...s, identityMarkChanges: (s.identityMarkChanges ?? 0) + 1 }));
 
       await waitFor(() =>
-        expect(optionOf('plan').querySelector('.identity-mark')).toHaveAttribute('aria-label', 'C2'),
+        expect(optionOf('plan').querySelector('.identity-mark')).toHaveAttribute(
+          'aria-label',
+          'C2',
+        ),
       );
       expect(find).toHaveBeenCalledTimes(1);
       expect(find.mock.calls[0][0]).toBe('rel');
@@ -372,7 +595,11 @@ describe('the command palette listbox', () => {
     });
 
     it('draws the kind icon, and no mark, for matches whose records carry none', () => {
-      openPalette({ text: 'rel', matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH], status: 'done' });
+      openPalette({
+        text: 'rel',
+        matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH],
+        status: 'done',
+      });
 
       render(CommandPalette);
 

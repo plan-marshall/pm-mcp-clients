@@ -17,7 +17,7 @@
   import StatusLabel from '../components/StatusLabel.svelte';
   import { apiClient, type ChangeSizeRecord, type PlanCompletionReport } from '../api/client';
   import { formatSplit, formatTokens, formatDuration, formatTime } from '../display/format';
-  import { displayState, formatChangeSize } from '../display';
+  import { displayState, formatChangeSize, stateTone } from '../display';
   import { formatAddress, pathForRoute } from '../routes';
   import { openAddress } from '../stores/runtime';
 
@@ -146,17 +146,6 @@
     }
     return rows;
   });
-
-  /**
-   * @param outcome the plan's outcome as the runtime names it
-   * @returns the state colour the design system gives that outcome
-   */
-  function outcomeTone(outcome: string): 'success' | 'neutral' | 'attention' | 'danger' {
-    const value = outcome?.toLowerCase();
-    if (value === 'merged' || value === 'completed') return 'success';
-    if (value === 'cancelled' || value === 'failed') return 'danger';
-    return 'neutral';
-  }
 
   function formatDecisionBy(d: { by: string; channel?: string; device?: string }): string {
     if (d.by?.toLowerCase() === 'operator') {
@@ -377,7 +366,7 @@
           label={$t('report.completion.plan_view')}
         />
         <StatusLabel
-          tone={outcomeTone(data.outcome)}
+          tone={stateTone(data.outcome)}
           label={$t('overview.ended.outcome', { outcome: data.outcome })}
         />
         <span class="ended-time text-muted">
@@ -978,6 +967,11 @@
     display: flex;
     flex-direction: column;
     gap: 0;
+  }
+
+  /* The waste list ends the tokens card one level below its body, so it ends like a card's list. */
+  .waste-group:last-child > .waste-list > .waste-item:last-child {
+    border-block-end: 0;
   }
 
   .waste-item {

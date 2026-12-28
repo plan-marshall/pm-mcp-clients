@@ -151,6 +151,24 @@ describe('CompletionReportView component', () => {
     );
   });
 
+  it('ends a card’s list without a rule after its last row (WR2-361)', () => {
+    render(CompletionReportView, { planId: 'fix-relay', report: mockReport });
+
+    // The shared rule of lists.css takes the rule from the last row of the list that ends a card's
+    // body; the markup has to be the one that rule reads.
+    const lists = [...document.querySelectorAll('[data-card] > .card__body > .list-rows')];
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) {
+      expect(list.parentElement?.lastElementChild).toBe(list);
+      expect(list.lastElementChild).toHaveClass('list-row');
+    }
+    // The waste list stands one level deeper, so the view gives it the same end itself.
+    const sheet = stylesheetOf(path.resolve(__dirname, 'CompletionReportView.svelte'));
+    expect(ruleOf(sheet, '.waste-group:last-child > .waste-list > .waste-item:last-child')).toMatch(
+      /border-block-end:\s*0;/,
+    );
+  });
+
   it('renders completion report details, deliverables, and decisions', async () => {
     render(CompletionReportView, { planId: 'fix-relay', report: mockReport });
 

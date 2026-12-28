@@ -36,6 +36,8 @@ const VIEWS_ON_TEMPLATES: ReadonlyArray<{ file: string; root: string }> = [
   { file: 'SettingsView.svelte', root: '.settings-view' },
   { file: 'CleanupView.svelte', root: '.cleanup-container' },
   { file: 'ProjectExplorerView.svelte', root: '.project-explorer' },
+  // PLAN-UI3-6 moves Running work onto the column engine (`navigation.adoc#window`, WR2-001).
+  { file: 'OverviewView.svelte', root: '.overview-container' },
 ];
 
 /** The templates a view can sit on: every `*Page.svelte` component in this directory. */

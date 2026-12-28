@@ -195,4 +195,95 @@ test.describe('Identity marks of projects and epics', () => {
     await expect(epicMark).toHaveAttribute('data-hue', 'indigo');
     await expect(epicMark).toHaveAttribute('style', /--color-id-indigo-tone-3\b/);
   });
+
+  for (const { width, height, locale, ended } of [
+    { width: 1440, height: 900, locale: 'en', ended: 'ended' },
+    { width: 390, height: 844, locale: 'de', ended: 'beendet' },
+  ]) {
+    test(`the find panel heads each kind once, names every place and keeps marks and title on one line at ${width} in ${locale} (WR2-051, WR2-300, WR2-301)`, async ({
+      page,
+      request,
+    }) => {
+      await switchScenario(request, MARKS_CHOSEN);
+      await pair(page, request);
+      await page.setViewportSize({ width, height });
+      await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
+      await page.goto('/overview');
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      await expect(page.locator('.overview')).toBeVisible();
+      await page.keyboard.press('Control+K');
+      await page.getByTestId('command-palette-field').fill('relay');
+      const list = page.locator('#command-palette-rows');
+      const matches = page.getByTestId('command-palette-match');
+      await expect(matches.first()).toBeVisible();
+
+      // WR2-051: each heading stands once, and the ended work of every kind is the last group.
+      const headings = (await list.locator('h3').allTextContents()).map((text) => text.trim());
+      expect(new Set(headings).size, headings.join(' | ')).toBe(headings.length);
+      expect(headings.at(-1)).toBe(ended);
+      await expect(list.locator('h3.sr-only')).toHaveCount(0);
+
+      // WR2-051: every match but a project says where it belongs.
+      const places = await matches.evaluateAll((rows) =>
+        rows
+          .filter((row) => row.dataset.kind !== 'project')
+          .map((row) => ({
+            title: row.querySelector('.command-palette__match-title')?.textContent ?? '',
+            place: row.querySelector('.command-palette__match-location')?.textContent?.trim() ?? '',
+          })),
+      );
+      expect(places.length).toBeGreaterThan(0);
+      expect(places.filter((row) => row.place.length === 0)).toEqual([]);
+
+      // WR2-301: a decision leads with the tile of its project, before the diamond.
+      const decision = matches.filter({ hasText: 'fix-relay asks for a waiver' });
+      const tile = decision.locator('.identity-mark');
+      await expect(tile).toHaveAttribute('aria-label', 'CL');
+      const tileBox = await tile.boundingBox();
+      const diamondBox = await decision.locator('.kind-mark').boundingBox();
+      expect(tileBox.x + tileBox.width).toBeLessThanOrEqual(diamondBox.x);
+
+      // WR2-300: the marks and the first line of the title stand on one line, the title beside
+      // the marks also where it wraps.
+      const lines = await matches.evaluateAll((rows) =>
+        rows.map((row) => {
+          const centre = (rect) => rect.top + rect.height / 2;
+          const marks = row.querySelector('.command-palette__match-marks');
+          const title = row.querySelector('.command-palette__match-title');
+          const text = document.createRange();
+          text.selectNodeContents(title);
+          const firstLine = text.getClientRects()[0];
+          return {
+            title: title.textContent,
+            marksEnd: marks.getBoundingClientRect().right,
+            titleStart: firstLine.left,
+            offsets: Array.from(
+              marks.querySelectorAll('.identity-mark, .epic-mark, .kind-mark__icon'),
+            ).map((mark) => Math.abs(centre(mark.getBoundingClientRect()) - centre(firstLine))),
+          };
+        }),
+      );
+      for (const line of lines) {
+        expect(line.titleStart, line.title).toBeGreaterThanOrEqual(line.marksEnd);
+        for (const offset of line.offsets) {
+          expect(offset, line.title).toBeLessThanOrEqual(3);
+        }
+      }
+
+      // WR2-051: a list that goes on below its edge shows it there, and no longer at its end.
+      const edge = (pseudo) =>
+        list.evaluate((box, name) => Number(getComputedStyle(box, name).opacity), pseudo);
+      const scrolls = await list.evaluate((box) => box.scrollHeight > box.clientHeight + 1);
+      if (width === 1440) {
+        expect(scrolls).toBe(true);
+      }
+      if (scrolls) {
+        await expect.poll(() => edge('::after')).toBeGreaterThan(0);
+        await expect.poll(() => edge('::before')).toBe(0);
+        await list.evaluate((box) => box.scrollTo(0, box.scrollHeight));
+        await expect.poll(() => edge('::after')).toBe(0);
+        await expect.poll(() => edge('::before')).toBeGreaterThan(0);
+      }
+    });
+  }
 });

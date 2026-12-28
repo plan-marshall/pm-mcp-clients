@@ -48,14 +48,33 @@ test.describe('RowMenu at phone width', () => {
     // at the top of the page: the row is then the bottom row of the visible page, whatever the
     // scenario's list length and whatever the page draws below the list.
     await trigger.scrollIntoViewIfNeeded();
-    const scrollY = await page.evaluate(() => window.scrollY);
+    // The frame has the window's height, so the list scrolls in its own column: the distance the
+    // row was scrolled is that column's, and the page's own where a view still scrolls the page.
+    const scrollY = await trigger.evaluate((element) => {
+      let scroller = element.parentElement;
+      while (
+        scroller !== null &&
+        !(
+          scroller.scrollHeight > scroller.clientHeight &&
+          /auto|scroll/.test(getComputedStyle(scroller).overflowY)
+        )
+      ) {
+        scroller = scroller.parentElement;
+      }
+      return (scroller?.scrollTop ?? 0) + window.scrollY;
+    });
     const triggerBox = await trigger.boundingBox();
     const barBox = await bar.boundingBox();
     expect(triggerBox).not.toBeNull();
     expect(barBox).not.toBeNull();
     const height = Math.ceil(scrollY + triggerBox.y + triggerBox.height + barBox.height + 4);
     await page.setViewportSize({ width: PHONE.width, height });
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await trigger.evaluate((element) => {
+      for (let node = element.parentElement; node !== null; node = node.parentElement) {
+        node.scrollTop = 0;
+      }
+      window.scrollTo(0, 0);
+    });
 
     const placedTrigger = await trigger.boundingBox();
     const placedBar = await bar.boundingBox();

@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import { t } from '../i18n';
   import { registerShortcut } from './shortcuts';
+  import { tokenize } from '../utils/filterText';
 
   let {
     value = '',
@@ -31,6 +32,16 @@
   let inputElement = $state<HTMLInputElement | undefined>(undefined);
 
   /**
+   * The count in words, and nothing while no filter is active: a text that leaves no token filters
+   * nothing (view-density-and-filtering.adoc, The control), so it has no count of matches either.
+   */
+  const countText = $derived(
+    typeof resultCount === 'number' && tokenize(value).length > 0
+      ? $t('common.filter.results', { count: resultCount })
+      : '',
+  );
+
+  /**
    * Clears the filter on `Esc`.
    *
    * @param event the input key event
@@ -47,7 +58,7 @@
       id: `lens.filter.${inputId}`,
       scope: 'lens',
       keys: '/',
-      labelKey: 'shortcuts.action.filter',
+      labelKey: 'shortcuts.action.find_or_filter',
       handler: () => {
         inputElement?.focus();
       },
@@ -88,11 +99,8 @@
       </button>
     {/if}
   </div>
-  {#if typeof resultCount === 'number'}
-    <span class="filter__results" data-testid="filter-results" aria-live="polite">
-      {$t('common.filter.results', { count: resultCount })}
-    </span>
-  {/if}
+  <!-- Always in the document, so the first count is a change of a region that was there. -->
+  <span class="filter__results" data-testid="filter-results" aria-live="polite">{countText}</span>
 </div>
 
 <style>
@@ -130,6 +138,11 @@
     box-shadow: var(--focus-ring);
   }
 
+  /* The field has its own clear control; the cross a browser adds to a search field is a second one. */
+  .filter__input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+
   .filter__clear {
     position: absolute;
     right: var(--space-1);
@@ -152,5 +165,10 @@
   .filter__results {
     font-size: var(--text-xs);
     color: var(--color-text-muted);
+  }
+
+  /* The empty region takes no line and no gap. */
+  .filter__results:empty {
+    margin-block-start: calc(-1 * var(--space-1));
   }
 </style>

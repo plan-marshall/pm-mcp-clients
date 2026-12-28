@@ -14,6 +14,7 @@ import { get } from 'svelte/store';
 import { tick } from 'svelte';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 import { allowDictation } from '../test/voice';
+import { reportBox } from '../test/resizeObserver';
 
 /** The container query that draws the compact workstream row, as the style source writes it. */
 const COMPACT_ROW = '@container epic-plans (max-width: 480px)';
@@ -352,9 +353,20 @@ describe('EpicView component', () => {
     expect(row.textContent?.trim()).toMatch(/^Relay docs/);
     expect(screen.getByTestId('epic-plan-chip-relay-docs')).toHaveTextContent('relay-docs');
     expect(screen.getByTestId('epic-plan-status-relay-docs')).toHaveTextContent('staged');
-    expect(screen.getByTestId('wait-relay-docs')).toHaveTextContent(
-      'relay-docs waits: overlap with relay-auth-v2',
-    );
+    // The reason stands below the name and does not name the row's own plan again (WR2-094).
+    const wait = screen.getByTestId('wait-relay-docs');
+    expect(wait).toHaveTextContent('waits: overlap with relay-auth-v2');
+    expect(wait).not.toHaveTextContent('relay-docs');
+    expect(wait.closest('.row-link__detail')).not.toBeNull();
+
+    // The row is the row every list has: its title is the link to the plan, and the state stands
+    // in the row's tags, after the id and the pull request.
+    const link = row.querySelector('a.row-link__title');
+    expect(link).toHaveAttribute('href', '/plans/relay-docs');
+    expect(link).toHaveTextContent('Relay docs');
+    const tags = row.querySelector('.row-link__tags') as HTMLElement;
+    expect(tags).toContainElement(screen.getByTestId('epic-plan-chip-relay-docs'));
+    expect(tags.lastElementChild).toBe(screen.getByTestId('epic-plan-status-relay-docs'));
 
     const since = screen.getByTestId('wait-since-relay-docs');
     expect(since).toHaveAttribute('datetime', '2026-10-16T09:40:00Z');
@@ -397,61 +409,85 @@ describe('EpicView component', () => {
     expect(screen.queryByTestId('epic-plan-chip-relay-auth-v2')).toBeNull();
   });
 
-  it('keeps the compact workstream row in two lines instead of stacking it', () => {
-    const narrow = blockOf(epicSheet(), COMPACT_ROW);
-    expect(ruleOf(narrow, '.workstream__row')).toMatch(/flex-wrap:\s*wrap;/);
-    expect(ruleOf(narrow, '.workstream__row')).not.toMatch(/flex-direction:\s*column/);
-    // The chip asks for little and may shrink to nothing, so a long id is cut in the chip and the
-    // pull request and the state stay on the second line.
-    const chip = ruleOf(narrow, '.workstream__row__meta .workstream__row__chip');
-    expect(chip).toMatch(/flex:\s*1\s+1\s+3rem;/);
-    expect(chip).toMatch(/min-inline-size:\s*0;/);
-  });
-
-  it('switches the compact workstream row on the width of its column, never of the window', async () => {
+  it('opens the plan on a click anywhere on its row', async () => {
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
     render(EpicView);
 
-    // The plans are the container the rows ask: the element the snippet draws in both places.
+    const row = await screen.findByTestId('epic-row-relay-docs');
+    await fireEvent.click(row.querySelector('a.row-link__title') as HTMLElement);
+
+    expect(get(runtimeStore).currentRoute).toBe('plan');
+    expect(get(runtimeStore).selectedPlanId).toBe('relay-docs');
+  });
+
+  it('gives a plan row the dot of the shared tone table: ended without success is neutral (WR2-064)', async () => {
+    const row = (plan_id: string, status: string) => ({ plan_id, title: plan_id, status });
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      ...mockResource,
+      workstreams: [
+        {
+          ...mockResource.workstreams[0],
+          rows: [
+            row('plan-cancelled', 'cancelled'),
+            row('plan-abandoned', 'abandoned'),
+            row('plan-shipped', 'merged'),
+            row('plan-held', 'held'),
+          ],
+        },
+      ],
+    });
+    render(EpicView);
+
+    const toneOf = (id: string) =>
+      screen.getByTestId(`epic-plan-status-${id}`).querySelector('.status-label')?.className ?? '';
+    await screen.findByTestId('epic-row-plan-cancelled');
+    expect(toneOf('plan-cancelled')).toContain('status-label--neutral');
+    expect(toneOf('plan-abandoned')).toContain('status-label--neutral');
+    expect(toneOf('plan-shipped')).toContain('status-label--success');
+    expect(toneOf('plan-held')).toContain('status-label--attention');
+  });
+
+  // Reads the style source: jsdom lays nothing out. The places are measured in the browser
+  // (pm-web-e2e, epic-view.spec.js).
+  it('lays a plan row out by the shared row alone: no rule of the view places its parts (WR2-094)', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+    render(EpicView);
+
+    // The plans stay the container the workstream's own compact form asks.
     expect(await screen.findByTestId('epic-workstreams')).toHaveClass('plans-section');
     const sheet = epicSheet();
     const plans = ruleOf(sheet, '.plans-section');
     expect(plans).toMatch(/container-type:\s*inline-size;/);
     expect(plans).toMatch(/container-name:\s*epic-plans;/);
 
-    const compact = blockOf(sheet, COMPACT_ROW);
-    for (const selector of [
-      '.workstream__row',
-      '.workstream__row__title',
-      '.workstream__row__meta',
-      '.workstream__wait',
-    ]) {
-      expect(() => ruleOf(compact, selector), selector).not.toThrow();
-    }
-    // The compact row now also stands in a column of a wide window, where the state dots of a
-    // list share one edge: the state keeps the slot as its least width at the row's right end.
-    expect(ruleOf(compact, '.workstream__row :global(.status-label--fixed)')).toMatch(
-      /min-inline-size:\s*var\(--state-slot-width\);/,
-    );
-    // No part of the row is left on the width of the window.
+    // The title, the tags and the state are placed by `RowLink`; the view writes no place for them,
+    // at no width of the column and at no width of the window.
+    expect(sheet).not.toContain('.workstream__row__title');
+    expect(sheet).not.toContain('.workstream__row__meta');
+    expect(sheet).not.toContain('.status-label--fixed');
+    expect(blockOf(sheet, COMPACT_ROW)).not.toContain('.workstream__row');
     const windowRules = mediaBlocksOf(sheet);
     expect(windowRules.length).toBeGreaterThan(0);
     for (const block of windowRules) {
       expect(block).not.toContain('.workstream');
     }
+    // The row that ends a workstream's card draws no rule above the card's edge (WR2-361).
+    expect(ruleOf(sheet, '.workstream__rows > :last-child :global(.row-link)')).toMatch(
+      /border-block-end:\s*0;/,
+    );
   });
 
   it.each([
     [
       'en',
-      'relay-reconnect-backoff-metrics-and-dashboards waits: overlap with relay-authentication-and-session-renewal-v2',
+      'waits: overlap with relay-authentication-and-session-renewal-v2',
     ],
     [
       'de',
-      'relay-reconnect-backoff-metrics-and-dashboards wartet: Überschneidung mit relay-authentication-and-session-renewal-v2',
+      'wartet: Überschneidung mit relay-authentication-and-session-renewal-v2',
     ],
   ] as const)(
-    'keeps a long %s wait text whole on a third line of the compact row',
+    'keeps a long %s wait text whole on the line below the name',
     async (locale, text) => {
       const resource: EpicResource = {
         ...mockResource,
@@ -494,18 +530,15 @@ describe('EpicView component', () => {
           screen.getByTestId('wait-since-relay-reconnect-backoff-metrics-and-dashboards'),
         ).toHaveAttribute('datetime', '2026-10-16T09:40:00Z');
 
-        // The compact row gives it a line of its own below the two lines and lets it wrap there.
-        const compact = blockOf(epicSheet(), COMPACT_ROW);
-        const line = ruleOf(compact, '.workstream__wait');
-        expect(line).toMatch(/order:\s*1;/);
-        expect(line).toMatch(/flex:\s*1\s+1\s+100%;/);
+        // The row's detail line is its line below the name, and here it wraps instead of being cut.
+        expect(wait.closest('.row-link__detail')).not.toBeNull();
+        const line = ruleOf(epicSheet(), '.workstream__row :global(.row-link__detail)');
         expect(line).toMatch(/white-space:\s*normal;/);
-        expect(line).toMatch(/overflow-wrap:\s*anywhere;/);
-        expect(ruleOf(compact, '.workstream__row__meta')).toMatch(/flex-wrap:\s*wrap;/);
+        expect(line).toMatch(/overflow:\s*visible;/);
+        expect(ruleOf(epicSheet(), '.workstream__wait')).toMatch(/overflow-wrap:\s*anywhere;/);
         // A text cut off with nothing to reach it is the defect: no rule of the wait clips it.
         const waitRules = waitRulesOf(epicSheet());
-        // The wide rule, the compact rule and the rule of what the compact line holds.
-        expect(waitRules).toHaveLength(3);
+        expect(waitRules).toHaveLength(1);
         for (const rule of waitRules) {
           expect(rule).not.toMatch(/white-space:\s*nowrap/);
           expect(rule).not.toMatch(/text-overflow:\s*ellipsis/);
@@ -556,14 +589,13 @@ describe('EpicView component', () => {
     render(EpicView);
 
     expect(await screen.findByTestId('wait-relay-spec-docs')).toHaveTextContent(
-      'relay-spec-docs waits: its specification cannot be read',
+      'waits: its specification cannot be read',
     );
-    expect(screen.getByTestId('wait-relay-held-docs')).toHaveTextContent(
-      'relay-held-docs waits: held',
-    );
-    expect(screen.getByTestId('wait-relay-odd-docs')).toHaveTextContent(
-      'relay-odd-docs waits: stale',
-    );
+    expect(screen.getByTestId('wait-relay-held-docs')).toHaveTextContent('waits: held');
+    expect(screen.getByTestId('wait-relay-odd-docs')).toHaveTextContent('waits: stale');
+    for (const id of ['relay-spec-docs', 'relay-held-docs', 'relay-odd-docs']) {
+      expect(screen.getByTestId(`wait-${id}`)).not.toHaveTextContent(id);
+    }
     expect(screen.getByTestId('wait-relay-spec-docs')).not.toHaveTextContent('can start');
     expect(screen.getByTestId('wait-relay-held-docs')).not.toHaveTextContent('can start');
     // The known `none` reason still draws no wait: a row that waits for nothing says nothing.
@@ -1912,29 +1944,23 @@ describe('EpicView component', () => {
     );
   });
 
-  it('carries Up in the object column at 1023 px and below, once (D3)', async () => {
-    const original = window.matchMedia;
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query === '(max-width: 1023px)',
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia;
-    try {
-      render(EpicView);
+  it('carries Up in the epic’s column where the window shows it alone, once (D3, WR2-054)', async () => {
+    render(EpicView);
+    await screen.findByTestId('epic-title');
+    // The column engine measures its own container: at this width the window has room for the
+    // object column only, so the work list and its Up are not rendered.
+    reportBox(screen.getByTestId('triage-page'), 700, 800);
 
-      await screen.findByTestId('epic-title');
-      const holder = await screen.findByTestId('epic-view-up');
+    const holder = await screen.findByTestId('epic-view-up');
 
-      expect(holder.querySelector('[data-testid="up-link"]')).toHaveAttribute(
-        'href',
-        '/overview?project=pm-mcp-clients',
-      );
-      expect(holder).toHaveTextContent('pm-mcp-clients');
-      expect(screen.getAllByTestId('up-link')).toHaveLength(1);
-    } finally {
-      window.matchMedia = original;
-    }
+    expect(holder.querySelector('[data-testid="up-link"]')).toHaveAttribute(
+      'href',
+      '/overview?project=pm-mcp-clients',
+    );
+    expect(holder).toHaveTextContent('pm-mcp-clients');
+    expect(screen.getAllByTestId('up-link')).toHaveLength(1);
+    expect(screen.queryByTestId('work-list-column')).toBeNull();
+    expect(screen.getByTestId('triage-detail')).toContainElement(holder);
   });
 
   it('carries Up once above 1023 px, in the work list column (D3)', async () => {

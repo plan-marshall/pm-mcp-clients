@@ -282,14 +282,23 @@ class EpicViewCatalogueTest {
     @DisplayName("should keep the wait reason texts for every closed reason")
     void shouldKeepAWaitTextForEveryClosedReason() {
         var en = epicTexts("en");
+        var de = epicTexts("de");
         for (var reason : EpicWaitReason.values()) {
             if (reason == EpicWaitReason.NONE) {
                 continue;
             }
             var key = "epic.views.wait." + reason.value();
             assertTrue(en.containsKey(key), "A wait text for the closed reason '" + reason.value() + "' must exist");
-            var formatted = MessageCatalogue.format("en", key, Map.of("plan", "relay-docs", "other", "relay-auth-v2"));
+            var formatted = MessageCatalogue.format("en", key, Map.of("other", "relay-auth-v2"));
             assertFalse(formatted.isBlank(), "The wait text for '" + reason.value() + "' must format to a line");
+            // The row names its plan itself: the reason below the name never repeats it (WR2-094).
+            assertFalse(
+                    en.get(key).contains("{plan}"),
+                    "The wait text for '" + reason.value() + "' must not name the plan again");
+            assertTrue(de.containsKey(key), "A German wait text for '" + reason.value() + "' must exist");
+            assertFalse(
+                    de.get(key).contains("{plan}"),
+                    "The German wait text for '" + reason.value() + "' must not name the plan again");
         }
         assertFalse(en.containsKey("epic.views.wait.stale"), "The retired wait text must be gone");
     }

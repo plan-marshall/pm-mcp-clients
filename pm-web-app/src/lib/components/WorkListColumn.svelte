@@ -8,7 +8,7 @@
   import StatusLabel from './StatusLabel.svelte';
   import Skeleton from './Skeleton.svelte';
   import ErrorState from './ErrorState.svelte';
-  import { displayState } from '../display';
+  import { displayState, stateTone, type StateTone } from '../display';
   import { epicPlans, planBelongsToEpic, runningPlanCount } from '../display/projectCounts';
   import {
     apiClient,
@@ -21,7 +21,6 @@
   import { writeAddress } from '../navigation/history';
   import UpLink from './UpLink.svelte';
   import { upOf, buildChain } from '../navigation/chain';
-  import { narrowLayout } from '../utils/narrowLayout';
 
   interface Props {
     projectId: string;
@@ -138,33 +137,11 @@
     href: string;
     isCurrent: boolean;
     statusLabel: string;
-    statusTone: 'neutral' | 'running' | 'attention' | 'danger' | 'success';
+    statusTone: StateTone;
     /** An epic's identity mark as its record carries it; a plan carries none. */
     mark?: IdentityMarkRecord | null;
     tasksDone?: number;
     tasksTotal?: number;
-  }
-
-  function planTone(state: string): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    switch (state) {
-      case 'running':
-        return 'running';
-      case 'paused':
-      case 'pausing':
-      case 'waiting':
-        return 'attention';
-      case 'staged':
-      default:
-        return 'neutral';
-    }
-  }
-
-  function epicTone(
-    epic: ActiveEpicSummary,
-  ): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    return runningPlanCount(epicPlans(epic, detail?.plans, detail?.epics)) > 0
-      ? 'running'
-      : 'neutral';
   }
 
   function toPlanItem(p: ActivePlanSummary): WorkRowItem {
@@ -175,7 +152,7 @@
       href: `/plans/${p.plan_id}`,
       isCurrent: currentPlanId === p.plan_id,
       statusLabel: displayState('plan', p.phase_state, $t),
-      statusTone: planTone(p.phase_state),
+      statusTone: stateTone(p.phase_state),
       tasksDone: p.tasks_done,
       tasksTotal: p.tasks_total,
     };
@@ -185,15 +162,16 @@
     // The epic's state and tone are the rows' own count (`runningPlanCount` over `epicPlans`),
     // never the server's `running_plans_count`: an epic whose rows run is running, whatever the
     // field says.
-    const isRunning = runningPlanCount(epicPlans(e, detail?.plans, detail?.epics)) > 0;
+    const state =
+      runningPlanCount(epicPlans(e, detail?.plans, detail?.epics)) > 0 ? 'running' : 'staged';
     return {
       id: e.epic_id,
       kind: 'epic',
       title: e.title || e.epic_id,
       href: `/epics/${e.epic_id}`,
       isCurrent: currentEpicId === e.epic_id,
-      statusLabel: displayState('epic', isRunning ? 'running' : 'staged', $t),
-      statusTone: epicTone(e),
+      statusLabel: displayState('epic', state, $t),
+      statusTone: stateTone(state),
       mark: e.mark,
     };
   }
@@ -258,8 +236,8 @@
 
   // The row-list/open-row pair the effect placed last. A re-run of the effect that still sees the
   // same rows and the same open row places nothing again, so the reader's place stands. A parent
-  // re-render with equal values does not reach the effect at all: it keys on `rowSignature`, the
-  // resolved open row and `$narrowLayout`, and none of them changed.
+  // re-render with equal values does not reach the effect at all: it keys on `rowSignature` and the
+  // resolved open row, and neither changed.
   let lastScrollKey: string | null = null;
 
   // The rows arrive after an async read, and the open row can change while the list stays: this
@@ -276,9 +254,9 @@
     // The explicit object the column was drawn for wins over a retained store selection: after an
     // epic opens, `selectedPlanId` can still name the plan the view left.
     const currentId = currentEpicId || currentPlanId || activeEpicId || activePlanId;
-    // Below 1024 px the column is hidden and has no usable row geometry; reading the narrow layout
-    // makes the effect run again when the window widens, so the row is placed in the box then.
-    if (!currentId || !columnElement || $narrowLayout) {
+    // The column engine renders the column only while it is in the window, so a mounted column
+    // always has a row geometry to place against; a column that returns is mounted again.
+    if (!currentId || !columnElement) {
       lastScrollKey = null;
       return;
     }
@@ -310,7 +288,7 @@
 <aside class="work-list-column" aria-label={$t('overview.running.title')}>
   <div class="work-list-column__scroll" data-testid="work-list-column" bind:this={columnElement}>
     <header class="work-list-column__head">
-      {#if !$narrowLayout && upParent && upParent.kind && upParent.address}
+      {#if upParent && upParent.kind && upParent.address}
         <div class="work-list-column__up">
           <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
         </div>
@@ -365,30 +343,34 @@
 </aside>
 
 <style>
+  /*
+   * The body of a list column of the column engine: the engine gives the column its width (between
+   * 220 px and 320 px, `columnWindow.ts`) and its height, and leaves it out of the window where it
+   * does not fit, so the column sets no width of its own and reads no viewport. It draws no ground
+   * and no rule of its own, as no list column of the window does; its rows scroll in the box
+   * inside.
+   */
   .work-list-column {
     display: flex;
     flex-direction: column;
-    flex: 0 0 auto;
-    inline-size: 280px;
-    min-inline-size: 220px;
-    max-inline-size: 320px;
-    align-self: stretch;
-    /* The column's ground reaches the page's end: the aside stretches with the row, while its
-       inner scroll box stays bounded to the band the object page fills below the top bar. */
-    background-color: var(--color-bg-surface);
-    border-inline-end: 1px solid var(--color-border);
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
   }
 
   .work-list-column__scroll {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
     min-block-size: 0;
-    max-block-size: var(--view-band-block-size);
     overflow-y: auto;
     overflow-x: hidden;
     /* `relative` makes the rows' offsets relative to this scroll box. */
     position: relative;
-    padding: var(--space-4) var(--space-3);
+    /* The window gives the inset at the page's edge: the column keeps only the gutter to its right. */
+    padding: 0 var(--space-3) var(--space-4) 0;
   }
 
   .work-list-column__head {
@@ -440,11 +422,5 @@
   .work-list-progress {
     font-size: var(--text-xs);
     font-family: var(--font-mono);
-  }
-
-  @media (max-width: 1023px) {
-    .work-list-column {
-      display: none;
-    }
   }
 </style>

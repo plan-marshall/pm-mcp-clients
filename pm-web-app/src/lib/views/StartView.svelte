@@ -1293,6 +1293,7 @@
 
 <div
   class="start-view"
+  class:start-view--chat={chatDocked}
   data-testid="start-view"
   bind:this={pageRoot}
 >
@@ -1987,6 +1988,12 @@
     min-inline-size: 0;
   }
 
+  /* The docked chat needs a bounded page: the view takes the height the frame leaves it. */
+  .start-view--chat {
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
+
   .start-view__steps {
     display: flex;
     flex-wrap: wrap;
@@ -2207,9 +2214,13 @@
     font-size: var(--text-lg);
   }
 
+  /* The docked chat fills the side column's body and may shrink below its transcript, which then
+     scrolls in its own box while the field stays in view. */
   .start-view__chat {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
     min-inline-size: 0;
+    min-block-size: 0;
   }
 </style>

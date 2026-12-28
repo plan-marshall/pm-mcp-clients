@@ -82,11 +82,92 @@ test.describe('A plan’s changes (PLAN-164)', () => {
       'aria-selected',
       'true',
     );
-    await expect(page.locator('[data-testid="change-hunks"]')).toContainText(
-      'PlanChanges',
-    );
+    await expect(page.locator('[data-testid="change-hunks"]')).toContainText('PlanChanges');
     await expect(
       page.locator('[data-testid="change-row"]').filter({ hasText: 'changes/PlanChanges.java' }),
     ).toHaveAttribute('aria-current', 'true');
+  });
+
+  // WR2-006 and WR2-104: a path keeps its file name, and the change scrolls as one box that says so.
+  for (const width of [1440, 1024, 768, 390]) {
+    test(`keeps the file name of a path and scrolls the change as one box at ${width} px`, async ({
+      page,
+    }) => {
+      await openPlan(page, 'Fix Relay Transport');
+      await page.locator('[data-testid="plan-change-size"]').click();
+      await expect(page.locator('[data-testid="plan-changes"]')).toBeVisible();
+      await page.setViewportSize({ width, height: 900 });
+
+      // Every row shows its whole file name inside the row, whatever the directories lose.
+      const rows = page.locator('[data-testid="change-row"]');
+      await expect(rows).toHaveCount(12);
+      const names = await rows.evaluateAll((elements) =>
+        elements.map((row) => {
+          const name = row.querySelector('.change-path .path-text__name');
+          const box = row.getBoundingClientRect();
+          const nameBox = name.getBoundingClientRect();
+          return {
+            text: name.textContent,
+            whole: name.scrollWidth <= name.clientWidth,
+            inside: nameBox.left >= box.left - 1 && nameBox.right <= box.right + 1,
+          };
+        }),
+      );
+      for (const name of names) {
+        expect(name.text, 'the name is the last segment of the path').toMatch(/^\/?[^/]+$/);
+        expect(name.whole, `${name.text} is not cut`).toBe(true);
+        expect(name.inside, `${name.text} stands inside its row`).toBe(true);
+      }
+
+      // A new file: its change is one scroller, and no column of old line numbers stands empty.
+      await rows.filter({ hasText: 'changes/PlanChanges.java' }).click();
+      const scroller = page.locator('[data-testid="change-scroller"]');
+      await expect(scroller).toBeVisible();
+      await expect(page.locator('[data-testid="line-old"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid="line-new"]').first()).toHaveText('1');
+      const lines = await page
+        .locator('[data-testid="diff-line"] .diff-text')
+        .evaluateAll((elements) =>
+          elements.every((line) => getComputedStyle(line).overflowX === 'visible'),
+        );
+      expect(lines, 'no line scrolls on its own').toBe(true);
+
+      const overflows = await scroller.evaluate((box) => box.scrollWidth > box.clientWidth + 1);
+      if (width <= 768) {
+        expect(overflows, 'the fixture file is wider than a narrow window').toBe(true);
+      }
+      if (overflows) {
+        // The edge the change goes on behind is marked and drawn; at the end the mark is gone.
+        await expect(scroller).toHaveAttribute('data-scroll-end', '');
+        expect(await scroller.evaluate((box) => getComputedStyle(box).maskImage)).toContain(
+          'linear-gradient',
+        );
+        await scroller.evaluate((box) => {
+          box.scrollLeft = box.scrollWidth;
+        });
+        await expect(scroller).not.toHaveAttribute('data-scroll-end');
+        await expect(scroller).toHaveAttribute('data-scroll-start', '');
+      } else {
+        await expect(scroller).not.toHaveAttribute('data-scroll-end');
+      }
+      // Nothing of the change leaves the window sideways.
+      const pageOverflows = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 ||
+          // The frame's content is its own scroller and clips what leaves it sideways.
+          (document.querySelector('#main-content')?.scrollWidth ?? 0) >
+            (document.querySelector('#main-content')?.clientWidth ?? 0) + 1,
+      );
+      expect(pageOverflows).toBe(false);
+    });
+  }
+
+  test('names an opened binary file above the word "binary" (WR2-006)', async ({ page }) => {
+    await openPlan(page, 'Fix Relay Transport');
+    await page.locator('[data-testid="plan-change-size"]').click();
+    await page.locator('[data-testid="change-row"][data-status="binary"]').first().click();
+
+    await expect(page.locator('[data-testid="change-file-binary"]')).toBeVisible();
+    await expect(page.locator('[data-testid="change-file-path"]')).toContainText('doc/design/');
   });
 });

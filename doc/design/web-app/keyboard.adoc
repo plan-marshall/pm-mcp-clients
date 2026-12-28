@@ -105,14 +105,14 @@ The table takes the keys of link:navigation.adoc#keys[Navigation, Keys and Focus
 |`↑` `↓` `k` `j`
 |`j` and `k` are not bound: lists are standard links/buttons navigated with `Tab` or widget arrows; avoiding `j`/`k` keeps single-key shortcuts minimal and avoids confusion with `g` sequences.
 
-|Focus filter or open find
+|Filter the list, or search where there is none
 |Global / views with filter
 |`/`
 |bound
 |`/`
-|From `navigation.adoc`; focuses the view's `FilterInput` when one is mounted, otherwise opens the command palette. Switchable off under SC 2.1.4.
+|From `navigation.adoc`; focuses the view's `FilterInput` when one is mounted, otherwise opens the search. The help lists the key once, with the one label `shortcuts.action.find_or_filter`: under the current view where it has a filter, under the global keys elsewhere. Switchable off under SC 2.1.4.
 
-|Open command palette (find)
+|Open the search
 |Global
 |`Ctrl/Cmd+K` (no Alt/Shift)
 |bound

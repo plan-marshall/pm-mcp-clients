@@ -1611,6 +1611,12 @@
   .reports-view {
     inline-size: 100%;
     min-inline-size: 0;
+    /* A lens: it takes the height the frame's content leaves and no more, and hands it to the
+       column engine, whose columns scroll on their own (`navigation.adoc#window`). */
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-block-size: 0;
   }
 
   .reports-container {
@@ -1804,6 +1810,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  /* The row that ends a project's card: the card's edge follows it, so it draws no rule. */
+  .project-content > :last-child .report-card:last-child {
+    border-block-end: 0;
   }
 
   .report-card__header {

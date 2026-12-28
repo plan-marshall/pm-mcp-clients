@@ -234,6 +234,40 @@ describe('searchIndex', () => {
 });
 
 describe('groupFindMatches', () => {
+  it('names each kind once and puts the ended matches of every kind into one last group (WR2-051)', () => {
+    // Arrange
+    const ended = (kind: 'epic' | 'plan', id: string): FindMatch => ({
+      kind,
+      id,
+      title: id,
+      project: { id: 'pm-mcp-clients', title: 'PM MCP Clients' },
+      ended: true,
+      outcome: 'merged',
+    });
+    const matches: FindMatch[] = [
+      RELAY_MATCHES[0]!,
+      RELAY_MATCHES[1]!,
+      ended('epic', 'relay-docs'),
+      ended('plan', 'relay-cursor-order'),
+      ended('plan', 'relay-retry'),
+    ];
+
+    // Act
+    const groups = groupFindMatches(matches);
+
+    // Assert
+    expect(groups.map((group) => `${group.kind}:${group.ended}:${group.matches.length}`)).toEqual([
+      'epic:false:1',
+      'plan:false:1',
+      'null:true:3',
+    ]);
+    expect(groups.at(-1)?.matches.map((match) => match.id)).toEqual([
+      'relay-docs',
+      'relay-cursor-order',
+      'relay-retry',
+    ]);
+  });
+
   it('groups consecutive matches of one kind and keeps the served order', () => {
     // Arrange
     const matches: FindMatch[] = [
@@ -259,7 +293,7 @@ describe('groupFindMatches', () => {
       'epic:false:1',
       'plan:false:2',
       'decision:false:1',
-      'plan:true:1',
+      'null:true:1',
     ]);
   });
 

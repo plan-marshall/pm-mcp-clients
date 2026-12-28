@@ -180,8 +180,13 @@ test.describe('The column window (navigation.adoc#window)', () => {
     expect(seen.columns[0]).toBe(expected.object);
 
     // The page itself never scrolls sideways.
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    const overflow = await page.evaluate(() =>
+      Math.max(
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        // The frame's content is its own scroller and clips what leaves it sideways.
+        (document.querySelector('#main-content')?.scrollWidth ?? 0) -
+          (document.querySelector('#main-content')?.clientWidth ?? 0),
+      ),
     );
     expect(overflow).toBeLessThanOrEqual(1);
   });

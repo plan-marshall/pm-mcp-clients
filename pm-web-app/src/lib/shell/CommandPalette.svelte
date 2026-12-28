@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { cancelOpenedHeadingWait, focusOpenedHeading } from '../navigation/openedHeading';
   import { runtimeStore } from '../stores/runtime';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
@@ -43,10 +44,11 @@
    * `/` open one field over the view, never a route.
    *
    * The field sends its text to the runtime's find after the pause in the typing, and the panel
-   * shows what comes back grouped by kind in the order served — running work first, ended work
-   * marked. Every title is a text node after its control sequences are removed; an act is offered
-   * for the project a match names, so a search can end in starting work there. `↑`/`↓` move, `Enter`
-   * opens, `Esc` closes and returns to the view the panel was opened from.
+   * shows what comes back in the order served: the running work grouped by kind, each kind headed
+   * once, and the ended work of every kind after it under the one heading "ended". Every title is
+   * a text node after its control sequences are removed; an act is offered for the project a match
+   * names, so a search can end in starting work there. `↑`/`↓` move, `Enter` opens, `Esc` closes
+   * and returns to the view the panel was opened from.
    */
 
   /** An act the panel offers beside the matches. */
@@ -110,21 +112,39 @@
     return `${match.ended ? 'ended:' : ''}${match.kind}:${id}`;
   }
 
+  /** A place a match names: a project, an epic or a plan. */
+  type Place = FindMatch['project'];
+
+  /** @param place a place a match names @returns its title, or its id where the runtime serves none */
+  function placeName(place: Place): string {
+    return plain(place?.title) || plain(place?.id);
+  }
+
+  /**
+   * @param match a match
+   * @returns the places above it, outermost first: none for a project, the project for an epic, the
+   *   project and the epic for a plan, and all three for a decision or a report
+   */
+  function placesOf(match: FindMatch): Place[] {
+    switch (match.kind) {
+      case 'project':
+        return [];
+      case 'epic':
+        return [match.project];
+      case 'plan':
+        return [match.project, match.epic];
+      default:
+        return [match.project, match.epic, match.plan];
+    }
+  }
+
   /**
    * @param match a match
    * @returns where it belongs, as the names the runtime serves, without the match's own title
    */
   function locationOf(match: FindMatch): string {
-    const parts =
-      match.kind === 'plan'
-        ? [match.project?.title, match.epic?.title]
-        : match.kind === 'epic'
-          ? [match.project?.title]
-          : match.kind === 'project'
-            ? []
-            : [match.project?.title, match.epic?.title, match.plan?.title];
-    return parts
-      .map((part) => plain(part))
+    return placesOf(match)
+      .map(placeName)
       .filter((part) => part.length > 0)
       .join(' › ');
   }
@@ -166,7 +186,7 @@
     ...acts,
   ]);
 
-  /** The matches grouped by kind in the order served; a run of one kind may be ended. */
+  /** The running matches grouped by kind in the order served, then the ended ones as one group. */
   const groups = $derived(groupFindMatches(matches));
 
   /** The prefix of a group heading's id, unique to this panel. */
@@ -228,86 +248,6 @@
     selectedKey = rows[next]?.key ?? null;
   }
 
-  /** Cancels any pending heading-focus observer from a previous palette navigation. */
-  let pendingHeadingCleanup: (() => void) | null = null;
-
-  /**
-   * Focuses a view heading element, making it programmatically focusable when needed.
-   *
-   * @param heading the heading to focus
-   */
-  function focusHeadingElement(heading: HTMLElement): void {
-    if (!heading.hasAttribute('tabindex')) {
-      heading.setAttribute('tabindex', '-1');
-    }
-    heading.focus();
-  }
-
-  /**
-   * Finds the primary heading of the active view.
-   *
-   * @returns the view's `<h1>` element, or `null` while an async view is still loading
-   */
-  function findViewHeading(): HTMLElement | null {
-    return (
-      document.querySelector<HTMLElement>('#project-page-title') ??
-      document.querySelector<HTMLElement>('[data-testid="object-page-title"]') ??
-      document.querySelector<HTMLElement>('[data-testid="decision-detail"] h1') ??
-      document.querySelector<HTMLElement>('[data-testid="report-detail"] h1') ??
-      document.querySelector<HTMLElement>('[data-testid="plan-error"] .error-state__title') ??
-      document.querySelector<HTMLElement>('#main-content h1') ??
-      document.querySelector<HTMLElement>('main h1') ??
-      document.querySelector<HTMLElement>('h1')
-    );
-  }
-
-  /**
-   * Moves focus to the opened view's main heading after palette navigation (VA-49).
-   *
-   * Views that fetch their record asynchronously render a skeleton before their `<h1>` mounts, so
-   * watch the main region until a heading appears when none is present on the first tick.
-   */
-  async function focusOpenedHeading(): Promise<void> {
-    pendingHeadingCleanup?.();
-    pendingHeadingCleanup = null;
-
-    await tick();
-    const immediate = findViewHeading();
-    if (immediate) {
-      focusHeadingElement(immediate);
-      return;
-    }
-
-    if (typeof MutationObserver === 'undefined') {
-      return;
-    }
-
-    const root =
-      document.querySelector('#main-content') ?? document.querySelector('main') ?? document.body;
-
-    const stop = (): void => {
-      observer.disconnect();
-      document.removeEventListener('pointerdown', stop, true);
-      document.removeEventListener('keydown', stop, true);
-      if (pendingHeadingCleanup === stop) {
-        pendingHeadingCleanup = null;
-      }
-    };
-
-    const observer = new MutationObserver(() => {
-      const heading = findViewHeading();
-      if (heading) {
-        stop();
-        focusHeadingElement(heading);
-      }
-    });
-
-    pendingHeadingCleanup = stop;
-    observer.observe(root, { childList: true, subtree: true });
-    document.addEventListener('pointerdown', stop, true);
-    document.addEventListener('keydown', stop, true);
-  }
-
   /**
    * Opens a row: an act starts a plan in its project, a match opens where it belongs.
    *
@@ -321,7 +261,7 @@
     close();
     if (row.kind === 'act') {
       pushRoute('start', { projectId: row.projectId });
-      void focusOpenedHeading();
+      void focusOpenedHeading({ always: true });
       return;
     }
     const match = row.match;
@@ -352,7 +292,7 @@
         }
         break;
     }
-    void focusOpenedHeading();
+    void focusOpenedHeading({ always: true });
   }
 
   /** Closes the panel, forgets the search, and leaves the view where it was. */
@@ -467,6 +407,14 @@
     });
   });
 
+  /**
+   * @returns whether the view behind the panel has a list filter of its own: `/` is that filter's
+   *   there (view-density-and-filtering.adoc, The control), so the help lists the key once
+   */
+  function viewHasFilter(): boolean {
+    return get(shortcutsStore).some((binding) => binding.scope === 'lens' && binding.keys === '/');
+  }
+
   onMount(() => {
     const unregister = registerShortcuts([
       {
@@ -507,7 +455,7 @@
         scope: 'global',
         keys: '/',
         labelKey: 'shortcuts.action.find_or_filter',
-        when: () => !get(commandPaletteOpen),
+        when: () => !get(commandPaletteOpen) && !viewHasFilter(),
         handler: (event) => {
           event.stopPropagation();
           openCommandPalette();
@@ -515,8 +463,7 @@
       },
     ]);
     return () => {
-      pendingHeadingCleanup?.();
-      pendingHeadingCleanup = null;
+      cancelOpenedHeadingWait();
       unregister();
     };
   });
@@ -574,13 +521,8 @@
       >
         {#each groups as group, index (index)}
           <div class="command-palette__group" role="group" aria-labelledby={groupTitleId(index)}>
-            <h3
-              class="command-palette__group-title"
-              class:sr-only={index > 0 && groups[index - 1]?.kind === group.kind}
-              id={groupTitleId(index)}
-              role="presentation"
-            >
-              {$t(`common.kind.${group.kind}`)}
+            <h3 class="command-palette__group-title" id={groupTitleId(index)} role="presentation">
+              {group.kind === null ? $t('overview.find.ended') : $t(`common.kind.${group.kind}`)}
             </h3>
             <div class="command-palette__list">
               {#each group.matches as match (matchKey(match))}
@@ -599,32 +541,40 @@
                 >
                   <!-- Projects mix in the matches, so the mark says first whose a match is. A
                        project or an epic is named by its own mark in place of the kind icon; the
-                       group's heading and the hidden word keep the kind's word. -->
-                  {#if match.kind === 'project'}
-                    <SubjectMark kind="project" mark={match.project?.mark} decorative />
-                  {:else if match.kind === 'epic'}
-                    <SubjectMark
-                      kind="epic"
-                      mark={match.epic?.mark}
-                      projectMark={match.project?.mark}
-                      decorative
-                    />
-                  {:else}
-                    <SubjectMark kind="project" mark={match.project?.mark} alone />
-                    <KindMark kind={match.kind} wordHidden />
-                  {/if}
-                  <span class="command-palette__match-title">{plain(match.title)}</span>
-                  {#if locationOf(match).length > 0}
-                    <span class="command-palette__match-location">{locationOf(match)}</span>
-                  {/if}
-                  {#if match.ended}
-                    <span class="command-palette__match-ended">
-                      {$t('overview.find.ended')}
-                      {#if match.outcome}
-                        · {$t('overview.ended.outcome', { outcome: match.outcome })}
-                      {/if}
-                    </span>
-                  {/if}
+                       group's heading and the hidden word keep the kind's word. The ended matches
+                       stand under one heading whatever their kinds, so each shows its word. -->
+                  <span class="command-palette__match-marks">
+                    {#if match.kind === 'project'}
+                      <SubjectMark
+                        kind="project"
+                        mark={match.project?.mark}
+                        wordHidden={!match.ended}
+                        decorative
+                      />
+                    {:else if match.kind === 'epic'}
+                      <SubjectMark
+                        kind="epic"
+                        mark={match.epic?.mark}
+                        projectMark={match.project?.mark}
+                        wordHidden={!match.ended}
+                        decorative
+                      />
+                    {:else}
+                      <SubjectMark kind="project" mark={match.project?.mark} alone />
+                      <KindMark kind={match.kind} wordHidden={!match.ended} />
+                    {/if}
+                  </span>
+                  <span class="command-palette__match-text">
+                    <span class="command-palette__match-title">{plain(match.title)}</span>
+                    {#if locationOf(match).length > 0}
+                      <span class="command-palette__match-location">{locationOf(match)}</span>
+                    {/if}
+                    {#if match.ended && match.outcome}
+                      <span class="command-palette__match-ended">
+                        {$t('overview.ended.outcome', { outcome: match.outcome })}
+                      </span>
+                    {/if}
+                  </span>
                 </div>
               {/each}
             </div>
@@ -658,6 +608,7 @@
 
         {#if $searchIndexStore.status === 'failed'}
           <p class="command-palette__failed">
+            <span role="alert">{$t('overview.find.failed')}</span>
             <Button
               variant="secondary"
               size="sm"
@@ -750,6 +701,72 @@
     gap: var(--space-3);
     overflow: auto;
     min-block-size: 0;
+    container-type: scroll-state;
+  }
+
+  /* A list that goes on beyond an edge shows a shadow there: no heading or row ends it unsaid. The
+     two edges are the listbox's own pseudo-elements, so it still holds options and groups only;
+     each is as high as the gap of the list, and its margin takes back that height and that gap,
+     so it takes no room. */
+  .command-palette__results::before,
+  .command-palette__results::after {
+    content: '';
+    display: block;
+    flex: 0 0 auto;
+    position: sticky;
+    z-index: var(--layer-sticky);
+    block-size: var(--space-3);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--duration-fast);
+  }
+
+  .command-palette__results::before {
+    inset-block-start: 0;
+    margin-block-end: calc(-2 * var(--space-3));
+    background: radial-gradient(farthest-side at 50% 0, var(--color-overlay), transparent);
+  }
+
+  .command-palette__results::after {
+    inset-block-end: 0;
+    margin-block-start: calc(-2 * var(--space-3));
+    background: radial-gradient(farthest-side at 50% 100%, var(--color-overlay), transparent);
+  }
+
+  @container scroll-state(scrollable: block-start) {
+    .command-palette__results::before {
+      opacity: 0.5;
+    }
+  }
+
+  @container scroll-state(scrollable: block-end) {
+    .command-palette__results::after {
+      opacity: 0.5;
+    }
+  }
+
+  /* A browser without scroll-state queries shows the edges by the scroll position itself. */
+  @supports (not (container-type: scroll-state)) and (animation-timeline: scroll()) {
+    .command-palette__results::before,
+    .command-palette__results::after {
+      animation: palette-edge linear both;
+      animation-timeline: scroll();
+    }
+
+    .command-palette__results::before {
+      animation-range: 0 var(--space-6);
+    }
+
+    .command-palette__results::after {
+      animation-direction: reverse;
+      animation-range: calc(100% - var(--space-6)) 100%;
+    }
+  }
+
+  @keyframes palette-edge {
+    to {
+      opacity: 0.5;
+    }
   }
 
   .command-palette__group {
@@ -774,10 +791,11 @@
     list-style: none;
   }
 
+  /* Marks and text stand on one line: the marks keep the height of a line of the text, so a title
+     that wraps goes on beside them and they stay at its first line. */
   .command-palette__row {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
+    align-items: flex-start;
     gap: var(--space-2);
     inline-size: 100%;
     padding-block: var(--space-2);
@@ -797,8 +815,27 @@
     background-color: var(--color-bg-subtle);
   }
 
+  .command-palette__match-marks {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 1lh;
+  }
+
+  .command-palette__match-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
   .command-palette__match-title {
+    min-inline-size: 0;
     font-weight: 500;
+    overflow-wrap: anywhere;
   }
 
   .command-palette__match-location,
@@ -817,6 +854,13 @@
     margin: 0;
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
+  }
+
+  .command-palette__failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
   }
 
   .command-palette__footer {

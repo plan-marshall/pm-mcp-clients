@@ -30,7 +30,12 @@ async function pair(page, path = '/pair#code=KXQB-MRTN') {
 
 async function expectNoHorizontalOverflow(page) {
   const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    () => Math.max(
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          // The frame's content is its own scroller and clips what leaves it sideways.
+          (document.querySelector('#main-content')?.scrollWidth ?? 0) -
+            (document.querySelector('#main-content')?.clientWidth ?? 0),
+        ),
   );
   expect(overflow).toBeLessThanOrEqual(1);
 }
@@ -80,6 +85,14 @@ test.describe('Mobile viewports (WEB-1)', () => {
       await overviewNav.click();
 
       await expect(page.locator('.overview')).toBeVisible();
+      // One column: the list of the lens stands alone until a project is chosen, and the chosen
+      // project then stands alone with Up to the list (`navigation.adoc#phone`, WR2-077).
+      await expect(page.getByTestId('triage-list')).toBeVisible();
+      await expect(page.locator('.plan-card')).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+      await page.locator('[data-testid^="project-row-"]').first().click();
+      await expect(page).toHaveURL(/\/overview\?project=/);
+      await expect(page.getByTestId('triage-detail').getByTestId('up-link')).toBeVisible();
       // The layout test needs some plan card at phone width; which plan it is does not matter.
       await expect(page.locator('.plan-card').first()).toBeVisible();
       await expect(page.locator('.reason-badge').first()).toBeVisible();
@@ -234,6 +247,64 @@ test.describe('Mobile viewports (WEB-1)', () => {
       await expectNoHorizontalOverflow(page);
     }
   });
+
+  // WR2-070: a running plan names no primary act, so its first act is outlined on a phone as it is
+  // at 1440, and no act of its head is the filled one.
+  test('draws the first act of a running plan outlined, not filled, at 390 px', async ({
+    page,
+    request,
+  }) => {
+    // The control scenario holds fix-relay as a running plan: its acts are pause, chat and the menu.
+    await useScenario(request, 'control');
+    await pair(page);
+
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/plans/fix-relay');
+      await expect(page.getByTestId('plan-title')).toHaveText('Fix Relay Transport');
+      const pause = page.getByTestId('action-pause');
+      await expect(pause, `Pause is in the head at ${width} px`).toBeVisible();
+      await expect(pause).toHaveClass(/btn--secondary/);
+      const bar = page.getByTestId('action-bar').filter({ has: pause });
+      await expect(bar.locator('.btn--primary')).toHaveCount(0);
+    }
+  });
+
+  // WR2-048: tabs that run out of a phone's window show an edge, in both languages.
+  for (const locale of ['en', 'de']) {
+    test(`fades the settings tabs towards the tabs that follow at 390 px (${locale})`, async ({
+      page,
+      request,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await useScenario(request, 'fully-onboarded');
+      await pair(page);
+      await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
+      await page.goto('/settings');
+      await expect(page.getByTestId('settings-view')).toBeVisible();
+
+      const tabs = page.getByTestId('settings-view').getByRole('tablist').first();
+      await expect(tabs).toBeVisible();
+      expect(
+        await tabs.evaluate((list) => list.scrollWidth > list.clientWidth + 1),
+        'the settings tabs do not fit a phone',
+      ).toBe(true);
+
+      // More tabs follow behind the end: the list is marked there and the mark is drawn.
+      await expect(tabs).toHaveAttribute('data-scroll-end', '');
+      await expect(tabs).not.toHaveAttribute('data-scroll-start');
+      expect(await tabs.evaluate((list) => getComputedStyle(list).maskImage)).toContain(
+        'linear-gradient',
+      );
+
+      // At the last tab the end is whole again and the start is the edge that hides tabs.
+      await tabs.getByRole('tab', { selected: true }).focus();
+      await page.keyboard.press('End');
+      await expect(tabs).not.toHaveAttribute('data-scroll-end');
+      await expect(tabs).toHaveAttribute('data-scroll-start', '');
+      await expectWithinViewport(page, tabs.getByRole('tab').last(), 390);
+    });
+  }
 
   test('shows the pairing page’s own language and theme choices on a phone', async ({
     page,

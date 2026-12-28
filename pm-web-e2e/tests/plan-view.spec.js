@@ -52,9 +52,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await openPlan(page, 'Fix Relay Transport');
 
     // The head draws the object template's slots: kind, title, id chip, PR chip, phase, state.
-    await expect(
-      page.getByTestId('plan-kind').locator('[data-kind="plan"]'),
-    ).toBeVisible();
+    await expect(page.getByTestId('plan-kind').locator('[data-kind="plan"]')).toBeVisible();
     await expect(page.getByTestId('plan-title')).toHaveText('Fix Relay Transport');
     await expect(page.getByTestId('plan-id-chip')).toHaveText('fix-relay');
     await expect(page.getByTestId('plan-pr-chip')).toContainText('PR #214');
@@ -78,10 +76,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     );
 
     // The outline carries the leaf task rows.
-    await page
-      .getByTestId('plan-process-switch')
-      .getByRole('radio', { name: 'Outline' })
-      .click();
+    await page.getByTestId('plan-process-switch').getByRole('radio', { name: 'Outline' }).click();
     const taskRow = page.locator('[data-testid="task-TASK-003"]');
     await expect(taskRow).toBeVisible();
     await expect(taskRow).toContainText('TASK-003');
@@ -107,7 +102,9 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await jumpBtn.click();
     await expect(page).toHaveURL(/\/plans\/fix-relay\/tasks\/TASK-003$/);
     await expect(page.getByTestId('task-column').getByTestId('task-title')).toHaveText('TASK-003');
-    await expect(page.getByTestId('plan-list-column').getByTestId('task-TASK-003')).toBeInViewport();
+    await expect(
+      page.getByTestId('plan-list-column').getByTestId('task-TASK-003'),
+    ).toBeInViewport();
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
@@ -118,10 +115,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
 
     // Selecting a task opens its own address; the plan becomes the list column beside it. The
     // leaf tasks stand on the outline, one switch away from the rail.
-    await page
-      .getByTestId('plan-process-switch')
-      .getByRole('radio', { name: 'Outline' })
-      .click();
+    await page.getByTestId('plan-process-switch').getByRole('radio', { name: 'Outline' }).click();
     await page.getByTestId('task-TASK-003').click();
     await expect(page).toHaveURL(/\/plans\/fix-relay\/tasks\/TASK-003$/);
     await expect(page).not.toHaveURL(/tab=/);
@@ -173,10 +167,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     page,
   }) => {
     await openPlan(page, 'Fix Relay Transport');
-    await page
-      .getByTestId('plan-process-switch')
-      .getByRole('radio', { name: 'Outline' })
-      .click();
+    await page.getByTestId('plan-process-switch').getByRole('radio', { name: 'Outline' }).click();
     await page.getByTestId('task-TASK-003').click();
     const column = page.getByTestId('task-column');
     const rows = column.getByTestId('activity-entry');
@@ -216,10 +207,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     test(`shows the word of a refused connection on its row at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await openPlan(page, 'Fix Relay Transport');
-      await page
-        .getByTestId('plan-process-switch')
-        .getByRole('radio', { name: 'Outline' })
-        .click();
+      await page.getByTestId('plan-process-switch').getByRole('radio', { name: 'Outline' }).click();
       await page.getByTestId('task-TASK-003').click();
       await page.setViewportSize({ width, height: 900 });
       const column = page.getByTestId('task-column');
@@ -239,7 +227,12 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
       const overflow = await page.evaluate(() => {
         const taskColumn = document.querySelector('[data-testid="task-column"]');
         return {
-          page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          page: Math.max(
+            document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            // The frame's content is its own scroller and clips what leaves it sideways.
+            (document.querySelector('#main-content')?.scrollWidth ?? 0) -
+              (document.querySelector('#main-content')?.clientWidth ?? 0),
+          ),
           column: taskColumn ? taskColumn.scrollWidth - taskColumn.clientWidth : -1,
         };
       });
@@ -259,10 +252,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
 
     await page.goto('/plans/fix-relay');
     await expect(page.getByTestId('process-tree')).toBeVisible();
-    await page
-      .getByTestId('plan-process-switch')
-      .getByRole('radio', { name: 'Outline' })
-      .click();
+    await page.getByTestId('plan-process-switch').getByRole('radio', { name: 'Outline' }).click();
 
     // The taken step runs; the step beside it and the sub-step below the planned sub-workflow are
     // muted, their state word kept.
@@ -341,9 +331,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
 
     // The waiting plan says what it waits for, and the decision is a head link that opens it in
     // place beside the plan.
-    await expect(page.getByTestId('plan-attention-strip')).toContainText(
-      'Waits for your decision',
-    );
+    await expect(page.getByTestId('plan-attention-strip')).toContainText('Waits for your decision');
     const link = page.getByTestId('plan-decision-link');
     await expect(link).toHaveText('Open the decision');
     await expect(link).toHaveAttribute('href', '/plans/drop-legacy-api?open=decision:Q-009');
@@ -389,10 +377,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     // narrative on the right.
     await expect(page.locator('[data-testid="process-tree"]')).toBeVisible();
     await expect(page.locator('[data-testid="node-panel"]')).toBeVisible();
-    await page
-      .getByTestId('plan-process-switch')
-      .getByRole('radio', { name: 'Outline' })
-      .click();
+    await page.getByTestId('plan-process-switch').getByRole('radio', { name: 'Outline' }).click();
 
     // A done phase narrates its own state and duration instead of leaving the panel at "select".
     await page.locator('[data-testid="select-node-init"]').click();
@@ -414,10 +399,10 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     // The live feed may append an entry, so the stable head is what must not change.
     const column = page.locator('[data-testid="task-column"]');
     const headBefore = await column.locator('[data-testid="task-title"]').innerText();
-    const executeRow = page
-      .getByTestId('plan-list-column')
-      .getByTestId('select-node-execute');
-    const executeToggle = executeRow.locator(':scope > .outline-tree__row > .outline-tree__chevron');
+    const executeRow = page.getByTestId('plan-list-column').getByTestId('select-node-execute');
+    const executeToggle = executeRow.locator(
+      ':scope > .outline-tree__row > .outline-tree__chevron',
+    );
     await expect(executeRow).toHaveAttribute('aria-expanded', 'true');
     await executeToggle.click();
     await expect(executeRow).toHaveAttribute('aria-expanded', 'false');

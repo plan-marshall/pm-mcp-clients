@@ -328,6 +328,12 @@
   .inbox-view {
     inline-size: 100%;
     min-inline-size: 0;
+    /* A lens: it takes the height the frame's content leaves and no more, and hands it to the
+       column engine, whose columns scroll on their own (`navigation.adoc#window`). */
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-block-size: 0;
   }
 
   .inbox {

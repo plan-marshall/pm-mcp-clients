@@ -565,6 +565,23 @@ test.describe('The command palette', () => {
 
       const retry = page.getByTestId('command-palette-retry');
       await expect(retry).toBeVisible();
+      // WR2-061: a sentence says what happened, before the act that tries it again.
+      const said = page.getByTestId('command-palette-status').getByText('The search did not work.');
+      await expect(said).toBeVisible();
+      const saidBox = await said.boundingBox();
+      const retryBox = await retry.boundingBox();
+      expect(
+        saidBox.y + saidBox.height <= retryBox.y || saidBox.x + saidBox.width <= retryBox.x,
+      ).toBe(true);
+      await page.evaluate(() => localStorage.setItem('pm_locale', 'de'));
+      await page.reload();
+      await expect(page.getByTestId('top-bar')).toBeVisible();
+      await page.keyboard.press('Control+K');
+      await page.getByTestId('command-palette-field').fill('relay');
+      await expect(page.getByTestId('command-palette-status')).toContainText(
+        'Die Suche hat nicht funktioniert.',
+      );
+      await expect(retry).toBeVisible();
       await expect(
         page.locator('[role="listbox"] [data-testid="command-palette-retry"]'),
       ).toHaveCount(0);
@@ -659,4 +676,3 @@ test.describe('The stream offline notice', () => {
     await expect(notice).toHaveCount(0, { timeout: 15000 });
   });
 });
-

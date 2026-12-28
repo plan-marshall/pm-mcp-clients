@@ -115,7 +115,7 @@ lens list › project › epic › plan › task
 
 *The rule*, for a content width `W` (the container less its inset) and a chain deeper than the window: the window takes the largest number of columns `n`, from two to four, for which `(n − 1) × 220 + 480 + 136 ≤ W`. Where no such `n` exists but two fit with the strip of marks only (`220 + 480 + 44 ≤ W`), it shows two with the strip of marks. Where not even that fits (`W` below `744 px`), it shows one column, the object column at the full width, and no strip: Up and the breadcrumb lead to the levels before it (<<gap-strip>>). With no level hidden there is no strip, and its width goes to the columns. Each column scrolls on its own; the page does not scroll sideways.
 
-The list column of a lens keeps its ground reaching the page's end while its rows scroll inside the band the object page fills below the top bar (`--view-band-block-size`), so a list longer than the window never grows the page: the column's background and border stretch with the page, and the inner scroll box bounds the rows to the band. The column is bounded in inline size between `220px` and `320px` (`min-inline-size: 220px`, `max-inline-size: 320px`). The column brings the open row into its window when the open row or the row list changes, and leaves the scroll where the person put it when a live refresh only redraws a row's text: a reader who scrolled away from the open row is not pulled back on every refresh.
+The frame has the height of the window: the top bar and the rail stay, and only the content below the top bar scrolls. A view of columns fills that content area and never grows past it, so each column scrolls on its own inside it: a list longer than the window scrolls in its column, and the object beside it stays where it is. The list column of a lens is a column of this window like every other one: the engine gives it its width, between `220px` and `320px`, and leaves it out where the window has no room for it, at every width alike. It stands inside the window's inset and draws no ground and no rule of its own. The column brings the open row into its window when the open row or the row list changes, and leaves the scroll where the person put it when a live refresh only redraws a row's text: a reader who scrolled away from the open row is not pulled back on every refresh.
 
 [#width-table]
 === The Width Table
@@ -247,7 +247,7 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 |Moves the focus to the column on the left or the right; where that column is hidden, the window shifts to show it.
 
 |`[`, `]`
-|The same, while the focus is not in a field; macOS takes `Ctrl+←`/`→` for its own spaces unless the operator frees them, so a Mac always has this pair.
+|The same, while the focus is not in a field; macOS takes `Ctrl+←`/`→` for its own spaces unless the operator frees them, so a Mac always has this pair. Both pairs work while the focus is inside the columns and while it is on nothing (the page itself, as after a click on plain text); a control outside the columns, as the rail or a dialog, keeps its keys. With the focus on nothing the reader is at the object, the last column of the window: the key for the left leads to the column beside it, the key for the right into the object.
 
 |`j`, `k`
 |Not bound (link:keyboard.adoc#table[Keyboard Shortcuts, Assessment Table]): lists are navigated with standard link/button focus and widget arrow keys.
@@ -263,6 +263,7 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 |===
 
 * *After every window shift* the focus moves to the heading of the column that is now in view, and the move is announced in the frame's polite live region (`Fix Relay Transport, plan`).
+* *After opening* — a row that leads a level deeper, Up, a breadcrumb segment, another lens — the focus moves to the heading of what was opened, so the next `Tab` reaches its first act. A view that places the focus itself keeps it (the first field of a wizard, the chat's field), and a sibling chosen in the same column leaves the focus on its row. Where the row that was chosen leaves the page with what it replaced — a plan's row on an epic's page opens the plan in the epic's place — the focus moves to the heading too, instead of falling to the page.
 * *The focus never falls to the page*: when the column that holds it slides out, it moves to the heading of the nearest visible column first, and when the chat takes the space the focus moves into the chat and returns to the column it left when the chat hides.
 * *Escape hides the chat from inside the template*: on both templates it is handled within the template's own group and leaves an Escape that the page's open dialog or menu already handled to that widget — a key marked `preventDefault`, or one stopped at the window's capture phase as the `Dialog` stops its own — so a key meant for a dialog is never also the chat's.
 * *Hidden columns are out of the tab order and the accessibility tree*: they are not rendered, not only moved out of sight.
@@ -271,6 +272,7 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 == The Phone
 
 * *One column*, Up in its head, and the breadcrumb in the top bar shortened in the middle; no gap strip.
+* *Running work in one column*, on the phone and wherever the window has room for one column only: the list of the lens stands alone until a project is chosen; the chosen project then stands alone, with Up to the list. A project the app filled on its own — the first of the list, the remembered one — is shown only where the list stands beside it, since in one column it would hide the list the person came for.
 * *The bottom bar* is What waits · Running work · Decisions · More. Reports stands in More, and its count of unread reports shows on More. *More* takes the active state while the current route's lens is one it holds (link:README.adoc#shell[Web App, The App Shell]).
 
 [#scope]

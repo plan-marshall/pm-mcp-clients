@@ -45,7 +45,9 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
     await expect(page.getByRole('button', { name: /Decide everything for me/i })).toBeVisible();
   });
 
-  test('offers no navigation and marks no step before the machine is onboarded', async ({ page }) => {
+  test('offers no navigation and marks no step before the machine is onboarded', async ({
+    page,
+  }) => {
     // The frame carries the brand, the machine, the language and the theme, and nothing else.
     await expect(page.getByTestId('brand-inert')).toBeVisible();
     await expect(page.getByTestId('header-machine')).toBeVisible();
@@ -120,8 +122,13 @@ test.describe('Onboarding route (UC-ONB-1..10)', () => {
     await page.setViewportSize({ width: 375, height: 812 });
 
     await expect(page.getByTestId('onboarding-view')).toBeVisible();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    const overflow = await page.evaluate(() =>
+      Math.max(
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        // The frame's content is its own scroller and clips what leaves it sideways.
+        (document.querySelector('#main-content')?.scrollWidth ?? 0) -
+          (document.querySelector('#main-content')?.clientWidth ?? 0),
+      ),
     );
     expect(overflow).toBeLessThanOrEqual(1);
   });
@@ -412,7 +419,10 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
 });
 
 test.describe('The one settings view', () => {
-  test('replaces the old machine settings address with the setup tab', async ({ page, request }) => {
+  test('replaces the old machine settings address with the setup tab', async ({
+    page,
+    request,
+  }) => {
     // The settings are reachable once the machine is onboarded.
     await openOnboarding(page, request, 'entry-device-lifecycle');
 

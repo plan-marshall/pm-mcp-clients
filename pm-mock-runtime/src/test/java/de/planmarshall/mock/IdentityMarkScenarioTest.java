@@ -586,6 +586,26 @@ class IdentityMarkScenarioTest {
     }
 
     @Test
+    @DisplayName("a decision found by name names its project, with the project's mark")
+    void foundDecisionNamesItsProjectWithTheMark() throws Exception {
+        try (var mock = Mock.start(MARKED)) {
+            var found = mock.get("/api/v1/find?q=WR-2");
+
+            var decision = JsonTree.asArray(body(found).get("matches")).stream()
+                    .map(JsonTree::asObject)
+                    .filter(match -> "decision".equals(match.get("kind")) && "WR-2".equals(match.get("id")))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError(found.bodyText()));
+            var project = JsonTree.asObject(decision.get("project"));
+            assertNotNull(project, decision.toString());
+            assertAll(decision.toString(),
+                    () -> assertEquals("pm-mcp-clients", project.get("id")),
+                    () -> assertEquals(mark("CL", "indigo"), project.get("mark")),
+                    () -> assertEquals("fix-relay", JsonTree.asObject(decision.get("plan")).get("id")));
+        }
+    }
+
+    @Test
     @DisplayName("the marked state refuses a pair in use, on the act and on its scripted link")
     void markedStateRefusesATakenPair() throws Exception {
         try (var mock = Mock.start(MARKED)) {

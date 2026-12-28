@@ -97,7 +97,7 @@ An 8 px dot in the tone of the state, followed by the state word in `--color-tex
 |staged, paused, ended, cancelled, abandoned, aborted, handed back, released, not needed; a criterion not verified or not reviewed yet, a done-when check pending
 |===
 
-A state the table does not name is neutral, so work that ended without success never carries the red dot of a failure.
+The table is one table in the code too: `stateTone` of the display layer (`pm-web-app/src/lib/display/index.ts`) gives a state, an outcome or a terminal reason its tone, and every view that draws the dot of a state reads it there. A state the table does not name is neutral, so work that ended without success never carries the red dot of a failure.
 
 *Verdicts* are states too: a criterion of a plan's intent (`state.criterion.*`) and a done-when check of an epic (`state.check.*`) take a `StatusLabel` (link:../shared/intent-and-outline.adoc#web[Intent and Outline, The Web App]). `not verified` is neutral, never attention: it is evidence for the operator, not something that waits for them.
 

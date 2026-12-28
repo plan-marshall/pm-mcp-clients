@@ -14,13 +14,16 @@ let endPendingWait: (() => void) | null = null;
 
 /**
  * Finds the heading of what the content area shows: the object's own title where the view has one,
- * else the first heading of the content.
+ * else the first heading of the content. The object's title is an `h1`; a level that stands beside
+ * it as a compact column (the plan beside its task) carries the same mark on an `h2` and comes
+ * first in the page, so the `h1` is asked for before any title.
  *
  * @returns the heading, or `null` while a view that reads its object shows none yet
  */
 function findOpenedHeading(): HTMLElement | null {
   return (
     document.querySelector<HTMLElement>('#project-page-title') ??
+    document.querySelector<HTMLElement>('h1[data-testid="object-page-title"]') ??
     document.querySelector<HTMLElement>('[data-testid="object-page-title"]') ??
     document.querySelector<HTMLElement>('[data-testid="decision-detail"] h1') ??
     document.querySelector<HTMLElement>('[data-testid="report-detail"] h1') ??
@@ -52,6 +55,22 @@ function focusHeading(heading: HTMLElement): void {
 function placedByTheView(before: Element | null): boolean {
   const active = document.activeElement;
   return active !== null && active !== document.body && active !== before && active.isConnected;
+}
+
+/**
+ * Whether the operator works in a dialog that is still open: the control that had the focus when
+ * the opening began still has it and stands in a dialog. An opening that answers late (a read
+ * comes first) must not take the focus out of a panel the operator opened meanwhile.
+ *
+ * @param before the element that had the focus when the opening began
+ * @returns `true` when that control keeps the focus
+ */
+function heldByADialog(before: Element | null): boolean {
+  return (
+    before !== null &&
+    before === document.activeElement &&
+    before.closest('[role="dialog"], dialog[open]') !== null
+  );
 }
 
 /**
@@ -87,7 +106,7 @@ export async function focusOpenedHeading(
     if (options.onlyIfLost === true) {
       return !focusIsLost();
     }
-    return options.always !== true && placedByTheView(before);
+    return options.always !== true && (placedByTheView(before) || heldByADialog(before));
   };
 
   await tick();

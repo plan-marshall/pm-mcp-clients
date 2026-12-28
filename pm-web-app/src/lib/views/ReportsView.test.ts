@@ -247,6 +247,19 @@ describe('ReportsView component', () => {
     expect(pathRule).not.toMatch(/flex-wrap:\s*wrap/);
   });
 
+  // Reads the style source: jsdom lays nothing out. The drawn rule is measured in the browser
+  // (pm-web-e2e, list-separation.spec.js).
+  it('draws no rule after the last row of a project’s card (WR2-361)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ReportsView.svelte'));
+    // Every row keeps its rule; only the row that ends the card gives it up to the card's edge.
+    expect(ruleOf(sheet, '.report-card')).toMatch(
+      /border-block-end:\s*1px solid var\(--color-border\);/,
+    );
+    expect(ruleOf(sheet, '.project-content > :last-child .report-card:last-child')).toMatch(
+      /border-block-end:\s*0;/,
+    );
+  });
+
   it('follows the route report plan while the reports route stays mounted', async () => {
     vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fixRelayCompletion());
 
@@ -2152,7 +2165,7 @@ describe('ReportsView component', () => {
     expect(screen.getByText('Ended: merged (#214)')).toBeInTheDocument();
     expect(screen.getByText('Ended: no change')).toBeInTheDocument();
     expect(screen.getByText('Onboarded')).toBeInTheDocument();
-    expect(screen.queryByTestId('filter-results')).toBeNull();
+    expect(screen.getByTestId('filter-results').textContent).toBe('');
 
     const markAllBtn = screen.getByRole('button', { name: /Mark all shown read/i });
     await fireEvent.click(markAllBtn);

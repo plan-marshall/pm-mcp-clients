@@ -57,7 +57,7 @@ describe('ShortcutHelp dialog', () => {
     openShortcutHelp();
     const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(dialog).toHaveTextContent('Global');
-    expect(dialog).toHaveTextContent('Open command palette');
+    expect(dialog).toHaveTextContent('Open the search');
     expect(dialog).toHaveTextContent(formatShortcutHint('Mod+K'));
     expect(dialog).toHaveTextContent('Current view');
     expect(dialog).toHaveTextContent('Create new item');
@@ -68,7 +68,7 @@ describe('ShortcutHelp dialog', () => {
     await waitFor(() => {
       expect(dialog).not.toHaveTextContent('Create new item');
     });
-    expect(dialog).toHaveTextContent('Open command palette');
+    expect(dialog).toHaveTextContent('Open the search');
     expect(dialog).toHaveTextContent('Save changes');
   });
 

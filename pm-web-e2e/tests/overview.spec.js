@@ -35,6 +35,65 @@ test.describe('Overview View (UC-PLN-4)', () => {
     }
   });
 
+  for (const { locale, count } of [
+    { locale: 'en', count: /^(No matches|1 match|\d+ matches)$/ },
+    { locale: 'de', count: /Treffer/ },
+  ]) {
+    test(`says the count of matches only while a filter is typed, and clears with one cross, in ${locale} (WR2-065, WR2-050)`, async ({
+      page,
+    }) => {
+      await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      const filter = page.getByTestId('filter-input');
+      const results = page.getByTestId('filter-results');
+      await expect(filter).toBeVisible();
+
+      // The region is in the document before anything is typed, empty, and takes no room.
+      await expect(results).toHaveAttribute('aria-live', 'polite');
+      await expect(results).toHaveText('');
+      const room = () =>
+        results.evaluate((region) => {
+          const field = region.parentElement.querySelector('.filter__field');
+          return {
+            height: region.getBoundingClientRect().height,
+            below:
+              region.parentElement.getBoundingClientRect().bottom -
+              field.getBoundingClientRect().bottom,
+          };
+        });
+      expect((await room()).height).toBe(0);
+      expect(Math.abs((await room()).below)).toBeLessThanOrEqual(1);
+
+      await filter.fill('relay');
+      await expect(results).toHaveText(count);
+      expect((await room()).height).toBeGreaterThan(0);
+      // One control clears the filter: the app's own. The browser's cross of a search field is
+      // switched off by a rule of the loaded stylesheets that applies to this very field (the
+      // computed style of that part of a field cannot be read from a page).
+      await expect(page.getByTestId('filter-clear')).toHaveCount(1);
+      await expect(filter).toHaveAttribute('type', 'search');
+      const nativeCross = await filter.evaluate((field) => {
+        const part = '::-webkit-search-cancel-button';
+        const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+        return rules
+          .filter((rule) => rule.selectorText?.endsWith(part))
+          .filter((rule) => field.matches(rule.selectorText.slice(0, -part.length)))
+          .map((rule) => rule.style.getPropertyValue('appearance'));
+      });
+      expect(nativeCross).toEqual(['none']);
+
+      // A text that leaves no token filters nothing, so it has no count either.
+      await filter.fill('...');
+      await expect(results).toHaveText('');
+
+      await filter.fill('relay');
+      await page.getByTestId('filter-clear').click();
+      await expect(filter).toHaveValue('');
+      await expect(results).toHaveText('');
+    });
+  }
+
   test('views projects list and selects a project', async ({ page }) => {
     // Verify projects are rendered in sidebar
     const projectList = page.locator('.project-list');
@@ -190,6 +249,72 @@ test.describe('Overview View (UC-PLN-4)', () => {
     await expect(page.locator('.plan-card').first()).toBeVisible();
   });
 
+  test('gives work that ended without success the neutral dot in Ended work, never the red one of a failure (WR2-064)', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: /^Ended work/i }).click();
+    const endedView = page.locator('.ended-view');
+    await expect(endedView).toBeVisible();
+    await expect(endedView.locator('tbody .status-label').first()).toBeVisible();
+
+    const colours = await page.evaluate(() => {
+      const read = (token) => {
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = `var(${token})`;
+        document.body.appendChild(probe);
+        const colour = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return colour;
+      };
+      return { neutral: read('--color-neutral'), danger: read('--color-danger') };
+    });
+    const outcomes = await endedView.locator('tbody .status-label').evaluateAll((labels) =>
+      labels.map((label) => ({
+        word: label.textContent.trim(),
+        dot: getComputedStyle(label.querySelector('.status-label__dot')).backgroundColor,
+      })),
+    );
+    const cancelled = outcomes.filter((outcome) => outcome.word === 'cancelled');
+    expect(cancelled.length).toBeGreaterThan(0);
+    // Red is the dot of a failure alone: nothing on this page failed, so no outcome carries it.
+    for (const outcome of outcomes) {
+      expect(outcome.dot, `the dot of "${outcome.word}"`).not.toBe(colours.danger);
+    }
+    for (const outcome of cancelled) {
+      expect(outcome.dot, 'the dot of "cancelled"').toBe(colours.neutral);
+    }
+  });
+
+  test('never cuts the title of a plan row to make room for its tags (WR2-079)', async ({
+    page,
+  }) => {
+    for (const [width, locale] of [
+      [768, 'en'],
+      [390, 'en'],
+      [1440, 'de'],
+      [768, 'de'],
+    ]) {
+      await page.evaluate((active) => localStorage.setItem('pm_locale', active), locale);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/overview?project=pm-mcp-clients');
+      await expect(page.locator('[data-testid="plan-card"]').first()).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+
+      const cut = await page
+        .locator('[data-testid="plan-card"] .row-link__title')
+        .evaluateAll((titles) =>
+          titles
+            .filter(
+              (title) =>
+                title.scrollWidth > title.clientWidth + 1 ||
+                getComputedStyle(title).textOverflow === 'ellipsis',
+            )
+            .map((title) => title.textContent.trim()),
+        );
+      expect(cut, `${width} px ${locale}: titles that are cut`).toEqual([]);
+    }
+  });
+
   test('opens an ended plan as it ended and its completion report in one step', async ({
     page,
   }) => {
@@ -327,5 +452,36 @@ test.describe('Overview View (UC-PLN-4)', () => {
       'true',
     );
     await expect(page.locator('.project-row .row-link--current')).toContainText('pm-mcp-clients');
+  });
+
+  test('leads to the waiting setup from the head and says under the grey starts why (WR2-004)', async ({
+    page,
+  }) => {
+    await page
+      .locator('.project-list')
+      .getByRole('link', { name: /plan-marshall/i })
+      .click();
+    await expect(page.locator('.project-title')).toContainText('plan-marshall');
+
+    const head = page.locator('.project-header');
+    const setup = head.getByRole('button', { name: 'Continue the setup' });
+    await expect(setup).toBeVisible();
+    // The way to the setup is the head's one filled act; the starts stay, grey.
+    await expect(head.locator('.btn--primary')).toHaveCount(1);
+    await expect(setup).toHaveClass(/btn--primary/);
+    const start = head.getByRole('button', { name: 'Start the plan' });
+    await expect(start).toBeDisabled();
+    await expect(head.getByRole('button', { name: 'Start the epic' })).toBeDisabled();
+
+    // One visible line under the acts says why.
+    const reason = head.getByTestId('project-setup-first');
+    await expect(reason).toBeVisible();
+    await expect(reason).toHaveText('Finish the setup first.');
+    const startBox = await start.boundingBox();
+    const reasonBox = await reason.boundingBox();
+    expect(reasonBox.y).toBeGreaterThanOrEqual(startBox.y + startBox.height);
+
+    await setup.click();
+    await expect(page).toHaveURL(/\/projects\/onboarding/);
   });
 });

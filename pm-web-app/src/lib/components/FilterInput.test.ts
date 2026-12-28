@@ -7,7 +7,7 @@ import { styleOf, ruleOf } from '../../test/templateStyle';
 describe('FilterInput', () => {
   it('reports what the operator types, under its label, with the count of matches', async () => {
     const onchange = vi.fn();
-    render(FilterInput, { label: 'Filter plans', resultCount: 1, onchange });
+    render(FilterInput, { value: 'rel', label: 'Filter plans', resultCount: 1, onchange });
 
     await fireEvent.input(screen.getByLabelText('Filter plans'), { target: { value: 'relay' } });
 
@@ -19,8 +19,50 @@ describe('FilterInput', () => {
     render(FilterInput, { label: 'Filter Decisions', onchange: vi.fn() });
 
     expect(screen.getByLabelText('Filter Decisions')).toBeInTheDocument();
-    expect(screen.queryByTestId('filter-results')).toBeNull();
+    expect(screen.getByTestId('filter-results').textContent).toBe('');
     expect(screen.queryByTestId('filter-clear')).toBeNull();
+  });
+
+  it.each([
+    ['nothing is typed', ''],
+    ['only blanks are typed', '   '],
+    ['only punctuation is typed, which filters nothing', '...'],
+  ])('keeps the live region in the document and empty while %s (WR2-065)', (_case, value) => {
+    render(FilterInput, { value, label: 'Filter plans', resultCount: 3, onchange: vi.fn() });
+
+    const region = screen.getByTestId('filter-results');
+
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region.textContent).toBe('');
+  });
+
+  it('says the count in the region that was already there once a filter is typed (WR2-065)', async () => {
+    const { rerender } = render(FilterInput, {
+      value: '',
+      label: 'Filter plans',
+      resultCount: 3,
+      onchange: vi.fn(),
+    });
+    const region = screen.getByTestId('filter-results');
+
+    await rerender({ value: 'relay', resultCount: 1 });
+
+    expect(screen.getByTestId('filter-results')).toBe(region);
+    expect(region).toHaveTextContent('1 match');
+  });
+
+  it('takes no room for the empty live region (WR2-065)', () => {
+    const style = styleOf(path.resolve(__dirname, './FilterInput.svelte'));
+
+    expect(ruleOf(style, '.filter__results:empty')).toContain('margin-block-start');
+  });
+
+  it('hides the cross the browser draws in a search field, so only the app’s own clears (WR2-050)', () => {
+    const style = styleOf(path.resolve(__dirname, './FilterInput.svelte'));
+
+    expect(ruleOf(style, '.filter__input::-webkit-search-cancel-button')).toMatch(
+      /appearance:\s*none/,
+    );
   });
 
   it('clears a set filter with its button and with Esc, and keeps the focus in the field', async () => {
