@@ -26,6 +26,10 @@ while [ $# -gt 0 ]; do
 done
 SET_FILE="$OUT/sets/$SET.txt"
 [ -f "$SET_FILE" ] || { echo "BLOCKED: no set $SET_FILE; write it with cli/sets.mjs." >&2; exit 1; }
+# The files of a capture are <name>.<something>: a capture named like another one with a dot and more would write
+# into the other's files (`a` with a second step and `a.02`), so such a set is not run.
+CLASH="$(grep -Ev '^[[:space:]]*(#|$)' "$SET_FILE" | awk -F '|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $1); names[NR] = $1 } END { for (i = 1; i <= NR; i++) for (j = 1; j <= NR; j++) if (i != j && index(names[j], names[i] ".") == 1) { print names[i] " and " names[j]; exit } }')"
+[ -z "$CLASH" ] || { echo "BLOCKED: two capture names share their files: $CLASH. Rename one in $SET_FILE." >&2; exit 1; }
 SCREENS="$OUT/screens/$SET"
 mkdir -p "$SCREENS"
 case "$OUT" in *[[:space:]]*) echo "BLOCKED: the run folder has a space in its path, which the build arguments cannot carry: $OUT" >&2; exit 1 ;; esac
@@ -52,7 +56,7 @@ if [ -n "$RESUME" ] && [ -f "$SCREENS/results.tsv" ]; then
         # A file belongs to the capture with the longest name it begins with: `a.b.txt` is `a.b`'s, not `a`'s.
         find "$SCREENS" -maxdepth 1 -type f -name "$NAME.*" | while IFS= read -r FILE; do
             OWNER="$(awk -F '\t' -v file="$(basename "$FILE")" 'index(file, $1 ".") == 1 && length($1) > length(owner) { owner = $1 } END { print owner }' "$SCREENS/results.tsv")"
-            [ "$OWNER" = "$NAME" ] && rm -f "$FILE"
+            if [ "$OWNER" = "$NAME" ]; then rm -f "$FILE"; fi
         done
     done
 fi
