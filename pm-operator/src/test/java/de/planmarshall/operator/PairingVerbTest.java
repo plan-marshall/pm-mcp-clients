@@ -203,7 +203,7 @@ class PairingVerbTest {
     @DisplayName("lets a second start on the desktop find the browser the first one paired, against the mock runtime")
     void aSecondStartOnTheDesktopFindsItsBrowser() throws Exception {
         var config = MockRuntimeConfig.builder().scenario(StandardScenarios.ENTRY_FRESH_CODE).webPort(0)
-                .timing(MockTiming.ORDERED).build();
+                            .timing(MockTiming.ORDERED).build();
         try (var mock = MockRuntime.start(config)) {
             var self = ProcessHandle.current();
             Files.writeString(mock.paths().runtimeRecord(), "{\"pid\":" + self.pid()
