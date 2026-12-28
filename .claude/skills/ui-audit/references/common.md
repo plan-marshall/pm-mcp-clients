@@ -181,13 +181,16 @@ differences as questions or findings; do not open the other client.
 The baseline is the newest earlier report of the same client and kind: `baseline=` when given (`none`: nothing is reconciled, and an old id met on the way is only named under `Old id`),
 else the newest
 `ui-audit-*-<client>-<kind>` message in the inbox or inbox archive of any epic on `origin/main` (also an archived
-one) or, not yet landed, in the ledger worktree (`.plan/local/worktrees/_orchestrator/.plan/orchestrator/*/inbox/`), else the newest folder `.plan/temp/ui-audit/*-<client>-<kind>-*` with a `report.md`. With none, say so in the
+one) or, not yet landed, in the ledger worktree (`.plan/local/worktrees/_orchestrator/.plan/orchestrator/*/inbox/`), else the newest folder `.plan/temp/ui-audit/*-<client>-<kind>-*` with a `report.md`. A message leads to its report
+by its last line, the report's path; when that folder is gone, the message alone is the baseline. With none, say so in the
 head.
 
 Every finding of the baseline gets one verdict, checked at its place and not assumed: `fixed`, `still open`,
-`partly`, `came back`, `overtaken by a decision`. The middle three are findings of this run that keep their id:
+`partly`, `came back`, `overtaken by a decision`. A blocker or major kept from the baseline whose files did not change is not sent to a second look again; its line
+says `reproduced in the baseline`. The middle three are findings of this run that keep their id:
 the heading carries the old id, `Old id` says `none`, and the text is this run's. A run with `scope=` gives a
-verdict only to baseline findings whose place lies in the scope, for the part inside it, and says `no verdict` for
+verdict only to baseline findings whose `Where` line names a file or row of the scope as the place of the defect
+(not as its caller), for the part inside it, and says `no verdict` for
 the count of the others. One more place of a baseline finding is a note under **Baseline** at that id, not a new
 finding. New ids start above the baseline's highest. Cluster ids continue too: a finding that fits a baseline
 cluster joins it by its id, and `Files` is this run's estimate. On

@@ -127,7 +127,8 @@ continues it. What differs is how much is looked at, and the report says how muc
 
 `scope=` narrows either mode and is named in the report's head and in the first line of `inbox.md`, so that nobody
 reads a part as the whole. It replaces the mode's own choice of rows or files (a named path is read whole, changed
-or not; a scope of a few files needs one reader and only the library pages its files use): `normal scope=changed` is only what changed since the baseline,
+or not, and nothing else belongs to it: what it imports or mounts is read to understand it and is named in the
+scope only when the call names it; a scope of a few files needs one reader and only the library pages its files use): `normal scope=changed` is only what changed since the baseline,
 without the resting state of everything else, and of the tasks only those that pass through a changed view or verb.
 `scope=changed` without a baseline has nothing to compare with: say so and ask for another scope or none.
 

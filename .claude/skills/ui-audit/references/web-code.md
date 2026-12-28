@@ -53,7 +53,8 @@ formatting, storage, streams, focus handling. Use it as the skill says, with
 `DISABLE_TELEMETRY=1` in front of every call and its search and retrieve only. Take from it the guide's id to cite
 and the feature's Baseline status, held against the project's browser target. Below the target it needs a fallback or is a question, not a finding.
 
-Run the old-pattern scan once: `.claude/skills/ui-audit/scripts/legacy-scan.sh "$OUT/session.env"`. It copies the
+Run the old-pattern scan once (it fetches the scanner of `modern-web-guidance` with `npx`, a download; a run with
+`scope=` judges only the matches inside its scope and says how many lay outside): `.claude/skills/ui-audit/scripts/legacy-scan.sh "$OUT/session.env"`. It copies the
 source outside every git checkout, scans it and writes `$OUT/legacy-scan.json`. Hold every match against its
 `keepWhen` and `dropWhen` and report matches, kept, dropped and how many files the scanner read.
 
