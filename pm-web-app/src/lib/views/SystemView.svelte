@@ -5,7 +5,7 @@
   import Icon from '../components/Icon.svelte';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { actFailureReason, actFailureText, errorCodeOf } from '../api/errors';
+  import { actFailureReason, actFailureText, errorCodeOf, runtimeWasMissed } from '../api/errors';
   import {
     apiClient,
     type SystemSnapshot,
@@ -398,6 +398,8 @@
       upgradeInfo = {
         ...upgradeInfo,
         step: 'fetch',
+        // A lost response leaves open whether the upgrade began: nothing is said of what runs.
+        isBeforeSwitch: !runtimeWasMissed(err),
         reason: actFailureReason(err, $t('system.action.failed')),
       };
     } finally {

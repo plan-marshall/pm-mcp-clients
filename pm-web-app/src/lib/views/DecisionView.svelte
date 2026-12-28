@@ -180,8 +180,11 @@
    */
   const unconfirmedAnswers = new Map<string, number>();
 
-  /** The decisions whose end an event told, until a list holds them again. */
-  const endedDecisions = new Set<string>();
+  /**
+   * The decisions an event ended, until a list holds them again, each with what the page still owes
+   * an answer that was on its way: nothing where the end wrote its line, otherwise how it closed.
+   */
+  const endedDecisions = new Map<string, 'told' | 'withdrawn' | 'closed'>();
 
   /** The names of every decision the list ever held, by its key. */
   const everNamed = new Map<string, string[]>();
@@ -322,6 +325,7 @@
     const key = decisionKeyOf(dec);
     seenKeys.add(key);
     endedDecisions.delete(key);
+    announcedOwnAnswers.delete(key);
     everNamed.set(key, decisionNamesOf(dec));
   }
 
@@ -970,22 +974,50 @@
     err: unknown,
   ): Promise<void> {
     const key = decisionKeyOf(dec);
-    const isUnconfirmed = runtimeWasMissed(err);
-    if (isUnconfirmed) unconfirmedAnswers.set(key, dec.revision);
+    const listed = decisions.find((entry) => decisionKeyOf(entry) === key);
+    const isReplaced = listed !== undefined && listed.revision > dec.revision;
+    const isLost = runtimeWasMissed(err);
+    if (isLost && !isReplaced) unconfirmedAnswers.set(key, dec.revision);
     // Clear only this attempt's record: a newer attempt keeps its own.
     settleAnswer(key, requestId);
-    // The question is over, and its end has been told: nothing is left to try again.
-    if (endedDecisions.has(key)) {
+    if (!isMounted) return;
+    const end = endedDecisions.get(key);
+    if (end !== undefined) {
+      // The question is over: nothing is left to try again, and an end without a line gets one.
       unconfirmedAnswers.delete(key);
+      if (end !== 'told') tellEnd(dec, end, isLost);
       return;
     }
-    if (isUnconfirmed && !decisions.some((entry) => decisionKeyOf(entry) === key)) {
+    if (listed === undefined && unconfirmedAnswers.has(key)) {
       // A list dropped it while its answer was on the way.
       announceDroppedOwnAnswers();
       return;
     }
+    // The newer revision took the question's place, and its notice says so.
+    if (isLost && isReplaced) return;
     if (await showsNewerRevision(dec, err)) return;
     showActFailure(act.owner, actFailureText(err, act.fallback));
+  }
+
+  /**
+   * Says how a question closed that an answer of this client did not reach, or not for sure.
+   *
+   * @param dec the decision that ended
+   * @param end how it closed
+   * @param isLost whether the response to the answer was lost, so it may have been taken
+   */
+  function tellEnd(
+    dec: Pick<DecisionEnvelope, 'id'>,
+    end: 'withdrawn' | 'closed',
+    isLost: boolean,
+  ): void {
+    const closed = isLost
+      ? $t('decision.outcome.answered_unconfirmed')
+      : $t('operator.decision.closed_meanwhile', { id: dec.id });
+    outcome = {
+      tone: 'neutral',
+      text: end === 'withdrawn' ? $t('decision.outcome.withdrawn') : closed,
+    };
   }
 
   /**
@@ -1018,6 +1050,8 @@
       removeDecision(key, order);
     }
     for (const key of [...unconfirmedAnswers.keys()]) {
+      // An answer that was sent again is still on its way: its response says more.
+      if (answering.has(key)) continue;
       if (decisions.some((dec) => decisionKeyOf(dec) === key) || !seenKeys.has(key)) continue;
       unconfirmedAnswers.delete(key);
       announcedOwnAnswers.add(key);
@@ -1093,7 +1127,10 @@
     const isUnconfirmed =
       unconfirmed !== undefined && (revision === undefined || revision === unconfirmed);
     unconfirmedAnswers.delete(key);
-    endedDecisions.add(key);
+    const end = closure === 'withdrawn' ? 'withdrawn' : 'closed';
+    const isTold =
+      event !== DECISION_EVENTS.CLOSED || announced || endedDecisions.get(key) === 'told';
+    endedDecisions.set(key, isTold ? 'told' : end);
     clearAnswerFailure(key);
     if (event === DECISION_EVENTS.CLOSED) {
       // A revision that removed the need for the decision withdraws it, and the event carries no
@@ -1104,6 +1141,11 @@
           ? $t('decision.chat.withdrawn_plain', { id: named.id })
           : $t('decision.chat.answered', { id: named.id }),
       );
+      // The answer that was lost before gets its line now; no request is left to write one.
+      if (isUnconfirmed) {
+        endedDecisions.set(key, 'told');
+        tellEnd(named, end, true);
+      }
     } else if (announced) {
       // The reload that already named this answer owns the line; its late event adds none.
     } else if (kept !== undefined && channel !== 'cli') {
@@ -1178,8 +1220,9 @@
     }
     try {
       const loaded = await apiClient.getDecisions();
-      // A response an older read started is dropped: a newer list already answers this view.
-      if (request !== decisionsRequest) return;
+      // A response an older read started is dropped: a newer list already answers this view. One that
+      // comes after the view is gone moves nobody to another decision.
+      if (!isMounted || request !== decisionsRequest) return;
       for (const [key, read] of announcedBefore) {
         if (announcedReads.get(key) === read) announcedReads.delete(key);
       }
@@ -1597,6 +1640,8 @@
       clearActFailure(`withdraw:${decisionKeyOf(dec)}`);
       void loadDecisions(true);
     } catch (err: unknown) {
+      // Its end came first: nothing is left to try again.
+      if (endedDecisions.has(decisionKeyOf(dec))) return;
       if (await showsNewerRevision(dec, err)) return;
       showActFailure(
         `withdraw:${decisionKeyOf(dec)}`,

@@ -1,5 +1,5 @@
 import { decisionPathOf, type AddressedDecision } from './decisionAddress';
-import { ClientError, runtimeWasMissed } from './errors';
+import { ClientError, errorCodeOf, runtimeWasMissed } from './errors';
 import { browserStorage } from '../utils/storage';
 
 export interface PairingResponse {
@@ -4580,6 +4580,7 @@ export class ApiClient {
     const path = this.decisionPath(decision);
     // The mark is taken before the request is sent: the runtime may report the departure while the
     // answer is still in flight, and the list must know that departure is this client's own.
+    const wasMarked = this.answeredDecisions.has(path);
     this.rememberLocalAnswer(path);
     try {
       return await this.request<Record<string, unknown>>('POST', `${path}/answer`, {
@@ -4587,7 +4588,7 @@ export class ApiClient {
         revision,
       });
     } catch (error) {
-      this.forgetRefusedAnswer(path, error);
+      this.forgetRefusedAnswer(path, error, wasMarked);
       throw error;
     }
   }
@@ -4595,13 +4596,17 @@ export class ApiClient {
   /**
    * Drops the mark of an answer the runtime refused: it changed nothing, so its mark must not hide
    * another client's resolution. A lost response refuses nothing: the runtime may have taken the
-   * answer, and the departure it reports then is no other client's as far as this one knows.
+   * answer, and the departure it reports then is no other client's as far as this one knows. The
+   * same holds for a repeated answer that comes too late: the first one may be what was taken.
    *
    * @param path the decision's path
    * @param error why the answer failed
+   * @param wasMarked whether an earlier answer to it was still unread, as its response was lost
    */
-  private forgetRefusedAnswer(path: string, error: unknown): void {
-    if (!runtimeWasMissed(error)) this.answeredDecisions.delete(path);
+  private forgetRefusedAnswer(path: string, error: unknown, wasMarked: boolean): void {
+    if (runtimeWasMissed(error)) return;
+    if (wasMarked && errorCodeOf(error) === 'already_answered') return;
+    this.answeredDecisions.delete(path);
   }
 
   /**
@@ -4659,11 +4664,12 @@ export class ApiClient {
     const { revision } = decision;
     const path = this.decisionPath(decision);
     // As with an answer, the mark exists before the request: the departure may be reported first.
+    const wasMarked = this.answeredDecisions.has(path);
     this.rememberLocalAnswer(path);
     try {
       return await this.request<Record<string, unknown>>('POST', `${path}/withdraw`, { revision });
     } catch (error) {
-      this.forgetRefusedAnswer(path, error);
+      this.forgetRefusedAnswer(path, error, wasMarked);
       throw error;
     }
   }

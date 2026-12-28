@@ -1412,6 +1412,102 @@ describe('DecisionView component', () => {
       });
     });
 
+    it.each([
+      ['refused', new ClientError('already_answered'), 'withdrawn', 'The decision was withdrawn.'],
+      ['lost', new ClientError('timeout'), 'withdrawn', 'The decision was withdrawn.'],
+      ['refused', new ClientError('already_answered'), 'expired', 'dec-101 is closed. Nothing was sent.'],
+      ['lost', new ClientError('timeout'), 'expired', UNCONFIRMED],
+    ])('tells an end that came while the answer was %s (%s, %s)', async (_case, err, closure, line) => {
+      const emit = captureEvents();
+      const fail = await answerAndWait('dec-101');
+
+      await emit('decision.closed', eventOf(mockDecision, { closure }));
+      await fail(err);
+
+      expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(line);
+      expect(rowOf('dec-101')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('waits for the repeated answer before it says anything of a list without the decision', async () => {
+      const emit = captureEvents();
+      const fail = await answerAndWait('dec-101');
+      await fail(new ClientError('timeout'));
+      const again = Promise.withResolvers<Record<string, unknown>>();
+      vi.mocked(apiClient.answerDecision).mockReturnValue(again.promise);
+      await fireEvent.click(
+        within(screen.getByTestId('decision-detail')).getByRole('button', { name: 'Decide' }),
+      );
+      vi.mocked(apiClient.getDecisions).mockResolvedValue([mockWaiver]);
+      await emit('decision.opened', {});
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+
+      await act(() => again.resolve({ status: 'answered' }));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('decision-outcome')).toHaveTextContent('Decided: '),
+      );
+    });
+
+    it('leaves the answer to a replaced revision out of how the later one ended', async () => {
+      const emit = captureEvents();
+      const fail = await answerAndWait('dec-101');
+      const revised = { ...mockDecision, revision: mockDecision.revision + 1 };
+      vi.mocked(apiClient.getDecisions).mockResolvedValue([revised, mockWaiver]);
+      await emit('decision.opened', {});
+      await waitFor(() => expect(apiClient.getDecisions).toHaveBeenCalledTimes(2));
+
+      await fail(new ClientError('timeout'));
+      expect(screen.queryByText(/Try again/)).toBeNull();
+      vi.mocked(apiClient.getDecisions).mockResolvedValue([mockWaiver]);
+      await emit('decision.opened', {});
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+
+      expect(screen.queryByText(UNCONFIRMED)).toBeNull();
+    });
+
+    it('asks no more to try a withdraw again whose decision ended first', async () => {
+      const emit = captureEvents();
+      let lose: (error: Error) => void = () => {};
+      vi.mocked(apiClient.withdrawDecision).mockReturnValue(
+        new Promise((_resolve, reject) => (lose = reject)),
+      );
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByText(/None fits: let the plan think again/));
+      await waitFor(() => expect(apiClient.withdrawDecision).toHaveBeenCalled());
+
+      await emit('decision.closed', eventOf(mockDecision, { closure: 'withdrawn' }));
+      await act(() => lose(new ClientError('timeout')));
+
+      expect(screen.queryByText(/Try again/)).toBeNull();
+    });
+
+    it.each([
+      ['accepted', (answer: PromiseWithResolvers<Record<string, unknown>>) => answer.resolve({})],
+      [
+        'lost',
+        (answer: PromiseWithResolvers<Record<string, unknown>>) =>
+          answer.reject(new ClientError('timeout')),
+      ],
+    ])('moves nobody when the answer is %s after the page was left', async (_case, settle) => {
+      const emit = captureEvents();
+      const answer = Promise.withResolvers<Record<string, unknown>>();
+      vi.mocked(apiClient.answerDecision).mockReturnValue(answer.promise);
+      const { unmount } = render(DecisionView);
+      const detail = await openDecision();
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      vi.mocked(apiClient.getDecisions).mockResolvedValue([]);
+      await emit('decision.opened', {});
+      unmount();
+      runtimeStore.update((s) => ({ ...s, currentRoute: 'overview' }));
+
+      settle(answer);
+      await answer.promise.catch(() => {});
+      await act(() => {});
+
+      expect(get(runtimeStore).currentRoute).toBe('overview');
+    });
+
     it('names the own answer to a waiver by the act that gave it', async () => {
       const emit = captureEvents();
       const detail = await renderOpen('WR-001');

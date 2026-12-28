@@ -972,6 +972,23 @@ describe('SystemView component', () => {
       );
     });
 
+    it('claims no running release when the response to the consent is lost', async () => {
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      vi.spyOn(apiClient, 'upgradeRuntime').mockRejectedValue(new ClientError('timeout'));
+      render(SystemView);
+      await waitFor(() =>
+        expect(screen.getAllByRole('button', { name: /Upgrade/i }).length).toBeGreaterThan(0),
+      );
+      await fireEvent.click(screen.getAllByRole('button', { name: /Upgrade/i })[0]);
+      await screen.findByTestId('upgrade-consent');
+      await fireEvent.click(screen.getByRole('radio', { name: /^Now/ }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Upgrade now' }));
+
+      const failed = await screen.findByTestId('upgrade-failed');
+      expect(failed).toHaveTextContent('The upgrade to 0.10.0 failed:');
+      expect(failed).not.toHaveTextContent('keeps running');
+    });
+
     it('closes the consent on Not now without sending anything', async () => {
       vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
       const upgradeSpy = vi.spyOn(apiClient, 'upgradeRuntime');
