@@ -68,8 +68,20 @@ test.describe('Overview View (UC-PLN-4)', () => {
       await filter.fill('relay');
       await expect(results).toHaveText(count);
       expect((await room()).height).toBeGreaterThan(0);
-      // One control clears the filter: the app's own.
+      // One control clears the filter: the app's own. The browser's cross of a search field is
+      // switched off by a rule of the loaded stylesheets that applies to this very field (the
+      // computed style of that part of a field cannot be read from a page).
       await expect(page.getByTestId('filter-clear')).toHaveCount(1);
+      await expect(filter).toHaveAttribute('type', 'search');
+      const nativeCross = await filter.evaluate((field) => {
+        const part = '::-webkit-search-cancel-button';
+        const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+        return rules
+          .filter((rule) => rule.selectorText?.endsWith(part))
+          .filter((rule) => field.matches(rule.selectorText.slice(0, -part.length)))
+          .map((rule) => rule.style.getPropertyValue('appearance'));
+      });
+      expect(nativeCross).toEqual(['none']);
 
       // A text that leaves no token filters nothing, so it has no count either.
       await filter.fill('...');

@@ -121,6 +121,31 @@ test.describe('Narrow windows: running work, a plan and an epic on the column en
     });
   }
 
+  test('keeps a task at 480 px or more at 1024 px with the rail as the page opens, and names the level left of the window (WR2-001, WR2-054)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto('/plans/fix-relay/tasks/TASK-003');
+    await expect(page.getByTestId('task-column').getByTestId('task-title')).toHaveText('TASK-003');
+    // The rail stays as the page opens it: expanded. That is the finding's worst case.
+    await expect(page.locator('.nav-rail')).not.toHaveClass(/nav-rail--collapsed/);
+
+    // The plan stands beside its task, and the task keeps its least width; nothing is cut.
+    const window_ = await readColumns(page);
+    expect(window_.columns.map((column) => column.kind)).toEqual(['triage-list', 'triage-detail']);
+    expect(window_.columns[1].width).toBeGreaterThanOrEqual(OBJECT_MIN);
+    expect(window_.sideways).toBeLessThanOrEqual(0);
+
+    // The level the window has no room for is named at its left edge, and one press shows it.
+    const strip = page.locator('.gap-strip--start');
+    await expect(strip).toBeVisible();
+    const mark = strip.locator('.gap-strip__mark');
+    await expect(mark).toHaveCount(1);
+    await expect(mark).toHaveAccessibleName(/Running work/);
+    await mark.click();
+    await expect(page.getByTestId('work-list-column')).toBeVisible();
+  });
+
   test('shows a project of Running work alone at 768 px, with Up to the list (WR2-077)', async ({
     page,
   }) => {
