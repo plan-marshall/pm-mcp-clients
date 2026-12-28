@@ -484,9 +484,4 @@ class OverviewRecordsTest {
                 () -> assertTrue(detail.epics().isEmpty()),
                 () -> assertTrue(detail.alongsideLandings().isEmpty()));
     }
-
-    @Test
-    @DisplayName("refuses SSE events that are no object or lack their required fields")
-    void eventReadingErrors() {
-    }
 }

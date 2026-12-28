@@ -59,15 +59,11 @@ class GitSourceScenarioTest {
                 assertEquals(SCENARIO, runtime.currentScenarioName());
                 assertEquals("sources.git", runtime.currentStateName());
 
-                try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader(AUTH, auth))) {
-                    var sse = exchange.events();
-
-                    var observation = observe(client, auth, "pm-mcp-clients", "4711");
-                    assertEquals(PullRequestObservation.STATE_OPEN, observation.state());
-                    assertTrue(observation.writable());
-                    assertEquals(ScreeningOutcome.CLEAN, observation.screening());
-                    assertEquals(1, observation.untrustedCount());
-                }
+                var observation = observe(client, auth, "pm-mcp-clients", "4711");
+                assertEquals(PullRequestObservation.STATE_OPEN, observation.state());
+                assertTrue(observation.writable());
+                assertEquals(ScreeningOutcome.CLEAN, observation.screening());
+                assertEquals(1, observation.untrustedCount());
             }
         }
 

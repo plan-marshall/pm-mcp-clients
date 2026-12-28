@@ -142,15 +142,10 @@ class LessonSourceScenarioTest {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
 
-            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
-                assertTrue(exchange.isEventStream());
-                var sse = exchange.events();
-
-                var planId = "plan-" + Generators.letterStrings(4, 10).next().toLowerCase();
-                var result = claim(client, auth, PROJECT, "les-0007", false, planId);
-                assertEquals(LessonClaimResult.STATUS_CLAIMED, result.status());
-                assertEquals(planId, result.planId());
-            }
+            var planId = "plan-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            var result = claim(client, auth, PROJECT, "les-0007", false, planId);
+            assertEquals(LessonClaimResult.STATUS_CLAIMED, result.status());
+            assertEquals(planId, result.planId());
 
             var remaining = listLessons(client, auth, PROJECT);
             assertFalse(remaining.stream().anyMatch(lesson -> "les-0007".equals(lesson.lessonId())));
@@ -226,25 +221,21 @@ class LessonSourceScenarioTest {
     }
 
     @Test
-    @DisplayName("retires a lesson, broadcasts source.lesson_retired, and never offers it again")
+    @DisplayName("retires a lesson and never offers it again")
     void shouldRetireLesson() throws Exception {
         try (var runtime = MockRuntime.start(LESSON_SOURCE)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
 
-            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
-                var sse = exchange.events();
+            var retireReason = Generators.letterStrings(4, 12).next();
+            var res = client.send(HttpRequest.json("POST",
+                    "/api/v1/projects/" + PROJECT + "/sources/lessons/les-0009/retire",
+                    JsonTree.write(Map.of("reason", retireReason))).withHeader("Authorization", auth));
+            assertEquals(200, res.status());
 
-                var retireReason = Generators.letterStrings(4, 12).next();
-                var res = client.send(HttpRequest.json("POST",
-                        "/api/v1/projects/" + PROJECT + "/sources/lessons/les-0009/retire",
-                        JsonTree.write(Map.of("reason", retireReason))).withHeader("Authorization", auth));
-                assertEquals(200, res.status());
-
-                var notice = LessonRetirementNotice.fromJson(res.bodyText());
-                assertTrue(notice.retired());
-                assertEquals(retireReason, notice.reason());
-            }
+            var notice = LessonRetirementNotice.fromJson(res.bodyText());
+            assertTrue(notice.retired());
+            assertEquals(retireReason, notice.reason());
 
             var remaining = listLessons(client, auth, PROJECT);
             assertFalse(remaining.stream().anyMatch(lesson -> "les-0009".equals(lesson.lessonId())));

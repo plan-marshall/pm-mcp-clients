@@ -276,28 +276,24 @@ class StartScenarioTest {
     }
 
     @Test
-    @DisplayName("opens a draft intake and broadcasts intake.created")
+    @DisplayName("opens a draft intake with its sources")
     void shouldOpenIntakeDraft() throws Exception {
         try (var runtime = MockRuntime.start(state("start.sources"))) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
 
-            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
-                var sse = exchange.events();
+            var body = JsonTree.write(Map.of(
+                    "project_id", "pm-mcp-clients",
+                    "prompt", "start from this issue",
+                    "sources", List.of(new SourceInput(SourceKind.ISSUE, "4711", null).toMap())));
+            var res = client.send(HttpRequest.json("POST", "/api/v1/intake/draft", body)
+                    .withHeader("Authorization", auth));
+            assertEquals(201, res.status());
 
-                var body = JsonTree.write(Map.of(
-                        "project_id", "pm-mcp-clients",
-                        "prompt", "start from this issue",
-                        "sources", List.of(new SourceInput(SourceKind.ISSUE, "4711", null).toMap())));
-                var res = client.send(HttpRequest.json("POST", "/api/v1/intake/draft", body)
-                        .withHeader("Authorization", auth));
-                assertEquals(201, res.status());
-
-                var draft = IntakeDraft.fromJson(res.bodyText());
-                assertEquals("pm-mcp-clients", draft.projectId());
-                assertEquals(1, draft.sources().size());
-                assertEquals(SourceKind.ISSUE, draft.sources().getFirst().kind());
-            }
+            var draft = IntakeDraft.fromJson(res.bodyText());
+            assertEquals("pm-mcp-clients", draft.projectId());
+            assertEquals(1, draft.sources().size());
+            assertEquals(SourceKind.ISSUE, draft.sources().getFirst().kind());
         }
     }
 
@@ -398,23 +394,18 @@ class StartScenarioTest {
         }
 
         @Test
-        @DisplayName("broadcasts entry.opened and answers scope_not_found for an unknown entry")
-        void eventsAndUnknownEntry() throws Exception {
+        @DisplayName("opens an entry and answers scope_not_found for an unknown one")
+        void openedAndUnknownEntry() throws Exception {
             try (var runtime = MockRuntime.start(state("start.sources"))) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 var auth = "Bearer " + runtime.token();
 
-                try (var exchange = client.open(HttpRequest.get("/api/v1/events")
-                             .withHeader("Authorization", auth))) {
-                    assertTrue(exchange.isEventStream());
-                    var sse = exchange.events();
-                    var title = Generators.letterStrings(4, 10).next();
-                    var opened = client.send(HttpRequest.json("POST",
-                            "/api/v1/projects/pm-mcp-clients/entries",
-                            new EntryOpenRequest(EntryKind.PLAN, title, null, null, null).toJson())
-                            .withHeader("Authorization", auth));
-                    assertEquals(201, opened.status());
-                }
+                var title = Generators.letterStrings(4, 10).next();
+                var opened = client.send(HttpRequest.json("POST",
+                        "/api/v1/projects/pm-mcp-clients/entries",
+                        new EntryOpenRequest(EntryKind.PLAN, title, null, null, null).toJson())
+                        .withHeader("Authorization", auth));
+                assertEquals(201, opened.status());
 
                 var unknownEntry = "ent-" + Generators.letterStrings(4, 10).next().toLowerCase();
                 var unknown = client.send(HttpRequest.get("/api/v1/entries/" + unknownEntry)

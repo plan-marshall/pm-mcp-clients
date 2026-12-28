@@ -795,8 +795,11 @@ public final class ConsoleNotice {
      * @return the name of the event: the stream's, else the one its envelope repeats, else nothing
      */
     public static String nameOf(@Nullable String eventName, Map<String, Object> event) {
-        return eventName != null && !eventName.isBlank() && !UNNAMED.equals(eventName)
-                            ? eventName : Objects.requireNonNullElse(stringOf(event, "event"), "");
+        if (eventName != null && !eventName.isBlank() && !UNNAMED.equals(eventName)) {
+            return eventName;
+        }
+        var repeated = stringOf(event, "event");
+        return repeated == null ? "" : repeated;
     }
 
     /**
