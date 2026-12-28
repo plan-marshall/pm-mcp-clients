@@ -1468,18 +1468,19 @@ describe('DecisionView component', () => {
 
     it('asks no more to try a withdraw again whose decision ended first', async () => {
       const emit = captureEvents();
-      let lose: (error: Error) => void = () => {};
-      vi.mocked(apiClient.withdrawDecision).mockReturnValue(
-        new Promise((_resolve, reject) => (lose = reject)),
-      );
+      const withdrawal = Promise.withResolvers<Record<string, unknown>>();
+      vi.mocked(apiClient.withdrawDecision).mockReturnValue(withdrawal.promise);
       const detail = await renderOpen();
       await fireEvent.click(within(detail).getByText(/None fits: let the plan think again/));
       await waitFor(() => expect(apiClient.withdrawDecision).toHaveBeenCalled());
 
       await emit('decision.closed', eventOf(mockDecision, { closure: 'withdrawn' }));
-      await act(() => lose(new ClientError('timeout')));
+      withdrawal.reject(new ClientError('timeout'));
+      await withdrawal.promise.catch(() => {});
+      // The failure is written after the read of a newer revision, one turn later than its answer.
+      for (let turn = 0; turn < 3; turn += 1) await act(() => {});
 
-      expect(screen.queryByText(/Try again/)).toBeNull();
+      expect(screen.queryAllByText(/Try again/)).toHaveLength(0);
     });
 
     it.each([
