@@ -311,16 +311,16 @@ async function openShell(page, request, { scenario, locale, theme }) {
  * @param {string} file the screenshot file
  */
 async function captureTabIcon(page, theme, file) {
-  const openDecisions = await page.evaluate(async () => {
-    const { runtimeStore } = await import('/src/lib/stores/runtime.ts');
+  const waiting = await page.evaluate(async () => {
+    const { attentionStore } = await import('/src/lib/stores/attention.ts');
     let count = 0;
-    const unsubscribe = runtimeStore.subscribe((state) => {
-      count = state.openDecisionsCount;
+    const unsubscribe = attentionStore.subscribe((state) => {
+      count = state.total;
     });
     unsubscribe();
     return count;
   });
-  const expected = openDecisions > 0 ? '/brand-mark-attention.svg' : '/brand-mark.svg';
+  const expected = waiting > 0 ? '/brand-mark-attention.svg' : '/brand-mark.svg';
   const link = page.locator('link[rel="icon"]');
   await expect(link).toHaveAttribute('href', expected);
 
@@ -621,7 +621,8 @@ test.describe('S12 mascot evidence', () => {
           await openShell(page, request, { scenario: 'paired-devices', locale, theme });
           await page.goto('/settings');
           await expect(page.locator('.settings-view')).toBeVisible();
-          await page.getByRole('tab', { name: 'Access' }).click();
+          const access = locale === 'de' ? 'Zugang' : 'Access';
+          await page.getByRole('tab', { name: access, exact: true }).click();
           const row = page.getByTestId('device-row-dev-1');
           await row.getByTestId('action-bar-overflow').click();
           await row.getByTestId('action-revoke').click();
@@ -629,7 +630,7 @@ test.describe('S12 mascot evidence', () => {
 
           await page.setViewportSize({ width, height });
           // On the phone the shot shows the page without the figure, as the design draws it.
-          await expectFigureAtWidth(page.getByTestId('pairing-hero'), 'access-ended', desktop);
+          await expectFigureAtWidth(page.locator('.pairing-page'), 'access-ended', desktop);
           await captureEvidence(page, 'revoked', shot);
         });
 
@@ -710,6 +711,8 @@ test.describe('S12 mascot evidence', () => {
             return;
           }
 
+          // A screen shows one mascot at most: the start page of an empty machine has a figure.
+          await page.goto('/system');
           const rail = page.getByTestId('nav-rail');
           await page.setViewportSize(TALL_DESKTOP);
           await expect(rail).toHaveClass(/nav-rail--bear/);
