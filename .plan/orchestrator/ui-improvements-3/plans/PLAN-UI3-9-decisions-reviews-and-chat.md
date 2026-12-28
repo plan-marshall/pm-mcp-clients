@@ -122,6 +122,21 @@ The screens where a person answers. Today the question can change under the hand
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+8. **An event stream that fell silent is replaced**
+   - What: Follow-up 1 of the T3 Code comparison (#1028): `03-web-app.adoc`, _Live updates_; the bound is the event stream keep-alive of the timeouts specification of core. Built today: `client.ts` bounds the connect only, the read has no bound, and nothing listens to `visibilitychange` or `online`. The mock sends the keep-alive and gets a scenario that stops sending without closing; the console's half is in PLAN-UI3-20 and uses it.
+   - Skills: pm-dev-frontend:javascript, pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: with a fixed clock a stream without a byte is replaced after the bound with its last event id, and one with comment lines only is not; a page that becomes visible, or a browser that is online again, after the bound reconnects at once, and before it does not (evidence order: `test-first`).
+9. **Everything that blocks is announced**
+   - What: Follow-up 2 of the T3 Code comparison (#1028): `decisions.adoc#announce-blocking`, `overview.needs.notify`; `createDecisionAnnouncer` announces decisions only. The text of `decision.notify.allow.title` follows `interaction-affordances.adoc`. `disk_short` is announced too: the kind itself comes with PLAN-UI3-12, so the later of the two plans adds its test.
+   - Skills: pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: one notification for each new item that blocks; none for a paused plan, a report, a due cleanup, an outdated bundle or an item found by reading again; the notification carries the subject and the reason, never the content (evidence order: `test-first`).
+10. **A selection made while dictating is kept**
+   - What: Follow-up 6 of the T3 Code comparison (#1028), task 3 of `doc/plans/voice-local-limit.adoc`: `03-web-app.adoc#web-voice-written-meanwhile`. Built today: both calls of `insertText` in `VoiceInput.svelte` insert over whatever is selected then.
+   - Skills: pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: the selection the field had at the press is replaced; a selection made since, and one the text around it moved, are kept with the text behind them; text typed meanwhile stays; the same for a text that waited for a field that took none (evidence order: `test-first`).
 
 ### Settle first
 
@@ -135,7 +150,7 @@ The screens where a person answers. Today the question can change under the hand
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 to 10 (about 12 files more) go with it. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -242,6 +257,12 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/views/StartView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/SystemView.svelte`
 - HYPOTHESIS: `pm-web-app/src/routes/+layout.svelte`
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/http/MockEventStream.java`
+- OBSERVED: `pm-web-app/src/lib/components/VoiceInput.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/VoiceInput.test.ts`
+- OBSERVED: `pm-web-app/src/lib/voice/insertText.ts`
+- OBSERVED: `pm-web-app/src/lib/voice/insertText.test.ts`
+- OBSERVED: `pm-web-e2e/tests/voice.spec.js`
 
 ## Dependencies and Sequencing
 

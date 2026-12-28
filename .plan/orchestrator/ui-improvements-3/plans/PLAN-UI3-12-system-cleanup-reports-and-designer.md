@@ -154,6 +154,16 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+8. **A disk that is almost full**
+   - What: Follow-up 3 of the T3 Code comparison (#1028): the kind `disk_short` in `pm-api` and the mock, and the web app's side; `needs-and-find.adoc#reasons` and `system.adoc`. `NeedsOperatorKind` has no such kind, and `RuntimeMetrics` knows one disk. The terminal's side is in PLAN-UI3-17.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against a mock scenario with a short disk that recovers: the item stands in the list of what waits with the machine's mark and leads to the disk, changes no count of a plan, an epic or a project, and goes when the disk recovers; the system view shows each other disk with an enrolled project and, on a short disk, how many jobs wait, with _Clean up_ beside it (evidence order: `test-first`).
+9. **_Mark read_ can be taken back**
+   - What: Follow-up 4 of the T3 Code comparison (#1028): `reports.adoc#undo-read`; `POST /api/v1/reports/unread` and the event `report.unread` (`06-event-catalogue.adoc`) in `pm-api` and the mock, and the web app's side with `report.action.undo_read`. Built today: only the read routes. The terminal's side is in PLAN-UI3-17.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: exactly the marked ids are unread again in a second client; a report that arrived meanwhile is untouched; the act is still in the list's head after the toast is gone and leaves with the list or the next marking; opening a detail offers no undo (evidence order: `test-first`).
 
 ### Settle first
 
@@ -168,7 +178,7 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, and about 108 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 108 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 and 9 (about 15 files more) go with it. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -258,6 +268,20 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/views/SettingsView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/StartView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/UnreachableView.svelte`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/overview/NeedsOperatorKind.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/event/EventKind.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/system/RuntimeMetrics.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/overview/NeedsAndFindContractTest.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/message/OverviewCatalogueTest.java`
+- OBSERVED: `pm-web-app/src/lib/views/InboxView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/InboxView.test.ts`
+- OBSERVED: `pm-api/src/main/resources/messages/overview.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/overview.de.properties`
+- OBSERVED: `doc/design/shared/needs-and-find.adoc`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/event/EventCatalogueGuardTest.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReadReportsRequest.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReadReportsResponse.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/report/ReportRecordsTest.java`
 
 ## Dependencies and Sequencing
 

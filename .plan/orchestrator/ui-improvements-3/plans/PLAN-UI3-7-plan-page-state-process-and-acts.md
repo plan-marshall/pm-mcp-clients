@@ -136,6 +136,11 @@ Plan C of the design review: a person sees at once what a plan does, how long, a
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+8. **The changes of a plan by commit, and a task that waits for a usage limit**
+   - What: Follow-ups 5 and 7 of the T3 Code comparison (#1028), the web app's part: `plan-view.adoc#by-commit` and _A Leaf_ there. Records, words and mock come from the last deliverable of PLAN-UI3-4.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: choosing a commit shows its files and names it in the head; one commit offers no choice; a chosen commit stays chosen on `plan.change_captured`, and one a rebase replaced returns to all changes and says so; a task at the usage limit names the harness and the time, carries no `!` and leads to the role's settings (evidence order: `test-first`).
 
 ### Settle first
 
@@ -151,7 +156,7 @@ Plan C of the design review: a person sees at once what a plan does, how long, a
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, and about 105 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 105 with deliverable 7: then deliverable 7 is a pull request of its own; deliverable 8 goes with the smaller of the two. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -260,6 +265,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/templates/TriagePage.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/templates/WizardPage.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/PlanChanges.test.ts`
 
 ## Dependencies and Sequencing
 

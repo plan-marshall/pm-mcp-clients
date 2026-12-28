@@ -161,6 +161,11 @@ Plan D of the design review joined with the findings on the overview: the head o
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+9. **The changes of a plan by commit, and a task that waits for a usage limit**
+   - What: Follow-ups 5 and 7 of the T3 Code comparison (#1028), the terminal's part: `plan-view.adoc#by-commit` and _A Leaf_ there; for `roles list` `02-operator-channel.adoc`. Records, words and mock come from the last deliverable of PLAN-UI3-4.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: `c` opens the choice and is absent with one commit; `plan <id> --changes --commit <sha>` prints that commit alone; a commit a rebase replaced returns to all changes and says so; a task at the usage limit names the harness and the time without `!`; `roles list` names the limit with its reset time (evidence order: `test-first`).
 
 ### Settle first
 
@@ -174,7 +179,7 @@ Plan D of the design review joined with the findings on the overview: the head o
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, and about 93 with deliverable 8: then deliverable 8 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 93 with deliverable 8: then deliverable 8 is a pull request of its own, and deliverable 9 (about 6 files more) goes with it. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -261,6 +266,10 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/reports/ReportRoles.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemFormatting.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/planview/ChangesLevelTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/PlanCommandTest.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/RolesCommand.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/RolesCommandTest.java`
 
 ## Dependencies and Sequencing
 
