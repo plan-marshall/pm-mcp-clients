@@ -73,11 +73,50 @@ test.describe('List separation at 1024 px', () => {
     await expect(page.getByTestId('project-explorer-view')).toBeVisible();
     await expectSeparator(page, '[data-testid="section-all-projects"] .row-link');
 
+    // The rule is straight, and the row's content is centred between the rule above and its own
+    // (WR2-283).
+    const rows = await page
+      .locator('[data-testid="section-all-projects"] .row-link')
+      .evaluateAll((elements) =>
+        elements.map((row) => {
+          const style = getComputedStyle(row);
+          const box = row.getBoundingClientRect();
+          const content = row.querySelector('.row-link__grid').getBoundingClientRect();
+          return {
+            radii: [style.borderBottomLeftRadius, style.borderBottomRightRadius],
+            above: content.top - box.top,
+            below: box.bottom - parseFloat(style.borderBottomWidth) - content.bottom,
+          };
+        }),
+      );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.radii).toEqual(['0px', '0px']);
+      expect(Math.abs(row.above - row.below)).toBeLessThanOrEqual(1);
+    }
+
     // Grouped list: a report group head and its report rows.
     await page.goto('/reports');
     await expect(page.locator('.reports-tree')).toBeVisible();
     await expectSeparator(page, '.project-header');
-    await expectSeparator(page, '.report-card');
+    // Every report row carries the rule but the one that ends a project's card: the card's edge
+    // follows it (WR2-361).
+    const cards = await page
+      .locator('.project-section')
+      .evaluateAll((sections) =>
+        sections.map((section) =>
+          [...section.querySelectorAll('.report-card')].map(
+            (row) => getComputedStyle(row).borderBottomWidth,
+          ),
+        ),
+      );
+    expect(cards.length).toBeGreaterThan(0);
+    for (const rules of cards) {
+      expect(rules.at(-1)).toBe('0px');
+      expect(rules.slice(0, -1).every((width) => width === '1px')).toBe(true);
+    }
+    expect(cards.some((rules) => rules.length > 1)).toBe(true);
+    await expectSeparator(page, '.report-card:not(:last-child)');
 
     // Table: a DataTable cell on System.
     await page.goto('/system');

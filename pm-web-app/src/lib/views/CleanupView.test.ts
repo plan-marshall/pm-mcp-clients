@@ -719,6 +719,25 @@ describe('CleanupView component', () => {
     expect(notice).not.toHaveTextContent('items');
   });
 
+  it('puts the focus on the page’s heading after a delete, since the act that had it is gone (WR2-265)', async () => {
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    vi.spyOn(apiClient, 'executeCleanup').mockResolvedValue({
+      status: 'deleted',
+      freed_bytes: 1825361100,
+    });
+
+    render(CleanupView);
+    await waitFor(() => expect(screen.getByText('fix-relay')).toBeInTheDocument());
+    await fireEvent.click(screen.getByRole('button', { name: /Delete 1 plan/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Delete$/i }));
+    await screen.findByRole('status');
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })),
+    );
+  });
+
   it('offers the way back to the system view, which the delete flow came from', async () => {
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });

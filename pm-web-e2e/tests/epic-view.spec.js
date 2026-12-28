@@ -84,7 +84,9 @@ test.describe('Epic page (UC-PLN-5, UX-P-10)', () => {
     // The intent panel follows the epic it now shows.
     await page.getByRole('tab', { name: 'Intent' }).click();
     await expect(page.getByTestId('epic-intent-panel')).toBeVisible();
-    await expect(page.getByTestId('epic-intent-panel')).toContainText('The relay survives a dropped');
+    await expect(page.getByTestId('epic-intent-panel')).toContainText(
+      'The relay survives a dropped',
+    );
   });
 
   test('opens from Running Work with the object page head and no path of its own', async ({
@@ -149,6 +151,74 @@ test.describe('Epic page (UC-PLN-5, UX-P-10)', () => {
     await expect(page.getByTestId('workstream-counts-WS-2')).toContainText('2 staged');
     await page.getByTestId('workstream-toggle-WS-2').click();
     await expect(page.getByTestId('epic-row-relay-auth-v2')).toBeVisible();
+  });
+
+  test("keeps a plan row's state at the right of its name and the reason below it, without the plan's own name (WR2-094)", async ({
+    page,
+    request,
+  }) => {
+    await pair(page, request, 'running-work');
+    for (const locale of ['en', 'de']) {
+      await page.evaluate((active) => localStorage.setItem('pm_locale', active), locale);
+      for (const width of [1440, 1024, 768, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/epics/relay-hardening');
+        const row = page.getByTestId('epic-row-relay-docs');
+        await expect(row).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('lang', locale);
+
+        // The reason names what the plan waits for, never the plan of its own row again.
+        const wait = page.getByTestId('wait-relay-docs');
+        await expect(wait).toContainText('relay-auth-v2');
+        await expect(wait).not.toContainText('relay-docs');
+
+        const place = await row.evaluate((element) => {
+          const title = element.querySelector('.row-link__title').getBoundingClientRect();
+          const state = element.querySelector('.status-label').getBoundingClientRect();
+          const reason = element.querySelector('.workstream__wait').getBoundingClientRect();
+          const box = element.getBoundingClientRect();
+          return {
+            stateOnNameLine: state.top < title.bottom && state.bottom > title.top,
+            stateRightOfName: state.left >= title.right,
+            stateAtRowEnd: box.right - state.right,
+            reasonBelowName: reason.top >= title.bottom - 1,
+            reasonFromRowStart: reason.left - box.left,
+            overflow: element.scrollWidth - element.clientWidth,
+          };
+        });
+        const where = `${width} px ${locale}`;
+        expect(place.stateOnNameLine, `${where}: the state stands on the name's line`).toBe(true);
+        expect(place.stateRightOfName, `${where}: the state stands right of the name`).toBe(true);
+        // The row's own inset is the most that stands between the state and the row's end.
+        expect(place.stateAtRowEnd, `${where}: the state ends the row`).toBeLessThanOrEqual(16);
+        expect(place.reasonBelowName, `${where}: the reason stands below the name`).toBe(true);
+        expect(
+          place.reasonFromRowStart,
+          `${where}: the reason starts at the row's edge`,
+        ).toBeLessThanOrEqual(16);
+        expect(place.overflow, `${where}: nothing of the row is cut`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test("ends a workstream's card without a rule under its last row (WR2-361)", async ({
+    page,
+    request,
+  }) => {
+    await pair(page, request, 'running-work');
+    await openEpicFromOverview(page);
+    await expect(page.getByTestId('workstream-WS-1')).toBeVisible();
+
+    const rules = await page
+      .getByTestId('workstream-WS-1')
+      .evaluate((card) =>
+        [...card.querySelectorAll('.workstream__row .row-link')].map(
+          (row) => getComputedStyle(row).borderBottomWidth,
+        ),
+      );
+    expect(rules.length).toBeGreaterThan(1);
+    expect(rules.at(-1)).toBe('0px');
+    expect(rules.slice(0, -1).every((width) => width === '1px')).toBe(true);
   });
 
   test('shows the five tabs, Plans the default and each tab its own panel', async ({
@@ -330,11 +400,14 @@ test.describe('Epic page (UC-PLN-5, UX-P-10)', () => {
     await pair(page, request, 'running-work');
     await openEpicFromOverview(page);
 
-    await page.getByTestId('epic-open-relay-reconnect-backoff').click();
+    await page.getByTestId('epic-row-relay-reconnect-backoff').locator('a.row-link__title').click();
     await expect(page.getByTestId('plan-view')).toBeVisible();
 
     // The epic's head draws no Back (D6): the top bar's path leads back to the epic.
-    await page.getByTestId('breadcrumb').getByRole('link', { name: /relay-hardening/i }).click();
+    await page
+      .getByTestId('breadcrumb')
+      .getByRole('link', { name: /relay-hardening/i })
+      .click();
     await expect(page.getByTestId('epic-view')).toBeVisible();
   });
 
@@ -392,7 +465,12 @@ test.describe('Epic page (UC-PLN-5, UX-P-10)', () => {
     await expect(page.getByTestId('epic-registers')).toBeVisible();
 
     const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      () => Math.max(
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          // The frame's content is its own scroller and clips what leaves it sideways.
+          (document.querySelector('#main-content')?.scrollWidth ?? 0) -
+            (document.querySelector('#main-content')?.clientWidth ?? 0),
+        ),
     );
     expect(overflow).toBeLessThanOrEqual(1);
   });

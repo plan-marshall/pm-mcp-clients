@@ -198,6 +198,26 @@ describe('WizardPage', () => {
     void rendered;
   });
 
+  it('takes the height the frame gives while the chat is docked, so the chat scrolls in its own box (WR2-032)', async () => {
+    await renderWizard(1400);
+    const style = styleOf(path.resolve(__dirname, './WizardPage.svelte'));
+
+    // The page is bounded only while it holds the chat: without it the wizard scrolls with the page.
+    expect(screen.getByTestId('wizard-page')).toHaveClass('wizard-page--side');
+    const page = ruleOf(style, '.wizard-page--side');
+    expect(page).toContain('flex: 1 1 0');
+    expect(page).toContain('min-block-size: 0');
+    const layout = ruleOf(style, '.wizard-page--side .wizard-page__layout');
+    expect(layout).toContain('flex: 1 1 auto');
+    expect(layout).toContain('min-block-size: 0');
+  });
+
+  it('stays unbounded without a chat, so a long step scrolls with the page', async () => {
+    await renderWizard(1400, false);
+
+    expect(screen.getByTestId('wizard-page')).not.toHaveClass('wizard-page--side');
+  });
+
   it('leaves the width to the stylesheet, so the phone rule can take the screen', async () => {
     await renderWizard(1048);
 

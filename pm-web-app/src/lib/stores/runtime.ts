@@ -56,6 +56,7 @@ import {
   translate,
 } from '../i18n';
 import { formatTime } from '../display/format';
+import { focusOpenedHeading } from '../navigation/openedHeading';
 import { actFailureReason, errorCodeOf } from '../api/errors';
 import { isLoopbackSession } from '../utils/loopback';
 import { changesIdentityMark, refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
@@ -762,7 +763,9 @@ function show(address: Address, intent: WriteIntent): void {
   }));
   // The address is written as it was built: the store carries the selection, not every query key
   // (the lens scope is not a store field of its own).
-  writeAddress(address, intent);
+  if (writeAddress(address, intent)) {
+    void focusOpenedHeading(intent === 'push' ? {} : { onlyIfLost: true });
+  }
 }
 
 /**
@@ -2151,7 +2154,13 @@ export function addressOfState(state: RuntimeState): Address {
 export function pushRoute(route: AppRoute, params: RouteParams = {}): void {
   applyRoute(route, params);
   const next = addressOfState(get(runtimeStore));
-  writeAddress(next, intentFor(currentAddress(), next));
+  const intent = intentFor(currentAddress(), next);
+  // A change of depth or of lens replaces what the content shows: the focus goes to its heading
+  // instead of falling to the page (`navigation.adoc#keys`). A sibling keeps the focus on its row,
+  // unless the row left the page with what the change replaced (an epic's row that opens a plan).
+  if (writeAddress(next, intent)) {
+    void focusOpenedHeading(intent === 'push' ? {} : { onlyIfLost: true });
+  }
 }
 
 /**

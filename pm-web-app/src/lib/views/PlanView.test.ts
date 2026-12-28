@@ -681,29 +681,23 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('work-list-column')).toBeInTheDocument();
   });
 
-  it('carries Up in the object column at 1023 px and below, once (D3)', async () => {
-    const original = window.matchMedia;
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query === '(max-width: 1023px)',
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia;
-    try {
-      render(PlanView);
+  it('carries Up in the plan’s column where the window shows it alone, once (D3, WR2-054)', async () => {
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+    // The column engine measures its own container: at this width the window has room for the
+    // object column only, so the work list and its Up are not rendered.
+    reportBox(screen.getByTestId('triage-page'), 700, 800);
 
-      await screen.findByTestId('plan-title');
-      const holder = await screen.findByTestId('plan-view-up');
+    const holder = await screen.findByTestId('plan-view-up');
 
-      expect(holder.querySelector('[data-testid="up-link"]')).toHaveAttribute(
-        'href',
-        '/epics/relay-hardening',
-      );
-      expect(holder).toHaveTextContent('relay-hardening');
-      expect(screen.getAllByTestId('up-link')).toHaveLength(1);
-    } finally {
-      window.matchMedia = original;
-    }
+    expect(holder.querySelector('[data-testid="up-link"]')).toHaveAttribute(
+      'href',
+      '/epics/relay-hardening',
+    );
+    expect(holder).toHaveTextContent('relay-hardening');
+    expect(screen.getAllByTestId('up-link')).toHaveLength(1);
+    expect(screen.queryByTestId('work-list-column')).toBeNull();
+    expect(screen.getByTestId('triage-detail')).toContainElement(holder);
   });
 
   it('carries Up once above 1023 px, in the work list column (D3)', async () => {
@@ -5122,8 +5116,7 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       expect(screen.queryByRole('tab', { name: 'Changes' })).toBeNull();
     });
 
-    it('keeps the task level’s Up in its own column at narrow width, pointing back to the plan', async () => {
-      mockViewportWidth(true);
+    it('keeps the task level’s Up in its own column where the window shows it alone, pointing back to the plan', async () => {
       window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
       runtimeStore.update((state) => ({
         ...state,
@@ -5133,9 +5126,32 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
 
       render(PlanView);
       await screen.findByTestId('task-column');
+      reportBox(screen.getByTestId('triage-page'), 700, 800);
 
-      const upWrap = screen.getByTestId('plan-view-up');
+      const upWrap = await screen.findByTestId('plan-view-up');
       expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/plans/fix-relay');
+      expect(screen.getAllByTestId('up-link')).toHaveLength(1);
+      expect(screen.queryByTestId('plan-list-column')).toBeNull();
+    });
+
+    it('leads Up from the plan’s list column to the plan’s parent while its task is the object beside it (WR2-001)', async () => {
+      window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'task',
+        selectedTaskId: 'TASK-003',
+      }));
+
+      render(PlanView);
+      await screen.findByTestId('task-column');
+      // Room for one list beside the object: the plan and its task, the work list hidden.
+      reportBox(screen.getByTestId('triage-page'), 900, 800);
+
+      const upWrap = await screen.findByTestId('plan-view-up');
+      expect(screen.getByTestId('plan-list-column')).toBeInTheDocument();
+      expect(screen.queryByTestId('work-list-column')).toBeNull();
+      expect(within(upWrap).getByTestId('up-link')).not.toHaveAttribute('href', '/plans/fix-relay');
+      expect(screen.getAllByTestId('up-link')).toHaveLength(1);
     });
 
     it('ignores stale selectedProjectId and stale currentProcessTree while switching plans', async () => {
@@ -5754,7 +5770,9 @@ describe('PlanView chat side column', () => {
     await screen.findByTestId('side-column');
 
     expect(screen.getByTestId('chat')).toBeInTheDocument();
-    expect(screen.getByTestId('object-page')).toHaveClass('object-page--side');
+    // The chat is a side column of the column window, beside the plan's own column.
+    expect(screen.getByTestId('triage-page')).toContainElement(screen.getByTestId('side-column'));
+    expect(screen.getByTestId('object-page')).not.toHaveClass('object-page--side');
 
     // A draft typed here stays with the chat across a hide (`chat.adoc#placement`).
     await fireEvent.input(screen.getByRole('textbox', { name: 'Your message' }), {

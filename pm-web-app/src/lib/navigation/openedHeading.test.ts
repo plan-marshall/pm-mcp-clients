@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { waitFor } from '@testing-library/svelte';
 import { focusOpenedHeading, keepFocusOffThePage } from './openedHeading';
-import { runtimeStore } from '../stores/runtime';
+import { openPlanView, pushRoute, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 
 /**
@@ -170,5 +170,52 @@ describe('the focus after something was opened (WR2-265)', () => {
     await keepFocusOffThePage(main);
 
     expect(document.activeElement).toBe(act);
+  });
+
+  it('follows a change of depth the app writes: opening a plan from a list', async () => {
+    pushRoute('overview');
+    const heading = add(main, 'h1', 'Fix Relay Transport');
+    heading.dataset.testid = 'object-page-title';
+
+    openPlanView('fix-relay');
+
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+
+  it('leaves the focus alone for a change that replaces the entry: a sibling in the same column', async () => {
+    openPlanView('fix-relay');
+    const heading = add(main, 'h1', 'Plan');
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    const row = add(main, 'a', 'Other plan');
+    row.href = '/plans/other';
+    row.focus();
+
+    openPlanView('other');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(document.activeElement).toBe(row);
+  });
+
+  it('takes the focus for a change that replaces the entry once the row that had it is gone', async () => {
+    // An epic's row opens a plan: the same level, so the entry is replaced, and the row leaves the
+    // page with the epic. The focus would fall to the page.
+    openPlanView('fix-relay');
+    const first = add(main, 'h1', 'Plan');
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    const row = add(main, 'a', 'Other plan');
+    row.href = '/plans/other';
+    row.focus();
+
+    openPlanView('other');
+    await Promise.resolve();
+    // The view reads the plan: the row and the old heading go, the new heading comes later.
+    row.remove();
+    first.remove();
+    expect(document.activeElement).toBe(document.body);
+    const heading = add(main, 'h1', 'Other plan');
+    heading.dataset.testid = 'object-page-title';
+
+    await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 });

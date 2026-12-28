@@ -272,9 +272,16 @@ test.describe("the plan's chat in the side column", () => {
     );
     expect(wide).toBe(480);
 
-    // At 1440 the rail and the work list column leave the page too narrow for the object and the chat.
+    // At 1440 the window shows the plan beside its chat: the object keeps 480 px or more and the
+    // chat takes the narrow side width (`navigation.adoc#side-columns`, WR2-135).
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator(SIDE)).toHaveClass(/side-column--taken/);
+    await expect(page.locator(SIDE)).not.toHaveClass(/side-column--taken/);
+    await expect
+      .poll(() => page.locator(SIDE).evaluate((el) => el.style.getPropertyValue('--side-width')))
+      .toBe('400px');
+    await expect(page.getByTestId('object-page-main')).toBeVisible();
+    const objectBox = await page.getByTestId('triage-detail').boundingBox();
+    expect(objectBox?.width ?? 0).toBeGreaterThanOrEqual(480);
 
     await page.setViewportSize({ width: 1024, height: 800 });
     await expect(page.locator(SIDE)).toHaveClass(/side-column--taken/);
@@ -283,6 +290,59 @@ test.describe("the plan's chat in the side column", () => {
     await expect(page.locator(SIDE)).toHaveClass(/side-column--taken/);
     await expect(page.getByTestId('object-page-main')).not.toBeVisible();
   });
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`follows the conversation at ${viewport.width} px: the field stays in view and the log rests at its end (WR2-032)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      // The address opens the chat at every width; on a phone its act stands in the plan's menu.
+      await page.goto('/plans/fix-relay?chat=open');
+      await expect(page.locator(CHAT)).toBeVisible();
+      await expect(page.locator(CHAT)).toContainText(SEEDED_REPLY);
+      const composer = page.getByRole('textbox', { name: 'Your message' });
+      const log = page.locator(`${CHAT} [role="log"]`);
+      const atEnd = () =>
+        log.evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight));
+
+      // The chat opens at its end, with the field inside the window.
+      await expect(composer).toBeInViewport({ ratio: 1 });
+      await expect.poll(atEnd).toBeLessThanOrEqual(24);
+
+      for (const text of ['Please also cover the retry path.', 'And name the test for it.']) {
+        await composer.fill(text);
+        await page.getByRole('button', { name: 'Send' }).click();
+        await expect(page.locator(CHAT)).toContainText(text);
+        const stop = page.getByRole('button', { name: 'Stop the reply' });
+        await expect(stop).toBeVisible({ timeout: 15000 });
+        await expect(stop).toHaveCount(0, { timeout: 30000 });
+
+        // The transcript scrolled in its own box: the page did not grow, the field did not leave
+        // the window, and the reader who was at the end is still there.
+        await expect(composer).toBeInViewport({ ratio: 1 });
+        await expect.poll(atEnd).toBeLessThanOrEqual(24);
+        const pageGrew = await page.evaluate(
+          () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+        );
+        expect(pageGrew).toBeLessThanOrEqual(0);
+      }
+
+      // Scrolled up, the transcript stays where the reader put it and the pill names the new reply.
+      await log.evaluate((el) => {
+        el.scrollTop = 0;
+        el.dispatchEvent(new Event('scroll'));
+      });
+      await composer.fill('One more, while I read above.');
+      await page.getByRole('button', { name: 'Send' }).click();
+      await expect(page.getByRole('button', { name: 'New reply' })).toBeVisible({ timeout: 30000 });
+      expect(await log.evaluate((el) => el.scrollTop)).toBeLessThan(24);
+      await page.getByRole('button', { name: 'New reply' }).click();
+      await expect.poll(atEnd).toBeLessThanOrEqual(24);
+    });
+  }
 
   test('docks in German, in the dark, with the rail collapsed', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1000 });

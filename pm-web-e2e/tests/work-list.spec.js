@@ -119,6 +119,42 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     await expect(page.locator('.overview')).toBeVisible();
   });
 
+  test('gives the list column the dots of Running work: waiting for you amber, paused neutral (WR2-069)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const states = [];
+    // A loose plan that waits, with its project's work beside it, and a plan of an epic, with the
+    // epic's other plans beside it.
+    for (const address of ['/plans/drop-legacy-api', '/plans/fix-relay']) {
+      await page.goto(address);
+      const column = page.getByTestId('work-list-column');
+      await expect(column).toBeVisible();
+      await expect(column.locator('.status-label').first()).toBeVisible();
+      states.push(
+        ...(await column.locator('.status-label').evaluateAll((labels) =>
+          labels.map((label) => ({
+            word: label.querySelector('.status-label__word').textContent.trim(),
+            tone: [...label.classList].find((name) => /^status-label--(?!fixed)/.test(name)),
+          })),
+        )),
+      );
+    }
+    // The table of components-tags.adoc, StatusLabel: the expectation, so it is written out.
+    const tones = {
+      running: 'status-label--running',
+      pausing: 'status-label--running',
+      'waiting for you': 'status-label--attention',
+      held: 'status-label--attention',
+      paused: 'status-label--neutral',
+      staged: 'status-label--neutral',
+    };
+    expect(states.map((state) => state.word)).toContain('waiting for you');
+    for (const state of states) {
+      expect(state.tone, `the dot of "${state.word}"`).toBe(tones[state.word]);
+    }
+  });
+
   test('renders top bar breadcrumb segments with KindMark and navigates to levels', async ({
     page,
   }) => {
@@ -259,7 +295,7 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     }
   });
 
-  test('keeps the top bar one trail line at 390 px, right-aligns the actions at 1024 px and lets the list column ground reach the page end', async ({
+  test('keeps the top bar one trail line at 390 px, right-aligns the actions at 1024 px and lets the list column fill the window without a ground of its own', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -282,7 +318,12 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
           actions.bottom <= header.bottom &&
           path.top >= header.top &&
           path.bottom <= header.bottom,
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        overflow: Math.max(
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          // The frame's content is its own scroller and clips what leaves it sideways.
+          (document.querySelector('#main-content')?.scrollWidth ?? 0) -
+            (document.querySelector('#main-content')?.clientWidth ?? 0),
+        ),
       };
     });
     expect(phone.headerHeight).toBeLessThanOrEqual(72);
@@ -319,18 +360,24 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/plans/fix-relay');
     await expect(page.getByTestId('plan-view')).toBeVisible();
-    // The column is drawn once the plan's project is known, after the view: measure until both stand.
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const bottom = (selector) =>
-            document.querySelector(selector)?.getBoundingClientRect().bottom ?? Infinity;
-          const ground = bottom('.work-list-column');
-          const view = bottom('[data-testid="plan-view"]');
-          return Number.isFinite(ground + view) ? Math.abs(ground - view) : Infinity;
-        }),
-      )
-      .toBeLessThanOrEqual(2);
+    // The list is a list column of the column window: it stands inside the window's inset like
+    // every other one, and draws no ground or rule of its own that would end above the page's end.
+    const column = page.locator('.work-list-column');
+    await expect(column).toBeVisible();
+    const drawn = await column.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const frame = document.querySelector('.triage-page__window').getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return {
+        ground: style.backgroundColor,
+        rule: style.borderInlineEndWidth,
+        fills: Math.abs(box.bottom - frame.bottom) + Math.abs(box.top - frame.top),
+      };
+    });
+    expect(drawn.ground).toBe('rgba(0, 0, 0, 0)');
+    expect(drawn.rule).toBe('0px');
+    // It fills the height of the window, so its rows scroll inside it.
+    expect(drawn.fills).toBeLessThanOrEqual(2);
   });
 
   test('hides work list column on phone, shows Up there, and displays bottom bar', async ({

@@ -15,7 +15,7 @@
   } from '../api/client';
   import { runtimeStore, navigateTo, advanceLifecycleEpoch } from '../stores/runtime';
   import { setReloadDeferred } from '../stores/reloadDeferred';
-  import { displayState } from '../display';
+  import { displayState, stateTone } from '../display';
   import {
     hasUnsentInput,
     hasUnsentInputStore,
@@ -575,24 +575,6 @@
     } catch {
       return url;
     }
-  }
-
-  /** The tones of `StatusLabel`, chosen from the state word the runtime serves. */
-  const DANGER_STATES = ['failed', 'landing_failed', 'error'];
-  const ATTENTION_STATES = ['waiting_for_you', 'stalled', 'held'];
-  const SUCCESS_STATES = ['done', 'merged', 'ready', 'completed', 'success', 'idle'];
-
-  /**
-   * @param state the state word of a plan or an epic
-   * @returns the tone its dot takes
-   */
-  function stateTone(state: string): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    const word = state.toLowerCase();
-    if (word === 'running' || word === 'pausing') return 'running';
-    if (ATTENTION_STATES.includes(word)) return 'attention';
-    if (DANGER_STATES.includes(word)) return 'danger';
-    if (SUCCESS_STATES.includes(word)) return 'success';
-    return 'neutral';
   }
 
   /** The window: three options that switch what the same figures count. */

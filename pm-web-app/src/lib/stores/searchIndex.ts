@@ -68,19 +68,33 @@ function cancelPending(): void {
 }
 
 /**
- * @param matches the matches, in the runtime's order
- * @returns one group per run of consecutive matches of the same kind and endedness
+ * One group of the matches the panel heads once: the running matches of one kind, or the ended
+ * matches of every kind, which stand after the running ones under the one heading "ended".
  */
-export function groupFindMatches(
-  matches: FindMatch[],
-): Array<{ kind: FindKind; ended: boolean; matches: FindMatch[] }> {
-  const groups: Array<{ kind: FindKind; ended: boolean; matches: FindMatch[] }> = [];
+export interface FindGroup {
+  /** The kind the group is headed by, or `null` for the ended matches, whose kinds mix. */
+  kind: FindKind | null;
+  /** Whether the group holds the ended matches. */
+  ended: boolean;
+  /** The group's matches, in the runtime's order. */
+  matches: FindMatch[];
+}
+
+/**
+ * @param matches the matches, in the runtime's order
+ * @returns one group per run of consecutive running matches of the same kind, and one group per
+ *   run of ended matches whatever their kinds: the runtime serves the ended work last, so a kind
+ *   that has running and ended matches is headed once
+ */
+export function groupFindMatches(matches: FindMatch[]): FindGroup[] {
+  const groups: FindGroup[] = [];
   for (const match of matches) {
+    const kind = match.ended ? null : match.kind;
     const last = groups.at(-1);
-    if (last?.kind === match.kind && last.ended === match.ended) {
+    if (last?.kind === kind && last.ended === match.ended) {
       last.matches.push(match);
     } else {
-      groups.push({ kind: match.kind, ended: match.ended, matches: [match] });
+      groups.push({ kind, ended: match.ended, matches: [match] });
     }
   }
   return groups;

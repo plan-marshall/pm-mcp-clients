@@ -7,7 +7,7 @@
   /**
    * The side column of `navigation.adoc#side-columns`: the chat, docked to the right of the object
    * column of the column engine or of a wizard's content. The template owns the column — its width,
-   * its own scroll, the act that hides it and the phone that makes it take the whole screen — and
+   * its bounded height, the act that hides it and the phone that makes it take the whole screen — and
    * the view gives only its content, so no view builds a side column of its own.
    *
    * It is never a level: the gap strip does not show it, and it takes no part of the chain.
@@ -48,16 +48,24 @@
 </aside>
 
 <style>
+  /*
+   * The column has the height of the template that docks it and never scrolls as a whole: its body
+   * hands the chat a definite height, and the chat scrolls its transcript inside it, with the head
+   * above and the composer below always in view (`chat.adoc#live`).
+   */
   .side-column {
     display: flex;
     flex-direction: column;
     flex: 0 0 auto;
+    align-self: stretch;
+    box-sizing: border-box;
     inline-size: var(--side-width, 0);
     gap: var(--space-3);
     min-inline-size: 0;
+    block-size: 100%;
+    min-block-size: 0;
     max-block-size: 100%;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: hidden;
   }
 
   .side-column__head {
@@ -67,7 +75,11 @@
   }
 
   .side-column__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
     min-inline-size: 0;
+    min-block-size: 0;
   }
 
   /*

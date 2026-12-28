@@ -130,11 +130,17 @@
 </div>
 
 <style>
+  /*
+   * The frame has the height of the window: the rail and the top bar stay, and the content is the
+   * one scroll container (`README.adoc#frame`). `100vh` stands for a browser without the dynamic unit.
+   */
   .app-shell {
     display: flex;
     flex: 1 1 auto;
-    min-block-size: 100vh;
+    block-size: 100vh;
+    block-size: 100dvh;
     min-inline-size: 0;
+    overflow: hidden;
     background-color: var(--color-bg-app);
   }
 
@@ -171,22 +177,24 @@
     flex-direction: column;
     flex: 1 1 auto;
     min-inline-size: 0;
-    min-block-size: 100vh;
+    min-block-size: 0;
   }
 
+  /* The content scrolls, nothing else: a lens bounds its columns to this box and scrolls each. */
   .app-body {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
     min-block-size: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   @media (max-width: 767px) {
     /* The rail is hidden, so the frame is one column: the view above, the bottom bar below. */
     .app-shell {
       flex-direction: column;
-      min-block-size: 100vh;
     }
 
     .app-shell__main {

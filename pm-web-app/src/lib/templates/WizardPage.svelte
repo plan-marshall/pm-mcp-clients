@@ -107,6 +107,7 @@
 
 <div
   class="wizard-page"
+  class:wizard-page--side={sideOpen && side !== undefined}
   data-testid="wizard-page"
   style:--wizard-inset={`${pageInset(container)}px`}
   bind:this={frame}
@@ -154,6 +155,24 @@
     min-inline-size: 0;
     padding-block: var(--space-6);
     overflow-x: hidden;
+  }
+
+  /*
+   * With the chat docked the page takes the height its host gives and no more: the content and the
+   * chat then scroll each in its own box, and the chat's field stays in the window
+   * (`navigation.adoc#side-columns`). Without a chat the wizard scrolls with the page.
+   */
+  .wizard-page--side {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    box-sizing: border-box;
+    min-block-size: 0;
+  }
+
+  .wizard-page--side .wizard-page__layout {
+    flex: 1 1 auto;
+    min-block-size: 0;
   }
 
   .wizard-page__layout {

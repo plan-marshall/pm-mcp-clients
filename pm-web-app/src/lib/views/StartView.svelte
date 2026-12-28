@@ -1293,6 +1293,7 @@
 
 <div
   class="start-view"
+  class:start-view--chat={chatDocked}
   data-testid="start-view"
   bind:this={pageRoot}
 >
@@ -1985,6 +1986,12 @@
     gap: var(--space-4, 1rem);
     inline-size: 100%;
     min-inline-size: 0;
+  }
+
+  /* The docked chat needs a bounded page: the view takes the height the frame leaves it. */
+  .start-view--chat {
+    flex: 1 1 0;
+    min-block-size: 0;
   }
 
   .start-view__steps {

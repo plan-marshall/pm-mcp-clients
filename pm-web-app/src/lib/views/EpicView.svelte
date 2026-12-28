@@ -18,12 +18,14 @@
   import type { ChatStore } from '../chat/store';
   import Chip from '../components/Chip.svelte';
   import SubjectMark from '../components/SubjectMark.svelte';
+  import RowLink from '../components/RowLink.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
   import EpicIntentPanel from '../components/EpicIntentPanel.svelte';
   import Tabs, { type TabItem } from '../components/Tabs.svelte';
   import ObjectPage from '../templates/ObjectPage.svelte';
-  import { displayState } from '../display';
-  import { EPIC_TABS, type EpicTab } from '../routes';
+  import { displayState, stateTone } from '../display';
+  import { EPIC_TABS, formatAddress, type EpicTab } from '../routes';
+  import { stripControlSequences } from '../utils/outputSafety';
   import {
     apiClient,
     type ChatReadBack,
@@ -45,7 +47,7 @@
   import { formatSplit, formatTime } from '../display/format';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import { buildChain, upOf } from '../navigation/chain';
-  import { narrowLayout } from '../utils/narrowLayout';
+  import TriagePage, { type Level } from '../templates/TriagePage.svelte';
   import { instructionOpener, proposalsAsSeen } from '../utils/reviewProposal';
   import { refreshesEpicView } from './epicEvents';
 
@@ -257,6 +259,35 @@
    * (`chat.adoc#placement`).
    */
   const chatShown = $derived(chatOpen && !listColumn && !ended);
+
+  /**
+   * The levels the column window shows (`navigation.adoc#window`): the work list of the epic's
+   * project and the epic, which is the object column.
+   */
+  const columnLevels = $derived.by<Level[]>(() => {
+    const epicLevel: Level = {
+      key: 'epic',
+      kind: 'epic',
+      title: stripControlSequences(epic?.title ?? epicId),
+      href: formatAddress({ route: 'epic', epicId }) ?? '#',
+      state: '',
+    };
+    if (!listProjectId) {
+      return [epicLevel];
+    }
+    return [
+      {
+        key: 'work',
+        kind: 'project',
+        title: $t('overview.running.title'),
+        href: formatAddress({ route: 'overview', project: listProjectId }) ?? '#',
+        state: '',
+        // The work list names its parent in its own head.
+        ownUp: true,
+      },
+      epicLevel,
+    ];
+  });
 
   /**
    * The tab the address names, or the default one the address omits.
@@ -548,7 +579,22 @@
     }
   }
 
-  function openPlan(pId: string) {
+  /**
+   * Opens a plan from its row: a plain click anywhere on the row, except on a target of its own
+   * (the id chip's copy, the pull request), opens the plan's view.
+   *
+   * @param event the click
+   * @param pId the plan the row stands for
+   */
+  function onPlanRowClick(event: MouseEvent, pId: string): void {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button') !== null) return;
+    const anchor = target?.closest('a');
+    if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
+    event.preventDefault();
     openPlanView(pId);
   }
 
@@ -575,64 +621,28 @@
     return known.includes(key) ? $t(`epic.views.row.${key}`) : status;
   }
 
-  /** The dot colour a row's status takes, as the design system's state palette names it. */
-  function rowTone(status: string): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    switch (rowStatusKey(status)) {
-      case 'shipped':
-        return 'success';
-      case 'running':
-      case 'pausing':
-        return 'running';
-      case 'waiting':
-      case 'held':
-        return 'attention';
-      case 'cancelled':
-      case 'abandoned':
-        return 'danger';
-      default:
-        return 'neutral';
-    }
-  }
-
-  /** The dot colour the epic's own state takes. */
-  function stateTone(state: string): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    switch (state) {
-      case 'running':
-      case 'landing':
-        return 'running';
-      case 'waiting':
-      case 'held':
-        return 'attention';
-      case 'ended':
-        return 'neutral';
-      default:
-        return 'neutral';
-    }
-  }
-
-  /** What a row waits for, where it waits for anything. */
+  /** What a row waits for, where it waits for anything; the row names the plan, the text does not. */
   function waitLabel(row: EpicWorkRow): string {
     const other = row.wait_plan_id ?? '';
     switch (row.wait_reason) {
       case 'dependency':
-        return $t('epic.views.wait.dependency', { plan: row.plan_id, other });
+        return $t('epic.views.wait.dependency', { other });
       case 'lock':
-        return $t('epic.views.wait.lock', { plan: row.plan_id });
+        return $t('epic.views.wait.lock');
       case 'scope':
-        return $t('epic.views.wait.scope', { plan: row.plan_id });
+        return $t('epic.views.wait.scope');
       case 'overlap':
-        return $t('epic.views.wait.overlap', { plan: row.plan_id, other });
+        return $t('epic.views.wait.overlap', { other });
       case 'unreadable':
-        return $t('epic.views.wait.unreadable', { plan: row.plan_id });
+        return $t('epic.views.wait.unreadable');
       case 'held':
-        return $t('epic.views.wait.held', { plan: row.plan_id });
+        return $t('epic.views.wait.held');
       case 'none':
         return '';
       default:
         // An unknown reason is echoed, never dropped: a wait the client cannot name still waits.
         return row.wait_reason
-          ? $t('epic.views.wait.other', { plan: row.plan_id, reason: row.wait_reason })
-          : '';
+          ? $t('epic.views.wait.other', { reason: row.wait_reason }) : '';
     }
   }
 
@@ -997,16 +1007,21 @@
   {/if}
 {/snippet}
 
-<div class="epic-view-layout" data-testid="epic-view-layout">
-  {#if listProjectId}
-    <WorkListColumn projectId={listProjectId} currentEpicId={epicId} />
-  {/if}
-  <div class="epic-view" data-testid="epic-view">
-  {#if ($narrowLayout || !listProjectId) && upParent?.kind && upParent.address}
+{#snippet workColumn()}
+  <WorkListColumn projectId={listProjectId} currentEpicId={epicId} />
+{/snippet}
+
+{#snippet epicUp()}
+  <!-- Up in the head of the epic's column where the window shows it alone (`navigation.adoc#up`);
+       the work list carries its own. -->
+  {#if upParent?.kind && upParent.address}
     <div class="epic-view__up" data-testid="epic-view-up">
       <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
     </div>
   {/if}
+{/snippet}
+
+{#snippet epicObject()}
   {#if isLoading && epic === null && errorCode === null}
     <div class="epic-view__loading" data-testid="epic-loading">
       <Skeleton shape="card" rows={3} label={$t('epic.view.loading')} />
@@ -1025,10 +1040,8 @@
   {:else if epic}
     <ObjectPage
       compact={listColumn}
+      inColumn={!listColumn}
       notice={resourceErrorCode !== null}
-      side={epicChatSide}
-      sideOpen={chatShown}
-      onHideSide={hideEpicChat}
     >
       <!-- The head names the epic: its mark replaces the kind icon, hidden beside the title
            below it, and the kind's word stays as it stood. -->
@@ -1338,7 +1351,21 @@
       </div>
     {/if}
   {/if}
-</div>
+{/snippet}
+
+<div class="epic-view-layout" data-testid="epic-view-layout">
+  <div class="epic-view" data-testid="epic-view">
+    <TriagePage
+      levels={columnLevels}
+      label={$t('overview.running.title')}
+      column={workColumn}
+      object={epicObject}
+      up={epicUp}
+      side={epicChatSide}
+      sideOpen={chatShown && epic !== null && errorCode === null}
+      onHideSide={hideEpicChat}
+    />
+  </div>
 </div>
 
 {#snippet plans(withTitle: boolean)}
@@ -1382,59 +1409,67 @@
         {#if queryTokens.length > 0 || isWorkstreamOpen(workstream)}
           <div class="workstream__rows list-rows">
             {#each workstream.rows as row (row.plan_id)}
-              <div class="workstream__row list-row" data-testid={`epic-row-${row.plan_id}`}>
-                <span class="workstream__row__title">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    data-testid={`epic-open-${row.plan_id}`}
-                    data-advisory={$t('epic.views.open_plan.title')}
-                    onclick={() => openPlan(row.plan_id)}
-                  >
-                    <span class="plan-title font-semibold">{row.title}</span>
-                  </Button>
-                </span>
-                <span class="workstream__row__meta">
-                  {#if row.title !== row.plan_id}
-                    <span
-                      class="workstream__row__chip"
-                      data-testid={`epic-plan-chip-${row.plan_id}`}
-                      ><Chip value={row.plan_id} /></span
+              <!-- The row every list has (components-tags.adoc, One Fixed Place): the title opens the
+                   plan, the id, the pull request and the state follow it, the state last, and what
+                   the plan waits for stands on the line below the name. -->
+              {#snippet waitLine()}
+                <span class="workstream__wait" data-testid={`wait-${row.plan_id}`}>
+                  <span>{waitLabel(row)}</span>
+                  {#if row.wait_since && waitSince(row.wait_since)}
+                    <span class="workstream__sep" aria-hidden="true">·</span>
+                    <time
+                      class="workstream__since"
+                      datetime={row.wait_since}
+                      data-testid={`wait-since-${row.plan_id}`}>{waitSince(row.wait_since)}</time
                     >
                   {/if}
-                  {#if waitLabel(row)}
-                    <span class="workstream__wait" data-testid={`wait-${row.plan_id}`}>
-                      <span>{waitLabel(row)}</span>
-                      {#if row.wait_since && waitSince(row.wait_since)}
-                        <span class="workstream__sep" aria-hidden="true">·</span>
-                        <time
-                          class="workstream__since"
-                          datetime={row.wait_since}
-                          data-testid={`wait-since-${row.plan_id}`}
-                          >{waitSince(row.wait_since)}</time
-                        >
-                      {/if}
-                    </span>
-                  {/if}
-                  {#if row.pull_request_number}
-                    <!-- A row shows its pull request whatever its state; only a shipped row is a landing. -->
-                    {#if pullRequestUrl(row.pull_request_url)}
-                      <ExternalLink
-                        href={pullRequestUrl(row.pull_request_url)}
-                        label={$t('epic.views.pr', { number: row.pull_request_number })}
-                        chip
-                        testid={`epic-pr-${row.plan_id}`}
-                      />
-                    {:else}
-                      <span class="pr-link mono" data-testid={`epic-pr-${row.plan_id}`}>
-                        {$t('epic.views.pr', { number: row.pull_request_number })}
-                      </span>
-                    {/if}
-                  {/if}
-                  <span data-testid={`epic-plan-status-${row.plan_id}`}>
-                    <StatusLabel tone={rowTone(row.status)} label={rowStatus(row.status)} fixed />
-                  </span>
                 </span>
+              {/snippet}
+              <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+              <div
+                class="workstream__row"
+                role="presentation"
+                data-testid={`epic-row-${row.plan_id}`}
+                data-advisory={$t('epic.views.open_plan.title')}
+                onclick={(event) => onPlanRowClick(event, row.plan_id)}
+              >
+                <RowLink
+                  href={`/plans/${row.plan_id}`}
+                  title={row.title}
+                  detail={waitLabel(row) ? waitLine : undefined}
+                >
+                  {#snippet tags()}
+                    {#if row.title !== row.plan_id}
+                      <span
+                        class="workstream__row__chip"
+                        data-testid={`epic-plan-chip-${row.plan_id}`}
+                        ><Chip value={row.plan_id} /></span
+                      >
+                    {/if}
+                    {#if row.pull_request_number}
+                      <!-- A row shows its pull request whatever its state; only a shipped row is a landing. -->
+                      {#if pullRequestUrl(row.pull_request_url)}
+                        <ExternalLink
+                          href={pullRequestUrl(row.pull_request_url)}
+                          label={$t('epic.views.pr', { number: row.pull_request_number })}
+                          chip
+                          testid={`epic-pr-${row.plan_id}`}
+                        />
+                      {:else}
+                        <span class="pr-link mono" data-testid={`epic-pr-${row.plan_id}`}>
+                          {$t('epic.views.pr', { number: row.pull_request_number })}
+                        </span>
+                      {/if}
+                    {/if}
+                    <span data-testid={`epic-plan-status-${row.plan_id}`}>
+                      <StatusLabel
+                        tone={stateTone(rowStatusKey(row.status))}
+                        label={rowStatus(row.status)}
+                        fixed
+                      />
+                    </span>
+                  {/snippet}
+                </RowLink>
               </div>
             {/each}
           </div>
@@ -1485,22 +1520,26 @@
 {/if}
 
 <style>
+  /*
+   * The view fills the content area of the frame and hands its height to the column engine, whose
+   * columns scroll on their own.
+   */
   .epic-view-layout {
     display: flex;
     flex-direction: row;
     align-items: stretch;
+    flex: 1 1 0;
     inline-size: 100%;
     min-inline-size: 0;
-    min-height: 100%;
+    min-block-size: 0;
   }
 
   .epic-view {
     flex: 1 1 auto;
     min-inline-size: 0;
+    min-block-size: 0;
     display: flex;
     flex-direction: column;
-    height: 100%;
-    min-height: var(--view-band-block-size);
     background-color: var(--color-bg-app);
     color: var(--color-text-primary);
   }
@@ -1527,12 +1566,6 @@
     background-color: var(--color-bg-subtle);
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
-  }
-
-  /* The first visible column's head carries Up where the work list column is hidden
-     (`navigation.adoc#up`). */
-  .epic-view__up {
-    padding: var(--space-3) var(--space-6) 0;
   }
 
   .epic-state {
@@ -1687,39 +1720,23 @@
     gap: 0;
   }
 
-  .workstream__row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) 0;
-    border-block-end: 1px solid var(--color-border);
+  /* The row that ends a workstream's card: the card's edge follows it, so it draws no rule. */
+  .workstream__rows > :last-child :global(.row-link) {
+    border-block-end: 0;
   }
 
-  .workstream__row__title {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-inline-size: 0;
-  }
-
-  .workstream__row__meta {
-    display: inline-flex;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    min-inline-size: 0;
+  /* Why the plan waits is the row's line below the name. It wraps there instead of being cut: a
+     touch screen has no hover that could reach a text cut off with an ellipsis. */
+  .workstream__row :global(.row-link__detail) {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
   }
 
   .workstream__wait {
     font-size: var(--text-xs);
     color: var(--color-text-muted);
-    flex: 1 1 12rem;
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
+    overflow-wrap: anywhere;
   }
 
   .workstream__since {
@@ -1835,88 +1852,12 @@
     font-size: var(--text-xs);
   }
 
-  .plan-title {
-    font-size: var(--text-sm);
-    /* The plan-opening `Button` is `nowrap` for its own labels; a plan title may be long, so the
-       title itself wraps and breaks rather than overflowing the workstream at phone width. */
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: start;
-  }
-
-  /* The compact row. It follows the width of the column the plans stand in, so the list column
-     beside an open plan gets it inside a wide window as a phone does. */
+  /* The compact workstream. It follows the width of the column the plans stand in, so the list
+     column beside an open plan gets it inside a wide window as a phone does. Its rows are placed
+     by `RowLink`, at every width. */
   @container epic-plans (max-width: 480px) {
     .workstream {
       padding: var(--space-2);
-    }
-
-    .workstream__row {
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: var(--space-1);
-      row-gap: 2px;
-    }
-
-    .workstream__row__title {
-      flex: 1 1 100%;
-      flex-wrap: nowrap;
-      column-gap: var(--space-1);
-    }
-
-    /* The second line holds the id chip, the pull request and the state; it wraps only to give the
-       wait text the line below it. */
-    .workstream__row__meta {
-      flex: 1 1 100%;
-      flex-wrap: wrap;
-      column-gap: var(--space-1);
-      row-gap: 2px;
-      overflow: hidden;
-    }
-
-    .workstream__row__meta > :global(*) {
-      flex: 0 0 auto;
-    }
-
-    /* The chip asks for little and takes what the line has left, so a long id is cut in the chip
-       and never pushes the pull request or the state onto a line of their own. */
-    .workstream__row__meta .workstream__row__chip {
-      display: inline-flex;
-      justify-content: flex-end;
-      flex: 1 1 3rem;
-      min-inline-size: 0;
-      max-inline-size: 100%;
-    }
-
-    /* The state stays one line and keeps the state slot as its least width: the compact row also
-       stands in a column of a wide window, where the dots of a list share one edge. */
-    .workstream__row :global(.status-label--fixed) {
-      display: inline-flex;
-      inline-size: auto;
-      min-inline-size: var(--state-slot-width);
-      max-inline-size: none;
-      white-space: nowrap;
-    }
-
-    .workstream__row :global(.status-label__word) {
-      white-space: nowrap;
-      overflow-wrap: normal;
-    }
-
-    /* Why the plan waits and since when stand on a third line below the row's two and wrap there:
-       a touch screen has no hover that could reach a text cut off with an ellipsis. */
-    .workstream__wait {
-      display: block;
-      order: 1;
-      flex: 1 1 100%;
-      min-inline-size: 0;
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-
-    .workstream__wait > :global(*) {
-      display: inline;
     }
   }
 

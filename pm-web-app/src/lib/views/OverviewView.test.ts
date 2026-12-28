@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import OverviewView from './OverviewView.svelte';
 import { tick } from 'svelte';
-import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { runtimeStore } from '../stores/runtime';
 import { ClientError } from '../api/errors';
@@ -18,6 +18,7 @@ import {
   type EndedWorkPage,
 } from '../api/client';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
+import { reportBox } from '../test/resizeObserver';
 
 describe('OverviewView component', () => {
   const mockProjects: ProjectOverviewResponse = {
@@ -1377,6 +1378,16 @@ describe('OverviewView component', () => {
     });
   });
 
+  it('gives an outcome that ended without success the neutral dot, never the red one of a failure (WR2-064)', async () => {
+    render(OverviewView);
+
+    await fireEvent.click(await screen.findByText('Ended work'));
+
+    const cancelled = (await screen.findByText('cancelled')).closest('.status-label');
+    expect(cancelled).toHaveClass('status-label--neutral');
+    expect(screen.getByText('merged').closest('.status-label')).toHaveClass('status-label--success');
+  });
+
   it('renders KindMark in ended-work and alongside rows, ReasonBadge for landing_failed, and fixed table layout for ended-work columns', async () => {
     const { container } = render(OverviewView);
 
@@ -1847,6 +1858,61 @@ describe('OverviewView component', () => {
     expect(start).toHaveClass('btn--disabled');
   });
 
+  it('leads to the waiting setup with the one filled act of the head and says once why the starts are grey (WR2-004)', async () => {
+    runtimeStore.update((s) => ({ ...s, lensProject: 'plan-marshall' }));
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+      projects: [
+        {
+          project_id: 'plan-marshall',
+          display_name: 'plan-marshall',
+          active_plans_count: 0,
+          active_epics_count: 0,
+          needs_operator_count: 0,
+          needs_operator_summary: '',
+          setup_needs_operator: true,
+          last_activity_at: '2026-10-16T14:38:00Z',
+        },
+      ],
+    });
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'plan-marshall',
+      display_name: 'plan-marshall',
+      plans: [],
+      epics: [],
+      alongside_landings: [],
+    });
+
+    render(OverviewView);
+    const setup = await screen.findByRole('button', { name: 'Continue the setup' });
+    const head = setup.closest('.project-header') as HTMLElement;
+
+    // The one filled act of the head is the way to the setup; the grey starts are outlined.
+    expect(setup).toHaveClass('btn--primary');
+    expect(head.querySelectorAll('.btn--primary')).toHaveLength(1);
+    const reason = within(head).getByTestId('project-setup-first');
+    expect(reason).toHaveTextContent('Finish the setup first.');
+    expect(within(head).getAllByText('Finish the setup first.').filter((el) => !el.classList.contains('sr-only'))).toHaveLength(1);
+    for (const name of ['Start the plan', 'Start the epic']) {
+      const start = within(head).getByRole('button', { name });
+      expect(start).toHaveAttribute('aria-disabled', 'true');
+      expect(start.getAttribute('title')).toBe('Finish the setup first.');
+    }
+
+    await fireEvent.click(setup);
+
+    expect(get(runtimeStore).currentRoute).toBe('project-onboarding');
+    expect(get(runtimeStore).selectedProjectId).toBe('plan-marshall');
+  });
+
+  it('keeps "Start the plan" the filled act and prints no setup line for a project that is set up', async () => {
+    render(OverviewView);
+
+    const start = await screen.findByRole('button', { name: 'Start the plan' });
+    expect(start).toHaveClass('btn--primary');
+    expect(screen.queryByRole('button', { name: 'Continue the setup' })).toBeNull();
+    expect(screen.queryByTestId('project-setup-first')).toBeNull();
+  });
+
   it('shows the since column as the duration alone, without the phase token', async () => {
     render(OverviewView);
     await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
@@ -2037,45 +2103,76 @@ describe('OverviewView component', () => {
     expect(ruleOf(sheet, '.alongside-desc')).toMatch(/overflow-wrap:\s*anywhere;/);
   });
 
-  it('states one rule for the running-work list: bounded with a row-edge snap from 768 px, unbounded on a phone', async () => {
+  it('leaves the width and the scroll of the running-work list to the column engine (WR2-001, WR2-087)', async () => {
     render(OverviewView);
-    // The rule is the list's own: the rows it snaps are the children of the element it bounds.
     const row = await screen.findByTestId('project-row-pm-mcp-clients');
     expect(row).toHaveClass('project-row');
     expect(row.parentElement).toHaveClass('project-list');
+    // The list is a list column of the column window: the engine renders it and scrolls it.
+    expect(screen.getByTestId('triage-list')).toContainElement(row);
 
     const sheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
-    const phoneQuery = '@media (max-width: 767px)';
-    // What applies at 768 px is the sheet without the phone block; 390 px adds that block.
-    const wide = withoutBlocks(sheet, phoneQuery);
-    const phone = blockOf(sheet, phoneQuery);
+    // No width of its own, no bound against the viewport and no second layout for a phone.
+    const list = ruleOf(sheet, '.project-list');
+    expect(list).not.toMatch(/max-block-size|overflow-y|view-band/);
+    expect(sheet).not.toContain('--view-band-block-size');
+    expect(sheet).not.toMatch(/\.overview-sidebar\s*\{[^}]*\bwidth:\s*280px/);
+    expect(sheet.match(/\.project-list\s*\{/g)).toHaveLength(1);
+    // A row keeps its height, so the column scrolls instead of squeezing its rows.
+    expect(ruleOf(sheet, '.project-row')).toMatch(/flex:\s*0\s+0\s+auto;/);
+  });
 
-    // 768 px: the bound exists, the list scrolls inside it and a scroll rests on a row's edge.
-    const bounded = ruleOf(wide, '.project-list');
-    expect(bounded).toMatch(/max-block-size:\s*var\(--view-band-block-size\);/);
-    expect(bounded).toMatch(/overflow-y:\s*auto;/);
-    expect(bounded).toMatch(/scroll-snap-type:\s*y proximity;/);
-    const snapped = ruleOf(wide, '.project-row');
-    expect(snapped).toMatch(/scroll-snap-align:\s*start;/);
-    expect(snapped).toMatch(/flex:\s*0\s+0\s+auto;/);
+  describe('the column window of Running work (WR2-001, WR2-077)', () => {
+    it('shows the list and the project side by side where the window has room', async () => {
+      render(OverviewView);
+      await screen.findByTestId('project-row-pm-mcp-clients');
+      await screen.findByRole('heading', { level: 1 });
 
-    // 390 px: the rule removes the bound and says so; the page grows with the rows, nothing snaps.
-    const unbounded = ruleOf(phone, '.project-list');
-    expect(unbounded).toMatch(/max-block-size:\s*none;/);
-    expect(unbounded).toMatch(/overflow-y:\s*visible;/);
-    expect(unbounded).toMatch(/scroll-snap-type:\s*none;/);
+      const list = screen.getByTestId('triage-list');
+      const object = screen.getByTestId('triage-detail');
+      expect(list).toContainElement(screen.getByTestId('project-row-pm-mcp-clients'));
+      expect(object).toContainElement(screen.getByRole('heading', { level: 1 }));
+    });
 
-    // Neither width carries the other's half.
-    expect(bounded).not.toMatch(
-      /max-block-size:\s*none|overflow-y:\s*visible|scroll-snap-type:\s*none/,
-    );
-    expect(unbounded).not.toMatch(/view-band-block-size|overflow-y:\s*auto|proximity|mandatory/);
+    it('shows the list alone in one column while the address names no project', async () => {
+      render(OverviewView);
+      await screen.findByTestId('project-row-pm-mcp-clients');
+      reportBox(screen.getByTestId('triage-page'), 600, 800);
 
-    // One rule: the list is styled in these two places only, and no second bound stands on the
-    // column around it.
-    expect(sheet.match(/\.project-list\s*\{/g)).toHaveLength(2);
-    expect(ruleOf(wide, '.overview-sidebar')).not.toMatch(/max-(height|block-size)/);
-    expect(ruleOf(phone, '.overview-sidebar')).not.toMatch(/max-(height|block-size)/);
+      // The app filled the first project on its own: in one column that would hide the list the
+      // person came for, so the list stands alone until a project is chosen.
+      await waitFor(() => expect(screen.queryByTestId('triage-detail')).toBeNull());
+      expect(screen.getByTestId('triage-list')).toContainElement(
+        screen.getByTestId('project-row-pm-mcp-clients'),
+      );
+      expect(screen.queryByTestId('up-link')).toBeNull();
+    });
+
+    it('shows the chosen project alone in one column, with Up to the list', async () => {
+      runtimeStore.update((state) => ({ ...state, lensProject: 'pm-mcp-clients' }));
+      render(OverviewView);
+      await screen.findByRole('heading', { level: 1 });
+      reportBox(screen.getByTestId('triage-page'), 600, 800);
+
+      await waitFor(() => expect(screen.queryByTestId('triage-list')).toBeNull());
+      const object = screen.getByTestId('triage-detail');
+      expect(object).toContainElement(screen.getByRole('heading', { level: 1 }));
+      expect(within(object).getByTestId('up-link')).toHaveAttribute('href', '/overview');
+      expect(screen.queryByTestId('project-row-pm-mcp-clients')).toBeNull();
+    });
+
+    it('returns to the list alone when Up clears the project the address named', async () => {
+      runtimeStore.update((state) => ({ ...state, lensProject: 'pm-mcp-clients' }));
+      render(OverviewView);
+      await screen.findByRole('heading', { level: 1 });
+      reportBox(screen.getByTestId('triage-page'), 600, 800);
+      await waitFor(() => expect(screen.queryByTestId('triage-list')).toBeNull());
+
+      runtimeStore.update((state) => ({ ...state, lensProject: null }));
+
+      await waitFor(() => expect(screen.queryByTestId('triage-detail')).toBeNull());
+      expect(screen.getByTestId('project-row-pm-mcp-clients')).toBeInTheDocument();
+    });
   });
 
   it('counts and displays nested epic.plans rows even when detail.plans omits them', async () => {

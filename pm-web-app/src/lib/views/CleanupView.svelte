@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
+  import { focusOpenedHeading } from '../navigation/openedHeading';
   import { t } from '../i18n';
   import Button from '../components/Button.svelte';
   import ErrorState from '../components/ErrorState.svelte';
@@ -283,6 +284,9 @@
         size: formatBytes(res.freed_bytes),
       });
       closeDeleteModal();
+      // The act that had the focus is gone with what it deleted: the focus goes to the page's
+      // heading instead of falling to the page (`navigation.adoc#keys`).
+      void focusOpenedHeading({ always: true });
       uncheckedIds = {};
       previewItemId = null;
       runtimeStore.update((s) => ({

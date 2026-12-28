@@ -64,7 +64,6 @@ describe('list separation on the views', () => {
     ['CompletionReportView.svelte', VIEWS, '.own-call-item', RULE],
     ['CompletionReportView.svelte', VIEWS, '.waste-item', RULE],
     ['EpicView.svelte', VIEWS, '.workstream__rows', 'gap: 0'],
-    ['EpicView.svelte', VIEWS, '.workstream__row', RULE],
     ['EpicView.svelte', VIEWS, '.landing-item', RULE],
     ['EpicView.svelte', VIEWS, '.event-item', RULE],
     ['EpicDecompositionView.svelte', VIEWS, '.read-back ul', 'gap: 0'],
@@ -118,9 +117,11 @@ describe('list separation on the views', () => {
     expect(bodyOf(dir, file, selector)).toContain('padding-inline: var(--space-2)');
   });
 
-  it('draws the ended work of a project as RowLink rows, which carry the rule', () => {
+  it('draws the plans of an epic and the ended work of a project as RowLink rows, which carry the rule', () => {
     // These rows were plain rows with a rule of their own; they are the shared row now, so the
     // rule, the inline padding beside the tint and the hover are `RowLink`'s (RowLink.test.ts).
+    const epic = fs.readFileSync(path.resolve(VIEWS, 'EpicView.svelte'), 'utf-8');
+    expect(epic).toMatch(/class="workstream__row"[\s\S]*?<RowLink/);
     const projects = fs.readFileSync(path.resolve(VIEWS, 'ProjectExplorerView.svelte'), 'utf-8');
     expect(projects).toMatch(/data-testid="project-ended-\{[^"]*"[\s\S]*?<RowLink/);
     expect(projects).not.toMatch(/\.ended-row|"ended-row"/);

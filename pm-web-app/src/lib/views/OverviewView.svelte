@@ -18,11 +18,13 @@
   import StatusLabel from '../components/StatusLabel.svelte';
   import PrChip from '../components/PrChip.svelte';
   import RowLink from '../components/RowLink.svelte';
+  import TriagePage, { type Level } from '../templates/TriagePage.svelte';
+  import { MEASURE_FALLBACK, windowFor } from '../templates/columnWindow';
   import RowMenu from '../components/RowMenu.svelte';
   import SegmentedControl from '../components/SegmentedControl.svelte';
   import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
-  import { displayError, displayState, displayUnit, hasUnitName } from '../display';
+  import { displayError, displayState, displayUnit, hasUnitName, stateTone } from '../display';
   import {
     epicPlans as resolveEpicPlans,
     planBelongsToEpic,
@@ -48,6 +50,7 @@
     openEpicView,
     openEndedPlanView,
     openCompletionReport,
+    openProjectOnboarding,
     type RuntimeState,
   } from '../stores/runtime';
   import { readRememberedPlace, writeRememberedPlace } from '../navigation/rememberedPlace';
@@ -265,6 +268,64 @@
   $: selectedProject =
     projects.find((p) => p.project_id === selectedProjectId) ??
     (pinnedProject && pinnedProject.project_id === selectedProjectId ? pinnedProject : null);
+  /** Whether the selected project's setup waits for the operator, which holds its starts back. */
+  /** The width of the column window's container, as the engine measured it. */
+  let windowContainer = MEASURE_FALLBACK;
+  /**
+   * Keeps the width the engine measured.
+   *
+   * @param container the container's width in px
+   */
+  function takeMeasure(container: number): void {
+    if (container !== windowContainer) {
+      windowContainer = container;
+    }
+  }
+  /** Whether the window has room for the list and the project side by side. */
+  let sideBySide = true;
+  $: sideBySide =
+    windowFor({ container: windowContainer, depth: 2, peek: null, sideOpen: false }).columns > 1;
+  /**
+   * Whether the project is a level of the window (`navigation.adoc#window`). A project the address
+   * names always is. One the app filled on its own — the first of the list, the remembered one — is
+   * shown only beside the list: in one column it would hide the list the person came for, and Up
+   * from it would lead straight back to it.
+   */
+  let objectShown = false;
+  $: objectShown =
+    Boolean(selectedProject) &&
+    errorCode === null &&
+    (sideBySide || $runtimeStore.lensProject === selectedProject?.project_id);
+  /**
+   * The levels of the lens: its list, and the project that is open in it.
+   *
+   * @param title the list's title
+   * @param project the open project, or `null` while the window shows the list alone
+   * @returns the chain the column window draws
+   */
+  function levelsOf(title: string, project: { project_id: string; display_name: string } | null): Level[] {
+    const list: Level = { key: 'running', kind: 'project', title, href: '/overview', state: '' };
+    if (project === null) {
+      return [list];
+    }
+    return [
+      list,
+      {
+        key: `project:${project.project_id}`,
+        kind: 'project',
+        title: project.display_name,
+        href: `/overview?project=${project.project_id}`,
+        state: '',
+      },
+    ];
+  }
+  let lensLevels: Level[] = [];
+  $: lensLevels = levelsOf(
+    $t('overview.running.title'),
+    objectShown && selectedProject ? selectedProject : null,
+  );
+  $: setupWaits = selectedProject?.setup_needs_operator === true;
+  $: setupFirstReason = setupWaits ? $t('overview.project.setup_first') : undefined;
 
   /** The mark of the selected project: its row's, or the one its detail carries. */
   $: selectedProjectMark =
@@ -838,26 +899,6 @@
     return anchor === null || anchor.classList.contains('row-link__title');
   }
 
-  /**
-   * @param outcome an ended outcome or terminal reason
-   * @returns the status label tone
-   */
-  function outcomeTone(
-    outcome: string | null | undefined,
-  ): 'success' | 'neutral' | 'attention' | 'danger' {
-    const value = outcome?.toLowerCase();
-    if (value === 'merged' || value === 'completed') return 'success';
-    if (
-      value === 'cancelled' ||
-      value === 'failed' ||
-      value === 'aborted' ||
-      value === 'abandoned'
-    ) {
-      return 'danger';
-    }
-    return 'neutral';
-  }
-
   function selectProject(projectId: string) {
     detailRequestGeneration += 1;
     endedRequestGeneration += 1;
@@ -1135,34 +1176,6 @@
     return p.phase_entered_at || null;
   }
 
-  /**
-   * Maps a plan phase state to its `StatusLabel` tone (`components-tags.adoc#status-label`).
-   *
-   * @param state the runtime's plan state value
-   * @returns the matching semantic tone
-   */
-  function planStateTone(state: string): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    switch (state) {
-      case 'running':
-      case 'pausing':
-        return 'running';
-      case 'waiting':
-      case 'waiting_for_you':
-      case 'held':
-      case 'stalled':
-        return 'attention';
-      case 'failed':
-      case 'aborted':
-        return 'danger';
-      case 'done':
-      case 'merged':
-      case 'completed':
-        return 'success';
-      default:
-        return 'neutral';
-    }
-  }
-
   function getEpicPlans(
     e: ActiveEpicSummary,
     plans: ActivePlanSummary[] = detail?.plans ?? [],
@@ -1196,9 +1209,9 @@
   }
 </script>
 
-<div class="overview overview-container" data-testid="overview-view">
-  <!-- Left Column / Projects Sidebar -->
-  <aside class="overview-sidebar" aria-label={$t('overview.running.title')}>
+{#snippet listColumn()}
+  <!-- The list of the lens: the projects with running work, a list column of the window. -->
+  <div class="overview-sidebar">
     <div class="sidebar-header">
       <h2 class="sidebar-title">{$t('overview.running.title')}</h2>
       <div class="sidebar-header__actions">
@@ -1279,10 +1292,12 @@
         {/each}
       </div>
     {/if}
-  </aside>
+  </div>
+{/snippet}
 
-  <!-- Main Panel -->
-  <main class="overview-main">
+{#snippet objectColumn()}
+  <!-- The project the list names: the object column of the window. -->
+  <div class="overview-main">
     {#if refreshError !== null}
       <!-- One notice for a read behind the rows, whatever the panel shows: the rows stay, and the
            retry says so while it runs. -->
@@ -1410,13 +1425,13 @@
                       <td>
                         {#if item.outcome}
                           <StatusLabel
-                            tone={outcomeTone(item.outcome)}
+                            tone={stateTone(item.outcome)}
                             label={$t('overview.ended.outcome', { outcome: item.outcome })}
                             fixed
                           />
                         {:else if item.terminal_reason}
                           <StatusLabel
-                            tone={outcomeTone(item.terminal_reason)}
+                            tone={stateTone(item.terminal_reason)}
                             label={$t('overview.ended.epic_end', { end: item.terminal_reason })}
                             fixed
                           />
@@ -1521,20 +1536,31 @@
               </Button>
             {/each}
 
+            <!-- While the setup waits, the way to it is the head's one filled act; the starts stay,
+                 grey, and one line under the acts says why (plan-overview.adoc, Setup). -->
+            {#if setupWaits}
+              <Button
+                variant="primary"
+                data-advisory={$t('project.action.continue_setup.title')}
+                on:click={() => openProjectOnboarding(null, selectedProjectId)}
+              >
+                {$t('project.action.continue_setup')}
+              </Button>
+            {/if}
             <Button
-              variant="primary"
-              disabled={selectedProject?.setup_needs_operator === true}
+              variant={setupWaits ? 'secondary' : 'primary'}
+              disabled={setupWaits}
+              disabledReason={setupFirstReason}
               showReason={false}
-              disabledReason={selectedProject?.setup_needs_operator ? $t('overview.project.setup') : undefined}
               on:click={() => openStartWork(selectedProjectId!, 'plan')}
             >
               {$t('start.ready.start_plan')}
             </Button>
             <Button
               variant="secondary"
-              disabled={selectedProject?.setup_needs_operator === true}
+              disabled={setupWaits}
+              disabledReason={setupFirstReason}
               showReason={false}
-              disabledReason={selectedProject?.setup_needs_operator ? $t('overview.project.setup') : undefined}
               on:click={() => openStartWork(selectedProjectId!, 'epic')}
             >
               {$t('start.ready.start_epic')}
@@ -1542,6 +1568,11 @@
             <Button variant="secondary" on:click={() => openGitSource(selectedProjectId!)}>
               {$t('git_sources.mode.adopt_pr')}
             </Button>
+            {#if setupWaits}
+              <p class="project-header__reason" data-testid="project-setup-first">
+                {setupFirstReason}
+              </p>
+            {/if}
           </div>
         </div>
 
@@ -1639,7 +1670,7 @@
                   <span data-testid="col-state">
                     <StatusLabel
                       label={displayState('plan', getPlanState(plan), $t)}
-                      tone={planStateTone(getPlanState(plan))}
+                      tone={stateTone(getPlanState(plan))}
                       fixed={true}
                     />
                   </span>
@@ -1843,7 +1874,17 @@
         {/if}
       </section>
     {/if}
-  </main>
+  </div>
+{/snippet}
+
+<div class="overview overview-container" data-testid="overview-view">
+  <TriagePage
+    levels={lensLevels}
+    label={$t('overview.running.title')}
+    column={listColumn}
+    object={objectShown ? objectColumn : undefined}
+    onMeasure={takeMeasure}
+  />
 </div>
 
 <style>
@@ -1857,22 +1898,28 @@
     font-size: var(--text-sm);
   }
 
+  /*
+   * The view fills the content area of the frame and hands its height to the column engine: the
+   * list of the lens and the open project are its columns, each with its own scroll.
+   */
   .overview-container {
     display: flex;
-    flex-direction: row;
-    height: 100%;
-    min-height: var(--view-band-block-size);
+    flex-direction: column;
+    flex: 1 1 0;
+    min-block-size: 0;
+    min-inline-size: 0;
     background-color: var(--color-bg-app);
   }
 
-  /* Sidebar */
+  /* The list column's ground: the engine gives the column its width and its height. */
   .overview-sidebar {
-    width: 280px;
-    flex-shrink: 0;
-    border-right: 1px solid var(--color-border);
-    background-color: var(--color-bg-surface);
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
+    min-block-size: 100%;
+    min-inline-size: 0;
+    border-inline-end: 1px solid var(--color-border);
+    background-color: var(--color-bg-surface);
   }
 
   .sidebar-header {
@@ -1904,23 +1951,16 @@
     font-size: var(--text-sm);
   }
 
-  /* The one rule of the running-work list. Beside the main panel (768 px and wider) the list is
-     bounded to the band below the top bar and scrolls inside it, and a scroll comes to rest on a
-     row's edge. On a phone the bound is removed (the 767 px block below): the list is as long as its
-     rows, the page grows with them, and nothing is left to snap. */
+  /* The running-work list: its column scrolls it. */
   .project-list {
     display: flex;
     flex-direction: column;
-    max-block-size: var(--view-band-block-size);
-    overflow-y: auto;
-    scroll-snap-type: y proximity;
   }
 
-  /* A row keeps its height, so the bounded list scrolls instead of squeezing its rows. */
+  /* A row keeps its height, so the column scrolls instead of squeezing its rows. */
   .project-row {
     flex: 0 0 auto;
     border-block-end: 1px solid var(--color-border);
-    scroll-snap-align: start;
   }
 
   /* The project row carries the rule here, so the RowLink inside draws no second one. */
@@ -1951,10 +1991,8 @@
 
   /* Main Panel */
   .overview-main {
-    flex: 1;
-    min-width: 0;
-    overflow-y: auto;
-    padding: var(--space-6);
+    min-inline-size: 0;
+    padding-inline: var(--space-6);
   }
 
   .project-header {
@@ -1989,6 +2027,14 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
+  }
+
+  /* Why the starts are grey: one line of its own under the acts. */
+  .project-header__reason {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
   }
 
   /* Cards */
@@ -2117,53 +2163,56 @@
     overflow-x: auto;
   }
 
-  .ended-table-wrap .data-table {
+  /* The table's cells are matched as they stand in the document (`:global` below the wrapper,
+     which stays scoped): the table is in a snippet the column engine renders, and the compiler's
+     search for the possible ancestors and siblings of every cell there takes it half a minute. */
+  .ended-table-wrap :global(.data-table) {
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
     min-width: 680px;
   }
 
-  .ended-table-wrap .data-table th,
-  .ended-table-wrap .data-table td {
+  .ended-table-wrap :global(.data-table th),
+  .ended-table-wrap :global(.data-table td) {
     padding: var(--space-2) var(--space-3);
     text-align: left;
     vertical-align: middle;
   }
 
-  .ended-table-wrap .data-table th {
+  .ended-table-wrap :global(.data-table th) {
     border-bottom: 1px solid var(--color-border);
     font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-text-muted);
   }
 
-  .ended-table-wrap .data-table tbody tr + tr td {
+  .ended-table-wrap :global(.data-table tbody tr + tr td) {
     border-top: 1px solid var(--color-border);
   }
 
-  .ended-table-wrap .data-table th:nth-child(1),
-  .ended-table-wrap .data-table td:nth-child(1) {
+  .ended-table-wrap :global(.data-table th:nth-child(1)),
+  .ended-table-wrap :global(.data-table td:nth-child(1)) {
     width: 4.5rem;
   }
 
-  .ended-table-wrap .data-table th:nth-child(3),
-  .ended-table-wrap .data-table td:nth-child(3) {
+  .ended-table-wrap :global(.data-table th:nth-child(3)),
+  .ended-table-wrap :global(.data-table td:nth-child(3)) {
     width: 12rem;
   }
 
-  .ended-table-wrap .data-table th:nth-child(4),
-  .ended-table-wrap .data-table td:nth-child(4) {
+  .ended-table-wrap :global(.data-table th:nth-child(4)),
+  .ended-table-wrap :global(.data-table td:nth-child(4)) {
     width: 5.5rem;
   }
 
-  .ended-table-wrap .data-table th:nth-child(5),
-  .ended-table-wrap .data-table td:nth-child(5) {
+  .ended-table-wrap :global(.data-table th:nth-child(5)),
+  .ended-table-wrap :global(.data-table td:nth-child(5)) {
     width: 7rem;
   }
 
-  .ended-table-wrap .data-table th:nth-child(6),
-  .ended-table-wrap .data-table td:nth-child(6) {
+  .ended-table-wrap :global(.data-table th:nth-child(6)),
+  .ended-table-wrap :global(.data-table td:nth-child(6)) {
     width: 7.5rem;
   }
 
@@ -2181,25 +2230,8 @@
 
   /* Responsive Design down to 320px */
   @media (max-width: 767px) {
-    .overview-container {
-      flex-direction: column;
-    }
-
-    .overview-sidebar {
-      width: 100%;
-      border-right: none;
-      border-bottom: 1px solid var(--color-border);
-    }
-
-    /* The phone half of the list's one rule: no bound, no scroll box of its own and so no snap. */
-    .project-list {
-      max-block-size: none;
-      overflow-y: visible;
-      scroll-snap-type: none;
-    }
-
     .overview-main {
-      padding: var(--space-3);
+      padding-inline: 0;
     }
 
     .project-header {

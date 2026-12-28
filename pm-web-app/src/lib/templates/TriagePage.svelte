@@ -13,6 +13,8 @@
     href: string;
     /** The level's state word. */
     state: string;
+    /** Whether the column's own body carries Up in its head, so the engine draws none above it. */
+    ownUp?: boolean;
   }
 
   /** Why a selection the list does not hold is pinned (`navigation.adoc#missing`). */
@@ -29,7 +31,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { isTextEntryTarget, registerShortcuts } from '../components/shortcuts';
   import KindMark, { KIND_WORD_KEYS } from '../components/KindMark.svelte';
   import GapStrip from './GapStrip.svelte';
@@ -48,11 +50,11 @@
    * It measures its own container with a `ResizeObserver` — never the viewport, so the rail's choice
    * counts — and computes the window again on every change of the container's width. Only the
    * columns of the window are rendered: a hidden column is absent from the DOM and the accessibility
-   * tree, not moved out of sight. Each column declares its own scroll (`overflow-y: auto`); the
-   * height it caps against is the app shell's, which has none yet — PLAN-144 gives the app body a
-   * definite height, and until then the page scrolls vertically as one. The page never scrolls
-   * sideways. Widths are applied through `style:` directives (the CSSOM), which the daemon's policy
-   * permits, never through a static `style` attribute (`csp.test.ts`).
+   * tree, not moved out of sight. The template fills the content area of the frame, which has the
+   * height of the window, and never grows past it: each column scrolls on its own
+   * (`overflow-y: auto`), so a list's head and the object's head stay while their rows move. The
+   * page never scrolls sideways. Widths are applied through `style:` directives (the CSSOM), which
+   * the daemon's policy permits, never through a static `style` attribute (`csp.test.ts`).
    *
    * The template owns the columns, never the items: the view gives each level, fills its column's
    * body and the object column, and keeps its rows, its filter, its matches and its selection.
@@ -79,8 +81,16 @@
     sideOpen?: boolean;
     /** The act that hides the chat; the view replaces the address. */
     onHideSide?: () => void;
-    /** The head of the first visible column, which the page fills with Up (PLAN-144). */
-    up?: Snippet;
+    /**
+     * The head of the first visible column, which the page fills with Up. It is handed the level of
+     * that column, since the parent Up leads to depends on which level the window starts at.
+     */
+    up?: Snippet<[Level]>;
+    /**
+     * Told the container's width whenever the engine measured it, for a view that decides by the
+     * room the window has whether a level it filled on its own is shown at all.
+     */
+    onMeasure?: (container: number) => void;
   }
 
   let {
@@ -93,6 +103,7 @@
     sideOpen = false,
     onHideSide = () => {},
     up,
+    onMeasure,
   }: Props = $props();
 
   const upParent = $derived(
@@ -123,6 +134,12 @@
 
   /** The container's width the window is computed from. */
   const container = $derived(measured > 0 ? measured : MEASURE_FALLBACK);
+
+  $effect(() => {
+    const width = container;
+    // The view's answer may change the chain; nothing it reads is this effect's to follow.
+    untrack(() => onMeasure?.(width));
+  });
 
   /** The window the chain gets in that container. */
   const layout: ColumnWindow = $derived(
@@ -299,8 +316,11 @@
     if (layout.columns <= 1) {
       return;
     }
-    const current = focusedColumn() ?? layout.start;
-    const next = current + direction;
+    // With the focus on nothing the reader is at the object, the last column of the window: the
+    // key for the left then leads to its neighbour, the key for the right into the object itself.
+    const current = focusedColumn();
+    const last = layout.start + layout.columns - 1;
+    const next = current === null ? (direction === -1 ? last - 1 : last) : current + direction;
     if (next < 0 || next > levels.length - 1) {
       return;
     }
@@ -456,6 +476,29 @@
     }
   });
 
+  /**
+   * Whether a column key is this window's to take: the event comes from inside the template, or the
+   * focus is on nothing — the page body or the frame's content landmark, where it rests after a
+   * click on plain text — while the template is shown. A control elsewhere (the rail, a dialog)
+   * keeps its keys, and a page hidden behind another one never answers.
+   *
+   * @param event the key event
+   * @returns whether the window answers it
+   */
+  function ownsKey(event: KeyboardEvent): boolean {
+    const element = frame;
+    if (element === null || !(event.target instanceof Node)) {
+      return false;
+    }
+    if (element.contains(event.target)) {
+      return true;
+    }
+    const active = document.activeElement;
+    const onNothing =
+      active === null || active === document.body || (active as HTMLElement).id === 'main-content';
+    return onNothing && element.closest('[hidden], [inert]') === null;
+  }
+
   onMount(() =>
     registerShortcuts([
       {
@@ -473,11 +516,7 @@
         keys: 'Ctrl+ArrowLeft',
         labelKey: 'shortcuts.action.column_prev',
         when: () => frame !== null,
-        whenEvent: (event) =>
-          !isTextEntryTarget(event.target) &&
-          frame !== null &&
-          event.target instanceof Node &&
-          frame.contains(event.target),
+        whenEvent: (event) => !isTextEntryTarget(event.target) && ownsKey(event),
         handler: () => {
           void moveFocus(-1);
         },
@@ -488,11 +527,7 @@
         keys: 'Ctrl+ArrowRight',
         labelKey: 'shortcuts.action.column_next',
         when: () => frame !== null,
-        whenEvent: (event) =>
-          !isTextEntryTarget(event.target) &&
-          frame !== null &&
-          event.target instanceof Node &&
-          frame.contains(event.target),
+        whenEvent: (event) => !isTextEntryTarget(event.target) && ownsKey(event),
         handler: () => {
           void moveFocus(1);
         },
@@ -503,8 +538,7 @@
         keys: '[',
         labelKey: 'shortcuts.action.column_prev',
         when: () => frame !== null,
-        whenEvent: (event) =>
-          frame !== null && event.target instanceof Node && frame.contains(event.target),
+        whenEvent: ownsKey,
         handler: () => {
           void moveFocus(-1);
         },
@@ -515,8 +549,7 @@
         keys: ']',
         labelKey: 'shortcuts.action.column_next',
         when: () => frame !== null,
-        whenEvent: (event) =>
-          frame !== null && event.target instanceof Node && frame.contains(event.target),
+        whenEvent: ownsKey,
         handler: () => {
           void moveFocus(1);
         },
@@ -559,9 +592,9 @@
         onanimationend={onAnimationEnd}
         style:inline-size={`${layout.columnWidths[entry.index - layout.start] ?? layout.objectWidth}px`}
       >
-        {#if entry.index === layout.start}
+        {#if entry.index === layout.start && entry.level.ownUp !== true}
           {#if up}
-            <div class="triage-page__up">{@render up()}</div>
+            <div class="triage-page__up">{@render up(entry.level)}</div>
           {:else if upParent}
             <div class="triage-page__up">
               <UpLink kind={upParent.kind!} title={upParent.title} address={upParent.address!} />
@@ -607,9 +640,20 @@
 </div>
 
 <style>
+  /*
+   * The template takes the height its host gives and no more: a host that is a column of the
+   * frame's content hands it the rest of the window (`flex`), any other one its own height
+   * (`block-size`). The window inside shrinks to it, so a column scrolls and the page does not.
+   */
   .triage-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
+    block-size: 100%;
+    min-block-size: 0;
     padding-block: var(--space-6);
     overflow-x: hidden;
   }
@@ -623,9 +667,11 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: stretch;
+    flex: 1 1 auto;
     box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
+    min-block-size: 0;
     padding-inline: var(--triage-inset, 0);
     gap: 0;
   }

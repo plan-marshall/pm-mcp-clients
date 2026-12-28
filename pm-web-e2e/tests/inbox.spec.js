@@ -65,6 +65,57 @@ test.describe('The start page: what waits', () => {
     await expect(held.getByTestId('inbox-detail')).toContainText('blocks the plan');
   });
 
+  test('keeps the reason left of the act on the first line at 1024 px, and below the name only where the two do not fit (WR2-035)', async ({
+    page,
+  }) => {
+    /** Where the name, the reason and the act of every row with a reason stand. */
+    const places = () =>
+      page.locator('[data-testid="inbox-row"]:has(.reason-badge)').evaluateAll((rows) =>
+        rows.map((row) => {
+          const title = row.querySelector('.row-link__title').getBoundingClientRect();
+          const reason = row.querySelector('.reason-badge').getBoundingClientRect();
+          const act = row.querySelector('.row-link__acts').getBoundingClientRect();
+          const sameLine = (a, b) => a.top < b.bottom && a.bottom > b.top;
+          return {
+            name: row.querySelector('.row-link__title').textContent.trim(),
+            reasonOnNameLine: sameLine(reason, title),
+            reasonLeftOfAct: reason.right <= act.left + 1,
+            reasonBelowName: reason.top >= title.bottom - 1,
+            actOnNameLine: sameLine(act, title),
+          };
+        }),
+      );
+
+    for (const locale of ['en', 'de']) {
+      await page.evaluate((active) => localStorage.setItem('pm_locale', active), locale);
+
+      await page.setViewportSize({ width: 1024, height: 900 });
+      await page.goto('/');
+      await expect(page.getByTestId('inbox-row').first()).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      const wide = await places();
+      expect(wide.length).toBeGreaterThan(3);
+      for (const row of wide) {
+        const where = `1024 px ${locale}: ${row.name}`;
+        expect(row.reasonOnNameLine, `${where}: the reason stands on the name's line`).toBe(true);
+        expect(row.reasonLeftOfAct, `${where}: the reason stands left of the act`).toBe(true);
+        expect(row.actOnNameLine, `${where}: the act stands on the name's line`).toBe(true);
+      }
+
+      await page.setViewportSize({ width: 390, height: 800 });
+      await expect(page.getByTestId('inbox-row').first()).toBeVisible();
+      for (const row of await places()) {
+        const where = `390 px ${locale}: ${row.name}`;
+        // The act never leaves the first line; the reason is beside the name or on the line below.
+        expect(row.actOnNameLine, `${where}: the act stands on the name's line`).toBe(true);
+        expect(
+          (row.reasonOnNameLine && row.reasonLeftOfAct) || row.reasonBelowName,
+          `${where}: the reason stands before the act or below the name`,
+        ).toBe(true);
+      }
+    }
+  });
+
   test('opens the place of each act', async ({ page }) => {
     await page.goto('/');
 
@@ -92,7 +143,9 @@ test.describe('The start page: what waits', () => {
     request,
   }) => {
     await page.goto('/');
-    await expect(page.locator('[data-testid="inbox-row"][data-kind="decision"]').first()).toBeVisible();
+    await expect(
+      page.locator('[data-testid="inbox-row"][data-kind="decision"]').first(),
+    ).toBeVisible();
 
     // Another client resolves what waits: the runtime serves a list without those items and
     // announces the change on the stream.

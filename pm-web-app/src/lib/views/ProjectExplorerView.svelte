@@ -1926,6 +1926,12 @@
   .project-explorer {
     /* The column engine owns the page's width and its split; the view only wraps it. */
     min-inline-size: 0;
+    /* A lens: it takes the height the frame's content leaves and no more, and hands it to the
+       column engine, whose columns scroll on their own (`navigation.adoc#window`). */
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-block-size: 0;
   }
 
   /* The list keeps the inset Decisions gives its list: with the object's own it is the gap between

@@ -288,8 +288,12 @@ class EpicViewCatalogueTest {
             }
             var key = "epic.views.wait." + reason.value();
             assertTrue(en.containsKey(key), "A wait text for the closed reason '" + reason.value() + "' must exist");
-            var formatted = MessageCatalogue.format("en", key, Map.of("plan", "relay-docs", "other", "relay-auth-v2"));
+            var formatted = MessageCatalogue.format("en", key, Map.of("other", "relay-auth-v2"));
             assertFalse(formatted.isBlank(), "The wait text for '" + reason.value() + "' must format to a line");
+            // The row names its plan itself: the reason below the name never repeats it (WR2-094).
+            assertFalse(
+                    en.get(key).contains("{plan}"),
+                    "The wait text for '" + reason.value() + "' must not name the plan again");
         }
         assertFalse(en.containsKey("epic.views.wait.stale"), "The retired wait text must be gone");
     }

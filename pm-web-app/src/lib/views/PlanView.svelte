@@ -84,14 +84,20 @@
     getNodeStateIcon,
     getNodeStateText,
   } from '../utils/processNode';
-  import { displayPruneReason, displayState, displayError, formatChangeSize } from '../display';
+  import {
+    displayPruneReason,
+    displayState,
+    displayError,
+    formatChangeSize,
+    stateTone,
+  } from '../display';
   import { activityRows, type ActivityRow } from '../display/activity';
   import { buildChain, upOf } from '../navigation/chain';
   import { formatAddress, PLAN_TABS, type Address, type PlanTab } from '../routes';
   import { writeAddress } from '../navigation/history';
   import CompletionReportView from './CompletionReportView.svelte';
   import DecisionView from './DecisionView.svelte';
-  import { narrowLayout } from '../utils/narrowLayout';
+  import TriagePage, { type Level } from '../templates/TriagePage.svelte';
   import {
     initialFlowView,
     defaultFlowView,
@@ -270,6 +276,21 @@
         $t,
       ),
       $runtimeStore.currentRoute,
+    ),
+  );
+  /** The parent of the plan itself, for Up above the plan's column while a task is open beside it. */
+  const planParent = $derived(
+    upOf(
+      buildChain(
+        'plan',
+        {
+          plan: shownPlan ?? storedPlan,
+          planId,
+          projectId: shownPlan?.project?.project_id ?? storedPlan?.project?.project_id ?? null,
+        },
+        $t,
+      ),
+      'plan',
     ),
   );
   let showTokenBreakdown = $state(false);
@@ -750,25 +771,6 @@
       void loadIntent();
     }
   });
-
-  /**
-   * @param state the plan's own state
-   * @returns the dot colour that state takes
-   */
-  function stateTone(state: string): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    switch (state) {
-      case 'running':
-        return 'running';
-      case 'waiting_for_you':
-        return 'attention';
-      case 'failed':
-        return 'danger';
-      case 'done':
-        return 'success';
-      default:
-        return 'neutral';
-    }
-  }
 
   /**
    * @param nodes the process tree
@@ -2348,6 +2350,45 @@
   );
 
   /**
+   * The levels the column window shows (`navigation.adoc#window`): the work list of the plan's
+   * project, the plan, and the task that is open in it. The plan is the object column, or a list
+   * column beside its open task; while the plan is still read, the object column waits alone.
+   */
+  const columnLevels = $derived.by<Level[]>(() => {
+    const levels: Level[] = [];
+    if (listProjectId) {
+      levels.push({
+        key: 'work',
+        kind: 'project',
+        title: $t('overview.running.title'),
+        href: formatAddress({ route: 'overview', project: listProjectId }) ?? '#',
+        state: '',
+        // The work list names its parent in its own head.
+        ownUp: true,
+      });
+    }
+    const planLevel: Level = {
+      key: 'plan',
+      kind: 'plan',
+      title: stripControlSequences(plan?.title ?? planId),
+      href: planLevelHref,
+      state: plan ? displayState('plan', plan.phase_state, $t) : '',
+    };
+    if (!taskLevelTaskId) {
+      return [...levels, planLevel];
+    }
+    const taskLevel: Level = {
+      key: 'task',
+      kind: 'task',
+      title: stripControlSequences(taskLevelTaskId),
+      href: '#',
+      state: '',
+    };
+    // The plan stands beside its task only once it is read: its list is the plan's own process.
+    return plan && !isLoading ? [...levels, planLevel, taskLevel] : [...levels, taskLevel];
+  });
+
+  /**
    * @param nodes the process tree
    * @returns every omitted node at any depth, without descending into an omitted node
    */
@@ -2482,11 +2523,6 @@
   <!-- The task as the object column: its head and the activity of its worker
        (`plan-view.adoc#worker`). -->
   <div class="task-column" data-testid="task-column">
-    {#if ($narrowLayout || !listProjectId) && upParent?.kind && upParent.address}
-      <div class="plan-view__up" data-testid="plan-view-up">
-        <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
-      </div>
-    {/if}
     <ObjectPage inColumn>
       <span slot="kind" data-testid="task-kind"><KindMark kind="task" /></span>
       <span slot="title" data-testid="task-title">{stripControlSequences(taskId)}</span>
@@ -2674,36 +2710,35 @@
   {/if}
 {/snippet}
 
-<div
-  class="plan-view-layout"
-  class:plan-view-layout--with-object={inPlaceDecisionId !== null || inPlaceReportId !== null}
-  data-testid="plan-view-layout"
->
-  {#if listProjectId}
+{#snippet planColumn(level: Level)}
+  {#if level.key === 'work'}
     <WorkListColumn
       projectId={listProjectId}
       currentPlanId={planId}
       parentEpicId={plan?.plan_id === planId ? (plan?.epic?.epic_id ?? null) : listEpicId}
     />
+  {:else if plan}
+    {@render planListColumn(plan)}
   {/if}
-  <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>
-    {#if ($narrowLayout || !listProjectId) && (!taskLevelTaskId || isLoading) && upParent?.kind && upParent.address}
-      <div class="plan-view__up" data-testid="plan-view-up">
-        <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
-      </div>
-    {/if}
+{/snippet}
+
+{#snippet planUp(level: Level)}
+  <!-- Up in the head of the first column the window shows: from the task to its plan, from the
+       plan to its epic or its project (`navigation.adoc#up`). The work list carries its own. -->
+  {@const parent = level.key === 'plan' ? planParent : upParent}
+  {#if parent?.kind && parent.address}
+    <div class="plan-view__up" data-testid="plan-view-up">
+      <UpLink kind={parent.kind} title={parent.title} address={parent.address} />
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet planObject()}
     {#if isLoading}
       <div class="plan-view__loading" data-testid="plan-loading">
         <Skeleton shape="card" rows={3} label={$t('plan.view.loading')} />
       </div>
     {:else if errorCode !== null && !plan}
-      {#if taskLevelTaskId && upParent?.kind && upParent.address}
-        <!-- The task's column carries the Up; a failed first read shows no column, so the error
-           keeps the way back to the plan. -->
-        <div class="plan-view__up" data-testid="plan-view-up">
-          <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
-        </div>
-      {/if}
       <div class="plan-view__error" data-testid="plan-error">
         <ErrorState
           code={errorCode}
@@ -2728,19 +2763,11 @@
         </div>
       {/if}
       {#if taskLevelTaskId}
-        <!-- The task level: the plan is the list column, the task the object column beside it, and
-           the level before the plan is one Up away where the columns are one
-           (`plan-view-interaction.adoc#layout`). -->
-        {#if $narrowLayout}
-          {@render taskColumn(taskLevelTaskId)}
-        {:else}
-          <div class="plan-view__levels" data-testid="plan-view-levels">
-            {@render planListColumn(plan)}
-            {@render taskColumn(taskLevelTaskId)}
-          </div>
-        {/if}
+        <!-- The task level: the task is the object column, and the plan stands beside it as a list
+           column where the window has room (`plan-view-interaction.adoc#layout`). -->
+        {@render taskColumn(taskLevelTaskId)}
       {:else}
-        <ObjectPage side={planChatSide} sideOpen={chatDocked} onHideSide={hidePlanChat}>
+        <ObjectPage inColumn>
           <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
           <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
           <span slot="id" class="plan-id-chip" data-testid="plan-id-chip"
@@ -3145,6 +3172,24 @@
         </ObjectPage>
       {/if}
     {/if}
+{/snippet}
+
+<div
+  class="plan-view-layout"
+  class:plan-view-layout--with-object={inPlaceDecisionId !== null || inPlaceReportId !== null}
+  data-testid="plan-view-layout"
+>
+  <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>
+    <TriagePage
+      levels={columnLevels}
+      label={$t('overview.running.title')}
+      column={planColumn}
+      object={planObject}
+      up={planUp}
+      side={planChatSide}
+      sideOpen={chatDocked}
+      onHideSide={hidePlanChat}
+    />
   </div>
   {#if inPlaceDecisionId !== null || inPlaceReportId !== null}
     <aside class="plan-view-object" data-testid="plan-in-place">
@@ -3169,22 +3214,26 @@
 </div>
 
 <style>
+  /*
+   * The view fills the content area of the frame and hands its height to the column engine, whose
+   * columns scroll on their own; the object opened in place stands beside the engine.
+   */
   .plan-view-layout {
     display: flex;
     flex-direction: row;
     align-items: stretch;
+    flex: 1 1 0;
     inline-size: 100%;
     min-inline-size: 0;
-    min-height: 100%;
+    min-block-size: 0;
   }
 
   .plan-view {
     flex: 1 1 auto;
     min-inline-size: 0;
+    min-block-size: 0;
     display: flex;
     flex-direction: column;
-    height: 100%;
-    min-height: var(--view-band-block-size);
     background-color: var(--color-bg-app);
     color: var(--color-text-primary);
   }
@@ -3199,30 +3248,14 @@
     gap: var(--space-4);
   }
 
-  /* The first visible column's head carries Up where the work list column is hidden
-     (`navigation.adoc#up`). */
-  .plan-view__up {
-    padding: var(--space-3) var(--space-6) 0;
-  }
-
-  /* The levels of an open task: the plan as the list column, the task as the object column
-     (`plan-view-interaction.adoc#layout`). */
-  .plan-view__levels {
-    display: flex;
-    flex: 1 1 auto;
-    min-block-size: 0;
-    min-inline-size: 0;
-    align-items: stretch;
-    overflow: hidden;
-  }
-
+  /* The plan as a list column beside its open task: the compact head, then the process as its
+     list. The engine gives the column its width and its scroll. */
   .plan-list-column {
     display: flex;
     flex-direction: column;
-    flex: 0 0 280px;
-    inline-size: 280px;
+    box-sizing: border-box;
     min-inline-size: 0;
-    min-block-size: 0;
+    min-block-size: 100%;
     border-inline-end: 1px solid var(--color-border);
     background-color: var(--color-bg-surface);
   }
@@ -3232,11 +3265,7 @@
   }
 
   .plan-list-column__body {
-    flex: 1 1 auto;
-    min-block-size: 0;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-    overscroll-behavior: contain;
+    min-inline-size: 0;
   }
 
   .plan-list-column__body .plan-tree-panel {
@@ -3410,23 +3439,12 @@
     font-size: 1.1rem;
   }
 
-  /* The task's column: its head and the activity of its worker. */
+  /* The task's column: its head and the activity of its worker. The engine scrolls it. */
   .task-column {
-    flex: 1 1 0;
-    min-inline-size: 0;
     display: flex;
     flex-direction: column;
-    block-size: 100%;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-    overscroll-behavior: contain;
-    padding: var(--space-4) var(--space-6);
-    background-color: var(--color-bg-app);
-  }
-
-  /* Up leads from the task to the plan at one column; the column's own inset places it. */
-  .task-column > .plan-view__up {
-    padding: 0 0 var(--space-3);
+    min-inline-size: 0;
+    padding-inline: var(--space-4);
   }
 
   .task-state-line {
