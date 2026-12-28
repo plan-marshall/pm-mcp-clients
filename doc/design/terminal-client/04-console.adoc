@@ -64,22 +64,22 @@ A notice is one line: `!`, the act verb the kind asks for, the id of a decision 
 |`plan <id>`; `epic <id>` for an epic's
 
 |`integrity_hold`
-|`! Accept  fix-relay · <reason>  →  plan fix-relay`
+|`! Accept  fix-relay  →  plan fix-relay`
 |`1 integrity hold` (`operator.console.badge.integrity_holds`)
 |`plan <id>`; `epic <id>` for an epic's
 
 |`stalled`
-|`! Restart  fix-relay · worker died  →  plan fix-relay`
+|`! Restart  fix-relay  →  plan fix-relay`
 |`1 stalled` (`operator.console.badge.stalled`)
 |`plan <id>`; `epic <id>` for an epic's
 
 |`overdue`
-|`! Check  fix-relay · <cause>  →  plan fix-relay`
+|`! Check  fix-relay  →  plan fix-relay`
 |`1 overdue` (`operator.console.badge.overdue`)
 |`plan <id>`, with the acts of the hold (xref:19-actions.adoc#holds[What Holds a Plan]); `epic <id>` for an epic's
 
 |`condition`
-|`! Fix  fix-relay · <condition>  →  plan fix-relay`; its acts are those of the hold, never a command as text
+|`! Fix  fix-relay  →  plan fix-relay`; its acts are those of the hold, never a command as text
 |`1 needs a fix` (`operator.console.badge.conditions`)
 |`plan <id>`, with the acts of the hold (xref:19-actions.adoc#holds[What Holds a Plan]); `epic <id>` for an epic's
 
@@ -128,7 +128,7 @@ The command in the last column is one derivation: the pushed notice prints it, `
 
 A notice is raised for an item a change adds. What the console's status read at start showed is no addition; an item beyond it — the first credential that arrives after a start whose status read showed none — raises its notice like any later one.
 
-The holds among the kinds are exactly `stalled`, `overdue`, `condition`, `integrity_hold`, `held`, and `landing_failed`; the command of each opens the hold with its acts (xref:19-actions.adoc#holds[What Holds a Plan]). The open onboardings are badges of the window title, not notices: `setup 4/8` for the machine (`operator.console.badge.setup`) and `setup cui-parent 5/10` for each project's (`operator.console.badge.setup_project`), whose name is the checkout's directory because a being-added run has no project id (`<<being-added-address>>`).
+A hold's notice names what the hold is on, from the scope of the event, and no cause: `hold.opened` carries the hold's id and kind (link:../../specification/runtime-model/06-event-catalogue.adoc[Event Catalogue]), and the cause stands in the view the command opens. The holds among the kinds are exactly `stalled`, `overdue`, `condition`, `integrity_hold`, `held`, and `landing_failed`; the command of each opens the hold with its acts (xref:19-actions.adoc#holds[What Holds a Plan]). The open onboardings are badges of the window title, not notices: `setup 4/8` for the machine (`operator.console.badge.setup`) and `setup cui-parent 5/10` for each project's (`operator.console.badge.setup_project`), whose name is the checkout's directory because a being-added run has no project id (`<<being-added-address>>`).
 
 A notice is printed *above* the prompt: the line the operator is typing is taken off, the notice is printed, and the prompt is drawn again with the typed text and the cursor where they were. Nothing typed is lost, and nothing typed becomes an answer.
 
@@ -180,9 +180,9 @@ A dialogue is never interrupted, and nothing is printed into it. Whatever the ev
 
 The first valid answer wins, from the web app or the console (the channels `web` and `cli`, named in the texts as `operator.console.channel.web` "web app" and `operator.console.channel.cli` "console"). When another channel answers first:
 
-* the console prints `– Q-007 was answered in the web app (iPad): Rebase onto main. Nothing was sent from here.` and the prompt's count falls from the next prompt on;
+* the console prints `– Q-007 was answered in the web app. Nothing was sent from here.` and the prompt's count falls from the next prompt on. The line names the channel alone: `decision.answered` carries the address, the revision and the channel, and neither the device nor the answer (link:../../specification/runtime-model/06-event-catalogue.adoc[Event Catalogue]);
 * a question open as a dialogue is closed, the input typed into it is dropped, and the console returns to its prompt;
-* an answer from the console that arrives too late is refused by the runtime (`already_answered`); where the answer came from another channel, the console prints the same line as above, never an error;
+* an answer from the console that arrives too late is refused by the runtime (`already_answered`); where the answer came from another channel, the console prints `– Q-007 was answered in the web app (iPad): Rebase onto main. Nothing was sent from here.`, with the device and the answer the refusal names, never an error;
 * a desktop notification of the question stays as the terminal shows it: OSC 9, the one sequence the console sends (<<notifications>>), cannot withdraw one.
 
 An answer over the console channel (`cli`) prints no such line: a console cannot tell its own answer from another console's, and it must never claim that nothing was sent from here about an answer one console may have sent.
@@ -410,6 +410,10 @@ The texts of the status block (`operator.console.status.*`), of the numbered lis
 |{id} was answered in the {channel} ({device}): {option}. Nothing was sent from here.
 |{id} wurde in der {channel} ({device}) beantwortet: {option}. Von hier wurde nichts gesendet.
 
+|`operator.console.question.answered_elsewhere_channel`
+|{id} was answered in the {channel}. Nothing was sent from here.
+|{id} wurde in der {channel} beantwortet. Von hier wurde nichts gesendet.
+
 |`operator.console.channel.web`
 |web app
 |Web-App
@@ -467,8 +471,8 @@ The texts of the status block (`operator.console.status.*`), of the numbered lis
 |Die Verlaufssuche gibt es auf diesem Terminal nicht; nutze Hoch und Runter.
 
 |`operator.console.notification.question`
-|{scope, select, epic {epic {name}} setup {the setup of {project}} entry {the start in {project}} other {plan {name}}} asks a question
-|{scope, select, epic {Epic {name}} setup {Das Setup von {project}} entry {Der Start in {project}} other {Plan {name}}} stellt eine Frage
+|{scope, select, epic {epic {name}} setup {the setup of {project}} entry {the start in {project}} machine {this machine} other {plan {name}}} asks a question
+|{scope, select, epic {Epic {name}} setup {Das Setup von {project}} entry {Der Start in {project}} machine {Diese Maschine} other {Plan {name}}} stellt eine Frage
 
 |`operator.console.notification.waiver`
 |plan {plan} asks for a waiver
