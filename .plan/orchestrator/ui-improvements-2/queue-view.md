@@ -4,7 +4,7 @@
 
 ## START HERE
 
-**Resume anchor**: 2026-12-27: PLAN-40 runs (the operator's word). PLAN-43 (#995) is analysed and archived. REQ-10 is filed and merged (core #1309, documentation #297). PLAN-3 stays parked. NEXT: PLAN-40's landing; nothing new is staged here, the follow-ups are in ui-improvements-3.
+**Resume anchor**: 2026-12-28: PLAN-40 runs in three parts: part 1 merged (#1024), part 2 is #1027 (open, in conflict with main), part 3 follows. NEXT: analyze PLAN-40 once, after part 3. PLAN-3 stays parked; before PLAN-UI3-9 (ui-improvements-3) is emitted, the operator says which of the two removes ChatPanel (PLAN-3 Deliverable 4 or WC-220). Nothing new is staged here, the follow-ups are in ui-improvements-3.
 **Phase**: orchestrating
 **Archived**: 41 rows in queue/archive/, 41 files in plans/archive/ and 7 charters in workstreams/archive/
 **Running**:
