@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { keepFocusOffThePage } from '../navigation/openedHeading';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
+  import { displayUnit } from '../display';
   import {
     apiClient,
     identityMarkRefusalOf,
@@ -44,6 +46,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Spinner from '../components/Spinner.svelte';
   import Button from '../components/Button.svelte';
+  import PathText from '../components/PathText.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import RowMenu from '../components/RowMenu.svelte';
   import TextArea from '../components/TextArea.svelte';
@@ -248,6 +251,21 @@
     showDecomposition,
     decompositionCommitted,
   );
+
+  /** The page's root, whose heading takes the focus a replaced step leaves behind. */
+  let pageRoot: HTMLElement | null = null;
+  /** The step the page stood on before this one. */
+  let previousStep: StartStep | null = null;
+  // A step replaces the act that led to it, and the focus would fall to the page: it goes to the
+  // step's heading (`navigation.adoc#keys`). The first step is the page opening, which the
+  // navigation places itself.
+  $: if (step !== previousStep) {
+    const first = previousStep === null || previousStep === 'checking';
+    previousStep = step;
+    if (!first && step !== 'checking') {
+      void keepFocusOffThePage(pageRoot, '[data-testid="wizard-page-card"]');
+    }
+  }
 
   /** The chat's subject: the entry the start opened. */
   $: chatTarget = chatTargetOf(entry?.entry_id);
@@ -760,20 +778,36 @@
     }
   }
 
+  /**
+   * Puts the focus into the field of the panel a chosen kind opened: the menu that had it closed,
+   * and the next thing the person does is fill that field (`navigation.adoc#keys`).
+   *
+   * @param panel the test id of the panel that opens
+   */
+  async function focusNewField(panel: string): Promise<void> {
+    await tick();
+    document
+      .querySelector<HTMLElement>(`[data-testid="${panel}"] :is(textarea, input)`)
+      ?.focus();
+  }
+
   function addSource(sourceKind: string): void {
     actionError = '';
     switch (sourceKind) {
       case 'description':
         addDescriptionOpen = true;
+        void focusNewField('description-editor');
         break;
       case 'documents':
         pickerOpen = true;
         break;
       case 'issue':
         issueOpen = true;
+        void focusNewField('issue-panel');
         break;
       case 'pull_request':
         prOpen = true;
+        void focusNewField('pr-panel');
         break;
       case 'local_changes':
         void openLocalChanges();
@@ -1257,7 +1291,11 @@
   </div>
 {/snippet}
 
-<div class="start-view" data-testid="start-view">
+<div
+  class="start-view"
+  data-testid="start-view"
+  bind:this={pageRoot}
+>
   <WizardPage
     sideOpen={chatDocked}
     onHideSide={hideStartChat}
@@ -1366,6 +1404,7 @@
               variant="secondary"
               data-testid="choose-recipe"
               disabled={busy || recipes.length === 0}
+              showReason={false}
               disabledReason={recipes.length === 0
                 ? $t('start.choose.no_recipe', { project: currentProject })
                 : undefined}
@@ -1463,7 +1502,7 @@
       {/if}
       {#if ready?.landing && ready.landing === 'landing.files'}
         <p class="start-view__hint" data-testid="ready-landing">
-          {$t('start.sources.local_changes_landing', { landing: ready.landing })}
+          {$t('start.sources.local_changes_landing', { landing: displayUnit(ready.landing, $t) })}
         </p>
       {/if}
     {:else if step === 'started'}
@@ -1490,26 +1529,6 @@
             {/key}
           </section>
         {/if}
-        <div class="start-view__actions">
-          {#if epic}
-            <Button
-              variant="secondary"
-              data-testid="started-decompose"
-              disabled={busy}
-              on:click={loadDecomposition}
-            >
-              {$t('start.step.decomposition')}
-            </Button>
-          {/if}
-          <Button
-            variant="ghost"
-            data-testid="started-back"
-            disabled={busy}
-            on:click={() => navigateTo('projects')}
-          >
-            {$t('start.started.back')}
-          </Button>
-        </div>
       </section>
     {:else if step === 'decomposition'}
       {#if decompositionCommitted}
@@ -1582,7 +1601,9 @@
         <SourceList
           sources={entry?.sources ?? []}
           offers={entry?.kind_offers ?? []}
-          canContinue={entry?.can_continue ?? false}
+          projectSettingsHref={currentProject
+            ? `/projects/${encodeURIComponent(currentProject)}?tab=setup`
+            : ''}
           chatAvailable={entry?.chat_available ?? false}
           chatDisabledReason={entry?.chat_disabled_reason ?? ''}
           chatCount={chatHiddenReplies}
@@ -1730,13 +1751,16 @@
               </p>
               <ul class="start-view__files list-rows">
                 {#each localPreview.changed_files as file}
-                  <li class="list-row">{file.path} · +{file.additions} −{file.deletions}</li>
+                  <li class="list-row start-view__file">
+                    <PathText path={file.path} />
+                    <span class="start-view__file-size">· +{file.additions} −{file.deletions}</span>
+                  </li>
                 {/each}
               </ul>
               {#if !localPreview.eligible}
                 <p class="start-view__error" data-testid="local-changes-ineligible">
                   {$t('start.sources.local_changes_landing', {
-                    landing: localPreview.landing ?? '',
+                    landing: displayUnit(localPreview.landing, $t),
                   })}
                 </p>
               {/if}
@@ -1840,10 +1864,30 @@
             },
           ]}
         />
+      {:else if step === 'started'}
+        <!-- Every way on from the started work stands in the card's foot, beside "Follow it". -->
+        <Button
+          variant="ghost"
+          data-testid="started-back"
+          disabled={busy}
+          on:click={() => navigateTo('projects')}
+        >
+          {$t('start.started.back')}
+        </Button>
+        {#if epic}
+          <Button
+            variant="secondary"
+            data-testid="started-decompose"
+            disabled={busy}
+            on:click={loadDecomposition}
+          >
+            {$t('start.step.decomposition')}
+          </Button>
+        {/if}
       {/if}
     </div>
 
-    <div slot="primary">
+    <div slot="primary" class="start-view__primary">
       {#if step === 'error'}
         <Button
           variant="primary"
@@ -1860,7 +1904,9 @@
           variant="primary"
           data-testid="source-continue"
           disabled={busy || !(entry?.can_continue ?? false)}
-          disabledReason={$t('start.sources.waits', { count: waitingSources })}
+          disabledReason={(entry?.can_continue ?? false)
+            ? undefined
+            : $t('start.sources.waits', { count: waitingSources })}
           on:click={continueToReady}
         >
           {$t('start.sources.continue')}
@@ -2065,10 +2111,26 @@
     border-block-start: 1px solid var(--color-border);
   }
 
+  /* A divider separates a panel from what stands above it: the first thing in the card has none. */
+  .start-view__panel:first-child {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+
   .start-view__actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  /* The step's main act with what it waits for beside it, or under it where the row is short. */
+  .start-view__primary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    min-inline-size: 0;
   }
 
   .start-view__hint,
@@ -2107,6 +2169,17 @@
     border: 0;
     border-block-end: 1px solid var(--color-border);
     border-radius: 0;
+  }
+
+  /* A changed file stays on one line: its path gives way in the middle, its size keeps its width. */
+  .start-view__files li.start-view__file {
+    flex-wrap: nowrap;
+    min-inline-size: 0;
+  }
+
+  .start-view__file-size {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .start-view__recipe-name {

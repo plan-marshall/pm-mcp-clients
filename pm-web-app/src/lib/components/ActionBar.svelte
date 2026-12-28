@@ -62,11 +62,21 @@
   // A state can name no primary act (a running plan's acts are pause, chat, settings and cancel):
   // the compact head then carries the first act the bar would draw as its main act.
   $: compactAct = primary ?? secondary[0] ?? null;
-  // At phone width the bar keeps one primary act — the first act when the state names no primary —
-  // and folds every other act into the overflow menu, so the two stand on one row.
-  $: shownPrimary = $phoneLayout ? (primary ?? secondary[0] ?? null) : primary;
-  $: shownSecondary = $phoneLayout ? [] : secondary;
-  $: shownOverflow = $phoneLayout ? rest.filter((act) => act !== shownPrimary) : overflow;
+  // At phone width the bar keeps one act beside the overflow menu, so the two stand on one row: the
+  // primary act, or the first act when the state names no primary. That first act keeps the weight
+  // it has at every other width: a state that asks for nothing has no filled act on a phone either
+  // (`interaction-affordances.adoc`, One primary act).
+  $: phoneFirst = primary ? null : (secondary[0] ?? null);
+  $: shownPrimary = primary ?? null;
+  $: shownSecondary = $phoneLayout ? (phoneFirst ? [phoneFirst] : []) : secondary;
+  $: shownOverflow = $phoneLayout ? rest.filter((act) => act !== phoneFirst) : overflow;
+  // The act that stands right before the menu shares a group with it that never breaks, so the
+  // menu's trigger cannot fall alone onto a line when the bar wraps.
+  $: tailAct =
+    shownOverflow.length > 0 ? (shownSecondary[shownSecondary.length - 1] ?? shownPrimary) : null;
+  $: primaryInTail = tailAct !== null && tailAct === shownPrimary;
+  $: leadSecondary =
+    tailAct !== null && !primaryInTail ? shownSecondary.slice(0, -1) : shownSecondary;
 
   async function handleTriggerClick(event: CustomEvent | MouseEvent): Promise<void> {
     overflowButton = (event.currentTarget as HTMLElement) ?? null;
@@ -108,6 +118,19 @@
   }
 </script>
 
+{#snippet actButton(act: ActionBarAct, variant: 'primary' | 'secondary')}
+  <Button
+    {variant}
+    disabled={busy || act.disabled}
+    disabledReason={act.disabledReason}
+    title={act.advisory}
+    data-testid={`action-${act.id}`}
+    on:click={(event) => chooseAct(act.id, event.currentTarget as HTMLElement)}
+  >
+    {act.label}{#if act.count}<CountBadge count={act.count} label={act.countLabel} />{/if}
+  </Button>
+{/snippet}
+
 {#if acts.length > 0}
   <div class="action-bar" data-testid="action-bar" bind:this={host}>
     {#if compact}
@@ -115,6 +138,7 @@
         <Button
           variant="secondary"
           disabled={busy || compactAct.disabled}
+          showReason={false}
           disabledReason={compactAct.disabledReason}
           title={compactAct.advisory}
           data-testid={`action-${compactAct.id}`}
@@ -127,63 +151,45 @@
         </Button>
       {/if}
     {:else}
-      {#if shownPrimary}
-        <Button
-          variant="primary"
-          disabled={busy || shownPrimary.disabled}
-          disabledReason={shownPrimary.disabledReason}
-          title={shownPrimary.advisory}
-          data-testid={`action-${shownPrimary.id}`}
-          on:click={(event) => chooseAct(shownPrimary.id, event.currentTarget as HTMLElement)}
-        >
-          {shownPrimary.label}{#if shownPrimary.count}<CountBadge
-              count={shownPrimary.count}
-              label={shownPrimary.countLabel}
-            />{/if}
-        </Button>
+      {#if shownPrimary && !primaryInTail}
+        {@render actButton(shownPrimary, 'primary')}
       {/if}
 
-      {#each shownSecondary as act (act.id)}
-        <Button
-          variant="secondary"
-          disabled={busy || act.disabled}
-          disabledReason={act.disabledReason}
-          title={act.advisory}
-          data-testid={`action-${act.id}`}
-          on:click={(event) => chooseAct(act.id, event.currentTarget as HTMLElement)}
-        >
-          {act.label}{#if act.count}<CountBadge
-              count={act.count}
-              label={act.countLabel}
-            />{/if}
-        </Button>
+      {#each leadSecondary as act (act.id)}
+        {@render actButton(act, 'secondary')}
       {/each}
 
       {#if shownOverflow.length > 0}
-        <div class="action-bar__overflow">
-          <IconButton
-            icon="act.more"
-            label={$t('web.common.more')}
-            advisory={$t('web.common.more.title')}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            disabled={busy}
-            data-testid="action-bar-overflow"
-            on:click={handleTriggerClick}
-          />
-          <ActMenu
-            bind:this={actMenu}
-            bind:open
-            items={shownOverflow}
-            label={$t('web.common.more')}
-            {busy}
-            confirmDestructive={false}
-            triggerElement={overflowButton}
-            onAct={(item) => onAct(item.id)}
-            onClose={() => {
-              open = false;
-            }}
-          />
+        <!-- The menu and the act before it wrap as one: "⋯" never stands alone on a line. -->
+        <div class="action-bar__tail">
+          {#if tailAct}
+            {@render actButton(tailAct, primaryInTail ? 'primary' : 'secondary')}
+          {/if}
+          <div class="action-bar__overflow">
+            <IconButton
+              icon="act.more"
+              label={$t('web.common.more')}
+              advisory={$t('web.common.more.title')}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              disabled={busy}
+              data-testid="action-bar-overflow"
+              on:click={handleTriggerClick}
+            />
+            <ActMenu
+              bind:this={actMenu}
+              bind:open
+              items={shownOverflow}
+              label={$t('web.common.more')}
+              {busy}
+              confirmDestructive={false}
+              triggerElement={overflowButton}
+              onAct={(item) => onAct(item.id)}
+              onClose={() => {
+                open = false;
+              }}
+            />
+          </div>
         </div>
       {/if}
     {/if}
@@ -203,6 +209,16 @@
     display: inline-flex;
   }
 
+  /* The last act and the menu: one group that does not break between the two. */
+  .action-bar__tail {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
   /* A phone keeps the primary act and the overflow menu on one row. */
   @media (max-width: 767px) {
     .action-bar {
@@ -213,7 +229,13 @@
       min-inline-size: 0;
     }
 
-    .action-bar > :global(.btn) {
+    /* The group fills the row there, so the menu keeps its place at the row's end. */
+    .action-bar__tail {
+      flex: 1 1 auto;
+    }
+
+    .action-bar > :global(.btn),
+    .action-bar__tail > :global(.btn) {
       flex: 0 1 auto;
       min-inline-size: 0;
       max-inline-size: 100%;

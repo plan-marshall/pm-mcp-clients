@@ -27,6 +27,31 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
     );
   });
 
+  // WR2-337: the started card has no rule above nothing, and both ways on stand in its foot.
+  test('puts both ways on into the foot of the started card, under one rule', async ({ page }) => {
+    await openStartSources(page);
+    await addDescription(page, 'Add a Codeberg provider for issues');
+    await continueAndStart(page);
+
+    const foot = page.getByTestId('wizard-page-footer');
+    await expect(foot.getByTestId('started-back')).toBeVisible();
+    await expect(foot.getByTestId('started-follow')).toBeVisible();
+    await expect(page.getByTestId('start-started').getByRole('button')).toHaveCount(0);
+
+    // The card's first part draws no divider above itself; the foot draws the one above the acts.
+    const rules = await page.getByTestId('wizard-page-card').evaluate((card) => ({
+      first: getComputedStyle(card.firstElementChild).borderTopWidth,
+      foot: getComputedStyle(card.querySelector('[data-testid="wizard-page-footer"]'))
+        .borderTopWidth,
+    }));
+    expect(rules).toEqual({ first: '0px', foot: '1px' });
+
+    // The two acts share a line.
+    const back = await foot.getByTestId('started-back').boundingBox();
+    const follow = await foot.getByTestId('started-follow').boundingBox();
+    expect(Math.abs(back.y + back.height / 2 - (follow.y + follow.height / 2))).toBeLessThan(2);
+  });
+
   test('runs a recipe and derives its plan id', async ({ page }) => {
     await page.getByRole('button', { name: 'Start the plan' }).click();
     await expect(page.getByTestId('start-choose')).toBeVisible();
@@ -185,8 +210,64 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
     await expect(pattern).toBeVisible();
     await expect(pattern).toContainText('There is no project to start work in');
     await expect(pattern.locator('.error-state')).toHaveCount(0);
+    // WR2-337: the step has no act for the card's foot, so the card draws no foot and no rule.
+    await expect(page.getByTestId('wizard-page-footer')).toBeHidden();
 
     await pattern.getByRole('button', { name: 'Choose a project' }).click();
     await expect(page.getByTestId('project-explorer-view')).toBeVisible({ timeout: 15000 });
+  });
+
+  for (const width of [1440, 1024, 768, 390]) {
+    test(`opens "Add a source" right below its trigger at ${width} px (WR2-166)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openStartSources(page);
+
+      const trigger = page.getByTestId('source-add-menu');
+      await trigger.click();
+      const menu = page.getByTestId('source-add').getByRole('menu');
+      await expect(menu).toBeVisible();
+      await expect(menu).toHaveAttribute('data-side', /^(start|end)$/);
+
+      const triggerBox = await trigger.boundingBox();
+      const menuBox = await menu.boundingBox();
+      // Below the trigger, starting with it or, where that side does not fit, ending with it.
+      expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+      expect(menuBox.y - (triggerBox.y + triggerBox.height)).toBeLessThanOrEqual(8);
+      const startsWithTrigger = Math.abs(menuBox.x - triggerBox.x) <= 1;
+      const endsWithTrigger =
+        Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width)) <= 1;
+      expect(startsWithTrigger || endsWithTrigger).toBe(true);
+      expect(menuBox.x).toBeGreaterThanOrEqual(0);
+      expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width);
+    });
+  }
+
+  test('prints what Continue waits for beside Continue, and Chat its own reason (WR2-161)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openStartSources(page);
+
+    const continued = page.getByTestId('source-continue');
+    await expect(continued).toBeDisabled();
+    const waits = page.locator('.start-view__primary .btn-reason');
+    await expect(waits).toBeVisible();
+    await expect(waits).toHaveText('waits for 1 source');
+    // The sentence stands once on the step, in the row of Continue.
+    await expect(page.getByText('waits for 1 source')).toHaveCount(1);
+    const continueBox = await continued.boundingBox();
+    const waitsBox = await waits.boundingBox();
+    expect(
+      Math.abs(waitsBox.y + waitsBox.height / 2 - (continueBox.y + continueBox.height / 2)),
+    ).toBeLessThan(continueBox.height);
+
+    const chat = page.getByTestId('source-chat');
+    await expect(chat).toBeDisabled();
+    const chatReason = page.locator('.source-list__footer .btn-reason');
+    await expect(chatReason).toBeVisible();
+    await expect(chatReason).toContainText('available once a source is stored');
+    await expect(page.getByTestId('source-list')).not.toContainText('waits for 1 source');
   });
 });

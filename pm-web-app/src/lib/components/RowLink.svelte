@@ -49,18 +49,22 @@
   class:row-link--current={current}
   class:row-link--compact={compact}
 >
-  <div class="row-link__grid" class:row-link__grid--kind={Boolean(kind)}>
-    {#if kind}<span class="row-link__kind">{@render kind()}</span>{/if}
-    {#if opens}
-      <a
-        class="row-link__title"
-        href={address}
-        aria-current={current ? 'page' : undefined}>{title}</a
-      >
-    {:else}
-      <span class="row-link__title">{title}</span>
-    {/if}
-    {#if tags}<span class="row-link__tags">{@render tags()}</span>{/if}
+  <div class="row-link__grid">
+    <span class="row-link__main">
+      <span class="row-link__head">
+        {#if kind}<span class="row-link__kind">{@render kind()}</span>{/if}
+        {#if opens}
+          <a
+            class="row-link__title"
+            href={address}
+            aria-current={current ? 'page' : undefined}>{title}</a
+          >
+        {:else}
+          <span class="row-link__title">{title}</span>
+        {/if}
+      </span>
+      {#if tags}<span class="row-link__tags">{@render tags()}</span>{/if}
+    </span>
     {#if detail}<span class="row-link__detail">{@render detail()}</span>{/if}
     {#if acts}<span class="row-link__acts">{@render acts()}</span>{/if}
   </div>
@@ -71,19 +75,25 @@
    * A row of 40 px, 32 px compact, and 44 px on a phone (components.adoc, States). It is one target:
    * the title's stretched target covers it, and the controls inside sit above that target.
    *
-   * The row's first line is kind mark, title, tags and the acts, the acts always the last element
-   * at the row's right end; the detail line runs below them over the whole width. The row is its
-   * own container, so a narrow row (a column, a list beside an open object) moves the tags onto a
-   * line of their own instead of letting the acts fall onto a line under the tags.
+   * The row has one form at every width (components-tags.adoc, One Fixed Place): the kind mark and
+   * the title lead, the tags follow on the same line and the acts end it. Where the title and the
+   * tags do not fit one line, the title keeps the first line with the acts and the tags take the
+   * line below, in their own order and flush to the same right end, so the state and its time stay
+   * last and the state dots of a list keep one edge. The line breaks by what the row holds, not at
+   * a width, so a row with room for both never turns round. The detail line runs below over the
+   * whole width.
+   *
+   * The row carries the rule and no radius: a radius on the element with the rule bends the rule's
+   * ends upwards. Its content is centred between the rule above and its own.
    */
   .row-link {
     position: relative;
-    display: block;
+    display: grid;
+    align-content: center;
     container-type: inline-size;
     min-block-size: 40px;
     padding: var(--space-1) var(--space-2);
     border-block-end: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
     color: var(--color-text-primary);
   }
 
@@ -106,6 +116,7 @@
      into a nested control does not ring the row, so the anchor's own ring is never doubled. */
   .row-link:has(a:focus-visible) {
     outline: 2px solid transparent;
+    border-radius: var(--radius-sm);
     box-shadow: var(--focus-ring);
   }
 
@@ -117,53 +128,57 @@
     min-block-size: 32px;
   }
 
+  /* The compact row's first line: 32 px less the row's own padding. */
+  .row-link--compact .row-link__head,
+  .row-link--compact .row-link__acts {
+    min-block-size: var(--space-6);
+  }
+
   .row-link__grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: 'title tags acts';
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'main acts';
+    align-items: start;
     column-gap: var(--space-2);
     row-gap: var(--space-1);
   }
 
-  .row-link__grid--kind {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: 'kind title tags acts';
+  /* The title's piece and the tags share a line while both fit, and part where they do not. */
+  .row-link__main {
+    grid-area: main;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    min-inline-size: 0;
   }
 
   /*
-   * A narrow row keeps its kind mark, title and acts on the first line and gives the tags a line of
-   * their own, flush to the row's right end: the acts never wrap below the tags and the state slot
-   * keeps one place in every row of the list.
+   * The kind mark and the title never part. The piece asks for the title's whole width, so the
+   * tags give way to the line below before a letter of the title does; a title longer than the
+   * row wraps there.
    */
-  @container (max-width: 48rem) {
-    .row-link__grid {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        'title acts'
-        'tags tags';
-    }
-
-    .row-link__grid--kind {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas:
-        'kind title acts'
-        'tags tags tags';
-    }
+  .row-link__head {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    min-block-size: var(--space-8);
   }
 
   .row-link__kind {
-    grid-area: kind;
     display: inline-flex;
+    flex: 0 0 auto;
   }
 
-  /* The title is one line of the fixed-height row: a long one is cut, never wrapped into a taller row. */
+  /* The title leads the row and is never cut: a long one wraps inside the row. */
   .row-link__title {
-    grid-area: title;
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     color: inherit;
     text-decoration: none;
   }
@@ -177,11 +192,12 @@
   }
 
   .row-link__tags {
-    grid-area: tags;
     display: inline-flex;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
+    margin-inline-start: auto;
     gap: var(--space-2);
     min-inline-size: 0;
     color: var(--color-text-secondary);
@@ -203,7 +219,9 @@
   /*
    * The controls lie above the link's stretched target: a positioned box paints after the target in
    * document order, so the row menu, the favourite and the chip stay targets of their own. No numeric
-   * layer is written here; the layer tokens are owned elsewhere.
+   * layer is written here; the layer tokens are owned elsewhere. The slot has the height of the
+   * row's first line, so the acts and the title stand on one axis also where the tags took a line
+   * of their own.
    */
   .row-link__acts {
     grid-area: acts;
@@ -213,6 +231,7 @@
     align-items: center;
     gap: var(--space-1);
     flex: 0 0 auto;
+    min-block-size: var(--space-8);
   }
 
   /*
@@ -233,6 +252,11 @@
   @media (max-width: 767px) {
     .row-link {
       min-block-size: 44px;
+    }
+
+    .row-link .row-link__head,
+    .row-link .row-link__acts {
+      min-block-size: calc(var(--space-8) + var(--space-1));
     }
   }
 </style>

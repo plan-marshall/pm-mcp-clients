@@ -1573,6 +1573,7 @@
           size="sm"
           data-testid="report-details"
           disabled={item.subject_deleted}
+          showReason={false}
           disabledReason={item.subject_deleted
             ? $t('report.action.details.deleted.title', {
                 item: subjectLabelOf(item),

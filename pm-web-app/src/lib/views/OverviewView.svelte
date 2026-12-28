@@ -1524,6 +1524,7 @@
             <Button
               variant="primary"
               disabled={selectedProject?.setup_needs_operator === true}
+              showReason={false}
               disabledReason={selectedProject?.setup_needs_operator ? $t('overview.project.setup') : undefined}
               on:click={() => openStartWork(selectedProjectId!, 'plan')}
             >
@@ -1532,6 +1533,7 @@
             <Button
               variant="secondary"
               disabled={selectedProject?.setup_needs_operator === true}
+              showReason={false}
               disabledReason={selectedProject?.setup_needs_operator ? $t('overview.project.setup') : undefined}
               on:click={() => openStartWork(selectedProjectId!, 'epic')}
             >

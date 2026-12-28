@@ -157,6 +157,10 @@ describe('StartView', () => {
 
     const pattern = await screen.findByTestId('start-no-project');
     expect(pattern).toHaveTextContent('There is no project to start work in');
+    // WR2-337: the step has no act for the card's foot, so no foot and no rule above nothing.
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('wizard-page-footer')).toHaveAttribute('hidden'),
+    );
     expect(pattern.querySelector('.error-state')).toBeNull();
     const card = pattern.querySelector<HTMLElement>('.empty-state');
     expect(card).not.toBeNull();
@@ -401,9 +405,32 @@ describe('StartView', () => {
       expect(panel).not.toContain('border-radius');
       expect(panel).not.toContain('border: 1px');
     });
+
+    it('draws no divider above a panel that is the first thing in the card (WR2-337)', () => {
+      const sheet = stylesheetOf(path.resolve(__dirname, 'StartView.svelte'));
+      const first = ruleOf(sheet, '.start-view__panel:first-child');
+
+      // A divider separates the panel from what stands above it; with nothing above, it has none.
+      expect(first).toContain('border-block-start: 0');
+      expect(first).toContain('padding-block-start: 0');
+    });
   });
 
   describe("the project's own repository (D3)", () => {
+    it('puts the focus into the field of the kind that was chosen in "Add a source" (WR2-265)', async () => {
+      arrangeOpen();
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(explorerWith('plan-marshall/demo'));
+
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+
+      await pickSource('issue');
+      await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('issue-input')));
+
+      await pickSource('pull_request');
+      await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('pr-input')));
+    });
+
     it('adds an issue of the own repository without a grant while the read is pending', async () => {
       arrangeOpen();
       let answer: (value: ReturnType<typeof explorerWith>) => void = () => {};
@@ -1097,6 +1124,21 @@ describe('StartView', () => {
       const describedBy = continued.getAttribute('aria-describedby');
       expect(describedBy).toBeTruthy();
       expect(document.getElementById(describedBy!)).toHaveTextContent('waits for 1 source');
+    });
+
+    it('prints what Continue waits for beside Continue, once on the step (WR2-161)', async () => {
+      arrangeOpen(sources({ can_continue: false, kind_offers: offersFor('plan') }));
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+
+      const continued = screen.getByTestId('source-continue');
+      const reason = continued.nextElementSibling as HTMLElement;
+      expect(reason).toHaveClass('btn-reason');
+      expect(reason).toHaveTextContent('waits for 1 source');
+      expect(screen.getAllByText('waits for 1 source')).toHaveLength(1);
+      expect(continued.parentElement).toHaveClass('start-view__primary');
+      const css = stylesheetOf(path.resolve(__dirname, './StartView.svelte'));
+      expect(ruleOf(css, '.start-view__primary')).toContain('gap: var(--space-2)');
     });
   });
 

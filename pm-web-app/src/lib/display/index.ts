@@ -259,3 +259,41 @@ export function formatChangeSize(
     unplanned: size.unplanned ?? 0,
   });
 }
+
+/** The five tones a `StatusLabel` draws its dot in (`components-tags.adoc#status-label`). */
+export type StateTone = 'neutral' | 'running' | 'attention' | 'danger' | 'success';
+
+/**
+ * The one table of the tones of a state: every view that draws a state's dot reads it here, so the
+ * same state has the same dot in a list, in a column and in a head.
+ *
+ * A state the table does not name is neutral. That is the rule of the design, not a gap: work that
+ * ended without success (cancelled, abandoned, aborted, released, handed back) and work that rests
+ * (staged, paused) carry the neutral dot, and red stays with what failed.
+ */
+const STATE_TONES: Readonly<Record<string, StateTone>> = {
+  running: 'running',
+  pausing: 'running',
+  landing: 'running',
+  waiting: 'attention',
+  waiting_for_you: 'attention',
+  held: 'attention',
+  stalled: 'attention',
+  overdue: 'attention',
+  failed: 'danger',
+  landing_failed: 'danger',
+  done: 'success',
+  merged: 'success',
+  ready: 'success',
+  completed: 'success',
+  shipped: 'success',
+};
+
+/**
+ * @param state a state, an outcome or a terminal reason as the runtime names it, in any case
+ * @returns the tone of its dot; neutral for a state the table does not name and for none
+ */
+export function stateTone(state: string | null | undefined): StateTone {
+  const key = state?.toLowerCase() ?? '';
+  return Object.hasOwn(STATE_TONES, key) ? STATE_TONES[key] : 'neutral';
+}

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import ActMenu, { type ActMenuItem } from './ActMenu.svelte';
 import { apiClient } from '../api/client';
 import { styleOf, rulesOf } from '../../test/templateStyle';
@@ -350,7 +350,7 @@ describe('ActMenu component', () => {
     expect(withoutReason).not.toHaveAttribute('aria-describedby');
   });
 
-  it('shows the disabled reason as a second line when the entry has focus', async () => {
+  it('shows the disabled reason as a second line under the label, at rest, not only under the focus (WR2-138)', () => {
     render(ActMenu, {
       props: {
         open: true,
@@ -368,14 +368,136 @@ describe('ActMenu component', () => {
 
     const item = screen.getByRole('menuitem', { name: /Locked task/ });
     const reasonEl = screen.getByText('Requires admin token');
+    const style = styleOf(path.resolve(__dirname, './ActMenu.svelte'));
+
     expect(reasonEl).toHaveClass('act-menu__reason');
-    expect(reasonEl).not.toHaveClass('act-menu__reason--visible');
+    expect(item).toContainElement(reasonEl);
+    expect(item.getAttribute('aria-describedby')).toBe(reasonEl.id);
+    // The line is drawn at rest: no rule hides it and no class waits for the focus.
+    expect(rulesOf(style, '.act-menu__reason').join(';')).not.toMatch(/display:\s*none/);
+    expect(style).not.toContain('act-menu__reason--visible');
+  });
 
-    await fireEvent.focus(item);
-    expect(reasonEl).toHaveClass('act-menu__reason--visible');
+  describe('the side that fits (WR2-005, WR2-166)', () => {
+    /**
+     * Lays out the menu's host at `hostLeft` with `hostWidth`, the menu `menuWidth` wide, in a
+     * viewport `viewport` wide.
+     */
+    function layOut(hostLeft: number, hostWidth: number, menuWidth: number, viewport: number): () => void {
+      const original = HTMLElement.prototype.getBoundingClientRect;
+      const innerWidth = window.innerWidth;
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewport });
+      const spy = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this.classList.contains('act-menu')) {
+            return DOMRect.fromRect({ x: 0, y: 40, width: menuWidth, height: 120 });
+          }
+          if (this.querySelector(':scope > .act-menu')) {
+            return DOMRect.fromRect({ x: hostLeft, y: 0, width: hostWidth, height: 34 });
+          }
+          return original.call(this);
+        });
+      return () => {
+        spy.mockRestore();
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: innerWidth });
+      };
+    }
 
-    await fireEvent.blur(item);
-    expect(reasonEl).not.toHaveClass('act-menu__reason--visible');
+    async function openMenu(props: Record<string, unknown> = {}): Promise<HTMLElement> {
+      render(ActMenu, { props: { open: true, label: 'Actions', items: sampleItems, ...props } });
+      const menu = screen.getByRole('menu');
+      await waitFor(() => expect(menu).toHaveAttribute('data-side'));
+      return menu;
+    }
+
+    it('stays at the inline end of its trigger where it fits there', async () => {
+      const restore = layOut(1300, 34, 220, 1440);
+      try {
+        const menu = await openMenu();
+
+        expect(menu).toHaveAttribute('data-side', 'end');
+        expect(menu).not.toHaveClass('act-menu--start');
+        expect(menu.style.translate).toBe('');
+      } finally {
+        restore();
+      }
+    });
+
+    it('turns to the inline start where the end would leave the viewport on the left', async () => {
+      // The phone's head of a plan: the trigger stands at 95 px, the menu is 220 px wide.
+      const restore = layOut(95, 44, 220, 390);
+      try {
+        const menu = await openMenu();
+
+        expect(menu).toHaveAttribute('data-side', 'start');
+        expect(menu).toHaveClass('act-menu--start');
+        expect(menu.style.translate).toBe('');
+      } finally {
+        restore();
+      }
+    });
+
+    it('opens at the inline start for a caller that asks for it, and turns to the end where the start does not fit', async () => {
+      const restoreFits = layOut(40, 120, 220, 1440);
+      try {
+        const menu = await openMenu({ align: 'start' });
+        expect(menu).toHaveAttribute('data-side', 'start');
+      } finally {
+        restoreFits();
+      }
+      cleanup();
+
+      const restoreTurns = layOut(1250, 120, 220, 1440);
+      try {
+        const menu = await openMenu({ align: 'start' });
+        expect(menu).toHaveAttribute('data-side', 'end');
+        expect(menu).not.toHaveClass('act-menu--start');
+      } finally {
+        restoreTurns();
+      }
+    });
+
+    it('moves into the viewport where neither side fits, so no entry lies beyond it', async () => {
+      // End: 150 + 44 - 300 = -106. Start: 150 + 300 = 450 > 390. The menu keeps its side and is
+      // moved by what it passes the edge with, plus the 8 px it keeps from the edge.
+      const restore = layOut(150, 44, 300, 390);
+      try {
+        const menu = await openMenu();
+
+        expect(menu).toHaveAttribute('data-side', 'end');
+        expect(menu.style.translate).toBe('114px');
+      } finally {
+        restore();
+      }
+    });
+
+    it('is placed again when the viewport changes its size', async () => {
+      const restore = layOut(1300, 34, 220, 1440);
+      let restoreNarrow = (): void => {};
+      try {
+        const menu = await openMenu();
+        expect(menu).toHaveAttribute('data-side', 'end');
+
+        restore();
+        restoreNarrow = layOut(95, 44, 220, 390);
+        await fireEvent(window, new Event('resize'));
+
+        await waitFor(() => expect(menu).toHaveAttribute('data-side', 'start'));
+      } finally {
+        restoreNarrow();
+      }
+    });
+
+    it('is as wide as its entries, capped to the viewport, and lets a long entry wrap', () => {
+      const style = styleOf(path.resolve(__dirname, './ActMenu.svelte'));
+      const menuRules = rulesOf(style, '.act-menu').join(';');
+
+      expect(menuRules).toContain('inline-size: max-content');
+      expect(menuRules).toMatch(/max-inline-size:\s*min\(20rem, calc\(100vw - 2 \* var\(--space-2\)\)\)/);
+      expect(rulesOf(style, '.act-menu--start').join(';')).toContain('inset-inline-start: 0');
+      expect(rulesOf(style, '.act-menu__label').join(';')).toContain('overflow-wrap: anywhere');
+    });
   });
 
   it('edge: a menu taller than the room is capped and scrolls', () => {

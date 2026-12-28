@@ -605,6 +605,32 @@ describe('ProjectOnboardingView component', () => {
     expect(screen.getByText('~/git/new-service')).toBeInTheDocument();
   });
 
+  it('presses the act of the path step with Enter: the step is a form (WR2-380)', async () => {
+    vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+      ...EMPTY_EXPLORER,
+      being_added: [{ ...BEING_ADDED.being_added[0]!, checkout_path: '~/git/new-service' }],
+    });
+    const startSpy = vi.spyOn(apiClient, 'startProjectOnboarding').mockResolvedValue({ ok: true });
+
+    render(ProjectOnboardingView, {});
+
+    const field = await screen.findByTestId('project-checkout-path');
+    const form = field.closest('form');
+    // Enter in the one field of a form presses its submit act, as the pairing code's field does.
+    expect(form).not.toBeNull();
+    expect(screen.getByTestId('project-checkout-start')).toHaveAttribute('type', 'submit');
+
+    // Without a path the act is not ready, and Enter starts nothing.
+    await fireEvent.submit(form!);
+    expect(startSpy).not.toHaveBeenCalled();
+
+    await fireEvent.input(field, { target: { value: '~/git/new-service' } });
+    await fireEvent.submit(form!);
+
+    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(startSpy).toHaveBeenCalledWith('~/git/new-service');
+  });
+
   it('announces a reload that fails after the run was shown (review)', async () => {
     const load = vi.spyOn(apiClient, 'getProjectOnboarding');
     load.mockResolvedValueOnce({

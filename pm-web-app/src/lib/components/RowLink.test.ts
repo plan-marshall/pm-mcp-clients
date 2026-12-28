@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import RowLink from './RowLink.svelte';
 import { AUTHORITY_FORM } from '../../test/appPathAuthorityForms';
 import { ruleOf, rulesOf, styleOf } from '../../test/templateStyle';
-import { blockOf, ruleOf as stylesheetRuleOf, stylesheetOf } from '../test/stylesheet';
+import { ruleOf as stylesheetRuleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * `RowLink` (components.adoc, RowLink): a row that opens the object it stands for. The title is the
@@ -184,10 +184,72 @@ describe('RowLink', () => {
     expect(STYLE).not.toMatch(/z-index/);
   });
 
-  it('keeps the title on one line of the fixed row', () => {
-    expect(ruleOf(STYLE, '.row-link__title')).toContain('text-overflow: ellipsis');
-    expect(ruleOf(STYLE, '.row-link__title')).toContain('white-space: nowrap');
-    expect(ruleOf(STYLE, '.row-link__title')).toContain('min-inline-size: 0');
+  it('lets the title wrap before it is cut: it is never shortened to make room for a tag (WR2-079)', () => {
+    const title = ruleOf(STYLE, '.row-link__title');
+    expect(title).toContain('overflow-wrap: anywhere');
+    expect(title).toContain('min-inline-size: 0');
+    expect(title).not.toContain('white-space: nowrap');
+    expect(title).not.toContain('text-overflow: ellipsis');
+    // The title keeps its whole width as its base, so the line breaks before the tags, not in it.
+    expect(ruleOf(STYLE, '.row-link__head')).toContain('flex: 0 1 auto');
+  });
+
+  it('puts the title first and the facts after it on one wrapping line, the state last (WR2-149)', () => {
+    const { container } = render(RowLink, {
+      props: {
+        href: '/plans/a',
+        title: 'Fix Relay Transport',
+        kind: KIND,
+        tags: TAGS,
+        acts: ACTS,
+      },
+    });
+
+    const main = container.querySelector('.row-link__main') as HTMLElement;
+    expect(main).not.toBeNull();
+    // Kind mark and title are one piece that never parts; the tags follow it and may take the
+    // line below, flush to the same right end, so the state dots of a list keep one edge.
+    expect(Array.from(main.children).map((child) => child.className.split(' ')[0])).toEqual([
+      'row-link__head',
+      'row-link__tags',
+    ]);
+    const head = main.querySelector('.row-link__head') as HTMLElement;
+    expect(head).toContainElement(screen.getByTestId('row-kind'));
+    expect(head.querySelector('.row-link__title')).toHaveTextContent('Fix Relay Transport');
+    expect(main).not.toContainElement(screen.getByTestId('row-menu'));
+
+    const rule = ruleOf(STYLE, '.row-link__main');
+    expect(rule).toContain('display: flex');
+    expect(rule).toContain('flex-wrap: wrap');
+    expect(rule).toContain('justify-content: space-between');
+    expect(ruleOf(STYLE, '.row-link__head')).toContain('flex-wrap: nowrap');
+    const tags = ruleOf(STYLE, '.row-link__tags');
+    expect(tags).toContain('margin-inline-start: auto');
+    expect(tags).toContain('justify-content: flex-end');
+  });
+
+  it('keeps the acts on the first line at every width: no width turns the row round (WR2-035)', () => {
+    // The tags wrap where they do not fit beside the title; no container rule moves them below the
+    // acts in a row that has room for both.
+    expect(STYLE).not.toContain('@container');
+    const grid = ruleOf(STYLE, '.row-link__grid');
+    expect(grid).toContain('grid-template-columns: minmax(0, 1fr) auto');
+    expect(grid).toContain("grid-template-areas: 'main acts'");
+    expect(grid).toContain('align-items: start');
+    expect(ruleOf(STYLE, '.row-link__main')).toContain('grid-area: main');
+    expect(ruleOf(STYLE, '.row-link__acts')).toContain('grid-area: acts');
+  });
+
+  it('draws the rule straight and centres the row between two rules (WR2-283)', () => {
+    const row = ruleOf(STYLE, '.row-link');
+    // A radius on the element that carries the rule bends the rule's ends upwards.
+    expect(row).not.toContain('border-radius');
+    expect(row).toContain('border-block-end: 1px solid var(--color-border)');
+    expect(row).toContain('display: grid');
+    expect(row).toContain('align-content: center');
+    // The first line has one height for the title and for the acts, so both stand on one axis.
+    expect(ruleOf(STYLE, '.row-link__head')).toContain('min-block-size: var(--space-8)');
+    expect(ruleOf(STYLE, '.row-link__acts')).toContain('min-block-size: var(--space-8)');
   });
 
   it('draws the selected row on the brand-subtle ground', () => {
@@ -207,8 +269,7 @@ describe('RowLink', () => {
     expect(ruleOf(STYLE, '.row-link__grid')).toContain('grid-template-areas');
     expect(ruleOf(STYLE, '.row-link__title')).toContain('min-inline-size: 0');
     expect(ruleOf(STYLE, '.row-link__tags')).toContain('flex-wrap: wrap');
-    const narrow = blockOf(STYLE, '@container (max-width: 48rem)');
-    expect(ruleOf(narrow, '.row-link__grid--kind')).toContain('tags tags tags');
+    expect(ruleOf(STYLE, '.row-link__tags')).toContain('min-inline-size: 0');
   });
 
   it('keeps a copy chip in the tags slot above the stretched target', () => {

@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { t } from '../i18n';
   import Button from './Button.svelte';
+  import PathText from './PathText.svelte';
   import {
     apiClient,
     type LocalChangesPreview,
@@ -79,7 +80,7 @@
     <ul class="local-changes__files list-rows" data-testid="local-files">
       {#each preview.changed_files as file (file.path)}
         <li class="local-changes__file list-row" data-testid="local-file">
-          <span class="local-changes__path">{file.path}</span>
+          <PathText path={file.path} />
           <span class="local-changes__add" data-testid="local-additions">
             {$t('git_sources.local.line_additions', { additions: file.additions })}
           </span>
@@ -154,15 +155,15 @@
     font-size: var(--text-sm);
   }
 
-  .local-changes__path {
-    overflow-wrap: anywhere;
-  }
-
+  /* The counts keep their width; the path beside them gives way in its middle (`PathText`). */
   .local-changes__add {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
     color: var(--color-success);
   }
 
   .local-changes__del {
+    flex: 0 0 auto;
     color: var(--color-danger);
   }
 

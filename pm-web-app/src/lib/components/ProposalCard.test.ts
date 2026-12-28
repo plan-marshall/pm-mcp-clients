@@ -157,6 +157,22 @@ describe('ProposalCard', () => {
     expect(screen.getByRole('button', { name: 'Reject' })).not.toHaveAttribute('aria-disabled');
   });
 
+  it('says beside Accept why it is refused where no finding line says it', () => {
+    render(ProposalCard, {
+      props: { proposal: makeProposal({ state: 'refused', finding: null }) },
+    });
+
+    const accept = screen.getByRole('button', { name: 'Accept' });
+    const reason = (accept.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id))
+      .find((element) => element?.classList.contains('btn-reason'));
+
+    expect(screen.queryByTestId('proposal-finding')).toBeNull();
+    expect(reason).toBeVisible();
+    expect(reason?.textContent?.trim()).not.toBe('');
+  });
+
   it('folds a lapsed proposal into its line, which wins over a finding', () => {
     render(ProposalCard, {
       props: {

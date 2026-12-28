@@ -155,7 +155,11 @@ test.describe('The setup chat is a modal dialog (UA-002, UA-021 input)', () => {
 
           const box = await dialog.boundingBox();
           const noSidewaysScroll = await page.evaluate(
-            () => document.documentElement.scrollWidth <= window.innerWidth,
+            () =>
+              document.documentElement.scrollWidth <= window.innerWidth &&
+              // Nothing leaves the content sideways either.
+              (document.querySelector('#main-content')?.scrollWidth ?? 0) <=
+                (document.querySelector('#main-content')?.clientWidth ?? 0) + 1,
           );
           const titleVisible = await dialog
             .getByRole('heading', { name: TITLES[locale] })
@@ -262,6 +266,58 @@ test.describe('Projects lens (UC-PRJ-1..3)', () => {
     expect(second.y).toBeGreaterThan(first.y);
   });
 
+  // WR2-380: the path of a new project is a form, so Enter presses "Start the setup".
+  test('starts the setup of a new project with Enter in the path field', async ({ page }) => {
+    await page.goto('/projects/onboarding');
+    const field = page.getByTestId('project-checkout-path');
+    await expect(field).toBeVisible({ timeout: 15000 });
+
+    // Enter with no path starts nothing: the act is not ready.
+    let started = 0;
+    page.on('request', (sent) => {
+      if (sent.method() === 'POST' && sent.url().endsWith('/api/v1/project-onboardings')) {
+        started += 1;
+      }
+    });
+    await field.press('Enter');
+    await expect(page.getByTestId('project-checkout-start')).toBeDisabled();
+    expect(started).toBe(0);
+
+    await field.fill('~/git/new-service');
+    const start = page.waitForRequest(
+      (sent) => sent.method() === 'POST' && sent.url().endsWith('/api/v1/project-onboardings'),
+    );
+    await field.press('Enter');
+    expect((await start).postDataJSON()).toEqual({ path: '~/git/new-service' });
+  });
+
+  // WR2-288: the state word stands on the line of its dot, not about 5 px below it.
+  test('sets the state word of a project row on the line of its dot', async ({ page }) => {
+    const labels = page.getByTestId('project-explorer-view').locator('.status-label');
+    await expect(labels.first()).toBeVisible();
+    const offsets = await labels.evaluateAll((elements) =>
+      elements
+        .filter((label) => label.getClientRects().length > 0)
+        .map((label) => {
+          const dot = label.querySelector('.status-label__dot').getBoundingClientRect();
+          const word = label.querySelector('.status-label__word');
+          // The word's first letter: a wrapped word keeps the dot on its first line.
+          const first = document.createRange();
+          first.setStart(word.firstChild, 0);
+          first.setEnd(word.firstChild, 1);
+          const line = first.getBoundingClientRect();
+          return {
+            word: word.textContent,
+            offset: Math.abs((dot.top + dot.bottom) / 2 - (line.top + line.bottom) / 2),
+          };
+        }),
+    );
+    expect(offsets.length).toBeGreaterThan(0);
+    for (const { word, offset } of offsets) {
+      expect(offset, `the dot of "${word}" stands on the word's line`).toBeLessThanOrEqual(2.5);
+    }
+  });
+
   test('keeps every project name readable beside the open project page at 1440 px in German, with the three acts in reach', async ({
     page,
   }) => {
@@ -311,8 +367,11 @@ test.describe('Projects lens (UC-PRJ-1..3)', () => {
     expect(reading.twelve).toBeGreaterThan(60);
     expect(reading.rows.length).toBeGreaterThanOrEqual(8);
     for (const row of reading.rows) {
-      // No name is narrower than the first twelve characters of the longest one …
-      expect(row.shown, `${row.id} shows ${row.shown} px`).toBeGreaterThanOrEqual(reading.twelve);
+      // No name is narrower than the first twelve characters of the longest one, unless the name
+      // itself is shorter than that …
+      expect(row.shown, `${row.id} shows ${row.shown} px`).toBeGreaterThanOrEqual(
+        Math.min(reading.twelve, row.needed),
+      );
       // … and here every name is shown whole, because the acts stand on a line below it.
       expect(row.shown, `${row.id} is cut`).toBeGreaterThanOrEqual(row.needed);
       expect(row.acts, `${row.id} keeps its three acts`).toBe(3);
@@ -445,5 +504,256 @@ test.describe('Projects lens (UC-PRJ-1..3)', () => {
     const addPlan = page.getByTestId('section-recent').getByTestId('add-plan-plan-marshall');
     await expect(addPlan).toHaveAttribute('aria-disabled', 'true');
     await expect(addPlan).toHaveAttribute('title', /plan-marshall is not ready: setup/);
+  });
+});
+
+/**
+ * The rows and the head of the Projects lens in narrow windows and in the list column, and the dots
+ * of a project's work (PLAN-UI3-6: WR2-064, -149, -151, -294, -335, -339, -342). The scenario is
+ * `running-work`: its project has a plan that waits, one that runs and one that is paused, and
+ * ended work of every outcome.
+ */
+test.describe('Projects lens: narrow rows, the head and the state dots (PLAN-UI3-6)', () => {
+  test.beforeEach(async ({ page, request }) => {
+    await switchScenario(request, 'running-work');
+    await pair(page, request);
+  });
+
+  test.afterAll(async ({ request }) => {
+    try {
+      await switchScenario(request, 'web-pairing');
+    } catch {
+      // Best-effort cleanup.
+    }
+  });
+
+  test('gives a narrow project row one order: the name, the facts with the state last, the acts, and no web address (WR2-149)', async ({
+    page,
+  }) => {
+    for (const locale of ['en', 'de']) {
+      await page.evaluate((active) => localStorage.setItem('pm_locale', active), locale);
+
+      // The phone: the name, below it the facts from the row's edge with the state last, the acts.
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto('/projects');
+      await expect(page.getByTestId('section-all-projects')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      const phone = await page
+        .getByTestId('section-all-projects')
+        .locator('[data-testid^="project-row-"]')
+        .evaluateAll((rows) =>
+          rows.map((row) => {
+            const box = row.getBoundingClientRect();
+            const title = row.querySelector('.row-link__title').getBoundingClientRect();
+            const tags = row.querySelector('.row-link__tags');
+            const facts = [...tags.children].filter((fact) => fact.getClientRects().length > 0);
+            const first = facts[0].getBoundingClientRect();
+            const state = tags.querySelector('.status-label').getBoundingClientRect();
+            const acts = row.querySelector('.row-link__acts').getBoundingClientRect();
+            const address = row.querySelector('.row-link__detail');
+            return {
+              id: row.getAttribute('data-testid'),
+              factsBelowName: first.top >= title.bottom - 1,
+              factsFromRowEdge: first.left - box.left,
+              stateLast: facts.every((fact) => {
+                const rect = fact.getBoundingClientRect();
+                return (
+                  rect.top <= state.top + 1 &&
+                  (rect.bottom <= state.top + 1 || rect.left <= state.left)
+                );
+              }),
+              actsBelowFacts: acts.top >= state.bottom - 1,
+              addressShown: address !== null && address.getClientRects().length > 0,
+              overflow: row.scrollWidth - row.clientWidth,
+            };
+          }),
+        );
+      expect(phone.length).toBeGreaterThan(1);
+      for (const row of phone) {
+        const where = `390 px ${locale}: ${row.id}`;
+        expect(row.factsBelowName, `${where}: the facts stand below the name`).toBe(true);
+        expect(
+          row.factsFromRowEdge,
+          `${where}: the facts start at the row's edge`,
+        ).toBeLessThanOrEqual(12);
+        expect(row.stateLast, `${where}: the state is the last fact`).toBe(true);
+        expect(row.actsBelowFacts, `${where}: the acts follow the facts`).toBe(true);
+        expect(row.addressShown, `${where}: the web address is left out`).toBe(false);
+        expect(row.overflow, `${where}: nothing of the row is cut`).toBeLessThanOrEqual(1);
+      }
+
+      // The list column beside an open project: two lines, the state on the line of the acts.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/projects/pm-mcp-clients');
+      await expect(page.getByTestId('project-page')).toBeVisible();
+      const column = await page
+        .getByTestId('section-all-projects')
+        .locator('[data-testid^="project-row-"]')
+        .evaluateAll((rows) =>
+          rows.map((row) => {
+            const box = row.getBoundingClientRect();
+            const title = row.querySelector('.row-link__title').getBoundingClientRect();
+            const state = row
+              .querySelector('.row-link__tags .status-label')
+              .getBoundingClientRect();
+            const acts = row.querySelector('.row-link__acts').getBoundingClientRect();
+            return {
+              id: row.getAttribute('data-testid'),
+              stateBelowName: state.top >= title.bottom - 1,
+              stateFromRowEdge: state.left - box.left,
+              stateOnActsLine: state.top < acts.bottom && state.bottom > acts.top,
+            };
+          }),
+        );
+      expect(column.length).toBeGreaterThan(1);
+      for (const row of column) {
+        const where = `list column ${locale}: ${row.id}`;
+        expect(row.stateBelowName, `${where}: the state stands below the name`).toBe(true);
+        expect(
+          row.stateFromRowEdge,
+          `${where}: the state starts at the row's edge`,
+        ).toBeLessThanOrEqual(12);
+        expect(row.stateOnActsLine, `${where}: the state shares the line of the acts`).toBe(true);
+      }
+    }
+  });
+
+  test('keeps the star beside the project name in the head at 1024, 768 and 390 px (WR2-335)', async ({
+    page,
+  }) => {
+    for (const locale of ['en', 'de']) {
+      await page.evaluate((active) => localStorage.setItem('pm_locale', active), locale);
+      for (const width of [1024, 768, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/projects/pm-mcp-core');
+        await expect(page.getByTestId('project-page')).toBeVisible();
+        const place = await page.getByTestId('project-page').evaluate((card) => {
+          const title = card.querySelector('#project-page-title').getBoundingClientRect();
+          const star = card
+            .querySelector('[data-testid="project-page-favourite"]')
+            .getBoundingClientRect();
+          return {
+            onNameLine: star.top < title.bottom && star.bottom > title.top,
+            afterName: star.left >= title.left,
+            overflow: card.scrollWidth - card.clientWidth,
+          };
+        });
+        const where = `${width} px ${locale}`;
+        expect(place.onNameLine, `${where}: the star stands on the name's line`).toBe(true);
+        expect(place.afterName, `${where}: the star follows the name`).toBe(true);
+        expect(place.overflow, `${where}: the head is not cut`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test("keeps a gap between the list and the object's card, and the whole focus ring of the filter (WR2-294, WR2-339)", async ({
+    page,
+  }) => {
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/projects/pm-mcp-clients');
+      await expect(page.getByTestId('project-page')).toBeVisible();
+      const gap = await page.evaluate(() => {
+        const card = document.querySelector('[data-testid="project-page"]').getBoundingClientRect();
+        const add = document
+          .querySelector('[data-testid="add-project-btn"]')
+          .getBoundingClientRect();
+        const rows = [...document.querySelectorAll('.projects-list .row-link')].map(
+          (row) => card.left - row.getBoundingClientRect().right,
+        );
+        return { add: card.left - add.right, rows: Math.min(...rows) };
+      });
+      expect(gap.add, `${width} px: Add a project ends before the card`).toBeGreaterThanOrEqual(8);
+      expect(gap.rows, `${width} px: the rows end before the card`).toBeGreaterThanOrEqual(8);
+    }
+
+    for (const width of [1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/projects');
+      const filter = page.getByTestId('project-explorer-view').getByRole('searchbox').first();
+      await expect(filter).toBeVisible();
+      await filter.focus();
+      // The ring is drawn outside the field: the column that cuts what leaves it has to keep room.
+      const room = await filter.evaluate((input) => {
+        const box = input.getBoundingClientRect();
+        let clip = input.parentElement;
+        while (clip !== null && getComputedStyle(clip).overflowX === 'visible') {
+          clip = clip.parentElement;
+        }
+        const edge = (clip ?? document.documentElement).getBoundingClientRect();
+        return { start: box.left - edge.left, end: edge.right - box.right };
+      });
+      expect(room.start, `${width} px: room for the ring at the start`).toBeGreaterThanOrEqual(3);
+      expect(room.end, `${width} px: room for the ring at the end`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test('gives each plan of a project the dot of its state, and ended work without success the neutral dot (WR2-151, WR2-064)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/projects/pm-mcp-clients');
+    const work = page.getByTestId('project-page-work');
+    await expect(work).toBeVisible();
+
+    /** The tone of the state label that carries the word, within a scope. */
+    const toneOf = async (scope, word) =>
+      scope
+        .locator('.status-label', { hasText: word })
+        .first()
+        .evaluate((label) =>
+          [...label.classList].find((name) => /^status-label--(?!fixed)/.test(name)),
+        );
+    expect(await toneOf(work, 'waiting for you')).toBe('status-label--attention');
+    expect(await toneOf(work, 'running')).toBe('status-label--running');
+    expect(await toneOf(work, 'paused')).toBe('status-label--neutral');
+
+    await page.getByTestId('project-ended-toggle').click();
+    const ended = page.getByTestId('project-ended-rows');
+    await expect(ended).toBeVisible();
+    expect(await toneOf(ended, 'cancelled')).toBe('status-label--neutral');
+    expect(await toneOf(ended, 'abandoned')).toBe('status-label--neutral');
+    expect(await toneOf(ended, 'merged')).toBe('status-label--success');
+  });
+
+  test('draws ended work on the phone as the name with its kind mark, then the outcome and the time (WR2-342)', async ({
+    page,
+  }) => {
+    for (const locale of ['en', 'de']) {
+      await page.evaluate((active) => localStorage.setItem('pm_locale', active), locale);
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto('/projects/pm-mcp-clients');
+      await page.getByTestId('project-ended-toggle').click();
+      const list = page.getByTestId('project-ended-rows');
+      await expect(list).toBeVisible();
+      const rows = await list.locator('> li').evaluateAll((items) =>
+        items.map((item) => {
+          const title = item.querySelector('.row-link__title');
+          const name = title.getBoundingClientRect();
+          const time = item.querySelector('.project-ended-time');
+          const state = item.querySelector('.status-label').getBoundingClientRect();
+          const lineOf = (element) => parseFloat(getComputedStyle(element).lineHeight);
+          return {
+            name: title.textContent.trim(),
+            kindMark: item.querySelector('.row-link__head .kind-mark') !== null,
+            nameWhole: title.scrollWidth <= title.clientWidth + 1,
+            timeOneLine: time.getBoundingClientRect().height <= lineOf(time) * 1.5,
+            factsBesideOrBelow: state.left >= name.right || state.top >= name.bottom - 1,
+            overflow: item.scrollWidth - item.clientWidth,
+          };
+        }),
+      );
+      expect(rows.length).toBeGreaterThan(2);
+      for (const row of rows) {
+        const where = `390 px ${locale}: ${row.name}`;
+        expect(row.kindMark, `${where}: the row has its kind mark`).toBe(true);
+        expect(row.nameWhole, `${where}: the name is not cut`).toBe(true);
+        expect(row.timeOneLine, `${where}: the time stands on one line`).toBe(true);
+        expect(row.factsBesideOrBelow, `${where}: the outcome stands after or below the name`).toBe(
+          true,
+        );
+        expect(row.overflow, `${where}: nothing of the row is cut`).toBeLessThanOrEqual(1);
+      }
+    }
   });
 });

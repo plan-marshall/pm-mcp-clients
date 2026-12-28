@@ -270,7 +270,6 @@
 
   .radio-option__input {
     margin: 0;
-    accent-color: var(--color-brand);
     cursor: pointer;
   }
 

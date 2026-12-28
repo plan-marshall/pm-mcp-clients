@@ -229,6 +229,7 @@
       variant="secondary"
       icon={stop ? 'act.stop' : 'act.send'}
       disabled={stop ? false : disabled}
+      showReason={false}
       disabledReason={stop ? undefined : disabledReason}
       data-testid={submitTestid}
       onclick={act}

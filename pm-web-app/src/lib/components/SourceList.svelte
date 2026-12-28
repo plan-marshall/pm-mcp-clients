@@ -3,19 +3,25 @@
   import { t, currentLocale } from '../i18n';
   import type { SourceKindOffer, StartSource } from '../api/client';
   import { failureMessage, offerReason, resetTime, settledSource } from '../start/sourceLabels';
+  import { displayUnit } from '../display';
   import Icon from './Icon.svelte';
   import Button from './Button.svelte';
   import CountBadge from './CountBadge.svelte';
+  import PathText from './PathText.svelte';
   import ActMenu, { type ActMenuItem } from './ActMenu.svelte';
 
   export let sources: StartSource[] = [];
   export let offers: SourceKindOffer[] = [];
-  export let canContinue = false;
   export let chatAvailable = false;
   export let chatDisabledReason = '';
   /** The replies that arrived while the chat was hidden, which the chat's act counts. */
   export let chatCount = 0;
   export let busy = false;
+  /**
+   * The address of the project's settings, where its landing is changed: the way the add menu
+   * offers under a kind the landing refuses (`starting-work.adoc#landing-refused`).
+   */
+  export let projectSettingsHref = '';
   export let onAdd: (kind: string) => void = () => {};
   export let onRemove: (sourceId: string) => void = () => {};
   export let onRetry: (sourceId: string) => void = () => {};
@@ -29,15 +35,32 @@
   let addOpen = false;
   let addTrigger: HTMLButtonElement | null = null;
 
+  /** The reason key of a kind the project's landing refuses. */
+  const LANDING_REFUSED = 'start.sources.local_changes_landing';
+
+  /**
+   * @param offer a kind the entry does not offer
+   * @returns its reason with the landing named in plain words, never by its id
+   */
+  function plainReason(offer: SourceKindOffer): string {
+    const landing = offer.reason_args?.landing;
+    const named =
+      typeof landing === 'string'
+        ? { ...offer, reason_args: { ...offer.reason_args, landing: displayUnit(landing, $t) } }
+        : offer;
+    return offerReason(named, $t);
+  }
+
   $: addItems = offers.map(
     (offer): ActMenuItem => ({
       id: offer.kind,
       label: $t('start.source.add', { kind: $t(`start.source.${offer.kind}`) }),
       disabled: !offer.available,
-      disabledReason: offer.available ? undefined : offerReason(offer, $t),
+      disabledReason: offer.available ? undefined : plainReason(offer),
       onclick: () => onAdd(offer.kind),
     }),
   );
+  $: landingRefused = offers.some((offer) => !offer.available && offer.reason_key === LANDING_REFUSED);
 
   let now = Date.now();
   let acceptSourceId = '';
@@ -51,9 +74,6 @@
   onDestroy(() => {
     if (timer) clearInterval(timer);
   });
-
-  /** The sources that still owe a state before Continue may be offered. */
-  $: waiting = sources.length === 0 ? 1 : sources.filter((source) => !settledSource(source)).length;
 
   function stateText(source: StartSource): string {
     if ((source.state === 'failed' || source.state === 'unscreened') && source.failure) {
@@ -200,7 +220,7 @@
             <span>{$t('start.pr.files_untrusted', { count: changedFiles(source) })}</span>
             <ul>
               {#each source.changed_files ?? [] as file}
-                <li class:untrusted={file.untrusted}>{file.path}</li>
+                <li class:untrusted={file.untrusted}><PathText path={file.path} /></li>
               {/each}
             </ul>
           </div>
@@ -248,9 +268,22 @@
       label={$t('start.action.add_source')}
       open={addOpen}
       {busy}
+      align="start"
       triggerElement={addTrigger}
       onClose={() => (addOpen = false)}
-    />
+    >
+      {#if landingRefused && projectSettingsHref}
+        <a
+          class="source-list__settings"
+          role="menuitem"
+          tabindex="-1"
+          href={projectSettingsHref}
+          data-testid="source-add-settings"
+        >
+          {$t('start.sources.project_settings')}
+        </a>
+      {/if}
+    </ActMenu>
   </div>
 
   <div class="source-list__footer">
@@ -269,11 +302,6 @@
         />
       {/if}
     </Button>
-    {#if !canContinue}
-      <span class="source-list__waits" data-testid="source-waits">
-        {$t('start.sources.waits', { count: waiting })}
-      </span>
-    {/if}
   </div>
 </section>
 
@@ -356,8 +384,7 @@
   }
 
   .source-line__span,
-  .source-line__reason,
-  .source-list__waits {
+  .source-line__reason {
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
@@ -377,6 +404,13 @@
     padding-left: var(--space-4);
   }
 
+  /* The row gives a path its whole width, so `PathText` shortens it there and nowhere earlier. */
+  .source-line__files,
+  .source-line__files li {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
   .source-line__files li.untrusted {
     color: var(--color-text-primary);
   }
@@ -389,8 +423,24 @@
     gap: var(--space-2, 0.5rem);
   }
 
+  /* The menu's host is the trigger alone, so the menu opens right below it. */
   .source-list__add {
     position: relative;
+    align-self: flex-start;
+  }
+
+  /* The way to the setting that refuses a kind, the last line of the menu. */
+  .source-list__settings {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    line-height: var(--line-height-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .source-list__settings:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring);
   }
 
   @media (max-width: 640px) {

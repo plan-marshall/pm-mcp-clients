@@ -1249,6 +1249,64 @@ describe('the one project page', () => {
     expect(within(endedRows).getByText('completed')).toBeVisible();
   });
 
+  it('gives each running-work row the dot of its own state and an ended row the neutral dot unless it failed (WR2-151, WR2-064)', async () => {
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients', objectTab: null }),
+    );
+    const plan = (plan_id: string, phase_state: string) => ({
+      plan_id,
+      title: plan_id,
+      current_phase: 'execute',
+      phase_state,
+    });
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [
+        plan('plan-waiting', 'waiting_for_you'),
+        plan('plan-running', 'running'),
+        plan('plan-paused', 'paused'),
+      ],
+      epics: [],
+      alongside_landings: [],
+    });
+    const ended = (id: string, outcome: string) => ({
+      id,
+      kind: 'plan' as const,
+      title: id,
+      outcome,
+      ended_at: '2026-10-15T10:00:00Z',
+    });
+    vi.spyOn(apiClient, 'getEndedWork').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      page: 1,
+      total_pages: 1,
+      has_newer: false,
+      has_older: false,
+      items: [
+        ended('ended-cancelled', 'cancelled'),
+        ended('ended-abandoned', 'abandoned'),
+        ended('ended-failed', 'failed'),
+      ],
+    });
+
+    render(ProjectExplorerView);
+
+    const workPanel = await screen.findByTestId('project-page-work');
+    const toneOf = (scope: HTMLElement, title: string) =>
+      within(scope).getByText(title).closest('li, tr')?.querySelector('.status-label')?.className ??
+      '';
+    expect(toneOf(workPanel, 'plan-waiting')).toContain('status-label--attention');
+    expect(toneOf(workPanel, 'plan-running')).toContain('status-label--running');
+    expect(toneOf(workPanel, 'plan-paused')).toContain('status-label--neutral');
+
+    await fireEvent.click(await screen.findByTestId('project-ended-toggle'));
+    const endedRows = await screen.findByTestId('project-ended-rows');
+    expect(toneOf(endedRows, 'ended-cancelled')).toContain('status-label--neutral');
+    expect(toneOf(endedRows, 'ended-abandoned')).toContain('status-label--neutral');
+    expect(toneOf(endedRows, 'ended-failed')).toContain('status-label--danger');
+  });
+
   it('counts running epic plans from top-level rows when epic.plans is empty', async () => {
     runtimeStore.set(
       state({
@@ -1329,13 +1387,114 @@ describe('the one project page', () => {
     const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
     // The row's own container, not the window: the list column is narrow inside a wide window.
     const narrow = blockOf(sheet, '@container (max-width: 32rem)');
-    const grid = ruleOf(narrow, '.project-row :global(.row-link__grid--kind)');
-    expect(grid).toMatch(/grid-template-columns:\s*auto minmax\(0, 1fr\);/);
-    expect(grid).toMatch(/grid-template-areas:\s*'kind title'\s*'tags tags';/);
+    const grid = ruleOf(narrow, '.project-row :global(.row-link__grid)');
+    expect(grid).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\);/);
+    expect(grid).toMatch(/grid-template-areas:\s*'main';/);
     const acts = ruleOf(narrow, '.project-row :global(.row-link__acts)');
     expect(acts).toMatch(/grid-area:\s*auto;/);
     expect(acts).toMatch(/grid-column:\s*1 \/ -1;/);
     expect(sheet).not.toMatch(/@media[^{]*\{[^}]*\.project-row/);
+  });
+
+  it('gives the narrow project row one order: the name, the facts with the state last, the acts; the address is left out (WR2-149, style source)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    const narrow = blockOf(sheet, '@container (max-width: 32rem)');
+    // The web address is the first thing a narrow row gives up.
+    expect(ruleOf(narrow, '.project-row :global(.row-link__detail)')).toMatch(/display:\s*none;/);
+    // The facts start under the name, the state after them: it stands on no line alone.
+    const facts = ruleOf(narrow, '.project-row :global(.row-link__tags)');
+    expect(facts).toMatch(/justify-content:\s*flex-start;/);
+    expect(facts).toMatch(/margin-inline-start:\s*0;/);
+
+    // In the list column beside an open project only the state is left of the facts: it shares the
+    // second line with the acts, so the row has two lines and the state no line of its own.
+    const column = blockOf(sheet, '@container projects-list (max-width: 320px)');
+    expect(ruleOf(column, '.projects-list .project-row :global(.row-link__main)')).toMatch(/display:\s*contents;/);
+    const grid = ruleOf(column, '.projects-list .project-row :global(.row-link__grid)');
+    expect(grid).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto;/);
+    expect(grid).toMatch(/grid-template-areas:\s*'head head'\s*'tags acts';/);
+    expect(ruleOf(column, '.projects-list .project-row :global(.row-link__acts)')).toMatch(/grid-area:\s*acts;/);
+  });
+
+  it('keeps the star beside the project’s name in the head: the two are one piece that does not part (WR2-335)', async () => {
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients', objectTab: null }),
+    );
+    render(ProjectExplorerView);
+
+    const star = await screen.findByTestId('project-page-favourite');
+    const line = star.closest('.project-page__name-line');
+    expect(line).not.toBeNull();
+    expect(line).toContainElement(document.getElementById('project-page-title'));
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    const rule = ruleOf(sheet, '.project-page__name-line');
+    expect(rule).toMatch(/flex-wrap:\s*nowrap;/);
+    expect(rule).toMatch(/min-inline-size:\s*0;/);
+    // The name gives way by wrapping, so the star keeps its place on the name's line.
+    expect(ruleOf(sheet, '.project-page__title')).toMatch(/overflow-wrap:\s*anywhere;/);
+  });
+
+  it('keeps the list off the object’s card and leaves room for the filter’s focus ring (WR2-294, WR2-339, style source)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    // The inset of the list and of the object as Decisions has it: together the gap between them,
+    // and inside the list the room a focus ring needs in a column that cuts what leaves it.
+    expect(ruleOf(sheet, '.projects-list')).toMatch(/padding-inline:\s*var\(--space-2\);/);
+    expect(ruleOf(sheet, '.project-page')).toMatch(/margin-inline:\s*var\(--space-2\);/);
+  });
+
+  it('draws ended work in the row of running work: kind mark, name, then outcome and time (WR2-342)', async () => {
+    runtimeStore.set(
+      state({ currentRoute: 'project', selectedProjectId: 'pm-mcp-clients', objectTab: null }),
+    );
+    vi.spyOn(apiClient, 'getEndedWork').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      page: 1,
+      total_pages: 1,
+      has_newer: false,
+      has_older: false,
+      items: [
+        {
+          id: 'ended-plan-1',
+          kind: 'plan',
+          title: 'Finished Plan',
+          outcome: 'aborted',
+          ended_at: '2026-10-15T10:00:00Z',
+        },
+        {
+          id: 'ended-epic-1',
+          kind: 'epic',
+          title: 'Finished Epic',
+          terminal_reason: 'completed',
+          ended_at: '2026-10-15T10:00:00Z',
+        },
+      ],
+    });
+    render(ProjectExplorerView);
+
+    await fireEvent.click(await screen.findByTestId('project-ended-toggle'));
+    const plan = await screen.findByTestId('project-ended-ended-plan-1');
+    const epic = screen.getByTestId('project-ended-ended-epic-1');
+
+    // The shared row places the parts, so a narrow row wraps the facts below the name instead of
+    // breaking three columns inside their words.
+    expect(plan.querySelector('a.row-link__title')).toHaveAttribute('href', '/plans/ended-plan-1');
+    expect(epic.querySelector('a.row-link__title')).toHaveAttribute('href', '/epics/ended-epic-1');
+    expect(plan.querySelector('.row-link__head [data-kind="plan"]')).not.toBeNull();
+    expect(epic.querySelector('.row-link__head [data-kind="epic"]')).not.toBeNull();
+    const tags = plan.querySelector('.row-link__tags') as HTMLElement;
+    expect(tags.querySelector('.status-label')).toHaveTextContent('aborted by an integrity hold');
+    expect(tags.lastElementChild).toHaveClass('project-ended-time');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'ProjectExplorerView.svelte'));
+    expect(sheet).not.toContain('.ended-row');
+
+    await fireEvent.click(plan.querySelector('a.row-link__title') as HTMLElement);
+    // The click opens the plan as it ended, with the outcome the row showed.
+    expect(get(runtimeStore).selectedPlanEnded).toMatchObject({
+      plan_id: 'ended-plan-1',
+      outcome: 'aborted',
+    });
   });
 
   it('keeps the three acts of a project row in the row: the favourite, Add a plan and the row menu', async () => {
@@ -1364,8 +1523,8 @@ describe('the one project page', () => {
     expect(ruleOf(sheet, '.projects-list--bounded')).toMatch(/max-inline-size:\s*320px;/);
     const narrow = blockOf(sheet, '@container projects-list (max-width: 320px)');
     expect(ruleOf(narrow, '.projects-list :global(.row-link__detail)')).toMatch(/display:\s*none;/);
+    // The column never restyles the state slot: the dots of the list keep one edge.
     expect(narrow).not.toContain('.status-label--fixed');
-    expect(narrow).not.toContain('row-link__tags');
   });
 
   it('bounds the list column at the maximum while a project page is open', async () => {

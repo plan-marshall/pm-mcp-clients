@@ -40,6 +40,10 @@ const ALLOWLISTED_LOCAL_TOKENS = new Set([
   '--identity-glyph-url', // Component-local mask-image URL bound inline by the identity marks
   '--identity-ring', // The ground colour a place hands EpicMark for the ring between its two tiles
   '--designer-line-height', // Component-local line height shared by the gutter, the text and the scroll
+  '--diff-numbers', // Component-local count of line-number columns PlanChanges binds on a file's hunks
+  '--scroll-mask', // Local to base.css: the opaque part of the mask a marked scroll edge fades from
+  '--scroll-fade', // Local to base.css: the width of the fade at a marked scroll edge
+  '--scroll-fade-width', // The fade width a scrolling box sets for itself (Tabs), read by base.css
 ]);
 
 /**

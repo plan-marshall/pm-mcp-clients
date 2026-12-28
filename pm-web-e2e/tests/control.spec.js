@@ -150,6 +150,32 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await expect(page.getByTestId('action-start')).toBeVisible({ timeout: 5000 });
   });
 
+  // WR2-322: a native radio takes the app's accent, the violet of the brand, not the browser's blue.
+  test('draws the radios of the pause dialogue in the app’s accent colour', async ({
+    page,
+    request,
+  }) => {
+    await pairBrowser(page, request);
+    await page.goto('/plans/fix-relay');
+    await page.getByTestId('action-pause').click();
+    const dialog = page.getByRole('dialog', { name: 'Pause fix-relay?' });
+    await expect(dialog).toBeVisible();
+
+    const colours = await dialog.locator('input[type="radio"]').evaluateAll((radios) => {
+      // The brand token, resolved by the browser to the same notation the accent is computed in.
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-brand)';
+      document.body.append(probe);
+      const brand = getComputedStyle(probe).color;
+      probe.remove();
+      return { brand, accents: radios.map((radio) => getComputedStyle(radio).accentColor) };
+    });
+    expect(colours.accents.length).toBeGreaterThan(0);
+    for (const accent of colours.accents) {
+      expect(accent).toBe(colours.brand);
+    }
+  });
+
   test('keeps settings and cancel in the overflow of a running plan', async ({ page, request }) => {
     await pairBrowser(page, request);
     await page.goto('/plans/fix-relay');
@@ -330,6 +356,13 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     const describedBy = await archive.getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
     await expect(page.locator(`#${describedBy}`)).toHaveText('the ledger is landing');
+    // The reason is a second line under the entry at rest, before the focus reaches it (WR2-138).
+    await expect(archive).not.toBeFocused();
+    await expect(page.locator(`#${describedBy}`)).toBeVisible();
+    const entryBox = await archive.boundingBox();
+    const reasonBox = await page.locator(`#${describedBy}`).boundingBox();
+    expect(reasonBox.y).toBeGreaterThan(entryBox.y);
+    expect(reasonBox.y + reasonBox.height).toBeLessThanOrEqual(entryBox.y + entryBox.height);
 
     // The entry a disabled act hides behind is still reachable with the arrow keys.
     await page.keyboard.press('Home');
@@ -430,4 +463,35 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await expect(page.getByTestId('chat-panel')).toHaveCount(0);
     await expect(trigger).toBeFocused();
   });
+
+  for (const { width, path, locale } of [
+    { width: 390, path: '/plans/fix-relay', locale: 'en' },
+    { width: 390, path: '/plans/fix-relay', locale: 'de' },
+    { width: 768, path: '/epics/relay-docs-epic', locale: 'en' },
+    { width: 1024, path: '/epics/relay-docs-epic', locale: 'en' },
+    { width: 1440, path: '/epics/relay-docs-epic', locale: 'de' },
+  ]) {
+    test(`keeps every entry of the head's menu inside the viewport at ${width} px in ${locale} on ${path} (WR2-005)`, async ({
+      page,
+      request,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await pairBrowser(page, request);
+      await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+
+      const menu = await openOverflow(page.getByTestId('control-actions'));
+      await expect(menu).toBeVisible();
+      await expect(menu).toHaveAttribute('data-side', /^(start|end)$/);
+
+      const entries = await menu.getByRole('menuitem').all();
+      expect(entries.length).toBeGreaterThan(0);
+      for (const entry of [menu, ...entries]) {
+        const box = await entry.boundingBox();
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+    });
+  }
 });

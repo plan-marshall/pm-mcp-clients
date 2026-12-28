@@ -195,6 +195,19 @@ ul.result-list {
   margin-bottom: var(--space-3);
 }
 
+/*
+ * One line above the acts, and the footer owns it (`WizardFooter`): a list that ends right above
+ * the footer leaves its last rule to it, so two lines never follow each other with nothing between
+ * them. The roles end above the dictation's own line, or above the footer where that is absent.
+ */
+.list-rows:has(+ .wizard-page__footer) > .list-row:last-child {
+  border-block-end: 0;
+}
+
+.roles-groups:has(+ :is(.speech-line, footer)) > :last-child .list-row:last-child {
+  border-block-end: 0;
+}
+
 @media (max-width: 767px) {
   .state-card__title {
     font-size: var(--text-xl);
