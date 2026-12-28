@@ -164,6 +164,9 @@ async function openChat(page) {
  * @param {string} include the selector the audit stays inside
  */
 async function expectNoA11yFindings(page, state, include = '.compose') {
+  // A change of the width can shift the column window, whose columns slide in at a lower opacity
+  // for a moment. The audit reads the colours at rest: without motion the slide does not run.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const { name, width, height } of WIDTHS) {
     await page.setViewportSize({ width, height });
     await expect(page.getByTestId('voice')).toBeAttached();
@@ -171,6 +174,7 @@ async function expectNoA11yFindings(page, state, include = '.compose') {
     const label = `${state} (${name})`;
     expect(violations.map((violation) => formatViolation(label, violation))).toEqual([]);
   }
+  await page.emulateMedia({ reducedMotion: null });
 }
 
 test.describe('The microphone (PM-WF-24)', () => {

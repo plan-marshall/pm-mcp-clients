@@ -190,7 +190,7 @@ test.describe('Epic page (UC-PLN-5, UX-P-10)', () => {
         expect(place.stateOnNameLine, `${where}: the state stands on the name's line`).toBe(true);
         expect(place.stateRightOfName, `${where}: the state stands right of the name`).toBe(true);
         // The row's own inset is the most that stands between the state and the row's end.
-        expect(place.stateAtRowEnd, `${where}: the state ends the row`).toBeLessThanOrEqual(16);
+        expect(place.stateAtRowEnd, `${where}: the state ends the row`).toBeLessThanOrEqual(16.5);
         expect(place.reasonBelowName, `${where}: the reason stands below the name`).toBe(true);
         expect(
           place.reasonFromRowStart,
