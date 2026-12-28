@@ -448,7 +448,7 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |Milestone 11
 
 |link:voice-local-limit.adoc[`voice-local-limit`]
-|The local speech model's measured speed: the limit on its check line, and a web recording that ends at it
+|The local speech model's measured speed: the limit on its check line, and a web recording that ends at it; a selection made while dictating is kept
 |`open`
 |`web-voice-input`
 |Milestone 11
