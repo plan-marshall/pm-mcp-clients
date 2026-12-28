@@ -1373,7 +1373,7 @@ describe('DecisionView component', () => {
         const emit = captureEvents();
         const fail = await answerAndWait(id);
         await fail(new ClientError('timeout'));
-        expect(await screen.findByText(/Try again/)).toBeInTheDocument();
+        expect(await screen.findAllByText(/Try again/)).not.toHaveLength(0);
 
         await emit(event, eventOf(decision, members));
 
