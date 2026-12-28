@@ -118,6 +118,50 @@ Plan D of the design review joined with the findings on the overview: the head o
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+8. **What the code audit found in these files**
+   - What: findings of `/ui-audit cli code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-cli-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - CC-005 (major): `plan <id> --watch`, `--tokens` and `--components` are parsed and change nothing that is printed
+     - CC-043 (major): By reading: one Ctrl+Z runs the suspend twice on the system terminal, so that after `fg` the process stops again
+     - CC-044 (major): By reading: an escape sequence the key map does not know is not swallowed, its tail is replayed as keys of the level
+     - CC-045 (major): The full-screen view reads only the first page of what waits and counts all pages
+     - CC-047 (major): From the `projects` root the header never carries the counts
+     - CC-048 (major): `Enter` on a node that waits leaves the view and prints the questions instead of opening the decision
+     - CC-049 (major): Nine keys end in silence when the runtime refuses or cannot be reached
+     - CC-050 (major): "Ended today" calls every plan that was not merged "failed"
+     - CC-051 (major): "Ended today" is ordered by project, not by the time of the end
+     - CC-129 (minor): The dialogues count characters where the views count cells
+     - CC-135 (minor): The suspend handler and the loop both write the terminal: a frame can be drawn on the normal screen while the process is about to stop
+     - CC-136 (minor): `suspendFor` enters the alternate screen again when the dialogue threw
+     - CC-137 (minor): Keys are bound in three places beside the registry, and the registry's arrow triggers are glyphs, not keys
+     - CC-138 (minor): The display width is computed by five hand-written loops in three classes (and three more outside the package)
+     - CC-139 (minor): The filter bar waits 20 ms for the rest of an escape sequence, the levels 100 ms
+     - CC-140 (minor): The header draws a breadcrumb that fits without removing control sequences
+     - CC-141 (minor): A failed `/bin/kill` marks the loop thread interrupted and is otherwise silent
+     - CC-142 (minor): `run()` checks only the size; the caller that passes a refused verdict would enter the alternate screen
+     - CC-143 (minor): The header's longest wait is never computed or handed to the frame
+     - CC-144 (minor): `systemBanner` and `systemBannerFromEvent` are written by three threads without a guard
+     - CC-145 (minor): A parse failure on a reading thread ends the thread, and the header keeps saying connected
+     - CC-146 (minor): `applyRefreshedData` reads the view stack from the stream and recovery threads outside the monitor
+     - CC-147 (minor): The notice buffer stays active while a dialogue of the view runs
+     - CC-149 (minor): `E` on an overview row that names no project opens the first project's ended work
+     - CC-150 (minor): The completion level's footer offers `Enter open`, and `Enter` does nothing there
+     - CC-151 (minor): The system level follows `Work` and `p` differently from the design
+     - CC-153 (minor): `redrawSoon` raises `WINCH` into whatever handler is installed
+     - CC-155 (minor): The head of an ended plan prints the wire word of its outcome
+     - CC-156 (minor): Width, truncation, wrapping and padding computed beside `TuiLayout`
+     - CC-157 (minor): The folded need group row is laid out by hand, with a width that depends on the language
+     - CC-158 (minor): One state is turned into a sign, a role and a word in parallel switches that already differ
+     - CC-162 (minor): A value outside a closed list is printed as the wire sent it
+     - CC-163 (minor): The language is decided by a string test in three places
+     - CC-164 (minor): The explorer's menu writes its keys by hand beside the registry
+     - CC-166 (minor): The tokens by phase overwrite each other under one title, and every part carries the total's floor
+     - CC-167 (minor): `ChangesLevel` guards one of its five fields and reads that one three times in a call
+     - CC-201 (polish): `run` hands an unavailable terminal to the driver, which checks the size alone
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - Below 100 columns an ended plan shows its reason in the row, as `plan-overview.adoc:149` draws it (CR2-054).
@@ -125,11 +169,12 @@ Plan D of the design review joined with the findings on the overview: the head o
 - `! aufgehalten, wartet auf dich` needs 30 columns, the design gives 29.
 - The key reads `! what needs you` / `! was dich braucht`.
 - The fold rules of the route stand in one table the web app follows too.
+- **A fold stays** until the person opens it or the position moves into another node; `.` opens the position again. `16-plan-view.adoc` says so.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 93 with deliverable 8: then deliverable 8 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -204,6 +249,18 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/terminal-client/01-commands.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/03-dialogues.adoc`
 - HYPOTHESIS: `doc/design/shared/plan-overview.adoc`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/overview/ChangeSize.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorContext.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PlansCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/ChoicePrompt.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/epicview/EpicViewLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/ActivityLines.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanCompletionLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/projects/ProjectsExplorerActions.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/reports/ReportRoles.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemFormatting.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java`
 
 ## Dependencies and Sequencing
 

@@ -48,6 +48,7 @@ The agreed design shows where the time of a plan goes, but neither client reads 
 - Decided by the operator on 2026-12-27: the German word for a plan the person paused is "pausiert", no longer "angehalten". `time-texts.adoc` and `time.adoc` follow here, and so does `state.plan.paused`.
 - The words for unmeasured time that comes from builds and holds without a record (L3-2 of PLAN-43's landing): two more reasons in `time-texts.adoc`, in the pattern of the ones there.
 - How a row says that a plan is held when its first open wait is another one (L3-3). Asked in `ui-improvements-orchestrator-010` of core and T-2 of the documentation. Without an answer: the row's own `phase_state` says held, and the time is the one of the hold's record.
+- **Two spellings of one wire field** in `client.ts` (`state` and `lifecycle_state`, `project` and `project_id`, three shapes of the reports answer, `heap_*` and `memory_*`): where only the mock or a test writes the second one, both follow the contract and the second reading goes (question 7 of the web code audit, 2026-12-28; `reviews/2026-12-27-web-code/report.md`). What a runtime may still send stays and is named in the landing.
 
 ## Standing Constraints
 

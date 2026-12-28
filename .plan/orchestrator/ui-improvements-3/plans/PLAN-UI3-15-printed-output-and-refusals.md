@@ -123,15 +123,64 @@ Every line a verb prints is written without a width, so it breaks in the middle 
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+7. **What the code audit found in these files**
+   - What: findings of `/ui-audit cli code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-cli-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - CC-009 (major): `status --watch` is accepted and does nothing
+     - CC-012 (major): The modes of `cleanup` are not exclusive: a second mode is dropped silently and `--all` alone releases everything
+     - CC-013 (major): The action of `web devices` is a free positional: a mistyped action lists and exits 0, and `--all` turns any action into a revoke
+     - CC-014 (major): `web open` opens a closed listener and issues a pairing code without asking
+     - CC-016 (major): Closed value sets are free strings: a wrong value is taken silently or shows a raw catalogue key
+     - CC-017 (major): `reports open` marks a report read that has no detail or cannot be read
+     - CC-018 (major): `reports open` refuses two details the design maps to a read verb
+     - CC-022 (major): A refusal with a known code never prints the detail the runtime sent
+     - CC-023 (major): The QR code has a quiet zone of 2 modules and writes no colour sequence
+     - CC-053 (major): Every usage error but an unknown verb, option or argument is printed in picocli's English
+     - CC-055 (minor): `epic instruct --action <unknown>` ends in an untranslated exception text and exit 1
+     - CC-056 (minor): Closed value sets are free strings: the completion script cannot complete them
+     - CC-057 (minor): Checks written after parsing end in three different ways, none through `ParameterException`
+     - CC-058 (minor): `catalogue set` always sends `confirmed: true`, also where it could not know the member decides the host
+     - CC-062 (minor): `client status` reports name, status and version, not the drift checks of the specification
+     - CC-063 (minor): `plans --json --ended` opens a terminal although a machine-readable run opens none
+     - CC-064 (minor): Options and branches without effect or without a place in the design
+     - CC-065 (minor): One level of three is checked by hand in three commands and refused with exit 1, beside a literal exit 2 for the sibling case
+     - CC-066 (minor): The timing options of `runtime stop|restart|upgrade` are declared three times; contradicting forms are dropped silently
+     - CC-067 (minor): `runtime upgrade --notes` and `--withdraw` fail with a generic error when no runtime runs
+     - CC-068 (minor): A refused change of `config consents` exits 0, and an unknown `--withdraw` kind answers "No consent is remembered."
+     - CC-069 (minor): The conflict path of `config documents` prints an unsanitized value under a key of the web client and does not read a broken body
+     - CC-070 (minor): `config cleanup` parses its durations by hand and ends three kinds of wrong input with three exit codes
+     - CC-073 (minor): `system --watch` ends silently with exit 0 when the stream cannot be opened, and a local refusal of `web pair` is thrown as `IOException`
+     - CC-075 (minor): `--action` of `answer` is a free string checked after the decision is read; an unknown value exits 3 on stdout
+     - CC-076 (minor): A missing sub-verb or required argument ends five different ways, none through a `ParameterException`
+     - CC-081 (minor): `reports open` prints a refused detail without stripping control sequences, and a malformed escape in a detail ends as a JDK message
+     - CC-082 (minor): `reports read --all` accepts a `204` and then parses its empty body
+     - CC-083 (minor): `LoadRefusal` formats the fix line without the arguments its text names
+     - CC-084 (minor): Three parsers read the refusal body and accept different shapes
+     - CC-085 (minor): `verifyAct` turns the gate's refusal into a local refusal: exit code 1, wrong cause and fix, JSON code `refused`
+     - CC-088 (minor): English sentences of exceptions reach the operator beside the catalogue
+     - CC-092 (minor): A refused read of the listener's state is reported as "the runtime reports no address"
+     - CC-093 (minor): A level's read failure is given the raw message as its cause
+     - CC-169 (minor): Three places build a `CommandLine`, and two of them differ from the root
+     - CC-170 (minor): `--json` and `--no-input` are read from the raw arguments beside the parser
+     - CC-171 (minor): Option groups are declared again in every command; two mixins cover 5 of about 130 repeated declarations
+     - CC-172 (minor): Exclusions are checked by hand in at least 14 places and end three different ways, one with a literal English sentence
+     - CC-173 (minor): Exit code 3 is produced in thirty catch blocks; the handler maps an escaping `MissingInputException` or `StartLeftException` to 1
+     - CC-174 (minor): `epic next` installs a resource bundle of its own that the root replaces
+     - CC-190 (polish): `sweep` says that the runtime serves no sweep on stdout and exits 1
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - The writer converts to ASCII first and wraps by cells then. It leaves alone: `--json`, QR codes, prompts without a line end, the full-screen views. The candidate seam is `AsciiOutput.of` in `PmOperator` and `PmConsole`.
 - The plain signs for running, paused, plan and check stand for two things each (CR2-101, CR2-393): new signs in `03-dialogues.adoc:350-462` first, then the table in `Glyphs`.
+- **Exit codes:** `2` for a value the verb can refuse when it reads the line (closed sets, counts, options that exclude each other), `1` for a state the runtime or the machine is in; the table in `01-commands.adoc` says so. This replaces "each local refusal has exit code 2" where the two differ.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 80. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 80, and about 115 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -213,6 +262,29 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/terminal-client/15-overview.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/24-reports.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/25-system.adoc`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/decomposition/InstructAction.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/report/ReadReportsResponse.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/system/SystemWindow.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/AnswerCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/DecomposeCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/EnrolHarnessCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/FindCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/HarnessDiscovery.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/LessonSourceCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorGate.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorRefusedException.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorStateDirectory.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PlansCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ProjectCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ProjectSelector.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/RecipeCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartAnswers.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartApi.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartDialogue.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartPrompt.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/SweepCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFullScreenApp.java`
 
 ## Dependencies and Sequencing
 

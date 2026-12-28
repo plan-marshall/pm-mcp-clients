@@ -78,16 +78,61 @@ Plans F and G of the design review for the web app: every list says how long a p
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+7. **What the code audit found in these files**
+   - What: findings of `/ui-audit web code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-web-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - WC-004 (major): A moment of an earlier year is shown without its year
+     - WC-010 (major): The work list column never refreshes its rows
+     - WC-017 (major): Ended work: the pagination disappears when the filter matches nothing on the page
+     - WC-018 (major): By epic: the filter's count says "No matches" while plans without an epic are listed
+     - WC-019 (major): The epic's plan rows never show the staged plan's detail or the files in common, yet the filter matches on them
+     - WC-075 (minor): Byte sizes ignore the interface language
+     - WC-100 (minor): Font weights and one colour pair bypass the tokens; physical borders beside logical ones
+     - WC-102 (minor): Results and errors that appear after an act are not announced
+     - WC-106 (minor): A failed preview of the local changes has no way to read again
+     - WC-107 (minor): A refused epic mark is named "!"
+     - WC-108 (minor): The pull request panel shows a raw timestamp, sends a fixed bypass reason and names a class with no rule
+     - WC-110 (minor): Two instruction panels of the start's decomposition share one text
+     - WC-112 (minor): An epic without workstreams says "Nothing matches the filter." with no filter on screen
+     - WC-113 (minor): A workstream opened by the filter still says it is folded
+     - WC-114 (minor): By plan: the epic a plan belongs to is text, not a link
+     - WC-115 (minor): By plan says "No active work in this project." while epics are active
+     - WC-116 (minor): A background refresh of Ended work can drop a page click and blanks the rows on failure
+     - WC-117 (minor): `ended` and `resource.state` decide the same thing differently
+     - WC-118 (minor): The review chat's answers are not checked against the epic on screen; a failed process re-read is silent
+     - WC-119 (minor): `<main>` nested inside the shell's `<main>`
+     - WC-120 (minor): Lists drawn as `div`s, an `aria-label` on a roleless `div`, headings out of order
+     - WC-121 (minor): Row click is built a second time around `RowLink`, and the row's `href` is not the address the click writes
+     - WC-122 (minor): The ended-work table has no phone form
+     - WC-123 (minor): Values that bypass the tokens, and brand colour on a pull request
+     - WC-124 (minor): A chip built by hand beside `Chip`
+     - WC-125 (minor): Unkeyed `{#each}` over served lists
+     - WC-126 (minor): State written inside effects where a derived value or the handler would do
+     - WC-135 (minor): The completion report draws a second path in its body
+     - WC-263 (polish): Small deviations in development and test support
+     - WC-271 (polish): A button inside `role="status"`, and a status inside a status
+     - WC-272 (polish): Literals on screen that are not catalogue texts
+   - Left by PLAN-UI3-6, `.plan/orchestrator/ui-improvements-3/landings/PLAN-UI3-6.md`:
+     - After an act of a row's menu in Running work the notice or failure stands at the bottom edge of the window, not under the project's head (`OverviewView.svelte:1878`, `WorkControlPanel.svelte:1068`).
+     - Running work on the phone: the bottom bar fills in the remembered project and opens it instead of the list, and Back from a chosen project leaves the lens (`rememberedPlace.ts:235`, `OverviewView.svelte:939`). The list counts, as _The Phone_ in `navigation.adoc` says; line 225 of it follows, and choosing a project there pushes an entry.
+     - An epic that cannot be loaded gets no focus: `epic-error` is missing in `findOpenedHeading`.
+     - `navigation.adoc` says a list column draws no ground and no rule of its own; the overview's list and the plan beside its task draw both. Make one of them true.
+     - "All three columns at 1440" has no browser test for a task's page; the plan and the epic ask for two or more only.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - `overview.epic.waits.held` differs from the design and `overview.epic.waits.unreadable` stands in no document any more (from the document review, open at `2319826aa`): the first follows, the second goes, in both clients.
 - The epic's row (minor 4 of PLAN-43's landing): `state_entered_at` and `wait` as in a project's answer, and nothing where they are not served.
 - `total_seconds` of an ended item is not served: that column stays out.
+- Since PLAN-UI3-6 the rows of an epic are `RowLink` with a `detail` line (test ids `epic-row-*`), and `WorkListColumn` has neither a width nor a media query of its own.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 95 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -176,6 +221,19 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/shared/plan-overview.adoc`
 - HYPOTHESIS: `doc/design/shared/completion-report.adoc`
 - HYPOTHESIS: `doc/design/web-app/view-layouts.adoc`
+- HYPOTHESIS: `pm-web-app/src/lib/components/EpicMark.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/GitSourceIntakeModal.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/LanListenerModal.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/LocalChangesDiffPreview.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/PrAdoptPanel.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/dev/ChatFixture.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/dev/ColumnEngineFixture.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/shell/AppShell.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/DecompositionReviewView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ListenerOffView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/OnboardingView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/PairingView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
 
 ## Dependencies and Sequencing
 
