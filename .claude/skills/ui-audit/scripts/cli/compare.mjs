@@ -7,6 +7,7 @@
 //   painter, which both sides share: look at pictures as well.
 import fs from 'node:fs';
 import path from 'node:path';
+import { PALETTE_NAMES } from './palettes.mjs';
 import { replay } from './emulate.mjs';
 
 const OUT = process.env.OUT;
@@ -29,7 +30,8 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 await page.addScriptTag({ path: path.join(here, 'grid.js') });
 // A picture without the raw output it was drawn from cannot be held against anything: it is named, not passed over.
-const orphans = fs.readdirSync(folder).filter((file) => /\.(dark|light)\.png$/.test(file) && !names.includes(file.replace(/\.(dark|light)\.png$/, '')));
+const PICTURE = new RegExp(`\\.(${PALETTE_NAMES.join('|')})\\.png$`);
+const orphans = fs.readdirSync(folder).filter((file) => PICTURE.test(file) && !names.includes(file.replace(PICTURE, '')));
 for (const file of orphans) console.log(`NO RAW OUTPUT for ${file}`);
 let cells = 0;
 let pictures = 0;
@@ -38,7 +40,7 @@ for (const name of names) {
   const [, columns, rows] = /__(\d+)x(\d+)-/.exec(name) ?? [];
   if (!columns) throw new Error(`${name}: the name does not end in __<columns>x<rows>-<language>`);
   const screen = replay(fs.readFileSync(path.join(folder, `${name}.raw.txt`), 'utf8'), Number(columns), Number(rows));
-  for (const palette of ['dark', 'light']) {
+  for (const palette of PALETTE_NAMES) {
     const file = path.join(folder, `${name}.${palette}.png`);
     if (!fs.existsSync(file)) {
       console.log(`MISSING ${name}.${palette}.png`);

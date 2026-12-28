@@ -36,7 +36,10 @@ function readVerbs(dir) {
   const walk = (entry, prefix, seen) => {
     for (const child of entry.children) {
       const found = classes.get(`${entry.outer}.${child}`) ?? classes.get(child);
-      if (!found || seen.has(found) || child === 'HelpCommand') continue;
+      if (child === 'HelpCommand') continue;
+      // A registered command this reading cannot find would go without rows and without a word: say it.
+      if (!found) throw new Error(`${entry.name}: its subcommand ${child} is not found among the command classes of ${dir}`);
+      if (seen.has(found)) continue;
       const verb = [...prefix, found.name].join(' ');
       verbs.push(verb);
       walk(found, [...prefix, found.name], new Set([...seen, found]));
@@ -164,7 +167,15 @@ export function checkScenarios(web, cli, tree) {
     }
   }
   for (const scenario of tree.scenarios) {
-    if (!rows.some((row) => row.scenario === scenario)) found.push(`scenario ${scenario} has no row`);
+    if (!rows.some((row) => row.scenario === scenario)) {
+      found.push(`scenario ${scenario} has no row`);
+      continue;
+    }
+    // The other direction: a state the mock has and no row enters is a screen nobody would look at.
+    for (const state of tree.states[scenario]) {
+      const entered = rows.some((row) => row.scenario === scenario && (row.state ?? '').split(',').includes(state));
+      if (!entered) found.push(`scenario ${scenario}: no row enters its state ${state}`);
+    }
   }
   return found;
 }

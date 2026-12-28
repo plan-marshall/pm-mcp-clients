@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PALETTE_NAMES } from './cli/palettes.mjs';
 
 const OUT = process.env.OUT;
 if (!OUT) throw new Error('OUT is not set: source the session.env that prepare.sh wrote');
@@ -59,12 +60,12 @@ for (const set of fs.existsSync(screens) ? fs.readdirSync(screens) : []) {
     const screen = path.join(screens, set, `${name}.txt`);
     if (state === 'OK' && fs.existsSync(screen) && fs.readFileSync(screen, 'utf8').trim().length === 0) gaps.push(`empty screen: ${set}/${name}`);
     // A written screen has its two pictures (cli/render.mjs); a piped call has no screen file and none is asked for.
-    for (const palette of fs.existsSync(screen) ? ['dark', 'light'] : []) {
+    for (const palette of fs.existsSync(screen) ? PALETTE_NAMES : []) {
       if (!fs.existsSync(path.join(screens, set, `${name}.${palette}.png`))) gaps.push(`not drawn: ${set}/${name}.${palette}.png`);
     }
   }
   for (const file of fs.readdirSync(path.join(screens, set)).filter((entry) => entry.endsWith('.png'))) {
-    const [, name, palette] = /^(.*)\.(dark|light)\.png$/.exec(file) ?? [];
+    const [, name, palette] = new RegExp(`^(.*)\\.(${PALETTE_NAMES.join('|')})\\.png$`).exec(file) ?? [];
     // A picture whose capture this set's results do not name is an earlier run's: it is no evidence of this one.
     if (![...results].some((result) => name === result || name?.startsWith(`${result}.`))) {
       gaps.push(`not of this run: screens/${set}/${file}`);

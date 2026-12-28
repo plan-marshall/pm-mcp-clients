@@ -5,6 +5,7 @@
 //   beside the captures in $OUT/screens/<set>/
 import fs from 'node:fs';
 import path from 'node:path';
+import { PALETTE_NAMES } from './palettes.mjs';
 
 const OUT = process.env.OUT;
 const modules = process.env.UI_AUDIT_NODE_MODULES;
@@ -42,7 +43,7 @@ for (const name of screens) {
     text: fs.readFileSync(path.join(folder, `${name}.txt`), 'utf8'),
     attributes: fs.readFileSync(path.join(folder, `${name}.attrs.txt`), 'utf8'),
   };
-  for (const palette of ['dark', 'light']) {
+  for (const palette of PALETTE_NAMES) {
     const url = await page.evaluate(([entry, theme]) => window.Grid.png(entry, theme), [capture, palette]);
     fs.writeFileSync(path.join(folder, `${name}.${palette}.png`), Buffer.from(url.split(',')[1], 'base64'));
   }

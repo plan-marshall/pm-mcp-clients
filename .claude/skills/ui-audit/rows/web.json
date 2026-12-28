@@ -168,6 +168,7 @@
     {"id":"start-showroom","area":"D","route":"/entries/[id]","path":"/entries/ent-showroom","scenario":"fully-onboarded","state":"showroom.active"},
     {"id":"start-sources","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.sources","rest":true},
     {"id":"start-chat","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.chat"},
+    {"id":"start-create-refused","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.create-refused"},
     {"id":"start-documents","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.documents"},
     {"id":"start-entry-continue","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.entry-continue"},
     {"id":"start-follow-up","area":"D","route":"/entries/[id]","path":"/entries/ent-3f9a2c41","scenario":"projects-and-start","state":"start.follow-up"},
@@ -473,6 +474,19 @@
     {"id":"system-stopping","area":"F","route":"/system","path":"/system","scenario":"reports-and-system","state":"system.running","steps":["action-bar-overflow","%Stop…","confirm-dialog-confirm"],"serial":true},
     {"id":"designer-composed","area":"F","route":"/designer","path":"/designer","scenario":"designer","state":"designer.ready","steps":["validate-button","validation-toggle","#Show the composed process"],"widths":[1440,1024,768]},
     {"id":"designer-place-project","area":"F","route":"/designer","path":"/designer","scenario":"designer","state":"designer.landed-pr","steps":["=workflow-text::workflow landing.pull-request version 4 format 1\n---\nname: Landing Pull Request\ndescription: Lands the plan as a pull request.\ntype: subworkflow\nicon: axis.landing.pr\nauthor: Oliver Wolff\nrelease: 0.9.0\nentry start\n---\nstate landing.open\n  call git.commit_and_push\n  done -> merged\n","validate-button","place-button","*input[type=radio][value=\"API-Sheriff\"]","place-compare","place-confirm"],"serial":true,"widths":[1440,1024,768]},
-    {"id":"plan-typical","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"execute.early"}
+    {"id":"plan-typical","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"execute.early"},
+    {"id":"plan-typical-execute-build-running","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"execute.build-running"},
+    {"id":"plan-typical-decision-while-build-runs","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"decision.while-build-runs"},
+    {"id":"plan-typical-finalize-concurrent-wait","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"finalize.concurrent-wait"},
+    {"id":"plan-typical-plan-paused","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"plan.paused"},
+    {"id":"plan-typical-plan-paused-with-question","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"plan.paused-with-question"},
+    {"id":"plan-typical-loop-back-third","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"loop-back.third"},
+    {"id":"plan-typical-machine-slept","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"machine.slept"},
+    {"id":"plan-typical-plan-held","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"plan.held"},
+    {"id":"plan-typical-merge-mutex","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"merge.mutex"},
+    {"id":"plan-typical-ended-merged","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"ended.merged"},
+    {"id":"plan-typical-ended-handed-back","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"ended.handed-back"},
+    {"id":"plan-typical-time-unmeasured","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"time.unmeasured"},
+    {"id":"plan-typical-time-unmeasured-running","area":"B","route":"/plans/[id]","path":"/plans/offline-queue","scenario":"typical-run","state":"time.unmeasured-running"}
   ]
 }

@@ -50,6 +50,15 @@ test('a scenario taken out of the list fails', () => {
   assert.deepEqual(found, ['scenario typical-run has no row']);
 });
 
+test('a state of the mock that no row enters fails', () => {
+  const found = checkScenarios(
+    web.filter((row) => row.state !== 'plan.held'),
+    cli.filter((row) => row.state !== 'plan.held'),
+    tree,
+  );
+  assert.deepEqual(found, ['scenario typical-run: no row enters its state plan.held']);
+});
+
 test('a verb taken out of the list fails', () => {
   const found = checkCli(
     cli.filter((row) => row.verb !== 'plan add'),
