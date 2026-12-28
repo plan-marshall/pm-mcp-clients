@@ -336,6 +336,9 @@ A failed upgrade always leaves a running runtime on a release that worked, and s
 
 |restoring 0.9.1 too
 |`Neither 0.10.0 nor 0.9.1 started: <reason>.` with what the operator does on the machine (`pm-operator status`, the runtime's log); the web app shows the stopped page.
+
+|a step the client did not see, or one from the switch of the links on, without word of a rollback
+|`The upgrade to 0.10.0 failed: <reason>.` (`system.upgrade.failed`) The client claims no running release, as nothing it was told names one.
 |===
 
 _Try again_ is offered where the cause can pass (a download, a check of the source); the reason is the runtime's, shown as text only (<<safety>>).

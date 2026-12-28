@@ -875,31 +875,48 @@ describe('SystemView component', () => {
       expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(sentence);
     });
 
-    it('claims no running release for a failure after the links were switched and not switched back', async () => {
-      await renderUpgrading('draining', false);
+    it.each(['switching', 'draining'])(
+      'claims no running release for a failure at %s that was not rolled back',
+      async (step) => {
+        await renderUpgrading(step, false);
 
-      eventHandler?.('runtime.upgrade_failed', {
-        version: '0.10.0',
-        reason: 'successor_unresponsive',
-        rolled_back: false,
-      });
+        eventHandler?.('runtime.upgrade_failed', {
+          version: '0.10.0',
+          reason: 'switch_failed',
+          rolled_back: false,
+        });
 
-      const failed = await screen.findByTestId('upgrade-failed');
-      expect(failed).toHaveTextContent('successor_unresponsive');
-      expect(failed).not.toHaveTextContent('keeps running');
-    });
+        const failed = await screen.findByTestId('upgrade-failed');
+        expect(failed).toHaveTextContent('The upgrade to 0.10.0 failed: switch_failed.');
+        expect(failed).not.toHaveTextContent('keeps running');
+      },
+    );
 
-    it('offers nothing more once the runtime stops for the upgrade', async () => {
-      await renderUpgrading('draining', false);
-      expect(screen.getByRole('button', { name: 'Upgrade now' })).toBeInTheDocument();
+    it.each([
+      ['draining', false, 'Upgrade now'],
+      ['fetching', true, 'Withdraw the upgrade'],
+    ])('offers nothing more at %s once the runtime stops for the upgrade', async (step, withdrawable, act) => {
+      await renderUpgrading(step, withdrawable);
+      expect(screen.getByRole('button', { name: act })).toBeInTheDocument();
 
       eventHandler?.('runtime.stopping', { then: 'restart' });
 
       await waitFor(() =>
         expect(screen.getByTestId('upgrade-step-stop')).toHaveClass('upgrade-step--running'),
       );
-      expect(screen.queryByRole('button', { name: 'Upgrade now' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Withdraw the upgrade' })).toBeNull();
+      expect(screen.queryByRole('button', { name: act })).toBeNull();
+    });
+
+    it('takes no other stop of the runtime for a step of the upgrade', async () => {
+      await renderUpgrading('fetching');
+
+      eventHandler?.('runtime.stopping', { then: 'exit' });
+      eventHandler?.('runtime.upgrading', { version: '0.10.0', withdrawable: false });
+
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Withdraw the upgrade' })).toBeNull(),
+      );
+      expect(screen.getByTestId('upgrade-step-fetch')).toHaveClass('upgrade-step--running');
     });
 
     it('names no step of a failure when it saw none, as the event carries none', async () => {
@@ -914,8 +931,7 @@ describe('SystemView component', () => {
       });
 
       const failed = await screen.findByTestId('upgrade-failed');
-      expect(failed).toHaveTextContent('fetch_failed');
-      expect(failed).not.toHaveTextContent('failed while');
+      expect(failed).toHaveTextContent('The upgrade to 0.10.0 failed: fetch_failed.');
     });
 
     it('dismisses a failed upgrade and offers the upgrade again', async () => {

@@ -59,6 +59,8 @@
   let hasShownList = $state(false);
   /** The generation of the newest list read; an answer older than it is dropped. */
   let loadGeneration = 0;
+  /** The generation of the list that is shown: the newest that was read and not overtaken. */
+  let shownGeneration = 0;
   /** Whether the older reports were added to the list, which a read of the marks then covers too. */
   let olderShown = false;
   /** How many list mutations an event made, so a snapshot taken before one is not applied. */
@@ -632,9 +634,13 @@
         void loadReports();
         return;
       }
-      // A list that was asked for after the arrival says itself whether the report is unread.
-      if (generation !== loadGeneration || countedReadIds.has(reportId)) return;
-      insertArrival(report);
+      if (countedReadIds.has(reportId)) return;
+      // Another read may have brought the row meanwhile. Where none did, a list that was asked for
+      // after the arrival and is shown by now says itself that the report is unread no more.
+      if (!items.some((shown) => shown.id === reportId)) {
+        if (shownGeneration > generation) return;
+        insertArrival(report);
+      }
       showArrivalNotice(report);
     } finally {
       arriving.delete(reportId);
@@ -701,6 +707,7 @@
         void loadReports();
         return;
       }
+      shownGeneration = generation;
       const served = page.items || [];
       const servedIds = new Set(served.map((fresh) => fresh.id));
       // A row read beside its open detail stays in the list even when a reload no longer serves it:

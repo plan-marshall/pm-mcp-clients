@@ -870,6 +870,36 @@ describe('ReportsView component', () => {
       expect(shownIds()).toEqual(before);
     });
 
+    it('keeps the arrival when the list that was asked for later cannot be read', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      const answer = await announce('rep-9001');
+      vi.mocked(apiClient.getReports).mockRejectedValue(new ClientError('timeout'));
+
+      eventHandler?.('report.read', {});
+      await screen.findByTestId('reports-error');
+      await answer('rep-9001');
+
+      expect(shownIds()).toContain('rep-9001');
+    });
+
+    it('shows a report once that another read brought meanwhile', async () => {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      const answer = await announce('rep-9001');
+      vi.mocked(apiClient.getReports).mockResolvedValue({
+        ...mockPage,
+        items: [arrivedReport('rep-9001'), ...mockPage.items],
+      });
+
+      eventHandler?.('report.read', {});
+      await waitFor(() => expect(shownIds()).toContain('rep-9001'));
+      await answer('rep-9001');
+
+      expect(shownIds().filter((id) => id === 'rep-9001')).toHaveLength(1);
+      expect(screen.getByTestId('report-arrival-notice')).toHaveTextContent('subject of rep-9001');
+    });
+
     it('keeps the newest arrival first, whichever read answers last', async () => {
       render(ReportsView);
       await screen.findByText('Ended: merged (#214)');

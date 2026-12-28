@@ -14,9 +14,9 @@
     navigateTo,
     pairBrowser,
     runtimeStore,
-    runtimeWasMissed,
     type RevokedInfo,
   } from '../stores/runtime';
+  import { runtimeWasMissed } from '../api/errors';
 
   /**
    * The pairing page (`entry.adoc`, The Pairing Page): the way in for a browser without a pairing,

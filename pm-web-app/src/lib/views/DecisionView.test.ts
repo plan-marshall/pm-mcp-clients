@@ -20,6 +20,9 @@ import { allowDictation, microphoneOf } from '../test/voice';
  * The list is what every test starts from; the answer form, the evidence and the chat live in the
  * detail, so a test that works on them opens its decision first, as a click on the row does.
  */
+/** The line for a question that ended while the response to the answer given here was lost. */
+const UNCONFIRMED = 'The question is closed; whether by your answer is not confirmed.';
+
 describe('DecisionView component', () => {
   const mockDecision: DecisionEnvelope = {
     id: 'dec-101',
@@ -1275,7 +1278,7 @@ describe('DecisionView component', () => {
       );
     });
 
-    it('shows no answer line when the reload drops the decision and the request is rejected', async () => {
+    it('leaves open whose answer it was when a reload drops the decision and the response is lost', async () => {
       let list = [mockDecision, mockWaiver];
       vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
       let reject: ((err: unknown) => void) | null = null;
@@ -1297,12 +1300,9 @@ describe('DecisionView component', () => {
 
       await act(() => reject!(new ClientError('timeout')));
 
-      expect(screen.queryByText('Decided: Rebase onto main')).toBeNull();
-      expect(
-        await screen.findByText(
-          'Try again; if it keeps taking this long, check that the runtime is running.',
-        ),
-      ).toBeInTheDocument();
+      // The question is over, and whether this answer or another one ended it is not known.
+      expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(UNCONFIRMED);
+      expect(screen.queryByText(/Try again/)).toBeNull();
     });
 
     it('says that the question was answered elsewhere when the answer given here is refused', async () => {
@@ -1323,31 +1323,93 @@ describe('DecisionView component', () => {
         'The question was already answered elsewhere.',
       );
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+      // The refusal says no more than the end that waited for it.
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
-    it.each([
-      ['arrives before the answer is given up', true],
-      ['arrives after the answer was given up', false],
-    ])('leaves open whose answer it was when the response is lost and the end %s', async (_case, isFirst) => {
-      const emit = captureEvents();
-      let lose: (error: Error) => void = () => {};
-      vi.mocked(apiClient.answerDecision).mockReturnValue(
-        new Promise((_resolve, reject) => (lose = reject)),
+    /** Answers the open question or waiver. @returns the act that ends the request with a failure */
+    async function answerAndWait(id: 'dec-101' | 'WR-001'): Promise<(err: Error) => Promise<void>> {
+      let fail: (error: Error) => void = () => {};
+      vi.mocked(apiClient.answerDecision).mockImplementation(
+        () => new Promise((_resolve, reject) => (fail = reject)),
       );
-      const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      const detail = await renderOpen(id);
+      if (id === 'WR-001') {
+        await fireEvent.input(screen.getByTestId('waiver-reason'), {
+          target: { value: 'Generated classes' },
+        });
+      }
+      const actName = id === 'WR-001' ? 'Waive the gate' : 'Decide';
+      await fireEvent.click(within(detail).getByRole('button', { name: actName }));
       await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+      return (err) => act(() => fail(err));
+    }
 
-      const end = () => emit('decision.answered', eventOf(mockDecision, { channel: 'web' }));
-      const giveUp = () => act(() => lose(new ClientError('timeout')));
-      for (const step of isFirst ? [end, giveUp] : [giveUp, end]) await step();
+    describe.each([
+      ['an answer', 'dec-101' as const, mockDecision],
+      ['a waiver', 'WR-001' as const, mockWaiver],
+    ])('when the response to %s is lost', (_what, id, decision) => {
+      it.each([
+        ['before', true],
+        ['after', false],
+      ])('leaves open whose answer it was when the end arrives %s that', async (_case, isFirst) => {
+        const emit = captureEvents();
+        const fail = await answerAndWait(id);
 
-      expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(
-        'The question is answered; whether by your answer is not confirmed.',
-      );
-      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
-      // The question is over: nothing asks to try again.
-      expect(screen.queryByText(/Try again/)).toBeNull();
+        const end = () => emit('decision.answered', eventOf(decision, { channel: 'web' }));
+        const giveUp = () => fail(new ClientError('timeout'));
+        for (const step of isFirst ? [end, giveUp] : [giveUp, end]) await step();
+
+        expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(UNCONFIRMED);
+        await waitFor(() => expect(rowOf(id)).toBeNull());
+        // The question is over: nothing asks to try again.
+        expect(screen.queryByText(/Try again/)).toBeNull();
+      });
+
+      it.each([
+        ['it was withdrawn', 'decision.closed', { closure: 'withdrawn' }],
+        ['the terminal answered it', 'decision.answered', { channel: 'cli' }],
+      ])('asks no more to try again once %s', async (_case, event, members) => {
+        const emit = captureEvents();
+        const fail = await answerAndWait(id);
+        await fail(new ClientError('timeout'));
+        expect(await screen.findByText(/Try again/)).toBeInTheDocument();
+
+        await emit(event, eventOf(decision, members));
+
+        await waitFor(() => expect(rowOf(id)).toBeNull());
+        expect(screen.queryByText(/Try again/)).toBeNull();
+        expect(screen.queryByText(UNCONFIRMED)).toBeNull();
+      });
+
+      it('says so when a list without the decision comes before its end, and says it once', async () => {
+        const emit = captureEvents();
+        const fail = await answerAndWait(id);
+        await fail(new ClientError('timeout'));
+        vi.mocked(apiClient.getDecisions).mockResolvedValue([]);
+
+        await emit('decision.opened', {});
+        expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(UNCONFIRMED);
+        await emit('decision.answered', eventOf(decision, { channel: 'web' }));
+
+        expect(screen.getByTestId('decision-outcome')).toHaveTextContent(UNCONFIRMED);
+        expect(screen.queryByText(/Try again/)).toBeNull();
+      });
+
+      it('calls the answer to a later revision another one’s', async () => {
+        const emit = captureEvents();
+        const fail = await answerAndWait(id);
+        await fail(new ClientError('timeout'));
+
+        await emit(
+          'decision.answered',
+          eventOf({ ...decision, revision: decision.revision + 1 }, { channel: 'web' }),
+        );
+
+        expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(
+          'The question was already answered elsewhere.',
+        );
+      });
     });
 
     it('names the own answer to a waiver by the act that gave it', async () => {

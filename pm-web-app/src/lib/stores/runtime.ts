@@ -57,7 +57,7 @@ import {
 } from '../i18n';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import { focusOpenedHeading } from '../navigation/openedHeading';
-import { actFailureReason, errorCodeOf } from '../api/errors';
+import { actFailureReason, errorCodeOf, runtimeWasMissed } from '../api/errors';
 import { isLoopbackSession } from '../utils/loopback';
 import { changesIdentityMark, refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { handleNeedsOperatorChanged, loadAttention, resetAttention } from './attention';
@@ -703,16 +703,6 @@ function decodedCode(written: string): string {
   } catch {
     return written;
   }
-}
-
-/**
- * @param err the failure of a request
- * @returns whether the runtime gave no answer, which says nothing about a code, nor whether an answer
- *   was taken
- */
-export function runtimeWasMissed(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : '';
-  return message === 'network_offline' || message === 'timeout';
 }
 
 /** Reads whether the machine is onboarded, and its name, from a status response. */
@@ -1375,6 +1365,8 @@ let latestArrival = 0;
  * @param data the payload of `report.sent`
  */
 async function announceReport(data: unknown): Promise<void> {
+  // A stream of the pairing that just ended may still deliver: its page names nothing.
+  if (get(runtimeStore).isRevoked) return;
   const arrival = ++latestArrival;
   const reportId = (data as { report_id?: string } | null)?.report_id;
   const report = reportId ? await apiClient.getReport(reportId).catch(() => null) : null;
@@ -1432,6 +1424,7 @@ export interface DecisionAnnouncerDeps {
   /** Opens one decision. */
   openDecision: (id: string) => void;
   setTimer: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  clearTimer: (timer: ReturnType<typeof setTimeout>) => void;
 }
 
 /** What the store and the views call. */
@@ -1459,7 +1452,9 @@ export interface DecisionAnnouncer {
  * title names its subject and its kind alone, and neither where the decision could not be read.
  *
  * The burst window opens with the first arrival and does not slide: a steady stream of decisions
- * still makes one notification per second, so an announcement always arrives.
+ * still makes one notification per second, so an announcement always arrives. A returned stream
+ * replays what it missed while the prime still reads: a burst waits for that read, and loses what
+ * its list holds.
  *
  * @param deps the clock, the browser's notification, the open-decision read and the two ways to open
  * @returns the announcer the event stream and the reconnect prime
@@ -1470,10 +1465,19 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
   /** The decisions of the burst that has not shown yet. */
   let burst: AnnouncedDecision[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** The primes that still read the open decisions. */
+  let priming = 0;
+  /** Whether a burst ended while a prime was reading, which shows it once the last one has read. */
+  let isFlushOwed = false;
 
   /** Shows the burst and empties it. */
   function flush(): void {
     timer = null;
+    if (priming > 0) {
+      isFlushOwed = true;
+      return;
+    }
+    isFlushOwed = false;
     const collected = burst;
     burst = [];
     if (collected.length === 0 || deps.permission() !== 'granted' || deps.visible()) {
@@ -1497,14 +1501,21 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
 
   return {
     async prime(): Promise<void> {
+      const arrivedBefore = new Set(burst.map(decisionKeyOf));
+      priming += 1;
       try {
-        const open = await deps.openDecisions();
-        for (const decision of open) {
-          announced.add(decisionKeyOf(decision));
-        }
+        const open = new Set((await deps.openDecisions()).map(decisionKeyOf));
+        for (const key of open) announced.add(key);
+        burst = burst.filter((decision) => {
+          const key = decisionKeyOf(decision);
+          return arrivedBefore.has(key) || !open.has(key);
+        });
       } catch {
         // An unreadable list primes nothing: the next arrival is then announced, which is the
         // direction that tells the operator too much rather than nothing at all.
+      } finally {
+        priming -= 1;
+        if (isFlushOwed && priming === 0) flush();
       }
     },
 
@@ -1530,6 +1541,9 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
 
     pairingEnded(): void {
       burst = [];
+      isFlushOwed = false;
+      if (timer !== null) deps.clearTimer(timer);
+      timer = null;
     },
   };
 }
@@ -1595,6 +1609,7 @@ const decisionAnnouncer = createDecisionAnnouncer({
   openList: () => pushRoute('decisions', {}),
   openDecision: (id) => pushRoute('decision', { decisionId: id }),
   setTimer: (callback, ms) => setTimeout(callback, ms),
+  clearTimer: (timer) => clearTimeout(timer),
 });
 
 /**
@@ -1618,6 +1633,7 @@ const openedReads = new Map<string, symbol>();
  * @param data the payload of `decision.opened`
  */
 async function announceDecision(data: unknown): Promise<void> {
+  if (get(runtimeStore).isRevoked) return;
   const named = decisionOfEvent(data);
   let opened: DecisionEnvelope | null = null;
   if (named) {

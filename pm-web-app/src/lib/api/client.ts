@@ -1,5 +1,5 @@
 import { decisionPathOf, type AddressedDecision } from './decisionAddress';
-import { ClientError, isClientError } from './errors';
+import { ClientError, runtimeWasMissed } from './errors';
 import { browserStorage } from '../utils/storage';
 
 export interface PairingResponse {
@@ -4587,10 +4587,21 @@ export class ApiClient {
         revision,
       });
     } catch (error) {
-      // A failed answer changed nothing, so its mark must not hide another client's resolution.
-      this.answeredDecisions.delete(path);
+      this.forgetRefusedAnswer(path, error);
       throw error;
     }
+  }
+
+  /**
+   * Drops the mark of an answer the runtime refused: it changed nothing, so its mark must not hide
+   * another client's resolution. A lost response refuses nothing: the runtime may have taken the
+   * answer, and the departure it reports then is no other client's as far as this one knows.
+   *
+   * @param path the decision's path
+   * @param error why the answer failed
+   */
+  private forgetRefusedAnswer(path: string, error: unknown): void {
+    if (!runtimeWasMissed(error)) this.answeredDecisions.delete(path);
   }
 
   /**
@@ -4652,7 +4663,7 @@ export class ApiClient {
     try {
       return await this.request<Record<string, unknown>>('POST', `${path}/withdraw`, { revision });
     } catch (error) {
-      this.answeredDecisions.delete(path);
+      this.forgetRefusedAnswer(path, error);
       throw error;
     }
   }
@@ -5268,7 +5279,7 @@ export class ApiClient {
     } catch (error) {
       // A send whose answer was lost is retried with the same id: the runtime answers the turn it
       // already recorded instead of recording the message again.
-      if (!isClientError(error) || (error.code !== 'network_offline' && error.code !== 'timeout')) {
+      if (!runtimeWasMissed(error)) {
         throw error;
       }
       return this.request<WireChatTurnAccepted>('POST', `${chatPath}/turns`, body);

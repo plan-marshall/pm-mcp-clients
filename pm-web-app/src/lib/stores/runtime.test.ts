@@ -2714,6 +2714,7 @@ describe('the decision announcer', () => {
       openList,
       openDecision: (id) => opened.push(id),
       setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (timer) => clearTimeout(timer),
     });
   }
 
@@ -2729,6 +2730,66 @@ describe('the decision announcer', () => {
 
     // Assert: the primed set is silent; only an unannounced decision is announced.
     expect(shown).toEqual([]);
+  });
+
+  it.each([
+    ['holds the decision', async () => [{ id: 'dec-1' }], []],
+    ['does not hold it', async () => [{ id: 'dec-9' }], ['one asks a decision']],
+    [
+      'cannot be read',
+      async () => {
+        throw new ClientError('network_offline');
+      },
+      ['one asks a decision'],
+    ],
+  ])('waits with what a returned stream replays for the list, which %s', async (_case, list, titles) => {
+    const read = Promise.withResolvers<void>();
+    const view = createDecisionAnnouncer({
+      permission: () => 'granted',
+      visible: () => false,
+      openDecisions: async () => {
+        await read.promise;
+        return await list();
+      },
+      notify: (notification) => shown.push(notification),
+      openList,
+      openDecision: (id) => opened.push(id),
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (timer) => clearTimeout(timer),
+    });
+    const primed = view.prime();
+
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+    expect(shown).toEqual([]);
+    read.resolve();
+    await primed;
+
+    expect(shown.map((notification) => notification.title)).toEqual(titles);
+  });
+
+  it('keeps an arrival of before the prime, whatever its list holds', async () => {
+    const view = announcer('granted', [{ id: 'dec-1' }]);
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+
+    await view.prime();
+    vi.advanceTimersByTime(DECISION_BURST_MS);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['one asks a decision']);
+  });
+
+  it('gives the first decision after an ended pairing a whole second of its own', () => {
+    const view = announcer();
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+    vi.advanceTimersByTime(DECISION_BURST_MS - 100);
+
+    view.pairingEnded();
+    view.decisionOpened({ id: 'dec-2', subject: 'plan two' });
+    vi.advanceTimersByTime(DECISION_BURST_MS - 1);
+    expect(shown).toEqual([]);
+    vi.advanceTimersByTime(1);
+
+    expect(shown.map((notification) => notification.title)).toEqual(['two asks a decision']);
   });
 
   it('announces the first decision the prime did not find', async () => {
@@ -3744,6 +3805,22 @@ describe('the shared stream and the counts', () => {
 
       expect(get(runtimeStore).quietReportNotice ?? null).toBeNull();
       expect(get(runtimeStore).quietDecisionNotice ?? null).toBeNull();
+      expect(shown).toEqual([]);
+    });
+
+    it('says nothing of what a stream still delivers', async () => {
+      const shown = inTheBackground();
+      vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+      vi.spyOn(apiClient, 'getReport').mockRejectedValue(new ClientError('unauthorized'));
+      vi.spyOn(apiClient, 'getDecision').mockRejectedValue(new ClientError('unauthorized'));
+      endPairing({ reason: 'device_revoked' });
+
+      handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+      handleRuntimeEvent('decision.opened', decisionEvent('Q-after'));
+      await endTheBurst();
+
+      expect(get(runtimeStore)).toMatchObject({ quietReportNotice: null, quietDecisionNotice: null });
       expect(shown).toEqual([]);
     });
 

@@ -66,8 +66,8 @@
     draining: 'wait',
   };
 
-  /** The places of the check list up to the switch of the links: a failure there changed nothing. */
-  const STEPS_BEFORE_SWITCH: ReadonlySet<string> = new Set(['fetch', 'verify', 'install']);
+  /** The steps of `runtime.upgrading` before the links are switched: a failure there changes nothing. */
+  const STEPS_BEFORE_SWITCH: ReadonlySet<string> = new Set(['fetching', 'verifying', 'unpacking']);
 
   /** Where the upgrade is: offered, consented to, running, failed, or waiting to reload. */
   type UpgradePhase = 'idle' | 'consent' | 'progress' | 'withdrawn' | 'failed' | 'reload';
@@ -78,6 +78,8 @@
     step?: string;
     installed?: string;
     withdrawable?: boolean;
+    /** Whether the upgrade was last seen before it switches the links. */
+    isBeforeSwitch?: boolean;
     reason?: string;
     /** Whether the runtime went back to the installed release after the new one did not start. */
     rolledBack?: boolean;
@@ -248,14 +250,22 @@
         ...upgradeInfo,
         version: version ?? upgradeInfo.version,
         step: PLACE_OF_STEP[step ?? ''] ?? upgradeInfo.step,
+        isBeforeSwitch: STEPS_BEFORE_SWITCH.has(step ?? ''),
         withdrawable,
       };
       return;
     }
     if (event === 'runtime.stopping') {
-      // Once the runtime stops for the upgrade, nothing more is offered (`system.adoc#upgrade-progress`).
-      if (upgradePhase === 'progress') {
-        upgradeInfo = { ...upgradeInfo, step: 'stop', withdrawable: false };
+      // The upgrade stops the runtime to start it again; any other stop is not its step. Once it
+      // stops, nothing more is offered (`system.adoc#upgrade-progress`).
+      const { then } = (data ?? {}) as { then?: string };
+      if (upgradePhase === 'progress' && then === 'restart') {
+        upgradeInfo = {
+          ...upgradeInfo,
+          step: 'stop',
+          isBeforeSwitch: false,
+          withdrawable: false,
+        };
       }
       return;
     }
@@ -374,6 +384,7 @@
       ...upgradeInfo,
       version,
       step: 'fetch',
+      isBeforeSwitch: true,
       installed: snapshot?.runtime.version,
       withdrawable: true,
       rolledBack: false,
@@ -422,7 +433,7 @@
     isExecutingAction = true;
     try {
       await apiClient.upgradeRuntime(version, 'now');
-      upgradeInfo = { ...upgradeInfo, step: 'stop' };
+      upgradeInfo = { ...upgradeInfo, step: 'stop', isBeforeSwitch: false };
       upgradePhase = 'progress';
     } catch (err: unknown) {
       actionError = actFailureText(err, $t('system.action.failed'));
@@ -492,8 +503,8 @@
   /**
    * The sentence of a failed upgrade: a rollback says that the new release did not start and the
    * installed one runs again; a failure before the links are switched changed nothing. The event
-   * names no step, so a client that saw none says the reason alone, and so does one that saw the
-   * links switched and hears of no rollback: nothing says which release runs then.
+   * names no step, so a client that saw none says the failure and its reason alone, and so does one
+   * that saw the switch begin and hears of no rollback: nothing says which release runs then.
    */
   const upgradeFailure = $derived.by(() => {
     const reason = upgradeInfo.reason ?? $t('system.figure.unavailable');
@@ -503,8 +514,8 @@
       installed: upgradeInfo.installed ?? snapshot?.runtime.version ?? '',
     };
     if (upgradeInfo.rolledBack) return $t('system.upgrade.failed_start', releases);
-    const { step } = upgradeInfo;
-    if (!step || !STEPS_BEFORE_SWITCH.has(step)) return reason;
+    const { step, isBeforeSwitch } = upgradeInfo;
+    if (!step || !isBeforeSwitch) return $t('system.upgrade.failed', releases);
     return $t('system.upgrade.failed_before', { ...releases, step });
   });
 
