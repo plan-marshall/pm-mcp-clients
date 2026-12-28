@@ -118,6 +118,11 @@ A notice is one line: `!`, the act verb the kind asks for, the id of a decision 
 |`1 cleanup due` (`operator.console.badge.cleanup_due`)
 |`cleanup`
 
+|`disk_short`
+|`! Show  machine · 3.1 GB free, 4 jobs wait  →  system`
+|`1 disk almost full` (`operator.console.badge.disk_short`)
+|`system`
+
 |`other`
 |`! Open  <scope> · <detail>  →  plans`; never the wire word a newer runtime sent
 |`1 another reason` (`operator.console.badge.fallback`)
@@ -433,6 +438,10 @@ The texts of the status block (`operator.console.status.*`), of the numbered lis
 |`operator.console.badge.cleanup_due`
 |{count, plural, one {# cleanup due} other {# cleanup due}}
 |{count, plural, one {# Aufräumen fällig} other {# Aufräumen fällig}}
+
+|`operator.console.badge.disk_short`
+|{count, plural, one {# disk almost full} other {# disks almost full}}
+|{count, plural, one {# Festplatte fast voll} other {# Festplatten fast voll}}
 
 |`operator.console.badge.fallback`
 |{count} {kind} — `{kind}` is the shared `overview.needs.<kind>`, `overview.needs.other` for a kind this version does not know

@@ -59,6 +59,10 @@ The words of link:time.adoc#parts[the parts] are keys of the area `common`, one 
 |waits for a free model slot
 |wartet auf einen freien Modell-Slot
 
+|`common.time.state.usage_limit`
+|waits for the usage limit of {harness}, until {time}
+|wartet auf das Nutzungslimit von {harness}, bis {time}
+
 |`common.time.state.build_slot`
 |waits for a build slot
 |wartet auf einen Build-Slot
