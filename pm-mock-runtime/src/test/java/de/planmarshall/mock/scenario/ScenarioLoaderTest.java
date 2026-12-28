@@ -380,7 +380,7 @@ class ScenarioLoaderTest {
                 + state.formatted("") + "}}";
         var inAState = "{\"format_version\":1,\"name\":\"w\",\"start\":\"a.b\",\"states\":{\"a.b\":"
                 + state.formatted("\"runtime\":{\"routes\":{\"" + route
-                        + "\":{\"epics\":[{\"plans\":[" + row + "]}]}}}") + "}}";
+                + "\":{\"epics\":[{\"plans\":[" + row + "]}]}}}") + "}}";
 
         var ofTheRoute = assertThrows(ScenarioValidationException.class, () -> ScenarioLoader.load(inARoute, "w"), fault);
         var ofTheState = assertThrows(ScenarioValidationException.class, () -> ScenarioLoader.load(inAState, "w"), fault);
