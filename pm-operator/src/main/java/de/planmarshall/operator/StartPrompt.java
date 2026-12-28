@@ -311,8 +311,8 @@ public final class StartPrompt {
                                     : MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of()));
             } else if (keys.accepts(answer)) {
                 return answer;
-            } else if (keys.refusal() != null) {
-                raw(Style.Role.ATTENTION, keys.refusal());
+            } else if (keys.refusal() instanceof String refusal) {
+                raw(Style.Role.ATTENTION, refusal);
             } else if (answer.isEmpty()) {
                 line(Style.Role.ATTENTION, "operator.dialogue.enter_no_default", Map.of());
             } else {
@@ -434,7 +434,12 @@ public final class StartPrompt {
     String askField(String label, String state, String need, @Nullable String entryId,
                         @Nullable String explanation) {
         while (true) {
-            var answer = askRaw(fieldLine(label), state, need, entryId);
+            requireAsk(state, need, entryId);
+            var lineReader = reader();
+            // Wrapped between its keys at the width of the terminal that reads it, never inside one.
+            var columns = lineReader.getTerminal().getColumns();
+            var answer = read(lineReader, asked(PromptWrap.betweenKeys(fieldLine(label),
+                                columns < 1 ? columns : Math.max(1, columns - SUFFIX.length()))), null);
             if (ChoicePrompt.isLeave(locale, answer)) {
                 throw new StartLeftException();
             }

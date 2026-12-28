@@ -73,6 +73,10 @@ public final class StateDialogue {
     private static final String TOKEN = "token";
     private static final String ENUM = "enum";
     private static final String NOT_OFFERED = "operator.dialogue.not_offered";
+    /** What Enter does at a field whose value may stay open. */
+    private static final String ENTER_SKIP = "operator.dialogue.enter_skip";
+    /** What Enter does at a list that needs an answer and takes an empty one. */
+    private static final String ENTER_NONE = "operator.dialogue.enter_none";
     private static final String INPUT = "input";
     private static final String OFFERED = "offered";
 
@@ -867,7 +871,7 @@ public final class StateDialogue {
         if ("int".equals(type.scalar())) {
             return askInt(prompt, label, type.optional());
         }
-        var line = prompt.readPromptedLine(label);
+        var line = readTyped(prompt, label, type.optional() ? ENTER_SKIP : null);
         if (line.isBlank() && type.optional()) {
             return SKIP;
         }
@@ -909,9 +913,18 @@ public final class StateDialogue {
         return name;
     }
 
+    /**
+     * Reads a typed value. Where an empty line is an answer of its own, the prompt says what
+     * {@code Enter} does; a prompt without an {@code [Enter]} has nothing on it.
+     */
+    private String readTyped(ChoicePrompt prompt, String label, @Nullable String enterKey) {
+        var keys = PromptKeys.of(locale).lead(label);
+        return prompt.readField(enterKey == null ? keys : keys.enter(MessageCatalogue.format(locale, enterKey, Map.of())));
+    }
+
     private Object askInt(ChoicePrompt prompt, String label, boolean optional) {
         while (true) {
-            var line = prompt.readPromptedLine(label).trim();
+            var line = readTyped(prompt, label, optional ? ENTER_SKIP : null).trim();
             if (line.isEmpty() && optional) {
                 return SKIP;
             }
@@ -927,18 +940,7 @@ public final class StateDialogue {
     private Object askEnum(ChoicePrompt prompt, Frame frame, String name, String label, List<String> options,
                         boolean optional) {
         var defaultOption = defaultOption(frame, name, options);
-        var keys = PromptKeys.of(locale).lead(label);
-        for (int i = 0; i < options.size(); i++) {
-            var number = String.valueOf(i + 1);
-            if (options.get(i).equals(defaultOption)) {
-                keys.preselected(number, options.get(i));
-            } else {
-                keys.key(number, options.get(i));
-            }
-        }
-        if (optional) {
-            keys.takingEnter();
-        }
+        var keys = enumKeys(label, options, defaultOption, optional);
         while (true) {
             var line = prompt.readField(keys).trim();
             if (line.isEmpty() && defaultOption != null) {
@@ -953,6 +955,24 @@ public final class StateDialogue {
             }
             printNotOffered(line, keys);
         }
+    }
+
+    private PromptKeys enumKeys(String label, List<String> options, @Nullable String defaultOption,
+                        boolean optional) {
+        var keys = PromptKeys.of(locale).lead(label);
+        for (int i = 0; i < options.size(); i++) {
+            var number = String.valueOf(i + 1);
+            if (options.get(i).equals(defaultOption)) {
+                keys.preselected(number, options.get(i));
+            } else {
+                keys.key(number, options.get(i));
+            }
+        }
+        if (optional && defaultOption == null) {
+            // No value is marked, so the prompt says itself what Enter does.
+            keys.enter(MessageCatalogue.format(locale, ENTER_SKIP, Map.of()));
+        }
+        return keys;
     }
 
     private void printNotOffered(String line, PromptKeys keys) {
@@ -1012,7 +1032,7 @@ public final class StateDialogue {
     }
 
     private Object askPlainList(ChoicePrompt prompt, String label, ParamType type) {
-        var line = prompt.readPromptedLine(label).trim();
+        var line = readTyped(prompt, label, type.optional() ? ENTER_SKIP : ENTER_NONE).trim();
         if (line.isEmpty()) {
             return type.optional() ? SKIP : List.of();
         }
@@ -1021,7 +1041,8 @@ public final class StateDialogue {
 
     private Object readToggle(ChoicePrompt prompt, String label, List<String> options, List<String> defaults,
                         ParamType type) {
-        var keys = toggleKeys(label, options, defaults);
+        var keys = toggleKeys(label, options, defaults).enter(MessageCatalogue.format(locale,
+                            enterOfAList(defaults.isEmpty(), type.optional()), Map.of()));
         while (true) {
             var line = prompt.readField(keys).trim();
             if (line.isEmpty()) {
@@ -1079,8 +1100,16 @@ public final class StateDialogue {
         }
     }
 
+    /** What Enter does at a list: it takes the marked values, and where none is marked none, or passes it by. */
+    private static String enterOfAList(boolean noneMarked, boolean optional) {
+        if (!noneMarked) {
+            return "operator.dialogue.enter_marked";
+        }
+        return optional ? ENTER_SKIP : ENTER_NONE;
+    }
+
     private PromptKeys toggleKeys(String label, List<String> options, List<String> selected) {
-        var keys = PromptKeys.of(locale).lead(label).takingEnter();
+        var keys = PromptKeys.of(locale).lead(label);
         for (int i = 0; i < options.size(); i++) {
             var mark = selected.contains(options.get(i)) ? "[x] " : "[ ] ";
             keys.key(String.valueOf(i + 1), mark + options.get(i));

@@ -142,7 +142,7 @@ final class EpicDecompositionDialogue {
             show(current);
             var answer = prompt.askKeys(cutKeys(current), STATE_ID, text("start.decomposition.agree", Map.of()), epicId,
                                 text("start.decomposition.explain", Map.of()));
-            if (PromptKeys.ENTER.equals(answer)) {
+            if (PromptKeys.BY_ENTER.equals(answer)) {
                 var checked = api.checkDecomposition(project, epicId);
                 if (checked == null) {
                     return unavailable();
@@ -186,7 +186,7 @@ final class EpicDecompositionDialogue {
         }
         if (key("operator.actions.key.chat").equals(answer)) {
             WorkChatDialogue.run(context, prompt, "epic-draft", epicId, null, false);
-            return Objects.requireNonNullElse(api.decomposition(project, epicId), current);
+            return readAgain(current);
         }
         return openPlan(current, DecompositionSupport.openPlans(current).get(Integer.parseInt(answer) - 1));
     }
@@ -256,9 +256,15 @@ final class EpicDecompositionDialogue {
         }
         if (decision == ReadBack.DISCARD) {
             prompt.raw(text("start.decomposition.discarded", Map.of()));
-            return Objects.requireNonNullElse(api.decomposition(project, epicId), before);
+            return readAgain(before);
         }
         return after;
+    }
+
+    /** Reads the cut as the runtime has it now; a cut that is gone meanwhile leaves the one shown. */
+    private EpicDecomposition readAgain(EpicDecomposition shown) throws IOException {
+        var read = api.decomposition(project, epicId);
+        return read != null ? read : shown;
     }
 
     /** Asks for the operator's words for one plan; empty for no words. */
@@ -282,7 +288,7 @@ final class EpicDecompositionDialogue {
                             .key(again, text("start.decomposition.instruct_again", Map.of()))
                             .key(key("operator.actions.key.discard"), text("start.decomposition.discard", Map.of()));
         var answer = prompt.askKeys(keys, STATE_ID, text("start.decomposition.accept", Map.of()), epicId, null);
-        if (PromptKeys.ENTER.equals(answer)) {
+        if (PromptKeys.BY_ENTER.equals(answer)) {
             return ReadBack.ACCEPT;
         }
         return again.equals(answer) ? ReadBack.INSTRUCT_AGAIN : ReadBack.DISCARD;

@@ -408,13 +408,17 @@ final class DecompositionSupport {
      * @param cut    the cut
      */
     static void printCut(PrintWriter out, String locale, EpicDecomposition cut) {
-        var open = openPlans(cut);
+        // Counted as the plans are met, never looked up: two equal records are two rows with two numbers.
+        var number = 0;
         for (var workstream : cut.workstreams()) {
             out.printf("  %s  %s%n", OutputSafety.stripControlSequences(workstream.id()),
                                 OutputSafety.stripControlSequences(workstream.name()));
             for (var plan : workstream.stagedPlans()) {
-                var number = open.indexOf(plan) + 1;
-                printPlan(out, locale, number > 0 ? number + ")" : "", plan, findingsOf(locale, cut, plan));
+                var numbered = isOpen(plan);
+                if (numbered) {
+                    number++;
+                }
+                printPlan(out, locale, numbered ? number + ")" : "", plan, findingsOf(locale, cut, plan));
             }
         }
         cut.findings().stream().filter(finding -> finding.affectedPlans().stream().allMatch(id -> cut.plan(id) == null))
@@ -432,7 +436,12 @@ final class DecompositionSupport {
      */
     static List<StagedPlanRecord> openPlans(EpicDecomposition cut) {
         return cut.workstreams().stream().flatMap(workstream -> workstream.stagedPlans().stream())
-                            .filter(plan -> !plan.isLocked()).toList();
+                            .filter(DecompositionSupport::isOpen).toList();
+    }
+
+    /** Whether the decomposition may change a plan: these are the plans that carry a number. */
+    private static boolean isOpen(StagedPlanRecord plan) {
+        return !plan.isLocked();
     }
 
     private static String mark(DecompositionCheckFinding finding) {

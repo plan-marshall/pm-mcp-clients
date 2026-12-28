@@ -2809,7 +2809,8 @@ class WorkChatDialogueTest {
                 term.endOfInput();
                 awaitEnd(runner);
                 done.countDown();
-                var all = out.toString();
+                // The raw bytes too: what the copy receives has its control sequences taken out already.
+                var all = term.rawOutput() + "\n" + out;
                 assertAll(
                                     () -> assertFalse(all.contains("pwned"), all),
                                     () -> assertTrue(all.contains("visible answer"), all),
@@ -2894,7 +2895,10 @@ class WorkChatDialogueTest {
         @Timeout(30)
         @DisplayName("CR2-362: the end of the earlier chat arriving before its answer is said once, not twice")
         void earlierChatNamedOnce() throws Exception {
+            var oldChatId = "C-" + Generators.integers(2, 9).next();
             var newChatId = "C-" + Generators.integers(10, 99).next();
+            var noticeTurnId = "T-" + Generators.integers(2, 99).next();
+            int pullRequest = Generators.integers(100, 999).next();
             var ending = new CountDownLatch(1);
             var arrived = new CountDownLatch(1);
             var reads = new AtomicInteger();
@@ -2906,19 +2910,19 @@ class WorkChatDialogueTest {
                         try (var stream = response.events(200)) {
                             assertTrue(ending.await(10, TimeUnit.SECONDS));
                             stream.send("chat.ended", eventData("chat.ended", SUBJECT,
-                                                Map.of("chat_id", "C-1", "ended_by", "operator")));
+                                                Map.of("chat_id", oldChatId, "ended_by", "operator")));
                             // The notice behind it is printed at once: when it stands there, the end was read.
                             stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
-                                                noticeMerged("C-1", "T-9", 216)));
-                            assertTrue(awaitWritten(out, "#216 merged"));
+                                                noticeMerged(oldChatId, noticeTurnId, pullRequest)));
+                            assertTrue(awaitWritten(out, "#" + pullRequest + " merged"));
                             arrived.countDown();
                         }
                     } else if (path.endsWith("/chat/end")) {
                         ending.countDown();
                         assertTrue(arrived.await(10, TimeUnit.SECONDS));
-                        response.json(200, emptyChat("C-1"));
+                        response.json(200, emptyChat(oldChatId));
                     } else if (path.endsWith("/chat")) {
-                        response.json(200, emptyChat(reads.getAndIncrement() == 0 ? "C-1" : newChatId));
+                        response.json(200, emptyChat(reads.getAndIncrement() == 0 ? oldChatId : newChatId));
                     } else {
                         response.send(404, null, "");
                     }

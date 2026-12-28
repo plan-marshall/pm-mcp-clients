@@ -31,7 +31,7 @@ import de.planmarshall.operator.tui.Glyphs;
 public final class PromptKeys {
 
     /** What {@link #match(String)} answers for Enter. */
-    public static final String ENTER = "";
+    public static final String BY_ENTER = "";
 
     private static final String HELP = "?";
     private static final String ENTER_NAME = "Enter";
@@ -48,7 +48,6 @@ public final class PromptKeys {
     private @Nullable String refusal;
     private String leavePart;
     private boolean leavingOnEnter;
-    private boolean takingEnter;
     private int numbers;
     private Predicate<String> form = line -> false;
 
@@ -243,17 +242,6 @@ public final class PromptKeys {
     }
 
     /**
-     * Names Enter among the keys where the caller reads it itself: an empty line keeps what the prompt
-     * shows, as the marked rows of a list are.
-     *
-     * @return these keys
-     */
-    public PromptKeys takingEnter() {
-        this.takingEnter = true;
-        return this;
-    }
-
-    /**
      * @param input what was typed, trimmed
      * @return whether it leaves
      */
@@ -265,7 +253,7 @@ public final class PromptKeys {
      * @return whether Enter does something here
      */
     private boolean takesEnter() {
-        return primary != null || marked != null || leavingOnEnter || takingEnter;
+        return primary != null || marked != null || leavingOnEnter;
     }
 
     /**
@@ -309,12 +297,12 @@ public final class PromptKeys {
 
     /**
      * @param input what was typed, trimmed
-     * @return the key it means: {@link #ENTER}, the number or the letter key as it was offered, or
+     * @return the key it means: {@link #BY_ENTER}, the number or the letter key as it was offered, or
      *         {@code null} where the prompt does not offer it
      */
     public @Nullable String match(String input) {
         if (input.isEmpty()) {
-            return primary != null ? ENTER : marked;
+            return primary != null ? BY_ENTER : marked;
         }
         for (var number = 1; number <= numbers; number++) {
             if (input.equals(String.valueOf(number))) {

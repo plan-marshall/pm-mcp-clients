@@ -1251,7 +1251,8 @@ public final class ChoicePrompt {
     }
 
     private static String stateKey(StateChoice choice, int index) {
-        return choice.key() != null ? choice.key() : String.valueOf(index + 1);
+        var own = choice.key();
+        return own != null ? own : String.valueOf(index + 1);
     }
 
     /** A number answers only the choice that is drawn with it: neither what Enter takes nor a letter key. */
@@ -1438,8 +1439,9 @@ public final class ChoicePrompt {
 
     private void printItemExplanation(String target) {
         var matched = item(target);
-        if (matched != null && matched.explanation() != null) {
-            printParagraph(matched.explanation());
+        var explanation = matched == null ? null : matched.explanation();
+        if (explanation != null) {
+            printParagraph(explanation);
         } else {
             printLine("operator.dialogue.no_explanation", Map.of());
         }

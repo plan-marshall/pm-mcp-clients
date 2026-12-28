@@ -9,8 +9,10 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -75,17 +77,41 @@ class CatalogueReferenceTest {
     }
 
     @Test
-    @DisplayName("each text of the terminal its code names is in the packs, or begins the keys it composes")
+    @DisplayName("each text of the terminal its code names is in the packs, or is the stem of the keys it composes")
     void everyNamedTextExists() throws Exception {
         var packed = packed("en");
         var named = Pattern.compile("\"(operator\\.[\\w.-]+)\"");
         var missing = new TreeSet<String>();
         for (var source : productionFiles()) {
             named.matcher(Files.readString(source)).results().map(match -> match.group(1))
-                                .filter(key -> packed.stream().noneMatch(text -> text.startsWith(key))).forEach(missing::add);
+                                .filter(key -> !isPacked(key, packed)).forEach(missing::add);
         }
 
         assertEquals(Set.of(), missing);
+    }
+
+    @Test
+    @DisplayName("a whole key is in the packs itself: a longer key that begins with it does not stand for it")
+    void aLongerKeyIsNoneOfTheNamedOne() {
+        var packed = Set.of("operator.plan.tree.waits_slot", "operator.key.back");
+
+        assertAll(
+                            () -> assertFalse(isPacked("operator.plan.tree.waits", packed)),
+                            () -> assertTrue(isPacked("operator.plan.tree.waits_slot", packed)),
+                            () -> assertTrue(isPacked("operator.key.", packed)),
+                            () -> assertTrue(isPacked("operator.key", packed)),
+                            () -> assertFalse(isPacked("operator.keys", packed)));
+    }
+
+    /**
+     * @param key    a text of the catalogue as production code names it
+     * @param packed the keys of the packs
+     * @return whether the packs hold the key itself, or keys below it: a stem ends where a part of a key
+     *         ends, so a key that only begins with the same letters is not below it
+     */
+    private static boolean isPacked(String key, Set<String> packed) {
+        var stem = key.endsWith(".") ? key : key + ".";
+        return packed.contains(key) || packed.stream().anyMatch(text -> text.startsWith(stem));
     }
 
     @Test

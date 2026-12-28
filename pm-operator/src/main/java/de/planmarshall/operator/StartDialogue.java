@@ -295,7 +295,7 @@ final class StartDialogue {
                 return OptionalInt.of(EXIT_FAILURE);
             }
             default -> throw new IllegalStateException(text("start.state_unknown",
-                                Map.of("state", OutputSafety.stripControlSequences(String.valueOf(reached)))));
+                                Map.of(KEY_STATE, OutputSafety.stripControlSequences(String.valueOf(reached)))));
         }
         return OptionalInt.empty();
     }
@@ -357,7 +357,7 @@ final class StartDialogue {
     private static String sourceOptions(EntryResource entry) {
         return entry.kindOffers().stream().filter(SourceKindOffer::available)
                             .map(offer -> switch (offer.kind()) {
-                                case DESCRIPTION -> "<description>";
+                                case DESCRIPTION -> "--description <text>";
                                 case DOCUMENTS -> "--document <path>";
                                 case ISSUE -> "--issue <issue>";
                                 case LESSON -> "--lesson <lesson_id>";
@@ -391,7 +391,7 @@ final class StartDialogue {
 
     private void takeSourceKey(EntryResource entry, String key) throws IOException {
         var sourceKind = kindOfKey(key);
-        if (PromptKeys.ENTER.equals(key)) {
+        if (PromptKeys.BY_ENTER.equals(key)) {
             continueToReady();
         } else if (sourceKind != null && offered(sourceKind)) {
             addOfKind(sourceKind);
@@ -446,7 +446,7 @@ final class StartDialogue {
                             .key(renderer.key(KEY_NOT_NOW), text("start.local_changes.not_now", Map.of()));
         var answer = prompt.askKeys(keys, KEY_STATE_SOURCES, text("start.local_changes.add", Map.of()),
                             entry().entryId(), text("start.local_changes.explain", Map.of()));
-        if (PromptKeys.ENTER.equals(answer)) {
+        if (PromptKeys.BY_ENTER.equals(answer)) {
             addSource(new SourceIntent(SourceKind.LOCAL_CHANGES, null));
         }
     }
@@ -752,7 +752,7 @@ final class StartDialogue {
                             .key(renderer.key(KEY_EDIT), text("start.ready.edit", Map.of()));
         var answer = prompt.askKeys(keys, KEY_STATE_READY, start, entry.entryId(),
                             text("start.ready.explain", Map.of(KEY_KIND, kind.wireValue(), "edit", renderer.key(KEY_EDIT))));
-        if (PromptKeys.ENTER.equals(answer)) {
+        if (PromptKeys.BY_ENTER.equals(answer)) {
             return create();
         }
         editReady(entry);
@@ -884,7 +884,8 @@ final class StartDialogue {
     /**
      * Offers the two ways on after a start ({@code 18-starting.adoc}): the plan's or the epic's own
      * view, or the project's actions in the explorer. {@code Enter}, the leave key, {@code Ctrl+C} and
-     * the end of the input leave without another word, because the work has started.
+     * the end of the input leave without another word, because the work has started; {@code Ctrl+C} ends
+     * the verb with the exit code of an interrupt all the same.
      *
      * @param name the id of the work that started
      */
@@ -913,6 +914,7 @@ final class StartDialogue {
     /**
      * @param keys the ways on
      * @return the answer, or {@code null} when the operator left or may not be asked: nothing is open any more
+     * @throws StartPrompt.InterruptException on {@code Ctrl+C}, marked as one that has said all there is to say
      */
     private @Nullable String askAfterStart(PromptKeys keys) {
         if (!prompt.asks()) {
@@ -920,6 +922,9 @@ final class StartDialogue {
         }
         try {
             return prompt.askKeys(keys, "start.committed", text(FOLLOW_KEY, Map.of()), null, null);
+        } catch (StartPrompt.InterruptException _) {
+            // Nothing is open any more, so no line follows; the interrupt still ends the verb with its code.
+            throw new StartPrompt.InterruptException(true);
         } catch (StartPrompt.StartLeftException _) {
             return null;
         }
@@ -1007,7 +1012,7 @@ final class StartDialogue {
         var keys = PromptKeys.of(prompt.locale()).enter(text("start.recipe.go_on", Map.of()))
                             .numbers(parameters.size(), text("start.recipe.change", Map.of()))
                             .key(back, text(TEXT_BACK, Map.of()))
-                            .accepting(line -> line.indexOf('=') > 0
+                            .accepting(line -> line.contains("=")
                                                 && indexIn(line.substring(0, line.indexOf('=')), parameters.size()) > 0);
         var answer = prompt.askKeys(keys, KEY_STATE_RECIPE_PARAMETERS,
                             text("start.recipe.parameters.title", Map.of(RECIPE_PARAM, recipe.key())), entry.entryId(),
@@ -1017,7 +1022,7 @@ final class StartDialogue {
             state = act(LINK_BACK, Map.of());
             return false;
         }
-        if (!PromptKeys.ENTER.equals(answer)) {
+        if (!PromptKeys.BY_ENTER.equals(answer)) {
             changeParameter(parameters, answer);
         }
         return true;
@@ -1265,8 +1270,10 @@ final class StartDialogue {
     private void printMissing(StartPrompt.MissingInputException missing) {
         prompt.needsChoice(missing, text("operator.dialogue.label.start", Map.of()));
         if (missing.entryId() != null) {
+            // The verb that goes on is the one that was run: `plan add` would leave the recipe's choice.
+            var verb = recipeMode ? "recipe run" : kind.wireValue() + " add";
             prompt.line(Style.Role.MUTED, "start.entry.kept", Map.of("command",
-                                "pm-operator " + kind.wireValue() + " add --entry " + missing.entryId()));
+                                "pm-operator " + verb + " --entry " + missing.entryId()));
         }
     }
 
@@ -1283,7 +1290,7 @@ final class StartDialogue {
             return text.toString().strip();
         } catch (IOException e) {
             throw new IllegalStateException(MessageCatalogue.format(locale, "start.stdin_unreadable",
-                                Map.of("reason", OperatorRefusedException.screenText(e, locale))), e);
+                                Map.of(KEY_REASON, OperatorRefusedException.screenText(e, locale))), e);
         }
     }
 

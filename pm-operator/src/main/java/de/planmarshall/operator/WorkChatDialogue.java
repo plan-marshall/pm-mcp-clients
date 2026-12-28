@@ -450,17 +450,19 @@ final class WorkChatDialogue {
         try (var follower = ChatStreamFollower.open(client, kind, subjectId, prompt.locale(),
                                  this::reprintKnows, streamListener, cursorControl())) {
             var chat = client.openChat(kind, subjectId);
-            follower.dropQueuedPieces();
+            // Decided once: the transcript leaves out the text of a reply only where the reply is followed.
+            var writing = isWriting(chat, follower);
+            var settled = follower.settleQueuedPieces(chat.id(), writing ? chat.turns().getLast() : null);
             var loop = new ChatLoopState(ended || chat.scope() == ChatScopeKind.ARCHIVE);
             synchronized (this) {
                 openChatId = chat.id();
                 activeLoop = loop;
                 showEarlyNotices(loop);
             }
-            showTranscript(chat, loop, isWriting(chat, follower));
+            showTranscript(chat, loop, writing);
             seedAcceptedProposal(chat, loop.acceptedProposalTurnIds);
             try {
-                converse(followOpenReply(chat, follower, loop), follower, loop);
+                converse(writing ? followOpenReply(chat, follower, settled, loop) : chat, follower, loop);
             } finally {
                 // However the chat ends or is left, no message follows that could carry what is still held.
                 tellHeldLinesNotSent(loop);
@@ -474,12 +476,9 @@ final class WorkChatDialogue {
      * can be stopped or left as one that was asked for here.
      */
     private @Nullable ChatResource followOpenReply(ChatResource chat, ChatStreamFollower follower,
-                        ChatLoopState loop) throws IOException {
-        if (!isWriting(chat, follower)) {
-            return chat;
-        }
+                        ChatStreamFollower.OpenReply settled, ChatLoopState loop) {
         var writing = chat.turns().getLast();
-        var outcome = follower.followOpenReply(prompt.reader(), chat.id(), writing, loop.printedTurnIds);
+        var outcome = follower.followOpenReply(prompt.reader(), chat.id(), writing, settled, loop.printedTurnIds);
         holdOrLeave(outcome, loop);
         return applySubmission(new TurnSubmission(client.readChatQuietly(kind, subjectId, chat), outcome.endedEvent(),
                             outcome.completedRefs(), writing.turnId()), chat, loop);

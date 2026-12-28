@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import de.cuioss.test.generator.Generators;
@@ -51,6 +52,7 @@ import de.planmarshall.api.chat.ChatTurnRequest;
 import de.planmarshall.api.chat.ProposalAnswerRequest;
 import de.planmarshall.api.chat.ProposalState;
 import de.planmarshall.api.chat.TurnStatus;
+import de.planmarshall.api.decomposition.EpicDecomposition;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
@@ -78,6 +80,8 @@ class ChatScenarioTest {
     private static final String INVALID_ARGUMENTS = "invalid_arguments";
     private static final String REPLAN = "replan";
     private static final String DECOMPOSE = "decompose";
+    /** The epic of the scenario that has a decomposition. */
+    private static final String EPIC_WITH_CUT = "relay-hardening";
     private static final String REFINE = "refine";
 
     /**
@@ -423,6 +427,48 @@ class ChatScenarioTest {
             }
         }
 
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("de.planmarshall.mock.ChatScenarioTest#epicStates")
+        @DisplayName("a chat a state of the epic calls knows what the epic's own chat knows")
+        void stateChatKnowsItsEpic(String name, Function<String, ChatRoutes> routes) throws Exception {
+            try (var runtime = ordered(CHAT_STATE)) {
+                var ofEpic = opened(runtime, ChatRoutes.epic(EPIC_WITH_CUT));
+
+                var ofState = opened(runtime, routes.apply(EPIC_WITH_CUT));
+
+                assertAll(name,
+                        () -> assertEquals(ofEpic.context().knows(), ofState.context().knows()),
+                        () -> assertTrue(ofState.context().knows().stream()
+                                        .anyMatch(known -> "chat.knows.rows".equals(known.key())
+                                                && !"0".equals(String.valueOf(known.args().get("count")))),
+                                ofState.context().toJson()));
+            }
+        }
+
+        @Test
+        @DisplayName("applies a change proposed in the chat of a decomposition's draft to the epic's decomposition")
+        void acceptInTheDraftChat() throws Exception {
+            var draft = ChatRoutes.decomposition(EPIC_WITH_CUT);
+            var cut = "/api/v1/projects/pm-mcp-clients/epics/" + EPIC_WITH_CUT + "/decomposition";
+            try (var runtime = ordered(CHAT_STATE)) {
+                opened(runtime, draft);
+                for (int reply = 0; reply < 2; reply++) {
+                    assertEquals(ChatTurnAccepted.HTTP_STATUS, post(runtime, draft.turns(), message().toJson()).status());
+                }
+                var proposal = Objects.requireNonNull(read(runtime, draft).proposal(), "the second reply proposes");
+                var before = EpicDecomposition.fromJson(get(runtime, cut).bodyText());
+
+                var accepted = post(runtime, draft.accept(), new ProposalAnswerRequest(proposal.turnId()).toJson());
+
+                var after = EpicDecomposition.fromJson(get(runtime, cut).bodyText());
+                assertAll(
+                        () -> assertEquals(ProposalState.APPLIED, Objects
+                                .requireNonNull(ChatResource.fromJson(accepted.bodyText()).proposal()).state()),
+                        () -> assertEquals(before.revision() + 1, after.revision(),
+                                "an applied proposal moves the epic's decomposition on"));
+            }
+        }
+
         @Test
         @DisplayName("rejects the open proposal and refuses an answer naming another one")
         void reject() throws Exception {
@@ -449,6 +495,22 @@ class ChatScenarioTest {
      */
     private static MockRuntime ordered(String state) throws IOException {
         return MockRuntime.start(MockRuntimeConfig.builder().scenario(state).timing(MockTiming.ORDERED).build());
+    }
+
+    private static ChatResource opened(MockRuntime runtime, ChatRoutes routes) throws Exception {
+        var opened = post(runtime, routes.chat(), "");
+        assertTrue(opened.status() == 200 || opened.status() == 201, opened.bodyText());
+        return ChatResource.fromJson(opened.bodyText());
+    }
+
+    /** The chats a state of an epic calls, each by the route that opens it. */
+    static Stream<Arguments> epicStates() {
+        return Stream.of(
+                Arguments.of("draft of a decomposition", (Function<String, ChatRoutes>) ChatRoutes::decomposition),
+                Arguments.of("register of a review",
+                        (Function<String, ChatRoutes>) id -> ChatRoutes.register(id, "findings")),
+                Arguments.of("item of a register",
+                        (Function<String, ChatRoutes>) id -> ChatRoutes.registerItem(id, "watches", "W-1")));
     }
 
     private static ChatTurnRequest message() {

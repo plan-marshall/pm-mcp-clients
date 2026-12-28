@@ -770,6 +770,33 @@ class StateDialogueTest {
     }
 
     @Test
+    @DisplayName("a list and a value that may stay open say what Enter does (03-dialogues: a prompt without [Enter] has nothing on it)")
+    void fieldsNameWhatEnterDoes() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"form.enter","operator":{"state":{"state_id":"form.enter","kind":"operator_wait"},
+                              "facts":{"summary":"Enter form","marked":["alpha"]},
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                                "params":{"open":"enum[alpha|beta]?","marked":"list<enum[alpha|beta]>",
+                                  "none":"list<enum[alpha|beta]>","passed":"list<enum[alpha|beta]>?"}}]}}
+                            """, 7, false);
+        var source = new RecordingSource(frame, completed());
+        var writer = new StringWriter();
+
+        dialogue(source, "\n\n\n\n\n", writer).run();
+
+        var body = source.bodies.getFirst();
+        var drawn = writer.toString();
+        assertAll(
+                            () -> assertFalse(body.containsKey("open"), body.toString()),
+                            () -> assertEquals(List.of("alpha"), body.get("marked")),
+                            () -> assertEquals(List.of(), body.get("none")),
+                            () -> assertFalse(body.containsKey("passed"), body.toString()),
+                            () -> assertEquals(2, drawn.split("Skip\\? \\[Enter\\]", -1).length - 1, drawn),
+                            () -> assertTrue(drawn.contains("Take the marked ones? [Enter]"), drawn),
+                            () -> assertTrue(drawn.contains("Take none? [Enter]"), drawn));
+    }
+
+    @Test
     @DisplayName("typed parameters accept names, optional types, retried toggles and list facts")
     void typedParametersAcceptNamesOptionalTypesAndFacts() throws Exception {
         var frame = StateDialogue.fromJson("""
@@ -805,8 +832,11 @@ class StateDialogueTest {
                         "text                       | Name   q) leave   ?",
                         "int                        | Name   q) leave   ?",
                         "enum[alpha,beta]           | Name   1) alpha   2) beta   q) leave   ?",
-                        "list<enum[alpha,beta]>     | Name   1) [ ] alpha   2) [ ] beta   q) leave   ?",
-                        "list<text>                 | Name   q) leave   ?"})
+                        "list<enum[alpha,beta]>     | Name   Take none? [Enter]   1) [ ] alpha   2) [ ] beta   q) leave   ?",
+                        "list<text>                 | Name   Take none? [Enter]   q) leave   ?",
+                        "text?                      | Name   Skip? [Enter]   q) leave   ?",
+                        "int?                       | Name   Skip? [Enter]   q) leave   ?",
+                        "list<text>?                | Name   Skip? [Enter]   q) leave   ?"})
     @DisplayName("CR2-137: a field names leave and ?, and ? explains instead of becoming the value")
     void fieldNamesLeaveAndHelp(String type, String prompt) throws Exception {
         var frame = StateDialogue.fromJson("""

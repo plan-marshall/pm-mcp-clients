@@ -318,13 +318,14 @@ class ChoicePromptTest {
     @DisplayName("rule 9f: the offered keys name Enter where Enter works (CR2-326)")
     void offeredKeysNameEnter() {
         var out = new StringWriter();
-        var prompt = createPrompt("zzz\n\n", out, "en");
+        var typed = Generators.letterStrings(8, 12).next();
+        var prompt = createPrompt(typed + "\n\n", out, "en");
         prompt.addChoice("now", "now", null, null, false);
         prompt.addChoice("task", "after the current task", null, null, true);
 
         prompt.ask();
 
-        assertTrue(out.toString().contains("zzz is not offered here: Enter, 1-2, q, ?"), out.toString());
+        assertTrue(out.toString().contains(typed + " is not offered here: Enter, 1-2, q, ?"), out.toString());
     }
 
     @Test

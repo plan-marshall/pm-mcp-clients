@@ -74,8 +74,12 @@ class StartDialogueTest {
     private static final String READ_BACK_KEYS = "r) reject   q) leave   ?";
     /** The changed text of the proposal that reply makes about the entry's description. */
     private static final String NEW_PROPOSAL = "Fix the relay's reconnect: keep the cursor across a restart.";
-    /** The prompt of a source list that can go on and offers the chat. */
-    private static final String OFFERS_CHAT = "(?s).*Continue\\? \\[Enter\\].*h\\) Chat.*";
+
+    /** Whether the sources' prompt was drawn with the chat among its keys, behind what Enter takes. */
+    private static boolean offersChat(String rendered) {
+        var enter = rendered.indexOf("Continue? [Enter]");
+        return enter >= 0 && rendered.indexOf("h) Chat", enter) > enter;
+    }
 
     @Test
     @DisplayName("plan add applies its arguments and starts without asking")
@@ -95,7 +99,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT, "--no-input");
         assertAll(
                             () -> assertEquals(StartDialogue.EXIT_MISSING_INPUT, outcome.code()),
-                            () -> assertTrue(outcome.rendered().contains("Needs a choice: <description>|--document <path>|--issue <issue>"), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("Needs a choice: --description <text>|--document <path>|--issue <issue>"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("The entry is kept; go on with pm-operator plan add --entry "),
                                                 outcome.rendered()));
     }
@@ -310,6 +314,29 @@ class StartDialogueTest {
         assertAll(
                             () -> assertTrue(rendered.contains("has started"), rendered),
                             () -> assertFalse(rendered.contains("Left the start"), rendered));
+    }
+
+    @Test
+    @DisplayName("the prompt of a field wraps between its keys on a narrow terminal, never inside one")
+    void fieldPromptWrapsBetweenItsKeys() throws Exception {
+        // 24 cells of label and the separator end three cells before the row does: the leave key would break.
+        var label = Generators.letterStrings(24, 24).next();
+        var drawn = new StringWriter();
+        try (var screen = VirtualScreenTerminal.create(30, 12)) {
+            screen.alsoWriteTo(drawn);
+            screen.type(Generators.letterStrings(2, 3).next() + "\n");
+            var environment = Map.of("LANG", "en_US.UTF-8");
+            var context = new OperatorContext(environment, Path.of("."), true, ClientEnvironment.capture(environment),
+                                screen::terminal, null);
+
+            new StartPrompt(context, new PrintWriter(drawn, true), "en", false)
+                                .askField(label, "state", "need", null, null);
+
+            var rows = screen.screen().lines();
+            assertAll(
+                                () -> assertTrue(rows.stream().anyMatch(row -> row.strip().equals(label)), rows.toString()),
+                                () -> assertTrue(rows.stream().anyMatch(row -> row.startsWith("q) leave")), rows.toString()));
+        }
     }
 
     @Test
@@ -768,9 +795,9 @@ class StartDialogueTest {
         var recipeAudit = runLeft(StandardScenarios.START_SOURCES, "\nh\nq\n",
                             "recipe", "run", "audit", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(planWithDesc.matches(OFFERS_CHAT), planWithDesc),
-                            () -> assertTrue(planWithPullRequest.matches(OFFERS_CHAT), planWithPullRequest),
-                            () -> assertTrue(epicWithDesc.matches(OFFERS_CHAT), epicWithDesc),
+                            () -> assertTrue(offersChat(planWithDesc), planWithDesc),
+                            () -> assertTrue(offersChat(planWithPullRequest), planWithPullRequest),
+                            () -> assertTrue(offersChat(epicWithDesc), epicWithDesc),
                             () -> assertFalse(recipeAudit.contains("h) Chat"), recipeAudit),
                             () -> assertTrue(recipeAudit.contains("h is not offered here"), recipeAudit));
     }
@@ -796,7 +823,7 @@ class StartDialogueTest {
         }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         assertAll(
                             () -> assertTrue(sourceRendered.contains("untrusted"), sourceRendered),
-                            () -> assertTrue(sourceRendered.matches(OFFERS_CHAT), sourceRendered),
+                            () -> assertTrue(offersChat(sourceRendered), sourceRendered),
                             () -> assertTrue(chatRendered.contains("untrusted"), chatRendered));
     }
 

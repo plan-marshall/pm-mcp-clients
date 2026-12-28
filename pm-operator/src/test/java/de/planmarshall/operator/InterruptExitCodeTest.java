@@ -159,13 +159,14 @@ class InterruptExitCodeTest {
     @ValueSource(booleans = {false, true})
     @DisplayName("the chat a view opened: Ctrl+C leads back to the view as q does")
     void chatOfTheViewInterrupt(boolean ended) throws Exception {
+        var chatId = "C-" + Generators.integers(1, 99).next();
         fixture.start((request, response) -> {
             if (request.target().endsWith("/actions")) {
                 response.json(200, "{\"subject_id\":\"" + subject + "\",\"subject_kind\":\"plan\",\"state\":\"running\","
                                     + "\"actions\":[{\"action\":\"chat\",\"available\":true}]}");
             } else if (("/api/v1/plans/" + subject + "/chat").equals(request.target())) {
-                response.json(200, "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject + "\"},"
-                                    + "\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                response.json(200, "{\"id\":\"" + chatId + "\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                    + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
                                     + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
                                     + "\"turns\":[]}");
             } else {

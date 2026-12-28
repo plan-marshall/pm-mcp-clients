@@ -69,6 +69,25 @@ class DecomposeCommandTest {
                          "findings":[]}
                         """;
 
+    @Test
+    @DisplayName("two equal plans of a cut are two rows with two numbers, as the dialogue offers them")
+    void equalPlansAreNumberedApart() throws Exception {
+        var plan = "{\"plan_id\":\"relay-cursor-order\",\"title\":\"relay-cursor-order\","
+                            + "\"expected_surface\":[],\"dependencies\":[],\"status\":\"staged\"}";
+        var cut = EpicDecomposition.fromJson("{\"epic_id\":\"relay-hardening\",\"status\":\"check\",\"revision\":3,"
+                            + "\"workstreams\":[{\"id\":\"WS-1\",\"name\":\"Reconnect\",\"order\":1,"
+                            + "\"staged_plans\":[" + plan + "," + plan + "]}],\"findings\":[]}");
+        var printed = new StringWriter();
+
+        DecompositionSupport.printCut(new PrintWriter(printed, true), "en", cut);
+
+        var rows = printed.toString().lines().filter(line -> line.contains("relay-cursor-order")).toList();
+        assertAll(
+                            () -> assertEquals(2, rows.size(), printed.toString()),
+                            () -> assertTrue(rows.getFirst().contains("1)"), printed.toString()),
+                            () -> assertTrue(rows.getLast().contains("2)"), printed.toString()));
+    }
+
     @TempDir
     Path tempDir;
 

@@ -1879,7 +1879,7 @@ final class ChatRegistry {
             chat.state = ChatStatus.TURN;
         }
         return new Outcome(200, chat.toResource(chat.turns.size()).toMap(), List.of(answered),
-                applyHook(chat.subject, chat.proposal));
+                applyHook(owner(chat.subject, chat.stream), chat.proposal));
     }
 
     /**
@@ -2000,6 +2000,24 @@ final class ChatRegistry {
                     proposal.summary(), proposal.applies(), proposal.before(), proposal.after(), proposal.state(),
                     proposal.finding(), entryId);
         }
+    }
+
+    /**
+     * The subject whose resource a chat is about. A chat a state of an epic calls (its decomposition's
+     * draft, a register of its review, one item of a register) keeps an identity of its own, the path
+     * below the epic, so that it is a chat beside the epic's; what it knows and what its proposal changes
+     * is the epic, which its stream names.
+     *
+     * @param subject the chat's own subject
+     * @param stream  the stream the chat's events belong on, {@code null} where none was addressed
+     * @return the epic for a chat a state of the epic calls, else the subject itself
+     */
+    private static ChatSubject owner(ChatSubject subject, @Nullable EventScope stream) {
+        if (subject.kind() != ChatSubjectKind.EPIC || stream == null || stream.kind() != EventScopeKind.EPIC) {
+            return subject;
+        }
+        var epicId = stream.id();
+        return epicId == null || epicId.equals(subject.id()) ? subject : new ChatSubject(ChatSubjectKind.EPIC, epicId);
     }
 
     /**
@@ -2149,7 +2167,7 @@ final class ChatRegistry {
         if (chat.proposal.entryId() != null) {
             sent.put(ChatProposalEvent.FIELD_ENTRY_ID, chat.proposal.entryId());
         }
-        var outcome = broadcasted(chat, event, sent, applyHook(chat.subject, chat.proposal));
+        var outcome = broadcasted(chat, event, sent, applyHook(owner(chat.subject, chat.stream), chat.proposal));
         if (chat.proposal.state() == ProposalState.ACCEPTED && chat.proposal.kind() == ProposalKind.REVISION
                 && chat.planId != null) {
             // Another device accepted a revision: it is queued exactly as a local accept queues it.
@@ -2258,7 +2276,7 @@ final class ChatRegistry {
             knows = List.of(new MessageText(KNOWS_PREFIX + KNOWS_DECISION,
                     Map.of(KEY_ID, id.substring(id.indexOf('/') + 1))));
         } else {
-            knows = facts.knows(subject, address.scope());
+            knows = facts.knows(owner(subject, address.stream()), address.scope());
             if (knows.isEmpty()) {
                 knows = List.of(MessageText.of(KNOWS_PREFIX + KNOWS_DESCRIPTION));
             }

@@ -14,13 +14,24 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 @DisplayName("Decomposition message catalogue")
 class DecompositionCatalogueTest {
+
+    /** Production sources: Java, and the web app's modules and components without their tests. */
+    private static final Pattern SOURCE = Pattern.compile("(?!.*\\.(?:test|spec)\\.).*\\.(?:java|js|svelte)");
+
 
     @Test
     @DisplayName("loads the decomposition area in English and German with identical keys")
@@ -35,45 +46,14 @@ class DecompositionCatalogueTest {
     }
 
     @Test
-    @DisplayName("contains the specification keys of the decomposition")
-    void shouldContainAllSpecificationKeys() {
+    @DisplayName("contains every key of the decomposition that the code of a client names")
+    void shouldContainAllSpecificationKeys() throws Exception {
         var en = MessageCatalogue.getMessages("en", "decomposition");
 
-        var requiredKeys = new String[]{
-                "decomposition.title",
-                "decomposition.drafting",
-                "decomposition.plans",
-                "decomposition.workstreams",
-                "decomposition.edit",
-                "decomposition.add",
-                "decomposition.open_plan",
-                "decomposition.chat",
-                "decomposition.instruct.title",
-                "decomposition.instruct.prompt",
-                "decomposition.read_back.title",
-                "decomposition.accept",
-                "decomposition.instruct_again",
-                "decomposition.discard",
-                "decomposition.draft_again",
-                "decomposition.agree",
-                "decomposition.checks_fail",
-                "decomposition.checks_pass",
-                "decomposition.committed",
-                "decomposition.recommitted",
-                "decomposition.then",
-                "decomposition.overlap",
-                "decomposition.change",
-                "decomposition.locked",
-                "decomposition.objective",
-                "decomposition.deliverables",
-                "decomposition.surface",
-                "decomposition.depends_on",
-                "decomposition.none",
-                "decomposition.workstream_label",
-                "decomposition.refused",
-                "decomposition.plan_not_found",
-                "decomposition.committed_follow"
-        };
+        // The set is read from the code of both clients, never kept beside it: a key one of them names and no
+        // pack holds would be printed as the key.
+        var requiredKeys = namedKeys();
+        assertFalse(requiredKeys.isEmpty(), "the sources that name the keys were read");
 
         for (var key : requiredKeys) {
             assertTrue(en.containsKey(key), "Key '" + key + "' must exist in decomposition.en.properties");
@@ -117,5 +97,25 @@ class DecompositionCatalogueTest {
 
         assertEquals("relay-hardening \u00b7 Zerlegung",
                 MessageCatalogue.format("de", "decomposition.title", Map.of("epic", "relay-hardening")));
+    }
+
+    /** @return every key of the area that the production code of a client names */
+    private static Set<String> namedKeys() throws IOException {
+        var named = Pattern.compile("[\"'`](decomposition\\.[a-z0-9_.]+)[\"'`]");
+        var keys = new TreeSet<String>();
+        // The two clients name the keys; the contract itself names none of this area.
+        for (var root : List.of(Path.of("../pm-operator/src/main/java"), Path.of("../pm-web-app/src"))) {
+            var ofRoot = new TreeSet<String>();
+            try (Stream<Path> files = Files.walk(root)) {
+                for (var file : files.filter(path -> SOURCE.matcher(path.getFileName().toString()).matches())
+                        .toList()) {
+                    named.matcher(Files.readString(file)).results().map(match -> match.group(1)).forEach(ofRoot::add);
+                }
+            }
+            // A root that names none was not read as it is meant to be: the keys of the others prove nothing for it.
+            assertFalse(ofRoot.isEmpty(), root + " names no key of the area");
+            keys.addAll(ofRoot);
+        }
+        return keys;
     }
 }

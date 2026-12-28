@@ -27,6 +27,7 @@ import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -39,13 +40,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
 import org.jline.reader.Widget;
 import org.jline.terminal.Terminal;
 
 import de.planmarshall.api.chat.ChatEndedEvent;
+import de.planmarshall.api.chat.ChatTurn;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
@@ -59,6 +64,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -284,6 +291,210 @@ class ChatStreamFollowerTest {
             assertEquals(1, pending.notices().size(), pending.toString());
             assertTrue(pending.ends().isEmpty(), pending.toString());
         }
+    }
+
+    @Nested
+    @DisplayName("a reply begun before the chat was read")
+    class OpenReplies {
+
+        private static final String STARTED = "chat.turn.started";
+        private static final String DELTA = "chat.turn.delta";
+        private static final String COMPLETED = "chat.turn.completed";
+
+        private final String first = "First " + Generators.letterStrings(4, 8).next();
+        private final String second = "Second " + Generators.letterStrings(4, 8).next();
+        private final String third = "Third " + Generators.letterStrings(4, 8).next();
+        private final String foreign = "Foreign " + Generators.letterStrings(4, 8).next();
+        private final CountDownLatch settled = new CountDownLatch(1);
+
+        /** Serves the events before the gate, waits where {@code gated}, and ends with the finished reply. */
+        private void serve(List<String> beforeTheGate, boolean gated, List<String> afterTheGate) throws IOException {
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        sendAll(stream, beforeTheGate);
+                        if (gated) {
+                            settled.await();
+                        }
+                        sendAll(stream, afterTheGate);
+                        stream.send(COMPLETED, eventData(COMPLETED,
+                                            message("C-1", "T-2", first + "\n" + second + "\n" + third)));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+        }
+
+        /** Sends each entry: {@code null} is the start of the reply, anything else one of its pieces. */
+        private void sendAll(FakeRuntimeServer.EventStream stream, List<String> entries) throws IOException {
+            for (var entry : entries) {
+                if (entry == null) {
+                    stream.send(STARTED, eventData(STARTED, started()));
+                } else {
+                    stream.send(DELTA, eventData(DELTA, piece("C-1", "T-2", entry)));
+                    // A piece of another reply and one of another chat are nobody's here.
+                    stream.send(DELTA, eventData(DELTA, piece("C-1", "T-1", foreign)));
+                    stream.send(DELTA, eventData(DELTA, piece("C-0", "T-2", foreign)));
+                }
+            }
+        }
+
+        private ChatTurn writing(String shown) throws IOException {
+            return ChatTurn.fromMap(Map.of("turn_id", "T-2", "kind", "message", "author", "replan",
+                                "status", "streaming", "format", "plain", "untrusted", false, "text", shown,
+                                "steps", List.of(), "refs", List.of(), "at", "2026-10-16T10:00:01Z"));
+        }
+
+        private LineReader reader() {
+            return new StartPrompt(context, new PrintWriter(new StringWriter()), "en_US.UTF-8", false).reader();
+        }
+
+        private void assertShownOnce(ChatStreamFollower.Outcome outcome, int restarts) {
+            var screen = String.join("\n", virtual.screen().lines());
+            assertAll(
+                                () -> assertTrue(outcome.completedViaStream(), screen),
+                                () -> assertEquals(1, times(screen, first), screen),
+                                () -> assertEquals(1, times(screen, second), screen),
+                                () -> assertEquals(1, times(screen, third), screen),
+                                () -> assertEquals(0, times(screen, foreign), screen),
+                                () -> assertEquals(restarts + 1, times(screen, "replan answers"), screen),
+                                () -> assertEquals(restarts, times(screen, "starts again"), screen));
+        }
+
+        @Test
+        @DisplayName("with its start in the stream: no piece twice, none lost, and that start is no restart")
+        void anchoredByItsStart() throws Exception {
+            // The chat showed the reply up to the middle of its second line; the stream had brought more.
+            var shown = first + "\nSec";
+            serve(Arrays.asList(null, shown, second.substring(3) + "\n", third + "\n"), false, List.of());
+            try (var follower = open()) {
+                awaitStreamEnd(follower);
+                var writing = writing(shown);
+
+                var held = follower.settleQueuedPieces("C-1", writing);
+                var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
+
+                assertShownOnce(outcome, 0);
+            }
+        }
+
+        @Test
+        @DisplayName("with the stream opened in its middle: the pieces go on where the text ends")
+        void openedInTheMiddle() throws Exception {
+            var shown = first + "\nSec";
+            serve(List.of("Sec", second.substring(3) + "\n", third + "\n"), false, List.of());
+            try (var follower = open()) {
+                awaitStreamEnd(follower);
+                var writing = writing(shown);
+
+                var held = follower.settleQueuedPieces("C-1", writing);
+                var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
+
+                assertShownOnce(outcome, 0);
+            }
+        }
+
+        @Test
+        @DisplayName("begun again after the chat was read: the start stays and the reply says that it starts again")
+        void begunAgain() throws Exception {
+            var shown = "Earlier " + Generators.letterStrings(4, 8).next();
+            serve(Arrays.asList(null, first + "\n", second + "\n", third + "\n"), false, List.of());
+            try (var follower = open()) {
+                awaitStreamEnd(follower);
+                var writing = writing(shown);
+
+                var held = follower.settleQueuedPieces("C-1", writing);
+                var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
+
+                assertAll(
+                                    () -> assertEquals(ChatStreamFollower.OpenReply.NONE, held),
+                                    () -> assertShownOnce(outcome, 1));
+            }
+        }
+
+        @Test
+        @DisplayName("with a piece of the text still on its way: it is passed over when it comes")
+        void pieceOnItsWay() throws Exception {
+            // The chat showed two lines; the stream has brought the first and brings the second afterwards.
+            var shown = first + "\n" + second + "\n";
+            serve(Arrays.asList(null, first + "\n"), true, List.of(second + "\n", third + "\n"));
+            try (var follower = open()) {
+                var writing = writing(shown);
+                var awaited = new ChatStreamFollower.OpenReply("", second + "\n");
+
+                // Settling an empty queue takes nothing, so it is asked until the first piece has arrived.
+                var held = follower.settleQueuedPieces("C-1", writing);
+                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!awaited.equals(held) && System.nanoTime() < deadline) {
+                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                    held = follower.settleQueuedPieces("C-1", writing);
+                }
+                var atTheRead = held;
+                settled.countDown();
+                var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
+
+                assertAll(
+                                    () -> assertEquals(awaited, atTheRead),
+                                    () -> assertShownOnce(outcome, 0));
+            }
+        }
+
+        @Test
+        @DisplayName("where the chat shows no reply being written: the pieces go, the start stays for the next reply")
+        void noneWritten() throws Exception {
+            serve(Arrays.asList(null, first + "\n", second + "\n"), false, List.of());
+            try (var follower = open()) {
+                awaitStreamEnd(follower);
+
+                var held = follower.settleQueuedPieces("C-1", null);
+                var outcome = follower.followReply(reader(), "C-1", "", "replan", new HashSet<>());
+
+                assertAll(
+                                    () -> assertEquals(ChatStreamFollower.OpenReply.NONE, held),
+                                    () -> assertShownOnce(outcome, 0));
+            }
+        }
+    }
+
+    private static int times(String text, String part) {
+        return text.split(Pattern.quote(part), -1).length - 1;
+    }
+
+    private static Map<String, Object> piece(String chatId, String turnId, String text) {
+        return Map.of("chat_id", chatId, "turn_id", turnId, "text", text);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("snapshots")
+    @DisplayName("the pieces the stream brought before the chat was read are held against the reply's text")
+    void piecesAgainstTheSnapshot(String name, String text, String queued, boolean anchored,
+                        ChatStreamFollower.OpenReply expected) {
+        assertEquals(expected, ChatStreamFollower.OpenReply.of(text, queued, anchored), name);
+    }
+
+    static Stream<Arguments> snapshots() {
+        var a = Generators.letterStrings(3, 6).next() + "1";
+        var b = Generators.letterStrings(3, 6).next() + "2";
+        var c = Generators.letterStrings(3, 6).next() + "3";
+        return Stream.of(
+                            Arguments.of("no start, no piece", a, "", false, held("", "")),
+                            Arguments.of("no start, every piece is in the text", a + b + c, b, false, held("", c)),
+                            Arguments.of("no start, the text ends between two pieces", a + b, b + c, false, held(c, "")),
+                            Arguments.of("no start, every piece is newer", a, b + c, false, held(b + c, "")),
+                            Arguments.of("no start, an empty text holds none", "", a, false, held(a, "")),
+                            Arguments.of("a start, no piece yet", a, "", true, held("", a)),
+                            Arguments.of("a start, the stream is ahead", a, a + b, true, held(b, "")),
+                            Arguments.of("a start, the stream is behind", a + b, a, true, held("", b)),
+                            Arguments.of("a start, a piece repeats the end of the text", a + "\n", a + "\n\n" + b, true,
+                                                held("\n" + b, "")),
+                            Arguments.of("a start, another text: begun again", a, b, true, null));
+    }
+
+    private static ChatStreamFollower.OpenReply held(String past, String awaited) {
+        return new ChatStreamFollower.OpenReply(past, awaited);
     }
 
     @Nested

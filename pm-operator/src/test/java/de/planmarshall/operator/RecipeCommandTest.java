@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -69,7 +70,10 @@ class RecipeCommandTest {
                             "recipe", "run", "--project", "pm-mcp-clients", "--no-input");
         assertAll(
                             () -> assertEquals(StartDialogue.EXIT_MISSING_INPUT, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.rendered().contains("Needs a choice: <recipe>"), outcome.rendered()));
+                            () -> assertTrue(outcome.rendered().contains("Needs a choice: <recipe>"), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("go on with pm-operator recipe run --entry "),
+                                                outcome.rendered()),
+                            () -> assertFalse(outcome.rendered().contains("plan add --entry"), outcome.rendered()));
     }
 
     @Test
