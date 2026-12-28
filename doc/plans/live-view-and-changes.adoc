@@ -1,0 +1,34 @@
+= A live view that notices it is dead, everything that blocks announced, and changes by commit
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-clients`] » `live-view-and-changes`
+
+[horizontal]
+Serves:: link:../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-1[UC-PLN-1], link:../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-6[UC-PLN-6], link:../../../plan-marshall-documentation/doc/use-cases/07-system.adoc#UC-SYS-2[UC-SYS-2]; link:../../../plan-marshall-documentation/doc/roadmap.adoc[Roadmap] Milestone 11
+Where:: `pm-api` (contract, mock runtime, message catalogue), `pm-operator`, `pm-web-app`
+Part of:: link:epic-clients.adoc[the client work]
+Status and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+== Tasks
+
+. A silent event stream is replaced, in the web app and the console; the mock runtime sends the keep-alive and has a scenario that stops sending without closing.
+  Anchor: link:../specification/cli-and-security/03-web-app.adoc[CLI & Security § Web App, Live updates].
+  Proof: with a fixed clock a stream without a byte is replaced after the bound with its last event id, one with comment lines only is not; becoming visible after the bound reconnects at once.
+. The web app announces every new item that blocks.
+  Anchor: link:../design/shared/decisions.adoc#announce-blocking[Decisions, Everything That Blocks].
+  Proof: one notification per new blocking item, none for a paused plan, a report, a due cleanup or an item found by reading again.
+. The need `disk_short` in both clients and the disks in the system view.
+  Anchor: link:../design/shared/needs-and-find.adoc#reasons[What Needs You § Reasons]; link:../design/shared/system.adoc[System].
+  Proof: transcript and component tests against a mock scenario with a short disk that recovers.
+. _Undo_ after _Mark read_ and `reports unread`.
+  Anchor: link:../design/shared/reports.adoc#undo-read[Reports, Taken Back].
+  Proof: exactly the marked ids are unread again in a second client; a report that arrived meanwhile is untouched; the act is reachable after the toast is gone.
+. A plan's changes by commit.
+  Anchor: link:../design/shared/plan-view.adoc#by-commit[Plan View, By Commit].
+  Proof: a commit's files differ from the whole's; one commit offers no choice; a replaced commit returns to all changes.
+
+== Trace
+
+* Requirements: link:../../../plan-marshall-documentation/doc/requirements/01-architecture.adoc#PM-ARCH-11[PM-ARCH-11]; link:../../../plan-marshall-documentation/doc/requirements/02-workflow.adoc#PM-WF-21[PM-WF-21]
+* Specification: link:../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc[Runtime Model § Resources of the Local API]; link:../specification/runtime-model/06-event-catalogue.adoc[Event Catalogue]
+* Reason: link:../../../plan-marshall-documentation/doc/articles/t3-code-life-t3code-topics.adoc#functions[T3 Code, Topic by Topic]

@@ -125,7 +125,7 @@ pm-operator (terminal)
   pm-operator needs                                    everything that waits, as one list (Runtime & Interaction Model, Everything That Waits)
   pm-operator find <text>                              work by name (Runtime & Interaction Model, Finding Work by Name)
   pm-operator reports                                  the unread reports (Runtime & Interaction Model, Reports to the Operator)
-  pm-operator reports read|open ...              [op]  mark reports read; open one, which reads it
+  pm-operator reports read|unread|open ...       [op]  mark reports read or unread; open one, which reads it
   pm-operator cleanup [--delete|--remind|--ignore] [--yes]
                                                  [op]  the cleanup job of work history (Timeouts & Budgets, One Cleanup)
   pm-operator roles list|show ...                      the effective role set (Operator Channel Isolation)
