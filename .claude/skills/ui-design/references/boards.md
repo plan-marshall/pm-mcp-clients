@@ -13,10 +13,15 @@ node .claude/skills/ui-design/kit/new-board.mjs "$OUT" --ids plan,overview --lan
 node .claude/skills/ui-design/kit/check.mjs "$OUT/round-1"
 ```
 
+Run from the main checkout. The first start of the mock and of the app builds (a minute or two each). The mock is
+started once in any scenario: a capture switches to the scenario and state of its row by itself. The rows of a view
+are those of `../ui-audit/rows/web.json` with its `route`
+(`node -e 'for (const r of require("./.claude/skills/ui-audit/rows/web.json").rows) if (r.route === "/reports") console.log(r.id)'`).
+
 `new-board.mjs` writes `$OUT/round-N/` with the viewer (`index.html`), the replay (`screen.html`), `boards.js`,
 and for `--ids` the captured screens and `app.css`. The ids are rows of `../ui-audit/rows/web.json`: a view in a
 scenario state with the steps that reach it. A state no row reaches gets a row there first (and `check-rows.mjs`
-run), not a hand-made page. The page opens from disk, `file://…/round-N/index.html`, without a server.
+run), not a hand-made page; within a run that cannot change the list, it is named on the board as not captured. The page opens from disk, `file://…/round-N/index.html`, without a server.
 
 The app's styles are read from the running app at each capture and written into the round. No copy of them is
 committed, and a round shows the styles of the commit it was made from (`$COMMIT` of the session).
@@ -70,9 +75,9 @@ picture with the same `cli/grid.js` the audit draws with, so both are in one han
 than ten choices, a page error, a file loaded from outside the folder, an empty screen, a screen whose drawn background does not fit the
 theme asked for, a picture that is not in the folder. `--axe` adds
 the contrast rule on every screen. Then look at each board yourself, in both themes and both widths, as the operator
-will: a check that passes says nothing about a proposal that is ugly or wrong.
+will (`look.mjs "$OUT/round-1"` writes a picture of every board to `$OUT/looks/`; read them): a check that passes says nothing about a proposal that is ugly or wrong.
 
 ## Rounds are kept
 
-A round that was shown is never changed. `new-board.mjs "$OUT"` makes the next one as a copy to work on.
+A round that was shown (the operator was given its address) is never changed. `new-board.mjs "$OUT"` makes the next one as a copy to work on.
 `$OUT/decisions.md` says for each round what was asked and what the operator answered.

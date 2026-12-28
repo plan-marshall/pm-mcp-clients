@@ -7,10 +7,10 @@ proposal that needs one of them changed is named as out of this way, with the su
 operator ("why do I need four clicks to …"). With neither, ask which.
 
 **Understand.** For each task the subject serves: the steps today (one click or key a person chooses is a step),
-the decisions, and what must be read to take them; measured on the running app, not from the source. For each
+the decisions, and what must be read to take them; measured on the running app, not from the source (count on the captures and their walks; `../ui-audit/scripts/web/keys.mjs` and the measurements beside each capture give steps and sizes). For each
 finding: reproduce it on a capture.
 
-**Alternatives.** Per open choice two or three real ones, different in how they solve it (order, grouping, what is
+**Alternatives.** Per open choice two or three real ones beside today, different in how they solve it (order, grouping, what is
 shown at once, what a row says), not in spacing or shade. Today's screen is the yardstick and always shown.
 `frontend-design:frontend-design` only within the agreed design.
 

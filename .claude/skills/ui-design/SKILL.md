@@ -57,23 +57,30 @@ the way's first questions, and without holding the run: the epic is needed only 
    (`round=`) uses the session that is there. The opening questions of `add` and `rethink` need no screen and come
    before step 2; the list of what stays in `rethink` is confirmed after step 2, when the recorded decisions are read.
 2. **Understand.** Read, before any idea: the newest `ui-audit` reports of the client (visual and code; with none
-   newer than the last change of the subject's views, run `/ui-audit <client> visual normal scope=<the views>` first,
-   as a call of that skill), the use cases the subject serves, the agreed design (`doc/design/README.adoc` and the
+   that covers the subject's views and is newer than their last change, run `/ui-audit <client> visual normal
+   scope=<the rows of those views>` first, as a call of that skill), the use cases the subject serves, the agreed design (`doc/design/README.adoc` and the
    documents of the client; a decision of the operator recorded there is a limit in `optimize` and `add`), and the
    real screens: capture them into round 1 (`.claude/skills/ui-design/kit/new-board.mjs "$OUT" --ids …`; load
    `references/boards.md` now, it says how the app is started and what an id is). The reports of `ui-audit` are
-   found as its `references/common.md` says under _Baseline_; the last change of a view is `git log -1` on its files. Write `$OUT/understanding.md`: who does what here and
+   found as its `references/common.md` says under _Baseline_; the last change of a view is `git log -1` on its route and the view it mounts. Write `$OUT/understanding.md`: who does what here and
    how often, in how many steps today, what is known to be wrong (finding ids), what must stay.
-3. **Diverge.** Real alternatives, different in idea, in the number each way names. One is always what exists today.
+3. **Diverge.** Real alternatives, different in idea, in the number each way names. What exists today is always
+   shown beside them and does not count among them.
 4. **Boards.** Every alternative as real screens with the app's own styles and real data, today beside proposed, one
    state at a time, at both widths (`boards.md`). For the web app the widths are 1440 and 390 and the themes light
    and dark; for the terminal client the sizes are 80x24 and 120x40 and the two drawing palettes, dark and light.
-5. **Criticize.** Before the operator sees anything: check the round (`kit/check.mjs --axe`), count for each
+5. **Criticize.** Before the operator sees anything: check the round (`kit/check.mjs --axe`), take its pictures
+   (`kit/look.mjs`) and look at every proposed board, since a check that passes does not see a change that changed
+   nothing, count for each
    alternative the steps of the subject's tasks, load `a11y-enforcer:contrast` for every new colour pair, and write
    on each board what it gains, what it costs and what it breaks. An alternative that does not survive this is taken
    out or shown as rejected, with the reason.
 6. **Stop and ask.** Tell the operator where the round is (`file://…/round-N/index.html`) and ask, per open choice,
    one question with the alternatives and a recommendation; at most ten in a round, dependent ones one at a time.
+   The questions are written to `round-N/questions.md` before they are asked, also what was found that is too
+   large for the subject. While the answer is awaited, stop the app and the mock
+   (`.claude/skills/ui-audit/scripts/finish.sh --stop-only "$OUT/session.env"`): the round opens from disk, and
+   the worktree stays for the next round. A round counts as shown from this step on.
 7. **Next round.** The answers go into `$OUT/decisions.md` in the operator's words, with the date. A new round is a
    new folder (`kit/new-board.mjs "$OUT"`); the earlier round stays as it was shown. Repeat from 3 for what is open.
 8. **Only after "decided":** write the agreed design into `doc/design/` (status and form as the documents there use;
@@ -89,7 +96,9 @@ Every result names its way, its rounds, the questions asked with their answers, 
 
 ## Skills, called and never copied
 
-Load each when its step comes; take from it what the line says. At the start, check that those of the way are in the
+Load each when its step comes (the table names it) and when the round gives it something to judge: a skill whose
+subject the round does not touch is named in the result as not loaded, with that reason. Take from it what the line
+says. At the start, check that those of the way are in the
 session's list of skills: all of the table for every way, except `mattpocock-skills:grilling` (`add` and `rethink`
 only) and, for the terminal client, the three rows that name web skills. A missing one is named to the operator, with what cannot be done without it; its content
 is never written from memory.
@@ -98,11 +107,11 @@ is never written from memory.
 |---|---|
 | `ui-audit` (this repository) | The findings to start from, and a visual audit of a round's chosen boards when asked. This skill calls it; the audit never calls this one. |
 | `frontend-design:frontend-design` | Direction and critique. In `rethink` its two passes in full; in `optimize` and `add` only within the agreed design, never for a new look. |
-| `mattpocock-skills:prototype` | Several variants side by side: how to make them differ and stay comparable. |
+| `mattpocock-skills:prototype` | Step 3. Several variants side by side: how to make them differ and stay comparable. |
 | `mattpocock-skills:grilling` | The opening questions of `add` and `rethink`. |
-| `dataviz` | Before the first line of any bar, tree or table of figures on a board. |
-| `a11y-enforcer:contrast`, `a11y-enforcer:a11y-check`, `a11y-enforcer:a11y-enforcer` | Every new colour pair; every proposed screen; the patterns of a new control. |
-| `svelte-core-bestpractices`, `modern-web-guidance` (with `DISABLE_TELEMETRY=1`, search and retrieve only), `pm-dev-frontend:css` | Whether a proposal can be built with what the app and the platform have, before it is recommended. |
+| `dataviz` | Step 4, before the first line of any bar, meter, tree or chart on a board; not for a table of words and counts. |
+| `a11y-enforcer:contrast`, `a11y-enforcer:a11y-check`, `a11y-enforcer:a11y-enforcer` | Step 5. Every new colour pair; the checklist of the second, read against every proposed screen (it scans source files, and a board has none); the patterns of a new control. |
+| `svelte-core-bestpractices`, `modern-web-guidance` (with `DISABLE_TELEMETRY=1`, search and retrieve only), `pm-dev-frontend:css` | Step 5. Whether a proposal can be built with what the app and the platform have, before it is recommended. A search goes to the network: ask it in general words, never with the project's names or texts. |
 | `theme-readability` (this repository) | A proposal that changes tokens of the themes. |
 | `claude-in-chrome` | Looking at a board or the running app with eyes, when a capture does not answer it. |
 
@@ -113,5 +122,6 @@ is never written from memory.
 | `../ui-audit/scripts/prepare.sh --design <client>-<subject>`, `finish.sh` | Session, worktree, ports; the end |
 | `kit/new-board.mjs <run> [--ids …]` (all `kit/` paths: `.claude/skills/ui-design/kit/`) | The page of a round in one command, with today's screens |
 | `kit/capture.mjs <round> --ids …` | More real screens for a round |
-| `kit/check.mjs <round> [--axe]` | The round opens from disk, complete, in both themes |
+| `kit/check.mjs <round> [--axe]` | The round opens from disk, complete, in both themes and every language |
+| `kit/look.mjs <round> [--board <id>]` | Pictures of the boards as the viewer shows them, into `$OUT/looks/` |
 | `../ui-audit/scripts/cli/*` | Terminal screens as text, attributes and pictures |

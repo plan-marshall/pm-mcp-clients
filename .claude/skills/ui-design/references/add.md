@@ -10,15 +10,16 @@ and from the operator for what they do not answer:
    what must be asked of the data's owner. A feature whose data nobody serves is designed up to that question and
    no further; the plan for it starts with the question.
 
-**Understand.** The neighbouring views as they are (captures), and how both clients show the same thing: a feature
+**Understand.** The neighbouring views as they are (captures), and how both clients show the same thing (for a call
+that names one client, read the other's design document of the subject; capture it only for `both`): a feature
 of one client is asked for in the other too, or the difference is stated.
 
-**Alternatives.** At least three, and **one of them adds no new page**: the feature as part of an existing
+**Alternatives.** At least three beside today, and **one of them adds no new page**: the feature as part of an existing
 destination. The others may add a destination, a panel, a step of an existing flow.
 
-**Boards.** Every alternative in all its states (empty, loading, one, many, error, refused, what waits for the
+**Boards.** In round 2, the chosen place in all its states (empty, loading, one, many, error, refused, what waits for the
 operator) and at both widths, in both languages; the way in from where the user comes; and today's neighbouring
-view beside it. Per alternative: steps of the use case, what it adds to the navigation, what it costs to build
+view beside it (one neighbouring view already in round 1). Per alternative: steps of the use case, what it adds to the navigation, what it costs to build
 (components that exist against new ones; a new component is the operator's decision).
 
 **Questions.** Place first, alone, because the rest depends on it. Then the open choices of the chosen place.
