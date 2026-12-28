@@ -114,9 +114,16 @@ describe('list separation on the views', () => {
 
   it.each([
     ['NodeNarrative.svelte', COMPONENTS, '.child-task'],
-    ['ProjectExplorerView.svelte', VIEWS, '.ended-row'],
   ])('the tinted row %s :: %s keeps inline padding beside the tint', (file, dir, selector) => {
     expect(bodyOf(dir, file, selector)).toContain('padding-inline: var(--space-2)');
+  });
+
+  it('draws the ended work of a project as RowLink rows, which carry the rule', () => {
+    // These rows were plain rows with a rule of their own; they are the shared row now, so the
+    // rule, the inline padding beside the tint and the hover are `RowLink`'s (RowLink.test.ts).
+    const projects = fs.readFileSync(path.resolve(VIEWS, 'ProjectExplorerView.svelte'), 'utf-8');
+    expect(projects).toMatch(/data-testid="project-ended-\{[^"]*"[\s\S]*?<RowLink/);
+    expect(projects).not.toMatch(/\.ended-row|"ended-row"/);
   });
 
   it('resolves the result-list and list-rows tie by element specificity, not by order', () => {

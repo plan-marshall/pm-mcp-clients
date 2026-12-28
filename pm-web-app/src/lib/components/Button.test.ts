@@ -462,3 +462,48 @@ describe('Button shortcut prop (D4)', () => {
     setSingleKeyShortcutsEnabled(true);
   });
 });
+
+describe('Button label and reason (PLAN-UI3-6)', () => {
+  const style = styleOf(path.resolve(__dirname, './Button.svelte'));
+
+  it('lets a long label wrap inside its container and never shrinks a short button (WR2-116, WR2-348)', () => {
+    const box = ruleOf(style, '.btn');
+
+    expect(box).not.toContain('nowrap');
+    expect(box).toContain('max-inline-size: 100%');
+    expect(box).toContain('flex-shrink: 0');
+    expect(ruleOf(style, '.btn__content')).toContain('overflow-wrap: break-word');
+  });
+
+  it('shows the reason as visible text beside the button, in the element that describes it (WR2-111, WR2-112)', () => {
+    render(Button, { props: { disabled: true, disabledReason: 'Choose an option first.' } });
+    const button = screen.getByRole('button');
+    const reason = document.getElementById(button.getAttribute('aria-describedby') as string);
+
+    expect(reason).toHaveTextContent('Choose an option first.');
+    expect(reason).toHaveClass('btn-reason');
+    expect(reason).not.toHaveClass('sr-only');
+    expect(button.nextElementSibling).toBe(reason);
+    expect(ruleOf(style, '.btn-reason')).toContain('var(--color-text-secondary)');
+  });
+
+  it('keeps the reason for the advisory and the description alone where the caller prints it itself', () => {
+    render(Button, {
+      props: { disabled: true, disabledReason: 'Give a reason.', showReason: false },
+    });
+    const button = screen.getByRole('button');
+    const reason = document.getElementById(button.getAttribute('aria-describedby') as string);
+
+    expect(reason).toHaveTextContent('Give a reason.');
+    expect(reason).toHaveClass('sr-only');
+    expect(reason).not.toHaveClass('btn-reason');
+    expect(button.getAttribute('title')).toBe('Give a reason.');
+  });
+
+  it('shows no reason element for an enabled button or a button disabled without a reason', () => {
+    const { container } = render(Button, { props: { disabledReason: 'Not shown' } });
+
+    expect(container.querySelector('.btn-reason')).toBeNull();
+    expect(container.querySelector('.sr-only')).toBeNull();
+  });
+});

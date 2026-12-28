@@ -11,9 +11,11 @@
     type PlanChangesAnswer,
   } from '../api/client';
   import { stripControlSequences } from '../utils/outputSafety';
+  import { scrollEdges } from '../utils/scrollEdges';
   import { errorCodeOf } from '../api/errors';
   import { formatChangeSize } from '../display';
   import ErrorState from './ErrorState.svelte';
+  import PathText from './PathText.svelte';
   import Spinner from './Spinner.svelte';
 
   /**
@@ -323,6 +325,19 @@
     })();
   });
 
+  /** The lines of the opened file, numbered once for the columns and for the rows. */
+  const numberedHunks = $derived(
+    (currentFile?.hunks ?? []).map((hunk) => ({ hunk, lines: numberLines(hunk) })),
+  );
+  /** Whether any line holds an old number: a new file has none, so it draws no empty column. */
+  const hasOldNumbers = $derived(
+    numberedHunks.some((entry) => entry.lines.some((line) => line.old !== null)),
+  );
+  /** Whether any line holds a new number: a deleted file has none. */
+  const hasNewNumbers = $derived(
+    numberedHunks.some((entry) => entry.lines.some((line) => line.next !== null)),
+  );
+
   onDestroy(() => {
     // A read a view still owes leaves its answer on the floor: the view it would fill is gone.
     disposed = true;
@@ -336,6 +351,12 @@
     fileRetryToken += 1;
   }
 </script>
+
+{#snippet filePath(path: string)}
+  <div class="change-file__path mono" data-testid="change-file-path">
+    {stripControlSequences(path)}
+  </div>
+{/snippet}
 
 <div class="plan-changes" data-testid="plan-changes">
   {#if isLoading && answer === null}
@@ -379,14 +400,15 @@
                 onclick={() => onSelectFile(file.path)}
               >
                 <span class="change-status mono">{statusMark(file)}</span>
-                <span class="change-path mono" title={stripControlSequences(file.path)}
-                  >{stripControlSequences(file.path)}</span
-                >
-                {#if file.renamed_from}
-                  <span class="change-from mono"
-                    >← {stripControlSequences(file.renamed_from)}</span
-                  >
-                {/if}
+                <span class="change-paths">
+                  <PathText path={file.path} class="change-path" />
+                  {#if file.renamed_from}
+                    <span class="change-origin">
+                      <span class="change-arrow">←</span>
+                      <PathText path={file.renamed_from} class="change-from" />
+                    </span>
+                  {/if}
+                </span>
                 {#if file.binary}
                   <span class="change-count">{$t('plan.changes.binary')}</span>
                 {:else}
@@ -423,27 +445,46 @@
               titleLevel={4}
             />
           {:else if currentFile?.binary}
+            {@render filePath(currentFile.path)}
             <p class="change-file__binary text-muted" data-testid="change-file-binary">
               {$t('plan.changes.binary')}
             </p>
           {:else if currentFile}
-            <div class="change-file__path mono">{stripControlSequences(currentFile.path)}</div>
+            {@render filePath(currentFile.path)}
             <div class="change-file__hunks" data-testid="change-hunks">
-              {#each currentFile.hunks as hunk, hunkIndex (hunkIndex)}
-                <div class="hunk">
-                  <div class="hunk-header mono" data-testid="hunk-header">
-                    @@ -{hunk.old_start},{hunk.old_len} +{hunk.new_start},{hunk.new_len} @@
-                  </div>
-                  {#each numberLines(hunk) as line (line.index)}
-                    <div class="diff-line diff-line--{line.kind}" data-testid="diff-line">
-                      <span class="diff-num mono" data-testid="line-old">{line.old ?? ''}</span>
-                      <span class="diff-num mono" data-testid="line-new">{line.next ?? ''}</span>
-                      <span class="diff-mark mono">{markOf(line.kind)}</span>
-                      <span class="diff-text mono">{stripControlSequences(line.text)}</span>
+              <div
+                class="change-file__scroller"
+                data-testid="change-scroller"
+                style:--diff-numbers={Number(hasOldNumbers) + Number(hasNewNumbers)}
+                {@attach scrollEdges}
+              >
+                <div class="change-file__lines">
+                  {#each numberedHunks as entry, hunkIndex (hunkIndex)}
+                    <div class="hunk">
+                      <div class="hunk-header mono" data-testid="hunk-header">
+                        @@ -{entry.hunk.old_start},{entry.hunk.old_len} +{entry.hunk
+                          .new_start},{entry.hunk.new_len} @@
+                      </div>
+                      {#each entry.lines as line (line.index)}
+                        <div class="diff-line diff-line--{line.kind}" data-testid="diff-line">
+                          {#if hasOldNumbers}
+                            <span class="diff-num mono" data-testid="line-old"
+                              >{line.old ?? ''}</span
+                            >
+                          {/if}
+                          {#if hasNewNumbers}
+                            <span class="diff-num mono" data-testid="line-new"
+                              >{line.next ?? ''}</span
+                            >
+                          {/if}
+                          <span class="diff-mark mono">{markOf(line.kind)}</span>
+                          <span class="diff-text mono">{stripControlSequences(line.text)}</span>
+                        </div>
+                      {/each}
                     </div>
                   {/each}
                 </div>
-              {/each}
+              </div>
               {#if currentFile.truncated}
                 <p class="change-file__truncated text-muted" data-testid="changes-truncated">
                   {$t('plan.changes.truncated', { lines: currentFile.lines_omitted ?? 0 })}
@@ -559,19 +600,38 @@
     color: var(--color-text-secondary);
   }
 
-  .change-path {
+  /*
+   * A path is shortened in its middle by `PathText`: the directories give way, the file name
+   * stays. The path a renamed file came from stands beside its path while both fit and below it
+   * where they do not, so neither name is given up for the other.
+   */
+  .change-paths {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
-  .change-from {
+  .change-paths :global(.change-path),
+  .change-origin {
+    flex: 0 1 auto;
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-inline-size: 100%;
+  }
+
+  .change-origin {
+    display: inline-flex;
+    gap: var(--space-2);
     color: var(--color-text-secondary);
+  }
+
+  .change-origin :global(.change-from) {
+    flex: 0 1 auto;
+  }
+
+  .change-arrow {
+    flex: 0 0 auto;
   }
 
   .change-count {
@@ -613,6 +673,23 @@
     min-inline-size: 0;
   }
 
+  /*
+   * One scroller for the whole change: every line is as wide as the longest, the box scrolls
+   * sideways as one, and `scrollEdges` marks the edge the change goes on behind.
+   */
+  .change-file__scroller {
+    min-inline-size: 0;
+    overflow-x: auto;
+  }
+
+  .change-file__lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    inline-size: max-content;
+    min-inline-size: 100%;
+  }
+
   .hunk {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
@@ -628,7 +705,8 @@
 
   .diff-line {
     display: grid;
-    grid-template-columns: 4ch 4ch 1.5ch minmax(0, 1fr);
+    /* A column per kind of line number the file has: a new file has no old ones. */
+    grid-template-columns: repeat(var(--diff-numbers, 2), 4ch) 1.5ch max-content;
     gap: var(--space-1);
     padding-inline: var(--space-2);
     font-size: var(--text-xs);
@@ -651,7 +729,6 @@
 
   .diff-text {
     min-inline-size: 0;
-    overflow-x: auto;
   }
 
   .change-file__truncated {

@@ -123,6 +123,7 @@
         type="submit"
         variant="primary"
         disabled={!isValid}
+        showReason={false}
         disabledReason={!isValid ? $t('common.field.reason_required') : undefined}
         testid="demo-form-submit"
       >

@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import fs from 'node:fs';
 import path from 'node:path';
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import PlanChanges from './PlanChanges.svelte';
-import { stylesheetOf } from '../test/stylesheet';
+import { ruleOf, stylesheetOf, withoutComments } from '../test/stylesheet';
 import { styleRulesOf } from '../../test/templateStyle';
 import { apiClient } from '../api/client';
 import type { ChangeSizeRecord, PlanChangesAnswer, PlanChangeFile } from '../api/client';
@@ -778,3 +779,119 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   });
   return { promise, resolve };
 }
+
+/** The shared stylesheet, where the path's two parts and the scroll cue are drawn once. */
+const BASE_CSS = withoutComments(
+  fs.readFileSync(path.resolve(__dirname, '../../styles/base.css'), 'utf-8'),
+);
+
+describe('PlanChanges, the file name stays (WR2-006)', () => {
+  it('prints a path in two parts, the directories giving way and the file name kept', async () => {
+    vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue(CAPTURED);
+    render(PlanChanges, {
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: null,
+      onSelectFile: () => {},
+    });
+
+    const rows = await screen.findAllByTestId('change-row');
+    const shown = rows[0].querySelector('.change-path');
+    expect(shown?.querySelector('.path-text__head')).toHaveTextContent('pm-relay/src/main/java');
+    expect(shown?.querySelector('.path-text__name')).toHaveTextContent('/Transport.java');
+    expect(shown).toHaveAttribute('title', 'pm-relay/src/main/java/Transport.java');
+    // The path a renamed file came from keeps its name as well.
+    expect(rows[1].querySelector('.change-from .path-text__name')).toHaveTextContent('/Packet.java');
+    // Only the directories are cut: the name never shrinks while they still can.
+    expect(ruleOf(BASE_CSS, '.path-text__head')).toMatch(/text-overflow:\s*ellipsis;/);
+    expect(ruleOf(BASE_CSS, '.path-text__head')).toMatch(/flex:\s*0\s+9999\s+auto;/);
+    // The name gives nothing: a name longer than its box alone breaks onto a further line, since a
+    // name cut at its end no longer says which file it is (`PlanChangesContractTe…`).
+    const name = ruleOf(BASE_CSS, '.path-text__name');
+    expect(name).toMatch(/flex:\s*0\s+0\s+auto;/);
+    expect(name).toMatch(/max-inline-size:\s*100%;/);
+    expect(name).toMatch(/overflow-wrap:\s*anywhere;/);
+    expect(name).toMatch(/white-space:\s*normal;/);
+    expect(name).not.toMatch(/text-overflow/);
+  });
+
+  it('names an opened binary file as a text file is named', async () => {
+    vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue(CAPTURED);
+    vi.spyOn(apiClient, 'getPlanChangeFile').mockResolvedValue({
+      path: 'doc/relay.png',
+      hunks: [],
+      binary: true,
+      truncated: false,
+    });
+    render(PlanChanges, {
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: 'doc/relay.png',
+      onSelectFile: () => {},
+    });
+
+    await screen.findByTestId('change-file-binary');
+    expect(screen.getByTestId('change-file-path')).toHaveTextContent('doc/relay.png');
+  });
+});
+
+describe('PlanChanges, one scroller for a change (WR2-104)', () => {
+  /**
+   * @param file the file answer the selected row gets
+   * @returns the scroller of the opened file
+   */
+  async function openFile(file: PlanChangeFile): Promise<HTMLElement> {
+    vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue(CAPTURED);
+    vi.spyOn(apiClient, 'getPlanChangeFile').mockResolvedValue(file);
+    render(PlanChanges, {
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: 'pm-relay/src/main/java/Transport.java',
+      onSelectFile: () => {},
+    });
+    return screen.findByTestId('change-scroller');
+  }
+
+  it('scrolls the whole change in one box, never line by line', async () => {
+    const scroller = await openFile(fileAnswer({ hunks: [hunkWith('a'), hunkWith('b')] }));
+
+    expect(scroller.querySelectorAll('.hunk')).toHaveLength(2);
+    const sheet = stylesheetOf(path.resolve(__dirname, 'PlanChanges.svelte'));
+    expect(ruleOf(sheet, '.change-file__scroller')).toMatch(/overflow-x:\s*auto;/);
+    expect(ruleOf(sheet, '.change-file__lines')).toMatch(/inline-size:\s*max-content;/);
+    expect(ruleOf(sheet, '.diff-text')).not.toMatch(/overflow/);
+  });
+
+  it('marks the edge behind which the change goes on, and drops the mark at the end', async () => {
+    const scroller = await openFile(fileAnswer());
+    Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 900 });
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 300 });
+
+    scroller.scrollLeft = 0;
+    await fireEvent.scroll(scroller);
+    expect(scroller).toHaveAttribute('data-scroll-end');
+    expect(scroller).not.toHaveAttribute('data-scroll-start');
+
+    scroller.scrollLeft = 600;
+    await fireEvent.scroll(scroller);
+    expect(scroller).not.toHaveAttribute('data-scroll-end');
+    expect(scroller).toHaveAttribute('data-scroll-start');
+    // The mark is drawn: the content fades towards the edge it goes on behind.
+    expect(ruleOf(BASE_CSS, '[data-scroll-end]')).toMatch(/mask-image:\s*linear-gradient/);
+  });
+
+  it('draws no column of old line numbers for a new file', async () => {
+    const scroller = await openFile(fileAnswer({ hunks: [hunkWith('first'), hunkWith('second')] }));
+
+    expect(screen.queryAllByTestId('line-old')).toHaveLength(0);
+    expect(screen.getAllByTestId('line-new').map((cell) => cell.textContent)).toEqual(['1', '1']);
+    expect(scroller.style.getPropertyValue('--diff-numbers')).toBe('1');
+  });
+
+  it('keeps both columns of numbers for a file that has old and new lines', async () => {
+    const scroller = await openFile(fileAnswer());
+
+    expect(screen.getAllByTestId('line-old')).toHaveLength(4);
+    expect(scroller.style.getPropertyValue('--diff-numbers')).toBe('2');
+  });
+});

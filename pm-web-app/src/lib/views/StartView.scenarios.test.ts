@@ -79,6 +79,29 @@ function readyRepresentation(overrides: Record<string, unknown> = {}) {
 }
 
 describe('start-sources: a plan from a description and from an issue of another repository', () => {
+  it('keeps the focus off the page when a step replaces the act that had it (WR2-265)', async () => {
+    arrangeOpen(sources({ sources: [source({ title: 'Add a Codeberg provider' })], can_continue: true }));
+    vi.spyOn(apiClient, 'actEntry').mockResolvedValue(readyRepresentation());
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await waitFor(() => expect(screen.getByTestId('source-continue')).not.toBeDisabled());
+    const continued = screen.getByTestId('source-continue');
+    continued.focus();
+
+    await fireEvent.click(continued);
+    await screen.findByTestId('ready-title');
+
+    // The act is gone with its step: the focus stands on the page's heading, not on nothing.
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    // It is the heading of the step, or the page's own where the step has none: never a heading of
+    // something that stands beside the step.
+    const focused = document.activeElement as HTMLElement;
+    const view = screen.getByTestId('start-view');
+    const stepHeading = view.querySelector('[data-testid="wizard-page-card"] h2');
+    expect(focused).toBe(stepHeading ?? view.querySelector('h1'));
+  });
+
   it('stores a description, continues to the ready step and starts the plan', async () => {
     arrangeOpen(sources());
     const add = vi.spyOn(apiClient, 'actEntry').mockResolvedValueOnce(
@@ -130,6 +153,14 @@ describe('start-sources: a plan from a description and from an issue of another 
       plan_slug: 'codeberg-provider',
     });
     expect(await screen.findByTestId('started-title')).toHaveTextContent('has started');
+    // WR2-337: both ways on stand in the card's foot, none of them indented in its body.
+    const foot = screen.getByTestId('wizard-page-footer');
+    expect(foot).toContainElement(screen.getByTestId('started-back'));
+    expect(foot).toContainElement(screen.getByTestId('started-follow'));
+    expect(foot).not.toHaveAttribute('hidden');
+    expect(screen.getByTestId('start-started')).not.toContainElement(
+      screen.getByTestId('started-back'),
+    );
   });
 
   it('asks for the grant of another repository and fails the source when it is refused', async () => {
@@ -463,9 +494,13 @@ describe('start-local-changes: offered only with a landing that commits', () => 
     expect(screen.getByTestId('action-local_changes')).toHaveAttribute('aria-disabled', 'true');
     expect(
       screen.getByText(
-        "Local changes need a landing that commits; this project's landing is landing.files",
+        "Local changes need a landing that commits; this project's landing is Files in the checkout",
       ),
     ).toBeInTheDocument();
+    // The way to the setting that refuses the kind stands in the menu (WR2-173).
+    expect(screen.getByTestId('source-add-settings').getAttribute('href')).toMatch(
+      /^\/projects\/[^/?]+\?tab=setup$/,
+    );
   });
 
   it('previews the changes and captures them when the landing commits', async () => {
@@ -495,6 +530,10 @@ describe('start-local-changes: offered only with a landing that commits', () => 
 
     expect(await screen.findByTestId('local-changes-panel')).toBeInTheDocument();
     expect(screen.getByTestId('local-changes-summary')).toHaveTextContent('main');
+    // WR2-160: a changed file's path is shortened in its middle and keeps the file name.
+    const changedFile = screen.getByTestId('local-changes-panel').querySelector('.path-text');
+    expect(changedFile?.querySelector('.path-text__name')).toHaveTextContent('/A.java');
+    expect(changedFile).toHaveAttribute('title', 'pm-api/src/main/java/A.java');
     await fireEvent.click(screen.getByTestId('local-changes-add'));
     expect(add).toHaveBeenCalledWith('ent-3f9a2c41', 'add_local_changes', {
       preview_id: 'preview-1',
@@ -520,7 +559,7 @@ describe('start-local-changes: offered only with a landing that commits', () => 
     await pickSource('local_changes');
 
     expect(await screen.findByTestId('local-changes-ineligible')).toHaveTextContent(
-      'landing.files',
+      "this project's landing is Files in the checkout",
     );
     expect(screen.getByTestId('local-changes-add')).toBeDisabled();
   });

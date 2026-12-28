@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/svelte';
+import path from 'node:path';
 import ActionBar from './ActionBar.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * `ActionBar` (VD-P-05, VP-UX-04): one primary act, up to three secondary acts, and an overflow
@@ -229,7 +231,7 @@ describe('ActionBar', () => {
     expect(onAct).not.toHaveBeenCalled();
   });
 
-  it('describes the reason of a disabled menu entry and shows it on focus', async () => {
+  it('describes the reason of a disabled menu entry and shows it as its second line (WR2-138)', async () => {
     render(ActionBar, {
       props: {
         acts: [
@@ -250,9 +252,18 @@ describe('ActionBar', () => {
     const reasonEl = document.getElementById(describedBy as string);
     expect(reasonEl).toHaveTextContent('Not yet');
 
-    expect(reasonEl).not.toHaveClass('act-menu__reason--visible');
-    await fireEvent.focus(later);
-    expect(reasonEl).toHaveClass('act-menu__reason--visible');
+    expect(reasonEl).toHaveClass('act-menu__reason');
+    expect(later).toContainElement(reasonEl);
+  });
+
+  it('shows the reason of a disabled act beside it, and keeps it out of the compact head', () => {
+    const acts = [{ id: 'next', label: 'Next plan', disabled: true, disabledReason: 'The ledger is landing' }];
+    const { unmount } = render(ActionBar, { props: { acts } });
+    expect(screen.getByText('The ledger is landing')).toHaveClass('btn-reason');
+    unmount();
+
+    render(ActionBar, { props: { acts, compact: true } });
+    expect(screen.getByText('The ledger is landing')).toHaveClass('sr-only');
   });
 
   it('closes on Tab and gives the focus back to the button', async () => {
@@ -287,6 +298,44 @@ describe('ActionBar', () => {
 
     await fireEvent.keyDown(screen.getByRole('menu'), { key: 'Home' });
     expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Archive' }));
+  });
+
+  it('keeps the overflow trigger beside the act before it, so it never falls alone onto a line (WR2-335)', () => {
+    render(ActionBar, {
+      props: {
+        acts: [
+          { id: 'start', label: 'Start', role: 'primary' },
+          { id: 'chat', label: 'Chat', role: 'secondary' },
+          { id: 'pause', label: 'Pause', role: 'secondary' },
+          { id: 'settings', label: 'Settings', role: 'overflow' },
+        ],
+      },
+    });
+
+    // The last act and the menu wrap together: the group they share never breaks between them.
+    const tail = screen.getByTestId('action-bar-overflow').closest('.action-bar__tail');
+    expect(tail).not.toBeNull();
+    expect(tail).toContainElement(screen.getByRole('button', { name: 'Pause' }));
+    expect(tail).not.toContainElement(screen.getByRole('button', { name: 'Chat' }));
+    const rule = ruleOf(
+      stylesheetOf(path.resolve(__dirname, './ActionBar.svelte')),
+      '.action-bar__tail',
+    );
+    expect(rule).toContain('flex-wrap: nowrap');
+  });
+
+  it('keeps the overflow trigger beside the primary act where no other act is drawn (WR2-335)', () => {
+    render(ActionBar, {
+      props: {
+        acts: [
+          { id: 'start', label: 'Start', role: 'primary' },
+          { id: 'settings', label: 'Settings', role: 'overflow' },
+        ],
+      },
+    });
+
+    const tail = screen.getByTestId('action-bar-overflow').closest('.action-bar__tail');
+    expect(tail).toContainElement(screen.getByRole('button', { name: 'Start' }));
   });
 
   it('renders the role an act carries, not its position', async () => {
@@ -450,5 +499,67 @@ describe('ActionBar', () => {
     } finally {
       window.matchMedia = original;
     }
+  });
+
+  describe('on a phone (WR2-070)', () => {
+    /**
+     * Renders the bar as a phone would, and puts the window's own answer back afterwards.
+     *
+     * @param acts the acts of the state
+     * @param check what the test asserts on the rendered bar
+     */
+    async function onPhone(
+      acts: { id: string; label: string; role?: 'primary' | 'secondary' | 'overflow' }[],
+      check: (container: HTMLElement) => Promise<void>,
+    ): Promise<void> {
+      const original = window.matchMedia;
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(max-width: 767px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      try {
+        const { container } = render(ActionBar, { props: { acts } });
+        await check(container);
+      } finally {
+        window.matchMedia = original;
+      }
+    }
+
+    it('draws the first act of a state without a primary in the weight it has at 1440', async () => {
+      await onPhone(
+        [
+          { id: 'pause', label: 'Pause', role: 'secondary' },
+          { id: 'chat', label: 'Chat', role: 'secondary' },
+          { id: 'settings', label: 'Settings', role: 'overflow' },
+        ],
+        async (container) => {
+          // A running plan asks for nothing: no act of it is the filled one, on a phone either.
+          expect(container.querySelectorAll('.btn--primary')).toHaveLength(0);
+          expect(screen.getByRole('button', { name: 'Pause' }).className).toContain(
+            'btn--secondary',
+          );
+          // The other acts stay one step away, in the menu.
+          expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
+          await fireEvent.click(screen.getByTestId('action-bar-overflow'));
+          const entries = within(screen.getByRole('menu')).getAllByRole('menuitem');
+          expect(entries.map((entry) => entry.textContent?.trim())).toEqual(['Chat', 'Settings']);
+        },
+      );
+    });
+
+    it('keeps the primary act of a state that names one filled, alone beside the menu', async () => {
+      await onPhone(
+        [
+          { id: 'chat', label: 'Chat', role: 'secondary' },
+          { id: 'start', label: 'Start', role: 'primary' },
+        ],
+        async (container) => {
+          expect(screen.getByRole('button', { name: 'Start' }).className).toContain('btn--primary');
+          expect(container.querySelectorAll('.btn--secondary')).toHaveLength(0);
+        },
+      );
+    });
   });
 });

@@ -1599,6 +1599,30 @@ describe('WorkControlPanel component', () => {
     );
   });
 
+  it('shows why Archive cannot run under the entry of a landing epic, in the words of the catalogue (WR2-138)', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'landing',
+      overlap_max_files: 0,
+      actions: [
+        { action: 'chat', available: true },
+        { action: 'archive', available: false, reason: 'ledger_landing' },
+        { action: 'cancel', available: true },
+      ],
+    });
+    render(WorkControlPanel, { props: { subjectId: 'relay-hardening', subjectKind: 'epic' } });
+
+    await fireEvent.click(await screen.findByTestId('action-bar-overflow'));
+    const archive = await screen.findByTestId('action-archive');
+    const reason = document.getElementById(archive.getAttribute('aria-describedby') as string);
+
+    expect(archive).toHaveAttribute('aria-disabled', 'true');
+    expect(archive).toContainElement(reason);
+    expect(reason).toHaveClass('act-menu__reason');
+    expect(reason).toHaveTextContent('the ledger is landing');
+  });
+
   it('names the panel and every control it offers', async () => {
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 

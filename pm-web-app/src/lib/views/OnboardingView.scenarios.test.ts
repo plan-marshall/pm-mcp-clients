@@ -3224,6 +3224,36 @@ describe('rows and the result table (D3)', () => {
     }
   });
 
+  it('leaves the line above the acts to the footer: the list right above it ends without a rule (WR2-347)', () => {
+    // The footer owns the one line above the acts; a list that ends right above it would draw a
+    // second line with nothing between the two.
+    expect(
+      ruleOf(screensCss, '.list-rows:has(+ .wizard-page__footer) > .list-row:last-child'),
+    ).toMatch(/border-block-end:\s*0;/);
+    // The roles end above the dictation's own line, or above the footer where it is absent.
+    expect(
+      ruleOf(
+        screensCss,
+        '.roles-groups:has(+ :is(.speech-line, footer)) > :last-child .list-row:last-child',
+      ),
+    ).toMatch(/border-block-end:\s*0;/);
+
+    // The rule reads the structure: the summary's list stands directly before the footer.
+    arrange(
+      onboardingState({
+        state: 'onboard.summary',
+        summary: 'Review the setup',
+        aspects: [{ aspect: 'language', step: 1, summary: 'Deutsch' }],
+        links: { next: { href: '/api/v1/onboarding/next' } },
+      }),
+    );
+    render(OnboardingView);
+    const list = screen.getByTestId('setup-summary');
+    expect(list).toHaveClass('list-rows');
+    expect(list.nextElementSibling).toBe(screen.getByTestId('wizard-page-footer'));
+    expect(list.lastElementChild).toHaveClass('list-row');
+  });
+
   it('gives the pair modifier two columns in screens.css', () => {
     expect(ruleOf(screensCss, '.completed-row--pair')).toMatch(
       /grid-template-columns:\s*1fr\s+2fr\s*;/,

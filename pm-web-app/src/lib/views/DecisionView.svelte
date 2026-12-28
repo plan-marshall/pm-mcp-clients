@@ -1354,6 +1354,27 @@
   }
 
   /**
+   * Why _Decide_ cannot run, as the sentence shown beside it (`components-fields.adoc#validation`):
+   * the chat holds the answers, own words wait for their read-back, or an answer is missing. A
+   * decision that is being sent has no reason: its act is busy, not blocked.
+   *
+   * @param dec the decision
+   * @returns the reason, or `undefined` where _Decide_ can run or is busy
+   */
+  function decideReason(dec: DecisionEnvelope): string | undefined {
+    if (isSubmittingDecision(dec)) return undefined;
+    if (answersHeld(dec)) {
+      return $t('web.chat.answers_wait', {
+        reason: chatHold === 'proposal' ? 'proposal' : 'other',
+      });
+    }
+    if (allPartsAnswered(dec)) return undefined;
+    const ownWords = dec.parts.some((part, index) => ownWordsMode[keyOf(dec, part, index)]);
+    if (ownWords) return $t('decision.confirm.waits', { state: 'read_back' });
+    return $t('decision.confirm.waits', { state: dec.parts.length > 1 ? 'parts' : 'choice' });
+  }
+
+  /**
    * Whether this page holds the decision's own chat: the decision stands at its own address and its
    * store is the one the page holds. An in-place decision owns none of the caller's chat.
    *
@@ -2573,6 +2594,8 @@
     <Button
       variant="primary"
       disabled={!allPartsAnswered(dec) || isSubmittingDecision(dec) || answersHeld(dec)}
+      disabledReason={decideReason(dec)}
+      showReason={!answersHeld(dec)}
       onclick={() => submitDecision(dec)}
       data-advisory={$t('decision.confirm.action.title')}
     >
@@ -2700,6 +2723,7 @@
 
   .decisions-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     border-bottom: 1px solid var(--color-border);
@@ -2889,6 +2913,7 @@
   .decision-actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
     border-top: 1px solid var(--color-border);
     padding-top: var(--space-3);
@@ -2962,6 +2987,8 @@
 
   .notify-banner__actions {
     display: flex;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
     gap: var(--space-2);
   }
 

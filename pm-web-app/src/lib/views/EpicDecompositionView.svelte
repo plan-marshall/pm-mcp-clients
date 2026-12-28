@@ -581,6 +581,7 @@
       <Button
         variant="primary"
         disabled={!everyCheckPasses(cut) || busy}
+        showReason={false}
         disabledReason={!everyCheckPasses(cut)
           ? $t('decomposition.checks_fail', { count: errorFindings.length })
           : undefined}

@@ -21,6 +21,7 @@
 <script lang="ts">
   import { afterUpdate, onMount } from 'svelte';
   import CountBadge from './CountBadge.svelte';
+  import { scrollEdges } from '../utils/scrollEdges';
 
   /**
    * The underline tab list (VD-P-05, VD-S-03): the active tab carries the brand underline, the
@@ -29,6 +30,9 @@
    * The keyboard belongs to the widget: the arrow keys move within the list and wrap at its ends,
    * Home and End jump to either end, and the tab a person lands on is the tab that selects — which
    * is the row of a tab list, where the panel follows the focus.
+   *
+   * The list stays on one line and scrolls sideways where its tabs do not fit; it shows no scroll
+   * bar, so `scrollEdges` marks the edge behind which more tabs follow and the list fades there.
    */
   export let tabs: TabItem[] = [];
   /** The selected tab; a view that keeps the selection itself passes it and follows `onSelect`. */
@@ -180,6 +184,7 @@
   tabindex="-1"
   bind:this={host}
   on:keydown={onKeydown}
+  {@attach scrollEdges}
 >
   {#each tabs as tab (tab.id)}
     <button
@@ -213,6 +218,8 @@
     overflow-x: auto;
     scroll-snap-type: inline proximity;
     scrollbar-width: none;
+    /* A tab is short: the fade towards hidden tabs is narrower than a block of text gets. */
+    --scroll-fade-width: var(--space-6);
     border-block-end: 1px solid var(--color-border);
   }
 

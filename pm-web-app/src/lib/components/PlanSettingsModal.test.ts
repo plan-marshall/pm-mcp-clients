@@ -63,6 +63,19 @@ describe('PlanSettingsModal component', () => {
     );
   });
 
+  it('shows the reason beside the grey Save, in a row of acts that wraps (WR2-111)', () => {
+    render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true } });
+
+    const save = screen.getByTestId('settings-save');
+    const reason = screen.getByText('Change a value first.');
+    expect(reason).toHaveClass('btn-reason');
+    expect(save.nextElementSibling).toBe(reason);
+
+    const acts = ruleOf(stylesheetOf(path.resolve(__dirname, 'PlanSettingsModal.svelte')), '.settings-modal__actions');
+    expect(acts).toContain('flex-wrap: wrap');
+    expect(acts).toContain('align-items: center');
+  });
+
   it('shows the value of each aspect and where it comes from', () => {
     render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true } });
 

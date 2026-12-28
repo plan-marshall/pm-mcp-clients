@@ -1991,7 +1991,7 @@ describe('DecisionView component', () => {
       expect(within(detail).getByTestId('part-reopened-dec-multipart')).toHaveTextContent(
         'Part 2 was opened again, because part 1 changed.',
       );
-      expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('reopens a dependent part the recommendation answered when the part before it changes', async () => {
@@ -2013,7 +2013,7 @@ describe('DecisionView component', () => {
       expect(
         within(detail).getByTestId('options-dec-multipart-1').querySelector('input:checked'),
       ).toBeNull();
-      expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('drops the answers of a chain below the part that changed', async () => {
@@ -2049,7 +2049,7 @@ describe('DecisionView component', () => {
       await fireEvent.click(groups()[1].querySelector('input[value="1"]')!);
 
       expect(groups()[2].querySelector('input:checked')).toBeNull();
-      expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('reopens a dependent part when the own-words toggle clears an answered part', async () => {
@@ -2231,7 +2231,7 @@ describe('DecisionView component', () => {
       const detail = await renderOpen('dec-split');
 
       expect(within(detail).getByRole('radio', { name: /A file per plan/ })).not.toBeChecked();
-      expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('leaves an irreversible recommendation unchecked', async () => {
@@ -2343,7 +2343,7 @@ describe('DecisionView component', () => {
 
       expect(within(detail).queryByText('I understood: Rebase onto main')).toBeNull();
       expect(screen.queryByPlaceholderText('State your decision in your own words…')).toBeNull();
-      expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('names the role at work while the words are read', async () => {
@@ -3031,7 +3031,7 @@ describe('DecisionView component', () => {
       expect(await screen.findByTestId('decision-revised-dec-multipart')).toHaveTextContent(
         'The decision changed: the migration part changed. Please answer again.',
       );
-      expect(screen.getByRole('button', { name: 'Decide' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Decide' })).toHaveAttribute('aria-disabled', 'true');
       expect(group(0).querySelector('input:checked')).toBeNull();
     });
 
@@ -3066,7 +3066,7 @@ describe('DecisionView component', () => {
           .querySelector('input:checked') as HTMLInputElement).value,
       ).toBe('1');
       expect(screen.getAllByText('How is it migrated?').length).toBeGreaterThan(0);
-      expect(screen.getByRole('button', { name: 'Decide' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Decide' })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('sends the typed words of an unmapped own-words part in a multipart answer', async () => {
@@ -3465,6 +3465,69 @@ describe('DecisionView component', () => {
       const textarea = screen.getByTestId('own-words-dec-101-0');
       await fireEvent.keyDown(textarea, { key: '1', code: 'Digit1' });
       expect(radios[0].checked).toBe(false);
+    });
+  });
+  describe('a grey act says why (PLAN-UI3-6)', () => {
+    /**
+     * @param detail the opened decision
+     * @param name the act's label
+     * @returns the visible reason the act carries, or `null`
+     */
+    function visibleReasonOf(detail: HTMLElement, name: string | RegExp): HTMLElement | null {
+      const act = within(detail).getByRole('button', { name });
+      const ids = (act.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+      return (
+        ids
+          .map((id) => document.getElementById(id))
+          .find((element) => element?.classList.contains('btn-reason')) ?? null
+      );
+    }
+
+    it('says beside "Decide" that an answer comes first while none is chosen (WR2-111)', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, reversibility: 'irreversible' },
+      ]);
+      const detail = await renderOpen();
+      const decide = within(detail).getByRole('button', { name: 'Decide' });
+
+      expect(decide).toHaveAttribute('aria-disabled', 'true');
+      expect(visibleReasonOf(detail, 'Decide')).toHaveTextContent('Choose an answer first.');
+
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+
+      await waitFor(() => expect(decide).not.toHaveAttribute('aria-disabled'));
+      expect(visibleReasonOf(detail, 'Decide')).toBeNull();
+    });
+
+    it('says beside "Decide" that own words are read back first (WR2-111)', async () => {
+      const detail = await renderOpen();
+
+      await fireEvent.click(within(detail).getByText('In my own words'));
+
+      await waitFor(() =>
+        expect(visibleReasonOf(detail, 'Decide')).toHaveTextContent(
+          'Have your words read back and confirm them first.',
+        ),
+      );
+    });
+
+    it('shows the reason of the grey "Chat about it first" beside it (WR2-112)', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, id: 'dec-1', plan: undefined, scope: 'machine', address: 'machine/dec-1' },
+      ]);
+      const detail = await renderOpen('dec-1');
+
+      expect(visibleReasonOf(detail, /Chat about it first/)).toHaveTextContent(
+        'A decision about this machine has no chat: no plan, epic or project asked it.',
+      );
+    });
+
+    it('lets the acts of the notification banner and the count beside the title wrap (WR2-116)', () => {
+      const sheet = stylesheetOf(path.resolve(__dirname, 'DecisionView.svelte'));
+
+      expect(ruleOf(sheet, '.notify-banner__actions')).toContain('flex-wrap: wrap');
+      expect(ruleOf(sheet, '.decisions-header')).toContain('flex-wrap: wrap');
+      expect(ruleOf(sheet, '.decision-actions')).toContain('align-items: center');
     });
   });
 });

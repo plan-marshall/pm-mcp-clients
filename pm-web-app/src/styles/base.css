@@ -27,6 +27,8 @@ html {
   font-size: 100%;
   color: var(--color-text-primary);
   background-color: var(--color-bg-app);
+  /* Every native radio, check box and range takes the app's accent, here and nowhere else. */
+  accent-color: var(--color-brand);
 }
 
 body {
@@ -108,6 +110,71 @@ kbd {
 
 .mono {
   font-family: var(--font-mono);
+}
+
+/*
+ * A path, shortened in its middle (`splitPath` of `lib/utils/shortenMiddle.ts`): the directories
+ * give way with an ellipsis and the file name stays, at every width. The name is never cut: where
+ * the box is narrower than the name alone, the name breaks onto a further line.
+ */
+.path-text {
+  display: inline-flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: nowrap;
+}
+
+.path-text__head {
+  flex: 0 9999 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.path-text__name {
+  flex: 0 0 auto;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/*
+ * A box that scrolls sideways says so (`scrollEdges` of `lib/utils/scrollEdges.ts` sets the marks):
+ * its content fades towards the edge it goes on behind, and stands whole at an edge it ends at.
+ * A mask reads only how opaque its colour is, so any opaque token serves as the part that shows.
+ * A box sets `--scroll-fade-width` where the default fade is too wide for what it holds.
+ */
+[data-scroll-start],
+[data-scroll-end] {
+  --scroll-mask: var(--color-text-primary);
+  --scroll-fade: var(--scroll-fade-width, var(--space-8));
+}
+
+[data-scroll-end] {
+  -webkit-mask-image: linear-gradient(to left, transparent, var(--scroll-mask) var(--scroll-fade));
+  mask-image: linear-gradient(to left, transparent, var(--scroll-mask) var(--scroll-fade));
+}
+
+[data-scroll-start] {
+  -webkit-mask-image: linear-gradient(to right, transparent, var(--scroll-mask) var(--scroll-fade));
+  mask-image: linear-gradient(to right, transparent, var(--scroll-mask) var(--scroll-fade));
+}
+
+[data-scroll-start][data-scroll-end] {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--scroll-mask) var(--scroll-fade),
+    var(--scroll-mask) calc(100% - var(--scroll-fade)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--scroll-mask) var(--scroll-fade),
+    var(--scroll-mask) calc(100% - var(--scroll-fade)),
+    transparent
+  );
 }
 
 #svelte-announcer,

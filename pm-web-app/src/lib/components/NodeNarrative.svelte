@@ -9,7 +9,7 @@
     getNodeStateIcon,
     getNodeStateText,
   } from '../utils/processNode';
-  import { displayPruneReason, displayState } from '../display';
+  import { displayPruneReason, displayState, stateTone } from '../display';
   import Icon from './Icon.svelte';
   import Link from './Link.svelte';
   import StatusLabel from './StatusLabel.svelte';
@@ -93,26 +93,6 @@
     }
     event.preventDefault();
     onSelectTask(taskId);
-  }
-
-  /**
-   * @param state a task status
-   * @returns the dot colour the state takes on the app's state label
-   */
-  function stateTone(state: string): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    switch (state) {
-      case 'running':
-        return 'running';
-      case 'waiting':
-      case 'waiting_for_you':
-        return 'attention';
-      case 'failed':
-        return 'danger';
-      case 'done':
-        return 'success';
-      default:
-        return 'neutral';
-    }
   }
 </script>
 

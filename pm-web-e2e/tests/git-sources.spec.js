@@ -31,6 +31,27 @@ test.describe('Web Client Git Plan Sources (UC-STA-7, UC-STA-9)', () => {
     await expect(page.locator('[data-testid^="pr-files-"]')).toBeVisible();
     await expect(page.locator('[data-testid^="pr-files-"]')).toContainText('untrusted');
 
+    // WR2-160: the changed files of a pull request keep their file names inside the card on a phone.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const card = await page.getByTestId('source-list').boundingBox();
+    const prFiles = await page
+      .locator('[data-testid^="pr-files-"] .path-text__name')
+      .evaluateAll((names) =>
+        names.map((name) => ({
+          text: name.textContent,
+          whole: name.scrollWidth <= name.clientWidth,
+          right: name.getBoundingClientRect().right,
+        })),
+      );
+    expect(prFiles.length).toBeGreaterThan(0);
+    for (const file of prFiles) {
+      expect(file.whole, `${file.text} is not cut`).toBe(true);
+      expect(file.right, `${file.text} stands inside the card`).toBeLessThanOrEqual(
+        card.x + card.width + 1,
+      );
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+
     // The sources step keeps its one primary act, and Continue is it.
     await expect(page.locator('.btn--primary')).toHaveCount(1);
 
@@ -47,6 +68,28 @@ test.describe('Web Client Git Plan Sources (UC-STA-7, UC-STA-9)', () => {
     await expect(panel).toBeVisible();
     await expect(page.getByTestId('local-changes-summary')).toBeVisible();
     await expect(page.getByTestId('local-changes-ineligible')).toHaveCount(0);
+
+    // WR2-160: on a phone a changed file's path gives way in its middle; the name stays in the card.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const files = await panel.locator('.path-text').evaluateAll((elements) =>
+      elements.map((element) => {
+        const name = element.querySelector('.path-text__name');
+        const row = element.closest('li').getBoundingClientRect();
+        return {
+          path: element.getAttribute('title'),
+          name: name.textContent,
+          whole: name.scrollWidth <= name.clientWidth,
+          inside: name.getBoundingClientRect().right <= row.right + 1,
+        };
+      }),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      expect(file.path.endsWith(file.name), `${file.path} keeps its name`).toBe(true);
+      expect(file.whole, `${file.name} is not cut`).toBe(true);
+      expect(file.inside, `${file.name} stands inside its row`).toBe(true);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     await page.getByTestId('local-changes-add').click();
 

@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
+import fs from 'node:fs';
+import path from 'node:path';
 import RadioGroup from './RadioGroup.svelte';
+import { ruleOf, withoutComments } from '../test/stylesheet';
 
 describe('RadioGroup', () => {
   const options = [
@@ -250,5 +253,22 @@ describe('RadioGroup', () => {
 
     await fireEvent.click(disabledOption);
     expect(onchange).not.toHaveBeenCalled();
+  });
+
+  it('takes the app’s accent colour from the one rule of base.css, as every native choice does (WR2-322)', () => {
+    const source = path.resolve(__dirname, '..', '..');
+    const base = withoutComments(fs.readFileSync(path.join(source, 'styles/base.css'), 'utf-8'));
+
+    // One rule for every native radio and check box: the accent is inherited from the root.
+    expect(ruleOf(base, 'html')).toMatch(/accent-color:\s*var\(--color-brand\);/);
+
+    // No component keeps a copy, so no native control can stay in the browser's own blue.
+    const copies = fs
+      .readdirSync(path.join(source, 'lib'), { recursive: true, encoding: 'utf-8' })
+      .filter((file) => file.endsWith('.svelte') || file.endsWith('.css'))
+      .filter((file) =>
+        fs.readFileSync(path.join(source, 'lib', file), 'utf-8').includes('accent-color'),
+      );
+    expect(copies).toEqual([]);
   });
 });

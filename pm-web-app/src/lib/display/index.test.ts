@@ -9,6 +9,7 @@ import {
   displayState,
   displayUnit,
   hasUnitName,
+  stateTone,
 } from './index';
 import { CLIENT_ERROR_CODES } from '../api/errors';
 
@@ -226,5 +227,44 @@ describe('displaySettingChoice', () => {
     // runtime adds is never blank.
     expect(displaySettingChoice('Claude Code - sonnet-5.5')).toBe('Claude Code - sonnet-5.5');
     expect(displaySettingChoice('')).toBe('');
+  });
+});
+
+describe('stateTone', () => {
+  // The table of `components-tags.adoc#status-label`: the expectation, so it stays literal.
+  it.each([
+    ['running', 'running'],
+    ['pausing', 'running'],
+    ['landing', 'running'],
+    ['waiting', 'attention'],
+    ['waiting_for_you', 'attention'],
+    ['held', 'attention'],
+    ['stalled', 'attention'],
+    ['overdue', 'attention'],
+    ['failed', 'danger'],
+    ['landing_failed', 'danger'],
+    ['done', 'success'],
+    ['merged', 'success'],
+    ['ready', 'success'],
+    ['completed', 'success'],
+    ['shipped', 'success'],
+    ['staged', 'neutral'],
+    ['paused', 'neutral'],
+    ['ended', 'neutral'],
+    ['cancelled', 'neutral'],
+    ['abandoned', 'neutral'],
+    ['aborted', 'neutral'],
+    ['released', 'neutral'],
+    ['handed_back', 'neutral'],
+  ])('gives %s the tone %s', (state, tone) => {
+    expect(stateTone(state)).toBe(tone);
+  });
+
+  it('reads a state in any case and gives one it does not name, or none, the neutral tone', () => {
+    expect(stateTone('Cancelled')).toBe('neutral');
+    expect(stateTone('FAILED')).toBe('danger');
+    expect(stateTone('something-new')).toBe('neutral');
+    expect(stateTone(null)).toBe('neutral');
+    expect(stateTone(undefined)).toBe('neutral');
   });
 });
