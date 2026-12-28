@@ -1185,7 +1185,11 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
         declaration,
         'the application declares its interface locales as `export const LOCALES = [...]`',
       ).not.toBeNull();
-      const declared = [...declaration[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+      // Every element counts: one that is no plain string stays as it is written and fails the comparison.
+      const declared = declaration[1]
+        .split(',')
+        .map((element) => element.trim().replace(/^(['"`])(.*)\1$/, '$2'))
+        .filter((element) => element !== '');
       expect(GUARD_LOCALES.slice().sort()).toEqual(declared.sort());
     });
 
