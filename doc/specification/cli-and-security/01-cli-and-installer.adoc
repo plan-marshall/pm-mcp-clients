@@ -115,6 +115,7 @@ pm-operator (terminal)
                                                  [op]  start an epic and act on it
   pm-operator epic findings|watches <epic_id>          the epic's findings and watches (Model Work, An Epic's Findings and Watches)
   pm-operator epic review|instruct <epic_id> ... [op]  check the decomposition and agree the cut; shape one staged plan (Model Work, The Decomposition Is Reviewed)
+  pm-operator epic-worktree teardown|adopt ...  [op]  recover or adopt the shared epic worktree (Operator Channel Isolation)
   pm-operator recipe run ...                     [op]  start a recipe of a project
   pm-operator lesson check <lesson_id> ...             a lesson's premise against the repository (State Catalogue, Starting from the Clients, `source-lesson`)
   pm-operator lesson release --lesson <lesson_id>
