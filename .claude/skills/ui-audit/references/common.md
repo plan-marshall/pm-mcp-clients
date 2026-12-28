@@ -115,7 +115,7 @@ documentation with its version) and `- Reach:` (the caller, call or route that r
 `Evidence` names what proves it, in back-ticks: a picture or a capture below the run's folder for a visual finding,
 `path/File.ext:line` at the pin for a code finding. One picture per rendered finding at least. A visual finding names
 no source file; a code finding claims nothing about how a screen looks. Only paths stand in back-ticks there, each
-whole (`pm-operator/src/main/java/…/File.java:12`); code words and short names go into the other lines. `Expected` says what would be right in one
+whole from the root of the tree, with the line (`pm-web-app/src/lib/stores/runtime.ts:12`); code words and short names go into the other lines. `Expected` says what would be right in one
 sentence, not how to build it. `Cluster` is the cluster's id, or `none` for a finding not worth a plan, with the
 reason in the clusters section.
 
@@ -186,8 +186,9 @@ by its last line, the report's path; when that folder is gone, the message alone
 head.
 
 Every finding of the baseline gets one verdict, checked at its place and not assumed: `fixed`, `still open`,
-`partly`, `came back`, `overtaken by a decision`. A blocker or major kept from the baseline whose files did not change is not sent to a second look again; its line
-says `reproduced in the baseline`. The middle three are findings of this run that keep their id:
+`partly`, `came back`, `overtaken by a decision`; in a visual run each verdict names a picture of this run. `still
+open`, `partly` and `came back` are findings of this run that keep their id (a blocker or major among them whose
+files did not change is not sent to a second look again; its line says `reproduced in the baseline`):
 the heading carries the old id, `Old id` says `none`, and the text is this run's. A run with `scope=` gives a
 verdict only to baseline findings whose `Where` line names a file or row of the scope as the place of the defect
 (not as its caller), for the part inside it, and says `no verdict` for

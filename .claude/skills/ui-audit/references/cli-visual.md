@@ -49,7 +49,7 @@ together into one set (`--ids` takes any rows, so the verbs and the walks of the
 writes `$OUT/capture-<set>.log`. A row whose call is meant to end with another exit code (`"exit"` in the list: a
 refusal, a call without input) counts as written when it ends with that code. A row marked `"open"` did not
 settle or leave in an earlier run: it is counted apart, its screen is judged when one was written, and it is named
-in the report's first section as a stale row.
+at the head of the report's Coverage as a stale row.
 
 `capture.sh` runs the set through the machine's build order, counts the written captures against the lines of the
 set and names every line that failed: a set can end with captures missing, and only the count shows it. It prints
@@ -81,6 +81,13 @@ not prove the painter, which both sides use: look at pictures too.
   failure.
 - Figures are held against what the mock serves (the scenario file is data, not the client's source) and against the
   same figure on other screens.
+
+## Judging
+
+The main run takes the captures; the judging of `full` is shared among read-only sub-agents by area of the row
+list, who get texts and pictures and start no capture, no build and no client. In `full`, write for every view a
+relevance table: what the view shows, line by line, against what its task needs, with what is missing and what is
+there without use.
 
 ## Tasks
 

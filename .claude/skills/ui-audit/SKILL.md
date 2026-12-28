@@ -75,7 +75,7 @@ Each of the four audits has its own id series, its own baseline and its own repo
 
    ```bash
    .claude/skills/ui-audit/scripts/prepare.sh <web|cli> <visual|code> <normal|full>
-   source .plan/temp/ui-audit/<date>-<client>-<kind>-<mode>/session.env
+   source <the session file its last line names>   # a second run of a day has a number in its folder's name
    ```
 
    It fetches `origin`, makes a detached worktree at `origin/main` (`$WT`), takes a free port block of the audit
@@ -84,7 +84,7 @@ Each of the four audits has its own id series, its own baseline and its own repo
    every quoted line of code or design is the line at the pin.
 2. **Check the row lists** (visual only): `node .claude/skills/ui-audit/scripts/check-rows.mjs "$WT"`. It holds
    `rows/web.json` and `rows/cli.json` against the routes, scenarios, verbs and views of the tree. A finding here is
-   repaired in the report's first section ("the row list is stale: …") and the run goes on with the rows that fit; a
+   named at the head of the report's Coverage ("the row list is stale: …") and the run goes on with the rows that fit; a
    stale list is never worked around by editing it in the audit.
 3. **Read what wins** and the baseline (`references/common.md`, _What wins_ and _Baseline and old ids_).
 4. **Do the audit** of the call, as its reference file says. Note the time at the start and at the end.

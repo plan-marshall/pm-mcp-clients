@@ -7,8 +7,8 @@ real data. The kit makes the page; nothing of it is a sketch tool.
 
 ```bash
 source "$OUT/session.env"
-cd "$WT" && ./pm-mock-runtime/start.sh --scenario fully-onboarded --web-port "$PM_MOCK_WEB_PORT" \
-         && ./pm-web-app/start.sh -p "$PM_WEB_PORT" -m "$PM_MOCK_WEB_PORT"
+(cd "$WT" && ./pm-mock-runtime/start.sh --scenario fully-onboarded --web-port "$PM_MOCK_WEB_PORT" \
+           && ./pm-web-app/start.sh -p "$PM_WEB_PORT" -m "$PM_MOCK_WEB_PORT")
 node .claude/skills/ui-design/kit/new-board.mjs "$OUT" --ids plan,overview --langs en,de
 node .claude/skills/ui-design/kit/check.mjs "$OUT/round-1"
 ```
@@ -44,7 +44,8 @@ Groups of boards; the file `new-board.mjs` writes explains every field at its to
 - `asks`: the numbers of the operator's choices the board belongs to. A first board, a table, lists the choices with
   the recommendation for each.
 - `lead`, `look`: what the board is for and what to look at, in plain text. Gains, costs and what breaks stand
-  here, on the board, not only in the conversation.
+  here, on the board, not only in the conversation. Every proposed variant states: the flow in steps, how it is
+  done by keyboard and by touch, the text equivalent of what it shows by colour or picture, its cost and its risk.
 
 ## Drawing a proposal: `CHANGES`
 

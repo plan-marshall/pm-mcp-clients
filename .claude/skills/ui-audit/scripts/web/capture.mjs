@@ -26,7 +26,10 @@ for (let i = 0; i < args.length; i += 1) {
   if (!args[i].startsWith('--') || !(KNOWN.flags.includes(name) || KNOWN.values.includes(name))) {
     throw new Error(`unknown argument "${args[i]}"; known: ${[...KNOWN.flags, ...KNOWN.values].map((n) => `--${n}`).join(' ')}`);
   }
-  if (KNOWN.values.includes(name)) i += 1;
+  if (KNOWN.values.includes(name)) {
+    i += 1;
+    if (args[i] === undefined || args[i].startsWith('--')) throw new Error(`--${name} needs a value`);
+  }
 }
 const flag = (name) => args.includes(`--${name}`);
 const value = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
@@ -57,6 +60,7 @@ function chosen() {
   } else if (flag('routes')) rows = rows.filter((row) => listOf('routes').includes(row.route));
   else if (flag('areas')) rows = rows.filter((row) => listOf('areas').includes(row.area));
   else if (!flag('all')) rows = rows.filter((row) => row.rest === true);
+  if (rows.length === 0) throw new Error('the choice names no row of the list: check the ids, routes or areas');
   return rows.slice(0, Number(value('limit') ?? rows.length));
 }
 
@@ -217,7 +221,9 @@ for (const row of rows) {
       target.log.length = 0;
       const status = await open(target, { ...variant, height: row.height, media: value('media') }, row.path);
       // An error page of the server is no picture of the row, however well it is drawn.
-      if (status >= 400) {
+      // A row that is there to show such a page says so ("status" in the list) and is taken.
+      const errorPageWanted = row.status !== undefined;
+      if (status >= 400 && !errorPageWanted) {
         refused += 1;
         record({ ...entry, refused: `the app answered ${status} for ${row.path}` });
         console.error(`refused ${name}: ${status}`);
@@ -227,7 +233,7 @@ for (const row of rows) {
       if (row.steps) await play(target, variant.lang, row.steps);
       const measured = await measure(target);
       // The dev server draws its own error page with status 200: a page that says only a status is no picture either.
-      if (/^[45]\d\d\b/.test(measured.text.trim()) && measured.text.trim().length < 200) {
+      if (!errorPageWanted && /^[45]\d\d\b/.test(measured.text.trim()) && measured.text.trim().length < 200) {
         refused += 1;
         record({ ...entry, refused: `the app shows an error page for ${row.path}: ${measured.text.trim().slice(0, 60)}` });
         console.error(`refused ${name}: ${measured.text.trim().slice(0, 60)}`);

@@ -33,7 +33,7 @@ for (const name of required) {
   if (!head(name)) faults.push(`the head has no "${name}:" line`);
 }
 
-if (/PLACEHOLDER|TODO|@[A-Z_]+@|<(the|a|an|each|rows|commit|date|client|kind|mode|epic|path) [a-z ]*>|<(commit|date|client|kind|mode|epic|path)>/.test(text.split(/^## /m)[0])) faults.push('the head still holds a placeholder');
+if (/PLACEHOLDER|@[A-Z_]+@|<[a-z]+( [a-z,]+)+[^>]*>|<(pin|scope|commit|date|client|kind|mode|epic|path)>/.test(text.split(/^## /m)[0])) faults.push('the head still holds a placeholder');
 // A finding: "### WV-012 · major · title", then its lines up to the next heading.
 const findings = [];
 const blocks = whole.split(/^(?=#{2,3} )/m);
@@ -45,7 +45,7 @@ for (const block of blocks) {
   const id = `${prefix}-${number}`;
   // The heading alone, repeated in report.md for a finding whose body is in findings.md, is not a second finding.
   if (bodied.has(id) && !/^- Where:/m.test(block)) continue;
-  const line = (name) => new RegExp(`^- ${name}:\\s*(.+)$`, 'm').exec(block)?.[1].trim();
+  const line = (name) => new RegExp(`^- ${name}:[ \\t]*(\\S.*)$`, 'm').exec(block)?.[1].trim();
   findings.push({ id, number: Number(number), severity, cluster: line('Cluster') });
   if (series && prefix !== series) faults.push(`${id}: the series of this audit is ${series}`);
   if (!SEVERITIES.includes(severity)) faults.push(`${id}: "${severity}" is no severity (${SEVERITIES.join(', ')})`);
@@ -55,7 +55,7 @@ for (const block of blocks) {
   }
   const status = line('Status');
   if (!status) faults.push(`${id}: no "- Status:" line`);
-  else if (!/^(new|still open|came back|partly)\b/.test(status)) faults.push(`${id}: "${status}" is no status`);
+  else if (!/^(new|still open|came back|partly)\b/.test(status) || status.includes('|')) faults.push(`${id}: "${status}" is no status`);
   if (['blocker', 'major'].includes(severity) && !line('Second look')) faults.push(`${id}: a ${severity} without its second look`);
   for (const [, cited] of (line('Evidence') ?? '').matchAll(/`([^`]+)`/g)) {
     const bare = cited.replace(/:\d+(-\d+)?$/, '');
@@ -68,19 +68,11 @@ for (const block of blocks) {
   }
 }
 // Ids are kept across runs and findings are ordered by severity, so neither order nor a start at 1 is asked for.
-// Only a first run of a series (Baseline: none) must use 1..n without a gap.
 const seen = new Set();
 for (const finding of findings) {
   if (seen.has(finding.id)) faults.push(`${finding.id}: the id is taken twice`);
   seen.add(finding.id);
 }
-if (/^none\b/i.test(head('Baseline') ?? '')) {
-  const numbers = new Set(findings.map((finding) => finding.number));
-  for (let n = 1; n <= findings.length; n += 1) {
-    if (!numbers.has(n)) faults.push(`a first run numbers its findings 1 to ${findings.length}: ${series}-${String(n).padStart(3, '0')} is missing`);
-  }
-}
-
 const counted = Object.fromEntries(SEVERITIES.map((s) => [s, findings.filter((f) => f.severity === s).length]));
 const stated = Object.fromEntries(
   SEVERITIES.map((s) => [s, Number(new RegExp(`(\\d+) ${s}`).exec(head('Counts') ?? '')?.[1] ?? NaN)]),

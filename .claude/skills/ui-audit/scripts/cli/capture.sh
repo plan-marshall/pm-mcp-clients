@@ -66,9 +66,12 @@ WANTED="$(grep -Ev '^[[:space:]]*(#|$)' "$SET_FILE" | wc -l | tr -d ' ')"
 EXPECT="$OUT/sets/$SET.expect.tsv"
 [ -f "$EXPECT" ] || EXPECT=/dev/null
 # A call that is meant to end with another exit code, and did, is a capture like any other: its screen is the
-# refusal the row is there to show. A row the list marks open is counted apart and never passes as written.
+# refusal the row is there to show, and one that ended with 0 instead has failed. A row the list marks open is
+# counted apart while it fails; when it is written after all, the mark is stale and said so.
 SUMMARY="$(awk -F '\t' -v wanted="$WANTED" '
-    NR == FNR { kind[$1] = $2; what[$1] = $3; next }
+    FILENAME == ARGV[1] { kind[$1] = $2; what[$1] = $3; next }
+    $2 == "OK" && kind[$1] == "exit" { failed++; print "failed: " $1 ": ended with 0, its row expects " what[$1] > "/dev/stderr"; next }
+    $2 == "OK" && kind[$1] == "open" { written++; print "no longer open, take the mark out of the row list: " $1 > "/dev/stderr"; next }
     $2 == "OK" { written++; next }
     kind[$1] == "exit" && $4 ~ ("exited with " what[$1] " ") { written++; refused++; next }
     kind[$1] == "open" { open++; print "open in the row list: " $1 ": " $4 > "/dev/stderr"; next }

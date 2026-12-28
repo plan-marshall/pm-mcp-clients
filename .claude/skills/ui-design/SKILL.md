@@ -58,7 +58,7 @@ the way's first questions, and without holding the run: the epic is needed only 
    before step 2; the list of what stays in `rethink` is confirmed after step 2, when the recorded decisions are read.
 2. **Understand.** Read, before any idea: the newest `ui-audit` reports of the client (visual and code; with none
    that covers the subject's views and is newer than their last change, run `/ui-audit <client> visual normal
-   scope=<the rows of those views>` first, as a call of that skill), the use cases the subject serves, the agreed design (`doc/design/README.adoc` and the
+   scope=<those views>` first, as a call of that skill, once per client for `both`), the use cases the subject serves, the agreed design (`doc/design/README.adoc` and the
    documents of the client; a decision of the operator recorded there is a limit in `optimize` and `add`), and the
    real screens: capture them into round 1 (`.claude/skills/ui-design/kit/new-board.mjs "$OUT" --ids …`; load
    `references/boards.md` now, it says how the app is started and what an id is). The reports of `ui-audit` are
@@ -71,7 +71,7 @@ the way's first questions, and without holding the run: the epic is needed only 
    and dark; for the terminal client the sizes are 80x24 and 120x40 and the two drawing palettes, dark and light.
 5. **Criticize.** Before the operator sees anything: check the round (`kit/check.mjs --axe`), take its pictures
    (`kit/look.mjs`) and look at every proposed board, since a check that passes does not see a change that changed
-   nothing, count for each
+   nothing. Count for each
    alternative the steps of the subject's tasks, load `a11y-enforcer:contrast` for every new colour pair, and write
    on each board what it gains, what it costs and what it breaks. An alternative that does not survive this is taken
    out or shown as rejected, with the reason.
@@ -83,9 +83,12 @@ the way's first questions, and without holding the run: the epic is needed only 
    the worktree stays for the next round. A round counts as shown from this step on.
 7. **Next round.** The answers go into `$OUT/decisions.md` in the operator's words, with the date. A new round is a
    new folder (`kit/new-board.mjs "$OUT"`); the earlier round stays as it was shown. Repeat from 3 for what is open.
-8. **Only after "decided":** write the agreed design into `doc/design/` (status and form as the documents there use;
-   what it replaces is taken out, and no rule refers to a board), and propose plans: as few as possible, each at most
-   90 changed files, each naming its finding ids, its deliverables with a "Done when", its expected files, and whether
+8. **Only after "decided":** write the agreed design into `doc/design/` (status and form as the documents there use,
+   the decision in the operator's words; what it replaces is taken out, and no rule refers to a board: a text that
+   stands only on a board is lost, so everything agreed is written out; what is agreed and not yet built is stated
+   as the target, not as what the client does), and propose plans: as few as possible, each at most
+   90 changed files, each naming its finding ids (every finding of the run is in a plan or under "not worth a plan" with its
+   reason), its deliverables with a "Done when", its expected files, and whether
    it needs an answer from the owner of data first. The proposals are filed to the epic's inbox
    (`python3 .plan/execute-script.py plan-marshall:plan-orchestrator:orchestrator inbox write --slug <epic>
    --sender-type orchestrator --sender-id ui-design-<date>-<subject> --kind finding --payload-file "$OUT/plans.md"`);
@@ -100,7 +103,7 @@ Load each when its step comes (the table names it) and when the round gives it s
 subject the round does not touch is named in the result as not loaded, with that reason. Take from it what the line
 says. At the start, check that those of the way are in the
 session's list of skills: all of the table for every way, except `mattpocock-skills:grilling` (`add` and `rethink`
-only) and, for the terminal client, the three rows that name web skills. A missing one is named to the operator, with what cannot be done without it; its content
+only) and, for the terminal client, the rows of the Svelte and web skills, of `theme-readability` and of `claude-in-chrome`. A missing one is named to the operator, with what cannot be done without it; its content
 is never written from memory.
 
 | Skill | For |

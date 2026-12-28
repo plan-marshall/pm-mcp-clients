@@ -3,7 +3,7 @@
 The agreed design is one candidate, not a limit. **Nothing of `doc/design/` changes before the operator has
 chosen**, and "keep what we have" is always one of the candidates, shown with the same care as the others.
 
-**Begin with what stays.** After the recorded decisions are read (step 2), write the list to `$OUT/stays.md` and
+**Input: begin with what stays.** After the recorded decisions are read (step 2), write the list to `$OUT/stays.md` and
 have the operator confirm it before any direction is drawn (load
 `mattpocock-skills:grilling` for the questions): WCAG 2.2 AA; both languages; the truth of every figure; the acts
 and the use cases; and the operator's recorded decisions, each named, which they confirm or open one by one. What is

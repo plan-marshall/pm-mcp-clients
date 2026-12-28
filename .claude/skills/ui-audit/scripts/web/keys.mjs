@@ -9,14 +9,17 @@ import path from 'node:path';
 import { OUT, enter, launch, newPage, open, pairStorage, play, settle } from './lib.mjs';
 
 const args = process.argv.slice(2);
-// A word the tool does not know is an error: a pass that ran without its tag has overwritten the main pictures.
+// A word the tool does not know is an error, not a walk with other settings than the ones asked for.
 const KNOWN = { flags: [], values: ['ids', 'variant', 'max', 'keys'] };
 for (let i = 0; i < args.length; i += 1) {
   const name = args[i].replace(/^--/, '');
   if (!args[i].startsWith('--') || !(KNOWN.flags.includes(name) || KNOWN.values.includes(name))) {
     throw new Error(`unknown argument "${args[i]}"; known: ${[...KNOWN.flags, ...KNOWN.values].map((n) => `--${n}`).join(' ')}`);
   }
-  if (KNOWN.values.includes(name)) i += 1;
+  if (KNOWN.values.includes(name)) {
+    i += 1;
+    if (args[i] === undefined || args[i].startsWith('--')) throw new Error(`--${name} needs a value`);
+  }
 }
 const value = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback);
 const [width, lang, theme] = value('variant', '1440:en:light').split(':');
@@ -55,7 +58,12 @@ for (const id of ids) {
   const row = data.rows.find((entry) => entry.id === id);
   if (!row) throw new Error(`no such row: ${id}`);
   await enter(row);
-  await open(page, variant, row.path);
+  const status = await open(page, variant, row.path);
+  if (status >= 400 && row.status === undefined) {
+    console.error(`${id}: the app answered ${status}, no walk`);
+    faults += 1;
+    continue;
+  }
   await settle(page);
   if (row.steps) await play(page, lang, row.steps);
   const name = `${id}__${width}-${lang}-${theme}`;

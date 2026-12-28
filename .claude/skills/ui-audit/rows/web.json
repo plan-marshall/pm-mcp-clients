@@ -38,7 +38,7 @@
     {"id":"missing-project","area":"A","route":"/projects/[id]","path":"/projects/does-not-exist","scenario":"fully-onboarded","state":"showroom.active"},
     {"id":"missing-decision","area":"A","route":"/decisions/[id]","path":"/decisions/does-not-exist","scenario":"fully-onboarded","state":"showroom.active"},
     {"id":"missing-report","area":"A","route":"/reports/[id]","path":"/reports/does-not-exist","scenario":"fully-onboarded","state":"showroom.active"},
-    {"id":"missing-address","area":"A","route":null,"path":"/does-not-exist","scenario":"fully-onboarded","state":"showroom.active"},
+    {"id":"missing-address","area":"A","route":null,"path":"/does-not-exist","scenario":"fully-onboarded","state":"showroom.active","status":404},
     {"id":"overview","area":"B","route":"/overview","path":"/overview","scenario":"fully-onboarded","state":"showroom.active","rest":true},
     {"id":"overview-by-epic","area":"B","route":"/overview","path":"/overview?group=epic","scenario":"fully-onboarded","state":"showroom.active"},
     {"id":"overview-ended","area":"B","route":"/overview","path":"/overview?mode=ended","scenario":"fully-onboarded","state":"showroom.active"},

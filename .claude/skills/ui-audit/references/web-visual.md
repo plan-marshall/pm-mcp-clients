@@ -26,9 +26,8 @@ With `scope=` the rows are those of the named views.
 ## Start, one user at a time
 
 ```bash
-cd "$WT"
-./pm-mock-runtime/start.sh --scenario fully-onboarded --web-port "$PM_MOCK_WEB_PORT"
-./pm-web-app/start.sh -p "$PM_WEB_PORT" -m "$PM_MOCK_WEB_PORT"
+(cd "$WT" && ./pm-mock-runtime/start.sh --scenario fully-onboarded --web-port "$PM_MOCK_WEB_PORT" \
+           && ./pm-web-app/start.sh -p "$PM_WEB_PORT" -m "$PM_MOCK_WEB_PORT")
 ```
 
 The first start builds (some minutes), and the dev server's first page is slow: open the app once
@@ -70,6 +69,8 @@ Open the sampled pictures to see that the run took what it says.
 
 ## Judging
 
+- The pressed, open and invalid states of a control are rows of their own in the list (an overlay, a form state),
+  not passes of `--controls`, which takes hover, focus and disabled.
 - Per row open at full size at least the widest light and the narrowest dark picture; see the rest on the contact
   sheets and open each that differs from its neighbours or that a measurement flags. The coverage table says per row
   which were full size and which sheet only.

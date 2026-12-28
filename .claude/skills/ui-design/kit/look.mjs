@@ -1,5 +1,5 @@
 // Takes pictures of the boards of a round as the viewer shows them from disk, so that every board is looked at
-// before the operator sees it: one picture per board, state, theme and language, into <run>/looks/round-N/.
+// before the operator sees it: one picture per board, state, theme and language, into $OUT/looks/round-N/.
 // usage: node kit/look.mjs <round folder> [--board <id>] [--theme light|dark] [--lang en] [--zoom 100]
 //        [--notes]   the board's text above the screens, left out by default so that the screens are large
 //        (with the sourced session, for the browser)

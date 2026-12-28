@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { pathToFileURL } from 'node:url';
 
 const round = process.argv[2] ? path.resolve(process.argv[2]) : undefined;
 const modules = process.env.UI_AUDIT_NODE_MODULES;
@@ -53,7 +54,7 @@ const errors = [];
 page.on('pageerror', (error) => errors.push(String(error)));
 page.on('request', (request) => {
   const address = request.url();
-  const inside = address.startsWith('data:') || address.startsWith(`file://${round}/`);
+  const inside = address.startsWith('data:') || address.startsWith(`${pathToFileURL(round).href}/`);
   if (!inside) errors.push(`loads from outside the folder: ${address}`);
 });
 let screens = 0;

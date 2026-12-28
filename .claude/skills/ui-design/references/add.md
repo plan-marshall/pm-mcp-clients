@@ -1,6 +1,6 @@
 # add: a new feature gets its place
 
-**Begin with questions, before any screen.** Load `mattpocock-skills:grilling` and settle, from the documents first
+**Input: begin with questions, before any screen.** Load `mattpocock-skills:grilling` and settle, from the documents first
 and from the operator for what they do not answer:
 
 1. The use case: which one of the documentation it serves, or that it is new (then it is written there first).
