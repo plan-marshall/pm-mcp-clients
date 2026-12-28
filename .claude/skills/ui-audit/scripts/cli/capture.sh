@@ -29,13 +29,15 @@ SET_FILE="$OUT/sets/$SET.txt"
 SCREENS="$OUT/screens/$SET"
 mkdir -p "$SCREENS"
 case "$OUT" in *[[:space:]]*) echo "BLOCKED: the run folder has a space in its path, which the build arguments cannot carry: $OUT" >&2; exit 1 ;; esac
-# The results of an earlier run of this set must not pass as this one's when the build fails before the harness.
-[ -n "$RESUME" ] || rm -f "$SCREENS/results.tsv"
+# A run that is not resumed starts with an empty folder: neither the results nor a screen or picture of an earlier
+# run of this set can pass as this one's.
+[ -n "$RESUME" ] || find "$SCREENS" -maxdepth 1 -type f -delete
 # With --resume the earlier results stay, for the harness to read; it writes the file anew at its end, so one that
 # is not newer than this mark is the earlier run's, and the build ended before the harness.
 MARK="$SCREENS/.started"
-# What an earlier run wrote is taken up only for the same lines and the same binary.
-KEY="$(cksum < "$SET_FILE") $BINARY"
+# What an earlier run wrote is taken up only for the same lines, the same kind of binary and the same tree: its
+# commit and what is changed in it. A native binary is not built here, so one rebuilt from the same tree is not seen.
+KEY="$(cksum < "$SET_FILE") $BINARY $(git -C "$WT" rev-parse HEAD) $(git -C "$WT" status --porcelain | cksum)"
 if [ -n "$RESUME" ] && [ -f "$SCREENS/results.tsv" ] && [ "$(cat "$SCREENS/.key" 2>/dev/null)" != "$KEY" ]; then
     echo "BLOCKED: --resume, but $SCREENS was written for another set file or binary; run without --resume." >&2
     exit 1
@@ -84,12 +86,16 @@ SUMMARY="$(awk -F '\t' -v wanted="$WANTED" '
     $2 == "OK" && kind[$1] == "refusal" { failed++; print "failed: " $1 ": a wrong call ended with 0" > "/dev/stderr"; next }
     kind[$1] == "refusal" && $4 ~ /exited with [1-9]/ { written++; refused++; next }
     $2 == "OK" && kind[$1] == "exit" { failed++; print "failed: " $1 ": ended with 0, its row expects " what[$1] > "/dev/stderr"; next }
-    $2 == "OK" && kind[$1] == "open" { written++; print "no longer open, take the mark out of the row list: " $1 > "/dev/stderr"; next }
+    $2 == "OK" && kind[$1] == "open" { stale++; print "no longer open, take the mark out of the row list: " $1 > "/dev/stderr"; next }
     $2 == "OK" { written++; next }
     kind[$1] == "exit" && $4 ~ ("exited with " what[$1] " ") { written++; refused++; next }
     kind[$1] == "open" { open++; print "open in the row list: " $1 ": " $4 > "/dev/stderr"; next }
     { failed++; print "failed: " $1 ": " $4 > "/dev/stderr" }
-    END { printf "%d of %d captures written (%d of them refusals with the exit code their row expects), %d open in the row list, %d failed", written, wanted, refused, open, failed; exit (failed > 0 || written + open != wanted) }
+    END { printf "%d of %d captures written (%d of them refusals with the exit code their row expects), %d open in the row list, %d written although marked open, %d failed", written, wanted, refused, open, stale, failed; exit (failed > 0 || stale > 0 || written + open != wanted) }
 ' "$EXPECT" "$RESULTS")" && RC=0 || RC=1
 echo "$SET: $SUMMARY; in $SCREENS; binary: $BINARY"
+# A piped call has no expectation in the set: how each one ended is shown, to be read against what the call should do.
+if ls "$SCREENS"/*.exit.txt > /dev/null 2>&1; then
+    echo "$SET: exit codes of the piped calls, not held against the row list (code: calls): $(cat "$SCREENS"/*.exit.txt | sort -n | uniq -c | awk '{ printf "%s%s: %s", sep, $2, $1; sep = ", " }')"
+fi
 exit "$RC"

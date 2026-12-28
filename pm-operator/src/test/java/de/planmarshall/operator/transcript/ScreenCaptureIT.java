@@ -500,7 +500,8 @@ class ScreenCaptureIT {
      * may come from outside the tree, must not point the client at anything but its fixture.
      */
     private static boolean keepsTheFixture(String variable) {
-        return variable.startsWith("PM_") || variable.startsWith("XDG_")
+        // PM_TEST_NO_BROWSER only keeps the client from opening a browser; it moves nothing.
+        return (variable.startsWith("PM_") && !"PM_TEST_NO_BROWSER".equals(variable)) || variable.startsWith("XDG_")
                             || Set.of("HOME", "PATH", "USER", "HOSTNAME", "LANG").contains(variable);
     }
 
@@ -725,6 +726,11 @@ class ScreenCaptureIT {
         if (fields.length < 8 || fields.length > 14) {
             throw new IllegalArgumentException(
                                 "A capture line names 8 fields and up to 6 optional ones, got " + fields.length + ": " + line);
+        }
+        // The name becomes the files of the capture: a file name below the output directory, never a path.
+        if (!fields[0].strip().matches("[A-Za-z0-9_-][A-Za-z0-9._-]*")) {
+            throw new IllegalArgumentException("A capture name holds letters, digits, dot, hyphen and underscore and "
+                                + "starts with none of the dots: " + fields[0].strip());
         }
         var size = PIPE.equals(fields[5].strip()) ? new String[]{"0", "0"} : fields[5].strip().split("x");
         if (size.length != 2) {

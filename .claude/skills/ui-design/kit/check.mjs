@@ -29,6 +29,9 @@ for (const board of boards) {
   for (const ask of board.asks ?? []) asked.add(ask);
   if (!board.cases && !board.text && !board.table && !board.pictures) faults.push(`board ${board.id}: neither a screen nor a text`);
   // A board of screens with an empty list shows nothing, and nothing of it would be opened below.
+  // Two states of one id have one address: the second would never be opened.
+  const states = (board.cases ?? []).map((entry) => entry.id);
+  for (const state of new Set(states.filter((id, index) => states.indexOf(id) !== index))) faults.push(`board ${board.id}: the state ${state} is there twice`);
   for (const list of board.cases ? ['cases', 'sizes', 'versions'] : []) {
     if (!Array.isArray(board[list]) || board[list].length === 0) faults.push(`board ${board.id}: its ${list} are empty`);
   }

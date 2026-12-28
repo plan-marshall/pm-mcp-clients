@@ -230,7 +230,7 @@ for (const row of rows) {
       // An error page of the server is no picture of the row, however well it is drawn.
       // A row that is there to show such a page says so ("status" in the list) and is taken.
       const errorPageWanted = row.status !== undefined;
-      if (status >= 400 && !errorPageWanted) {
+      if (status >= 400 && status !== row.status) {
         refused += 1;
         record({ ...entry, refused: `the app answered ${status} for ${row.path}` });
         console.error(`refused ${name}: ${status}`);

@@ -32,6 +32,10 @@ The page as the app drew it: the body without scripts, form values written into 
 icons and fonts made part of the text. One capture per row, width and language, always in the light theme; the
 replay sets the theme, so both themes come from one capture. `frames/<row>__<width>__<lang>.js`.
 
+A screen is taken once, in the light theme, and the replay switches the theme by the app's own rules. Where the app
+writes the theme into its markup (the theme choice of the settings marks the chosen one), a dark board still shows
+the light state: say so in the board's lead.
+
 ## The register, `boards.js`
 
 Groups of boards; the file `new-board.mjs` writes explains every field at its top. What matters:

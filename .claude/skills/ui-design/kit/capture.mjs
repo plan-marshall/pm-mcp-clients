@@ -126,7 +126,7 @@ for (const id of ids) {
       // shows either theme from one capture.
       const status = await open(page, { width, lang, theme: 'light', height: row.height }, row.path);
       // An error page is no screen of the row, as in the audit's capture; the dev server draws its own with 200.
-      if (status >= 400 && row.status === undefined) throw new Error(`${id}: the app answered ${status} for ${row.path}: no frame written`);
+      if (status >= 400 && status !== row.status) throw new Error(`${id}: the app answered ${status} for ${row.path}: no frame written`);
       let settled = await settle(page);
       if (row.steps) {
         await play(page, lang, row.steps);

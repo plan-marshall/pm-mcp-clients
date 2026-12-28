@@ -49,7 +49,7 @@ node $S/web/capture.mjs --rest --variants 1440:en:light,390:en:dark --axe --scro
 node $S/web/capture.mjs --routes '/plans/[id]' --variants 1440:en:light,390:en:dark --axe  # a changed view, all rows
 V=$(for w in 1440 1024 768 390; do for l in en de; do for t in light dark; do printf '%s:%s:%s,' $w $l $t; done; done; done)
 node $S/web/capture.mjs --all --variants "${V%,}" --axe --controls --scrolled           # full: the sixteen
-node $S/manifest.mjs --sample 30 && node $S/sheets.mjs && node $S/viewer.mjs
+node $S/manifest.mjs --sample 30; node $S/sheets.mjs && node $S/viewer.mjs   # the manifest ends 1 on a gap, the rest runs all the same
 ```
 
 A picture is the whole document. At 390 the fixed bottom bar is then drawn across it and hides what lies beneath:
