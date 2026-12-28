@@ -147,7 +147,13 @@
 
     try {
       await pairBrowser(codeInput);
-      if ($runtimeStore.isPaired) navigateTo($runtimeStore.currentRoute);
+      if ($runtimeStore.isPaired) {
+        navigateTo($runtimeStore.currentRoute);
+      } else {
+        // The runtime ended the new pairing at once: the page says so, and the code is used up.
+        codeInput = '';
+        void focusOpenedHeading({ always: true });
+      }
     } catch (err: unknown) {
       refusal = { code: submitted, text: pairingErrorText(err) };
     } finally {

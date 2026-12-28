@@ -688,7 +688,7 @@ export async function initI18n(): Promise<void> {
     englishLookupAttempted = false;
     // The session history is a pack of the same pre-version paint: a template it kept must not
     // outlive the version the cache was just reset for.
-    for (const locale of ['en', 'de'] as const) {
+    for (const locale of LOCALES) {
       for (const key of Object.keys(sessionMessages[locale])) {
         delete sessionMessages[locale][key];
       }

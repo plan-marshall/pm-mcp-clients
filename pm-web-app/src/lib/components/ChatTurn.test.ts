@@ -543,10 +543,6 @@ describe('ChatTranscript', () => {
       value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
       configurable: true,
     });
-    Object.defineProperty(document, 'execCommand', {
-      value: vi.fn().mockReturnValue(false),
-      configurable: true,
-    });
     render(ChatTurn, { props: { turn: makeTurn({ text: 'Manual copy needed' }) } });
     await fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
     expect(screen.getByRole('status')).toHaveTextContent('Could not copy');

@@ -551,7 +551,8 @@ function readAfterTheStreamCameBack(): void {
  * What the probe of an existing pairing found.
  *
  * `still-paired` keeps the pairing and never redeems; `refused` means the stored secret is no
- * longer accepted, so the code in the address bar is redeemed; `offline` keeps the fragment.
+ * longer accepted, or was dropped while it was asked about, so the code in the address bar is
+ * redeemed; `offline` keeps the fragment.
  */
 type PairingProbe = 'unpaired' | 'still-paired' | 'refused' | 'offline';
 
@@ -561,15 +562,19 @@ type PairingProbe = 'unpaired' | 'still-paired' | 'refused' | 'offline';
  * @returns what the probe found
  */
 async function probeExistingPairing(): Promise<PairingProbe> {
-  if (!apiClient.isPaired()) {
-    return 'unpaired';
-  }
+  const secret = apiClient.getSecret();
+  if (!secret) return 'unpaired';
+  let failure: string | null = null;
   try {
     await apiClient.getStatus();
-    return 'still-paired';
   } catch (err: unknown) {
-    return (err as Error)?.message === 'unauthorized' ? 'refused' : 'offline';
+    failure = (err as Error)?.message ?? '';
   }
+  if (!apiClient.isPaired()) return 'refused';
+  if (failure === null) return 'still-paired';
+  if (failure !== 'unauthorized') return 'offline';
+  // Another tab was paired meanwhile: the refusal was about the secret it replaced.
+  return apiClient.getSecret() === secret ? 'refused' : probeExistingPairing();
 }
 
 /**
@@ -1005,6 +1010,15 @@ function openUnpaired(): void {
 }
 
 /**
+ * Opens the page of the ended pairing for a browser whose secret went while the app was read. It
+ * may have gone without a word to this page, as when another tab met the end.
+ */
+function openEnded(): void {
+  endPairing({ reason: 'unauthorized' });
+  openUnpaired();
+}
+
+/**
  * Starts the runtime: the pairing probe, the status read, the route and the shared stream.
  *
  * @param keepLive whether this start is a retry, which keeps a stream that is still open
@@ -1058,13 +1072,15 @@ export async function initRuntime(keepLive = false): Promise<void> {
     return;
   }
 
-  const isPaired = apiClient.isPaired();
+  const secret = apiClient.getSecret();
   const label = apiClient.getLabel() || '';
   const requested = matchPath(window.location.pathname);
   const mark = routeMark();
 
-  if (!isPaired) {
-    openUnpaired();
+  if (!secret) {
+    // A page that was open with a pairing has lost it; any other browser is here for the first time.
+    if (get(runtimeStore).isPaired) openEnded();
+    else openUnpaired();
     return;
   }
 
@@ -1077,8 +1093,8 @@ export async function initRuntime(keepLive = false): Promise<void> {
     // A paired browser that the runtime reports as not onboarded needs no summary.
     const summary = onboarded ? await apiClient.getProjects().catch(() => null) : null;
     if (!apiClient.isPaired()) {
-      // The second read was refused: the pairing ended after the first.
-      openUnpaired();
+      // The pairing ended after the first read.
+      openEnded();
       return;
     }
 
@@ -1138,9 +1154,13 @@ export async function initRuntime(keepLive = false): Promise<void> {
     void refreshDecisionsCount();
     void loadAttention();
   } catch (err: unknown) {
-    if ((err as Error)?.message === 'unauthorized') {
-      stopRuntimeRecovery();
-      runtimeStore.update((s) => ({ ...s, isInitialized: true }));
+    const refused = (err as Error)?.message === 'unauthorized';
+    if (refused && apiClient.isPaired() && apiClient.getSecret() !== secret) {
+      // Another tab was paired meanwhile: the refusal was about the secret it replaced.
+      return initRuntime();
+    }
+    if (refused || !apiClient.isPaired()) {
+      openEnded();
       return;
     }
     const moved = navigatedSince(mark);
@@ -2022,14 +2042,8 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
  */
 export async function pairBrowser(code: string): Promise<void> {
   const res = await apiClient.pair(code);
-  let refused = false;
-  /** @param err the failure of a read @returns nothing, so the read counts as not answered */
-  const unread = (err: unknown): null => {
-    // A refusal that left a secret in place was meant for another one.
-    refused ||= err instanceof Error && err.message === 'unauthorized' && !apiClient.isPaired();
-    return null;
-  };
-  const read = await apiClient.getStatus().catch(unread);
+  const formerEnd = get(runtimeStore).revokedInfo;
+  const read = await apiClient.getStatus().catch(() => null);
   // A machine that was not read is not one that is not set up: the page of the lost connection
   // stands until it was, and it goes on trying.
   const statusOwed = read === null;
@@ -2043,12 +2057,13 @@ export async function pairBrowser(code: string): Promise<void> {
   // Pairing is the main path into the app, so it applies the same landing rule as a reload. A
   // deep link opened with the code keeps its route and its identifiers.
   const requested = matchPath(window.location.pathname);
-  const summary = onboarded ? await apiClient.getProjects().catch(unread) : null;
-  if (refused) {
-    // What is known of an earlier end does not explain this one.
-    runtimeStore.update((s) => ({ ...s, revokedInfo: null }));
-    endPairing({ reason: 'unauthorized' });
-    openUnpaired();
+  const summary = onboarded ? await apiClient.getProjects().catch(() => null) : null;
+  if (!apiClient.isPaired()) {
+    // What is known of the end before does not explain this one.
+    runtimeStore.update((s) =>
+      s.revokedInfo === formerEnd ? { ...s, revokedInfo: null } : s,
+    );
+    openEnded();
     return;
   }
   const place = readRememberedPlace();

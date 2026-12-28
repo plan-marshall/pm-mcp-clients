@@ -9,7 +9,7 @@ describe('CopyCommand', () => {
   const command = 'pm-operator web pair';
   const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
-  /** @param value the clipboard the browser offers, or nothing outside a secure context */
+  /** @param value the clipboard the browser offers */
   function stubClipboard(value: unknown): void {
     Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
   }

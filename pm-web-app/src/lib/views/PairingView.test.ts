@@ -361,6 +361,29 @@ describe('PairingView component', () => {
     });
   });
 
+  it('says that the pairing ended again, and asks for another code', async () => {
+    // The app offers a way to the start; without the pairing nothing may lead there.
+    window.history.replaceState(null, '', '/pair');
+    vi.spyOn(apiClient, 'pair').mockResolvedValue({
+      device_secret: 'pmw_1',
+      device_id: 'dev-1',
+      label: 'Firefox',
+    });
+    // The secret is gone again when the status is read.
+    vi.spyOn(apiClient, 'getStatus').mockRejectedValue(new Error('unauthorized'));
+    localStorage.clear();
+    render(PairingView);
+    await fireEvent.input(screen.getByLabelText(/code/i), { target: { value: 'KXQB-MRTN' } });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Pair this browser' }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+    expect(screen.getByRole('alert')).toHaveTextContent('Its pairing is no longer accepted.');
+    expect(screen.getByLabelText(/code/i)).toHaveValue('');
+    expect(screen.queryByTestId('pairing-qr')).toBeNull();
+    expect(window.location.pathname).toBe('/pair');
+  });
+
   describe('the page of an ended pairing', () => {
     /** @param revokedInfo what the runtime reported, or null when no page was open */
     function ended(revokedInfo: Record<string, string> | null): void {

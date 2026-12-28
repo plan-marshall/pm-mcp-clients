@@ -78,7 +78,10 @@ test.describe('Web Client Pairing Flow', () => {
 
   test('displays pairing form when not paired, accepts code in any case and with/without dash, and copies the commands', async ({
     page,
+    context,
   }) => {
+    // A click grants a person's browser the clipboard; the automated one has to be told.
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
 
     await expect(page.locator('h1')).toHaveText('Pair this browser');
@@ -106,6 +109,9 @@ test.describe('Web Client Pairing Flow', () => {
     await expect(copies).toHaveText(['Copy', 'Copy']);
     await copies.first().click();
     await expect(page.locator('.cmd-row').first()).toContainText('Copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      'pm-operator web open --pair',
+    );
   });
 
   test('presents the mark, the wordmark, the code and the QR on the pairing page', async ({
