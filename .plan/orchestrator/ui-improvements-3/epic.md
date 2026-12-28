@@ -51,6 +51,7 @@ The input of the epic is planned. Every point below was looked up in the staged 
 | Left by PLAN-39 | 4, 9, 14, 22; its four questions to the contract's owner are not filed, see the Watch | history.md:84-92 |
 | The two code audits of 2026-12-27 (web 291, terminal 205 findings) | 494 in the last deliverable of PLAN-UI3-5, -7 to -12 and -14 to -22 and in PLAN-UI3-23, each in exactly one, checked by script; WC-009 and WC-290 were repaired by PLAN-UI3-6 | `reviews/2026-12-27-web-code/`, `reviews/2026-12-27-cli-code/` |
 | The comparison with T3 Code: seven follow-ups the operator decided on 2026-12-28 (documents #1028) | a silent stream: 9 (web app, mock) and 20 (console); what blocks is announced, and a selection kept while dictating: 9; `disk_short` and _Mark read_ taken back: 12 (contract, mock, web app) and 17; changes by commit and the usage limit: 4 (contract, mock), 7 and 16 | `doc/plans/live-view-and-changes.adoc`, `doc/plans/voice-local-limit.adoc` |
+| The recording limit of the local speech model, tasks 1 and 2 of its package (staged on the operator's word, 2026-12-28) | 9 (contract, mock, web app) and 18 | `doc/plans/voice-local-limit.adoc` |
 
 ### From the landing of PLAN-43
 
@@ -110,7 +111,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 15 | Printed output holds together, and a refusal says what to do | 80 | 14 |
 | 16 | The overview, and the page of a plan: its state and its process | 75 | 4, 15 |
 | 17 | Where the time went: epics, reports, system and cleanup in the terminal | 75 | 12, 16 |
-| 18 | Setting up the machine and a project, and changing the settings | 75 | 15 |
+| 18 | Setting up the machine and a project, and changing the settings | 75 | 9, 15 |
 | 19 | Projects, and starting a plan or an epic | 60 | 18 |
 | 20 | The console: Tab, history, notices and help | 55 | 9, 17 |
 | 21 | The verb `harness`, five names, and the catalogues on their specified routes | 70 | 10, 18 |
@@ -118,7 +119,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 23 | One syntax, one set of tokens, and an audit that sees every state (the operator, 2026-12-28; beyond the ten) | 170, in three pull requests | 13 |
 
 - [2026-12-28] The files in the table are those of the cut. With the findings of the code audits 5, 7, 8, 9, 10, 11, 12, 15 and 16 come to about 90 to 115 and 22 to about 160: there the audit's deliverable is a pull request of its own. Each spec states its number.
-- [2026-12-28] The follow-ups of the T3 Code comparison add about 10 files to 4, 12 to 9, 15 to 12, 6 to 16 and 5 to 17, and one each to 7 and 20. In 9, 12, 16 and 17 they go with the audit's pull request.
+- [2026-12-28] The follow-ups of the T3 Code comparison add about 10 files to 4, 12 to 9, 15 to 12, 6 to 16 and 5 to 17, and one each to 7 and 20; the recording limit adds about 13 more to 9 and 2 to 18. In 9, 12, 16 and 17 they go with the audit's pull request.
 - Correction: C and D do not start at once, as noted before. No client reads the list of open waits, so PLAN-UI3-4 comes first.
 - [2026-12-28] PLAN-UI3-13 counted again after PLAN-UI3-2: the pictures are in place, the views of the 37 places were missing in its surface.
 - PLAN-UI3-10, -15 and -22 are estimated above 75 (rule 3). Each names what becomes its second part above 90.
@@ -162,7 +163,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - The runtime must follow "Limit stays" (`over_scope` instead of `raise_scope`) and serve the title of an epic, a key for the reason of a refused act, the acts of an epic's hold, the subject of a chat's reference and the probe of a harness's version. Trigger: the landing of PLAN-UI3-14; the request to core needs the operator's word.
   [keep: owed_outside — the runtime is core's]
 
-- What the agreed work still has no plan for: the timeline, the decisions of a plan, the harness bundles, the escalation of a role, `kit`, the export of the log of decisions, plan E, the web app's catalogue settings, the recording limit of the local speech model (tasks 1 and 2 of `doc/plans/voice-local-limit.adoc`; only task 3 is in PLAN-UI3-9). Trigger: a design accepted, or a contract answered.
+- What the agreed work still has no plan for: the timeline, the decisions of a plan, the harness bundles, the escalation of a role, `kit`, the export of the log of decisions, plan E, the web app's catalogue settings. Trigger: a design accepted, or a contract answered.
   [keep: open_item — each becomes a plan on the operator's word]
 
 - `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. Its message arrived on 2026-12-28 (#1022, `inbox/archive/`, sender `workflow-implementation`) and keeps the order: the web plans, PLAN-UI3-3, then `PM-2`. It needs the operator's approval of a new dependency (`de.cuioss:cui-workflow-ui`, classifier `packages`, today a snapshot). Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.

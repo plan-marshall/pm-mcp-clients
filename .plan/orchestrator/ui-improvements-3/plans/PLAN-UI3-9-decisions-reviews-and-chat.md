@@ -137,10 +137,15 @@ The screens where a person answers. Today the question can change under the hand
    - Skills: pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: the selection the field had at the press is replaced; a selection made since, and one the text around it moved, are kept with the text behind them; text typed meanwhile stays; the same for a text that waited for a field that took none (evidence order: `test-first`).
+11. **The recording limit of the local speech model**
+   - What: Tasks 1 and 2 of `doc/plans/voice-local-limit.adoc`: the contract, the mock (a fast and a slow local model) and the web app's side. `onboarding-steps-4-7.adoc#speech` for the check line, `chat.adoc#microphone` for the recording, `01-roles-and-configuration.adoc#transcribe-speed` of core for the real-time factor. Built today: only the text of the check line, `onboard.roles.speech.limit`; `web.voice.recording_limit` is missing. PLAN-UI3-10 changes `SpeechLine.svelte` too: the later of the two merges `main` first. The terminal's side is in PLAN-UI3-18.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: a contract test reads the real-time factor and the longest recording in time, and an answer without them; against the slow model of the mock the check line names the limit, the time shows it from the start, and the recording ends at it with its text; the fast model's recording runs to two minutes and shows no limit (evidence order: `test-first`).
 
 ### Settle first
 
-- The catalogue lacks `web.voice.recording_limit` (`chat.adoc`; from the document review, open at `2319826aa`): it comes with the recording in the chat.
+- The catalogue lacks `web.voice.recording_limit` (`chat.adoc`; from the document review, open at `2319826aa`): it comes with deliverable 11.
 - Whether a closed decision can be read is asked as D-1 in the documentation: until then the page shows the question and the answer it still knows, else the id.
 - Which item a drafted plan belongs to is not served (L3-2 of PLAN-39): the act is off where the client does not know it.
 - The address of a decision does not name the kind of its scope, so a plan and an epic of one id share it: the web app's own address gets the kind.
@@ -150,7 +155,7 @@ The screens where a person answers. Today the question can change under the hand
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 to 10 (about 12 files more) go with it. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 to 11 (about 25 files more) go with it. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -263,6 +268,18 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-web-app/src/lib/voice/insertText.ts`
 - OBSERVED: `pm-web-app/src/lib/voice/insertText.test.ts`
 - OBSERVED: `pm-web-e2e/tests/voice.spec.js`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/speech/LocalSpeechModel.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/speech/SpeechContractTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/SpeechRegistry.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/SpeechRoleScenarioTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/onboarding.json`
+- OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/fully-onboarded.json`
+- OBSERVED: `pm-api/src/main/resources/messages/common.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/common.de.properties`
+- OBSERVED: `pm-web-app/src/lib/views/onboarding/SpeechLine.svelte`
+- OBSERVED: `pm-web-app/src/lib/voice/dictation.ts`
+- OBSERVED: `pm-web-app/src/lib/stores/projectSpeech.ts`
+- OBSERVED: `pm-web-e2e/tests/speech-role.spec.js`
 
 ## Dependencies and Sequencing
 
