@@ -81,6 +81,14 @@ async function grab() {
   for (const node of body.querySelectorAll('[style*="url("]')) {
     node.setAttribute('style', await inline(node.getAttribute('style'), location.href));
   }
+  // The picture the browser chose among the sources of an image is the one a person saw: it becomes the only one.
+  const shown = [...document.body.querySelectorAll('img')].map((image) => image.currentSrc);
+  [...body.querySelectorAll('img')].forEach((image, index) => {
+    if (shown[index]) image.setAttribute('src', shown[index]);
+    image.removeAttribute('srcset');
+    image.removeAttribute('sizes');
+  });
+  for (const source of body.querySelectorAll('picture > source')) source.remove();
   for (const image of body.querySelectorAll('img[src]')) {
     const source = image.getAttribute('src');
     if (source.startsWith('data:')) continue;

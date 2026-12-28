@@ -55,7 +55,13 @@ proposal.
 - Give a new part the classes of a part the app already draws that way, by cloning such a part and refilling it. A
   proposal then stands in the app's tokens and components. A look of the board's own is a new component, which is
   the operator's decision and is asked as such.
-- Texts in both languages, from the app's message packs where the text exists, and marked as new where it does not.
+- Layout of a proposal may be set in the change (a `style` on a node it built or moved, a different order per
+  `width`), with the app's spacing and size tokens only (`var(--…)`), never a colour or a size of the board's own.
+  The app's rules for a narrow screen (larger targets among them) follow the width of the screen shown.
+- An icon comes from a part of the captured page that draws it; one no captured page draws needs a capture of a
+  row that does.
+- Texts in both languages, from the app's message packs (`pm-api/src/main/resources/messages/`) where the text
+  exists, and marked as new where it does not.
 - Figures from the scenario the capture came from. A figure the runtime does not serve today is marked on the board
   (`look`: "not served today: …").
 - Before any bar, tree or table of figures, load `dataviz`.

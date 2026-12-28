@@ -3,21 +3,26 @@
 The agreed design is one candidate, not a limit. **Nothing of `doc/design/` changes before the operator has
 chosen**, and "keep what we have" is always one of the candidates, shown with the same care as the others.
 
-**Begin with what stays.** Write the list and have the operator confirm it before any direction is drawn (load
+**Begin with what stays.** After the recorded decisions are read (step 2), write the list to `$OUT/stays.md` and
+have the operator confirm it before any direction is drawn (load
 `mattpocock-skills:grilling` for the questions): WCAG 2.2 AA; both languages; the truth of every figure; the acts
 and the use cases; and the operator's recorded decisions, each named, which they confirm or open one by one. What is
 confirmed is a limit for every direction.
 
-**Understand.** The whole client: the newest visual report in `full` if there is one, the steps of its main tasks,
+**Understand.** The whole client, or the whole of the subject: the newest visual report in `full` if there is one
+(else as step 2 of the course says), the steps of its main tasks,
 and what the reports and the operator say is wrong at the level of structure, not of single screens.
 
 **Directions.** At least three beside today's, different in idea (what the client is organised around, what the
 first screen answers, how one moves), not in colour. **Each is made by a sub-agent of its own that does not see the
 others**: give each the same brief (`$OUT/understanding.md`, the list of what stays, the captures, the kit) and a
-different starting idea, and nothing of the other directions' output. Each loads `frontend-design:frontend-design`
-and runs its two passes in full.
+different starting idea, and nothing of the other directions' output. Each works in a copy of the round of its own
+(`$OUT/directions/<letter>/round-1`), checks and looks there, and returns one group of boards and its changes;
+the main run joins them into the round's `boards.js` and checks the whole. Each loads
+`frontend-design:frontend-design` and runs its two passes in full; the main run loads it for the critique of step 5.
 
-**Round 1: one screen each.** The same key screen in every direction, at 1440 and 390, with gains, costs and what
+**Round 1: one screen each.** The same key screen in every direction, in its fullest and its empty state, at 1440
+and 390 and in both themes, with gains, costs and what
 breaks. The operator chooses which directions go on (question: which, with a recommendation; today's is a choice).
 
 **Round 2: the chosen ones through five key screens**, at both widths and both themes: the first screen, the place

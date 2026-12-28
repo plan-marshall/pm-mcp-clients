@@ -107,10 +107,10 @@ is never written from memory.
 |---|---|
 | `ui-audit` (this repository) | The findings to start from, and a visual audit of a round's chosen boards when asked. This skill calls it; the audit never calls this one. |
 | `frontend-design:frontend-design` | Direction and critique. In `rethink` its two passes in full; in `optimize` and `add` only within the agreed design, never for a new look. |
-| `mattpocock-skills:prototype` | Step 3. Several variants side by side: how to make them differ and stay comparable. |
+| `mattpocock-skills:prototype` | Step 3. Several variants side by side: only how to make them differ in structure and stay comparable (its `UI.md`); its routes, bars and branches are not used, the kit stands in for them. |
 | `mattpocock-skills:grilling` | The opening questions of `add` and `rethink`. |
 | `dataviz` | Step 4, before the first line of any bar, meter, tree or chart on a board; not for a table of words and counts. |
-| `a11y-enforcer:contrast`, `a11y-enforcer:a11y-check`, `a11y-enforcer:a11y-enforcer` | Step 5. Every new colour pair; the checklist of the second, read against every proposed screen (it scans source files, and a board has none); the patterns of a new control. |
+| `a11y-enforcer:contrast`, `a11y-enforcer:a11y-check`, `a11y-enforcer:a11y-enforcer` | Step 5. Every new colour pair; the checklist of `a11y-enforcer:a11y-enforcer`, read against every proposed screen (its scan is for source files, and a board has none); the patterns of a new control. |
 | `svelte-core-bestpractices`, `modern-web-guidance` (with `DISABLE_TELEMETRY=1`, search and retrieve only), `pm-dev-frontend:css` | Step 5. Whether a proposal can be built with what the app and the platform have, before it is recommended. A search goes to the network: ask it in general words, never with the project's names or texts. |
 | `theme-readability` (this repository) | A proposal that changes tokens of the themes. |
 | `claude-in-chrome` | Looking at a board or the running app with eyes, when a capture does not answer it. |
