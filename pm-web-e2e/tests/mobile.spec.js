@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 /**
  * The critical journeys at phone width (WEB-1): the onboarding wizard and the running-work
@@ -23,7 +24,7 @@ async function useScenario(request, scenario) {
 
 async function pair(page, path = '/pair#code=KXQB-MRTN') {
   await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
+  await startAsAskedBrowser(page);
   await page.goto(path);
   await expect(page.locator('.app-header__machine .chip')).toBeVisible();
 }
@@ -180,13 +181,139 @@ test.describe('Mobile viewports (WEB-1)', () => {
 
     // The theme and the language are no longer in the sheet: on a phone they live on the entry
     // pages and in Settings → This browser.
-    await expect(page.getByTestId('sheet-language-toggle')).toHaveCount(0);
     await expect(page.getByTestId('sheet-theme-light')).toHaveCount(0);
     await expect(page.getByTestId('sheet-group-frame')).toHaveCount(0);
 
     await page.getByTestId('sheet-system').click();
     await expect(page).toHaveURL(/\/system$/);
     await expect(page.getByTestId('dialog')).toHaveCount(0);
+  });
+
+  // WR2-053: the sheet had no close a person could see, and none of the counts of the rail.
+  test('shows the counts and a close in the More sheet at 390 px', async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await useScenario(request, 'fully-onboarded');
+    await pair(page);
+    await page.goto('/overview');
+
+    for (const { locale, close } of [
+      { locale: 'en', close: 'Close' },
+      { locale: 'de', close: 'Schließen' },
+    ]) {
+      await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
+      await page.reload();
+      await page.getByTestId('bottom-more').click();
+
+      const sheet = page.getByTestId('dialog');
+      await expect(sheet.getByTestId('sheet-decisions-count')).toContainText('3');
+      await expect(sheet.getByTestId('sheet-reports-count')).toContainText('5');
+      const button = sheet.getByRole('button', { name: close });
+      await expectWithinViewport(page, button, 390);
+      const title = await sheet.getByRole('heading', { level: 2 }).boundingBox();
+      const box = await button.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(title.x + title.width);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+
+      await button.click();
+      await expect(sheet).toHaveCount(0);
+      await expect(page.getByTestId('bottom-more')).toBeFocused();
+    }
+  });
+
+  // WR2-038: the trail was cut in the middle of a letter, "Laufenc / does-" and "Work / What wai".
+  for (const width of [390, 320]) {
+    test(`ends a word of the trail with an ellipsis and keeps the way up at ${width} px`, async ({
+      page,
+      request,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await useScenario(request, 'fully-onboarded');
+      await pair(page);
+
+      for (const locale of ['en', 'de']) {
+        await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
+        for (const path of [
+          '/',
+          '/overview',
+          '/plans/fix-relay',
+          '/plans/a-plan-that-does-not-exist',
+        ]) {
+          await page.goto(path);
+          const trail = page.getByTestId('breadcrumb');
+          await expect(trail).toBeVisible();
+          const seen = await trail.evaluate((element) => ({
+            // Every word stands inside a box that ends what it cannot hold with an ellipsis.
+            cut: [...element.querySelectorAll('.breadcrumb__text, .breadcrumb__head')]
+              .filter((text) => text.scrollWidth > text.clientWidth + 1)
+              .filter((text) => !text.closest('.breadcrumb__item--up'))
+              .filter((text) => text.closest('li').getClientRects().length > 0)
+              .every((text) => getComputedStyle(text).textOverflow === 'ellipsis'),
+            right: Math.max(
+              ...[...element.querySelectorAll('li')].map((li) => li.getBoundingClientRect().right),
+            ),
+            actions: document.querySelector('.app-header__actions').getBoundingClientRect().left,
+          }));
+          expect(seen.cut, `${locale} ${path}`).toBe(true);
+          expect(seen.right, `${locale} ${path}`).toBeLessThanOrEqual(seen.actions);
+        }
+
+        // The mark of the segment above stands for its name and leads there.
+        await page.goto('/plans/fix-relay');
+        await expect(page.getByTestId('plan-view')).toBeVisible();
+        const up = page.getByTestId('breadcrumb').getByRole('link');
+        await expect(up).toHaveCount(1);
+        await up.click();
+        await expect(page).not.toHaveURL(/\/plans\//);
+      }
+    });
+  }
+
+  // WR2-039: a heading of two lines printed one line over the other, on the 20 px line of the body.
+  test('gives every heading a line higher than its letters at 390 px', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await useScenario(request, 'fully-onboarded');
+    await pair(page);
+
+    for (const path of ['/overview', '/decisions', '/reports', '/system', '/plans/fix-relay']) {
+      await page.goto(path);
+      const headings = page.locator('#main-content').locator('h1, h2, h3, h4, h5, h6');
+      await expect(headings.first()).toBeVisible();
+      const tight = await headings.evaluateAll((elements) =>
+        elements
+          .map((element) => ({ text: element.textContent, style: getComputedStyle(element) }))
+          .filter(({ style }) => parseFloat(style.lineHeight) < 1.2 * parseFloat(style.fontSize))
+          .map(({ text }) => text),
+      );
+      expect(tight, path).toEqual([]);
+    }
+  });
+
+  // WR2-270: a control reached by the keyboard stopped under the bottom bar.
+  test('stops a focused control clear of the bottom bar at 390 px', async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await useScenario(request, 'fully-onboarded');
+    await pair(page);
+    await page.goto('/system');
+    await expect(page.getByTestId('system-view')).toBeVisible();
+
+    const bar = await page.getByTestId('bottom-bar').boundingBox();
+    const main = page.locator('#main-content');
+    await main.focus();
+    let walked = 0;
+    for (;;) {
+      await page.keyboard.press('Tab');
+      const bottom = await main.evaluate((element) => {
+        const active = document.activeElement;
+        return element.contains(active) ? active.getBoundingClientRect().bottom : null;
+      });
+      if (bottom === null) break;
+      expect(bottom).toBeLessThanOrEqual(bar.y);
+      walked += 1;
+    }
+    expect(walked).toBeGreaterThan(3);
   });
 
   test('keeps every route without horizontal scroll at 390 px', async ({ page, request }) => {
@@ -313,7 +440,7 @@ test.describe('Mobile viewports (WEB-1)', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await useScenario(request, 'web-pairing');
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/pair');
 
     // A page with no destination carries no bottom bar; the page itself carries the two choices.

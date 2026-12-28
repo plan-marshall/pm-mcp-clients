@@ -87,17 +87,55 @@ The screens where a person answers. Today the question can change under the hand
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+7. **What the code audit found in these files**
+   - What: findings of `/ui-audit web code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-web-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - WC-021 (major): Confirming own words and "none fits" can be sent twice, and the own answer is then told as answered elsewhere
+     - WC-048 (major): A streaming reply loses the focus and the selection inside it on every delta, because its lists are keyed by token objects
+     - WC-049 (major): A task or file chip of a chat that is not a plan's chat links to an address the app does not know
+     - WC-132 (minor): A dependent part shows the wire value of the earlier answer
+     - WC-133 (minor): Every reload of the decisions replaces the list by the skeleton
+     - WC-134 (minor): The chat effect subscribes inside tracked reads and writes the state it reads
+     - WC-136 (minor): Values that bypass the tokens
+     - WC-137 (minor): More than one primary act can stand on the decisions page
+     - WC-138 (minor): `localStorage` is written without a guard, and the DOM is found by test ids
+     - WC-139 (minor): The reason a report of the address did not open is never taken away
+     - WC-140 (minor): A reload of the list drops the older reports that were shown
+     - WC-141 (minor): "Mark all shown read" stays active when the filter shows nothing
+     - WC-142 (minor): A failed "mark read" after opening a report's plan, epic or project is never shown
+     - WC-143 (minor): A departure this client caused is announced as "resolved in another client", and a page-1 re-read after "Show more" names a wrong item
+     - WC-210 (minor): The button that loads earlier turns is labelled "Show it"
+     - WC-211 (minor): The `#` reference list claims `listbox`/`option` but has none of their keys
+     - WC-212 (minor): `Chat` keeps each store snapshot in deep `$state`
+     - WC-213 (minor): Effects that only set state
+     - WC-214 (minor): Values that bypass the tokens
+     - WC-215 (minor): Words that do not come from the catalogue
+     - WC-216 (minor): Scroll areas of a reply's code block and table are no keyboard stop
+     - WC-217 (minor): Escape hides the chat without checking for an open composition
+     - WC-218 (minor): An applied snapshot drops the older pages of a chat already loaded
+     - WC-219 (minor): `loadOlder` repeats `fetchOlderPage` with a different end rule
+     - WC-220 (minor): A second chat pipeline (`ChatPanel`, polling client methods) still serves a second chat on screen
+     - WC-273 (polish): Small things in markup and words
+     - WC-282 (polish): Leftovers
+     - WC-283 (polish): Smaller deviations, one line each
+     - WC-284 (polish): Two generators of the client turn id, one without the fallback the other documents
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - The catalogue lacks `web.voice.recording_limit` (`chat.adoc`; from the document review, open at `2319826aa`): it comes with the recording in the chat.
 - Whether a closed decision can be read is asked as D-1 in the documentation: until then the page shows the question and the answer it still knows, else the id.
 - Which item a drafted plan belongs to is not served (L3-2 of PLAN-39): the act is off where the client does not know it.
 - The address of a decision does not name the kind of its scope, so a plan and an epic of one id share it: the web app's own address gets the kind.
+- **A chip for a task or file without its plan is plain text;** the runtime sends the subject with it, which is listed in the landing as an ask. The link to `/plans?open=task:` goes with its test (WC-049).
+- Since PLAN-UI3-6 `SideColumn` no longer scrolls: its content needs `flex: 1 1 auto; min-block-size: 0`.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 65. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 65, and about 98 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -181,6 +219,28 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/shared/needs-and-find.adoc`
 - HYPOTHESIS: `doc/design/web-app/chat.adoc`
 - HYPOTHESIS: `doc/design/web-app/navigation.adoc`
+- HYPOTHESIS: `pm-web-app/src/lib/chat/client.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/chat/markdown.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/ActMenu.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/BlockPalette.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Button.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/ChatMarkdown.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/ChatPanel.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/ChatStatusCard.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/CodeField.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/CredentialEntry.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Dialog.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/WorkControlPanel.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/BrowserSettingsView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/CleanupView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/CompletionReportView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/DecompositionReviewView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicAdoptView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicDecompositionView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/OverviewView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/StartView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/SystemView.svelte`
+- HYPOTHESIS: `pm-web-app/src/routes/+layout.svelte`
 
 ## Dependencies and Sequencing
 

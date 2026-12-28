@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-UI3-6",
+  "slug": "columns-and-shared-controls",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "plan-marshall",
+  "plan_marshall_plan_id": "rb-ui3-6-columns-and-shared-controls",
+  "pr": "#1016, #1017",
+  "landing": "landings/PLAN-UI3-6.md",
+  "seq": 7
+}

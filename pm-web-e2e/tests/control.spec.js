@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import { expectNothingRedAtRest, openOverflow } from './helpers/acts.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 // Controlling work (UC-CTL-1..5): the mock runtime's contract for a plan's and an epic's actions,
 // its holds, and a plan's settings, and the web app's own views of them.
@@ -30,7 +31,7 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     const reset = await request.post(`${BASE}/mock/reset`, { data: {} });
     expect(reset.ok()).toBeTruthy();
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:', {
       timeout: 30000,

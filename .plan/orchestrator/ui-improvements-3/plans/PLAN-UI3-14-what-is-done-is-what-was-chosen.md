@@ -106,17 +106,56 @@ In several places the terminal acts without asking, takes an answer that was nev
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+7. **What the code audit found in these files**
+   - What: findings of `/ui-audit cli code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-cli-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - CC-001 (blocker): `epic cancel` ends the epic and its plans without the question the design requires
+     - CC-003 (major): Three options of the design are not the options the verbs take (`--over-scope`, `--at-once`, `--time`)
+     - CC-006 (major): `epic auto` reads every word but `on` as off, and sends an empty act without a word
+     - CC-008 (major): `find` opens a project with `projects --filter <id>`, the design says `project <id>`
+     - CC-019 (major): `accept-edit entry <entry_id>` of the specification is no registered form
+     - CC-020 (major): A target opened from a chat gets a second system terminal when the chat runs in a direct verb
+     - CC-021 (major): `plan cancel`, `plan abandon` and `epic cancel` without an id ask the reason and the consent, then post to an empty id
+     - CC-031 (major): `plan chat` and `epic chat` end with exit code 0 and no line after Ctrl+C
+     - CC-032 (major): `epic next` raises the scope and writes the started line from its own arithmetic; the design starts one plan over an unchanged scope
+     - CC-033 (major): `StartPrompt.ask`, `askRaw` and `askInline` print the question outside the line reader that then edits the line
+     - CC-036 (major): A consent is granted by the other language's key
+     - CC-039 (major): The menu of a held epic and of a failed landing offers acts from a table of the client
+     - CC-074 (minor): The answer type of a part is never read: several options and a value are asked as one choice
+     - CC-078 (minor): A dialogue key wins over an option that has the same key; the direct form decides the other way
+     - CC-108 (minor): Refusals of the action, hold, review and plan-settings dialogues go to stdout when the verb runs as one shell command
+     - CC-113 (minor): `q` leaves the hold and the review without the line that Ctrl+C prints; `--no-input` ends a hold with 3 and no line
+     - CC-114 (minor): The client keeps its own lists of what an act is and when a proposal may come
+     - CC-115 (minor): A later decomposition run prints the step counter `[3/3]`
+     - CC-116 (minor): Agreeing to a decomposition can end or repeat without a reason
+     - CC-117 (minor): Plan settings: a second conflict, a retry that came too late and an unknown group end without a line
+     - CC-118 (minor): Runtime texts printed without the control-sequence strip in the action and settings dialogues
+     - CC-121 (minor): English literals as the message of exceptions that can reach the operator
+     - CC-123 (minor): The dependency of a decision part is read out of the runtime's English sentence
+     - CC-130 (minor): An action or act the client does not know gets its wire name as label and the name of a catalogue key as mnemonic
+     - CC-132 (minor): An epic answered with 200 is raised as a refusal after a search for a substring
+     - CC-133 (minor): A secret falls back to the echoing line reader when the prompt has no terminal
+     - CC-189 (polish): The answer dialogue reads the terminal width once; the prompt wraps at the live width
+     - CC-195 (polish): The typed word `Enter` accepts a multiple choice
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - The texts of a hold that PLAN-UI3-7 adds (`control.hold.awaits*`, `before`, `overdue.changed`, `rebaseline.*`, `give_up_landing.explain`) belong to `HoldDialogue` too: whoever comes first adds the key it shows, the other uses it.
 - At a proposal in the chat Enter accepts, as at every prompt; `19-actions.adoc:491` follows line 495, and the head's sentence about the empty line goes while a proposal is open.
 - "Unblock" lifts a hold, "pause" is the person's own act.
 - Which item a drafted plan belongs to is not served (L3-2 of PLAN-39): the act is off where the client does not know it.
+- **`plan cancel` and `plan abandon` without `--close-pr` and `--keep-pr` ask** when a pull request is open, as the dialogue does; under `--no-input` they stop with exit code 3 and name both options (the operator, 2026-12-28). `19-actions.adoc` and the help say so.
+- **`epic next` over a full scope starts this one plan and leaves the scope as it is** (the operator, 2026-12-28: "Limit stays"): `--over-scope|--no-over-scope`, `over_scope` in `pm-api`, both clients (`WorkControlPanel` too), their texts and the mock. The runtime has to follow: the landing lists it as an ask to core, first of all; nothing is filed there without the operator's word.
+- **A held epic's acts come from its hold record,** as a plan's do, not from a table of the client (CC-039); if the record is not served, the landing lists the ask.
+- CC-001 is CR2-017 of deliverable 2: one repair, one test.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 70. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 70, and about 85 with deliverable 7. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -186,6 +225,13 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/terminal-client/19-actions.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/03-dialogues.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/01-commands.adoc`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorContext.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/actions/ActionMenus.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/actions/HoldActs.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/actions/WorkActionsClient.java`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/control/PlanActionRequest.java`
+- HYPOTHESIS: `pm-web-app/src/lib/components/WorkControlPanel.svelte`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
 
 ## Dependencies and Sequencing
 

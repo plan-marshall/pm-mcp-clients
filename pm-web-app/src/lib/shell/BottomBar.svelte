@@ -1,25 +1,30 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { runtimeStore } from '../stores/runtime';
-  import { attentionStore } from '../stores/attention';
   import { t } from '../i18n';
-  import { RAIL_GROUPS, BOTTOM_ITEMS, activeNavRoute, type ShellNavItem } from './nav';
+  import {
+    ALL_NAV_ITEMS,
+    BOTTOM_ITEMS,
+    RAIL_GROUPS,
+    activeNavRoute,
+    type ShellNavItem,
+  } from './nav';
+  import { pageLeadsOn } from './frame';
   import { navItemHref, activateNavItem } from './navActions';
   import Dialog from '../components/Dialog.svelte';
   import Button from '../components/Button.svelte';
-  import CountBadge from '../components/CountBadge.svelte';
   import Icon from '../components/Icon.svelte';
   import NavLink from '../components/NavLink.svelte';
+  import NavCount from './NavCount.svelte';
 
   /**
    * The phone's bottom bar (UX-P-02): What waits, Running work, Decisions and "More".
    *
    * Below 768 px the rail has no room, so the destinations a person opens most stand at the foot
    * of the page; "More" opens a sheet with every destination, the same three groups the rail
-   * carries. The reports moved into the sheet, so "More" carries their unread count; each item
-   * keeps a visible label: a phone has no hover for a tooltip. The theme and language controls
-   * live in the rail on a desktop and on the entry pages and the settings page on a phone; the
-   * sheet carries neither, and a page with no destination carries no bar at all.
+   * carries, with their counts. The reports stand in the sheet, so "More" carries their unread
+   * count; each item keeps a visible label: a phone has no hover for a tooltip. A page that leads
+   * nowhere yet carries no bar at all.
    */
 
   const active = $derived(activeNavRoute($runtimeStore.currentRoute));
@@ -27,48 +32,8 @@
   /** Whether the route's destination is one the sheet holds, so More stands selected for it. */
   const moreActive = $derived(!BOTTOM_ITEMS.some((item) => active === item.route));
 
-  /** The same condition the rail uses: a destination is offered only where it can open. */
-  const canNavigate = $derived(
-    $runtimeStore.isPaired &&
-      !$runtimeStore.isRevoked &&
-      $runtimeStore.isOnboarded &&
-      !($runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'),
-  );
-
-  /**
-   * The count a destination carries, as the rail shows it at desktop width.
-   *
-   * @param item the destination
-   * @returns the items that wait, the open decisions or the unread reports, or `0` for none
-   */
-  function countOf(item: ShellNavItem): number {
-    if (item.count === 'attention') {
-      return $attentionStore.total;
-    }
-    if (item.count === 'decisions') {
-      return $runtimeStore.openDecisionsCount;
-    }
-    if (item.count === 'reports') {
-      return $runtimeStore.unreadReportsCount;
-    }
-    return 0;
-  }
-
-  /**
-   * The accessible name of the count the phone bar shows beside a label.
-   *
-   * @param item the destination
-   * @param count the count it shows
-   * @returns the catalogue text the badge carries
-   */
-  function countLabel(item: ShellNavItem, count: number): string {
-    if (item.count === 'attention') {
-      return $t('overview.needs.count', { count });
-    }
-    return item.count === 'decisions'
-      ? $t('decisions.list.open', { count })
-      : $t('report.list.unread', { count });
-  }
+  /** The destination whose count More carries: the sheet holds it, the bar does not. */
+  const REPORTS = ALL_NAV_ITEMS.find((item) => item.id === 'reports') as ShellNavItem;
 
   /** Whether the sheet of the remaining destinations is open. */
   let sheetOpen = $state(false);
@@ -76,8 +41,12 @@
   /** The shown route, so a change of page closes the sheet (a Back would leave it over it). */
   const currentRoute = $derived($runtimeStore.currentRoute);
 
+  /** Whether the page carries the bar; the sheet closes with it and does not come back with it. */
+  const leadsOn = $derived(pageLeadsOn($runtimeStore));
+
   $effect(() => {
     void currentRoute;
+    void leadsOn;
     sheetOpen = false;
   });
 
@@ -108,7 +77,7 @@
   }
 </script>
 
-{#if canNavigate}
+{#if leadsOn}
   <nav class="bottom-bar" data-testid="bottom-bar" aria-label={$t('web.frame.bottom.label')}>
     {#each BOTTOM_ITEMS as item (item.id)}
       <NavLink
@@ -122,15 +91,7 @@
       >
         <Icon name={item.icon} size={20} />
         <span class="bottom-bar__label">{$t(item.labelKey)}</span>
-        {#if countOf(item) > 0}
-          <span class="bottom-bar__count" data-testid={`bottom-${item.id}-count`}>
-            <CountBadge
-              count={countOf(item)}
-              attention={item.count === 'attention'}
-              label={countLabel(item, countOf(item))}
-            />
-          </span>
-        {/if}
+        <NavCount {item} class="bottom-bar__count" testId={`bottom-${item.id}-count`} />
       </NavLink>
     {/each}
 
@@ -145,18 +106,16 @@
     >
       <Icon name="act.more" size={20} />
       <span class="bottom-bar__label">{$t('web.frame.bottom.more')}</span>
-      {#if $runtimeStore.unreadReportsCount > 0}
-        <span class="bottom-bar__count" data-testid="bottom-more-count">
-          <CountBadge
-            count={$runtimeStore.unreadReportsCount}
-            label={$t('report.list.unread', { count: $runtimeStore.unreadReportsCount })}
-          />
-        </span>
-      {/if}
+      <NavCount item={REPORTS} class="bottom-bar__count" testId="bottom-more-count" />
     </Button>
   </nav>
 
-  <Dialog open={sheetOpen} title={$t('web.frame.bottom.title')} onClose={() => (sheetOpen = false)}>
+  <Dialog
+    open={sheetOpen}
+    title={$t('web.frame.bottom.title')}
+    closeLabel={$t('common.action.close')}
+    onClose={() => (sheetOpen = false)}
+  >
     <div class="bottom-sheet">
       {#each RAIL_GROUPS as group (group.id)}
         <section class="bottom-sheet__group" data-testid={`sheet-group-${group.id}`}>
@@ -173,6 +132,7 @@
                 >
                   <Icon name={item.icon} size={20} />
                   <span>{$t(item.labelKey)}</span>
+                  <NavCount {item} class="bottom-sheet__count" testId={`sheet-${item.id}-count`} />
                 </NavLink>
               </li>
             {/each}
@@ -228,6 +188,11 @@
     color: var(--color-text-secondary);
     text-align: start;
     text-decoration: none;
+  }
+
+  .bottom-sheet :global(.bottom-sheet__count) {
+    display: inline-flex;
+    margin-inline-start: auto;
   }
 
   .bottom-sheet :global(.bottom-sheet__item:hover),
@@ -287,7 +252,7 @@
     }
 
     /* The desktop rail is hidden, so the phone carries the same counts beside the labels. */
-    .bottom-bar__count {
+    .bottom-bar :global(.bottom-bar__count) {
       display: inline-flex;
     }
   }

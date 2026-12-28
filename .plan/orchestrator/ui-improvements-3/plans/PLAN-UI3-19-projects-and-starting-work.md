@@ -85,6 +85,19 @@ The state of a project is one thing on every screen, a start shows what the plan
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+6. **What the code audit found in these files**
+   - What: findings of `/ui-audit cli code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-cli-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - CC-030 (major): The client resolves the working directory's project by directory name, twice and by two different rules
+     - CC-034 (major): A refused adoption is dropped without a word
+     - CC-109 (minor): `--description -` reads `System.in` to its end and closes it, also inside the console
+     - CC-110 (minor): Under `--no-input` the client answers "copy or move" itself
+     - CC-122 (minor): The project and plan selectors stop after three answers that name nothing
+     - CC-124 (minor): A run with `--no-input` opens a terminal and a line reader for the width of a list
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - `project.adding.abandon` differs from the design (from the document review, open at `2319826aa`): it follows it, and the web app's use of the key too.
@@ -95,7 +108,7 @@ The state of a project is one thing on every screen, a start shows what the plan
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 60. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 60, and about 60 with deliverable 6. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.

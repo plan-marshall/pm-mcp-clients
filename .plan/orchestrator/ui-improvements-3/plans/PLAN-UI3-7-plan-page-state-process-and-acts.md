@@ -90,6 +90,53 @@ Plan C of the design review: a person sees at once what a plan does, how long, a
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+7. **What the code audit found in these files**
+   - What: findings of `/ui-audit web code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-web-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - WC-007 (major): The act bar of a plan or an epic is read once and never again while the page stays open
+     - WC-008 (major): A failed read of the acts leaves "…" standing, with no way to try again
+     - WC-011 (major): The common-files dialog sends an empty or negative number with Save enabled, and the control dialogs draw raw inputs whose hints are not tied to them
+     - WC-012 (major): A failed read of a task's activity is shown as "No activity entries yet."
+     - WC-013 (major): Token breakdown: a failed read says "not reported yet", and the answer is not bound to the plan it was asked for
+     - WC-055 (minor): `WizardPage` moves the focus where its two sibling templates deliberately do not, and has no fallback when the chat hides
+     - WC-062 (minor): `ObjectPage` draws a pill around the id slot
+     - WC-082 (minor): Empty terms in the hold's list of facts
+     - WC-083 (minor): OutlineTree's ARIA departs from its specification
+     - WC-084 (minor): Intent sections draw a heading over an empty list
+     - WC-085 (minor): The default address of a decided question is the old one
+     - WC-086 (minor): A criterion link of the outline is a hand-built plan address that drops the lens's keys
+     - WC-087 (minor): Rows that are controls have no 44 px target on the phone
+     - WC-088 (minor): State and brand colours used outside their one meaning
+     - WC-089 (minor): The settings dialogue shows "…" where it has no record
+     - WC-090 (minor): A failed read hands the exception's message to `ErrorState` as its code
+     - WC-091 (minor): State reset and state sync done in effects
+     - WC-092 (minor): Focus return looks up controls by test id across the whole document
+     - WC-093 (minor): Row links are built by hand
+     - WC-094 (minor): Untrusted titles and task labels reach text sinks without `stripControlSequences`
+     - WC-095 (minor): The route pane's widths differ from the design's
+     - WC-096 (minor): Lists without a key, and the activity feed keyed by position
+     - WC-097 (minor): Behaviour hangs on `data-testid` and on other components' private class names
+     - WC-098 (minor): A queued revision "after task" without a task id prints an open sentence
+     - WC-099 (minor): Tab panels and regions: names not tied to their tab, a name used twice, a control pointing at an absent element
+     - WC-101 (minor): The label of an act the table does not know fits only plans and epics
+     - WC-103 (minor): Values that bypass the tokens
+     - WC-104 (minor): Lists keyed by index or not keyed
+     - WC-265 (polish): An unknown hold act shows its raw id; `show_pr` without a URL reads "#0"
+     - WC-266 (polish): Dead and doubled style and markup
+     - WC-267 (polish): Addresses and small texts written by hand
+     - WC-268 (polish): Physical properties beside logical ones
+     - WC-270 (polish): Small markup details
+   - Left by PLAN-UI3-6, `.plan/orchestrator/ui-improvements-3/landings/PLAN-UI3-6.md`:
+     - **Major:** a decision or report opened in place beside the plan takes `min(560px, 45vw)` and does not shrink (`PlanView.svelte:3736-3745`): with the rail open the plan keeps about 330 px at 1024 and 190 px at 768. Below the width for two columns the object stands alone, as `plan-view-interaction.adoc` says; the test runs at 768, 1024 and 1280, not only at 1440. It is what is left of WR2-001.
+     - When the archive check cannot be read, the dialog says so twice: in its body and beside the grey act (`WorkControlPanel.svelte:1273,1296`); `showReason={false}` is missing.
+     - The runtime's English reason for an act now stands visibly on a German page (`byState.ts` `withAvailability`): the client words the reasons it knows by their key and shows none it does not know.
+     - While an epic is still being read, the reason beside _Next plan_ appears and goes again (`WorkControlPanel.svelte:253-263`).
+     - While a decision is open in place, its one-column window takes the bracket keys and does nothing.
+     - `components.adoc:154` names two callers of `showReason={false}`, the compact `ActionBar` is a third; the table of tones in `components-tags.adoc` lacks `landing` and `shipped`.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - Texts the design has and the catalogue lacks (from the document review, open at `2319826aa`): `control.hold.awaits*`, `control.hold.before`, `control.hold.overdue.changed`, `control.hold.rebaseline.*`, `control.hold.give_up_landing.explain`. Each is added with the part of the hold that shows it; one that no screen of this plan shows is named in the landing. Compare `control.hold.act.*` one by one; most exist.
@@ -97,11 +144,12 @@ Plan C of the design review: a person sees at once what a plan does, how long, a
 - Left-out steps can be selected and show their reason; `plan-view-interaction.adoc:100` follows line 107.
 - Several waits come from the mock only (core answers `ui-improvements-orchestrator-010`): build for one and for many.
 - PLAN-UI3-6 has moved the page onto the shared columns: keep that.
+- Since PLAN-UI3-6 plan, task and list are levels of the column engine (`columnLevels`), `.plan-view__levels` is gone, tones come from `stateTone` only, and `Button` prints its `disabledReason` by default (`showReason={false}` where the sentence already stands).
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 105 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -189,6 +237,26 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/shared/plan-route.adoc`
 - HYPOTHESIS: `doc/design/shared/plan-route-texts.adoc`
 - HYPOTHESIS: `doc/design/shared/work-actions.adoc`
+- HYPOTHESIS: `pm-web-app/src/lib/components/EpicSettingsDialog.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/FilterInput.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/FindingsReviewModal.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/IconButton.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/IdentityMarkField.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/KeyValueList.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/LanListenerModal.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/LanguageChoice.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/LessonPicker.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Link.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/ModelsChoice.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/OutlinePanel.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/PlanChanges.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/SourceList.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Tabs.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/WorkflowValidationResults.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/display/activity.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/templates/TriagePage.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/templates/WizardPage.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
 
 ## Dependencies and Sequencing
 

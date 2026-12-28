@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 /**
  * The row menu at phone width (`doc/design/web-app/components.adoc#row-menu`): a menu opened by a
@@ -22,7 +23,7 @@ test.describe('RowMenu at phone width', () => {
 
     await page.setViewportSize(PHONE);
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
   });

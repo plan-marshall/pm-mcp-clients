@@ -14,6 +14,7 @@ import {
   type EpicDecomposition,
   type EpicProcess,
   type EpicResource,
+  type NeedsOperatorPage,
 } from '../lib/api/client';
 import { ClientError } from '../lib/api/errors';
 import {
@@ -82,6 +83,16 @@ const STATUS: StatusResponse = {
   machine: { name: 'mbp-oliver', onboarded: true },
 };
 
+/** The one list of what waits, empty: an unanswered read of it would report the runtime offline. */
+const NOTHING_WAITS: NeedsOperatorPage = {
+  page: 1,
+  total_pages: 1,
+  has_newer: false,
+  has_older: false,
+  total: 0,
+  items: [],
+};
+
 const REPORTS: ReportsPage = { items: [], unread_count: 0, has_older: false, older_count: 0 };
 
 /**
@@ -97,6 +108,7 @@ describe('the app shell', () => {
     window.history.replaceState(null, '', '/reports');
     vi.spyOn(apiClient, 'getMessages').mockResolvedValue(loadMessages('en'));
     messagesStore.set(loadMessages('en'));
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue(NOTHING_WAITS);
     vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
     vi.spyOn(apiClient, 'getReports').mockResolvedValue(REPORTS);
     vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
@@ -198,22 +210,6 @@ describe('the app shell', () => {
     // A text button whose label says it all keeps no tooltip of its own.
     expect(screen.getByTestId('nav-projects-btn')).not.toHaveAttribute('title');
     expect(screen.getByTestId('nav-designer-btn')).not.toHaveAttribute('title');
-
-    // The theme offers three explicit choices as one radio group, each with a visible label and
-    // none with a tooltip that would repeat it.
-    const theme = screen.getByRole('group', { name: 'Theme' });
-    expect(
-      within(theme)
-        .getAllByRole('radio')
-        .map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent?.trim()),
-    ).toEqual(['Light', 'Dark', 'System']);
-    for (const option of within(theme).getAllByRole('radio')) {
-      expect(option as HTMLInputElement).not.toHaveAttribute('title');
-    }
-    // The visible label carries no tooltip either: it says what it does.
-    for (const choice of ['light', 'dark', 'system']) {
-      expect(screen.getByTestId(`theme-${choice}`)).not.toHaveAttribute('title');
-    }
   });
 
   it('shows the project mark in the linked brand beside the visible text', async () => {
@@ -233,14 +229,12 @@ describe('the app shell', () => {
     expect(brand).toHaveTextContent('plan-marshall');
   });
 
-  it('leaves the brand inert while the browser is unpaired', async () => {
+  it('leaves the brand to the pairing page while the browser is unpaired', async () => {
     render(Layout);
 
-    const inert = await screen.findByTestId('brand-inert');
-    expect(inert.querySelectorAll('[data-testid="brand-mark"]')).toHaveLength(1);
-    expect(inert).toHaveTextContent('plan-marshall');
-    expect(screen.queryByTestId('brand-home')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('nav-designer-btn')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('pairing-view')).toHaveTextContent('plan-marshall');
+    expect(screen.queryByTestId('top-bar')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('nav-rail')).not.toBeInTheDocument();
   });
 
   it('names the network mode in the pill title and keeps its data hook', async () => {

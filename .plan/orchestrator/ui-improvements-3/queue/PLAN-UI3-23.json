@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-UI3-6",
-  "slug": "columns-and-shared-controls",
+  "id": "PLAN-UI3-23",
+  "slug": "one-syntax-and-one-set-of-tokens",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "staged",
   "lane": "plan-marshall",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 7
+  "seq": 24
 }

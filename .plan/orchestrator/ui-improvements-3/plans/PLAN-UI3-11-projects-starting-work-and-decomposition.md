@@ -94,17 +94,64 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+7. **What the code audit found in these files**
+   - What: findings of `/ui-audit web code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-web-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - WC-014 (major): Adopt sends the field's current text, not the pull request that was observed and accepted
+     - WC-015 (major): The decomposition page listens for two event names the runtime cannot send
+     - WC-016 (major): The decomposition's read-back changes to another plan when another _Edit_ is pressed
+     - WC-020 (major): After the decomposition is agreed the line always says the manual case and names the epic as "the plans"
+     - WC-034 (major): Onboarding chat: the question is cleared before it is sent, and a failure is only written outside the dialog
+     - WC-035 (major): The Ready state offers one act where the design gives three
+     - WC-042 (major): One generation counter serves the page's re-read, the ended-work read and the settings write, so a refresh event drops their answers
+     - WC-043 (major): Every refresh event replaces the project page's work tab with a skeleton
+     - WC-044 (major): Saving one setup value, or keeping the other client's value, discards what was typed into the other values
+     - WC-045 (major): The ended work can be paged older but never newer again
+     - WC-046 (major): A refused unenrolment shows one sentence in the same confirmation instead of the designed dialogue
+     - WC-065 (minor): An act id is put into the path unencoded
+     - WC-066 (minor): Every `409` is handed back as the answer, whatever its body, and other refusals lose their status and body
+     - WC-076 (minor): Exports nobody calls
+     - WC-105 (minor): State is synchronised inside effects
+     - WC-109 (minor): The accept form labels its reason field with the flagged warning, also for an unscreened source
+     - WC-111 (minor): The decomposition page sits on no page template
+     - WC-127 (minor): Every parameter of an unavailable recipe is printed as "cannot run", the available ones too
+     - WC-128 (minor): Enter in the issue or pull-request field submits while the submit button is disabled
+     - WC-129 (minor): State of the previous entry survives an entry change in place
+     - WC-130 (minor): Lessons and local changes are drawn by hand beside `LessonPicker` and `LocalChangesDiffPreview`, and two panels cannot be closed
+     - WC-131 (minor): Act failures of the start are not announced
+     - WC-176 (minor): `ProjectOnboardingView` reads its props once: a changed `projectId`/`onboardingId` loads nothing
+     - WC-177 (minor): Checkout, identity and chat fields stand in no `<form>`: Enter does nothing
+     - WC-178 (minor): Step links: every link id becomes a button, with the raw id as a fallback label
+     - WC-179 (minor): Measuring by window `resize` and an observer rebuilt on every plan refresh
+     - WC-198 (minor): The release confirmation leaves out designed lines, its disabled act gives no reason, and the landing wait is not built
+     - WC-199 (minor): A project being added carries two visible buttons and no row menu
+     - WC-200 (minor): "most used" changes no order, and the filter and the sort are not remembered
+     - WC-201 (minor): A released project's disabled "Add a plan" says it is not ready because of its setup
+     - WC-202 (minor): Reordering favourites says nothing and does not keep the focus
+     - WC-203 (minor): The project page's tabs have no tab panels, and the tablist is named like its first tab
+     - WC-269 (polish): Unkeyed and index-keyed lists
+   - Left by PLAN-UI3-6, `.plan/orchestrator/ui-improvements-3/landings/PLAN-UI3-6.md`:
+     - `.project-page` is still sticky with `calc(100vh - …)` and its own scroll inside a column that scrolls (`ProjectExplorerView.svelte:2355-2361`): two nested scrollbars on a long project page from 1024 px.
+     - The step _choose_ of the start still has a foot that holds only "⋯" (rest of WR2-337); `components.adoc` says every way on stands in the foot.
+     - "+ Lesson" and "+ Local changes" do not move the focus into their panel (rest of WR2-265).
+     - Changes that cannot be taken show three sentences that say nearly the same, the first with the raw id `landing.files` (`LocalChangesDiffPreview.svelte`).
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - The catalogue lacks `start.decomposition.claims` (from the document review, open at `2319826aa`): it comes with the decomposition.
 - The mark of an epic travels with its start (I-1, `#identity-marks`); `starting-work.adoc#identity-mark` still says that a second act sets it.
 - For WR2-030, look at the running app first.
 - The German words of a project are "eintragen" and "austragen".
+- **Forms that hold typed text** guard their leaving with `createForm` and `UnsavedChangesGuard` (`components-fields.adoc:115`), as in PLAN-UI3-10.
+- WC-015 is carried by PLAN-40 of `ui-improvements-2`: check that it is repaired, build nothing twice.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 70. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 70, and about 91 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -183,6 +230,20 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/shared/starting-work.adoc`
 - HYPOTHESIS: `doc/design/shared/project-onboarding.adoc`
 - HYPOTHESIS: `doc/design/shared/project-explorer.adoc`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/event/EventName.java`
+- HYPOTHESIS: `pm-web-app/src/lib/components/EpicSettingsDialog.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/FindingsReviewModal.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/LessonPicker.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/PrAdoptPanel.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Skeleton.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/StepBar.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Tabs.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/WorkflowValidationResults.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/forms/index.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/i18n/index.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/AppRouter.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/PlanView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/epicEvents.ts`
 
 ## Dependencies and Sequencing
 

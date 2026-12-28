@@ -14,6 +14,7 @@
   import { uniqueId } from '../utils/uniqueId';
   import { portal } from '../utils/portal';
   import { registerShortcut } from './shortcuts';
+  import Button from './Button.svelte';
 
   /**
    * The dialog of the design system (VD-P-05, VD-S-03): radius 12 px, `--shadow-overlay`, the
@@ -47,6 +48,11 @@
   export let size: 'default' | 'wide' = 'default';
   /** Whether the footer area is drawn; a stage that offers no act keeps no empty row. */
   export let footer = true;
+  /**
+   * The word of a close beside the title, for a dialog without an act: a sheet a person only looks
+   * through. A dialog with acts closes through its cancel and names none here.
+   */
+  export let closeLabel: string | undefined = undefined;
 
   /** The elements the Tab key walks, in document order. */
   const FOCUSABLE =
@@ -269,7 +275,12 @@
       use:takeFocus
       data-testid={testid}
     >
-      <h2 class="dialog__title" id={titleId}>{title}</h2>
+      <div class="dialog__head">
+        <h2 class="dialog__title" id={titleId}>{title}</h2>
+        {#if closeLabel}
+          <Button variant="ghost" size="sm" onclick={onClose}>{closeLabel}</Button>
+        {/if}
+      </div>
 
       {#if danger && consequences.length > 0}
         <ul class="dialog__consequences">
@@ -329,7 +340,15 @@
     inline-size: min(1000px, 100%);
   }
 
+  .dialog__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
   .dialog__title {
+    min-inline-size: 0;
     margin: 0;
     font-size: var(--text-xl);
     line-height: var(--line-height-xl);

@@ -64,16 +64,75 @@ What a person meets before the work: pairing, the first question of a browser, t
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+5. **What the code audit found in these files**
+   - What: findings of `/ui-audit web code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-web-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - WC-001 (major): Opening a plan from its epic replaces the history entry, so Back skips the epic
+     - WC-002 (major): `[` and `]` cannot fire on keyboards that type them with Option or AltGr
+     - WC-003 (major): The second arrival of a decision or a report is not announced in the live region
+     - WC-005 (major): Opening a start replaces the history entry of the view it was opened from
+     - WC-006 (major): A malformed pairing fragment leaves the app on the spinner for good
+     - WC-032 (major): A pairing that fails for any reason but offline or unauthorised says the code is used up, also in a browser without site data, which is refused before the code is sent
+     - WC-050 (minor): `/settings/browser` has no route file, so the old address the design promises to replace renders the framework's error page
+     - WC-051 (minor): No page of its own for an address that leads nowhere
+     - WC-052 (minor): The command palette's Tab trap lives on the panel only, so a click on the backdrop lets Tab walk the page behind it
+     - WC-053 (minor): Enter in the find field opens the selected match during an input-method composition
+     - WC-054 (minor): "Nothing matches" in the find panel is not a status message
+     - WC-056 (minor): A plan's title is marked as an identifier in its own breadcrumb, and a scoped lens shows the project's id
+     - WC-057 (minor): Up can name and link the project of the epic left behind
+     - WC-058 (minor): State written inside effects, and one `$state` that nothing reads reactively
+     - WC-059 (minor): Two lists keyed by their index
+     - WC-060 (minor): Production behaviour finds its elements by test ids
+     - WC-061 (minor): Literal values beside the tokens that exist for them
+     - WC-063 (minor): The drain banner is one `status` region that holds its buttons and an `alert`
+     - WC-064 (minor): A cold open of `/entries/{id}` mounts StartView twice and reads the entry twice
+     - WC-067 (minor): A successful answer without a body is reported as `network_offline`
+     - WC-068 (minor): A failed answer drops its mark also when the outcome is unknown
+     - WC-069 (minor): The shared stream's handle stays set after the stream stopped itself
+     - WC-070 (minor): A refused stream is retried like a dropped one, without end for an entry
+     - WC-071 (minor): The texts for an unreadable answer cannot be reached, and a daemon code is reused for another meaning
+     - WC-072 (minor): Wire shapes of fixtures and of the mock are part of the production reader
+     - WC-073 (minor): Thirteen public methods and three types have no production caller
+     - WC-074 (minor): A test helper with the mock's seven scenarios lives among the production files
+     - WC-077 (minor): The settings tab `kit` of the design is unknown to the address model
+     - WC-078 (minor): `formatAddress` writes the onboarding step, `parseAddress` never reads it
+     - WC-079 (minor): The route `entry` carries the tab title of a start
+     - WC-080 (minor): Three address writers that no caller uses stay as a compatibility path
+     - WC-081 (minor): The development page's texts ship in the product's catalogue
+     - WC-144 (minor): The shell and the entry pages still draw the frame from before the agreed design: theme and language in the rail and on the pairing, revoked, listener-off and onboarding pages
+     - WC-154 (minor): Pairing: the focus is lost when a pairing attempt fails
+     - WC-155 (minor): Listener-off: the button is labelled with a state and turns busy on every timer retry
+     - WC-255 (polish): `epics/[id]/decomposition` parses the path by hand and can throw on a malformed escape
+     - WC-256 (polish): Small leftovers
+     - WC-257 (polish): A pending `g` survives a key another scope takes
+     - WC-258 (polish): A shortcut to a natively disabled control cannot move the focus there
+     - WC-259 (polish): The SSE parser joins `data:` lines without the line feed and trims more than one space
+     - WC-260 (polish): A listener's exception is swallowed without a trace
+     - WC-261 (polish): The settings-tab branch of `applyRoute` can never change anything
+     - WC-262 (polish): `ChatFixture` derives its state in an effect
+     - WC-264 (polish): Comments that say something the code does not do
+   - Left by PLAN-UI3-6, `.plan/orchestrator/ui-improvements-3/landings/PLAN-UI3-6.md`:
+     - `TriagePage` and `AppShell` have no print rule: the shell is `100dvh` with `overflow: hidden`, so printing a long report gives only what is visible (`AppShell.svelte:140-143`).
+     - A heading the app focuses itself has no rule for its focus ring, which PLAN-UI3-6 left out; no ring there, a visible ring on controls stays.
+     - After _Try again_ in the find panel the button is gone and the focus falls to the page.
+     - `README.adoc`, `components.adoc`, `components-identity.adoc` and `needs-and-find.adoc` still say "command palette"; `navigation.adoc:101` says a Mac always has the bracket keys (WC-002).
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - WR2-058 speaks of the big waving mascot: since #1011 the page shows the default marshal with his clipboard. The finding, that a pairing that has ended looks like a first visit, is unchanged.
 - `helpers/pairing.js` of the browser tests sets neither theme nor language, so every test that pairs would meet the new page: change the helper first.
 - A browser that keeps only one of its two values: ask again for the missing one only.
+- **The stopped runtime has one page,** owned by the frame, with the retry of `UnreachableView`, in place of the view it covers (`system.adoc:255`); the copy inside `SystemView` goes.
+- **A browser that keeps no site data is not paired:** the refusal stays and gets its own true sentence; `entry.adoc:104-105` follows (WC-032).
+- Since PLAN-UI3-6 `main#main-content` is the scroller, `--view-band-block-size` is gone and `shortcuts.action.filter` is `find_or_filter`.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 65. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 65, and about 105 with deliverable 5: then deliverable 5 is a pull request of its own, **started once PLAN-40 of `ui-improvements-2` is on `main`**, because both change `client.ts`, `runtime.ts`, `shortcuts.ts` and `+layout.svelte`. The parts before it touch a few of these files too: merge `main` before each review. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -160,10 +219,38 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/web-app/navigation.adoc`
 - HYPOTHESIS: `doc/design/web-app/navigation-ways-in.adoc`
 - HYPOTHESIS: `doc/design/shared/paired-devices.adoc`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/decision/DecisionOpenedEvent.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/http/MockConfigRoutes.java`
+- HYPOTHESIS: `pm-web-app/src/lib/api/scenarioMockFetch.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Button.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/shortcuts.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/dev/ChatFixture.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/shell/CommandPalette.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/stores/start.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/templates/DashboardPage.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/templates/GapStrip.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/templates/ObjectPage.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/templates/TriagePage.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/templates/WizardPage.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/templates/columnWindow.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/utils/ime.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/utils/lineDiff.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/utils/outputSafety.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/OnboardingView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/StartView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/startFixtures.ts`
+- HYPOTHESIS: `pm-web-app/src/routes/dev/components/+page.svelte`
+- HYPOTHESIS: `pm-web-app/src/routes/epics/[id]/+page.svelte`
+- HYPOTHESIS: `pm-web-app/src/routes/epics/[id]/decomposition/+page.svelte`
+- HYPOTHESIS: `pm-web-app/src/routes/settings/machine/+page.svelte`
+- HYPOTHESIS: `pm-web-app/src/styles/base.css`
+- HYPOTHESIS: `pm-web-app/vite.config.ts`
 
 ## Dependencies and Sequencing
 
 - Depends on: none
+- Deliverable 5 waits for PLAN-40 of `ui-improvements-2`; deliverables 1 to 4 do not.
 - PLAN-UI3-10 follows, because both change the frame of the setup.
 
 ## Hand-Off Command

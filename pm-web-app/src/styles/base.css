@@ -48,6 +48,19 @@ body {
   flex-direction: column;
 }
 
+/*
+ * The line of a heading follows its own size, so a heading of two lines never prints one line over
+ * the other; a small heading keeps the line of the body. A view that sets its own line wins.
+ */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  line-height: max(var(--line-height-base), 1.25em);
+}
+
 a {
   color: var(--color-brand);
   text-decoration: underline;

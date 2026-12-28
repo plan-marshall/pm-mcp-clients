@@ -12,8 +12,8 @@
   /**
    * The number of mascot figures shown right now: drawn, and with a box on the page. A figure a
    * container query or a hidden ancestor sets to `display: none` keeps no box and does not count.
-   * The rail-foot bear hides while the number is above zero, so a screen never shows two
-   * (brand-mark-mascot.adoc, The Rail-Foot Bear).
+   * The bear of the rail hides while the number is above zero, so a screen never shows two
+   * (brand-mark-mascot.adoc, The Bear of the Rail).
    */
   export const mascotFiguresOnScreen: Readable<number> = { subscribe: shownFigures.subscribe };
 </script>

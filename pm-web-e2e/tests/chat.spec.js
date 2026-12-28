@@ -358,8 +358,11 @@ test.describe("the plan's chat in the side column", () => {
 
   test('docks in German, in the dark, with the rail collapsed', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1000 });
-    await page.getByTestId('theme-dark').check();
-    await page.getByRole('button', { name: /Toggle language/ }).click();
+    await page.evaluate(() => {
+      localStorage.setItem('pm_theme', 'dark');
+      localStorage.setItem('pm_locale', 'de');
+    });
+    await page.reload();
     await page.getByRole('button', { name: 'Navigation einklappen' }).click();
 
     await openPlanChat(page);

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import { auditViewA11y, formatViolation } from './helpers/a11y.js';
+import { startAsAskedBrowser } from './helpers/pairing.js';
 
 /**
  * The plan's intent and its outline on the development page (design
@@ -38,7 +39,7 @@ test.describe('The plan intent and outline panels', () => {
     expect(res.ok()).toBeTruthy();
 
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
+    await startAsAskedBrowser(page);
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine: mock-machine');
   });
