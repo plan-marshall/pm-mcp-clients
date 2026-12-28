@@ -1433,11 +1433,13 @@ describe('DecisionView component', () => {
       const emit = captureEvents();
       const fail = await answerAndWait('dec-101');
       await fail(new ClientError('timeout'));
+      expect(await screen.findAllByText(/Try again/)).not.toHaveLength(0);
       const again = Promise.withResolvers<Record<string, unknown>>();
       vi.mocked(apiClient.answerDecision).mockReturnValue(again.promise);
       await fireEvent.click(
         within(screen.getByTestId('decision-detail')).getByRole('button', { name: 'Decide' }),
       );
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalledTimes(2));
       vi.mocked(apiClient.getDecisions).mockResolvedValue([mockWaiver]);
       await emit('decision.opened', {});
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
