@@ -5,7 +5,7 @@
   "status": "shipped",
   "lane": "plan-marshall",
   "plan_marshall_plan_id": "rb-ui3-6-columns-and-shared-controls",
-  "pr": "#1016, #1017",
+  "pr": "#1016, #1017, #1019",
   "landing": "landings/PLAN-UI3-6.md",
   "seq": 7
 }
