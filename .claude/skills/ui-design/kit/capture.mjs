@@ -77,6 +77,10 @@ async function grab() {
   for (const node of body.querySelectorAll('*')) {
     for (const attribute of [...node.attributes]) if (attribute.name.startsWith('on')) node.removeAttribute(attribute.name);
   }
+  // An icon drawn through a custom property of its own style attribute is part of the screen too.
+  for (const node of body.querySelectorAll('[style*="url("]')) {
+    node.setAttribute('style', await inline(node.getAttribute('style'), location.href));
+  }
   for (const image of body.querySelectorAll('img[src]')) {
     const source = image.getAttribute('src');
     if (source.startsWith('data:')) continue;

@@ -18,6 +18,7 @@ const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(round, 'boards.js'), 'utf8'), sandbox);
 const { BOARDS: register, CHANGES: changes = {} } = sandbox.window;
 const boards = (register?.groups ?? []).flatMap((group) => group.boards);
+const languages = register?.languages ?? ['en'];
 const ids = new Set();
 const asked = new Set();
 for (const board of boards) {
@@ -51,14 +52,16 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 const errors = [];
 page.on('pageerror', (error) => errors.push(String(error)));
 page.on('request', (request) => {
-  if (!request.url().startsWith('file:') && !request.url().startsWith('data:')) errors.push(`loads from outside the folder: ${request.url()}`);
+  const address = request.url();
+  const inside = address.startsWith('data:') || address.startsWith(`file://${round}/`);
+  if (!inside) errors.push(`loads from outside the folder: ${address}`);
 });
 let screens = 0;
 for (const board of boards) {
   for (const theme of ['light', 'dark']) {
-    for (const entry of board.cases ?? [undefined]) {
+    for (const [entry, lang] of (board.cases ?? [undefined]).flatMap((one) => (one ? languages : languages.slice(0, 1)).map((l) => [one, l]))) {
       errors.length = 0;
-      const choice = new URLSearchParams({ board: board.id, theme, ...(entry ? { case: entry.id } : {}) });
+      const choice = new URLSearchParams({ board: board.id, theme, lang, ...(entry ? { case: entry.id } : {}) });
       await page.goto(`file://${path.join(round, 'index.html')}#${choice}`);
       await page.reload();
       await page.waitForSelector('html[data-ready="1"]');
@@ -80,19 +83,22 @@ for (const board of boards) {
       }
       if (process.argv.includes('--axe') && entry) {
         for (const frame of page.frames().slice(1)) {
-          const single = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+          // Its own context, which axe needs, at the width the screen is shown in.
+          const width = await frame.evaluate(() => window.innerWidth).catch(() => 1440);
+          const context = await browser.newContext({ viewport: { width, height: 900 } });
+          const single = await context.newPage();
           await single.goto(frame.url());
           await single.waitForSelector('html[data-ready="1"]');
           const result = await new AxeBuilder({ page: single }).withRules(['color-contrast']).analyze();
           for (const violation of result.violations) errors.push(`contrast: ${violation.nodes.length} places in ${frame.url().split('#')[1]}`);
-          await single.close();
+          await context.close();
         }
       }
-      for (const error of new Set(errors)) faults.push(`board ${board.id} (${theme}): ${error}`);
+      for (const error of new Set(errors)) faults.push(`board ${board.id} (${theme}, ${lang}): ${error}`);
     }
   }
 }
 await browser.close();
 for (const fault of faults) console.log(fault);
-console.log(`${boards.length} boards, ${screens} screens opened from disk in two themes, ${faults.length} faults`);
+console.log(`${boards.length} boards, ${screens} screens opened from disk in two themes and every language, ${faults.length} faults`);
 process.exit(faults.length > 0 ? 1 : 0);
