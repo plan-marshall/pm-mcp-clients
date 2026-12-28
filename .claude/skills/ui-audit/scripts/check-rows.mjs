@@ -129,6 +129,10 @@ export function checkCli(rows, tree) {
     if (!own.some((row) => row.part === 'help')) found.push(`verb "${verb}" has no help row`);
     const never = own.find((row) => row.part === 'never');
     if (never && !never.why) found.push(`row ${never.id}: a call that is never made says why`);
+    for (const row of own) {
+      if (row.exit !== undefined && !Number.isInteger(row.exit)) found.push(`row ${row.id}: "exit" is the exit code its call is meant to give`);
+      if (row.exit !== undefined && row.open) found.push(`row ${row.id}: "exit" and "open" exclude each other`);
+    }
     if (!never && !own.some((row) => row.part === 'good')) found.push(`verb "${verb}" has no good call`);
   }
   for (const view of tree.views) {

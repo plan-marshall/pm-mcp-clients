@@ -63,7 +63,17 @@ if [ ! -f "$RESULTS" ]; then
     exit 1
 fi
 WANTED="$(grep -Ev '^[[:space:]]*(#|$)' "$SET_FILE" | wc -l | tr -d ' ')"
-WRITTEN="$(awk -F '\t' '$2 == "OK"' "$RESULTS" | wc -l | tr -d ' ')"
-awk -F '\t' '$2 != "OK" { print "failed: " $1 ": " $4 }' "$RESULTS"
-echo "$SET: $WRITTEN of $WANTED captures written to $SCREENS; binary: $BINARY"
-[ "$WRITTEN" = "$WANTED" ]
+EXPECT="$OUT/sets/$SET.expect.tsv"
+[ -f "$EXPECT" ] || EXPECT=/dev/null
+# A call that is meant to end with another exit code, and did, is a capture like any other: its screen is the
+# refusal the row is there to show. A row the list marks open is counted apart and never passes as written.
+SUMMARY="$(awk -F '\t' -v wanted="$WANTED" '
+    NR == FNR { kind[$1] = $2; what[$1] = $3; next }
+    $2 == "OK" { written++; next }
+    kind[$1] == "exit" && $4 ~ ("exited with " what[$1] " ") { written++; refused++; next }
+    kind[$1] == "open" { open++; print "open in the row list: " $1 ": " $4 > "/dev/stderr"; next }
+    { failed++; print "failed: " $1 ": " $4 > "/dev/stderr" }
+    END { printf "%d of %d captures written (%d of them with the exit code their row expects), %d open in the row list, %d failed", written, wanted, refused, open, failed; exit (failed > 0 || written + open != wanted) }
+' "$EXPECT" "$RESULTS")" && RC=0 || RC=1
+echo "$SET: $SUMMARY; in $SCREENS; binary: $BINARY"
+exit "$RC"

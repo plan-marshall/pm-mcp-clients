@@ -41,6 +41,7 @@ const field = (text) => {
   if (String(text).includes('|')) throw new Error(`a capture field cannot hold "|": ${text}`);
   return text === '' || text === undefined ? '-' : text;
 };
+const expected = [];
 const lines = [`# ${set}: ${rows.length} rows of rows/cli.json at ${sizes.join(', ')} in ${locales.join(', ')}`];
 for (const row of rows) {
   for (const size of sizes) {
@@ -51,6 +52,9 @@ for (const row of rows) {
       const spoken = lang === 'de' ? 'de' : 'en';
       const before = (row.before ?? []).map((step) => (typeof step === 'string' ? step : step[spoken])).join(';;');
       const name = `${row.id}__${size}-${lang}`;
+      // What the list knows of a row that does not end with 0: the exit code its call is meant to give, or that it is open.
+      if (row.exit !== undefined) expected.push(`${name}\texit\t${row.exit}`);
+      else if (row.open) expected.push(`${name}\topen\t${row.open}`);
       const base = [name, row.scenario, row.state ?? '-', row.command, row.leave ?? '-', size, locale, environment];
       const tail = row.broadcast ? [before || '-', row.broadcast] : before ? [before] : [];
       // The command may be empty (the console), every other field shows "-" for nothing.
@@ -60,4 +64,5 @@ for (const row of rows) {
 }
 fs.mkdirSync(path.join(OUT, 'sets'), { recursive: true });
 fs.writeFileSync(path.join(OUT, 'sets', `${set}.txt`), `${lines.join('\n')}\n`);
+fs.writeFileSync(path.join(OUT, 'sets', `${set}.expect.tsv`), expected.map((line) => `${line}\n`).join(''));
 console.log(`${lines.length - 1} captures in ${path.join(OUT, 'sets', `${set}.txt`)}`);

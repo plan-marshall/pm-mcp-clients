@@ -38,10 +38,18 @@ S=.claude/skills/ui-audit/scripts
 node $S/cli/sets.mjs --set views --views                       # writes $OUT/sets/views.txt
 node $S/cli/sets.mjs --set verbs --verbs help,good
 node $S/cli/sets.mjs --set changed --ids V-plan-add.help,VIEW-overview  # rows by id: what changed, or a scope
-bash $S/cli/capture.sh views && bash $S/cli/capture.sh verbs   # one after the other: each is a build
+bash $S/cli/capture.sh views                                   # a build; then the next set, never two at once
 node $S/cli/render.mjs views && node $S/cli/compare.mjs views  # pictures, then pictures against the raw output
-node $S/manifest.mjs --sample 30 && node $S/sheets.mjs && node $S/viewer.mjs   # sheets: terminal pictures by size and language
+node $S/manifest.mjs --sample 30; node $S/sheets.mjs && node $S/viewer.mjs   # after the last set; the manifest ends 1 on a gap, the rest still runs
 ```
+
+Every set is a build and waits in the machine's build order, sometimes far longer than it runs: put what belongs
+together into one set (`--ids` takes any rows, so the verbs and the walks of the tasks fit into one), and start
+`capture.sh` as a background command, since its wait passes what a foreground call may take; it ends by itself and
+writes `$OUT/capture-<set>.log`. A row whose call is meant to end with another exit code (`"exit"` in the list: a
+refusal, a call without input) counts as written when it ends with that code. A row marked `"open"` did not
+settle or leave in an earlier run: it is counted apart, its screen is judged when one was written, and it is named
+in the report's first section as a stale row.
 
 `capture.sh` runs the set through the machine's build order, counts the written captures against the lines of the
 set and names every line that failed: a set can end with captures missing, and only the count shows it. It prints
@@ -49,8 +57,10 @@ which binary ran; the JVM is the default, because a native binary left in `targe
 unnoticed.
 
 A capture is text and attributes, not a picture: `<name>.txt` is the screen, `<name>.attrs.txt` says which cells are
-bold, dim, reverse or coloured, `<name>.NN.txt` is the screen after step NN of a walk, `<name>.stdout.txt` the whole
-output including what a verb prints on leaving. `render.mjs` draws each screen on a fixed character grid, twice: the
+bold, dim, reverse or coloured, `<name>.before.txt` the screen before the first key and `<name>.NN.txt` the one
+after step NN of a walk, `<name>.stdout.txt` the whole output including what a verb prints on leaving and what
+scrolled off the last screen, `<name>.raw.txt` the bytes the client sent. A failed line can still have written its
+screens: they are read, and the failure is said with them. `render.mjs` draws each screen on a fixed character grid, twice: the
 client sends the sixteen basic colours only and the terminal's theme decides the shade, so one picture is on a dark
 and one on a light palette. The client itself has no theme.
 
@@ -88,7 +98,9 @@ hold, start an epic, end a plan, chat with the planning role, find something, en
 with everything decided and step by step, change a value of the machine, of a plan and of a project, clean up, pair
 and revoke a device, check the system, restart the runtime; and each kind of source for a plan.
 
-A task is a walk: a row whose `before` holds its keys in steps, so that every step leaves its screen.
+A task is a walk: rows whose `before` holds the keys in steps, so that every step leaves its screen. The list holds
+no row per task: choose for each task the rows of its verbs and views (`area` and `verb` find them), take them by
+`--ids` in the order of the task, and name the rows in the tasks table.
 
 ## Change under the eye, hard content, completion (`full`; `normal` for what changed)
 
