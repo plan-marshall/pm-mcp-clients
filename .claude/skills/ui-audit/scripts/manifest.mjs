@@ -46,10 +46,14 @@ const screens = path.join(OUT, 'screens');
 for (const set of fs.existsSync(screens) ? fs.readdirSync(screens) : []) {
   // What the set expects of a row that does not end with 0 (sets.mjs wrote it): such a line is no gap.
   const expected = new Map(lines(path.join(OUT, 'sets', `${set}.expect.tsv`)).map((line) => line.split('\t')).map(([name, kind, what]) => [name, { kind, what }]));
+  const results = new Set();
   for (const line of lines(path.join(screens, set, 'results.tsv'))) {
     const [name, state, , message = ''] = line.split('\t');
     const { kind, what } = expected.get(name) ?? {};
     const refused = (kind === 'exit' && message.includes(`exited with ${what} `)) || (kind === 'refusal' && /exited with [1-9]/.test(message));
+    // A call that was to be refused and ended with 0 did not show what its row is there for.
+    if (state === 'OK' && (kind === 'exit' || kind === 'refusal')) gaps.push(`failed: ${set}/${name}: ended with 0, its row expects ${kind === 'exit' ? what : 'a refusal'}`);
+    results.add(name);
     if (state !== 'OK' && !refused) gaps.push(`${kind === 'open' ? 'open in the row list' : 'failed'}: ${set}/${name}: ${message}`);
     // A screen taken before the client drew is no picture of the row, whatever the result line says.
     const screen = path.join(screens, set, `${name}.txt`);
@@ -61,6 +65,11 @@ for (const set of fs.existsSync(screens) ? fs.readdirSync(screens) : []) {
   }
   for (const file of fs.readdirSync(path.join(screens, set)).filter((entry) => entry.endsWith('.png'))) {
     const [, name, palette] = /^(.*)\.(dark|light)\.png$/.exec(file) ?? [];
+    // A picture whose capture this set's results do not name is an earlier run's: it is no evidence of this one.
+    if (![...results].some((result) => name === result || name?.startsWith(`${result}.`))) {
+      gaps.push(`not of this run: screens/${set}/${file}`);
+      continue;
+    }
     // <row>__<size>-<lang>[.before|.NN]: the sheets put the rows of one size and language side by side.
     const [, row, variant = set, step = ''] = /^(.*?)__([^.]+)(?:\.(.+))?$/.exec(name ?? '') ?? [undefined, name ?? file];
     pictures.push({ client: 'cli', file: `screens/${set}/${file}`, row: step ? `${row} ${step}` : row, variant: `${set}-${variant}`, tag: palette ?? '' });

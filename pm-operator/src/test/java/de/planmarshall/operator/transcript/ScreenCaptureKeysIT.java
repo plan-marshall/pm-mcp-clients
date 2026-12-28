@@ -181,6 +181,19 @@ class ScreenCaptureKeysIT {
                             () -> assertEquals("\u0004\u007f x", captures.get(1).beforeKeys(), "Ctrl+D, Delete, a space"));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"PM_MCP_BASE", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "HOME", "PATH", "USER", "HOSTNAME", "LANG"})
+    @DisplayName("a line cannot set what keeps the client inside its fixture")
+    void lineCannotLeaveTheFixture(String variable) {
+        var name = Generators.letterStrings(4, 12).next();
+        var line = name + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | NO_COLOR=1," + variable + "="
+                            + Generators.letterStrings(1, 8).next();
+
+        var refused = assertThrows(IllegalArgumentException.class, () -> ScreenCaptureIT.parse(line));
+
+        assertTrue(refused.getMessage().contains(variable), refused.getMessage());
+    }
+
     @ParameterizedTest(name = "{0} at a time")
     @ValueSource(ints = {1, 3})
     @DisplayName("a run records every capture, and a failed line keeps the others")

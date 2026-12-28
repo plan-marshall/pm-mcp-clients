@@ -57,6 +57,7 @@ for (const row of rows) {
       taken.add(name);
       // The keys that leave may be a letter of the language, as a step is; a row may set a variable of its own.
       const leave = typeof row.leave === 'object' ? row.leave[spoken] : row.leave;
+      // The harness refuses a variable that places the client (its base, state, home, path, user, host, language).
       const settings = [environment, row.env].filter((entry) => entry && entry !== '-').join(',') || '-';
       const base = [name, row.scenario, row.state ?? '-', row.command, leave ?? '-', size, locale, settings];
       const tail = row.broadcast ? [before || '-', row.broadcast] : before ? [before] : [];

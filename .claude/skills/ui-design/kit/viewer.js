@@ -11,21 +11,22 @@
     if (className) node.className = className;
     return node;
   };
-  const choice = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
-  // An address typed or followed in the same tab names another choice: the page is read anew from it. The viewer's
-  // own writes of the address replace the state and raise no such event.
-  window.addEventListener('hashchange', () => location.reload());
-  const state = {
-    board: choice.board ?? boards[0]?.id,
-    board2: choice.board2 ?? boards[1]?.id ?? boards[0]?.id,
-    case: choice.case,
-    lang: choice.lang ?? (register.languages ?? ['en'])[0],
-    theme: choice.theme ?? 'light',
-    zoom: choice.zoom ?? '50',
-    text: choice.text ?? '14',
-    two: choice.two ?? '0',
-    notes: choice.notes ?? '1',
+  /** The choice an address names; what it leaves out is the first board in its first state. */
+  const read = () => {
+    const choice = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+    return {
+      board: choice.board ?? boards[0]?.id,
+      board2: choice.board2 ?? boards[1]?.id ?? boards[0]?.id,
+      case: choice.case,
+      lang: choice.lang ?? (register.languages ?? ['en'])[0],
+      theme: choice.theme ?? 'light',
+      zoom: choice.zoom ?? '50',
+      text: choice.text ?? '14',
+      two: choice.two ?? '0',
+      notes: choice.notes ?? '1',
+    };
   };
+  const state = read();
   document.title = `Boards: ${register.subject ?? ''} round ${register.round ?? ''}`;
 
   /** One board as a pane: its notes, then one screen per size and version, or its text. */
@@ -157,6 +158,12 @@
     const next = cases[cases.findIndex((entry) => entry.id === state.case) + (event.key === 'ArrowRight' ? 1 : -1)];
     if (!next) return;
     state.case = next.id;
+    draw();
+  });
+  // An address typed or followed in the same tab names another choice. The viewer's own writes of the address
+  // replace the state and raise no such event.
+  window.addEventListener('hashchange', () => {
+    Object.assign(state, read());
     draw();
   });
   draw();

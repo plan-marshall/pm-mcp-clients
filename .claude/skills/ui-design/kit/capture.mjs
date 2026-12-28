@@ -124,12 +124,18 @@ for (const id of ids) {
       const page = row.unpaired ? (unpairedPage ??= await newPage(browser)) : pairedPage;
       // Always the light theme: the app's dark theme is a set of rules under its theme attribute, so the replay
       // shows either theme from one capture.
-      await open(page, { width, lang, theme: 'light', height: row.height }, row.path);
+      const status = await open(page, { width, lang, theme: 'light', height: row.height }, row.path);
+      // An error page is no screen of the row, as in the audit's capture; the dev server draws its own with 200.
+      if (status >= 400 && row.status === undefined) throw new Error(`${id}: the app answered ${status} for ${row.path}: no frame written`);
       let settled = await settle(page);
       if (row.steps) {
         await play(page, lang, row.steps);
         // What counts is the page after its steps: data may have arrived while they waited.
         settled = await settle(page);
+      }
+      const said = (await page.evaluate(() => document.body.innerText)).trim();
+      if (row.status === undefined && /^[45]\d\d\b/.test(said) && said.length < 200) {
+        throw new Error(`${id}: the app drew an error page (${said.replace(/\s+/g, ' ')}): no frame written`);
       }
       if (settled.loading) throw new Error(`${id} at ${width} ${lang} was still loading: no frame written`);
       const { frame, styles } = await page.evaluate(grab);

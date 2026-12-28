@@ -34,6 +34,13 @@ case "$OUT" in *[[:space:]]*) echo "BLOCKED: the run folder has a space in its p
 # With --resume the earlier results stay, for the harness to read; it writes the file anew at its end, so one that
 # is not newer than this mark is the earlier run's, and the build ended before the harness.
 MARK="$SCREENS/.started"
+# What an earlier run wrote is taken up only for the same lines and the same binary.
+KEY="$(cksum < "$SET_FILE") $BINARY"
+if [ -n "$RESUME" ] && [ -f "$SCREENS/results.tsv" ] && [ "$(cat "$SCREENS/.key" 2>/dev/null)" != "$KEY" ]; then
+    echo "BLOCKED: --resume, but $SCREENS was written for another set file or binary; run without --resume." >&2
+    exit 1
+fi
+printf '%s\n' "$KEY" > "$SCREENS/.key"
 : > "$MARK"
 
 GOALS="verify -pl pm-operator -am -Pintegration-tests -Dsurefire.failIfNoSpecifiedTests=false -Dtest=NoSuchTest"

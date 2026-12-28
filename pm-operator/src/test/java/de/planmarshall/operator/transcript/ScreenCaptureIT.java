@@ -494,6 +494,16 @@ class ScreenCaptureIT {
                             Path.of("").toAbsolutePath(), capture.columns(), capture.rows());
     }
 
+    /**
+     * Whether a variable places the client: the base and state directories, the home, the search
+     * path, the user, the host and the language. The harness sets them, and a line of a set, which
+     * may come from outside the tree, must not point the client at anything but its fixture.
+     */
+    private static boolean keepsTheFixture(String variable) {
+        return variable.startsWith("PM_") || variable.startsWith("XDG_")
+                            || Set.of("HOME", "PATH", "USER", "HOSTNAME", "LANG").contains(variable);
+    }
+
     private static Map<String, String> environment(MockRuntime runtime, Capture capture) {
         var environment = new HashMap<String, String>();
         // A PTY test clears the environment: the operator gate refuses a coding agent by design
@@ -742,7 +752,12 @@ class ScreenCaptureIT {
             if (split <= 0) {
                 throw new IllegalArgumentException("A capture environment entry is KEY=VALUE: " + pair);
             }
-            environment.put(pair.substring(0, split), pair.substring(split + 1));
+            var variable = pair.substring(0, split);
+            if (keepsTheFixture(variable)) {
+                throw new IllegalArgumentException("A capture line cannot set " + variable
+                                    + ": it keeps the client inside the fixture");
+            }
+            environment.put(variable, pair.substring(split + 1));
         }
         var beforeKeys = fields.length >= 9 ? keys(fields[8].strip()) : "";
         var broadcast = fields.length >= 10 && !"-".equals(fields[9].strip()) ? fields[9].strip() : "";
