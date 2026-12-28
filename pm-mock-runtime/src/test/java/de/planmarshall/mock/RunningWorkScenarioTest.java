@@ -192,7 +192,7 @@ class RunningWorkScenarioTest {
                             "event", "task.off_track",
                             "data", Map.of("plan_id", "fix-relay", "signal", "repeating",
                                     "off_track", true)));
-                    var broadcastRes = client.send(HttpRequest.json("POST", "/mock/broadcast", broadcastBody));
+                    var broadcastRes = client.send(HttpRequest.json("POST", "/mock/broadcast", Broadcasts.sorted(broadcastBody)));
                     assertEquals(200, broadcastRes.status());
 
                     var event = assertTimeoutPreemptively(Duration.ofSeconds(5), sse::next);
@@ -311,7 +311,7 @@ class RunningWorkScenarioTest {
                 var broadcast = JsonTree.write(Map.of(
                         "event", "activity.changed",
                         "data", Map.of("plan_id", "relay-metrics", "phase", "execute")));
-                assertEquals(200, client.send(HttpRequest.json("POST", "/mock/broadcast", broadcast)).status());
+                assertEquals(200, client.send(HttpRequest.json("POST", "/mock/broadcast", Broadcasts.sorted(broadcast))).status());
 
                 assertEquals(before, planIds(client, auth));
             }

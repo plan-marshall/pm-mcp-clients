@@ -220,7 +220,7 @@ class ConsoleWebVerbsTest {
             open.runtime().close();
 
             open.console().applyConsoleEvent("device.paired", Map.of("event", "device.paired",
-                                "data", Map.of("label", Generators.letterStrings(6, 12).next())), open.eventReader());
+                                "device_id", "dev-1", "label", Generators.letterStrings(6, 12).next()), open.eventReader());
             open.awaitRaw("Failed to issue a fresh pairing code");
             var copied = tail(open, "web copy", COPY_DONE);
 
@@ -235,7 +235,7 @@ class ConsoleWebVerbsTest {
 
             var from = open.virtual().rawOutput().length();
             open.console().applyConsoleEvent("device.paired", Map.of("event", "device.paired",
-                                "data", Map.of("label", device)), open.eventReader());
+                                "device_id", "dev-1", "label", device), open.eventReader());
             open.awaitRaw("The previous code no longer works.");
             var fresh = open.virtual().rawOutput().substring(from);
             clock.advance(Duration.ofMinutes(9));

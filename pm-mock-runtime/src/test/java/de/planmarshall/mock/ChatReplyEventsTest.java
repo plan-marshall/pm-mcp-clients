@@ -317,7 +317,7 @@ class ChatReplyEventsTest {
                  var stream = open(runtime, RUNTIME_EVENTS)) {
                 var chat = openChat(runtime, routes);
 
-                runtime.engine().broadcast("decision.answered", Map.of(ID, question));
+                Broadcasts.announce(runtime.engine(), "decision.answered", Map.of(ID, question));
 
                 assertEquals(ChatEndedEvent.EndedBy.ANSWERED_ELSEWHERE, endedBy(stream, chat.id()));
                 assertEquals(ChatStatus.END, read(runtime, routes).state());
@@ -333,7 +333,7 @@ class ChatReplyEventsTest {
                  var stream = open(runtime, RUNTIME_EVENTS)) {
                 var chat = openChat(runtime, routes);
 
-                runtime.engine().broadcast("scope.ended", Map.of("plan_id", planId));
+                Broadcasts.announce(runtime.engine(), "scope.ended", Map.of("plan_id", planId));
 
                 assertEquals(ChatEndedEvent.EndedBy.SUBJECT_ENDED, endedBy(stream, chat.id()));
                 assertEquals(ChatScopeKind.ARCHIVE, openChat(runtime, routes).scope());
@@ -349,7 +349,7 @@ class ChatReplyEventsTest {
                 openChat(runtime, routes);
                 assertNotNull(read(runtime, routes), "the chat is open before the abandon");
 
-                runtime.engine().broadcast("entry.abandoned", Map.of("entry_id", entryId));
+                Broadcasts.announce(runtime.engine(), "entry.abandoned", Map.of("entry_id", entryId));
 
                 var after = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.get(routes.chat())
                         .withHeader("Authorization", "Bearer " + runtime.token()));

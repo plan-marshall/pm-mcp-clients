@@ -13,107 +13,78 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a project's running work changes ({@code project.changed},
- * {@code project.work_started}, {@code project.work_ended}).
+ * A project gained or lost running work ({@code project.work_started}, {@code project.work_ended},
+ * PM-ARCH-11). The counts of the project are no member of the event: a client reads the project.
  *
- * @param projectId          unique project identifier
- * @param changeType         type of change ("work_started", "work_ended", "changed")
- * @param activePlansCount   updated count of active plans
- * @param activeEpicsCount   updated count of active epics
- * @param needsOperatorCount updated count of items needing operator
+ * @param event     the name of the event that carries the payload
+ * @param projectId the project
  */
-public record ProjectWorkChangedEvent(
-        String projectId,
-        String changeType,
-        int activePlansCount,
-        int activeEpicsCount,
-        int needsOperatorCount
-) {
-    public static final String EVENT_CHANGED = "project.changed";
-    public static final String EVENT_WORK_STARTED = "project.work_started";
-    public static final String EVENT_WORK_ENDED = "project.work_ended";
+public record ProjectWorkChangedEvent(EventName event, String projectId) {
 
+    /** Event name when a project gains running work. */
+    public static final String EVENT_WORK_STARTED = EventName.PROJECT_WORK_STARTED.wire();
+
+    /** Event name when a project loses its running work. */
+    public static final String EVENT_WORK_ENDED = EventName.PROJECT_WORK_ENDED.wire();
+
+    private static final Set<EventName> EVENTS =
+            Set.of(EventName.PROJECT_WORK_STARTED, EventName.PROJECT_WORK_ENDED);
+
+    private static final String TYPE = "ProjectWorkChangedEvent";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     * @throws IllegalArgumentException if the event is none this payload belongs to
+     */
     public ProjectWorkChangedEvent {
+        Objects.requireNonNull(event, "event");
+        if (!EVENTS.contains(event)) {
+            throw new IllegalArgumentException("ProjectWorkChangedEvent carries no " + event.wire());
+        }
         Objects.requireNonNull(projectId, "projectId");
-        changeType = changeType != null ? changeType : "changed";
     }
 
     /**
-     * Converts to JSON tree map.
-     *
-     * @return map representation
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("project_id", projectId);
-        map.put("change_type", changeType);
-        map.put("active_plans_count", activePlansCount);
-        map.put("active_epics_count", activeEpicsCount);
-        map.put("needs_operator_count", needsOperatorCount);
         return map;
     }
 
     /**
-     * Serializes to JSON string.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from JSON tree map.
-     *
-     * @param map map representation
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param event the name of the event that carried the payload
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
-    public static ProjectWorkChangedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var projectId = JsonTree.string(map, "project_id");
-        if (projectId == null) {
-            projectId = JsonTree.string(map, "projectId");
-        }
-        if (projectId == null) {
-            throw new JsonFormatException("Missing project_id in ProjectWorkChangedEvent");
-        }
-        var changeType = JsonTree.string(map, "change_type");
-        if (changeType == null) {
-            changeType = JsonTree.string(map, "type");
-        }
-
-        var plansNum = JsonTree.number(map, "active_plans_count");
-        int plans = plansNum != null ? plansNum.intValue() : 0;
-
-        var epicsNum = JsonTree.number(map, "active_epics_count");
-        int epics = epicsNum != null ? epicsNum.intValue() : 0;
-
-        var needsNum = JsonTree.number(map, "needs_operator_count");
-        int needs = needsNum != null ? needsNum.intValue() : 0;
-
-        // an absent change type falls back to the record's default before construction
-        return new ProjectWorkChangedEvent(projectId,
-                changeType != null ? changeType : "changed", plans, epics, needs);
+    public static ProjectWorkChangedEvent fromMap(EventName event, Map<String, Object> map) throws IOException {
+        EventPayloads.requireMembers(event, map, TYPE);
+        return new ProjectWorkChangedEvent(event, EventPayloads.string(map, "project_id", TYPE));
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param json JSON string
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param event the name of the event that carried the payload
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
-    public static ProjectWorkChangedEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) {
-            throw new JsonFormatException("Expected JSON object for ProjectWorkChangedEvent");
-        }
-        return fromMap(obj);
+    public static ProjectWorkChangedEvent fromJson(EventName event, String json) throws IOException {
+        return fromMap(event, EventPayloads.read(json, TYPE));
     }
 }

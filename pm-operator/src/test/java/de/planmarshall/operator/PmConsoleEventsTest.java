@@ -84,7 +84,7 @@ class PmConsoleEventsTest {
     }
 
     @Test
-    @DisplayName("a pairing is reported once, with its check mark, whether it arrives named or typed")
+    @DisplayName("a pairing is reported once, with its check mark, and a fresh code follows it")
     void aPairingIsReportedOnce() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/web/pairings".equals(request.target())) {
@@ -98,14 +98,13 @@ class PmConsoleEventsTest {
         try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var console = new PmConsole(context(rendered));
-            console.applyConsoleEvent(null, Map.of("type", "paired", "label", label), reader);
-            console.applyConsoleEvent("device.paired", Map.of("type", "paired", "label", label), reader);
+            console.applyConsoleEvent("device.paired", Map.of("device_id", "dev-1", "label", label), reader);
         }
         var text = rendered.toString(StandardCharsets.UTF_8);
         var plain = TestText.plain(text);
         assertAll(
-                            () -> assertEquals(2, occurrences(plain, "Paired: " + label), text),
-                            () -> assertEquals(2, occurrences(plain, "✓ Paired: " + label), text),
+                            () -> assertEquals(1, occurrences(plain, "Paired: " + label), text),
+                            () -> assertEquals(1, occurrences(plain, "✓ Paired: " + label), text),
                             () -> assertTrue(plain.contains("FRESH-CODE"), text)
         );
     }
@@ -145,7 +144,7 @@ class PmConsoleEventsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"decision.withdrawn", "hold.cleared", "condition.resolved", "needs_operator.changed",
+    @ValueSource(strings = {"decision.closed", "hold.cleared", "condition.cleared", "needs_operator.changed",
                         "report.read"})
     @DisplayName("an event that can change what waits reads the badges again, even when it prints no notice")
     void aChangeOfWhatWaitsReadsTheBadges(String eventName) throws Exception {
@@ -165,7 +164,7 @@ class PmConsoleEventsTest {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var console = new PmConsole(context(rendered));
             console.applyConsoleEvent(eventName, Map.of("hold_id", "h-1"), reader);
-            console.applyConsoleEvent("task.off_track", Map.of("plan", "fix-relay"), reader);
+            console.applyConsoleEvent("task.off_track", Map.of("plan_id", "fix-relay"), reader);
             assertAll(
                                 () -> assertEquals(1, statusReads.get(), "only the change of what waits reads the state"),
                                 () -> assertEquals(List.of("1 question"), console.currentBadges())
@@ -199,7 +198,7 @@ class PmConsoleEventsTest {
                 }
             };
             var console = new PmConsole(context(rendered));
-            console.applyConsoleEvent("runtime.draining", Map.of("who", "you", "remaining_count", 1), reader);
+            console.applyConsoleEvent("runtime.draining", Map.of("asked_by", "operator", "withdrawable", true), reader);
             var line = console.readCommand(reader, new PrintWriter(rendered, true), "en");
 
             assertAll(
@@ -384,32 +383,19 @@ class PmConsoleEventsTest {
     }
 
     @Test
-    @DisplayName("reports that arrive as one count while the view is open are summarized with that count")
-    void aReportCountIsSummarized() throws Exception {
-        var count = Generators.integers(2, 50).next();
+    @DisplayName("reports that arrive while the view is open are counted one per report.sent, as the stream delivers them")
+    void reportsAreCountedOnePerEvent() throws Exception {
+        var count = Generators.integers(2, 9).next();
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var console = new PmConsole(context(rendered));
             console.enterFullScreen();
-            console.applyConsoleEvent("report.sent", Map.of("count", count, "scope", "pm-mcp-clients"), reader);
-            var printed = new StringWriter();
-            console.leaveFullScreen(new PrintWriter(printed));
-            assertTrue(printed.toString().contains(count + " new reports"), printed.toString());
-        }
-    }
-
-    @Test
-    @DisplayName("a report count that arrives serialized, as the stream delivers it, is summarized with that count")
-    void aSerializedReportCountIsSummarized() throws Exception {
-        var count = Generators.integers(2, 50).next();
-        var rendered = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
-            var reader = LineReaderBuilder.builder().terminal(terminal).build();
-            var console = new PmConsole(context(rendered));
-            console.enterFullScreen();
-            console.handleSseEvent(new SseEvent("report.sent",
-                                "{\"count\":" + count + ",\"scope\":\"pm-mcp-clients\"}", "1"), reader);
+            for (var i = 0; i < count; i++) {
+                console.handleSseEvent(new SseEvent("report.sent", "{\"report_id\":\"rep-" + i
+                                    + "\",\"kind\":\"plan.ended\",\"from\":{\"project_id\":\"pm-mcp-clients\"}}",
+                                    String.valueOf(i + 1)), reader);
+            }
             var printed = new StringWriter();
             console.leaveFullScreen(new PrintWriter(printed));
             assertTrue(printed.toString().contains(count + " new reports"), printed.toString());

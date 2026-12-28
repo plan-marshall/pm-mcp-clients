@@ -164,7 +164,7 @@ class DecompositionScenarioTest {
     }
 
     @Test
-    @DisplayName("commits an agreed cut and broadcasts the launchable plans")
+    @DisplayName("commits an agreed cut and announces the draft's new state on the epic's stream")
     void shouldCommitAndBroadcast() throws Exception {
         try (var runtime = MockRuntime.start(STATE)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -189,13 +189,10 @@ class DecompositionScenarioTest {
 
                 var updated = sse.next();
                 assertNotNull(updated);
-                assertEquals("epic.decomposition_updated", updated.event());
-
-                var launchable = sse.next();
-                assertNotNull(launchable);
-                assertEquals("epic.launchable", launchable.event());
-                var data = JsonTree.asObject(JsonTree.parse(launchable.data()));
-                assertEquals("relay-hardening", JsonTree.string(data, "epic_id"));
+                assertEquals("epic.decomposition_changed", updated.event());
+                var data = JsonTree.asObject(JsonTree.parse(updated.data()));
+                assertEquals("commit", JsonTree.string(data, "state"));
+                assertEquals("relay-hardening", JsonTree.string(JsonTree.object(data, "scope"), "id"));
             }
         }
     }

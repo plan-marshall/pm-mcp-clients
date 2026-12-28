@@ -63,6 +63,12 @@ class SystemFullScreenTest {
                         {"version":"0.9.1","state":"draining","drain_remaining_count":3}
                         """;
 
+    /** What the status says is left while it drains: the event names none of it. */
+    private static final String STATUS_DRAINING_TWO_NAMED = """
+                        {"version":"0.9.1","state":"draining","drain_remaining_count":2,
+                         "drain_remaining_items":["build of fix-relay","task of relay-docs"]}
+                        """;
+
     private static final String STATUS_DRAINING_FIVE = """
                         {"version":"0.9.1","state":"draining","drain_remaining_count":5}
                         """;
@@ -411,15 +417,14 @@ class SystemFullScreenTest {
     }
 
     @Test
-    @DisplayName("while the runtime drains, the progress line stands below the header")
+    @DisplayName("while the runtime drains, the progress line below the header names what the status says is left")
     void showsTheDrainingLine() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var context = createContext(virtual);
             var thread = startAndOpenSystem(virtual, createApp(context, virtual));
 
-            sendEvent("runtime.draining", "{\"who\":\"you\",\"remaining_count\":2,"
-                                + "\"remaining_items\":[\"build of fix-relay\",\"task of relay-docs\"],"
-                                + "\"withdrawable\":true}");
+            statusBody.set(STATUS_DRAINING_TWO_NAMED);
+            sendEvent("runtime.draining", "{\"asked_by\":\"operator\",\"withdrawable\":true,\"then\":\"exit\"}");
 
             await(() -> shows(virtual, "Stopping when what runs is done"));
             await(() -> shows(virtual, "2 left: build of fix-relay, task of relay-docs"));
@@ -441,9 +446,8 @@ class SystemFullScreenTest {
             var context = createContext(virtual);
             var thread = startAndOpenSystem(virtual, createApp(context, virtual));
 
-            sendEvent("runtime.draining", "{\"who\":\"you\",\"remaining_count\":2,"
-                                + "\"remaining_items\":[\"build of fix-relay\",\"task of relay-docs\"],"
-                                + "\"withdrawable\":true}");
+            statusBody.set(STATUS_DRAINING_TWO_NAMED);
+            sendEvent("runtime.draining", "{\"asked_by\":\"operator\",\"withdrawable\":true,\"then\":\"exit\"}");
             await(() -> shows(virtual, "Stopping when what runs is done"));
 
             statusBody.set(status);
@@ -658,26 +662,57 @@ class SystemFullScreenTest {
         }
 
         @Test
-        @DisplayName("a status read leaves the line a progress event wrote alone")
-        void aStatusReadLeavesTheEventLineAlone() throws Exception {
+        @DisplayName("the line of a drain names what the status says is left and who the event says asked")
+        void theDrainLineNamesWhatIsLeftAndWhoAsked() throws Exception {
             try (var virtual = VirtualScreenTerminal.create(120, 30)) {
                 var context = createContext(virtual);
                 var thread = startAndOpenSystem(virtual, createApp(context, virtual));
-                sendEvent("runtime.draining", "{\"who\":\"you\",\"remaining_count\":2,"
-                                    + "\"remaining_items\":[\"build of fix-relay\",\"task of relay-docs\"],"
-                                    + "\"withdrawable\":true}");
-                await(() -> shows(virtual, "2 left: build of fix-relay, task of relay-docs"));
+                statusBody.set(STATUS_DRAINING_TWO_NAMED);
+
+                sendEvent("runtime.draining", "{\"asked_by\":\"signal\",\"withdrawable\":false,\"then\":\"exit\"}");
+
+                await(() -> shows(virtual,
+                                    "Stopping when what runs is done \u00b7 2 left: build of fix-relay, task of relay-docs"
+                                                        + " \u00b7 by a signal"));
+
+                virtual.type("q");
+                join(thread);
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"operator,asked in a client", "signal,by a signal", "service_manager,by the service manager"})
+        @DisplayName("a drain whose status cannot be read shows the plain line with who the event says asked")
+        void aDrainWithoutAReadableStatusShowsThePlainLine(String askedBy, String asked) throws Exception {
+            try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+                var context = createContext(virtual);
+                var thread = startAndOpenSystem(virtual, createApp(context, virtual));
+                statusCode.set(500);
+
+                sendEvent("runtime.draining",
+                                    "{\"asked_by\":\"" + askedBy + "\",\"withdrawable\":false,\"then\":\"exit\"}");
+
+                await(() -> shows(virtual, "draining \u00b7 " + asked));
+
+                virtual.type("q");
+                join(thread);
+            }
+        }
+
+        @Test
+        @DisplayName("a status read after the event follows the status: the line is never older than the last read")
+        void aStatusReadAfterTheEventFollowsTheStatus() throws Exception {
+            try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+                var context = createContext(virtual);
+                var thread = startAndOpenSystem(virtual, createApp(context, virtual));
+                statusBody.set(STATUS_DRAINING_TWO_NAMED);
+                sendEvent("runtime.draining", "{\"asked_by\":\"operator\",\"withdrawable\":true,\"then\":\"exit\"}");
+                await(() -> shows(virtual, "2 left: build of fix-relay, task of relay-docs \u00b7 asked in a client"));
 
                 statusBody.set(STATUS_DRAINING_FIVE);
-                var reads = statusReads.get();
-                var snapshots = systemTargets.size();
-                virtual.typeUntil("r", () -> statusReads.get() > reads);
-                await(() -> systemTargets.size() > snapshots);
-                // The move proves that a frame was drawn after the read, so the line below is not the old one.
-                virtual.typeUntil("j", () -> !selectedRow(virtual).contains("Runtime"));
-                assertTrue(shows(virtual, "2 left: build of fix-relay, task of relay-docs"),
-                                    virtual.screen().lines().toString());
-                assertFalse(shows(virtual, "5 left"), virtual.screen().lines().toString());
+                virtual.typeUntil("r", () -> shows(virtual, "draining \u00b7 5 left \u00b7 asked in a client"));
+
+                assertFalse(shows(virtual, "2 left"), virtual.screen().lines().toString());
 
                 virtual.type("q");
                 join(thread);

@@ -161,14 +161,14 @@ final class StartRegistry {
     private static final String PREFIX_ENTRY = "ent-";
     private static final String ADD_PREFIX = "add_";
     private static final String PATH_SEPARATOR = "/";
-    private static final String EVENT_EPIC_STARTED = "epic.started";
-    private static final String EVENT_PLAN_STARTED = "plan.started";
+    private static final String EVENT_SCOPE_STARTED = "scope.started";
+    private static final String KIND_EPIC = "epic";
+    private static final String KIND_PLAN = "plan";
     private static final String EVENT_ENTRY_ABANDONED = "entry.abandoned";
     private static final String KEY_UNTRUSTED = "untrusted";
     private static final String KEY_OPERATOR_AUTHORED = "operator_authored";
     private static final String KEY_ADDITIONS = "additions";
     private static final String KEY_DELETIONS = "deletions";
-    private static final String KEY_PLAN_ID = "plan_id";
     private static final String KEY_EPIC_ID = "epic_id";
     private static final String KEY_START = "start";
     private static final String KEY_END = "end";
@@ -1198,11 +1198,9 @@ final class StartRegistry {
             return;
         }
         entry.created = true;
-        var idKey = entry.kind.epic() ? KEY_EPIC_ID : KEY_PLAN_ID;
-        var event = entry.kind.epic() ? EVENT_EPIC_STARTED : EVENT_PLAN_STARTED;
         var name = entry.title != null ? entry.title : "";
-        events.add(new StartEvent(event, Map.of(idKey, entry.planId, KEY_PROJECT_ID,
-                entry.projectId, KEY_TITLE, name, KEY_ENTRY_ID, entry.entryId)));
+        events.add(new StartEvent(EVENT_SCOPE_STARTED, CatalogueEvents.scopeStarted(
+                entry.kind.epic() ? KIND_EPIC : KIND_PLAN, entry.planId, entry.projectId, name, entry.entryId)));
     }
 
     /**
@@ -1243,8 +1241,9 @@ final class StartRegistry {
     }
 
     private StartStateResource abandon(StartEntry entry, List<StartEvent> events) {
-        events.add(new StartEvent(EVENT_ENTRY_ABANDONED, Map.of(KEY_ENTRY_ID, entry.entryId,
-                KEY_PROJECT_ID, entry.projectId)));
+        // The event has no member: the entry it is about is its scope, which the mock derives.
+        events.add(new StartEvent(EVENT_ENTRY_ABANDONED, CatalogueEvents.withOwn(Map.of(),
+                Map.of(KEY_ENTRY_ID, entry.entryId, KEY_PROJECT_ID, entry.projectId))));
         var representation = representation(entry);
         entries.remove(entry.entryId);
         return representation;
@@ -1271,8 +1270,8 @@ final class StartRegistry {
         entry.title = entry.adoptable.stream().filter(epic -> epic.epicId().equals(epicId))
                 .map(AdoptableEpic::title).findFirst().orElse(epicId);
         entry.created = true;
-        events.add(new StartEvent(EVENT_EPIC_STARTED, Map.of(KEY_EPIC_ID, epicId,
-                KEY_PROJECT_ID, entry.projectId, KEY_TITLE, entry.title, KEY_ENTRY_ID, entry.entryId)));
+        events.add(new StartEvent(EVENT_SCOPE_STARTED, CatalogueEvents.scopeStarted(
+                KIND_EPIC, epicId, entry.projectId, entry.title, entry.entryId)));
     }
 
     private void retryAdoption(StartEntry entry) {

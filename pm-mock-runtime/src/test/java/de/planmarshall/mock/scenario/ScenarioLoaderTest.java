@@ -9,6 +9,7 @@
  */
 package de.planmarshall.mock.scenario;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -123,7 +124,7 @@ class ScenarioLoaderTest {
                         { "after_ms": %8$d, "event": "check.result",
                           "data": { "event": "check.result", "at": "2026-10-16T12:00:00Z",
                                     "scope": { "kind": "machine" },
-                                    "id": "version", "result": "pass" } }
+                                    "check_id": "version", "result": "pass" } }
                       ],
                       "auto": {
                         "after_ms": %9$d,
@@ -354,6 +355,43 @@ class ScenarioLoaderTest {
         var ex = assertThrows(ScenarioValidationException.class,
                 () -> ScenarioLoader.load(json, "test.json"));
         assertEquals("representation", ex.field());
+    }
+
+    static Stream<Arguments> waitsThatCouldNotBeAnnounced() {
+        return Stream.of(
+                Arguments.of("a start that is no instant",
+                        "{\"plan_id\":\"p\",\"state_entered_at\":\"yesterday\"}", "yesterday"),
+                Arguments.of("a member the catalogue does not give the wait",
+                        "{\"plan_id\":\"p\",\"state_entered_at\":\"2026-11-03T08:51:46Z\","
+                                + "\"wait\":{\"group\":\"operator\",\"expected_seconds\":5}}",
+                        "wait.expected_seconds"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("waitsThatCouldNotBeAnnounced")
+    @DisplayName("refuses a plan's wait that plan.wait_changed could not carry, in a route and in a state's own")
+    void refusesAWaitThatCouldNotBeAnnounced(String fault, String row, String named) {
+        var project = Generators.letterStrings(4, 9).next().toLowerCase();
+        var route = "GET /api/v1/projects/" + project;
+        var state = "{\"representation\":{\"scope\":{\"kind\":\"machine\"},\"state\":{\"state_id\":\"a.b\"},"
+                + "\"facts\":{%s},\"links\":[]}}";
+        var inARoute = "{\"format_version\":1,\"name\":\"w\",\"start\":\"a.b\",\"routes\":{\"" + route
+                + "\":{\"representation\":{\"plans\":[" + row + "]}}},\"states\":{\"a.b\":"
+                + state.formatted("") + "}}";
+        var inAState = "{\"format_version\":1,\"name\":\"w\",\"start\":\"a.b\",\"states\":{\"a.b\":"
+                + state.formatted("\"runtime\":{\"routes\":{\"" + route
+                + "\":{\"epics\":[{\"plans\":[" + row + "]}]}}}") + "}}";
+
+        var ofTheRoute = assertThrows(ScenarioValidationException.class, () -> ScenarioLoader.load(inARoute, "w"), fault);
+        var ofTheState = assertThrows(ScenarioValidationException.class, () -> ScenarioLoader.load(inAState, "w"), fault);
+
+        assertAll(
+                () -> assertNull(ofTheRoute.state()),
+                () -> assertEquals("routes." + route, ofTheRoute.field()),
+                () -> assertTrue(ofTheRoute.getMessage().contains(named), ofTheRoute.getMessage()),
+                () -> assertEquals("a.b", ofTheState.state()),
+                () -> assertEquals("representation.facts.runtime.routes." + route, ofTheState.field()),
+                () -> assertTrue(ofTheState.getMessage().contains(named), ofTheState.getMessage()));
     }
 
     @Test

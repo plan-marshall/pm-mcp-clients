@@ -86,18 +86,18 @@ class NarrowedCatchBehaviourTest {
         try (var runtime = MockRuntime.start(StandardScenarios.STATUS_ONLY)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
-            var event = "test." + Generators.letterStrings(2, 10).next();
+            var event = "check.result";
             var marker = Generators.letterStrings(4, 10).next();
             var data = Map.of(
                     "at", Generators.letterStrings(2, 10).next(),
                     "scope", Map.of("kind", "x-" + Generators.letterStrings(2, 10).next()),
-                    "marker", marker);
-            var body = JsonTree.write(Map.of("event", event, "data", data));
+                    "check_id", marker);
+            var body = Broadcasts.body(event, data);
 
             try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
                 assertTrue(exchange.isEventStream());
 
-                var response = client.send(HttpRequest.json("POST", "/mock/broadcast", body)
+                var response = client.send(HttpRequest.json("POST", "/mock/broadcast", Broadcasts.sorted(body))
                         .withHeader("Authorization", auth));
                 assertEquals(200, response.status());
                 var echoed = JsonTree.asObject(JsonTree.parse(response.bodyText()));
@@ -111,7 +111,7 @@ class NarrowedCatchBehaviourTest {
                         "a malformed at falls back to a valid instant");
                 assertEquals("runtime", JsonTree.string(JsonTree.object(envelope, "scope"), "kind"),
                         "a malformed scope falls back to the runtime scope");
-                assertEquals(marker, JsonTree.string(envelope, "marker"), "a payload member is preserved");
+                assertEquals(marker, JsonTree.string(envelope, "check_id"), "a payload member is preserved");
             }
         }
     }

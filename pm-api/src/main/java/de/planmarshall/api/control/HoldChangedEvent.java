@@ -13,120 +13,93 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * A server-sent event of a hold opening, changing, or clearing (UC-CTL-4).
+ * A hold opened, changed or cleared ({@code hold.opened}, {@code hold.changed}, {@code hold.cleared},
+ * PM-ARCH-11). What is held is the scope of the event's envelope and no member of the payload.
  *
- * <p>The event catalogue names the three events {@code hold.opened}, {@code hold.changed}, and
- * {@code hold.cleared}; the one carrying the change names it in {@link #event()}.
- *
- * @param event       the event name
- * @param holdId      the hold's identifier
- * @param subjectId   the plan or epic that is held
- * @param subjectKind {@code "plan"} or {@code "epic"}
- * @param kind        the hold's kind, or {@code null} when it cleared
- * @param cause       what holds the subject, or {@code null} when it cleared
+ * @param event     the name of the event that carries the payload
+ * @param holdId    the hold
+ * @param kind      the hold's kind
+ * @param clearedBy what cleared the hold, {@code act} or {@code self}; {@code null} unless it cleared
  */
-public record HoldChangedEvent(
-        String event,
-        String holdId,
-        String subjectId,
-        String subjectKind,
-        @Nullable String kind,
-        @Nullable String cause
-) {
+public record HoldChangedEvent(EventName event, String holdId, String kind, @Nullable String clearedBy) {
 
     /** Event name when a hold opens. */
-    public static final String EVENT_OPENED = "hold.opened";
+    public static final String EVENT_OPENED = EventName.HOLD_OPENED.wire();
 
-    /** Event name when a hold's cause or attempts change. */
-    public static final String EVENT_CHANGED = "hold.changed";
+    /** Event name when a hold changes. */
+    public static final String EVENT_CHANGED = EventName.HOLD_CHANGED.wire();
 
     /** Event name when a hold clears. */
-    public static final String EVENT_CLEARED = "hold.cleared";
+    public static final String EVENT_CLEARED = EventName.HOLD_CLEARED.wire();
 
-    private static final String DEFAULT_SUBJECT_KIND = "plan";
+    private static final Set<EventName> EVENTS =
+            Set.of(EventName.HOLD_OPENED, EventName.HOLD_CHANGED, EventName.HOLD_CLEARED);
 
+    private static final String TYPE = "HoldChangedEvent";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     * @throws IllegalArgumentException if the event is none this payload belongs to
+     */
     public HoldChangedEvent {
         Objects.requireNonNull(event, "event");
+        if (!EVENTS.contains(event)) {
+            throw new IllegalArgumentException("HoldChangedEvent carries no " + event.wire());
+        }
         Objects.requireNonNull(holdId, "holdId");
-        Objects.requireNonNull(subjectId, "subjectId");
-        subjectKind = subjectKind != null && !subjectKind.isBlank() ? subjectKind : DEFAULT_SUBJECT_KIND;
+        Objects.requireNonNull(kind, "kind");
     }
 
     /**
-     * Converts to JSON tree map.
-     *
-     * @return map representation
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
         map.put("hold_id", holdId);
-        map.put("subject_id", subjectId);
-        map.put("subject_kind", subjectKind);
-        if (kind != null) {
-            map.put("kind", kind);
-        }
-        if (cause != null) {
-            map.put("cause", cause);
+        map.put("kind", kind);
+        if (clearedBy != null && event == EventName.HOLD_CLEARED) {
+            map.put("cleared_by", clearedBy);
         }
         return map;
     }
 
     /**
-     * Serializes to JSON string.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from JSON tree map.
-     *
-     * @param event the event name
-     * @param map   map representation
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param event the name of the event that carried the payload
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
-    public static HoldChangedEvent fromMap(String event, Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var holdId = JsonTree.string(map, "hold_id");
-        if (holdId == null) {
-            throw new JsonFormatException("Missing hold_id in HoldChangedEvent");
-        }
-        var subjectId = JsonTree.string(map, "subject_id");
-        if (subjectId == null) {
-            subjectId = JsonTree.string(map, "plan_id");
-        }
-        if (subjectId == null) {
-            subjectId = holdId;
-        }
-        var subjectKind = JsonTree.string(map, "subject_kind");
-        return new HoldChangedEvent(event, holdId, subjectId,
-                subjectKind != null && !subjectKind.isBlank() ? subjectKind : DEFAULT_SUBJECT_KIND,
-                JsonTree.string(map, "kind"),
-                JsonTree.string(map, "cause"));
+    public static HoldChangedEvent fromMap(EventName event, Map<String, Object> map) throws IOException {
+        EventPayloads.requireMembers(event, map, TYPE);
+        return new HoldChangedEvent(
+                event,
+                EventPayloads.string(map, "hold_id", TYPE),
+                EventPayloads.string(map, "kind", TYPE),
+                event == EventName.HOLD_CLEARED ? EventPayloads.string(map, "cleared_by", TYPE) : null);
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param event the event name
-     * @param json  JSON string
-     * @return parsed event
-     * @throws IOException on format failure
+     * @param event the name of the event that carried the payload
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
-    public static HoldChangedEvent fromJson(String event, String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) {
-            throw new JsonFormatException("Expected JSON object for HoldChangedEvent");
-        }
-        return fromMap(event, obj);
+    public static HoldChangedEvent fromJson(EventName event, String json) throws IOException {
+        return fromMap(event, EventPayloads.read(json, TYPE));
     }
 }

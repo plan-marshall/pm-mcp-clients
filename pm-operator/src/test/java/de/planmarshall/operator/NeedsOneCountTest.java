@@ -205,10 +205,10 @@ class NeedsOneCountTest {
         var differ = new NeedsOperatorNotices();
         var link = "/api/v1/items/" + Generators.letterStrings(1, 12).next();
         differ.noticesOf("en", "needs_operator.changed",
-                            Map.of("kind", "none", "count", 0,
+                            Map.of("kind", "machine",
                                                 "needs_operator", Map.of("count", 0, "items", List.of())));
         var notices = differ.noticesOf("en", "needs_operator.changed",
-                            Map.of("kind", "none", "count", 1,
+                            Map.of("kind", "machine",
                                                 "needs_operator", Map.of("count", 1,
                                                                     "items", List.of(Map.of("kind", kind.value(),
                                                                                         "link", link)))));
@@ -231,10 +231,10 @@ class NeedsOneCountTest {
         var differ = new NeedsOperatorNotices();
         // The first summary of a place is its baseline.
         differ.noticesOf("en", "needs_operator.changed",
-                            Map.of("kind", "none", "count", 0,
+                            Map.of("kind", "machine",
                                                 "needs_operator", Map.of("count", 0, "items", List.of())));
         var addition = differ.noticesOf("en", "needs_operator.changed",
-                            Map.of("kind", "credential", "count", 1,
+                            Map.of("kind", "machine",
                                                 "needs_operator", Map.of("count", 1, "items", List.of(
                                                                     Map.of("kind", "credential",
                                                                                         "link", "/api/v1/credentials/github")))));
@@ -243,7 +243,7 @@ class NeedsOneCountTest {
                             addition.getFirst().text());
 
         var cleanup = differ.noticesOf("en", "needs_operator.changed",
-                            Map.of("kind", "cleanup_due", "count", 2,
+                            Map.of("kind", "machine",
                                                 "needs_operator", Map.of("count", 2, "items", List.of(
                                                                     Map.of("kind", "credential",
                                                                                         "link", "/api/v1/credentials/github"),
@@ -255,10 +255,10 @@ class NeedsOneCountTest {
         // A credential without a key names the catalogue's own word, never an English literal.
         var noKeyDiffer = new NeedsOperatorNotices();
         noKeyDiffer.noticesOf("de", "needs_operator.changed",
-                            Map.of("kind", "none", "count", 0,
+                            Map.of("kind", "machine",
                                                 "needs_operator", Map.of("count", 0, "items", List.of())));
         var noKey = noKeyDiffer.noticesOf("de", "needs_operator.changed",
-                            Map.of("kind", "credential", "count", 1,
+                            Map.of("kind", "machine",
                                                 "needs_operator", Map.of("count", 1, "items", List.of(
                                                                     Map.of("kind", "credential")))));
         assertTrue(noKey.getFirst().text().contains("unbekannt"), noKey.getFirst().text());

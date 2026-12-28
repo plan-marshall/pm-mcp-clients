@@ -90,6 +90,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 @EnabledOnOs({OS.MAC, OS.LINUX})
 class OverviewFullScreenAppTest {
 
+    /** A plan's question as the runtime announces it: by its address and its revision. */
+    private static final String QUESTION_JSON = """
+                        {"event":"decision.opened","scope":{"kind":"plan","id":"pln-console-history"},
+                         "address":"pln-console-history/Q-1","revision":1}
+                        """;
+
     private static final String STATUS_JSON = """
                         {
                           "status": "ready",
@@ -344,8 +350,7 @@ class OverviewFullScreenAppTest {
     @Test
     @DisplayName("a changed epic mark is read again")
     void epicMarkChangeIsStructural() {
-        assertTrue(OverviewFullScreenApp.isStructuralChange("epic.mark_changed", ""));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "epic.mark_changed"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("epic.mark_changed"));
     }
 
     private static String marked(String json, String letters) {
@@ -401,32 +406,24 @@ class OverviewFullScreenAppTest {
     @Test
     @DisplayName("isStructuralChange detects prefix matches, specific events, and non-structural events")
     void isStructuralChange() {
-        assertTrue(OverviewFullScreenApp.isStructuralChange("project.created", ""));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("phase.entered", ""));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("scope.changed", ""));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("hold.acquired", ""));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("condition.met", ""));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("task.completed", ""));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("needs_operator.changed", ""));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("reset", ""));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("plan.change_captured", ""),
+        assertTrue(OverviewFullScreenApp.isStructuralChange("project.created"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("phase.entered"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("scope.changed"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("hold.acquired"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("condition.met"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("task.completed"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("needs_operator.changed"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("reset"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("plan.change_captured"),
                             "a capture is read again, as the design's Live section says");
 
-        // By type
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "project.something"));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "phase.state"));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "scope.defined"));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "hold.released"));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "condition.unmet"));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "state.entered"));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "state.left"));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "instance.changed"));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "needs_operator.changed"));
-        assertTrue(OverviewFullScreenApp.isStructuralChange("", "reset"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("state.entered"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("state.left"));
+        assertTrue(OverviewFullScreenApp.isStructuralChange("instance.changed"));
 
         // Non-structural
-        assertFalse(OverviewFullScreenApp.isStructuralChange("chat.message", "message"));
-        assertFalse(OverviewFullScreenApp.isStructuralChange("", "ping"));
+        assertFalse(OverviewFullScreenApp.isStructuralChange("chat.ended"));
+        assertFalse(OverviewFullScreenApp.isStructuralChange(""));
     }
 
     @Test
@@ -482,17 +479,6 @@ class OverviewFullScreenAppTest {
                             .id();
     }
 
-    @Test
-    @DisplayName("countOf handles report counts and caps at 10000")
-    void countOf() {
-        assertEquals(5, OverviewFullScreenApp.countOf(Map.of("count", 5), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(10_000, OverviewFullScreenApp.countOf(Map.of("count", 50_000), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(1, OverviewFullScreenApp.countOf(Map.of("count", 1), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(1, OverviewFullScreenApp.countOf(Map.of("count", 0), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(1, OverviewFullScreenApp.countOf(Map.of(), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(1, OverviewFullScreenApp.countOf(Map.of("count", 10), ConsoleNoticeBuffer.Category.DECISION));
-    }
-
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "   ", "{not-valid-json", "[]"})
@@ -506,7 +492,7 @@ class OverviewFullScreenAppTest {
         requestCounts.clear();
 
         // The name alone would hold a notice and read the levels again.
-        app.handleLiveEvent("decision", data);
+        app.handleLiveEvent("decision.opened", data);
         app.handleLiveEvent("project.updated", data);
 
         assertFalse(notices.hasHeldNotices());
@@ -523,14 +509,14 @@ class OverviewFullScreenAppTest {
         notices.activate();
         assertFalse(notices.hasHeldNotices());
 
-        app.handleLiveEvent("decision", "{\"type\":\"decision\",\"message\":\"Need approval\"}");
+        app.handleLiveEvent("decision.opened", QUESTION_JSON);
 
         assertTrue(notices.hasHeldNotices());
 
         needsJson = THREE_NEEDS_JSON;
         assertFalse(lines(app).contains("Stalled epic"), lines(app));
 
-        app.handleLiveEvent("project.updated", "{\"type\":\"project.updated\",\"project_id\":\"pm-mcp-clients\"}");
+        app.handleLiveEvent("project.updated", "{\"event\":\"project.updated\"}");
 
         assertTrue(lines(app).contains("Stalled epic"), lines(app));
     }
@@ -638,7 +624,7 @@ class OverviewFullScreenAppTest {
 
         await("the failed read tried again", () -> requestsOf(path) >= reads + 2);
         assertFalse(app.buildScreen().connected(), "what is shown may be older than the loss");
-        Objects.requireNonNull(events).send("decision", "{\"type\":\"decision\",\"message\":\"Need approval\"}");
+        Objects.requireNonNull(events).send("decision.opened", QUESTION_JSON);
         await("the live event", notices::hasHeldNotices);
         failingPath = null;
         await("the connection", () -> app.buildScreen().connected());
@@ -750,11 +736,11 @@ class OverviewFullScreenAppTest {
         eventsServed = true;
         await("the reading after the loss", () -> requestsOf(path) == reads + 1);
 
-        Objects.requireNonNull(events).send(event, "{\"type\":\"" + event + "\"}");
+        Objects.requireNonNull(events).send(event, "{\"event\":\"" + event + "\"}");
         await("the reading the event asks for", () -> requestsOf(path) == reads + readsBefore);
         // The listener has handled the event once it takes the next one.
         if (readsBefore == 1) {
-            events.send("decision", "{\"type\":\"decision\",\"message\":\"Need approval\"}");
+            events.send("decision.opened", QUESTION_JSON);
             await("the event after it", notices::hasHeldNotices);
         }
         heldRead.countDown();
@@ -950,7 +936,7 @@ class OverviewFullScreenAppTest {
         await("the project on the screen", () -> virtual.lines().getFirst().contains("pm-mcp-clients"));
         var reads = requestsOf(path);
         heldPath = path;
-        Objects.requireNonNull(events).send("phase.changed", "{\"type\":\"phase.changed\"}");
+        Objects.requireNonNull(events).send("phase.changed", "{\"event\":\"phase.changed\"}");
         await("the reading of the event", () -> requestsOf(path) == reads + 1);
 
         virtual.type("\t");

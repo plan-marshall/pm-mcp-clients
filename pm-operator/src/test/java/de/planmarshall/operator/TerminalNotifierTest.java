@@ -171,8 +171,7 @@ class TerminalNotifierTest {
             new PmConsole(context).applyConsoleEvent("decision.opened", Map.of(
                                                     "event", "decision.opened",
                                                     "scope", Map.of("kind", "plan", "id", plan),
-                                                    "data", Map.of("decision", Map.of(
-                                                                        "id", decision, "subject", "plan " + plan, "blocks", "plan"))),
+                                                    "address", plan + "/" + decision, "revision", 1),
                                 reader);
             terminal.writer().flush();
         }

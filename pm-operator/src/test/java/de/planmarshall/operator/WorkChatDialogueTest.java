@@ -1721,7 +1721,7 @@ class WorkChatDialogueTest {
                                     ClientEnvironment.capture(env), virtual::terminal, null);
                 var broadcast = mockContext.runtime(true).send(HttpRequest.json(
                                     "POST", "/mock/broadcast",
-                                    "{\"event\":\"phase.changed\",\"data\":{\"plan_id\":\"fix-relay\",\"new_phase\":\"sanity-check\"}}"));
+                                    "{\"event\":\"phase.changed\",\"data\":{\"plan_id\":\"fix-relay\",\"phase\":\"sanity-check\"}}"));
                 assertEquals(200, broadcast.status(), broadcast.bodyText());
                 var out = new StringWriter();
                 virtual.type("q\n");

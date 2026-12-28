@@ -34,10 +34,8 @@ import de.planmarshall.api.report.ReportSentEvent;
  * resolves the {@code kind} member of the hold's payload through {@link #fromType} — the hold kinds
  * are exactly the operator-wait kinds of {@link NeedsOperatorKind}.
  *
- * <p>{@link #LANDING_FAILED} accepts the event name {@code landing.failed}, which no member of
- * {@link EventName} carries today: the runtime reports a failed landing as a hold of kind
- * {@code landing_failed} ({@code hold.opened}). The name is kept because the event contract of
- * CLI-UC-P-04 names it.
+ * <p>{@link #LANDING_FAILED} has no event of its own: the runtime reports a failed landing as a hold
+ * of kind {@code landing_failed} ({@code hold.opened}), which the client resolves like every hold.
  *
  * <p>The chat's events ({@code chat.turn.started}, {@code chat.turn.delta}, {@code chat.turn.progress},
  * {@code chat.turn.completed}, {@code chat.proposal}, {@code chat.ended}) and {@code plan.revision_queued}
@@ -89,7 +87,7 @@ public enum EventKind {
     HELD(NeedsOperatorKind.HELD.value(), List.of("held"), List.of()),
 
     /** An epic's landing failed. */
-    LANDING_FAILED(NeedsOperatorKind.LANDING_FAILED.value(), List.of("landing_failed"), List.of("landing.failed")),
+    LANDING_FAILED(NeedsOperatorKind.LANDING_FAILED.value(), List.of("landing_failed"), List.of()),
 
     /** New findings arrived. */
     FINDINGS(NeedsOperatorKind.FINDINGS.value(), List.of("findings"), List.of()),

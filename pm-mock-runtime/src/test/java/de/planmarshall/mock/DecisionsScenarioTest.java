@@ -377,8 +377,8 @@ class DecisionsScenarioTest {
                         () -> assertEquals(kind, scope.get("kind")),
                         () -> assertEquals(id, scope.get("id")),
                         () -> assertEquals(project, scope.get("project_id")),
-                        () -> assertTrue(String.valueOf(data.get("address")).endsWith("/" + data.get("id")),
-                                data.toString()));
+                        () -> assertTrue(String.valueOf(data.get("address"))
+                                .endsWith(path.substring(path.lastIndexOf('/'))), data.toString()));
             }
         }
 
@@ -436,8 +436,8 @@ class DecisionsScenarioTest {
                 scope.put("id", id);
                 scope.put("project_id", project);
 
-                var answer = post(runtime, "/mock/broadcast", JsonTree.write(Map.of("event", "decision.answered",
-                        "data", Map.of("id", "Q-907", "scope", scope))));
+                var answer = post(runtime, "/mock/broadcast", Broadcasts.sorted(JsonTree.write(Map.of("event", "decision.answered",
+                        "data", Map.of("id", "Q-907", "scope", scope)))));
 
                 assertAll(
                         () -> assertEquals(200, answer.status(), answer.bodyText()),
@@ -480,15 +480,14 @@ class DecisionsScenarioTest {
         @Test
         @DisplayName("a simulated opening that says only its subject is announced as the runtime announces it")
         void simulatedOpening() throws Exception {
-            var opened = eventData("decision.opened", runtime -> post(runtime, "/mock/broadcast", """
-                    {"event":"decision.opened","data":{"id":"Q-907","revision":1,"subject":"plan storage-v2"}}"""));
-            var decision = JsonTree.asObject(opened.get("decision"));
+            var opened = eventData("decision.opened", runtime -> post(runtime, "/mock/broadcast", Broadcasts.sorted("""
+                    {"event":"decision.opened","data":{"id":"Q-907","revision":1,"subject":"plan storage-v2"}}""")));
 
             assertAll(opened.toString(),
                     () -> assertEquals("storage-v2/Q-907", opened.get("address")),
+                    () -> assertEquals(1, JsonTree.integer(opened, "revision")),
                     () -> assertEquals("plan", JsonTree.asObject(opened.get("scope")).get("kind")),
-                    () -> assertEquals("storage-v2/Q-907", decision.get("address")),
-                    () -> assertEquals("plan", decision.get("scope")));
+                    () -> assertNull(opened.get("decision"), "a client reads the decision at its address"));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -497,13 +496,13 @@ class DecisionsScenarioTest {
         @DisplayName("a simulated opening that names no decision is announced as it was written and opens nothing")
         void simulatedNothing(String data) throws Exception {
             var opened = eventData("decision.opened", runtime -> {
-                var answer = post(runtime, "/mock/broadcast", "{\"event\":\"decision.opened\",\"data\":" + data + "}");
+                var answer = post(runtime, "/mock/broadcast", Broadcasts.sorted("{\"event\":\"decision.opened\",\"data\":" + data + "}"));
                 assertEquals(200, answer.status(), answer.bodyText());
                 assertFalse(get(runtime, "/api/v1/decisions").bodyText().contains("Q-907"));
             });
 
             assertAll(opened.toString(),
-                    () -> assertEquals("web", opened.get("channel")),
+                    () -> assertNull(opened.get("channel"), "the catalogue gives decision.opened no channel"),
                     () -> assertNull(opened.get("address")));
         }
 
@@ -513,14 +512,15 @@ class DecisionsScenarioTest {
         void simulatedEnd(String name) throws Exception {
             var ended = eventData(name, runtime -> {
                 post(runtime, "/mock/broadcast",
-                        "{\"event\":\"" + name + "\",\"data\":{\"id\":\"Q-015\",\"channel\":\"web\"}}");
+                        Broadcasts.sorted("{\"event\":\"" + name + "\",\"data\":{\"id\":\"Q-015\",\"channel\":\"web\"}}"));
                 assertEquals(404, get(runtime, "/api/v1/epics/relay-hardening/decisions/Q-015").status());
             });
 
             assertAll(ended.toString(),
                     () -> assertEquals("relay-hardening/Q-015", ended.get("address")),
                     () -> assertEquals("epic", JsonTree.asObject(ended.get("scope")).get("kind")),
-                    () -> assertEquals("web", ended.get("channel")));
+                    () -> assertEquals("decision.answered".equals(name) ? "web" : null, ended.get("channel"),
+                            "only an answer names a channel"));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -532,7 +532,7 @@ class DecisionsScenarioTest {
                 runtime.engine().addDecisionAndBroadcast(ofAnEntry(entryId, "Q-007"));
 
                 var answer = post(runtime, "/mock/broadcast",
-                        "{\"event\":\"decision.closed\",\"data\":{\"id\":\"Q-007\"," + named + "}}");
+                        Broadcasts.sorted("{\"event\":\"decision.closed\",\"data\":{\"id\":\"Q-007\"," + named + "}}"));
 
                 assertAll(
                         () -> assertEquals(200, answer.status(), answer.bodyText()),
@@ -550,7 +550,7 @@ class DecisionsScenarioTest {
                 runtime.engine().addDecisionAndBroadcast(ofAnEntry(entryId, "Q-007"));
 
                 var answer = post(runtime, "/mock/broadcast",
-                        "{\"event\":\"decision.closed\",\"data\":{\"id\":\"Q-007\"}}");
+                        Broadcasts.sorted("{\"event\":\"decision.closed\",\"data\":{\"id\":\"Q-007\"}}"));
 
                 assertAll(
                         () -> assertEquals(400, answer.status(), answer.bodyText()),
@@ -569,9 +569,9 @@ class DecisionsScenarioTest {
             try (var runtime = MockRuntime.start(STATE)) {
                 var title = Generators.letterStrings(4, 10).next();
 
-                post(runtime, "/mock/broadcast", """
+                post(runtime, "/mock/broadcast", Broadcasts.sorted("""
                         {"event":"decision.opened","data":{"id":"Q-007","revision":%d,"subject":"plan fix-relay",
-                         "title":"%s"}}""".formatted(announced, title));
+                         "title":"%s"}}""".formatted(announced, title)));
 
                 var read = DecisionEnvelope.fromJson(
                         get(runtime, "/api/v1/plans/fix-relay/decisions/Q-007").bodyText());
@@ -608,7 +608,7 @@ class DecisionsScenarioTest {
             var data = answeredData("{\"revision\":1,\"option\":\"2\",\"channel\":\"web\"}");
 
             assertAll(
-                    () -> assertEquals("Q-007", data.get("id")),
+                    () -> assertEquals("fix-relay/Q-007", data.get("address")),
                     () -> assertEquals("cli", data.get("channel"), "the channel is the listener's"),
                     () -> assertFalse(data.containsKey("device"), data.toString()));
         }
@@ -650,7 +650,9 @@ class DecisionsScenarioTest {
             assertEquals(1, state.events().size());
             assertEquals("decision.changed", state.events().getFirst().event());
             var data = JsonTree.asObject(state.events().getFirst().data());
-            assertEquals("Q-009", JsonTree.string(data, "replaced_by"));
+            assertEquals("fix-relay/Q-007", JsonTree.string(data, "address"));
+            assertEquals("Q-009", JsonTree.string(JsonTree.object(data, EventDefinition.OWN_MEMBER), "replaced_by"),
+                    "the replacement is the mock's own fact, which no client is sent");
         }
     }
 

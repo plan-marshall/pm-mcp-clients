@@ -144,7 +144,7 @@ class NeedsAndFindScenarioTest {
                     var event = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> nextNeedsEvent(sse));
                     assertNotNull(event, "the resolved item is announced");
                     assertEquals("needs_operator.changed", JsonTree.string(event, "event"));
-                    assertEquals(11, JsonTree.integer(event, "count"));
+                    assertEquals(11, JsonTree.integer(JsonTree.object(event, "needs_operator"), "count"));
                 }
             }
         }

@@ -11,7 +11,6 @@ package de.planmarshall.mock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -137,28 +136,16 @@ class LessonSourceScenarioTest {
     }
 
     @Test
-    @DisplayName("claims a lesson with a holding premise and broadcasts source.lesson_claimed")
+    @DisplayName("claims a lesson with a holding premise")
     void shouldClaimLesson() throws Exception {
         try (var runtime = MockRuntime.start(LESSON_SOURCE)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
 
-            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
-                assertTrue(exchange.isEventStream());
-                var sse = exchange.events();
-
-                var planId = "plan-" + Generators.letterStrings(4, 10).next().toLowerCase();
-                var result = claim(client, auth, PROJECT, "les-0007", false, planId);
-                assertEquals(LessonClaimResult.STATUS_CLAIMED, result.status());
-                assertEquals(planId, result.planId());
-
-                var event = sse.next();
-                assertNotNull(event);
-                assertEquals("source.lesson_claimed", event.event());
-                var data = JsonTree.asObject(JsonTree.parse(event.data()));
-                assertEquals("les-0007", JsonTree.string(data, "lesson_id"));
-                assertEquals(planId, JsonTree.string(data, "plan_id"));
-            }
+            var planId = "plan-" + Generators.letterStrings(4, 10).next().toLowerCase();
+            var result = claim(client, auth, PROJECT, "les-0007", false, planId);
+            assertEquals(LessonClaimResult.STATUS_CLAIMED, result.status());
+            assertEquals(planId, result.planId());
 
             var remaining = listLessons(client, auth, PROJECT);
             assertFalse(remaining.stream().anyMatch(lesson -> "les-0007".equals(lesson.lessonId())));
@@ -234,29 +221,21 @@ class LessonSourceScenarioTest {
     }
 
     @Test
-    @DisplayName("retires a lesson, broadcasts source.lesson_retired, and never offers it again")
+    @DisplayName("retires a lesson and never offers it again")
     void shouldRetireLesson() throws Exception {
         try (var runtime = MockRuntime.start(LESSON_SOURCE)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
 
-            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
-                var sse = exchange.events();
+            var retireReason = Generators.letterStrings(4, 12).next();
+            var res = client.send(HttpRequest.json("POST",
+                    "/api/v1/projects/" + PROJECT + "/sources/lessons/les-0009/retire",
+                    JsonTree.write(Map.of("reason", retireReason))).withHeader("Authorization", auth));
+            assertEquals(200, res.status());
 
-                var retireReason = Generators.letterStrings(4, 12).next();
-                var res = client.send(HttpRequest.json("POST",
-                        "/api/v1/projects/" + PROJECT + "/sources/lessons/les-0009/retire",
-                        JsonTree.write(Map.of("reason", retireReason))).withHeader("Authorization", auth));
-                assertEquals(200, res.status());
-
-                var notice = LessonRetirementNotice.fromJson(res.bodyText());
-                assertTrue(notice.retired());
-                assertEquals(retireReason, notice.reason());
-
-                var event = sse.next();
-                assertNotNull(event);
-                assertEquals("source.lesson_retired", event.event());
-            }
+            var notice = LessonRetirementNotice.fromJson(res.bodyText());
+            assertTrue(notice.retired());
+            assertEquals(retireReason, notice.reason());
 
             var remaining = listLessons(client, auth, PROJECT);
             assertFalse(remaining.stream().anyMatch(lesson -> "les-0009".equals(lesson.lessonId())));

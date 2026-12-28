@@ -342,10 +342,10 @@ class ChatRevisionOrderTest {
 
                 var decisionChat = read(runtime, decisionRoutes);
                 var decisionProposal = Objects.requireNonNull(decisionChat.proposal());
-                var conflict = post(runtime, BROADCAST, JsonTree.write(Map.of("event", ChatProposalEvent.EVENT_NAME,
+                var conflict = post(runtime, BROADCAST, Broadcasts.sorted(JsonTree.write(Map.of("event", ChatProposalEvent.EVENT_NAME,
                         "data", new ChatProposalEvent(decisionChat.id(), decisionProposal.turnId(),
                         decisionProposal.replyTurnId(), ProposalKind.REVISION, ProposalState.ACCEPTED, null, null)
-                        .toMap())));
+                        .toMap()))));
                 assertEquals(409, conflict.status(), conflict.bodyText());
 
                 var afterBroadcast = read(runtime, decisionRoutes);
@@ -648,7 +648,7 @@ class ChatRevisionOrderTest {
 
     private static void broadcast(MockRuntime runtime, String event, Map<String, Object> data) throws IOException {
         var response = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.json("POST", BROADCAST,
-                JsonTree.write(Map.of("event", event, "data", data)))
+                Broadcasts.body(event, data))
                 .withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
         assertEquals(200, response.status(), response.bodyText());
     }

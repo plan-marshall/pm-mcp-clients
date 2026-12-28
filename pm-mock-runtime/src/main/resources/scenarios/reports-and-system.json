@@ -1343,11 +1343,13 @@
           "data": {
             "report_id": "rep-0150",
             "kind": "plan.ended",
-            "subject": "ended: merged (#220)",
             "event": "report.sent",
             "at": "2026-10-16T12:00:00Z",
             "scope": {
               "kind": "workspace",
+              "project_id": "pm-mcp-clients"
+            },
+            "from": {
               "project_id": "pm-mcp-clients"
             }
           }
@@ -1356,15 +1358,19 @@
           "after_ms": 2400,
           "event": "report.read",
           "data": {
-            "report_id": "rep-0150",
-            "channel": "web",
-            "device": "Firefox on mbp-oliver",
             "event": "report.read",
             "at": "2026-10-16T12:00:00Z",
             "scope": {
               "kind": "workspace",
               "project_id": "pm-mcp-clients"
-            }
+            },
+            "report_ids": [
+              "rep-0150"
+            ]
+          },
+          "mock": {
+            "channel": "web",
+            "device": "Firefox on mbp-oliver"
           }
         }
       ]
@@ -2703,12 +2709,14 @@
           "after_ms": 2000,
           "event": "system.metrics",
           "data": {
-            "cpu_percent": 9.5,
-            "tasks_running": 5,
             "event": "system.metrics",
             "at": "2026-10-16T12:00:00Z",
             "scope": {
               "kind": "machine"
+            },
+            "metrics": {
+              "cpu_percent": 9.5,
+              "tasks_running": 5
             }
           }
         }
@@ -2782,33 +2790,41 @@
           "after_ms": 800,
           "event": "runtime.draining",
           "data": {
-            "draining_by": "the console",
             "event": "runtime.draining",
             "at": "2026-10-16T12:00:00Z",
+            "scope": {
+              "kind": "machine"
+            },
+            "asked_by": "operator",
+            "withdrawable": true,
+            "then": "exit"
+          },
+          "mock": {
+            "draining_by": "the console",
             "remaining_items": [
               "execute task of fix-relay",
               "build of fix-relay"
-            ],
-            "remaining_work_count": 2,
-            "scope": {
-              "kind": "machine"
-            }
+            ]
           }
         },
         {
           "after_ms": 1800,
           "event": "runtime.draining",
           "data": {
-            "draining_by": "the console",
             "event": "runtime.draining",
             "at": "2026-10-16T12:00:02Z",
-            "remaining_items": [
-              "execute task of fix-relay"
-            ],
-            "remaining_work_count": 1,
             "scope": {
               "kind": "machine"
-            }
+            },
+            "asked_by": "operator",
+            "withdrawable": true,
+            "then": "exit"
+          },
+          "mock": {
+            "draining_by": "the console",
+            "remaining_items": [
+              "execute task of fix-relay"
+            ]
           }
         }
       ]
@@ -2916,24 +2932,26 @@
           "event": "runtime.upgrading",
           "data": {
             "version": "0.10.0",
-            "step": "preparing",
+            "step": "fetching",
             "event": "runtime.upgrading",
             "at": "2026-10-16T12:00:00Z",
             "scope": {
               "kind": "machine"
-            }
+            },
+            "withdrawable": true
           }
         },
         {
           "after_ms": 2400,
           "event": "runtime.upgraded",
           "data": {
-            "version": "0.10.0",
             "event": "runtime.upgraded",
             "at": "2026-10-16T12:00:00Z",
             "scope": {
               "kind": "machine"
-            }
+            },
+            "from_version": "0.9.1",
+            "to_version": "0.10.0"
           }
         }
       ]
@@ -2960,7 +2978,6 @@
           "after_ms": 600,
           "event": "runtime.stopping",
           "data": {
-            "when": "now",
             "then": "restart",
             "event": "runtime.stopping",
             "at": "2026-10-16T12:00:00Z",
@@ -3224,12 +3241,14 @@
           "event": "cleanup.done",
           "data": {
             "job_id": "cln-0012",
-            "freed_bytes": 1997956704,
             "event": "cleanup.done",
             "at": "2026-10-16T12:00:00Z",
             "scope": {
               "kind": "machine"
-            }
+            },
+            "deleted": 12,
+            "failed": 0,
+            "kept": 0
           }
         }
       ]

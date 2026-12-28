@@ -339,9 +339,9 @@ class FullyOnboardedScenarioTest {
                     var machineEvents = machine.events();
                     var planEvents = plan.events();
 
-                    runtime.engine().broadcast("tokens.changed", Map.of(
+                    Broadcasts.announce(runtime.engine(), "tokens.changed", Map.of(
                             "plan_id", "fix-relay", "project_id", "pm-mcp-clients",
-                            "total", Generators.integers(1, 1000).next()));
+                            "total_tokens", Generators.integers(1, 1000).next()));
 
                     var runtimeWide = assertTimeoutPreemptively(Duration.ofSeconds(5), machineEvents::next);
                     assertNotNull(runtimeWide);
@@ -350,7 +350,7 @@ class FullyOnboardedScenarioTest {
                     assertNotNull(scoped);
                     assertEquals("tokens.changed", scoped.event());
                     var data = JsonTree.asObject(JsonTree.parse(scoped.data()));
-                    assertEquals("fix-relay", JsonTree.string(data, "plan_id"));
+                    assertEquals("fix-relay", JsonTree.string(JsonTree.object(data, "scope"), "id"));
                     assertEquals("plan", JsonTree.string(JsonTree.object(data, "scope"), "kind"));
                 }
             }

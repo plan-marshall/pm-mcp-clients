@@ -15,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -56,6 +57,7 @@ import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.ChangeSize;
+import de.planmarshall.api.overview.PlanWaitChangedEvent;
 import de.planmarshall.api.overview.ProjectOverviewResponse;
 import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.process.ProcessTree;
@@ -95,6 +97,13 @@ public class ScenarioLoader {
 
     /** The member of an event and of an automatic transition that names its delay. */
     private static final String FIELD_AFTER_MS = "after_ms";
+    /** The member of an event that holds what the mock needs of the event for itself. */
+    private static final String FIELD_MOCK = "mock";
+
+    /** How the key of a route that answers what one project holds starts. */
+    public static final String PROJECT_ROUTE_PREFIX = "GET /api/v1/projects/";
+    /** How the key of a route that answers a project's ended work ends. */
+    public static final String SEGMENT_ENDED = "/ended";
 
     private static final Set<String> ROOT_FIELDS = Set.of(
             "format_version", "name", "description", "start", "pairing_code", FIELD_ROUTES, "states");
@@ -103,7 +112,10 @@ public class ScenarioLoader {
     private static final Set<String> ROUTE_FIELDS = Set.of(FIELD_STATUS, FIELD_REPRESENTATION, "headers");
     private static final Set<String> LINK_FIELDS = Set.of(
             "method", "href", FIELD_STATUS, "next", "delay_ms", "error");
-    private static final Set<String> EVENT_FIELDS = Set.of(FIELD_AFTER_MS, "event", "data");
+    private static final Set<String> EVENT_FIELDS = Set.of(FIELD_AFTER_MS, "event", "data", FIELD_MOCK);
+    /** What a scheduled event's {@code data} holds beside its payload: the envelope's own members. */
+    private static final Set<String> ENVELOPE_MEMBERS = Set.of(
+            EventEnvelope.FIELD_EVENT, EventEnvelope.FIELD_AT, EventEnvelope.FIELD_SCOPE);
     private static final Set<String> AUTO_FIELDS = Set.of(FIELD_AFTER_MS, "next");
 
     /** The engine-only fixture object a state's facts may carry. */
@@ -256,6 +268,8 @@ public class ScenarioLoader {
 
         validatePlanChanges(routes, states, identifier);
 
+        validatePlanWaits(routes, states, identifier);
+
         return new Scenario(formatVersion, name, description, start,
                 pairingCode != null && !pairingCode.isBlank() ? pairingCode : Scenario.DEFAULT_PAIRING_CODE,
                 routes, states);
@@ -378,7 +392,7 @@ public class ScenarioLoader {
         for (var index = 0; index < state.events().size(); index++) {
             var event = state.events().get(index);
             if (PlanChangeCapturedEvent.EVENT_NAME.equals(event.event())) {
-                applyScheduledCapture(event.data(), index, served, retained, scenario, stateId);
+                applyScheduledCapture(knownOf(event), index, served, retained, scenario, stateId);
             }
         }
     }
@@ -1018,6 +1032,53 @@ public class ScenarioLoader {
         }
     }
 
+    /**
+     * @param routeKey the key of a route
+     * @return whether the route answers what one project holds, its epics and plans in progress
+     */
+    public static boolean isProjectDetailRoute(String routeKey) {
+        return routeKey.startsWith(PROJECT_ROUTE_PREFIX) && !routeKey.endsWith(SEGMENT_ENDED);
+    }
+
+    /**
+     * Holds what every plan of a project waits for to what {@code plan.wait_changed} can carry: the mock
+     * sends the event from these rows when it enters another state, in the middle of that change.
+     */
+    private static void validatePlanWaits(Map<String, RouteDefinition> routes, Map<String, StateDefinition> states,
+            String scenario) {
+        routes.forEach((key, route) -> requireWaitsToAnnounce(key, route, scenario, null, "routes." + key));
+        states.forEach((stateId, state) -> {
+            var own = stateRoutes(state);
+            if (own != null) {
+                own.forEach((key, answer) -> {
+                    if (answer instanceof Map<?, ?> representation) {
+                        requireWaitsToAnnounce(key, RouteDefinition.of(representation), scenario, stateId,
+                                "representation.facts.runtime.routes." + key);
+                    }
+                });
+            }
+        });
+    }
+
+    private static void requireWaitsToAnnounce(String routeKey, RouteDefinition route, String scenario,
+            @Nullable String stateId, String field) {
+        if (!isProjectDetailRoute(routeKey)) {
+            return;
+        }
+        try {
+            for (var wait : PlanWaits.of(List.of(route)).values()) {
+                var outside = CatalogueMembers.outside(EventName.PLAN_WAIT_CHANGED, wait.toMap());
+                if (!outside.isEmpty()) {
+                    throw new ScenarioValidationException(scenario, stateId, field, "the catalogue gives "
+                            + PlanWaitChangedEvent.EVENT_NAME + " no member " + String.join(", ", outside));
+                }
+            }
+        } catch (DateTimeParseException e) {
+            throw new ScenarioValidationException(scenario, stateId, field,
+                    "a plan's state_entered_at is no instant: " + e.getParsedString());
+        }
+    }
+
     private static Map<String, RouteDefinition> parseRoutes(@Nullable Object routesObj, String scenario) {
         if (!(routesObj instanceof Map<?, ?> map)) {
             return Map.of();
@@ -1184,16 +1245,59 @@ public class ScenarioLoader {
         }
     }
 
+    /**
+     * A scheduled event is sent as its {@code data} stands, so the data holds only the members the
+     * catalogue gives the event (`05-mock-runtime.adoc`, _Validation at load_); what the mock is to
+     * know beside them stands in the definition's {@code mock} object.
+     */
+    private static void requireCatalogueMembers(EventDefinition event, int index, String scenario, String stateId) {
+        if (!(event.data() instanceof Map<?, ?> data)) {
+            throw new ScenarioValidationException(scenario, stateId, eventField(index),
+                    CatalogueMembers.DATA_IS_NO_OBJECT);
+        }
+        var payload = new LinkedHashMap<String, Object>();
+        data.forEach((key, value) -> {
+            var member = String.valueOf(key);
+            if (!ENVELOPE_MEMBERS.contains(member) && !EventDefinition.OWN_MEMBER.equals(member)) {
+                payload.put(member, value);
+            }
+        });
+        var outside = CatalogueMembers.outside(EventName.fromWire(event.event()), payload);
+        if (!outside.isEmpty()) {
+            throw new ScenarioValidationException(scenario, stateId, eventField(index),
+                    "the catalogue gives " + event.event() + " no member " + String.join(", ", outside));
+        }
+    }
+
+    /**
+     * @param event a scheduled event
+     * @return the event as the mock reads it: its data, and the facts of its {@code mock} object beside
+     *         them where the data has no member of that name
+     */
+    private static Object knownOf(EventDefinition event) {
+        if (!(event.data() instanceof Map<?, ?> data)) {
+            return event.data();
+        }
+        var known = new LinkedHashMap<String, Object>();
+        data.forEach((key, value) -> known.put(String.valueOf(key), value));
+        if (known.remove(EventDefinition.OWN_MEMBER) instanceof Map<?, ?> own) {
+            own.forEach((key, value) -> known.putIfAbsent(String.valueOf(key), value));
+        }
+        return known;
+    }
+
     private static void validateOperatorEvent(EventDefinition event, int index, String scenario, String stateId) {
         var name = event.event();
         if (!EventName.matchesGrammar(name) || !EventName.isCatalogueMember(name)) {
             throw new ScenarioValidationException(scenario, stateId, "events[" + index + "].event",
                     "unknown event name: " + name);
         }
+        var known = knownOf(event);
+        requireCatalogueMembers(event, index, scenario, stateId);
         var envelope = new LinkedHashMap<String, Object>();
         envelope.put(EventEnvelope.FIELD_EVENT, name);
         envelope.put(EventEnvelope.FIELD_ID, index + 1);
-        envelope.put(EventEnvelope.FIELD_DATA, event.data());
+        envelope.put(EventEnvelope.FIELD_DATA, known);
         EventEnvelope read;
         try {
             read = EventEnvelope.fromMap(envelope);
@@ -1424,9 +1528,31 @@ public class ScenarioLoader {
                         "missing event data");
             }
 
-            events.add(new EventDefinition(afterMs, event, data));
+            events.add(new EventDefinition(afterMs, event, withOwn(data, eventMap.get(FIELD_MOCK), scenario, stateId, i)));
         }
         return events;
+    }
+
+    /**
+     * @return the event's data with the definition's {@code mock} object as the member the mock keeps
+     *         for itself; the data unchanged where the definition has none
+     */
+    private static Object withOwn(Object data, @Nullable Object own, String scenario, String stateId, int index) {
+        if (own == null) {
+            if (data instanceof Map<?, ?> said && said.containsKey(EventDefinition.OWN_MEMBER)) {
+                throw new ScenarioValidationException(scenario, stateId, eventField(index),
+                        "the member " + EventDefinition.OWN_MEMBER + " is the mock's own: use the definition's mock object");
+            }
+            return data;
+        }
+        if (!(own instanceof Map<?, ?> facts) || !(data instanceof Map<?, ?> said)) {
+            throw new ScenarioValidationException(scenario, stateId, "events[" + index + "].mock",
+                    "mock must be an object beside an object of data");
+        }
+        var event = new LinkedHashMap<String, Object>();
+        said.forEach((key, value) -> event.put(String.valueOf(key), value));
+        event.put(EventDefinition.OWN_MEMBER, facts);
+        return event;
     }
 
     private static @Nullable AutoTransitionDefinition parseAuto(@Nullable Object autoObj, String scenario, String stateId) {

@@ -498,9 +498,9 @@ class SpeechRoleScenarioTest {
                 assertNotNull(event);
                 var data = JsonTree.asObject(JsonTree.parse(event.data()));
                 assertAll(
-                        () -> assertEquals("onboarding.step_completed", event.event()),
-                        () -> assertEquals("roles", JsonTree.string(data, "aspect")),
-                        () -> assertEquals(CHOOSE, JsonTree.string(data, "state")));
+                        () -> assertEquals("state.entered", event.event()),
+                        () -> assertEquals("roles", JsonTree.string(data, "node_id")),
+                        () -> assertEquals(CHOOSE, JsonTree.string(data, "state_id")));
             }
         }
 
@@ -708,12 +708,12 @@ class SpeechRoleScenarioTest {
                 assertNotNull(event);
                 var data = JsonTree.asObject(JsonTree.parse(event.data()));
                 assertAll(
-                        () -> assertEquals("machine.settings_changed", remembered.event()),
-                        () -> assertEquals("consent:transcribe_browser", JsonTree.string(consent, "key")),
-                        () -> assertEquals("remembered", JsonTree.string(consent, "value")),
-                        () -> assertEquals("onboarding.step_completed", event.event()),
-                        () -> assertEquals("roles", JsonTree.string(data, "aspect")),
-                        () -> assertEquals(REVIEW, JsonTree.string(data, "state")));
+                        () -> assertEquals("settings.changed", remembered.event()),
+                        () -> assertEquals("machine", JsonTree.string(consent, "level")),
+                        () -> assertEquals(List.of("consent:transcribe_browser"), consent.get("keys")),
+                        () -> assertEquals("state.entered", event.event()),
+                        () -> assertEquals("roles", JsonTree.string(data, "node_id")),
+                        () -> assertEquals(REVIEW, JsonTree.string(data, "state_id")));
             }
         }
 

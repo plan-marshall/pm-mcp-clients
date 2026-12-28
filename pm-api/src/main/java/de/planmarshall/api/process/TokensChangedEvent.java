@@ -13,58 +13,85 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a plan's token metrics update ({@code tokens.changed}).
+ * The tokens a plan or an epic used so far changed ({@code tokens.changed}, PM-ARCH-11). A figure that is
+ * not measured is absent, never zero.
  *
- * @param planId plan identifier
- * @param tokens updated token usage summary
+ * @param totalTokens the tokens in all, or {@code null} when none is measured
+ * @param tokensIn    the tokens read, or {@code null} when none is measured
+ * @param tokensOut   the tokens written, or {@code null} when none is measured
+ * @param coverage    how many tasks the figures cover: {@code tasks_total} and {@code tasks_measured}
  */
 public record TokensChangedEvent(
-        String planId,
-        ProcessTokens tokens
-) {
-    public static final String EVENT_NAME = "tokens.changed";
+        @Nullable Long totalTokens,
+        @Nullable Long tokensIn,
+        @Nullable Long tokensOut,
+        Map<String, Integer> coverage) {
 
-    private static final String TOKENS_KEY = "tokens";
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.TOKENS_CHANGED.wire();
 
+    private static final String TYPE = "TokensChangedEvent";
+    private static final String FIELD_COVERAGE = "coverage";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public TokensChangedEvent {
-        Objects.requireNonNull(planId, "planId");
-        Objects.requireNonNull(tokens, TOKENS_KEY);
+        coverage = Map.copyOf(Objects.requireNonNull(coverage, FIELD_COVERAGE));
     }
 
+    /**
+     * @return the payload with the catalogue's members, in the catalogue's order
+     */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put("plan_id", planId);
-        map.put(TOKENS_KEY, tokens.toMap());
+        if (totalTokens != null) {
+            map.put("total_tokens", totalTokens);
+        }
+        if (tokensIn != null) {
+            map.put("tokens_in", tokensIn);
+        }
+        if (tokensOut != null) {
+            map.put("tokens_out", tokensOut);
+        }
+        map.put(FIELD_COVERAGE, coverage);
         return map;
     }
 
+    /**
+     * @return the payload as JSON
+     */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
+    /**
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
+     */
     public static TokensChangedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var planId = JsonTree.string(map, "plan_id");
-        if (planId == null) planId = JsonTree.string(map, "planId");
-        if (planId == null) throw new JsonFormatException("Missing plan_id in TokensChangedEvent");
-
-        var tokensObj = JsonTree.asObject(map.get(TOKENS_KEY));
-        if (tokensObj == null) {
-            tokensObj = JsonTree.asObject(map.get("tokens_so_far"));
-        }
-        if (tokensObj == null) throw new JsonFormatException("Missing tokens in TokensChangedEvent");
-
-        return new TokensChangedEvent(planId, ProcessTokens.fromMap(tokensObj));
+        EventPayloads.requireMembers(EventName.TOKENS_CHANGED, map, TYPE);
+        return new TokensChangedEvent(
+                EventPayloads.optionalLong(map, "total_tokens", TYPE),
+                EventPayloads.optionalLong(map, "tokens_in", TYPE),
+                EventPayloads.optionalLong(map, "tokens_out", TYPE),
+                EventPayloads.counts(map, FIELD_COVERAGE, TYPE));
     }
 
+    /**
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
+     */
     public static TokensChangedEvent fromJson(String json) throws IOException {
-        var obj = JsonTree.asObject(JsonTree.parse(json));
-        if (obj == null) throw new JsonFormatException("Expected JSON object for TokensChangedEvent");
-        return fromMap(obj);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

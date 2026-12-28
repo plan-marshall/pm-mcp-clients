@@ -23,6 +23,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
+import de.planmarshall.api.decision.DecisionRoutes;
+import de.planmarshall.api.decision.DecisionScope;
 import de.planmarshall.operator.ConsoleNoticeHold.Held;
 import de.planmarshall.operator.ConsoleNoticeHold.Item;
 
@@ -143,17 +145,17 @@ class ConsoleNoticeHoldTest {
     @DisplayName("a notice about the item the dialogue answered is dropped, the same id in another scope stays")
     void dropsOnlyTheAnsweredItem() {
         var id = "Q-" + Generators.integers(100, 999).next();
-        var scope = "plan " + Generators.letterStrings(4, 10).next();
-        var otherScope = scope + "-" + Generators.letterStrings(2, 4).next();
+        var plan = Generators.letterStrings(4, 10).next();
+        var otherPlan = plan + "-" + Generators.letterStrings(2, 4).next();
         var answered = line();
         var sameIdElsewhere = line();
         var unnamed = line();
 
         hold.enter();
-        hold.offer(Held.notice(answered, new Item(scope, id)), printed::add);
-        hold.offer(Held.notice(sameIdElsewhere, new Item(otherScope, id)), printed::add);
+        hold.offer(Held.notice(answered, item(plan, id)), printed::add);
+        hold.offer(Held.notice(sameIdElsewhere, item(otherPlan, id)), printed::add);
         hold.offer(Held.notice(unnamed, null), printed::add);
-        hold.answered(" " + scope + " ", id);
+        hold.answered(item(plan, id).path());
         hold.leave("en", printed::add);
 
         assertEquals(List.of(sameIdElsewhere, unnamed), printed);
@@ -162,13 +164,13 @@ class ConsoleNoticeHoldTest {
     @Test
     @DisplayName("a dropped notice does not count towards the five")
     void droppedNoticeIsNotCounted() {
-        var item = new Item("plan " + Generators.letterStrings(4, 10).next(), "Q-" + Generators.integers(100, 999).next());
+        var item = item(Generators.letterStrings(4, 10).next(), "Q-" + Generators.integers(100, 999).next());
         var others = IntStream.range(0, ConsoleNoticeHold.MAX_NOTICES).mapToObj(_ -> line()).toList();
 
         hold.enter();
         hold.offer(Held.notice(line(), item), printed::add);
         others.forEach(notice -> hold.offer(Held.notice(notice, null), printed::add));
-        hold.answered(item.scope(), item.id());
+        hold.answered(item.path());
         hold.leave("en", printed::add);
 
         assertEquals(others, printed);
@@ -177,12 +179,12 @@ class ConsoleNoticeHoldTest {
     @Test
     @DisplayName("an answer recorded outside a dialogue, or in an earlier one, drops nothing later")
     void anAnswerHoldsForItsOwnDialogueOnly() {
-        var item = new Item("plan " + Generators.letterStrings(4, 10).next(), "Q-" + Generators.integers(100, 999).next());
+        var item = item(Generators.letterStrings(4, 10).next(), "Q-" + Generators.integers(100, 999).next());
         var notice = line();
 
-        hold.answered(item.scope(), item.id());
+        hold.answered(item.path());
         hold.enter();
-        hold.answered(item.scope(), item.id());
+        hold.answered(item.path());
         hold.leave("en", printed::add);
         hold.enter();
         hold.offer(Held.notice(notice, item), printed::add);
@@ -237,6 +239,10 @@ class ConsoleNoticeHoldTest {
 
         assertEquals(IntStream.range(0, offered).mapToObj(Integer::toString).toList(), List.copyOf(out),
                             "every line once, in the order it arrived");
+    }
+
+    private static Item item(String plan, String id) {
+        return new Item(DecisionRoutes.decision(DecisionScope.PLAN, plan, id));
     }
 
     private static String line() {

@@ -238,11 +238,26 @@ public final class SystemView {
         if (status == null || status.state() == RuntimeLifecycleState.RUNNING) {
             return null;
         }
-        var state = MessageCatalogue.format(locale, "system.lifecycle." + status.state().value(), Map.of());
         // The count is what the runtime still holds while it drains; the later states stand alone.
         var finish = status.state() == RuntimeLifecycleState.DRAINING
                             ? Math.max(0, status.drainRemainingCount()) : 0;
-        return MessageCatalogue.format(locale, "system.lifecycle.line", Map.of(PARAM_STATE, state, "finish", finish));
+        return lifecycleLine(locale, status.state(), finish);
+    }
+
+    /**
+     * The plain line of a drain, for a client that knows of the drain and could not read what is left.
+     *
+     * @param locale the interface locale
+     * @return the line without a figure
+     */
+    public static String drainingLine(String locale) {
+        return lifecycleLine(locale, RuntimeLifecycleState.DRAINING, 0);
+    }
+
+    private static String lifecycleLine(String locale, RuntimeLifecycleState state, int finish) {
+        return MessageCatalogue.format(locale, "system.lifecycle.line", Map.of(PARAM_STATE,
+                            MessageCatalogue.format(locale, "system.lifecycle." + state.value(), Map.of()),
+                            "finish", finish));
     }
 
     /**

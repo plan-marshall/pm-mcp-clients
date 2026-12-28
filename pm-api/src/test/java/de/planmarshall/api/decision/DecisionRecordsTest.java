@@ -98,16 +98,12 @@ class DecisionRecordsTest {
         @DisplayName("should refuse an envelope without an id, or with a blank one, as a malformed message")
         void shouldRefuseAnEnvelopeWithoutId() {
             var plan = Generators.nonBlankStrings().next();
-            var blank = " ".repeat(Generators.integers(0, 3).next());
+            var withoutId = Map.<String, Object>of("plan", plan);
+            var blankId = Map.<String, Object>of("id", " ".repeat(Generators.integers(0, 3).next()), "plan", plan);
 
             assertAll(
-                    () -> assertThrows(JsonFormatException.class,
-                            () -> DecisionEnvelope.fromMap(Map.of("plan", plan))),
-                    () -> assertThrows(JsonFormatException.class,
-                            () -> DecisionEnvelope.fromMap(Map.of("id", blank, "plan", plan))),
-                    () -> assertThrows(JsonFormatException.class,
-                            () -> DecisionOpenedEvent.fromJson(JsonTree.write(Map.of("decision",
-                                    Map.of("plan", plan))))));
+                    () -> assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromMap(withoutId)),
+                    () -> assertThrows(JsonFormatException.class, () -> DecisionEnvelope.fromMap(blankId)));
         }
 
         @Test
@@ -408,36 +404,6 @@ class DecisionRecordsTest {
     }
 
     @Test
-    @DisplayName("Decision SSE events round trip through JSON")
-    void eventRoundTrips() throws Exception {
-        var changeSummary = Generators.nonBlankStrings().next();
-        var answer = Generators.nonBlankStrings().next();
-        var env = new DecisionEnvelope("Q-001", 1, "Title", null, "plan pln-1", DecisionScope.PLAN,
-                "refine", "planner", "plan", Reversibility.REVERSIBLE, null, null, List.of(), Instant.now(),
-                false, null, null, null, null, null, null, null);
-
-        var opened = new DecisionOpenedEvent(env);
-        assertEquals("decision.opened", DecisionOpenedEvent.EVENT_NAME);
-        var openedParsed = DecisionOpenedEvent.fromJson(opened.toJson());
-        assertEquals("Q-001", openedParsed.decision().id());
-
-        var changed = new DecisionChangedEvent(env, changeSummary);
-        assertEquals("decision.changed", DecisionChangedEvent.EVENT_NAME);
-        var changedParsed = DecisionChangedEvent.fromJson(changed.toJson());
-        assertEquals(changeSummary, changedParsed.changeSummary());
-
-        var answered = new DecisionAnsweredEvent("Q-001", answer, "cli", "mbp-oliver", null);
-        assertEquals("decision.answered", DecisionAnsweredEvent.EVENT_NAME);
-        var answeredParsed = DecisionAnsweredEvent.fromJson(answered.toJson());
-        assertEquals(answer, answeredParsed.answer());
-
-        var closed = new DecisionClosedEvent("Q-001", "answered", null);
-        assertEquals("decision.closed", DecisionClosedEvent.EVENT_NAME);
-        var closedParsed = DecisionClosedEvent.fromJson(closed.toJson());
-        assertEquals("answered", closedParsed.outcome());
-    }
-
-    @Test
     @DisplayName("DecisionPart handles dependency and id fallbacks")
     void decisionPartFallbacks() {
         var dependency = Generators.nonBlankStrings().next();
@@ -478,60 +444,6 @@ class DecisionRecordsTest {
                 () -> assertNull(parsed.channel()),
                 () -> assertFalse(request.toMap().containsKey("channel")),
                 () -> assertNull(DecisionAnswerRequest.fromJson(request.toJson()).channel()));
-    }
-
-    @Test
-    @DisplayName("a decision.answered event without a channel reads back without one, never as cli")
-    void answeredEventWithoutChannelStaysAbsent() throws Exception {
-        var id = Generators.nonBlankStrings().next();
-        var answer = Generators.nonBlankStrings().next();
-        var event = new DecisionAnsweredEvent(id, answer, null, null, null);
-
-        var parsed = DecisionAnsweredEvent.fromMap(Map.of("id", id, "answer", answer));
-
-        assertAll(
-                () -> assertNull(parsed.channel()),
-                () -> assertFalse(event.toMap().containsKey("channel")),
-                () -> assertEquals(event, DecisionAnsweredEvent.fromJson(event.toJson())));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"web", "cli"})
-    @DisplayName("a sent channel round-trips unchanged in the request and the event")
-    void sentChannelRoundTrips(String channel) {
-        var id = Generators.nonBlankStrings().next();
-        var answer = Generators.nonBlankStrings().next();
-        var device = Generators.nonBlankStrings().next();
-        var request = new DecisionAnswerRequest(Generators.integers(1, 100).next(), Map.of("1", answer), answer, null, null, "answer", null, channel,
-                device, null);
-        var event = new DecisionAnsweredEvent(id, answer, channel, device, null);
-
-        assertAll(
-                () -> assertEquals(channel, DecisionAnswerRequest.fromJson(request.toJson()).channel()),
-                () -> assertEquals(channel, DecisionAnswerRequest.fromMap(request.toMap()).channel()),
-                () -> assertEquals(event, DecisionAnsweredEvent.fromJson(event.toJson())),
-                () -> assertEquals(channel, DecisionAnsweredEvent.fromMap(event.toMap()).channel()));
-    }
-
-    @Test
-    @DisplayName("a client request id round-trips and an absent one stays absent")
-    void requestIdRoundTrips() {
-        var requestId = Generators.nonBlankStrings().next();
-        var id = Generators.nonBlankStrings().next();
-        var answer = Generators.nonBlankStrings().next();
-        var request = new DecisionAnswerRequest(Generators.integers(1, 100).next(), Map.of("1", answer), answer, null, null, "answer", null, "web",
-                null, requestId);
-        var event = new DecisionAnsweredEvent(id, answer, "web", null, requestId);
-        var withoutRequestId = new DecisionAnsweredEvent(id, answer, "web", null, null);
-
-        assertAll(
-                () -> assertEquals(requestId, DecisionAnswerRequest.fromJson(request.toJson()).requestId()),
-                () -> assertEquals(requestId, DecisionAnswerRequest.fromMap(request.toMap()).requestId()),
-                () -> assertEquals(requestId, DecisionAnsweredEvent.fromJson(event.toJson()).requestId()),
-                () -> assertEquals(requestId, DecisionAnsweredEvent.fromMap(event.toMap()).requestId()),
-                () -> assertFalse(withoutRequestId.toMap().containsKey("request_id")),
-                () -> assertNull(DecisionAnsweredEvent
-                        .fromMap(Map.of("id", id, "answer", answer)).requestId()));
     }
 
     @Test

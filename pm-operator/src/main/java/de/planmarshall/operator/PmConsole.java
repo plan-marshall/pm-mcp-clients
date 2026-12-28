@@ -42,6 +42,9 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.PmVersion;
+import de.planmarshall.api.decision.DecisionEnvelope;
+import de.planmarshall.api.decision.DecisionScope;
+import de.planmarshall.api.event.EventKind;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.SseReader;
@@ -100,24 +103,11 @@ public final class PmConsole {
     private static final String PROJECT = "project";
     private static final String SETUP = "setup";
     private static final String EPIC = "epic";
-    private static final String ENTRY = "entry";
     private static final String WORKSPACE = "workspace";
     private static final String PLAN = "plan";
-    private static final String OTHER = "other";
     private static final String PARAM_SCOPE = "scope";
     private static final String PARAM_NAME = "name";
-    private static final String PARAM_PLAN_ID = "plan_id";
-    private static final String PARAM_PROJECT_ID = "project_id";
-    private static final String SUBJECT_KIND = "subject_kind";
     private static final String DECISION = "decision";
-    private static final String BLOCKS = "blocks";
-    private static final String EPIC_PREFIX = "epic ";
-    private static final String SETUP_OF_PREFIX = "setup of ";
-    private static final String START_PREFIX = "start ";
-    private static final String ENTRY_PREFIX = "entry ";
-    private static final String PROJECT_PREFIX = "project ";
-    private static final String PLAN_PREFIX = "plan ";
-    private static final String IN_PREFIX = "in ";
 
     /** The verbs that draw their full-screen view on the terminal the console already owns. */
     private static final Set<String> FULL_SCREEN_VERBS = Set.of(PLANS, PLAN, "projects", "system");
@@ -126,8 +116,7 @@ public final class PmConsole {
     private static final int HELP_WIDTH = 78;
 
     /** The kinds that only report or withdraw something: nothing is put in front of the operator. */
-    private static final Set<String> UNNOTIFIED_KINDS = Set.of("report", "answered_elsewhere", "paired",
-                        "fresh_code");
+    private static final Set<String> UNNOTIFIED_KINDS = Set.of("report", "answered_elsewhere");
 
     private final OperatorContext context;
 
@@ -1467,9 +1456,8 @@ public final class PmConsole {
     }
 
     /**
-     * Applies one parsed console event: the arrival notices, and the pairing events the entry
-     * follows ({@code device.paired} with a fresh code, the legacy {@code paired}/{@code fresh_code}
-     * notices).
+     * Applies one parsed console event: the arrival notices, and the {@code device.paired} the entry
+     * follows with a fresh code.
      *
      * @param eventName the SSE event name, or {@code null}
      * @param eventMap  the parsed event payload
@@ -1489,60 +1477,47 @@ public final class PmConsole {
                             || isRuntimeLifecycleEvent(eventName)) {
             refreshBadges(reader.getTerminal());
         }
-        var name = eventName != null ? eventName : "";
-        handlePairingEvent(name, notices.isEmpty() ? "" : notices.getFirst().kind(),
-                            ConsoleNotice.payloadOf(eventMap), locale, style, reader);
+        if ("device.paired".equals(eventName)) {
+            devicePaired(eventMap, locale, style, reader);
+        }
     }
 
     private void printNotices(List<NeedsOperatorNotices.Notice> notices,
                         Map<String, Object> eventMap, LineReader reader) {
         for (var notice : notices) {
             var category = categoryOf(notice.kind());
-            if (!noticeBuffer.hold(category, countOf(eventMap, category))) {
+            if (!noticeBuffer.hold(category, 1)) {
                 noticeHold.offer(ConsoleNoticeHold.Held.notice(notice.text(), itemOf(notice, eventMap)),
                                     line -> printAboveIfOpen(reader, line));
             }
-            notifyOperator(reader.getTerminal(), notice.kind(), eventMap, notice.place());
+            notifyOperator(reader.getTerminal(), notice, eventMap);
         }
     }
 
     /**
      * @param notice   the notice
      * @param eventMap the event that raised it
-     * @return the question or waiver request the notice is about, by its scope and id, or
+     * @return the question or waiver request the notice is about, by the path it is answered at, or
      *         {@code null} for a notice a dialogue's own answer cannot concern
      */
     private static ConsoleNoticeHold.@Nullable Item itemOf(NeedsOperatorNotices.Notice notice,
                         Map<String, Object> eventMap) {
         var kind = notice.kind();
-        return KIND_QUESTION.equals(kind) || KIND_WAIVER.equals(kind) ? ConsoleNotice.decisionItemOf(eventMap) : null;
+        var address = KIND_QUESTION.equals(kind) || KIND_WAIVER.equals(kind) ? DecisionAddress.ofEvent(eventMap) : null;
+        return address == null || address.path() == null ? null : new ConsoleNoticeHold.Item(address.path());
     }
 
-    private void handlePairingEvent(String name, String type, Map<String, Object> payload, String locale,
-                        Style style, LineReader reader) {
-        if ("device.paired".equals(name)) {
-            // A legacy paired notice above already named the device; the line is printed once.
-            if (!"paired".equals(type)) {
-                var label = JsonTree.string(payload, "label");
-                printOwnLinesOrBuffer(reader, List.of(ConsoleNotice.formatPairedNotice(locale,
-                                    label != null && !label.isBlank()
-                                                        ? label
-                                                        : MessageCatalogue.format(locale, UNKNOWN, Map.of()),
-                                    style)));
-            }
-            // The runtime consumed the code this device redeemed: the console lets go of it before it
-            // asks for the next, so that a refused or failed issue leaves no dead code to show or copy.
-            webVerbs.hold(null);
-            issueFreshCodeAbove(reader);
-        } else if ("fresh_code".equals(type)) {
-            var code = JsonTree.string(payload, "code");
-            var url = JsonTree.string(payload, "url");
-            if (code != null && url != null) {
-                // The event is the issue as the console sees it: the validity counts from here.
-                webVerbs.hold(EntryFlow.PairingCode.issued(code, url,
-                                    JsonTree.integer(payload, "expires_in_seconds"), context.clock()));
-            }
-        }
+    private void devicePaired(Map<String, Object> eventMap, String locale, Style style, LineReader reader) {
+        var label = JsonTree.string(eventMap, "label");
+        printOwnLinesOrBuffer(reader, List.of(ConsoleNotice.formatPairedNotice(locale,
+                            label != null && !label.isBlank()
+                                                ? label
+                                                : MessageCatalogue.format(locale, UNKNOWN, Map.of()),
+                            style)));
+        // The runtime consumed the code this device redeemed: the console lets go of it before it
+        // asks for the next, so that a refused or failed issue leaves no dead code to show or copy.
+        webVerbs.hold(null);
+        issueFreshCodeAbove(reader);
     }
 
     /**
@@ -1556,13 +1531,49 @@ public final class PmConsole {
      */
     private List<NeedsOperatorNotices.Notice> noticesOf(String locale, @Nullable String eventName,
                         Map<String, Object> eventMap, Style style) {
-        var notice = ConsoleNotice.fromEventMap(locale, eventName, eventMap, style);
+        var decision = openedDecision(eventName, eventMap);
+        var notice = ConsoleNotice.fromEventMap(locale, eventName, eventMap, decision, style);
         if (notice != null) {
-            var kind = ConsoleNotice.noticeKindOf(eventName, eventMap);
-            return List.of(new NeedsOperatorNotices.Notice(kind != null ? kind.notice() : "",
-                                notice, ConsoleNotice.scopeOf(eventMap)));
+            var kind = ConsoleNotice.noticeKindOf(eventName, eventMap, decision);
+            return List.of(new NeedsOperatorNotices.Notice(kind != null ? kind.notice() : "", notice,
+                                ConsoleNotice.scopeOf(eventMap), levelOf(eventMap)));
         }
         return needsNotices.noticesOf(locale, eventName, eventMap, style);
+    }
+
+    /** The level a notification words what an event is on by; a scope it has no word for reads as a plan. */
+    private static String levelOf(Map<String, Object> eventMap) {
+        return switch (ConsoleNotice.levelOf(eventMap)) {
+            case EPIC -> EPIC;
+            case WORKSPACE -> PROJECT;
+            case null, default -> PLAN;
+        };
+    }
+
+    /**
+     * Reads the decision a {@code decision.opened} addresses: the event names it by its address and its
+     * revision only, and the notice says what it is about. The read runs while the event is handled, on
+     * the thread that reads the event stream: this event's notice and every event behind it wait until
+     * the runtime answers, at most the refresh bound (5 seconds). After that the event's own words stand.
+     *
+     * @return the decision, or {@code null} when the event opens none or it could not be read
+     */
+    private @Nullable DecisionEnvelope openedDecision(@Nullable String eventName, Map<String, Object> eventMap) {
+        var kind = ConsoleNotice.noticeKindOf(eventName, eventMap);
+        var address = kind == EventKind.QUESTION || kind == EventKind.WAIVER ? DecisionAddress.ofEvent(eventMap) : null;
+        var path = address == null ? null : address.path();
+        if (path == null) {
+            return null;
+        }
+        try {
+            var runtime = context.runtime(false);
+            var response = EntryFlow.bounded(() -> runtime.send(HttpRequest.get(path)), refreshBound, "decision-read");
+            var decision = response.status() == 200 ? DecisionEnvelope.fromJson(response.bodyText()) : null;
+            return decision != null && address.id().equals(decision.id()) ? decision : null;
+        } catch (IOException | IllegalArgumentException _) {
+            // unanswered, or a body that is no decision this version knows: the event's own words remain
+            return null;
+        }
     }
 
     /**
@@ -1762,15 +1773,6 @@ public final class PmConsole {
         return eventName != null && eventName.startsWith("runtime.");
     }
 
-    private static int countOf(Map<String, Object> eventMap, ConsoleNoticeBuffer.Category category) {
-        var payload = ConsoleNotice.payloadOf(eventMap);
-        var count = ConsoleNotice.wholeCount(payload.get(PARAM_COUNT));
-        if (category == ConsoleNoticeBuffer.Category.REPORT && count > 1) {
-            return Math.min(count, 10_000);
-        }
-        return 1;
-    }
-
     /**
      * Prints lines of the console itself (a paired device, a fresh code) above the prompt, or keeps
      * them for the end of the full-screen view or of the dialogue that is open.
@@ -1842,221 +1844,57 @@ public final class PmConsole {
      * and never the item's own content.
      *
      * @param terminal the terminal to notify on
-     * @param kind     the notice kind, or {@code null}
-     * @param eventMap the event frame
-     * @param scope    the scope to name, or {@code null} to read it from the event frame
+     * @param notice   the notice the event raised
+     * @param eventMap the event
      */
-    private void notifyOperator(Terminal terminal, @Nullable String kind, Map<String, Object> eventMap,
-                        @Nullable String scope) {
-        if (kind == null || UNNOTIFIED_KINDS.contains(kind) || !TerminalNotifier.shows(context, terminal)) {
+    private void notifyOperator(Terminal terminal, NeedsOperatorNotices.Notice notice, Map<String, Object> eventMap) {
+        if (UNNOTIFIED_KINDS.contains(notice.kind()) || !TerminalNotifier.shows(context, terminal)) {
             return;
         }
-        var named = TerminalSanitizer.sanitizeLine(namedScope(scope, eventMap));
-        if (named.isBlank()) {
-            return;
+        var text = notificationPayload(notice, eventMap);
+        if (text != null) {
+            TerminalNotifier.send(context, terminal, text);
         }
-        TerminalNotifier.send(context, terminal, notificationPayload(kind, eventMap, named));
     }
 
     /**
      * Builds the text of one desktop notification from the three designed lines of the console
-     * catalogue: a question and a waiver name their subject, every other kind names its scope and
+     * catalogue: a question and a waiver name who asks, every other kind names its scope and
      * the shared word of the kind, never the content of the item
      * ({@code 04-console.adoc#notifications}).
      *
-     * @param kind     the notice kind
-     * @param eventMap the event frame
-     * @param named    the sanitized scope or subject of the notice
-     * @return the notification text
+     * @param notice   the notice
+     * @param eventMap the event that raised it
+     * @return the notification text, or {@code null} where the event names nothing to notify about
      */
-    private String notificationPayload(String kind, Map<String, Object> eventMap, String named) {
-        var payload = ConsoleNotice.payloadOf(eventMap);
-        if (KIND_QUESTION.equals(kind)) {
-            return MessageCatalogue.format(locale(), "operator.console.notification.question",
-                                notificationSubject(eventMap, payload, named));
+    private @Nullable String notificationPayload(NeedsOperatorNotices.Notice notice, Map<String, Object> eventMap) {
+        if (KIND_QUESTION.equals(notice.kind()) || KIND_WAIVER.equals(notice.kind())) {
+            var address = DecisionAddress.ofEvent(eventMap);
+            return address == null ? null : decisionNotification(notice.kind(), address, eventMap);
         }
-        if (KIND_WAIVER.equals(kind)) {
-            var subject = notificationSubject(eventMap, payload, named);
-            var subjectName = subject.get(PARAM_NAME);
-            var plan = subjectName.isBlank() ? subject.get(PROJECT) : subjectName;
-            return MessageCatalogue.format(locale(), "operator.console.notification.waiver",
-                                Map.of(PLAN, plan));
+        var place = TerminalSanitizer.sanitizeLine(notice.place());
+        if (place.isBlank()) {
+            return null;
         }
-        var label = MessageCatalogue.format(locale(), notificationLabelKey(kind), Map.of());
-        var scope = notificationScope(kind, eventMap, payload, named);
+        var label = MessageCatalogue.format(locale(), notificationLabelKey(notice.kind()), Map.of());
         return MessageCatalogue.format(locale(), "operator.console.notification.needs",
-                            Map.of(PARAM_SCOPE, scope.get(PARAM_SCOPE), PARAM_NAME, scope.get(PARAM_NAME),
+                            Map.of(PARAM_SCOPE, notice.level(), PARAM_NAME, place,
                                                 "kind", TerminalSanitizer.sanitizeLine(label)));
     }
 
-    /** The selector and the name and project parts a notification subject resolves to. */
-    private record SubjectParts(String selector, String name, String project) {
-    }
-
-    /**
-     * Resolves the subject parameters of a question or waiver notification from the subject the
-     * event names, in the same closed spelling the web app reads: an epic, a project's setup, a
-     * start's entry, or else a plan.
-     *
-     * @param eventMap the event frame
-     * @param payload  the event data
-     * @param named    the sanitized subject or scope
-     * @return the {@code scope}, {@code name}, and {@code project} parameters, sanitized
-     */
-    private static Map<String, String> notificationSubject(Map<String, Object> eventMap,
-                        Map<String, Object> payload, String named) {
-        var parts = subjectParts(named, scopeKind(eventMap, payload), eventMap, payload);
-        var selector = parts.selector();
-        var name = parts.name();
-        var project = parts.project();
-        if (!EPIC.equals(selector) && !SETUP.equals(selector) && !ENTRY.equals(selector)) {
-            project = "";
+    private String decisionNotification(String kind, DecisionAddress address, Map<String, Object> eventMap) {
+        var name = TerminalSanitizer.sanitizeLine(address.scopeId());
+        if (KIND_WAIVER.equals(kind)) {
+            return MessageCatalogue.format(locale(), "operator.console.notification.waiver", Map.of(PLAN, name));
         }
-        if (name.isBlank() && !SETUP.equals(selector) && !ENTRY.equals(selector)) {
-            name = firstNonBlank(scopeValue(eventMap, payload, "id"), named);
-        }
-        if (project.isBlank() && (SETUP.equals(selector) || ENTRY.equals(selector))) {
-            project = firstNonBlank(scopeProject(eventMap, payload), named);
-        }
-        return Map.of(PARAM_SCOPE, selector,
-                            PARAM_NAME, TerminalSanitizer.sanitizeLine(name),
-                            PROJECT, TerminalSanitizer.sanitizeLine(project));
-    }
-
-    private static SubjectParts subjectParts(String named, @Nullable String declared,
-                        Map<String, Object> eventMap, Map<String, Object> payload) {
-        if (named.startsWith(EPIC_PREFIX)) {
-            return new SubjectParts(EPIC, named.substring(EPIC_PREFIX.length()), "");
-        }
-        if (named.startsWith(SETUP_OF_PREFIX)) {
-            return new SubjectParts(SETUP, "", named.substring(SETUP_OF_PREFIX.length()));
-        }
-        if (named.startsWith(START_PREFIX)) {
-            var project = named.substring(START_PREFIX.length());
-            if (project.startsWith(IN_PREFIX)) {
-                project = project.substring(IN_PREFIX.length());
-            }
-            return new SubjectParts(ENTRY, "", project);
-        }
-        if (named.startsWith(ENTRY_PREFIX)) {
-            return new SubjectParts(ENTRY, "", named.substring(ENTRY_PREFIX.length()));
-        }
-        if (EPIC.equals(declared)) {
-            return new SubjectParts(EPIC, scopeValue(eventMap, payload, "id"), "");
-        }
-        if (ENTRY.equals(declared)) {
-            return new SubjectParts(ENTRY, "", firstNonBlank(scopeProject(eventMap, payload), named));
-        }
-        if (SETUP.equals(declared) || WORKSPACE.equals(declared)
-                            || SETUP.equals(blocksOf(eventMap, payload))) {
-            return new SubjectParts(SETUP, "",
-                                firstNonBlank(scopeProject(eventMap, payload), stripPrefix(named, PLAN_PREFIX)));
-        }
-        return new SubjectParts(OTHER, stripPrefix(named, PLAN_PREFIX), "");
-    }
-
-    /**
-     * Resolves the scope parameters of a notifications line for a hold, a wait, or an item that
-     * waits: an epic, a project, or else a plan.
-     *
-     * @param kind     the notice kind
-     * @param eventMap the event frame
-     * @param payload  the event data
-     * @param named    the sanitized scope or name
-     * @return the {@code scope} and {@code name} parameters, sanitized
-     */
-    private static Map<String, String> notificationScope(String kind, Map<String, Object> eventMap,
-                        Map<String, Object> payload, String named) {
-        var declared = scopeKind(eventMap, payload);
-        var planId = firstNonBlank(field(eventMap, payload, PARAM_PLAN_ID), "");
-        var projectId = firstNonBlank(field(eventMap, payload, PARAM_PROJECT_ID), "");
-        var epic = ConsoleNotice.onEpic(kind, eventMap);
-        var project = !epic && (named.startsWith(SETUP_OF_PREFIX) || named.startsWith(PROJECT_PREFIX)
-                            || SETUP.equals(kind) || WORKSPACE.equals(declared) || PROJECT.equals(declared)
-                            || (!projectId.isBlank() && planId.isBlank()));
-        String selector;
-        if (epic) {
-            selector = EPIC;
-        } else if (project) {
-            selector = PROJECT;
-        } else {
-            selector = OTHER;
-        }
-        String name;
-        if (epic) {
-            name = stripPrefix(ConsoleNotice.holdSubject(eventMap, true), EPIC_PREFIX);
-        } else if (project) {
-            name = firstNonBlank(stripPrefix(stripPrefix(named, SETUP_OF_PREFIX), PROJECT_PREFIX), projectId);
-        } else {
-            name = firstNonBlank(stripPrefix(named, PLAN_PREFIX), planId);
-        }
-        return Map.of(PARAM_SCOPE, selector, PARAM_NAME, TerminalSanitizer.sanitizeLine(firstNonBlank(name, named)));
-    }
-
-    private static @Nullable String scopeKind(Map<String, Object> eventMap, Map<String, Object> payload) {
-        for (var map : List.of(eventMap, payload)) {
-            var scope = JsonTree.object(map, PARAM_SCOPE);
-            if (scope != null) {
-                var kind = JsonTree.string(scope, "kind");
-                if (kind != null && !kind.isBlank()) {
-                    return kind;
-                }
-            }
-        }
-        var payloadKind = JsonTree.string(payload, SUBJECT_KIND);
-        return payloadKind != null ? payloadKind : JsonTree.string(eventMap, SUBJECT_KIND);
-    }
-
-    private static @Nullable String blocksOf(Map<String, Object> eventMap, Map<String, Object> payload) {
-        for (var map : List.of(payload, eventMap)) {
-            var source = JsonTree.object(map, DECISION);
-            if (source == null) {
-                source = JsonTree.object(map, KIND_QUESTION);
-            }
-            if (source != null) {
-                var blocks = JsonTree.string(source, BLOCKS);
-                if (blocks != null) {
-                    return blocks;
-                }
-            }
-        }
-        var blocks = JsonTree.string(payload, BLOCKS);
-        return blocks != null ? blocks : JsonTree.string(eventMap, BLOCKS);
-    }
-
-    private static String scopeValue(Map<String, Object> eventMap, Map<String, Object> payload, String key) {
-        for (var map : List.of(eventMap, payload)) {
-            var scope = JsonTree.object(map, PARAM_SCOPE);
-            if (scope != null) {
-                var value = JsonTree.string(scope, key);
-                if (value != null && !value.isBlank()) {
-                    return value;
-                }
-            }
-        }
-        return "";
-    }
-
-    private static String scopeProject(Map<String, Object> eventMap, Map<String, Object> payload) {
-        return firstNonBlank(scopeValue(eventMap, payload, PARAM_PROJECT_ID),
-                            firstNonBlank(field(eventMap, payload, PARAM_PROJECT_ID),
-                                                field(eventMap, payload, PROJECT)));
-    }
-
-    private static @Nullable String field(Map<String, Object> eventMap, Map<String, Object> payload, String key) {
-        var value = JsonTree.string(payload, key);
-        return value != null && !value.isBlank() ? value : JsonTree.string(eventMap, key);
-    }
-
-    private static String stripPrefix(String text, String prefix) {
-        return text.startsWith(prefix) ? text.substring(prefix.length()) : text;
-    }
-
-    private static String firstNonBlank(@Nullable String first, @Nullable String second) {
-        if (first != null && !first.isBlank()) {
-            return first;
-        }
-        return second != null ? second : "";
+        // A start has an id no operator knows: it is named by its project, where the envelope says it.
+        var scope = JsonTree.object(eventMap, PARAM_SCOPE);
+        var project = address.scope() == DecisionScope.ENTRY && scope != null
+                            ? JsonTree.string(scope, "project_id") : null;
+        return MessageCatalogue.format(locale(), "operator.console.notification.question",
+                            Map.of(PARAM_SCOPE, address.scope() == null ? PLAN : address.scope().value(),
+                                                PARAM_NAME, name,
+                                                PROJECT, project == null ? name : TerminalSanitizer.sanitizeLine(project)));
     }
 
     /**
@@ -2117,13 +1955,6 @@ public final class PmConsole {
         var copy = new ArrayList<>(chosen);
         copy.add(next);
         return copy;
-    }
-
-    private static String namedScope(@Nullable String scope, Map<String, Object> eventMap) {
-        if (scope != null) {
-            return scope;
-        }
-        return ConsoleNotice.scopeOf(eventMap);
     }
 
     /**

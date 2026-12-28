@@ -47,7 +47,6 @@ import de.planmarshall.api.chat.TurnKind;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
-import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.mock.scenario.Scenario;
 import de.planmarshall.mock.scenario.ScenarioRegistry;
@@ -147,15 +146,15 @@ class ChatWindowAndNarrativeTruthTest {
     }
 
     @Test
-    @DisplayName("plan.paused in state pausing narrates pausing and does not deduplicate the later paused (m1)")
+    @DisplayName("activity.changed with pausing narrates pausing and does not deduplicate the later paused (m1)")
     void pausingThenPausedBothNarrated() throws Exception {
         var routes = ChatRoutes.plan(PLAN);
         try (var runtime = ordered(CHAT_STATE)) {
             assertEquals(201, post(runtime, routes.chat(), "").status());
 
-            broadcast(runtime, "plan.paused", Map.of("plan_id", PLAN, "state", "pausing", "point", "task"));
-            broadcast(runtime, "plan.paused",
-                    Map.of("plan_id", PLAN, "state", "paused", "channel", "web",
+            broadcast(runtime, "activity.changed", Map.of("plan_id", PLAN, "activity", "pausing", "point", "task"));
+            broadcast(runtime, "activity.changed",
+                    Map.of("plan_id", PLAN, "activity", "paused", "channel", "web",
                             "device", Generators.letterStrings(4, 10).next()));
 
             var lines = noticeLines(read(runtime, routes));
@@ -385,7 +384,7 @@ class ChatWindowAndNarrativeTruthTest {
     }
 
     private static void broadcast(MockRuntime runtime, String event, Map<String, Object> data) throws IOException {
-        var response = post(runtime, BROADCAST, JsonTree.write(Map.of("event", event, "data", data)));
+        var response = post(runtime, BROADCAST, Broadcasts.body(event, data));
         assertEquals(200, response.status(), response.bodyText());
     }
 

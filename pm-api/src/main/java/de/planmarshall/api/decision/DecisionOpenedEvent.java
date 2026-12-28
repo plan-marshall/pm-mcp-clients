@@ -14,71 +14,67 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import de.planmarshall.api.json.JsonFormatException;
-import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventPayloads;
 
 /**
- * Event payload emitted when a new decision or waiver request is opened ({@code decision.opened}).
+ * A decision opened ({@code decision.opened}, PM-ARCH-11). The decision itself is no member of the event:
+ * a client reads it at its address.
  *
- * @param decision the opened decision envelope
+ * @param address  the decision's address {@code <scope_id>/<question_id>}
+ * @param revision the decision's revision
  */
-public record DecisionOpenedEvent(DecisionEnvelope decision) {
+public record DecisionOpenedEvent(String address, int revision) {
 
-    public static final String EVENT_NAME = "decision.opened";
-    private static final String FIELD_DECISION = "decision";
+    /** The event's name in the catalogue. */
+    public static final String EVENT_NAME = EventName.DECISION_OPENED.wire();
 
+    private static final String TYPE = "DecisionOpenedEvent";
+    private static final String FIELD_ADDRESS = "address";
+
+    /**
+     * @throws NullPointerException if a required member is {@code null}
+     */
     public DecisionOpenedEvent {
-        Objects.requireNonNull(decision, FIELD_DECISION);
+        Objects.requireNonNull(address, FIELD_ADDRESS);
     }
 
     /**
-     * Converts to JSON tree map.
-     *
-     * @return map
+     * @return the payload with the catalogue's members, in the catalogue's order
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(FIELD_DECISION, decision.toMap());
+        map.put(FIELD_ADDRESS, address);
+        map.put("revision", revision);
         return map;
     }
 
     /**
-     * Serializes to JSON string.
-     *
-     * @return JSON string
+     * @return the payload as JSON
      */
     public String toJson() {
-        return JsonTree.write(toMap());
+        return EventPayloads.write(toMap());
     }
 
     /**
-     * Parses from JSON map.
-     *
-     * @param map tree map
-     * @return parsed event
-     * @throws IOException on error
+     * @param map the payload
+     * @return the record
+     * @throws IOException if a required member is missing, a member has another type, or the payload
+     *                     carries a member the catalogue does not give this event
      */
     public static DecisionOpenedEvent fromMap(Map<String, Object> map) throws IOException {
-        Objects.requireNonNull(map, "map");
-        var decObj = map.get(FIELD_DECISION);
-        var decMap = JsonTree.asObject(decObj);
-        if (decMap == null) {
-            throw new JsonFormatException("Missing " + FIELD_DECISION + " in DecisionOpenedEvent");
-        }
-        return new DecisionOpenedEvent(DecisionEnvelope.fromMap(decMap));
+        EventPayloads.requireMembers(EventName.DECISION_OPENED, map, TYPE);
+        return new DecisionOpenedEvent(
+                EventPayloads.string(map, FIELD_ADDRESS, TYPE),
+                EventPayloads.integer(map, "revision", TYPE));
     }
 
     /**
-     * Parses from JSON string.
-     *
-     * @param json JSON string
-     * @return parsed event
-     * @throws IOException on error
+     * @param json the payload as JSON
+     * @return the record
+     * @throws IOException if the JSON is no object or {@link #fromMap} refuses it
      */
     public static DecisionOpenedEvent fromJson(String json) throws IOException {
-        var parsed = JsonTree.parse(json);
-        var map = JsonTree.asObject(parsed);
-        if (map == null) throw new JsonFormatException("Expected JSON object for DecisionOpenedEvent");
-        return fromMap(map);
+        return fromMap(EventPayloads.read(json, TYPE));
     }
 }

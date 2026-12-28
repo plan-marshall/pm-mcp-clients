@@ -360,7 +360,8 @@ class SystemScenarioTest {
 
             // The boundary: an event broadcast after the withdrawal answered. Every event of the
             // drain the withdrawal ended had to be sent, or dropped, before it.
-            var boundary = "mock.boundary." + Generators.letterStrings(4, 8).next().toLowerCase();
+            // The mock sends only what the catalogue has: an event no part of this scenario sends marks the boundary.
+            var boundary = "subworkflow.returned";
 
             try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
                 assertTrue(exchange.isEventStream());

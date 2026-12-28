@@ -304,7 +304,7 @@ class NeedsAndFindContractTest {
         void event() throws Exception {
             var summary = new NeedsOperatorSummary(1, List.of(
                     new NeedsOperatorItemRef(NeedsOperatorKind.CLEANUP_DUE, "/api/v1/system/cleanup")));
-            var event = new NeedsOperatorChangedEvent(null, null, null, "cleanup_due", 1, summary);
+            var event = new NeedsOperatorChangedEvent("machine", null, summary);
 
             var again = NeedsOperatorChangedEvent.fromJson(event.toJson());
 

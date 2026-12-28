@@ -41,7 +41,6 @@ import de.planmarshall.api.chat.ProposalState;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.UnixSocketHttpClient;
-import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.mock.scenario.Scenario;
 import de.planmarshall.mock.scenario.ScenarioRegistry;
@@ -233,7 +232,7 @@ class ChatProposalRefusalTest {
     }
 
     private static void broadcast(MockRuntime runtime, String event, Map<String, Object> data) throws IOException {
-        var response = post(runtime, BROADCAST, JsonTree.write(Map.of("event", event, "data", data)));
+        var response = post(runtime, BROADCAST, Broadcasts.body(event, data));
         assertEquals(200, response.status(), response.bodyText());
     }
 
