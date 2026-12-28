@@ -148,6 +148,7 @@ Not looked at: <each part with its reason>
 ## Clusters
 ## Skills            per skill: what it added, what it did not cover
 ## What moved on main since the pin
+## For the operator to look at   cli visual: what only a real terminal shows
 ```
 
 A `full` run may split the sections into files beside `report.md` (`findings.md`, `coverage.md`, …) when the report

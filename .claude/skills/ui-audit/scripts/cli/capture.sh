@@ -70,13 +70,15 @@ EXPECT="$OUT/sets/$SET.expect.tsv"
 # counted apart while it fails; when it is written after all, the mark is stale and said so.
 SUMMARY="$(awk -F '\t' -v wanted="$WANTED" '
     FILENAME == ARGV[1] { kind[$1] = $2; what[$1] = $3; next }
+    $2 == "OK" && kind[$1] == "refusal" { failed++; print "failed: " $1 ": a wrong call ended with 0" > "/dev/stderr"; next }
+    kind[$1] == "refusal" && $4 ~ /exited with [1-9]/ { written++; refused++; next }
     $2 == "OK" && kind[$1] == "exit" { failed++; print "failed: " $1 ": ended with 0, its row expects " what[$1] > "/dev/stderr"; next }
     $2 == "OK" && kind[$1] == "open" { written++; print "no longer open, take the mark out of the row list: " $1 > "/dev/stderr"; next }
     $2 == "OK" { written++; next }
     kind[$1] == "exit" && $4 ~ ("exited with " what[$1] " ") { written++; refused++; next }
     kind[$1] == "open" { open++; print "open in the row list: " $1 ": " $4 > "/dev/stderr"; next }
     { failed++; print "failed: " $1 ": " $4 > "/dev/stderr" }
-    END { printf "%d of %d captures written (%d of them with the exit code their row expects), %d open in the row list, %d failed", written, wanted, refused, open, failed; exit (failed > 0 || written + open != wanted) }
+    END { printf "%d of %d captures written (%d of them refusals with the exit code their row expects), %d open in the row list, %d failed", written, wanted, refused, open, failed; exit (failed > 0 || written + open != wanted) }
 ' "$EXPECT" "$RESULTS")" && RC=0 || RC=1
 echo "$SET: $SUMMARY; in $SCREENS; binary: $BINARY"
 exit "$RC"

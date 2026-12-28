@@ -41,13 +41,22 @@ for (const entry of tries.values()) {
 // The terminal run: one results.tsv per capture set, and one picture per screen and palette.
 const screens = path.join(OUT, 'screens');
 for (const set of fs.existsSync(screens) ? fs.readdirSync(screens) : []) {
+  // What the set expects of a row that does not end with 0 (sets.mjs wrote it): such a line is no gap.
+  const expected = new Map(lines(path.join(OUT, 'sets', `${set}.expect.tsv`)).map((line) => line.split('\t')).map(([name, kind, what]) => [name, { kind, what }]));
   for (const line of lines(path.join(screens, set, 'results.tsv'))) {
-    const [name, state, , message] = line.split('\t');
-    if (state !== 'OK') gaps.push(`failed: ${set}/${name}: ${message ?? ''}`);
+    const [name, state, , message = ''] = line.split('\t');
+    const { kind, what } = expected.get(name) ?? {};
+    const refused = (kind === 'exit' && message.includes(`exited with ${what} `)) || (kind === 'refusal' && /exited with [1-9]/.test(message));
+    if (state !== 'OK' && !refused) gaps.push(`${kind === 'open' ? 'open in the row list' : 'failed'}: ${set}/${name}: ${message}`);
+    // A screen taken before the client drew is no picture of the row, whatever the result line says.
+    const screen = path.join(screens, set, `${name}.txt`);
+    if (state === 'OK' && fs.existsSync(screen) && fs.readFileSync(screen, 'utf8').trim().length === 0) gaps.push(`empty screen: ${set}/${name}`);
   }
   for (const file of fs.readdirSync(path.join(screens, set)).filter((entry) => entry.endsWith('.png'))) {
     const [, name, palette] = /^(.*)\.(dark|light)\.png$/.exec(file) ?? [];
-    pictures.push({ client: 'cli', file: `screens/${set}/${file}`, row: name ?? file, variant: set, tag: palette ?? '' });
+    // <row>__<size>-<lang>[.before|.NN]: the sheets put the rows of one size and language side by side.
+    const [, row, variant = set, step = ''] = /^(.*?)__([^.]+)(?:\.(.+))?$/.exec(name ?? '') ?? [undefined, name ?? file];
+    pictures.push({ client: 'cli', file: `screens/${set}/${file}`, row: step ? `${row} ${step}` : row, variant: `${set}-${variant}`, tag: palette ?? '' });
   }
 }
 

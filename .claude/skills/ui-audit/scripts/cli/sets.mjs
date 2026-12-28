@@ -52,13 +52,17 @@ for (const row of rows) {
       const spoken = lang === 'de' ? 'de' : 'en';
       const before = (row.before ?? []).map((step) => (typeof step === 'string' ? step : step[spoken])).join(';;');
       const name = `${row.id}__${size}-${lang}`;
-      // What the list knows of a row that does not end with 0: the exit code its call is meant to give, or that it is open.
-      if (row.exit !== undefined) expected.push(`${name}\texit\t${row.exit}`);
-      else if (row.open) expected.push(`${name}\topen\t${row.open}`);
       const base = [name, row.scenario, row.state ?? '-', row.command, row.leave ?? '-', size, locale, environment];
       const tail = row.broadcast ? [before || '-', row.broadcast] : before ? [before] : [];
       // The command may be empty (the console), every other field shows "-" for nothing.
       lines.push([...base.map((part, index) => (index === 3 ? part : field(part))), ...tail.map(field)].join(' | '));
+      // What the list knows of a row that does not end with 0: the exit code its call is meant to give, or that it is open.
+      // A wrong call is meant to be refused, with whatever code its refusal has. A piped call has no screen and the
+      // harness keeps its exit code in <name>.exit.txt: nothing is expected of it here.
+      if (size === 'pipe') continue;
+      if (row.exit !== undefined) expected.push(`${name}\texit\t${row.exit}`);
+      else if (row.open) expected.push(`${name}\topen\t${row.open}`);
+      else if (row.part === 'wrong') expected.push(`${name}\trefusal\tany code but 0`);
     }
   }
 }

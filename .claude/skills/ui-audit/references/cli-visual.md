@@ -22,7 +22,7 @@ command, the keys typed before the capture (in steps, each step a screen of its 
 |---|---|---|
 | Rows | Every verb's help and good call (`--verbs help,good`), every view's resting state (`--views`), and all rows of what changed since the baseline (`git diff --stat <baseline pin>..$COMMIT -- pm-operator/src/main`: only the names of the changed files are read, a `<Verb>Command` or a view's package names the verb or view; a change that names none counts for all) | Every row: also the wrong calls, `--json`, the overlays and dialogues, the described screens of design and use cases (each a row, a completeness finding or a `mock limit`) |
 | Sizes | `80x24`, `120x40` | Those and `60x20`, `200x50` |
-| Languages and environments | `en_US.UTF-8` | Also `de_DE.UTF-8`; at `80x24` also `LANG=C` (ASCII), `--env NO_COLOR=1`, `--env TERM=dumb`; and `--pipe` for every verb: what a script gets |
+| Languages and environments | `en_US.UTF-8` | Also `de_DE.UTF-8`; at `80x24` also `LANG=C` (ASCII, `--locales C`), `--env NO_COLOR=1`, `--env TERM=dumb`; and `--pipe` for every verb: what a script gets. An environment and the pipe hold for a whole set, so each is a set and a build of its own |
 | Tasks | Five | All |
 | Key table | Not separately | Every key the footer and the help name, on every view, from a fresh start of the view: what the key does against what is promised |
 | Change under the eye, hard content, completion | Only for what changed | All (below) |
@@ -47,9 +47,17 @@ Every set is a build and waits in the machine's build order, sometimes far longe
 together into one set (`--ids` takes any rows, so the verbs and the walks of the tasks fit into one), and start
 `capture.sh` as a background command, since its wait passes what a foreground call may take; it ends by itself and
 writes `$OUT/capture-<set>.log`. A row whose call is meant to end with another exit code (`"exit"` in the list: a
-refusal, a call without input) counts as written when it ends with that code. A row marked `"open"` did not
-settle or leave in an earlier run: it is counted apart, its screen is judged when one was written, and it is named
+refusal, a call without input) counts as written when it ends with that code. A wrong call counts as written when
+it is refused with any code but 0. A row marked `"open"` did not
+settle or leave in an earlier run (each such capture runs into the harness's time limit, more than a minute: keep
+open rows to one size, or in a set of their own): it is counted apart, its screen is judged when one was written, and it is named
 at the head of the report's Coverage as a stale row.
+
+While a set runs, its log is empty: the number of files in `$OUT/screens/<set>/` and the machine's build queue show
+how far it is, and the log's last lines say how long it waited and ran. A piped call has no screen: its files are
+`<name>.out.txt`, `.err.txt` and `.exit.txt`, nothing is drawn for it, and an act of the operator is refused there
+with its own exit code, because no terminal is there to ask. On `TERM=dumb` a view does not open, so a row with keys
+ends before they are typed: that is what the row shows, not a failed capture.
 
 `capture.sh` runs the set through the machine's build order, counts the written captures against the lines of the
 set and names every line that failed: a set can end with captures missing, and only the count shows it. It prints
