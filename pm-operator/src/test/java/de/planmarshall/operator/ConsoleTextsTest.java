@@ -81,8 +81,7 @@ class ConsoleTextsTest {
                             Map.<String, Object>of("type", "landing_failed", "scope", "epic x"),
                             Map.<String, Object>of("type", "findings", "scope", "epic x"),
                             Map.<String, Object>of("type", "setup", "scope", "project x"),
-                            Map.<String, Object>of("type", "report", "id", "r-1"),
-                            Map.<String, Object>of("type", "report.sent", "count", 2));
+                            Map.<String, Object>of("type", "report", "report_id", "r-1"));
         for (var event : events) {
             assertNotNull(ConsoleNotice.fromEventMap("de", event), "no notice for " + event);
             assertNotNull(ConsoleNotice.fromEventMap("en", event), "no notice for " + event);
@@ -112,17 +111,19 @@ class ConsoleTextsTest {
     }
 
     @Test
-    @DisplayName("the report line names the leaf, the subject, and the report id")
+    @DisplayName("the report line names where the report comes from and the report id, as report.sent carries them")
     void reportNotices() {
-        assertEquals("\u25aa fix-relay: merged (#214) \u00b7 reports open r-1",
-                            ConsoleNotice.formatReportNotice("en", Map.of("id", "r-1",
-                                                "from", "project > epic > fix-relay", "subject", "merged (#214)")));
-        assertEquals("\u25aa 3 new reports \u00b7 pm \u00b7 reports",
-                            ConsoleNotice.formatReportNotice("en", Map.of("count", 3, "project", "pm")));
-        assertEquals("\u25aa plan: New report",
+        assertEquals("\u25aa fix-relay: New report \u00b7 reports open r-1",
+                            ConsoleNotice.formatReportNotice("en", Map.of("report_id", "r-1", "kind", "plan.ended",
+                                                "from", Map.of("project_id", "pm", "epic_id", "relay", "plan_id", "fix-relay"))));
+        assertEquals("\u25aa relay: New report \u00b7 reports open r-2",
+                            ConsoleNotice.formatReportNotice("en", Map.of("report_id", "r-2",
+                                                "from", Map.of("project_id", "pm", "epic_id", "relay"))));
+        assertEquals("\u25aa pm: Neuer Report \u00b7 reports open r-3",
+                            ConsoleNotice.formatReportNotice("de", Map.of("report_id", "r-3",
+                                                "from", Map.of("project_id", "pm"))));
+        assertEquals("\u25aa unknown: New report",
                             ConsoleNotice.formatReportNotice("en", Map.of()));
-        assertEquals("\u25aa docs: no change",
-                            ConsoleNotice.formatReportNotice("en", Map.of("plan", "docs", "summary", "no change")));
     }
 
     /**

@@ -373,11 +373,8 @@ class PmConsoleBehaviourTest {
         var fromEmptyBlocks = Map.<String, Object>of(
                             "scope", "plan " + subject,
                             "data", Map.of("id", "Q-1", "question", Map.of("id", "Q-1")));
-        var fromPayloadKind = Map.<String, Object>of(
-                            "scope", subject,
-                            "data", Map.of("type", "question", "id", "Q-2", "subject_kind", "epic"));
         var fromEventKind = Map.<String, Object>of(
-                            "scope", subject, "subject_kind", "epic",
+                            "scope", Map.of("kind", "epic", "id", subject),
                             "data", Map.of("type", "question", "id", "Q-3"));
 
         assertAll(
@@ -415,8 +412,6 @@ class PmConsoleBehaviourTest {
                             () -> assertEquals("plan " + subject + " asks a question",
                                                 notificationText("decision.opened", fromEmptyBlocks)),
                             () -> assertEquals("epic " + subject + " asks a question",
-                                                notificationText("question", fromPayloadKind)),
-                            () -> assertEquals("epic " + subject + " asks a question",
                                                 notificationText("question", fromEventKind))
         );
     }
@@ -453,15 +448,13 @@ class PmConsoleBehaviourTest {
                                                 notificationText("hold.opened", Map.of("kind", "held",
                                                                     "epic", subject, "detail", "2"))),
                             () -> assertEquals("plan " + subject + " needs you: held",
-                                                notificationText("hold.opened", Map.of("kind", "held", "subject_id",
-                                                                    subject, "subject_kind", "plan", "cause", "2"))),
+                                                notificationText("hold.opened", Map.of("kind", "held", "scope", Map.of("kind", "plan", "id", subject), "cause", "2"))),
                             () -> assertEquals("plan " + subject + " needs you: landing failed",
                                                 notificationText("hold.opened", Map.of("kind", "landing_failed",
                                                                     "scope", Map.of("kind", "plan", "id", subject),
                                                                     "cause", "git conflict"))),
                             () -> assertEquals("epic " + subject + " needs you: stalled",
-                                                notificationText("hold.opened", Map.of("kind", "stalled", "subject_id",
-                                                                    subject, "subject_kind", "epic", "cause", "2"))),
+                                                notificationText("hold.opened", Map.of("kind", "stalled", "scope", Map.of("kind", "epic", "id", subject), "cause", "2"))),
                             () -> assertEquals("epic " + subject + " needs you: new findings",
                                                 notificationText("hold.opened", Map.of("kind", "findings",
                                                                     "epic", subject, "detail", "3 new"))),
@@ -503,8 +496,7 @@ class PmConsoleBehaviourTest {
         var epic = Generators.letterStrings(4, 12).next();
         assertAll(
                             () -> assertEquals("plan " + plan + " needs you: held",
-                                                notificationText("hold.opened", Map.of("kind", "held", "subject_id",
-                                                                    plan, "subject_kind", "plan", "epic_id", epic))),
+                                                notificationText("hold.opened", Map.of("kind", "held", "scope", Map.of("kind", "plan", "id", plan), "epic_id", epic))),
                             () -> assertEquals("plan " + plan + " needs you: held",
                                                 notificationText("hold.opened", Map.of("kind", "held",
                                                                     "plan_id", plan))),

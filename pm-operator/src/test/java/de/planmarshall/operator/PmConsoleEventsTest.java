@@ -384,32 +384,19 @@ class PmConsoleEventsTest {
     }
 
     @Test
-    @DisplayName("reports that arrive as one count while the view is open are summarized with that count")
-    void aReportCountIsSummarized() throws Exception {
-        var count = Generators.integers(2, 50).next();
+    @DisplayName("reports that arrive while the view is open are counted one per report.sent, as the stream delivers them")
+    void reportsAreCountedOnePerEvent() throws Exception {
+        var count = Generators.integers(2, 9).next();
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var console = new PmConsole(context(rendered));
             console.enterFullScreen();
-            console.applyConsoleEvent("report.sent", Map.of("count", count, "scope", "pm-mcp-clients"), reader);
-            var printed = new StringWriter();
-            console.leaveFullScreen(new PrintWriter(printed));
-            assertTrue(printed.toString().contains(count + " new reports"), printed.toString());
-        }
-    }
-
-    @Test
-    @DisplayName("a report count that arrives serialized, as the stream delivers it, is summarized with that count")
-    void aSerializedReportCountIsSummarized() throws Exception {
-        var count = Generators.integers(2, 50).next();
-        var rendered = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
-            var reader = LineReaderBuilder.builder().terminal(terminal).build();
-            var console = new PmConsole(context(rendered));
-            console.enterFullScreen();
-            console.handleSseEvent(new SseEvent("report.sent",
-                                "{\"count\":" + count + ",\"scope\":\"pm-mcp-clients\"}", "1"), reader);
+            for (var i = 0; i < count; i++) {
+                console.handleSseEvent(new SseEvent("report.sent", "{\"report_id\":\"rep-" + i
+                                    + "\",\"kind\":\"plan.ended\",\"from\":{\"project_id\":\"pm-mcp-clients\"}}",
+                                    String.valueOf(i + 1)), reader);
+            }
             var printed = new StringWriter();
             console.leaveFullScreen(new PrintWriter(printed));
             assertTrue(printed.toString().contains(count + " new reports"), printed.toString());

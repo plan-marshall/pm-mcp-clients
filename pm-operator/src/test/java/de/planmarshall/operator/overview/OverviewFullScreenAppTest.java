@@ -482,17 +482,6 @@ class OverviewFullScreenAppTest {
                             .id();
     }
 
-    @Test
-    @DisplayName("countOf handles report counts and caps at 10000")
-    void countOf() {
-        assertEquals(5, OverviewFullScreenApp.countOf(Map.of("count", 5), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(10_000, OverviewFullScreenApp.countOf(Map.of("count", 50_000), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(1, OverviewFullScreenApp.countOf(Map.of("count", 1), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(1, OverviewFullScreenApp.countOf(Map.of("count", 0), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(1, OverviewFullScreenApp.countOf(Map.of(), ConsoleNoticeBuffer.Category.REPORT));
-        assertEquals(1, OverviewFullScreenApp.countOf(Map.of("count", 10), ConsoleNoticeBuffer.Category.DECISION));
-    }
-
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "   ", "{not-valid-json", "[]"})

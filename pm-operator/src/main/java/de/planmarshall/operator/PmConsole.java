@@ -108,7 +108,6 @@ public final class PmConsole {
     private static final String PARAM_NAME = "name";
     private static final String PARAM_PLAN_ID = "plan_id";
     private static final String PARAM_PROJECT_ID = "project_id";
-    private static final String SUBJECT_KIND = "subject_kind";
     private static final String DECISION = "decision";
     private static final String BLOCKS = "blocks";
     private static final String EPIC_PREFIX = "epic ";
@@ -1498,7 +1497,7 @@ public final class PmConsole {
                         Map<String, Object> eventMap, LineReader reader) {
         for (var notice : notices) {
             var category = categoryOf(notice.kind());
-            if (!noticeBuffer.hold(category, countOf(eventMap, category))) {
+            if (!noticeBuffer.hold(category, 1)) {
                 noticeHold.offer(ConsoleNoticeHold.Held.notice(notice.text(), itemOf(notice, eventMap)),
                                     line -> printAboveIfOpen(reader, line));
             }
@@ -1762,15 +1761,6 @@ public final class PmConsole {
         return eventName != null && eventName.startsWith("runtime.");
     }
 
-    private static int countOf(Map<String, Object> eventMap, ConsoleNoticeBuffer.Category category) {
-        var payload = ConsoleNotice.payloadOf(eventMap);
-        var count = ConsoleNotice.wholeCount(payload.get(PARAM_COUNT));
-        if (category == ConsoleNoticeBuffer.Category.REPORT && count > 1) {
-            return Math.min(count, 10_000);
-        }
-        return 1;
-    }
-
     /**
      * Prints lines of the console itself (a paired device, a fresh code) above the prompt, or keeps
      * them for the end of the full-screen view or of the dialogue that is open.
@@ -1988,7 +1978,9 @@ public final class PmConsole {
         } else if (project) {
             name = firstNonBlank(stripPrefix(stripPrefix(named, SETUP_OF_PREFIX), PROJECT_PREFIX), projectId);
         } else {
-            name = firstNonBlank(stripPrefix(named, PLAN_PREFIX), planId);
+            name = PLAN.equals(declared)
+                                ? stripPrefix(ConsoleNotice.holdSubject(eventMap, false), PLAN_PREFIX)
+                                : firstNonBlank(stripPrefix(named, PLAN_PREFIX), planId);
         }
         return Map.of(PARAM_SCOPE, selector, PARAM_NAME, TerminalSanitizer.sanitizeLine(firstNonBlank(name, named)));
     }
@@ -2003,8 +1995,7 @@ public final class PmConsole {
                 }
             }
         }
-        var payloadKind = JsonTree.string(payload, SUBJECT_KIND);
-        return payloadKind != null ? payloadKind : JsonTree.string(eventMap, SUBJECT_KIND);
+        return null;
     }
 
     private static @Nullable String blocksOf(Map<String, Object> eventMap, Map<String, Object> payload) {

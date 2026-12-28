@@ -50,6 +50,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The console's notice rule for {@code needs_operator.changed} (04-console.adoc#pushed): a notice is
@@ -278,7 +279,6 @@ class ConsoleNeedsNoticeTest {
     @DisplayName("every hold kind has its notice, badge, short word, act word and command in en and de, never another reason")
     void everyHoldKindHasItsWords(HoldKind kind) throws Exception {
         var plan = Generators.letterStrings(4, 12).next();
-        var cause = Generators.letterStrings(4, 12).next();
         var needsKind = NeedsOperatorKind.fromWireOrOther(kind.value());
         var command = OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(
                             Map.of("kind", kind.value(), "plan", Map.of("id", plan))));
@@ -295,7 +295,7 @@ class ConsoleNeedsNoticeTest {
             var otherWord = MessageCatalogue.format(locale, "overview.needs.other", Map.of());
             var act = MessageCatalogue.format(locale, "operator.overview.act." + kind.value(), Map.of());
             var notice = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap(locale, "hold.opened",
-                                holdOpened(kind.value(), plan, "plan", cause))));
+                                holdOpened(kind.value(), plan, "plan"))));
             assertAll(locale,
                                 () -> assertTrue(MessageCatalogue.hasKey(locale, badgeKey), badgeKey),
                                 () -> assertTrue(MessageCatalogue.hasKey(locale, "overview.needs." + kind.value())),
@@ -317,29 +317,27 @@ class ConsoleNeedsNoticeTest {
     @DisplayName("hold.opened of kind overdue raises the overdue notice with the command that opens the plan")
     void overdueHoldRaisesItsNotice() {
         var plan = Generators.letterStrings(4, 12).next();
-        var cause = Generators.letterStrings(4, 12).next();
         var console = console();
 
-        console.applyConsoleEvent("hold.opened", holdOpened("overdue", plan, "plan", cause), reader);
+        console.applyConsoleEvent("hold.opened", holdOpened("overdue", plan, "plan"), reader);
 
         var printed = TestText.plain(output());
-        assertTrue(printed.contains("! Check  " + plan + " · " + cause + "  →  plan " + plan), printed);
+        assertTrue(printed.contains("! Check  " + plan + "  →  plan " + plan), printed);
     }
 
     @Test
     @DisplayName("an epic's overdue hold opens the epic, in German with its own act word")
     void overdueHoldOfAnEpicOpensTheEpic() {
         var epic = Generators.letterStrings(4, 12).next();
-        var cause = Generators.letterStrings(4, 12).next();
 
         var english = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            holdOpened("overdue", epic, "epic", cause))));
+                            holdOpened("overdue", epic, "epic"))));
         var german = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap("de", "hold.opened",
-                            holdOpened("overdue", epic, "epic", cause))));
+                            holdOpened("overdue", epic, "epic"))));
 
         assertAll(
-                            () -> assertEquals("! Check  " + epic + " · " + cause + "  →  epic " + epic, english),
-                            () -> assertEquals("! Nachsehen  " + epic + " · " + cause + "  →  epic " + epic, german)
+                            () -> assertEquals("! Check  " + epic + "  →  epic " + epic, english),
+                            () -> assertEquals("! Nachsehen  " + epic + "  →  epic " + epic, german)
         );
     }
 
@@ -349,27 +347,43 @@ class ConsoleNeedsNoticeTest {
                             .flatMap(kind -> Stream.of("plan", "epic").map(level -> Arguments.of(kind.value(), level)));
     }
 
+    /** The act word the notice of each hold kind starts with: the catalogue's text, kept literal. */
+    private static final Map<String, String> ACT_OF_A_HOLD = Map.of(
+                        "stalled", "Restart", "overdue", "Check", "condition", "Fix",
+                        "integrity_hold", "Accept", "held", "Release", "landing_failed", "Retry");
+
     @ParameterizedTest(name = "{0} of a {1}")
     @MethodSource("holdsOnWork")
-    @DisplayName("the notice of a hold prints the command needs prints: it opens the plan or the epic the hold is on")
-    void noticeOpensWhatTheHoldIsOn(String kind, String subjectKind) throws Exception {
+    @DisplayName("the notice of a hold in the catalogue's form is the act, what the envelope's scope names and the command of needs")
+    void noticeOfAHoldInTheCataloguesForm(String kind, String subjectKind) throws Exception {
         var subject = Generators.letterStrings(4, 12).next();
-        var cause = Generators.letterStrings(4, 12).next();
-        var opened = subjectKind + " " + subject;
         var needs = String.join(" ", OverviewFormatting.needsItemCommand(NeedsOperatorItem.fromMap(
                             Map.of("kind", kind, subjectKind, Map.of("id", subject)))));
 
-        var bySubject = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            holdOpened(kind, subject, subjectKind, cause)));
-        var byEnvelope = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            Map.of("event", "hold.opened", "scope", Map.of("kind", subjectKind, "id", subject),
-                                                "data", Map.of("hold_id", holdId(), "kind", kind, "cause", cause))));
+        var notice = TestText.plain(String.valueOf(ConsoleNotice.fromEventMap("en", "hold.opened",
+                            holdOpened(kind, subject, subjectKind))));
 
         assertAll(
-                            () -> assertEquals(opened, needs, "the command of needs"),
-                            () -> assertEquals(opened, bySubject, "the command of an event that names its subject_kind"),
-                            () -> assertEquals(opened, byEnvelope, "the command of an event with the envelope's scope alone")
+                            () -> assertEquals(subjectKind + " " + subject, needs, "the command of needs"),
+                            () -> assertEquals("! " + ACT_OF_A_HOLD.get(kind) + "  " + subject
+                                                + ("held".equals(kind) ? " \u00b7 1 held" : "") + "  \u2192  "
+                                                + subjectKind + " " + subject, notice)
         );
+    }
+
+    @ParameterizedTest(name = "of a {0}")
+    @ValueSource(strings = {"plan", "epic"})
+    @DisplayName("a member outside the catalogue does not move a hold: subject_kind and subject_id are not read")
+    void membersOutsideTheCatalogueAreNotRead(String subjectKind) {
+        var subject = Generators.letterStrings(4, 12).next();
+        var other = "plan".equals(subjectKind) ? "epic" : "plan";
+        var event = new HashMap<>(holdOpened("stalled", subject, subjectKind));
+        event.put("subject_kind", other);
+        event.put("subject_id", Generators.letterStrings(13, 20).next());
+
+        var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened", event));
+
+        assertEquals(subjectKind + " " + subject, printed);
     }
 
     static Stream<Arguments> namedPlaces() {
@@ -424,8 +438,7 @@ class ConsoleNeedsNoticeTest {
         var subject = Generators.letterStrings(4, 12).next();
 
         var printed = commandOf(ConsoleNotice.fromEventMap("en", "hold.opened",
-                            holdOpened("findings", subject, subjectKind,
-                                                Generators.letterStrings(4, 12).next())));
+                            holdOpened("findings", subject, subjectKind)));
 
         assertEquals("plan".equals(subjectKind) ? command : command + " " + subject, printed);
     }
@@ -440,9 +453,10 @@ class ConsoleNeedsNoticeTest {
         return "H-" + Generators.integers(1, 9999).next();
     }
 
-    private static Map<String, Object> holdOpened(String kind, String subject, String subjectKind, String cause) {
-        return Map.of("event", "hold.opened", "data", Map.of("hold_id", holdId(), "subject_id", subject,
-                            "subject_kind", subjectKind, "kind", kind, "cause", cause));
+    /** A hold event as the catalogue has it: what it is on is the envelope's scope, and it names no cause. */
+    private static Map<String, Object> holdOpened(String kind, String subject, String subjectKind) {
+        return Map.of("event", "hold.opened", "scope", Map.of("kind", subjectKind, "id", subject),
+                            "hold_id", holdId(), "kind", kind);
     }
 
     private PmConsole console() {

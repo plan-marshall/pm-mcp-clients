@@ -337,31 +337,19 @@ class ConsoleNoticeTest {
         @Test
         @DisplayName("dispatches report notice events")
         void reportNoticeDispatch() {
-            var multi = Map.<String, Object>of(
-                                "type", "report.sent",
-                                "count", 3,
-                                "project", "pm-mcp-clients"
-            );
             var single = Map.<String, Object>of(
                                 "type", "report",
-                                "id", "rep-101",
-                                "from", "pm-mcp-clients > relay-hardening > fix-relay",
-                                "subject", "merged (#214)"
-            );
-            var singleSummary = Map.<String, Object>of(
-                                "type", "report",
-                                "plan", "docs-typo",
-                                "summary", "no change"
+                                "report_id", "rep-101",
+                                "from", Map.of("project_id", "pm-mcp-clients", "epic_id", "relay-hardening",
+                                                    "plan_id", "fix-relay")
             );
             var fallback = Map.<String, Object>of(
                                 "type", "report"
             );
 
             assertAll(
-                                () -> assertEquals("▪ 3 new reports · pm-mcp-clients · reports", ConsoleNotice.fromEventMap(multi)),
-                                () -> assertEquals("▪ fix-relay: merged (#214) · reports open rep-101", ConsoleNotice.fromEventMap(single)),
-                                () -> assertEquals("▪ docs-typo: no change", ConsoleNotice.fromEventMap(singleSummary)),
-                                () -> assertEquals("▪ plan: New report", ConsoleNotice.fromEventMap(fallback))
+                                () -> assertEquals("▪ fix-relay: New report · reports open rep-101", ConsoleNotice.fromEventMap(single)),
+                                () -> assertEquals("▪ unknown: New report", ConsoleNotice.fromEventMap(fallback))
             );
         }
     }
@@ -448,8 +436,7 @@ class ConsoleNoticeTest {
         void holdOpened() {
             var event = Map.<String, Object>of(
                                 "hold_id", "h-1",
-                                "subject_id", "fix-relay",
-                                "subject_kind", "plan",
+                                "scope", Map.of("kind", "plan", "id", "fix-relay"),
                                 "kind", "stalled",
                                 "cause", "worker died");
 
@@ -538,7 +525,7 @@ class ConsoleNoticeTest {
                                 "ci_check:integration-tests", "the flaky check is unrelated",
                                 new Style(false, false));
             var stalled = ConsoleNotice.fromEventMap("en", "hold.opened", Map.of(
-                                "subject_id", "fix-relay", "subject_kind", "plan", "kind", "stalled",
+                                "scope", Map.of("kind", "plan", "id", "fix-relay"), "kind", "stalled",
                                 "reason", "worker died"));
 
             assertAll(
@@ -549,48 +536,23 @@ class ConsoleNoticeTest {
         }
 
         @Test
-        @DisplayName("maps landing.failed to the landing-failed notice")
+        @DisplayName("gives landing.failed no notice: the catalogue has no such event, a failed landing is a hold")
         void landingFailed() {
             var event = Map.<String, Object>of("epic", "storage-v2", "reason", "git conflict");
-            var removal = Map.<String, Object>of("epic", "storage-v2", "reason", "git conflict",
-                                "what", "removal");
-            var eventWhat = Map.<String, Object>of("epic", "storage-v2", "what", "removal",
-                                "data", Map.of("reason", "git conflict"));
-            var payloadLanding = Map.<String, Object>of("epic", "storage-v2",
-                                "data", Map.of("reason", "git conflict", "subject_kind", "landing"));
-            var eventLanding = Map.<String, Object>of("epic", "storage-v2", "subject_kind", "landing",
-                                "data", Map.of("reason", "git conflict"));
-            var actsRemoval = Map.<String, Object>of("epic", "storage-v2", "reason", "git conflict",
-                                "acts", List.of("give_up_removal"));
 
-            var notice = ConsoleNotice.fromEventMap("en", "landing.failed", event);
-            var removalNotice = ConsoleNotice.fromEventMap("en", "landing.failed", removal);
-            var eventWhatNotice = ConsoleNotice.fromEventMap("en", "landing.failed", eventWhat);
-            var payloadLandingNotice = ConsoleNotice.fromEventMap("en", "landing.failed", payloadLanding);
-            var eventLandingNotice = ConsoleNotice.fromEventMap("en", "landing.failed", eventLanding);
-            var actsNotice = ConsoleNotice.fromEventMap("en", "landing.failed", actsRemoval);
-
-            var expected = "! Retry  storage-v2 · git conflict  →  epic storage-v2";
-            assertAll(
-                                () -> assertEquals(expected, notice),
-                                () -> assertEquals(expected, removalNotice),
-                                () -> assertEquals(expected, eventWhatNotice),
-                                () -> assertEquals(expected, payloadLandingNotice),
-                                () -> assertEquals(expected, eventLandingNotice),
-                                () -> assertEquals(expected, actsNotice));
+            assertNull(ConsoleNotice.fromEventMap("en", "landing.failed", event));
         }
 
         @Test
-        @DisplayName("maps report.sent from the report payload to the quiet report line")
+        @DisplayName("maps report.sent with the catalogue's members to the quiet report line")
         void reportSent() {
-            var event = Map.<String, Object>of("report", Map.of(
-                                "id", "rep-101",
-                                "from", "pm-mcp-clients > relay-hardening > fix-relay",
-                                "subject", "merged (#214)"));
+            var event = Map.<String, Object>of("report_id", "rep-101", "kind", "plan.ended",
+                                "from", Map.of("project_id", "pm-mcp-clients", "epic_id", "relay-hardening",
+                                                    "plan_id", "fix-relay"));
 
             var notice = ConsoleNotice.fromEventMap("en", "report.sent", event);
 
-            assertEquals("▪ fix-relay: merged (#214) · reports open rep-101", notice);
+            assertEquals("▪ fix-relay: New report · reports open rep-101", notice);
         }
 
         @Test
@@ -621,8 +583,7 @@ class ConsoleNoticeTest {
         void epicOperatorWait() {
             var fromHold = ConsoleNotice.fromEventMap("en", "hold.opened", Map.of(
                                 "hold_id", "h-2",
-                                "subject_id", "storage-v2",
-                                "subject_kind", "epic",
+                                "scope", Map.of("kind", "epic", "id", "storage-v2"),
                                 "kind", "operator_wait",
                                 "detail", "the decomposition"));
             var fromEnvelope = ConsoleNotice.fromEventMap("en", null, Map.of(
@@ -630,13 +591,11 @@ class ConsoleNoticeTest {
                                 "scope", Map.of("kind", "epic", "id", "storage-v2"),
                                 "data", Map.of("kind", "operator_wait", "detail", "the decomposition")));
             var german = ConsoleNotice.fromEventMap("de", "hold.opened", Map.of(
-                                "subject_id", "storage-v2",
-                                "subject_kind", "epic",
+                                "scope", Map.of("kind", "epic", "id", "storage-v2"),
                                 "kind", "operator_wait",
                                 "detail", "die Zerlegung"));
             var plan = ConsoleNotice.fromEventMap("en", "hold.opened", Map.of(
-                                "subject_id", "fix-relay",
-                                "subject_kind", "plan",
+                                "scope", Map.of("kind", "plan", "id", "fix-relay"),
                                 "kind", "operator_wait",
                                 "detail", "token approval"));
 
@@ -746,22 +705,20 @@ class ConsoleNoticeTest {
         }
 
         @Test
-        @DisplayName("takes the last step of a report's origin and names the place of many")
+        @DisplayName("names the innermost place a report comes from, and reads no member outside the catalogue")
         void reportOrigins() {
-            var arrow = ConsoleNotice.fromEventMap("en", "report.sent", Map.of(
-                                "from", "pm-mcp-clients › fix-relay", "subject", "merged"));
+            var epic = ConsoleNotice.fromEventMap("en", "report.sent", Map.of(
+                                "from", Map.of("project_id", "pm-mcp-clients", "epic_id", "relay-hardening")));
             var project = ConsoleNotice.fromEventMap("en", "report.sent", Map.of(
-                                "project", "pm-mcp-clients", "summary", "done"));
-            var many = ConsoleNotice.fromEventMap("en", "report.sent", Map.of(
-                                "count", 4, "scope", "relay-hardening"));
-            var one = ConsoleNotice.fromEventMap("en", "report.sent", Map.of(
-                                "count", 1, "from", "fix-relay", "subject", "merged"));
+                                "from", Map.of("project_id", "pm-mcp-clients")));
+            var outside = ConsoleNotice.fromEventMap("en", "report.sent", Map.of(
+                                "count", 4, "scope", "relay-hardening", "subject", "merged", "id", "rep-9",
+                                "from", Map.of("project_id", "pm-mcp-clients")));
 
             assertAll(
-                                () -> assertEquals("▪ fix-relay: merged", arrow),
-                                () -> assertEquals("▪ pm-mcp-clients: done", project),
-                                () -> assertEquals("▪ 4 new reports · relay-hardening · reports", many),
-                                () -> assertEquals("▪ fix-relay: merged", one)
+                                () -> assertEquals("▪ relay-hardening: New report", epic),
+                                () -> assertEquals("▪ pm-mcp-clients: New report", project),
+                                () -> assertEquals("▪ pm-mcp-clients: New report", outside)
             );
         }
 

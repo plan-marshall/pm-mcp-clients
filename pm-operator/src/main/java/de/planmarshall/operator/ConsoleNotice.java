@@ -76,7 +76,6 @@ public final class ConsoleNotice {
     private static final String EPIC = "epic";
     private static final String KEY_STYLE = "style";
     private static final String OTHER = "other";
-    private static final String SUBJECT_KIND = "subject_kind";
     private static final String WHAT = "what";
 
     /** The channel of an answer this console posted itself (02-operator-channel.adoc). */
@@ -588,7 +587,7 @@ public final class ConsoleNotice {
             case OPERATOR_WAIT, INTEGRITY_HOLD, STALLED, OVERDUE, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP,
                 CREDENTIAL, CLEANUP_DUE ->
                 eventHoldLine(locale, kind.notice(), event, detailOf(payload), style);
-            case REPORT -> formatReportNotice(locale, reportOf(payload), style);
+            case REPORT -> formatReportNotice(locale, payload, style);
             case HOLD -> null;
         };
     }
@@ -899,8 +898,7 @@ public final class ConsoleNotice {
 
     /**
      * What a hold, a wait or a landing is on, read one way for the notice line and the desktop
-     * notification: the {@code subject_kind} it names, else the scope it declares, else the plan or the
-     * epic it names by id. Where it names both or neither, its kind decides, as in {@code needs}.
+     * notification: the scope the envelope declares, else the plan or the epic it names by id. Where it names both or neither, its kind decides, as in {@code needs}.
      *
      * @param kind  the notice kind
      * @param event the event frame
@@ -908,8 +906,7 @@ public final class ConsoleNotice {
      */
     static boolean onEpic(String kind, Map<String, Object> event) {
         var payload = payloadOf(event);
-        for (var level : Arrays.asList(stringOf(payload, SUBJECT_KIND), stringOf(event, SUBJECT_KIND),
-                            declaredLevel(event), declaredLevel(payload))) {
+        for (var level : Arrays.asList(declaredLevel(event), declaredLevel(payload))) {
             if (EPIC.equals(level) || PLAN_KEY.equals(level)) {
                 return EPIC.equals(level);
             }
@@ -935,7 +932,14 @@ public final class ConsoleNotice {
      */
     static String holdSubject(Map<String, Object> event, boolean epic) {
         var payload = payloadOf(event);
-        if (firstText(payload, event, "subject_id", SUBJECT, null) == null
+        var declared = JsonTree.object(event, SCOPE);
+        var level = declared != null ? stringOf(declared, "kind") : null;
+        var declaredId = declared != null ? stringOf(declared, ID) : null;
+        if ((epic ? EPIC : PLAN_KEY).equals(level) && declaredId != null && !declaredId.isBlank()) {
+            // The envelope's scope is what the hold is on; a member that names another id does not move it.
+            return declaredId;
+        }
+        if (firstText(payload, event, SUBJECT, SUBJECT, null) == null
                             && firstText(payload, event, SCOPE, SCOPE, null) == null) {
             var own = epic ? firstText(payload, event, EPIC, KEY_EPIC_ID, null)
                                 : firstText(payload, event, PLAN_KEY, KEY_PLAN_ID, null);
@@ -1199,7 +1203,7 @@ public final class ConsoleNotice {
     }
 
     private static @Nullable String firstScopeString(Map<String, Object> map) {
-        for (var key : List.of(SCOPE, "subject_id", SUBJECT, "epic", "plan", KEY_PLAN_ID, KEY_EPIC_ID, "credential_key")) {
+        for (var key : List.of(SCOPE, SUBJECT, "epic", "plan", KEY_PLAN_ID, KEY_EPIC_ID, "credential_key")) {
             var value = stringOf(map, key);
             if (value != null && !value.isBlank()) {
                 return value;
@@ -1224,15 +1228,6 @@ public final class ConsoleNotice {
             }
         }
         return "";
-    }
-
-    /**
-     * @param event the event data
-     * @return the report the event carries, or the data itself when it is the report
-     */
-    private static Map<String, Object> reportOf(Map<String, Object> event) {
-        var report = JsonTree.object(event, "report");
-        return report != null ? report : event;
     }
 
     /**
@@ -1284,33 +1279,18 @@ public final class ConsoleNotice {
      */
     public static @Nullable String formatReportNotice(String locale, Map<String, Object> event, Style style) {
         Objects.requireNonNull(style, KEY_STYLE);
-        var count = wholeCount(event.get(COUNT));
-        if (count > 1) {
-            var scope = String.valueOf(event.getOrDefault(SCOPE, event.getOrDefault(KEY_PROJECT, "plan-marshall")));
-            return style.paint(Style.Role.MUTED,
-                                QUIET + MessageCatalogue.format(locale, "operator.console.notice.reports_many",
-                                                    Map.of(COUNT, count, SCOPE, TerminalSanitizer.sanitizeLine(scope))));
-        }
-        var id = String.valueOf(event.getOrDefault(ID, ""));
-        var subject = stringOf(event, SUBJECT);
-        var leaf = extractLeaf(event);
-
-        if (subject == null || subject.isBlank()) {
-            subject = stringOf(event, "summary");
-        }
-        if (subject == null || subject.isBlank()) {
-            subject = MessageCatalogue.format(locale, "operator.console.notice.report_new", Map.of());
-        }
-        var safeLeaf = TerminalSanitizer.sanitizeLine(leaf);
-        var safeSubject = TerminalSanitizer.sanitizeLine(subject);
-        if (id.isBlank()) {
+        // The event names the report and where it comes from; its text is read in the reports view.
+        var id = stringOf(event, "report_id");
+        var safeLeaf = TerminalSanitizer.sanitizeLine(reportLeaf(locale, event));
+        var subject = MessageCatalogue.format(locale, "operator.console.notice.report_new", Map.of());
+        if (id == null || id.isBlank()) {
             return style.paint(Style.Role.MUTED,
                                 QUIET + MessageCatalogue.format(locale, "operator.console.notice.report_line",
-                                                    Map.of("leaf", safeLeaf, SUBJECT, safeSubject)));
+                                                    Map.of("leaf", safeLeaf, SUBJECT, subject)));
         }
         return style.paint(Style.Role.MUTED,
                             QUIET + MessageCatalogue.format(locale, "operator.console.notice.report_line_open",
-                                                Map.of("leaf", safeLeaf, SUBJECT, safeSubject,
+                                                Map.of("leaf", safeLeaf, SUBJECT, subject,
                                                                     ID, TerminalSanitizer.sanitizeLine(id))));
     }
 
@@ -1319,22 +1299,21 @@ public final class ConsoleNotice {
         return value instanceof String text ? text : null;
     }
 
-    private static String extractLeaf(Map<String, Object> event) {
-        var from = stringOf(event, "from");
-        if (from != null && !from.isBlank()) {
-            if (from.contains(">")) {
-                return from.substring(from.lastIndexOf('>') + 1).trim();
-            } else if (from.contains(Glyphs.CHEVRON)) {
-                return from.substring(from.lastIndexOf(Glyphs.CHEVRON.charAt(0)) + 1).trim();
+    /**
+     * @param locale the interface locale
+     * @param event  the data of a {@code report.sent}
+     * @return the innermost place the report comes from: its plan, else its epic, else its project
+     */
+    private static String reportLeaf(String locale, Map<String, Object> event) {
+        var from = JsonTree.object(event, "from");
+        if (from != null) {
+            for (var key : List.of(KEY_PLAN_ID, KEY_EPIC_ID, "project_id")) {
+                var value = stringOf(from, key);
+                if (value != null && !value.isBlank()) {
+                    return value;
+                }
             }
-            return from.trim();
         }
-        if (event.get("plan") != null) {
-            return String.valueOf(event.get("plan"));
-        }
-        if (event.get(KEY_PROJECT) != null) {
-            return String.valueOf(event.get(KEY_PROJECT));
-        }
-        return "plan";
+        return MessageCatalogue.format(locale, KEY_UNKNOWN, Map.of());
     }
 }
