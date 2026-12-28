@@ -47,7 +47,6 @@ import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.SseReader;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
-import de.planmarshall.api.overview.PlanWaitChangedEvent;
 import de.planmarshall.api.start.StartPlanRequest;
 import de.planmarshall.mock.scenario.ScenarioLoader;
 import de.planmarshall.mock.scenario.ScenarioValidationException;
@@ -444,10 +443,10 @@ class CatalogueEventsOverHttpTest {
                     Arguments.of("report.sent", Map.of("report_id", "r-1", "kind", "summary",
                             "from", Map.of("project_id", "p", "x_age", 3)), "from.x_age"),
                     Arguments.of("needs_operator.changed", Map.of("kind", "plan", "id", "p",
-                            "needs_operator", Map.of("count", 0, "items", List.of(), "x_age", 3)),
+                                    "needs_operator", Map.of("count", 0, "items", List.of(), "x_age", 3)),
                             "needs_operator.x_age"),
                     Arguments.of("needs_operator.changed", Map.of("kind", "plan", "id", "p", "needs_operator",
-                            Map.of("count", 1, "items", List.of(Map.of("kind", "decision", "x_age", 3)))),
+                                    Map.of("count", 1, "items", List.of(Map.of("kind", "decision", "x_age", 3)))),
                             "needs_operator.items.x_age"));
         }
 
