@@ -16,7 +16,7 @@ if (!set) {
   process.exit(2);
 }
 const folder = path.join(OUT, 'screens', set);
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 
 /**
  * The size a capture ran at, read from its name (`…__80x24-en`), which cli/sets.mjs writes.

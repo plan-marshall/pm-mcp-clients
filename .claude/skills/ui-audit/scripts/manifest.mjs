@@ -22,7 +22,10 @@ const gaps = [];
 const tries = new Map();
 for (const line of lines(path.join(OUT, 'web-results.jsonl'))) {
   const entry = JSON.parse(line);
-  tries.set(`${entry.row} ${entry.width}-${entry.lang}-${entry.theme}-${entry.tag ?? ''}`, entry);
+  const key = `${entry.row} ${entry.width}-${entry.lang}-${entry.theme}-${entry.tag ?? ''}`;
+  // A later try without --scrolled or --controls keeps the extra pictures the earlier one took: they are still there.
+  const earlier = tries.get(key);
+  tries.set(key, { ...entry, scrolled: entry.scrolled ?? earlier?.scrolled, controls: entry.controls ?? earlier?.controls });
 }
 for (const entry of tries.values()) {
   const name = `${entry.row} ${entry.width}-${entry.lang}-${entry.theme}${entry.tag ? `-${entry.tag}` : ''}`;
@@ -51,6 +54,10 @@ for (const set of fs.existsSync(screens) ? fs.readdirSync(screens) : []) {
     // A screen taken before the client drew is no picture of the row, whatever the result line says.
     const screen = path.join(screens, set, `${name}.txt`);
     if (state === 'OK' && fs.existsSync(screen) && fs.readFileSync(screen, 'utf8').trim().length === 0) gaps.push(`empty screen: ${set}/${name}`);
+    // A written screen has its two pictures (cli/render.mjs); a piped call has no screen file and none is asked for.
+    for (const palette of fs.existsSync(screen) ? ['dark', 'light'] : []) {
+      if (!fs.existsSync(path.join(screens, set, `${name}.${palette}.png`))) gaps.push(`not drawn: ${set}/${name}.${palette}.png`);
+    }
   }
   for (const file of fs.readdirSync(path.join(screens, set)).filter((entry) => entry.endsWith('.png'))) {
     const [, name, palette] = /^(.*)\.(dark|light)\.png$/.exec(file) ?? [];

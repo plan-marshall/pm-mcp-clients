@@ -20,6 +20,7 @@ vm.runInNewContext(fs.readFileSync(path.join(round, 'boards.js'), 'utf8'), sandb
 const { BOARDS: register, CHANGES: changes = {} } = sandbox.window;
 const boards = (register?.groups ?? []).flatMap((group) => group.boards);
 const languages = register?.languages ?? ['en'];
+if (languages.length === 0) faults.push('the register names no language');
 const ids = new Set();
 const asked = new Set();
 for (const board of boards) {
@@ -27,6 +28,10 @@ for (const board of boards) {
   ids.add(board.id);
   for (const ask of board.asks ?? []) asked.add(ask);
   if (!board.cases && !board.text && !board.table && !board.pictures) faults.push(`board ${board.id}: neither a screen nor a text`);
+  // A board of screens with an empty list shows nothing, and nothing of it would be opened below.
+  for (const list of board.cases ? ['cases', 'sizes', 'versions'] : []) {
+    if (!Array.isArray(board[list]) || board[list].length === 0) faults.push(`board ${board.id}: its ${list} are empty`);
+  }
   for (const picture of board.pictures ?? []) {
     if (!fs.existsSync(path.join(round, picture.file))) faults.push(`board ${board.id}: no picture ${picture.file}`);
   }

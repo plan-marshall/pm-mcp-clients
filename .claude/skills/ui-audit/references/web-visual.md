@@ -64,7 +64,10 @@ entered afresh, and what the mock recorded of the act (`GET /mock/acts`) is kept
 `web-results.jsonl` holds the measurements: sideways overflow, text past the edge, clipped text, own sideways
 scrollers, the axe rules a picture cannot be trusted for, the console and every failed request.
 
-`manifest.mjs` must end without a gap before anything is judged: a failed or refused line is a row not seen.
+Read every gap `manifest.mjs` names before anything is judged: a failed or refused line is a row not seen. A gap of
+the run itself (a server that was down, a picture not written) is taken again until it is gone. A gap the audit
+cannot close, because the app answers the row with an error, stays: the row is `not seen` in the report, with what
+the server said, and the other pictures are judged.
 Open the sampled pictures to see that the run took what it says.
 
 ## Judging

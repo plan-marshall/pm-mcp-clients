@@ -35,7 +35,7 @@ const flag = (name) => args.includes(`--${name}`);
 const value = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
 const listOf = (name) => (value(name) ?? '').split(',').filter(Boolean);
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const data = JSON.parse(fs.readFileSync(path.join(here, '../../rows/web.json'), 'utf8'));
 const variants = listOf('variants').map((entry) => {
   const [width, lang, theme] = entry.split(':');
@@ -194,11 +194,18 @@ let written = 0;
 let failed = 0;
 let refused = 0;
 let last;
-const unfit = rows.filter((row) => row.widths && !variants.some((v) => row.widths.includes(v.width)));
-for (const row of unfit) console.log(`not taken: ${row.id} is a row of ${row.widths.join(', ')} px only`);
+// A row of certain widths only is taken at those of the chosen variants; when none of them is chosen, at its own
+// widths in the first variant's language and theme, so that no chosen row is left without a line in the results.
+const variantsOf = (row) => {
+  if (!row.widths) return variants;
+  const fit = variants.filter((v) => row.widths.includes(v.width));
+  return fit.length > 0 ? fit : row.widths.map((width) => ({ ...variants[0], width }));
+};
+const own = rows.filter((row) => row.widths && !variants.some((v) => row.widths.includes(v.width)));
+for (const row of own) console.log(`${row.id}: taken at its own ${row.widths.join(', ')} px, no chosen variant has that width`);
 
 for (const row of rows) {
-  for (const variant of row.widths ? variants.filter((v) => row.widths.includes(v.width)) : variants) {
+  for (const variant of variantsOf(row)) {
     const name = `${row.id}__${variant.width}-${variant.lang}-${variant.theme}${tag}`;
     const entry = { row: row.id, route: row.route, ...variant, tag: label };
     const started = Date.now();
@@ -272,7 +279,7 @@ for (const row of rows) {
 }
 await browser.close();
 console.log(
-  `${rows.length - unfit.length} rows at ${variants.length} variants against ${APP} (${unfit.length} fit no chosen width): ${written} pictures, ` +
+  `${rows.length} rows at ${variants.length} variants against ${APP} (${own.length} at their own width): ${written} pictures, ` +
     `${refused} refused, ${failed} failed; results in ${results}`,
 );
 process.exit(failed + refused > 0 ? 1 : 0);

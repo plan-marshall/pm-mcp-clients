@@ -100,7 +100,7 @@
       for (const control of [ids.left, ids.right, ids.zoom]) control.addEventListener('input', show);
       ids.text.addEventListener('input', () => document.documentElement.style.setProperty('--text', `${ids.text.value}px`));
       document.addEventListener('keydown', (event) => {
-        if (event.target.matches('input[type=search]') || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+        if (event.target.matches('input, select, textarea') || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
         const keys = [...byRow.keys()].filter((key) => key.toLowerCase().includes(ids.filter.value.toLowerCase()));
         const next = keys[keys.indexOf(current) + (event.key === 'ArrowDown' ? 1 : -1)];
         if (!next) return;

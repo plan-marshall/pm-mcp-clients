@@ -105,7 +105,8 @@ Each of the four audits has its own id series, its own baseline and its own repo
 
    `inbox.md` is short, in this order: a first line `ui-audit <client> <kind> <mode> at <commit>`, the verdict, the
    counts per severity, the blockers and majors with id and title, the clusters each with its findings and its
-   estimate of files, and the path of the report. The report itself and its pictures stay under `$OUT`. Do not land the ledger; the orchestrator drains the
+   estimate of files, one line `Ids: <first>..<last>` and one line per finding outside a cluster and below major
+   (id, severity, title), so that the message alone still names every finding, and the path of the report. The report itself and its pictures stay under `$OUT`. Do not land the ledger; the orchestrator drains the
    message.
 8. **Finish**, from the main checkout: `.claude/skills/ui-audit/scripts/finish.sh "$OUT/session.env"`. It stops the processes started from
    `$WT`, checks that the ports are free and removes the worktree without forcing. Then say in a few lines: the

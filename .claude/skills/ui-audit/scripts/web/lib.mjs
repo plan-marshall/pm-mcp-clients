@@ -19,7 +19,8 @@ export const WT = session('WT');
 export const COMMIT = session('COMMIT');
 export const APP = `http://localhost:${session('PM_WEB_PORT')}`;
 export const MOCK = `http://127.0.0.1:${session('PM_MOCK_WEB_PORT')}`;
-export const HEIGHT = { 1440: 900, 1024: 768, 768: 1024, 390: 844, 320: 640 };
+export { HEIGHT, heightOf } from './sizes.mjs';
+import { heightOf } from './sizes.mjs';
 export const AXE_RULES = ['color-contrast', 'link-in-text-block', 'nested-interactive', 'button-name', 'label'];
 
 const NODE_MODULES = session('UI_AUDIT_NODE_MODULES');
@@ -133,6 +134,12 @@ export async function newPage(browser, { storage, reducedMotion, forcedColors } 
       page.log.push(`http ${response.status()} ${response.request().method()} ${response.url().replace(APP, '')}`);
     }
   });
+  // A request that got no answer at all (refused, reset) is a failed request too; one the page gave up itself on
+  // leaving is not.
+  page.on('requestfailed', (request) => {
+    const why = request.failure()?.errorText ?? 'failed';
+    if (!why.includes('ERR_ABORTED')) page.log.push(`failed ${request.method()} ${request.url().replace(APP, '')}: ${why}`);
+  });
   page.setDefaultTimeout(5000);
   return page;
 }
@@ -145,7 +152,7 @@ export async function newPage(browser, { storage, reducedMotion, forcedColors } 
  * @param {string} route the path to open
  */
 export async function open(page, variant, route) {
-  await page.setViewportSize({ width: variant.width, height: variant.height ?? HEIGHT[variant.width] ?? 800 });
+  await page.setViewportSize({ width: variant.width, height: variant.height ?? heightOf(variant.width) });
   await page.emulateMedia({ colorScheme: variant.theme, media: variant.media ?? 'screen' });
   if (page.url() === 'about:blank') await page.goto(`${APP}/favicon.ico`).catch(() => {});
   await page.evaluate(

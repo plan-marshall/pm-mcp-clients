@@ -21,7 +21,7 @@ if (!round || ids.length === 0) {
 }
 const widths = listOf('widths', '1440,390').map(Number);
 const langs = listOf('langs', 'en');
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const rows = JSON.parse(fs.readFileSync(path.join(here, '../../ui-audit/rows/web.json'), 'utf8')).rows;
 
 /**
@@ -104,8 +104,15 @@ async function grab() {
 fs.mkdirSync(path.join(round, 'frames'), { recursive: true });
 const browser = await launch();
 await enter({ scenario: 'fully-onboarded' });
-const page = await newPage(browser, { storage: await pairStorage(browser) });
+const pairedPage = await newPage(browser, { storage: await pairStorage(browser) });
+let unpairedPage;
+// More screens for a round that has some keep the style parts those were taken with: a part is only ever added.
+const sheet = path.join(round, 'app.css');
 const parts = new Map();
+for (const part of fs.existsSync(sheet) ? fs.readFileSync(sheet, 'utf8').split(/^(?=\/\* part: )/m) : []) {
+  const id = /^\/\* part: (.*?) \*\/\n/.exec(part);
+  if (id) parts.set(id[1], part.slice(id[0].length).replace(/\n$/, ''));
+}
 let written = 0;
 for (const id of ids) {
   const row = rows.find((entry) => entry.id === id);
@@ -113,14 +120,20 @@ for (const id of ids) {
   for (const width of widths) {
     for (const lang of langs) {
       await enter(row);
+      // A row of the pairing screen is taken on a page that holds no pairing, as the audit takes it.
+      const page = row.unpaired ? (unpairedPage ??= await newPage(browser)) : pairedPage;
       // Always the light theme: the app's dark theme is a set of rules under its theme attribute, so the replay
       // shows either theme from one capture.
-      await open(page, { width, lang, theme: 'light' }, row.path);
-      const settled = await settle(page);
-      if (row.steps) await play(page, lang, row.steps);
+      await open(page, { width, lang, theme: 'light', height: row.height }, row.path);
+      let settled = await settle(page);
+      if (row.steps) {
+        await play(page, lang, row.steps);
+        // What counts is the page after its steps: data may have arrived while they waited.
+        settled = await settle(page);
+      }
       if (settled.loading) throw new Error(`${id} at ${width} ${lang} was still loading: no frame written`);
       const { frame, styles } = await page.evaluate(grab);
-      for (const [key, text] of styles) if (!parts.has(key)) parts.set(key, text);
+      for (const [key, text] of styles) if (!parts.has(key.replace(/\*\//g, ''))) parts.set(key.replace(/\*\//g, ''), text);
       const key = `${id}__${width}__${lang}`;
       fs.writeFileSync(
         path.join(round, 'frames', `${key}.js`),
@@ -131,5 +144,5 @@ for (const id of ids) {
   }
 }
 await browser.close();
-fs.writeFileSync(path.join(round, 'app.css'), [...parts].map(([id, text]) => `/* ${id.replace(/\*\//g, '')} */\n${text}`).join('\n'));
+fs.writeFileSync(sheet, [...parts].map(([id, text]) => `/* part: ${id} */\n${text}`).join('\n'));
 console.log(`${written} frames and app.css (${parts.size} style parts of the running app) in ${round}`);

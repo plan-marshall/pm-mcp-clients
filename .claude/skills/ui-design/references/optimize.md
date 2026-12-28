@@ -14,7 +14,7 @@ finding: reproduce it on a capture.
 shown at once, what a row says), not in spacing or shade. Today's screen is the yardstick and always shown.
 `frontend-design:frontend-design` only within the agreed design.
 
-**Boards.** Before and after side by side for every state the change touches, at 1440 and 390. On each board, per
+**Boards.** Before and after side by side for every state the change touches, at the client's two sizes (`SKILL.md`, step 4). On each board, per
 alternative: the steps of each task against today's, and what can be read on the first screen without scrolling or
 opening anything (name the facts, count them).
 

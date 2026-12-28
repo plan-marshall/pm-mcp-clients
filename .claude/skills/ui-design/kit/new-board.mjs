@@ -9,6 +9,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { heightOf } from '../../ui-audit/scripts/web/sizes.mjs';
 
 const args = process.argv.slice(2);
 const run = args[0] && !args[0].startsWith('--') ? path.resolve(args[0]) : undefined;
@@ -21,7 +22,7 @@ if (!run.includes(`${path.sep}.plan${path.sep}temp${path.sep}`)) {
   console.error(`BLOCKED: boards stay under .plan/temp and are never committed: ${run}`);
   process.exit(1);
 }
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 fs.mkdirSync(run, { recursive: true });
 const existing = fs.readdirSync(run).map((name) => Number(/^round-(\d+)$/.exec(name)?.[1])).filter(Boolean);
 const number = Number(value('round') ?? Math.max(0, ...existing) + 1);
@@ -61,15 +62,16 @@ if (fs.existsSync(register)) {
   // The copied register keeps its boards; only its round number moves on.
   fs.writeFileSync(register, fs.readFileSync(register, 'utf8').replace(/round: \d+,/, `round: ${number},`));
 } else {
-  const heights = { 1440: 900, 1024: 768, 768: 1024, 390: 844 };
-  const sizes = widths.map((w) => ({ id: String(w), w, h: heights[w] ?? 900 }));
+  // The window of the capture: the height of the width, or the one a row of the list asks for (a short screen).
+  const listed = JSON.parse(fs.readFileSync(path.join(here, '../../ui-audit/rows/web.json'), 'utf8')).rows;
+  const sizesOf = (id) => widths.map((w) => ({ id: String(w), w, h: listed.find((row) => row.id === id)?.height ?? heightOf(w) }));
   const today = ids.map((id) => ({
     id: `today-${id}`,
     title: id,
     lead: 'The screen as the app draws it today, from a capture.',
     versions: [['before', 'Today']],
     cases: [{ id, title: id, frame: id }],
-    sizes,
+    sizes: sizesOf(id),
   }));
   const text = `// The boards of this round. A board:
 //   id, title          its name in the viewer

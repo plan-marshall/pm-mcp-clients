@@ -21,7 +21,7 @@ if (!set || !/^[\w.-]+$/.test(set)) {
   console.error('name the set: --set NAME (letters, digits, dot, hyphen, underscore)');
   process.exit(2);
 }
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const data = JSON.parse(fs.readFileSync(path.join(here, '../../rows/cli.json'), 'utf8'));
 
 let rows = data.rows.filter((row) => row.part !== 'never');
@@ -42,6 +42,7 @@ const field = (text) => {
   return text === '' || text === undefined ? '-' : text;
 };
 const expected = [];
+const taken = new Set();
 const lines = [`# ${set}: ${rows.length} rows of rows/cli.json at ${sizes.join(', ')} in ${locales.join(', ')}`];
 for (const row of rows) {
   for (const size of sizes) {
@@ -52,7 +53,12 @@ for (const row of rows) {
       const spoken = lang === 'de' ? 'de' : 'en';
       const before = (row.before ?? []).map((step) => (typeof step === 'string' ? step : step[spoken])).join(';;');
       const name = `${row.id}__${size}-${lang}`;
-      const base = [name, row.scenario, row.state ?? '-', row.command, row.leave ?? '-', size, locale, environment];
+      if (taken.has(name)) throw new Error(`${name} is written twice: two of the locales (${locales.join(', ')}) have the language "${lang}"`);
+      taken.add(name);
+      // The keys that leave may be a letter of the language, as a step is; a row may set a variable of its own.
+      const leave = typeof row.leave === 'object' ? row.leave[spoken] : row.leave;
+      const settings = [environment, row.env].filter((entry) => entry && entry !== '-').join(',') || '-';
+      const base = [name, row.scenario, row.state ?? '-', row.command, leave ?? '-', size, locale, settings];
       const tail = row.broadcast ? [before || '-', row.broadcast] : before ? [before] : [];
       // The command may be empty (the console), every other field shows "-" for nothing.
       lines.push([...base.map((part, index) => (index === 3 ? part : field(part))), ...tail.map(field)].join(' | '));

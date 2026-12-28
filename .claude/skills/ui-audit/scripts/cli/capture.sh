@@ -31,6 +31,10 @@ mkdir -p "$SCREENS"
 case "$OUT" in *[[:space:]]*) echo "BLOCKED: the run folder has a space in its path, which the build arguments cannot carry: $OUT" >&2; exit 1 ;; esac
 # The results of an earlier run of this set must not pass as this one's when the build fails before the harness.
 [ -n "$RESUME" ] || rm -f "$SCREENS/results.tsv"
+# With --resume the earlier results stay, for the harness to read; it writes the file anew at its end, so one that
+# is not newer than this mark is the earlier run's, and the build ended before the harness.
+MARK="$SCREENS/.started"
+: > "$MARK"
 
 GOALS="verify -pl pm-operator -am -Pintegration-tests -Dsurefire.failIfNoSpecifiedTests=false -Dtest=NoSuchTest"
 GOALS="$GOALS -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=ScreenCaptureIT -Djacoco.skip=true $JVM"
@@ -57,7 +61,7 @@ else
 fi
 
 RESULTS="$SCREENS/results.tsv"
-if [ ! -f "$RESULTS" ]; then
+if [ ! -f "$RESULTS" ] || [ ! "$RESULTS" -nt "$MARK" ]; then
     echo "FAILED: the harness wrote no results; its log: $LOG" >&2
     tail -n 12 "$LOG" >&2
     exit 1

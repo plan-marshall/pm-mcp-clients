@@ -57,7 +57,8 @@ While a set runs, its log is empty: the number of files in `$OUT/screens/<set>/`
 how far it is, and the log's last lines say how long it waited and ran. A piped call has no screen: its files are
 `<name>.out.txt`, `.err.txt` and `.exit.txt`, nothing is drawn for it, and an act of the operator is refused there
 with its own exit code, because no terminal is there to ask. On `TERM=dumb` a view does not open, so a row with keys
-ends before they are typed: that is what the row shows, not a failed capture.
+ends before they are typed. The harness records such a row as failed, since its keys found no client: read its
+`.stdout.txt` for what the client said instead of the view, and name the row under what was not seen as a view.
 
 `capture.sh` runs the set through the machine's build order, counts the written captures against the lines of the
 set and names every line that failed: a set can end with captures missing, and only the count shows it. It prints

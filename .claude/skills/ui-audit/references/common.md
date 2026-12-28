@@ -183,7 +183,7 @@ The baseline is the newest earlier report of the same client and kind: `baseline
 else the newest
 `ui-audit-*-<client>-<kind>` message in the inbox or inbox archive of any epic on `origin/main` (also an archived
 one) or, not yet landed, in the ledger worktree (`.plan/local/worktrees/_orchestrator/.plan/orchestrator/*/inbox/`), else the newest folder `.plan/temp/ui-audit/*-<client>-<kind>-*` with a `report.md`. A message leads to its report
-by its last line, the report's path; when that folder is gone, the message alone is the baseline. With none, say so in the
+by its last line, the report's path; when that folder is gone, the message alone is the baseline. It then gives the ids (its line `Ids:`, after whose last one this run continues) and the findings it names with a title; a finding it names by id only gets the verdict `not reconciled: the baseline's report is gone`, said once for all of them in the head. With none, say so in the
 head.
 
 Every finding of the baseline gets one verdict, checked at its place and not assumed: `fixed`, `still open`,

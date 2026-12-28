@@ -12,6 +12,9 @@
     return node;
   };
   const choice = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+  // An address typed or followed in the same tab names another choice: the page is read anew from it. The viewer's
+  // own writes of the address replace the state and raise no such event.
+  window.addEventListener('hashchange', () => location.reload());
   const state = {
     board: choice.board ?? boards[0]?.id,
     board2: choice.board2 ?? boards[1]?.id ?? boards[0]?.id,

@@ -19,7 +19,7 @@ if (!set) {
   process.exit(2);
 }
 const folder = path.join(OUT, 'screens', set);
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const names = fs
   .readdirSync(folder)
   .filter((file) => file.endsWith('.raw.txt'))
@@ -28,9 +28,12 @@ const names = fs
 const browser = await chromium.launch();
 const page = await browser.newPage();
 await page.addScriptTag({ path: path.join(here, 'grid.js') });
+// A picture without the raw output it was drawn from cannot be held against anything: it is named, not passed over.
+const orphans = fs.readdirSync(folder).filter((file) => /\.(dark|light)\.png$/.test(file) && !names.includes(file.replace(/\.(dark|light)\.png$/, '')));
+for (const file of orphans) console.log(`NO RAW OUTPUT for ${file}`);
 let cells = 0;
 let pictures = 0;
-let differing = 0;
+let differing = orphans.length;
 for (const name of names) {
   const [, columns, rows] = /__(\d+)x(\d+)-/.exec(name) ?? [];
   if (!columns) throw new Error(`${name}: the name does not end in __<columns>x<rows>-<language>`);
@@ -46,10 +49,12 @@ for (const name of names) {
       async ({ source, grid, theme }) => {
         const { Grid } = window;
         const image = new Image();
-        await new Promise((resolve) => {
-          image.onload = resolve;
+        const loaded = await new Promise((resolve) => {
+          image.onload = () => resolve(true);
+          image.onerror = () => resolve(false);
           image.src = source;
         });
+        if (!loaded) return { size: 'no readable picture', different: [], count: 0 };
         const picture = document.createElement('canvas');
         picture.width = image.width;
         picture.height = image.height;

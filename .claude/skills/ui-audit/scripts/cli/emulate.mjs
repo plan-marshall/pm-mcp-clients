@@ -44,8 +44,13 @@ class Terminal {
     return Array.from({ length: this.rows }, () => this.blankRow());
   }
 
+  /** An erased cell: a space in the background of the pen, as an xterm leaves it (its bce capability). */
+  erased() {
+    return this.pen?.g === undefined ? BLANK : [' ', `g${this.pen.g}`];
+  }
+
   blankRow() {
-    return Array.from({ length: this.columns }, () => BLANK);
+    return Array.from({ length: this.columns }, () => this.erased());
   }
 
   /** The pen as the project writes a run: bold, dim, reverse, colour, background. */
@@ -123,7 +128,7 @@ class Terminal {
     if (prefix) return;
     const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
     const eraseRow = (from, to) => {
-      for (let column = from; column < to; column += 1) row[column] = BLANK;
+      for (let column = from; column < to; column += 1) row[column] = this.erased();
     };
     switch (final) {
       case 'm': this.graphics(parameters); break;
@@ -157,10 +162,10 @@ class Terminal {
       }
       case 'P':
         row.splice(this.x, count);
-        while (row.length < this.columns) row.push(BLANK);
+        while (row.length < this.columns) row.push(this.erased());
         break;
       case '@':
-        row.splice(this.x, 0, ...Array.from({ length: count }, () => BLANK));
+        row.splice(this.x, 0, ...Array.from({ length: count }, () => this.erased()));
         row.length = this.columns;
         break;
       case 'X': eraseRow(this.x, Math.min(this.columns, this.x + count)); break;

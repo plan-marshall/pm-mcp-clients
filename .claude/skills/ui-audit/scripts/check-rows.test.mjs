@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { checkCli, checkScenarios, checkWeb, readTree } from './check-rows.mjs';
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const root = path.resolve(here, '../../../..');
 const tree = readTree(root);
 const list = (name) => JSON.parse(fs.readFileSync(path.join(here, '../rows', `${name}.json`), 'utf8')).rows;

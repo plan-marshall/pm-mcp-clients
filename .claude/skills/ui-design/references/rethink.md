@@ -21,8 +21,8 @@ different starting idea, and nothing of the other directions' output. Each works
 the main run joins them into the round's `boards.js` and checks the whole. Each loads
 `frontend-design:frontend-design` and runs its two passes in full; the main run loads it for the critique of step 5.
 
-**Round 1: one screen each.** The same key screen in every direction, in its fullest and its empty state, at 1440
-and 390 and in both themes, with gains, costs and what
+**Round 1: one screen each.** The same key screen in every direction, in its fullest and its empty state, at the client's two sizes
+and in both themes or palettes (`SKILL.md`, step 4), with gains, costs and what
 breaks. The operator chooses which directions go on (question: which, with a recommendation; today's is a choice).
 
 **Round 2: the chosen ones through five key screens**, at both widths and both themes: the first screen, the place

@@ -26,7 +26,7 @@ const [width, lang, theme] = value('variant', '1440:en:light').split(':');
 const variant = { width: Number(width), lang, theme };
 const max = Number(value('max', '120'));
 const keys = value('keys', '').split(',').filter(Boolean);
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const data = JSON.parse(fs.readFileSync(path.join(here, '../../rows/web.json'), 'utf8'));
 const ids = value('ids', '').split(',').filter(Boolean);
 if (ids.length === 0) {
@@ -52,13 +52,16 @@ const stop = () => {
 
 const browser = await launch();
 await enter({ scenario: 'fully-onboarded' });
-const page = await newPage(browser, { storage: await pairStorage(browser) });
+const pairedPage = await newPage(browser, { storage: await pairStorage(browser) });
+let unpairedPage;
 let faults = 0;
 for (const id of ids) {
   const row = data.rows.find((entry) => entry.id === id);
   if (!row) throw new Error(`no such row: ${id}`);
   await enter(row);
-  const status = await open(page, variant, row.path);
+  // A row of the pairing screen is walked on a page that holds no pairing, as the capture takes it.
+  const page = row.unpaired ? (unpairedPage ??= await newPage(browser)) : pairedPage;
+  const status = await open(page, { ...variant, height: row.height }, row.path);
   if (status >= 400 && row.status === undefined) {
     console.error(`${id}: the app answered ${status}, no walk`);
     faults += 1;

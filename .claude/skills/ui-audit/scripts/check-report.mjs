@@ -22,9 +22,11 @@ const SEVERITIES = ['blocker', 'major', 'minor', 'polish'];
 const SERIES = { 'web-visual': 'WV', 'web-code': 'WC', 'cli-visual': 'CV', 'cli-code': 'CC' };
 const faults = [];
 
-const head = (name) => new RegExp(`^${name}:\\s*(.+)$`, 'mi').exec(text)?.[1].trim();
+// The value stands on the line of its name: an empty line is no value, and the next line is not taken for it.
+const head = (name) => new RegExp(`^${name}:[ \\t]*(\\S.*)$`, 'mi').exec(text)?.[1].trim();
 const audit = head('Audit');
-const series = SERIES[(audit ?? '').split(/\s+/).slice(0, 2).join('-')];
+const [client, kind, mode] = (audit ?? '').split(/\s+/);
+const series = ['normal', 'full'].includes(mode) ? SERIES[`${client}-${kind}`] : undefined;
 if (!series) faults.push('the head names no "Audit: <web|cli> <visual|code> <normal|full>"');
 const required = ['Commit', 'Verdict', 'Counts', 'Duration', 'Looked at', 'Baseline'];
 // A normal run and a scoped one say what they left out, so that nobody reads a part as the whole.
@@ -40,7 +42,12 @@ const blocks = whole.split(/^(?=#{2,3} )/m);
 const bodied = new Set(blocks.filter((b) => /^- Where:/m.test(b)).map((b) => /^### ([A-Z]{2}-\d{3}) /.exec(b)?.[1]));
 for (const block of blocks) {
   const match = /^### ([A-Z]{2})-(\d{3}) · (\w+) · (.+)$/m.exec(block.split('\n')[0]);
-  if (!match) continue;
+  if (!match) {
+    // A heading that begins like an id and is not one is a finding the checks below would never see.
+    const near = /^### ([A-Z]{2}-\d+\b.*)$/.exec(block.split('\n')[0]);
+    if (near) faults.push(`"### ${near[1]}" is no finding heading (### XX-000 · severity · title)`);
+    continue;
+  }
   const [, prefix, number, severity, title] = match;
   const id = `${prefix}-${number}`;
   // The heading alone, repeated in report.md for a finding whose body is in findings.md, is not a second finding.
@@ -57,7 +64,9 @@ for (const block of blocks) {
   if (!status) faults.push(`${id}: no "- Status:" line`);
   else if (!/^(new|still open|came back|partly)\b/.test(status) || status.includes('|')) faults.push(`${id}: "${status}" is no status`);
   if (['blocker', 'major'].includes(severity) && !line('Second look')) faults.push(`${id}: a ${severity} without its second look`);
-  for (const [, cited] of (line('Evidence') ?? '').matchAll(/`([^`]+)`/g)) {
+  const cites = [...(line('Evidence') ?? '').matchAll(/`([^`]+)`/g)];
+  if (line('Evidence') && cites.length === 0) faults.push(`${id}: its evidence names no path in back-ticks`);
+  for (const [, cited] of cites) {
     const bare = cited.replace(/:\d+(-\d+)?$/, '');
     if (!bare) {
       faults.push(`${id}: evidence ${cited} names no file`);
@@ -75,7 +84,7 @@ for (const finding of findings) {
 }
 const counted = Object.fromEntries(SEVERITIES.map((s) => [s, findings.filter((f) => f.severity === s).length]));
 const stated = Object.fromEntries(
-  SEVERITIES.map((s) => [s, Number(new RegExp(`(\\d+) ${s}`).exec(head('Counts') ?? '')?.[1] ?? NaN)]),
+  SEVERITIES.map((s) => [s, Number(new RegExp(`(?<![\\w.-])(\\d+) ${s}\\b`).exec(head('Counts') ?? '')?.[1] ?? NaN)]),
 );
 for (const severity of SEVERITIES) {
   if (stated[severity] !== counted[severity]) {
@@ -95,6 +104,13 @@ for (const block of blocks) {
   if (Number.isNaN(files)) faults.push(`${match[1]}: no "- Files:" estimate`);
   else if (files > 90) faults.push(`${match[1]}: ${files} changed files, a plan holds at most 90`);
   for (const member of members) if (!seen.has(member)) faults.push(`${match[1]}: names ${member}, which is no finding`);
+}
+// A finding belongs to the one cluster it names: a second cluster that lists it too is a fault of that cluster.
+for (const cluster of clusters) {
+  for (const member of cluster.members) {
+    const named = findings.find((f) => f.id === member)?.cluster;
+    if (named !== undefined && named !== cluster.id) faults.push(`${cluster.id}: lists ${member}, whose cluster is ${named}`);
+  }
 }
 if (clusters.length > 10) faults.push(`${clusters.length} clusters, at most ten a client`);
 for (const finding of findings) {

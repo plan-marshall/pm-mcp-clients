@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const OUT = process.env.OUT;
 if (!OUT) throw new Error('OUT is not set: source the session.env that prepare.sh wrote');
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const manifest = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8'));
 // A "<" in a name would end the data block early; as \u003c it stays data.
 const data = JSON.stringify({ commit: manifest.commit, pictures: manifest.pictures }).replace(/</g, '\\u003c');

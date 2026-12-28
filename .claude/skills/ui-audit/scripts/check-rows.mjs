@@ -171,7 +171,7 @@ export function checkScenarios(web, cli, tree) {
 
 // Run as a command (also through a link or a path with a space), not when imported.
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
-  const here = path.dirname(new URL(import.meta.url).pathname);
+  const here = import.meta.dirname;
   const root = path.resolve(process.argv[2] ?? path.join(here, '../../../..'));
   const list = (name) => JSON.parse(fs.readFileSync(path.join(here, '../rows', `${name}.json`), 'utf8')).rows;
   const tree = readTree(root);

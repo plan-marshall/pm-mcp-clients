@@ -71,13 +71,17 @@
     return rows;
   }
 
-  /** Paints one cell at a pixel position. */
+  /** Paints the background of one cell. */
+  function ground(context, cell, x, y, palette) {
+    const style = styleOf(cell.run, palette);
+    if (style.background === palette.background) return;
+    context.fillStyle = style.background;
+    context.fillRect(x, y, CELL_WIDTH, CELL_HEIGHT);
+  }
+
+  /** Paints the character of one cell; the backgrounds are there already, so that a wide one keeps its second half. */
   function paint(context, cell, x, y, palette) {
     const style = styleOf(cell.run, palette);
-    if (style.background !== palette.background) {
-      context.fillStyle = style.background;
-      context.fillRect(x, y, CELL_WIDTH, CELL_HEIGHT);
-    }
     if (cell.character === ' ' || cell.character === '') return;
     context.fillStyle = style.text;
     context.font = `${style.bold ? 'bold ' : ''}${FONT_SIZE}px Menlo, monospace`;
@@ -104,6 +108,7 @@
     const context = canvas.getContext('2d', { willReadFrequently: true });
     context.fillStyle = palette.background;
     context.fillRect(0, 0, canvas.width, canvas.height);
+    rows.forEach((row, y) => row.forEach((cell, x) => ground(context, cell, x * CELL_WIDTH, y * CELL_HEIGHT, palette)));
     rows.forEach((row, y) => row.forEach((cell, x) => paint(context, cell, x * CELL_WIDTH, y * CELL_HEIGHT, palette)));
     return canvas;
   }
