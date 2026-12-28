@@ -240,7 +240,10 @@ class ScreenCaptureIT {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             failure = interrupted;
-        } catch (Exception | AssertionError failed) {
+        }
+        // A run of a set records whatever ends one capture and goes on with the next
+        // cui-rewrite:disable InvalidExceptionUsageRecipe
+        catch (Exception | AssertionError failed) {
             failure = failed;
         }
         return new Result(capture.name(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), failure);
@@ -406,7 +409,7 @@ class ScreenCaptureIT {
         builder.environment().clear();
         builder.environment().putAll(environment(runtime, capture));
         var process = builder.start();
-        if (!process.waitFor(READY_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
+        if (!process.waitFor(READY_TIMEOUT)) {
             process.destroyForcibly();
             throw new AssertionError(capture.name() + " did not exit within " + READY_TIMEOUT);
         }
@@ -713,7 +716,7 @@ class ScreenCaptureIT {
             throw new IllegalArgumentException(
                                 "A capture line names 8 fields and up to 6 optional ones, got " + fields.length + ": " + line);
         }
-        var size = PIPE.equals(fields[5].strip()) ? new String[] {"0", "0"} : fields[5].strip().split("x");
+        var size = PIPE.equals(fields[5].strip()) ? new String[]{"0", "0"} : fields[5].strip().split("x");
         if (size.length != 2) {
             throw new IllegalArgumentException("A capture size is COLUMNSxROWS: " + fields[5].strip());
         }

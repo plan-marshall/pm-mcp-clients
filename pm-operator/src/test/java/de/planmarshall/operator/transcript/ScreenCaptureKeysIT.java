@@ -169,8 +169,8 @@ class ScreenCaptureKeysIT {
         var second = first + Generators.letterStrings(1, 4).next();
         var file = directory.resolve("outside.txt");
         Files.write(file, List.of("# a comment", "",
-                first + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | -",
-                second + " | running-work | - | plans | q | pipe | de_DE.UTF-8 | NO_COLOR=1 | \\d\\b\\sx"), StandardCharsets.UTF_8);
+                            first + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | -",
+                            second + " | running-work | - | plans | q | pipe | de_DE.UTF-8 | NO_COLOR=1 | \\d\\b\\sx"), StandardCharsets.UTF_8);
 
         var captures = ScreenCaptureIT.readSetFile(file);
 
