@@ -183,8 +183,9 @@ class ScreenCaptureKeysIT {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"PM_MCP_BASE", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "HOME", "PATH", "USER", "HOSTNAME", "LANG"})
-    @DisplayName("a line cannot set what keeps the client inside its fixture")
+    @ValueSource(strings = {"PM_MCP_BASE", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "HOME", "PATH", "USER", "HOSTNAME", "LANG",
+            "LC_ALL", "JAVA_TOOL_OPTIONS", "LD_PRELOAD"})
+    @DisplayName("a line sets only the variables a capture is for: none that places the client or changes how it starts")
     void lineCannotLeaveTheFixture(String variable) {
         var name = Generators.letterStrings(4, 12).next();
         var line = name + " | running-work | - | status | - | 80x24 | en_US.UTF-8 | NO_COLOR=1," + variable + "="
