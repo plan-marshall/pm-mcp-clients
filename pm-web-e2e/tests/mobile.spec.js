@@ -30,13 +30,13 @@ async function pair(page, path = '/pair#code=KXQB-MRTN') {
 }
 
 async function expectNoHorizontalOverflow(page) {
-  const overflow = await page.evaluate(
-    () => Math.max(
-          document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          // The frame's content is its own scroller and clips what leaves it sideways.
-          (document.querySelector('#main-content')?.scrollWidth ?? 0) -
-            (document.querySelector('#main-content')?.clientWidth ?? 0),
-        ),
+  const overflow = await page.evaluate(() =>
+    Math.max(
+      document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      // The frame's content is its own scroller and clips what leaves it sideways.
+      (document.querySelector('#main-content')?.scrollWidth ?? 0) -
+        (document.querySelector('#main-content')?.clientWidth ?? 0),
+    ),
   );
   expect(overflow).toBeLessThanOrEqual(1);
 }
@@ -79,9 +79,7 @@ test.describe('Mobile viewports (WEB-1)', () => {
       await useScenario(request, 'running-work');
       await pair(page);
 
-      const overviewNav = page
-        .locator('.bottom-bar')
-        .getByRole('link', { name: /Running work/i });
+      const overviewNav = page.locator('.bottom-bar').getByRole('link', { name: /Running work/i });
       await expectWithinViewport(page, overviewNav, phone.width);
       await overviewNav.click();
 
@@ -168,9 +166,9 @@ test.describe('Mobile viewports (WEB-1)', () => {
     await expect(
       page.getByTestId('bottom-decisions-count').locator('[aria-hidden="true"]'),
     ).toHaveText('3');
-    await expect(
-      page.getByTestId('bottom-more-count').locator('[aria-hidden="true"]'),
-    ).toHaveText('5');
+    await expect(page.getByTestId('bottom-more-count').locator('[aria-hidden="true"]')).toHaveText(
+      '5',
+    );
 
     await more.click();
     const sheet = page.getByTestId('dialog');
@@ -221,8 +219,11 @@ test.describe('Mobile viewports (WEB-1)', () => {
   });
 
   // WR2-038: the trail was cut in the middle of a letter, "Laufenc / does-" and "Work / What wai".
-  for (const width of [390, 320]) {
-    test(`ends a word of the trail with an ellipsis and keeps the way up at ${width} px`, async ({
+  // One language a test: every address is a whole load of the app, and a test has 30 s for all.
+  for (const { width, locale } of [390, 320].flatMap((width) =>
+    ['en', 'de'].map((locale) => ({ width, locale })),
+  )) {
+    test(`ends a word of the trail with an ellipsis and keeps the way up at ${width} px (${locale})`, async ({
       page,
       request,
     }) => {
@@ -230,41 +231,39 @@ test.describe('Mobile viewports (WEB-1)', () => {
       await useScenario(request, 'fully-onboarded');
       await pair(page);
 
-      for (const locale of ['en', 'de']) {
-        await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
-        for (const path of [
-          '/',
-          '/overview',
-          '/plans/fix-relay',
-          '/plans/a-plan-that-does-not-exist',
-        ]) {
-          await page.goto(path);
-          const trail = page.getByTestId('breadcrumb');
-          await expect(trail).toBeVisible();
-          const seen = await trail.evaluate((element) => ({
-            // Every word stands inside a box that ends what it cannot hold with an ellipsis.
-            cut: [...element.querySelectorAll('.breadcrumb__text, .breadcrumb__head')]
-              .filter((text) => text.scrollWidth > text.clientWidth + 1)
-              .filter((text) => !text.closest('.breadcrumb__item--up'))
-              .filter((text) => text.closest('li').getClientRects().length > 0)
-              .every((text) => getComputedStyle(text).textOverflow === 'ellipsis'),
-            right: Math.max(
-              ...[...element.querySelectorAll('li')].map((li) => li.getBoundingClientRect().right),
-            ),
-            actions: document.querySelector('.app-header__actions').getBoundingClientRect().left,
-          }));
-          expect(seen.cut, `${locale} ${path}`).toBe(true);
-          expect(seen.right, `${locale} ${path}`).toBeLessThanOrEqual(seen.actions);
-        }
-
-        // The mark of the segment above stands for its name and leads there.
-        await page.goto('/plans/fix-relay');
-        await expect(page.getByTestId('plan-view')).toBeVisible();
-        const up = page.getByTestId('breadcrumb').getByRole('link');
-        await expect(up).toHaveCount(1);
-        await up.click();
-        await expect(page).not.toHaveURL(/\/plans\//);
+      await page.evaluate((value) => localStorage.setItem('pm_locale', value), locale);
+      for (const path of [
+        '/',
+        '/overview',
+        '/plans/fix-relay',
+        '/plans/a-plan-that-does-not-exist',
+      ]) {
+        await page.goto(path);
+        const trail = page.getByTestId('breadcrumb');
+        await expect(trail).toBeVisible();
+        const seen = await trail.evaluate((element) => ({
+          // Every word stands inside a box that ends what it cannot hold with an ellipsis.
+          cut: [...element.querySelectorAll('.breadcrumb__text, .breadcrumb__head')]
+            .filter((text) => text.scrollWidth > text.clientWidth + 1)
+            .filter((text) => !text.closest('.breadcrumb__item--up'))
+            .filter((text) => text.closest('li').getClientRects().length > 0)
+            .every((text) => getComputedStyle(text).textOverflow === 'ellipsis'),
+          right: Math.max(
+            ...[...element.querySelectorAll('li')].map((li) => li.getBoundingClientRect().right),
+          ),
+          actions: document.querySelector('.app-header__actions').getBoundingClientRect().left,
+        }));
+        expect(seen.cut, `${locale} ${path}`).toBe(true);
+        expect(seen.right, `${locale} ${path}`).toBeLessThanOrEqual(seen.actions);
       }
+
+      // The mark of the segment above stands for its name and leads there.
+      await page.goto('/plans/fix-relay');
+      await expect(page.getByTestId('plan-view')).toBeVisible();
+      const up = page.getByTestId('breadcrumb').getByRole('link');
+      await expect(up).toHaveCount(1);
+      await up.click();
+      await expect(page).not.toHaveURL(/\/plans\//);
     });
   }
 
