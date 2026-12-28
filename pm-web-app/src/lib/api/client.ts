@@ -5613,11 +5613,31 @@ export class ApiClient {
         return;
       }
       void currentReader?.cancel().catch(() => {});
+      // The machine answered: this is no failure of the connection.
+      failures = 0;
       resumeAfterLoss();
     };
 
-    /** The secret the open stream was connected with. */
+    /** The secret the stream was connected with last; empty before its first attempt. */
     let streamSecret = '';
+
+    /**
+     * Takes the secret this browser holds now for the next attempt.
+     *
+     * @returns the secret, or `null` where none is held: a stream that had one ends then
+     */
+    const takeSecret = (): string | null => {
+      const secret = this.getSecret();
+      if (!secret) {
+        if (streamSecret !== '') leavePairing(this.endPairingOf(streamSecret, 'unauthorized'));
+        return null;
+      }
+      // The shared stream reads everything again once it is back, so it needs no replay, which could
+      // repeat the end of the pairing before. The other streams have nothing but their position.
+      if (streamSecret !== '' && secret !== streamSecret && onState) lastEventId = null;
+      streamSecret = secret;
+      return secret;
+    };
 
     /**
      * Hands every complete message to the callback.
@@ -5643,10 +5663,9 @@ export class ApiClient {
     };
 
     const connect = async () => {
-      const secret = this.getSecret();
-      if (!secret || !active || internalController.signal.aborted) return;
-      if (connecting || currentReader) return;
-      streamSecret = secret;
+      if (!active || internalController.signal.aborted || connecting || currentReader) return;
+      const secret = takeSecret();
+      if (secret === null) return;
       connecting = true;
       onState?.(failures === 0 ? 'connecting' : 'reconnecting');
 

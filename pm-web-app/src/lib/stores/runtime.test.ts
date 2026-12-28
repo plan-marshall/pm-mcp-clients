@@ -180,6 +180,7 @@ describe('the runtime store', () => {
   it('keeps the addressed route and the stored pairing when the status read fails', async () => {
     // Arrange: the browser is paired and an address names a plan, but the machine is unreachable.
     localStorage.setItem('pm_device_secret', 'pmw_valid');
+    localStorage.setItem('pm_device_label', 'Firefox on mbp-oliver');
     window.history.replaceState(null, '', '/plans/fix-relay');
     vi.spyOn(apiClient, 'getStatus').mockRejectedValue(new ClientError('network_offline'));
 
@@ -191,6 +192,7 @@ describe('the runtime store', () => {
     expect(state.isInitialized).toBe(true);
     expect(state.isPaired).toBe(true);
     expect(state.isOffline).toBe(true);
+    expect(state.deviceLabel).toBe('Firefox on mbp-oliver');
     expect(state.currentRoute).toBe('plan');
     expect(state.selectedPlanId).toBe('fix-relay');
   });
@@ -3662,6 +3664,17 @@ describe('the shared stream and the counts', () => {
     } finally {
       if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     }
+  });
+
+  it('takes the name of the pairing the stream goes on with', async () => {
+    serveRuntime();
+    await initRuntime();
+    onState?.('reconnecting');
+    localStorage.setItem('pm_device_label', 'Firefox in the other tab');
+
+    onState?.('connected');
+
+    expect(get(runtimeStore).deviceLabel).toBe('Firefox in the other tab');
   });
 
   it('keeps an open stream in place when the recovery timer succeeds', async () => {

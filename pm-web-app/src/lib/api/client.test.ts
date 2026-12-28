@@ -167,38 +167,85 @@ describe('ApiClient', () => {
     expect(onRevoked).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['is told its device was revoked', 200],
-    ['is refused', 401],
-  ])('connects the stream with the new pairing when that of the replaced one %s', async (_case, status) => {
-    vi.useFakeTimers();
-    localStorage.setItem('pm_device_secret', 'pmw_ended');
-    const states: string[] = [];
-    client.setOnStreamState((state) => states.push(state));
-    let answer: (response: unknown) => void = () => {};
-    const fetched = vi
-      .fn()
-      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
-      .mockReturnValue(new Promise(() => {}));
-    globalThis.fetch = fetched as unknown as typeof fetch;
-    const off = client.subscribeEvents(() => {});
+  describe('a stream whose pairing another tab replaced', () => {
+    const REVOKED = 'id: 41\nevent: stream.closed\ndata: {"reason":"device_revoked"}\n\n';
+    let states: string[];
+    let fetched: ReturnType<typeof vi.fn>;
+    let answer: (response: unknown) => void;
+    let cancelled: ReturnType<typeof vi.fn<() => void>>;
 
-    // Another tab is paired while the stream of the ended pairing is under way.
-    localStorage.setItem('pm_device_secret', 'pmw_new');
-    const body = new ReadableStream({
-      start(controller) {
-        const last = 'event: stream.closed\ndata: {"reason":"device_revoked"}\n\n';
-        controller.enqueue(new TextEncoder().encode(last));
-      },
+    /** @param status the status the stream is answered with @param text what it delivers */
+    function answerWith(status: number, text = ''): void {
+      const body = new ReadableStream({
+        start: (controller) => controller.enqueue(new TextEncoder().encode(text)),
+        cancel: () => cancelled(),
+      });
+      answer({ ok: status === 200, status, body, json: async () => ({}) });
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.setItem('pm_device_secret', 'pmw_ended');
+      states = [];
+      cancelled = vi.fn<() => void>();
+      client.setOnStreamState((state) => states.push(state));
+      fetched = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+      globalThis.fetch = fetched as unknown as typeof fetch;
     });
-    answer({ ok: status === 200, status, body, json: async () => ({}) });
-    await vi.advanceTimersByTimeAsync(2_000);
 
-    expect(fetched).toHaveBeenCalledTimes(2);
-    expect(fetched.mock.calls[1][1].headers.Authorization).toBe('Bearer pmw_new');
-    expect(states).not.toContain('offline');
-    off();
-    vi.useRealTimers();
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      ['is told that its device was revoked', 200, REVOKED],
+      ['is refused', 401, ''],
+    ])('goes on with the new one when it %s', async (_case, status, text) => {
+      const off = client.subscribeEvents(() => {});
+      localStorage.setItem('pm_device_secret', 'pmw_new');
+
+      answerWith(status, text);
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(fetched).toHaveBeenCalledTimes(2);
+      // The position belongs to the stream of the ended pairing, whose end a replay would repeat.
+      expect(fetched.mock.calls[1][1].headers).toEqual({ Authorization: 'Bearer pmw_new' });
+      expect(cancelled).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+      expect(states).not.toContain('offline');
+      off();
+    });
+
+    it('is not counted as a failure of the connection', async () => {
+      const off = client.subscribeEvents(() => {});
+      for (let attempt = 1; attempt < 10; attempt += 1) {
+        answerWith(503);
+        await vi.advanceTimersByTimeAsync(2_000);
+      }
+      expect(fetched).toHaveBeenCalledTimes(10);
+      localStorage.setItem('pm_device_secret', 'pmw_new');
+
+      answerWith(401);
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(fetched).toHaveBeenCalledTimes(11);
+      expect(states).not.toContain('offline');
+      off();
+    });
+
+    it('ends, and says so, when no pairing is left at its next attempt', async () => {
+      const onRevoked = vi.fn();
+      client.setOnRevoked(onRevoked);
+      const off = client.subscribeEvents(() => {});
+      localStorage.setItem('pm_device_secret', 'pmw_new');
+      answerWith(200, REVOKED);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      localStorage.removeItem('pm_device_secret');
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(fetched).toHaveBeenCalledOnce();
+      expect(states.at(-1)).toBe('offline');
+      expect(onRevoked).toHaveBeenCalledExactlyOnceWith('unauthorized');
+      off();
+    });
   });
 
   it('follows hypermedia link with proper HTTP method', async () => {

@@ -1059,7 +1059,12 @@ function listenToClient(): void {
   apiClient.setOnStreamState((state) => {
     const previous = get(runtimeStore).streamState;
     if (previous !== state) {
-      runtimeStore.update((s) => ({ ...s, streamState: state }));
+      runtimeStore.update((s) => ({
+        ...s,
+        streamState: state,
+        // A stream goes on with the pairing another tab made meanwhile: its name is the one to show.
+        deviceLabel: (state === 'connected' && apiClient.getLabel()) || s.deviceLabel,
+      }));
     }
     // The stream came back: what it missed while it was away is read, not announced.
     if (state === 'connected' && (previous === 'reconnecting' || previous === 'offline')) {
