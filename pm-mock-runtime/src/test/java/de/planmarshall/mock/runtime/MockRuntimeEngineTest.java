@@ -541,7 +541,8 @@ class MockRuntimeEngineTest {
 
         // 2. A fresh code in the query parameter (case and dash insensitive); the redeemed code is single use
         var pairings = send("POST", "/api/v1/web/pairings",
-                Map.of("Authorization", "Bearer " + runtimeToken), new byte[0], false);
+                Map.of("Authorization", "Bearer " + runtimeToken),
+                "{\"verb\":\"pair\"}".getBytes(StandardCharsets.UTF_8), false);
         assertEquals(201, pairings.status());
         var freshCode = String.valueOf(pairings.json().get("code"));
         var res2 = send("POST", "/pair?code=" + freshCode.toLowerCase().replace("-", ""),
@@ -899,7 +900,8 @@ class MockRuntimeEngineTest {
     void webDevicesRoutes() throws Exception {
 
         // 1. POST /api/v1/web/pairings
-        var pairRes = send("POST", "/api/v1/web/pairings", auth, new byte[0], false);
+        var pairRes = send("POST", "/api/v1/web/pairings", auth,
+                "{\"verb\":\"pair\"}".getBytes(StandardCharsets.UTF_8), false);
         assertEquals(201, pairRes.status());
         assertNotNull(pairRes.json().get("code"));
         assertTrue(pairRes.json().get("url").toString().contains("code="));

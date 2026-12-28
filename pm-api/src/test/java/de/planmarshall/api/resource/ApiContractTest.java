@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -44,11 +45,11 @@ class ApiContractTest {
     private static final List<String> ERROR_CODES = List.of(
             // 400
             "invalid_arguments", "invalid_answer", "dependency_unanswered", "pairing_invalid",
-            "unit_name_invalid",
+            "unit_name_invalid", "tool_not_offered", "pin_missing", "release_url_missing", "import_invalid",
             // 403
             "cli_only", "loopback_only",
             // 404
-            "project_not_enrolled", "scope_not_found", "target_not_found",
+            "project_not_enrolled", "scope_not_found", "target_not_found", "item_not_registered",
             // 409
             "act_not_available", "conflict", "already_answered", "onboarding_incomplete",
             "aspect_owned", "lifecycle_closed", "scope_active", "release_landing_pending",
@@ -58,13 +59,42 @@ class ApiContractTest {
             "enrolment_invalid", "harness_version_unsupported", "web_listener_conflict",
             "not_withdrawable", "upgrade_not_possible", "credential_store_unavailable",
             "unit_not_designable", "unit_invalid", "no_project_to_compose", "identity_mark_in_use",
-            "transcription_not_allowed",
+            "transcription_not_allowed", "local_transcription_unavailable", "rebaseline_stale", "item_in_use",
+            "provides_conflict", "replacement_invalid", "refines_invalid", "ecosystem_not_on_machine",
+            "name_taken", "pin_unchanged",
             // 423, 500, 502, 503
             "credential_store_locked", "internal_fault", "credential_store_failed",
-            "transcription_failed", "runtime_recovering");
+            "transcription_failed", "source_unreachable", "runtime_recovering");
 
-    private static final List<String> LINK_RELATIONS =
-            List.of("self", "status", "stop", "web", "credentials", "events");
+    /**
+     * The status each code of the Local API's list is answered with (Runtime Model, Error codes), the
+     * fifteen codes of the kits, the rebaseline and the local transcription among them.
+     */
+    private static final Map<String, Integer> STATUS_OF_NEW_CODES = Map.ofEntries(
+            Map.entry("tool_not_offered", 400), Map.entry("pin_missing", 400),
+            Map.entry("release_url_missing", 400), Map.entry("import_invalid", 400),
+            Map.entry("item_not_registered", 404),
+            Map.entry("local_transcription_unavailable", 409), Map.entry("rebaseline_stale", 409),
+            Map.entry("item_in_use", 409), Map.entry("provides_conflict", 409),
+            Map.entry("replacement_invalid", 409), Map.entry("refines_invalid", 409),
+            Map.entry("ecosystem_not_on_machine", 409), Map.entry("name_taken", 409),
+            Map.entry("pin_unchanged", 409),
+            Map.entry("source_unreachable", 502));
+
+    /** The relations of the hypermedia format (Representation and Link Forms, Resources). */
+    private static final List<String> LINK_RELATIONS = List.of("self", "project", "epic", "plan", "process",
+            "activity", "detail", "next", "prev", "status", "web", "credentials", "events");
+
+    @Test
+    @DisplayName("each code of the kits, the rebaseline and the local transcription has its status")
+    void codesOfTheLocalApiListCarryTheirStatus() {
+        assertEquals(15, STATUS_OF_NEW_CODES.size());
+        assertAll(STATUS_OF_NEW_CODES.entrySet().stream().map(entry -> () -> {
+            var code = ApiErrorCode.fromWireOrNull(entry.getKey());
+            assertNotNull(code, "the catalogue lacks " + entry.getKey());
+            assertEquals(entry.getValue(), code.status(), entry.getKey());
+        }));
+    }
 
     @Test
     @DisplayName("the error codes are the closed specification catalogue with their HTTP statuses")
@@ -110,6 +140,7 @@ class ApiContractTest {
     void closedLinkRelationCatalogue() {
         assertEquals(LINK_RELATIONS, LinkRelation.wireValues());
         assertEquals(LINK_RELATIONS.size(), LinkRelation.values().length);
+        assertNull(LinkRelation.fromWire("stop"), "an act is never a relation");
 
         assertEquals(LinkRelation.SELF, LinkRelation.fromWire("self"));
         assertEquals(LinkRelation.EVENTS, LinkRelation.requireWire("EVENTS"));

@@ -67,8 +67,9 @@
       "kinds": {
         "text": { "match": [ "assistant" ], "text": "/message/content/0/text" },
         "tool_call": { "match": [ "tool_use" ], "tool": "/name",
-          "target": [ "/input/file_path", "/input/command" ] },
-        "tool_result": { "match": [ "user" ], "size": "/size", "is_error": null },
+          "target": [ "/input/file_path", "/input/command" ], "call_id": "/message/content/0/id" },
+        "tool_result": { "match": [ "user" ], "size": "/size", "is_error": null,
+          "call_id": "/message/content/0/tool_use_id" },
         "file_changed": { "match": [ "file_changed" ], "path": "/path" },
         "turn": { "match": [ "result" ], "stop_reason": null }
       }

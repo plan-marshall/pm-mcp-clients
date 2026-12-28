@@ -93,10 +93,10 @@ class EntryCatalogueTest {
     @DisplayName("Should format the parameterized entry messages")
     void shouldFormatParameterizedEntryMessages() {
         var lanOff = MessageCatalogue.format("en", "entry.connection.lan_off.reason",
-                Map.of("time", "14:32", "command", "pm-operator web lan"));
+                Map.of("time", "14:32", "command", "pm-operator web enable --lan"));
         assertEquals("Its network access was turned off at 14:32. "
                 + "This browser stays paired: it works again once the network access is on "
-                + "(pm-operator web lan).", lanOff);
+                + "(pm-operator web enable --lan).", lanOff);
 
         var loopbackOnly = MessageCatalogue.format("en", "entry.credentials.loopback_only",
                 Map.of("command", "pm-operator credentials set github"));

@@ -9,6 +9,7 @@
  */
 package de.planmarshall.mock;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -43,6 +45,7 @@ import de.planmarshall.api.entry.ListenerKind;
 import de.planmarshall.api.entry.ListenerResource;
 import de.planmarshall.api.entry.ListenerState;
 import de.planmarshall.api.entry.PairingResource;
+import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.entry.RuntimeEntryResource;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.UnixSocketHttpClient;
@@ -233,6 +236,73 @@ class EntryScenarioTest {
         }
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"", "{}", "{\"label\":\"iPad\"}", "{\"verb\":null}", "{\"verb\":\"\"}",
+            "{\"verb\":\"entry\"}", "{\"verb\":\"Pair\"}", "{\"verb\":7}", "[]", "no json"})
+    @DisplayName("refuses a request for a pairing code without the verb pair or open, and issues none")
+    void shouldRefuseAPairingWithoutItsVerb(String body) throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ENTRY_FRESH_CODE)) {
+            var before = redeemableCode(runtime);
+
+            var refused = issue(runtime, body);
+
+            assertAll(
+                    () -> assertEquals(400, refused.status()),
+                    () -> assertEquals("invalid_arguments", JsonTree.string(
+                            JsonTree.asObject(JsonTree.parse(refused.body())), "error")),
+                    () -> assertEquals(before, redeemableCode(runtime), "the open code is as it was"));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"pair", "open"})
+    @DisplayName("records the device a redemption creates with the verb its code was issued for")
+    void shouldRecordTheVerbOfTheCode(String verb) throws Exception {
+        try (var runtime = webRuntime(StandardScenarios.ENTRY_FRESH_CODE, runtimeToken, deviceSecret)) {
+            pairWith(runtime, verb);
+
+            assertEquals(List.of(verb), pairedBy(runtime));
+        }
+    }
+
+    @Test
+    @DisplayName("keeps the browser of this machine when a code of pair is redeemed after one of open")
+    void shouldKeepTheBrowserOfThisMachine() throws Exception {
+        try (var runtime = webRuntime(StandardScenarios.ENTRY_FRESH_CODE, runtimeToken, deviceSecret)) {
+            pairWith(runtime, "pair");
+            pairWith(runtime, "open");
+            pairWith(runtime, "pair");
+
+            assertEquals(List.of("open"), pairedBy(runtime));
+        }
+    }
+
+    private void pairWith(MockRuntime runtime, String verb) throws Exception {
+        var issued = issue(runtime, "{\"verb\":\"" + verb + "\"}");
+        assertEquals(201, issued.status());
+        var code = PairingResource.fromJson(new String(issued.body(), StandardCharsets.UTF_8)).code().display();
+        assertEquals(200, post("http://127.0.0.1:" + runtime.webPort() + "/api/v1/pair",
+                "{\"code\":\"" + code + "\"}").statusCode());
+    }
+
+    private static de.planmarshall.api.http.HttpResponse issue(MockRuntime runtime, String body) throws Exception {
+        return new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.json("POST", "/api/v1/web/pairings", body)
+                .withHeader("Authorization", "Bearer " + runtime.token()));
+    }
+
+    private static String redeemableCode(MockRuntime runtime) throws Exception {
+        var state = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.get("/mock/state"));
+        return JsonTree.string(JsonTree.asObject(JsonTree.parse(state.body())), "pairing_code");
+    }
+
+    private static List<String> pairedBy(MockRuntime runtime) throws Exception {
+        var devices = new UnixSocketHttpClient(runtime.socketPath()).send(HttpRequest.get("/api/v1/web/devices")
+                .withHeader("Authorization", "Bearer " + runtime.token()));
+        return JsonTree.parse(devices.body()) instanceof List<?> list
+                ? list.stream().map(device -> JsonTree.string(JsonTree.asObject(device), "paired_by")).toList()
+                : List.of();
+    }
+
     @Test
     @DisplayName("issues a fresh code after a redemption and refuses the consumed one")
     void shouldIssueFreshCodeAfterRedemption() throws Exception {
@@ -241,7 +311,7 @@ class EntryScenarioTest {
             var auth = "Bearer " + runtime.token();
             var baseUrl = "http://127.0.0.1:" + runtime.webPort();
 
-            var first = client.send(HttpRequest.json("POST", "/api/v1/web/pairings", "{}")
+            var first = client.send(HttpRequest.json("POST", "/api/v1/web/pairings", "{\"verb\":\"pair\"}")
                     .withHeader("Authorization", auth));
             assertEquals(201, first.status());
             var firstCode = PairingResource.fromJson(new String(first.body(), StandardCharsets.UTF_8));
@@ -254,7 +324,7 @@ class EntryScenarioTest {
                     new String(client.send(HttpRequest.get("/mock/state")).body(), StandardCharsets.UTF_8)));
             assertEquals("", JsonTree.string(consumedState, "pairing_code"));
 
-            var second = client.send(HttpRequest.json("POST", "/api/v1/web/pairings", "{}")
+            var second = client.send(HttpRequest.json("POST", "/api/v1/web/pairings", "{\"verb\":\"pair\"}")
                     .withHeader("Authorization", auth));
             var fresh = PairingResource.fromJson(new String(second.body(), StandardCharsets.UTF_8));
             assertNotEquals(firstCode.code(), fresh.code());
@@ -386,9 +456,9 @@ class EntryScenarioTest {
             var devices = DeviceListResource.fromJson(new String(res.body(), StandardCharsets.UTF_8));
 
             assertEquals(3, devices.size());
-            assertEquals("open", devices.devices().getFirst().pairedBy());
+            assertEquals(PairingVerb.OPEN, devices.devices().getFirst().pairedBy());
             assertEquals("lan", devices.devices().get(1).pairedFrom());
-            assertEquals("entry", devices.devices().get(1).pairedBy());
+            assertEquals(PairingVerb.PAIR, devices.devices().get(1).pairedBy());
         }
     }
 

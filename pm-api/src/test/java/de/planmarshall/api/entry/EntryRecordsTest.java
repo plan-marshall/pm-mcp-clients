@@ -34,6 +34,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -468,15 +469,53 @@ class EntryRecordsTest {
     @DisplayName("PairedDeviceResource round-trips every field the list carries")
     void pairedDeviceResourceRoundTrips() throws Exception {
         var device = new PairedDeviceResource("dev-1", "Firefox on mbp-oliver",
-                PAIRED_AT, USED_AT, "open", "loopback");
+                PAIRED_AT, USED_AT, PairingVerb.OPEN, "loopback");
 
         assertEquals(device, PairedDeviceResource.fromJson(device.toJson()));
         assertEquals(device, streamingRoundTrip(device,
                 PairedDeviceResource::writeTo, PairedDeviceResource::readFrom));
-        assertEquals("pair", PairedDeviceResource
+        assertEquals(PairingVerb.PAIR, PairedDeviceResource
                 .fromJson("{\"device_id\":\"dev-2\",\"label\":\"iPad\"}").pairedBy());
         assertEquals("loopback", PairedDeviceResource
                 .fromJson("{\"device_id\":\"dev-2\",\"label\":\"iPad\"}").pairedFrom());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"entry", "Open", "web open"})
+    @DisplayName("PairedDeviceResource refuses a paired_by that is neither pair nor open")
+    void pairedDeviceResourceRefusesAnUnknownVerb(String pairedBy) {
+        var json = JsonTree.write(Map.of("device_id", "dev-2", "label", Generators.letterStrings(3, 12).next(),
+                "paired_by", pairedBy));
+
+        assertThrows(JsonFormatException.class, () -> PairedDeviceResource.fromJson(json));
+    }
+
+    @ParameterizedTest(name = "{1}")
+    @CsvSource({"PAIR, pair", "OPEN, open"})
+    @DisplayName("PairingRequest carries its verb, and the label only where the operator named one")
+    void pairingRequestCarriesItsVerb(PairingVerb verb, String wire) throws Exception {
+        var label = Generators.letterStrings(3, 12).next();
+        var bare = new PairingRequest(verb, null);
+        var labelled = new PairingRequest(verb, label);
+
+        assertAll(
+                () -> assertEquals(Map.of("verb", wire), bare.toMap()),
+                () -> assertEquals(Map.of("verb", wire, "label", label), JsonTree.parse(labelled.toJson())),
+                () -> assertEquals(bare, PairingRequest.fromMap(bare.toMap())),
+                () -> assertEquals(labelled, PairingRequest.fromMap(labelled.toMap())));
+    }
+
+    @Test
+    @DisplayName("PairingRequest refuses a request without a verb of the closed list")
+    void pairingRequestRefusesAnUnknownVerb() {
+        var withoutVerb = Map.<String, Object>of("label", Generators.letterStrings(3, 12).next());
+        var otherVerb = Map.<String, Object>of("verb", "entry");
+        var noText = Map.<String, Object>of("verb", 7);
+
+        assertAll(
+                () -> assertThrows(JsonFormatException.class, () -> PairingRequest.fromMap(withoutVerb)),
+                () -> assertThrows(JsonFormatException.class, () -> PairingRequest.fromMap(otherVerb)),
+                () -> assertThrows(JsonFormatException.class, () -> PairingRequest.fromMap(noText)));
     }
 
     @Test
@@ -485,8 +524,8 @@ class EntryRecordsTest {
         var firstLabel = Generators.nonBlankStrings().next();
         var secondLabel = Generators.nonBlankStrings().next();
         var devices = new DeviceListResource(List.of(
-                new PairedDeviceResource("dev-1", firstLabel, PAIRED_AT, USED_AT, "pair", "loopback"),
-                new PairedDeviceResource("dev-2", secondLabel, PAIRED_AT, USED_AT, "entry", "lan")));
+                new PairedDeviceResource("dev-1", firstLabel, PAIRED_AT, USED_AT, PairingVerb.PAIR, "loopback"),
+                new PairedDeviceResource("dev-2", secondLabel, PAIRED_AT, USED_AT, PairingVerb.OPEN, "lan")));
 
         assertTrue(devices.toJson().startsWith("["));
         assertEquals(devices, DeviceListResource.fromJson(devices.toJson()));

@@ -115,7 +115,9 @@ import de.planmarshall.api.entry.ListenerState;
 import de.planmarshall.api.entry.PairedDeviceResource;
 import de.planmarshall.api.entry.PairingCode;
 import de.planmarshall.api.entry.PairingRedemptionResponse;
+import de.planmarshall.api.entry.PairingRequest;
 import de.planmarshall.api.entry.PairingResource;
+import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.entry.RuntimeEntryResource;
 import de.planmarshall.api.entry.WebCredentialResource;
 import de.planmarshall.api.event.EventEnvelope;
@@ -129,6 +131,7 @@ import de.planmarshall.api.intent.OutlineResource;
 import de.planmarshall.api.intent.PlanIntentResource;
 import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.interaction.OperatorText;
+import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
@@ -888,7 +891,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final DesignerRegistry designer = new DesignerRegistry();
     private final Object devicesLock = new Object();
     private final List<PairedDevice> pairedDevices = new ArrayList<>();
-    private final Map<String, String> devicePairedBy = new LinkedHashMap<>();
+    private final Map<String, PairingVerb> devicePairedBy = new LinkedHashMap<>();
     private final Object reportsLock = new Object();
     private final List<ReportItem> mockReports = new ArrayList<>();
     private final Map<String, TimedReport> completionReports = new ConcurrentHashMap<>();
@@ -972,6 +975,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private volatile int lanListenerPort = DEFAULT_LAN_PORT;
     private volatile int webPort = 7420;
     private volatile @Nullable String currentPairingCode;
+    /** The verb the open code was issued for; a scenario's own code stands for one of {@code web pair}. */
+    private PairingVerb currentPairingVerb = PairedDeviceResource.DEFAULT_PAIRED_BY;
     private long pairingCounter;
     private volatile boolean closed;
 
@@ -1787,6 +1792,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         this.currentStateId.set(scenario.start());
         this.fixtureStateId.set(scenario.start());
         this.currentPairingCode = scenario.pairingCode();
+        this.currentPairingVerb = PairedDeviceResource.DEFAULT_PAIRED_BY;
         this.pairingCounter = 0;
         offeredOperatorLinks.clear();
         operatorActs.clear();
@@ -1826,6 +1832,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         configRoutes.clear();
         catalogueRoutes.clear();
         this.currentPairingCode = currentScenario.get().pairingCode();
+        this.currentPairingVerb = PairedDeviceResource.DEFAULT_PAIRED_BY;
         this.pairingCounter = 0;
         this.fixtureStateId.set(currentScenario.get().start());
         seedStateFixtures();
@@ -1940,7 +1947,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 pairedDevices.add(new PairedDevice("dev-1", "Firefox on mbp-oliver", KEY_LOOPBACK,
                         Instant.parse("2026-05-12T10:00:00Z"), Instant.parse("2026-10-16T14:02:00Z")));
                 // The browser of this machine: the one device web open paired, which the entry reuses.
-                devicePairedBy.put("dev-1", "open");
+                devicePairedBy.put("dev-1", PairingVerb.OPEN);
                 pairedDevices.add(new PairedDevice("dev-2", "Safari on iPad", "network",
                         Instant.parse("2026-05-20T10:00:00Z"), Instant.parse("2026-10-13T10:00:00Z")));
                 pairedDevices.add(new PairedDevice("dev-3", "Chrome on build-box", KEY_LOOPBACK,
@@ -3713,6 +3720,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         // The code is single use: it is consumed whether or not a device results from it.
         currentPairingCode = null;
+        var verb = currentPairingVerb;
+        currentPairingVerb = PairedDeviceResource.DEFAULT_PAIRED_BY;
         var label = "Mock Browser";
         synchronized (devicesLock) {
             boolean found = false;
@@ -3724,13 +3733,31 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             if (!found) {
                 pairedDevices.add(new PairedDevice(KEY_MOCK_DEVICE_1, label, KEY_LOOPBACK, Instant.now(), Instant.now()));
-                devicePairedBy.put(KEY_MOCK_DEVICE_1, "pair");
             }
+            // One device stands for every browser that pairs with the mock. Once a code of open made it
+            // the browser of this machine, the code of another device does not take that away.
+            devicePairedBy.merge(KEY_MOCK_DEVICE_1, verb,
+                    (known, issued) -> known == PairingVerb.OPEN ? known : issued);
         }
         var event = new DevicePairedEvent(KEY_MOCK_DEVICE_1, label, KEY_LOOPBACK);
         broadcastEvent(EVENT_DEVICE_PAIRED, event.toMap());
         response.json(200, new PairingRedemptionResponse(
                 deviceSecret, KEY_MOCK_DEVICE_1, label, KEY_LOOPBACK).toMap());
+    }
+
+    private void handleIssuePairing(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        PairingRequest issue;
+        try {
+            issue = PairingRequest.fromMap(readBodyMap(request));
+        } catch (JsonFormatException refused) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS,
+                    KEY_MESSAGE, Objects.requireNonNullElse(refused.getMessage(), "")));
+            return;
+        }
+        synchronized (this) {
+            currentPairingVerb = issue.verb();
+            handleCreatePairing(response);
+        }
     }
 
     private synchronized void handleCreatePairing(MockHttpResponse response) throws IOException {
@@ -3770,7 +3797,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             for (var dev : pairedDevices) {
                 var map = new LinkedHashMap<String, Object>(dev.toMap());
                 map.put(KEY_PAIRED_BY, devicePairedBy.getOrDefault(
-                        dev.deviceId(), PairedDeviceResource.DEFAULT_PAIRED_BY));
+                        dev.deviceId(), PairedDeviceResource.DEFAULT_PAIRED_BY).wireValue());
                 list.add(map);
             }
         }
@@ -3819,7 +3846,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             broadcastEvent(DeviceRenamedEvent.EVENT_NAME, event.toMap());
             var body = new LinkedHashMap<String, Object>(updated.toMap());
             body.put(KEY_PAIRED_BY, devicePairedBy.getOrDefault(
-                    updated.deviceId(), PairedDeviceResource.DEFAULT_PAIRED_BY));
+                    updated.deviceId(), PairedDeviceResource.DEFAULT_PAIRED_BY).wireValue());
             response.json(200, body);
         } else {
             response.json(404, Map.of(KEY_ERROR, ERR_TARGET_NOT_FOUND, KEY_MESSAGE, "Device not found: " + targetId));
@@ -4168,7 +4195,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 response.json(403, cliOnly("Issuing a pairing code"));
                 return true;
             }
-            handleCreatePairing(response);
+            handleIssuePairing(request, response);
             return true;
         }
         if (path.startsWith(PATH_DEVICES_SLASH)) {

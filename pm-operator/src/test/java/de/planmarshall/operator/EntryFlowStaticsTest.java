@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
@@ -233,7 +234,7 @@ class EntryFlowStaticsTest {
             var flow = new EntryFlow(context);
             var runtime = context.runtime(true);
 
-            var refusal = assertThrows(IOException.class, () -> flow.issuePairingCode(runtime, 7420));
+            var refusal = assertThrows(IOException.class, () -> flow.issuePairingCode(runtime, 7420, PairingVerb.PAIR));
 
             assertEquals("the runtime issued no code", refusal.getMessage());
         }

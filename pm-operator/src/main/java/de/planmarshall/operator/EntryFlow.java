@@ -41,7 +41,9 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.PmVersion;
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.entry.PairingRequest;
 import de.planmarshall.api.entry.PairingResource;
+import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
@@ -413,7 +415,7 @@ public final class EntryFlow {
     private @Nullable PairingCode openWebAccess(RuntimeClient runtime, PrintWriter out, String locale, boolean isSsh,
                         int webPort) throws IOException {
         ensureLoopbackListener(runtime, webPort);
-        var pairing = issueOrReport(runtime, webPort, out, locale);
+        var pairing = issueOrReport(runtime, webPort, isSsh ? PairingVerb.PAIR : PairingVerb.OPEN, out, locale);
         if (pairing == null) {
             out.flush();
             return null;
@@ -665,7 +667,7 @@ public final class EntryFlow {
         if (web.ssh()) {
             out.println(MessageCatalogue.format(locale, "operator.entry.web_access",
                                 Map.of("url", LOOPBACK_URL_PREFIX + webPort)));
-            var pairing = issueOrReport(runtime, webPort, out, locale);
+            var pairing = issueOrReport(runtime, webPort, PairingVerb.PAIR, out, locale);
             if (pairing == null) {
                 return new EntryResult(status, badges, null, null, consoleBadges);
             }
@@ -681,7 +683,7 @@ public final class EntryFlow {
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.entry.web_access",
                                     Map.of("url", LOOPBACK_URL_PREFIX + webPort)));
-                var pairing = issueOrReport(runtime, webPort, out, locale);
+                var pairing = issueOrReport(runtime, webPort, PairingVerb.OPEN, out, locale);
                 if (pairing == null) {
                     return new EntryResult(status, badges, null, null, consoleBadges);
                 }
@@ -799,13 +801,14 @@ public final class EntryFlow {
      *
      * @param runtime the runtime client
      * @param port    the web port
+     * @param verb    the verb the code is issued for, which the runtime records with the device
      * @return the issued pairing code and url
      * @throws IOException on transport failure, or when the runtime issues no code; a refusal whose
      *                     body names a code or a message is an {@link OperatorRefusedException}, so
      *                     the screen shows the runtime's reason in the operator's locale
      */
-    public PairingCode issuePairingCode(RuntimeClient runtime, int port) throws IOException {
-        return issuePairingCode(runtime, port, null, context.clientEnvironment().locale());
+    public PairingCode issuePairingCode(RuntimeClient runtime, int port, PairingVerb verb) throws IOException {
+        return issuePairingCode(runtime, port, verb, null);
     }
 
     /**
@@ -813,19 +816,21 @@ public final class EntryFlow {
      *
      * @param runtime the runtime client
      * @param port    the web port
+     * @param verb    the verb the code is issued for, which the runtime records with the device
      * @param label   the label of the device, or {@code null} when the operator named none
      * @return the issued pairing code, its url and the moment its validity ends
      * @throws IOException on transport failure, or when the runtime issues no code, as
-     *                     {@link #issuePairingCode(RuntimeClient, int)} has it
+     *                     {@link #issuePairingCode(RuntimeClient, int, PairingVerb)} has it
      */
-    public PairingCode issuePairingCode(RuntimeClient runtime, int port, @Nullable String label) throws IOException {
-        return issuePairingCode(runtime, port, label, context.clientEnvironment().locale());
+    public PairingCode issuePairingCode(RuntimeClient runtime, int port, PairingVerb verb, @Nullable String label)
+                        throws IOException {
+        return issuePairingCode(runtime, port, verb, label, context.clientEnvironment().locale());
     }
 
-    private PairingCode issuePairingCode(RuntimeClient runtime, int port, @Nullable String label, String locale)
-                        throws IOException {
+    private PairingCode issuePairingCode(RuntimeClient runtime, int port, PairingVerb verb, @Nullable String label,
+                        String locale) throws IOException {
         var response = runtime.send(HttpRequest.json("POST", "/api/v1/web/pairings",
-                            JsonTree.write(pairingRequest(label))));
+                            pairingRequest(verb, label).toJson()));
         if (response.status() >= 400) {
             var refusal = new OperatorRefusedException("web pair", response);
             var message = refusal.serverMessage();
@@ -849,12 +854,9 @@ public final class EntryFlow {
                             "operator.entry.no_code", Map.of("status", response.status())));
     }
 
-    private static Map<String, Object> pairingRequest(@Nullable String label) {
-        var body = new LinkedHashMap<String, Object>();
-        if (label != null && !label.isBlank()) {
-            body.put(KEY_LABEL, TerminalSanitizer.sanitizeLine(label));
-        }
-        return body;
+    private static PairingRequest pairingRequest(PairingVerb verb, @Nullable String label) {
+        return new PairingRequest(verb,
+                            label != null && !label.isBlank() ? TerminalSanitizer.sanitizeLine(label) : null);
     }
 
     /**
@@ -863,13 +865,14 @@ public final class EntryFlow {
      *
      * @param runtime the runtime client
      * @param port    the web port
+     * @param verb    {@code open} where the entry opens the browser itself, {@code pair} where it does not
      * @param out     the entry's writer
      * @return the issued code, or {@code null} when the runtime issued none
      */
-    private @Nullable PairingCode issueOrReport(RuntimeClient runtime, int port, PrintWriter out,
+    private @Nullable PairingCode issueOrReport(RuntimeClient runtime, int port, PairingVerb verb, PrintWriter out,
                         String locale) {
         try {
-            return issuePairingCode(runtime, port, null, locale);
+            return issuePairingCode(runtime, port, verb, null, locale);
         } catch (IOException e) {
             var reason = OperatorRefusedException.screenText(e, locale);
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
@@ -901,7 +904,7 @@ public final class EntryFlow {
             var response = runtime.send(HttpRequest.get("/api/v1/web/devices"));
             if (response.status() == 200 && JsonTree.parse(response.body()) instanceof List<?> list) {
                 for (var item : list) {
-                    if (item instanceof Map<?, ?> dev && "open".equals(dev.get("paired_by"))) {
+                    if (item instanceof Map<?, ?> dev && PairingVerb.OPEN.wireValue().equals(dev.get("paired_by"))) {
                         return dev.get(KEY_LABEL) instanceof String label && !label.isBlank()
                                             ? label
                                             : MessageCatalogue.format(locale,

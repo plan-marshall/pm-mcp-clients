@@ -40,6 +40,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param truncated     {@code text}: whether the text was cut
  * @param tool          {@code tool_call}: the tool and its target
  * @param result        {@code tool_result}: the size of the result and whether the call failed
+ * @param callId        {@code tool_call} and {@code tool_result}: the harness's own id of the call, by
+ *                      which a result is paired with its call; untrusted, compared only and never shown
  * @param path          {@code file_changed}: one path relative to the worktree
  * @param stopReason    {@code turn}: the turn's stop reason, where the harness profile maps one
  * @param link          {@code link}: the link of the task the worker followed
@@ -61,6 +63,7 @@ public record ActivityEntry(
         boolean truncated,
         @Nullable Tool tool,
         @Nullable Result result,
+        @Nullable String callId,
         @Nullable String path,
         @Nullable String stopReason,
         @Nullable Link link,
@@ -75,7 +78,11 @@ public record ActivityEntry(
     /** The version of the entry's format, the only one the journal writes. */
     public static final int FORMAT_VERSION = 1;
 
+    /** The longest {@code call_id} the journal writes. */
+    private static final int MAX_CALL_ID_LENGTH = 128;
+
     private static final String KEY_KIND = "kind";
+    private static final String KEY_CALL_ID = "call_id";
     private static final String KEY_TARGET = "target";
     private static final String KEY_SIGNAL = "signal";
     private static final String KEY_SOURCE = "source";
@@ -239,6 +246,7 @@ public record ActivityEntry(
         }
         putIfPresent(map, "tool", tool != null ? tool.toMap() : null);
         putIfPresent(map, "result", result != null ? result.toMap() : null);
+        putIfPresent(map, KEY_CALL_ID, callId);
         putIfPresent(map, "path", path);
         putIfPresent(map, "stop_reason", stopReason);
         putIfPresent(map, "link", link != null ? link.toMap() : null);
@@ -286,6 +294,7 @@ public record ActivityEntry(
                 isTrue(map, "truncated"),
                 Tool.read(map.get("tool")),
                 Result.read(map.get("result")),
+                readCallId(map),
                 JsonTree.string(map, "path"),
                 JsonTree.string(map, "stop_reason"),
                 Link.read(map.get("link")),
@@ -297,6 +306,19 @@ public record ActivityEntry(
                 JsonTree.string(map, "end"),
                 unmappedLines != null ? unmappedLines.longValue() : null
         );
+    }
+
+    /**
+     * @return the harness's id of the call on a call and on a result, or {@code null} for every other
+     *         kind and for a value the journal's schema does not allow, which pairs nothing
+     */
+    private static @Nullable String readCallId(Map<String, Object> map) {
+        var kind = ActivityEntryKind.fromValue(JsonTree.string(map, KEY_KIND));
+        if (kind != ActivityEntryKind.TOOL_CALL && kind != ActivityEntryKind.TOOL_RESULT) {
+            return null;
+        }
+        return map.get(KEY_CALL_ID) instanceof String callId && !callId.isEmpty()
+                && callId.codePointCount(0, callId.length()) <= MAX_CALL_ID_LENGTH ? callId : null;
     }
 
     /**

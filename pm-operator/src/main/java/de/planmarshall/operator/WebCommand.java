@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.entry.ListenerKind;
+import de.planmarshall.api.entry.PairingRequest;
+import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.entry.RuntimeEntryResource;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
@@ -189,10 +191,8 @@ public final class WebCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             context.gate().verify();
             var runtime = context.runtime(true);
-            var body = new LinkedHashMap<String, Object>();
-            if (label != null) body.put(LABEL, label);
-
-            var response = runtime.send(HttpRequest.json("POST", "/api/v1/web/pairings", JsonTree.write(body)));
+            var response = runtime.send(HttpRequest.json("POST", "/api/v1/web/pairings",
+                                new PairingRequest(PairingVerb.PAIR, label).toJson()));
             var out = spec.commandLine().getOut();
             if (response.status() == 200 || response.status() == 201) {
                 var json = JsonTree.asObject(JsonTree.parse(response.body()));
@@ -245,12 +245,12 @@ public final class WebCommand implements Callable<Integer> {
 
             String url = LOOPBACK_URL_PREFIX + port;
             if (pair) {
-                var pairing = new EntryFlow(context).issuePairingCode(runtime, port);
+                var pairing = new EntryFlow(context).issuePairingCode(runtime, port, PairingVerb.OPEN);
                 url = pairing.url();
             } else {
                 var paired = new EntryFlow(context).findPairedBrowser(runtime);
                 if (paired == null) {
-                    var pairing = new EntryFlow(context).issuePairingCode(runtime, port);
+                    var pairing = new EntryFlow(context).issuePairingCode(runtime, port, PairingVerb.OPEN);
                     url = pairing.url();
                 }
             }
