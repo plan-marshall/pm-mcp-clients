@@ -68,6 +68,60 @@ About 400 descriptions of commands and options are English on a German screen, a
    - Persona: plan-marshall:persona-implementer
    - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
 
+6. **What the code audit found in these files**
+   - What: findings of `/ui-audit cli code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-cli-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - CC-002 (blocker): `PmOperator.call()` declares the generic `Exception`
+     - CC-015 (major): Prompt keys, words and whole German texts are fixed in Java, beside the catalogue
+     - CC-046 (major): The abandon confirmation offers `j) ja` in German and accepts only `y`/`yes`
+     - CC-054 (major): The test that the console's terminal is never built on the JNI provider builds its own terminal and reads no production code
+     - CC-059 (minor): `@OperatorVerb` is read by no code and sits on reads and on the root
+     - CC-060 (minor): Prompt keys and words are decided in code by language, not taken from the catalogue
+     - CC-071 (minor): The store confirmation of `credentials` offers `?` and takes it as "back"
+     - CC-072 (minor): Commands are built by hand as helpers of other commands and carry mutable state set from outside
+     - CC-077 (minor): The keys of the decision dialogue are hard-coded per language in the class; their labels come from the catalogue
+     - CC-079 (minor): Branches behind the operator gate that no call reaches, one with an English literal and one option without effect
+     - CC-080 (minor): The confirmations of `accept-edit` and `enrol-harness` take any word that starts with `y` or `j`, beside `Answers.isYes`
+     - CC-086 (minor): The closed list of direct file reads is incomplete and guards only its own constants
+     - CC-089 (minor): `StartActException` is an unchecked exception for a refusal the dialogue is meant to recover from
+     - CC-090 (minor): A test switch read from the process sits in the production browser opener, beside the injected seam
+     - CC-091 (minor): Two `TerminalTitle.set` overloads read `System.getenv()` and assume a terminal; no production code calls them
+     - CC-106 (minor): Code no call reaches: the masked secret read and the earlier notice blocks
+     - CC-107 (minor): The leave key of the chat's writing prompt is a literal in Java, twice
+     - CC-111 (minor): Keys of links are literals in the code, not texts of the catalogue
+     - CC-112 (minor): Yes/no confirmations take Enter and any other input as a silent "no"
+     - CC-131 (minor): The leave key and the consent letters are literals of the code
+     - CC-148 (minor): The runtime menu's mnemonics are literals in the code, not texts of the catalogue
+     - CC-152 (minor): Logic that exists twice (the class and a level, or two places of the class)
+     - CC-161 (minor): Texts and signs written as literals in a level
+     - CC-168 (minor): Help texts of 64 commands, 245 options and 69 parameters exist only as English literals in the annotations
+     - CC-175 (minor): The root's no-argument constructor and its `context == null` branch are reached by no call
+     - CC-176 (minor): Four places read the process environment directly although the context carries it
+     - CC-177 (minor): `printAboveIfOpen` after `stop()` returns before the closed terminal is touched; the catch the test is named for is never reached
+     - CC-178 (minor): "Esc leaves the field with nothing sent" types no name, so the match it excludes cannot appear whatever Esc does
+     - CC-179 (minor): The ended row at 80 columns is asserted only by the text the test filtered for
+     - CC-180 (minor): "a level without a snapshot says it could not read one" asserts only that the row's text is not null
+     - CC-181 (minor): "the epic view closes rows" asserts `assertNotNull` on a method that returns non-null for every non-null row
+     - CC-182 (minor): `everyKindIsGrouped`: the loop over all kinds cannot fail, and `OVERDUE` is in none of the lists that can
+     - CC-183 (minor): The start budget of PM-TECH-3 is asserted only on the native image; on the packaged JAR the test named for it cannot fail on the budget
+     - CC-184 (minor): "the overview leaves the input on the prompt line" is satisfied by an empty output
+     - CC-185 (minor): Test classes that take input data from hand-written literals and carry no `@EnableGeneratorController`
+     - CC-186 (polish): Comments that no longer say what the code does
+     - CC-187 (polish): `SystemCommand` is public with public statics; `--project .` is tested again after it was resolved
+     - CC-191 (polish): `StartAnswers` keeps a check no call reaches and a second way to fill it
+     - CC-193 (polish): Utility classes by hand, a Javadoc written twice, a Sonar rule switched off
+     - CC-194 (polish): The bounded read exists twice, and the second copy has lost the clamp the first one explains
+     - CC-198 (polish): Small things in `WorkActionsClient`
+     - CC-199 (polish): Comments and Javadoc that say something else than the code
+     - CC-200 (polish): The sequence that leaves the alternate screen is written three times; `BodyLine` is a class of two final fields
+     - CC-202 (polish): Javadoc that names what is not there
+     - CC-203 (polish): The package says its classes never talk to the runtime; `PlanChangeSizes` does
+     - CC-204 (polish): Small leftovers in the models
+     - CC-205 (polish): Assertions on a value that cannot be otherwise
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - Texts still different from the design after the other plans: "Cancel the epic" for "End the epic", and the word `cli` of the wire, which both clients print as it is; it gets a word.
@@ -78,11 +132,12 @@ About 400 descriptions of commands and options are English on a German screen, a
 
 - A plan the person paused is "pausiert"; "angehalten" goes in both clients (CR2-160). "aufgehalten" stays the word for a hold.
 - The du form also holds for the terminal's action menus: "Starte den Plan" (CR2-354). The words for leaving stay.
+- **`@Nullable` on return types stays** in `pm-operator`; nothing is converted. Ask the operator in the run for the one sentence in `CLAUDE.md` that says so.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 85. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 85, and about 160 with deliverable 6: then deliverable 6 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -167,6 +222,55 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/terminal-client/13-texts-operator.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/25-system.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/01-commands.adoc`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/Answers.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ChatStreamFollower.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleCompleter.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleNotice.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsolePrompt.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleStatusBlock.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/DirectFileAccess.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/DrainCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/EntryFlow.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/HoldDialogue.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorActs.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorContext.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorGate.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorVerb.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorVerbs.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PlansCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PmConsole.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/RecipeCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/RuntimeActDialogue.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartAnswers.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartApi.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartDialogue.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/SweepCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/TerminalTitle.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/actions/WorkActionsClient.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/ChoicePrompt.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/OnboardingSource.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/epicview/EpicViewFormatting.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/epicview/EpicViewLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/EndedWorkLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFormatting.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFullScreenApp.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectWorkLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectsOverviewLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/package-info.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanChangeSizes.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanCompletionLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanViewFormatting.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/WorkerActivityLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/package-info.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/reports/ReportRoles.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/RowLayout.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/Style.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiKeyRegistry.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiLayout.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiScreenDriver.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/package-info.java`
 
 ## Dependencies and Sequencing
 

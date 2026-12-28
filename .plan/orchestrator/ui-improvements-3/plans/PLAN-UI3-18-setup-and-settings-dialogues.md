@@ -114,15 +114,43 @@ All setup runs through one dialogue that prints what it is served: raw keys, joi
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+8. **What the code audit found in these files**
+   - What: findings of `/ui-audit cli code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-cli-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - CC-007 (major): `project setup` and `project add` print "could not be read" for every refusal of the runtime
+     - CC-010 (major): The aspect `config ecosystems` does not exist; the steps count seven
+     - CC-011 (major): The common options `--no-input`, `--yes`, `--consent` exist on one aspect of seven
+     - CC-035 (major): The entry prints "Web access on …" whatever the runtime answered to opening the listener
+     - CC-037 (major): A state answered in the other client ends the dialogue with a refusal
+     - CC-038 (major): A refused read of the state is printed as "could not be loaded", without the runtime's code
+     - CC-040 (major): `--no-input` stops at a server state as if a choice were missing
+     - CC-041 (major): `--no-input` names an option that does not exist
+     - CC-042 (major): `q` does not leave while the server works, and what was typed answers the next state
+     - CC-061 (minor): A failed read is shown as an empty or a different result
+     - CC-119 (minor): The web consent reads with the line reader on a dumb terminal, which the where prompt beside it avoids
+     - CC-120 (minor): After the onboarding dialogue the badges are formatted in the locale of the start, not the dialogue's
+     - CC-125 (minor): Values of the runtime reach a prompt without the control characters removed
+     - CC-126 (minor): A flat state gets its last link as the `Enter` default
+     - CC-127 (minor): The client holds tables about states that the runtime does not report
+     - CC-128 (minor): English words stand in catalogue sentences as "what is needed"
+     - CC-134 (minor): A waiting state without links ends an interactive dialogue as "missing input", in the console without a line
+     - CC-196 (polish): Texts of the speech role fall back to the word "Done"
+     - CC-197 (polish): A run that answers 32 states by itself returns the last one without a word
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - The client writes the sentences, never the served summary (CR2-029, CR2-030).
 - Causes per stage of a check, two consents apart and an accept beside a reject are not served by a real runtime: built against the mock, listed in the landing as an ask.
+- **`--no-input` passes a state the server is working on** and stops at the first choice without an answer (CC-040); the test that says otherwise follows.
+- **What was typed while the server worked is dropped** when the state changes (CC-042).
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 80 with deliverable 8. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -197,6 +225,9 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/terminal-client/08-transcripts-later.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/17-projects.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/04-console.adoc`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/onboarding/OnboardingAspect.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ClientCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/OnboardingSource.java`
 
 ## Dependencies and Sequencing
 

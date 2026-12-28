@@ -140,17 +140,66 @@ Six screens ask for something they give no field for, or run through a check wit
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+10. **What the code audit found in these files**
+   - What: findings of `/ui-audit web code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-web-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - WC-022 (major): The network listener modal says "closed" when the state was not read
+     - WC-026 (major): A failed read of the machine settings is shown as "No aspect is recorded yet", with no retry
+     - WC-027 (major): Withdrawing a remembered consent runs on one click, without the agreed "Keep it / Withdraw" step
+     - WC-033 (major): A done step's button is named "Show step 2" while it shows "Harnesses"
+     - WC-036 (major): `harness.choose` offers `add` and the screen does not draw it: the design's *Advanced* is missing
+     - WC-037 (major): `harness.add` is drawn read-only: no field of the designed form exists
+     - WC-145 (minor): `CredentialEntry` removes the focus ring from the field it focuses, announces no success, and colours its notice with the brand
+     - WC-146 (minor): A filled danger button stands in a plain Dialog
+     - WC-147 (minor): The error after a failed turn-off is the label of the act
+     - WC-156 (minor): Revoking this browser writes its own revocation record, without the moment, so the page can show the unknown-reason line
+     - WC-157 (minor): Results of acts in the settings are inserted as plain paragraphs, not as status messages
+     - WC-158 (minor): The page's error and notice line outlives a change of tab
+     - WC-159 (minor): Renaming a device has no Enter, no Escape, takes no focus and gives none back
+     - WC-160 (minor): Five lists of the settings are not keyed
+     - WC-161 (minor): The section act of the devices keeps the language it was first drawn in
+     - WC-162 (minor): Save, withdraw and "turn the listener off" can be sent twice
+     - WC-163 (minor): On the phone the devices table hides two columns instead of becoming rows of labelled pairs
+     - WC-172 (minor): "Default" on an unticked harness is a button that does nothing, and the line that names the new default is missing
+     - WC-173 (minor): Add and Record are disabled without their reason
+     - WC-174 (minor): The step bar has seven steps; the design has eight, with ② Ecosystems
+     - WC-175 (minor): Touch targets of the step bar below 2.75rem on the phone
+     - WC-180 (minor): The speech form names an empty required field only after the click, and checks while typing after it
+     - WC-181 (minor): A primary act falls back to "the last link", whatever that link is
+     - WC-182 (minor): Focus after *Change* is found through a selector built from the role's id and a test id
+     - WC-183 (minor): The two disclosures of a role row carry no or the wrong state
+     - WC-184 (minor): State is reconciled inside an effect that writes what it reads
+     - WC-185 (minor): Lists without a key, and one keyed by index
+     - WC-186 (minor): The form module, the guard and one handler have no caller outside the dev fixtures
+     - WC-187 (minor): `controlForKey` searches the whole document for the first element with the key
+     - WC-188 (minor): Enter-to-submit is rebuilt beside the form's own implicit submission
+     - WC-189 (minor): The confirm screen prints the default harness as its wire id
+     - WC-190 (minor): An English word and a raw catalogue key can reach the screen
+     - WC-191 (minor): Weights outside the scale and raw values beside the tokens
+     - WC-192 (minor): The `beforeunload` listener is attached in an effect
+     - WC-274 (polish): A global, unscoped rule for the rename field inside a view
+     - WC-277 (polish): Onboarding reaches into the DOM by selector, and takes `100vh` inside the frame
+     - WC-278 (polish): The list role is restored in one list of the area only
+     - WC-279 (polish): Dead rule, an old property value, a stale comment, an unused id
+   - Left by PLAN-UI3-6, `.plan/orchestrator/ui-improvements-3/landings/PLAN-UI3-6.md`:
+     - `ProvidersFailedScreen`: without a key for the token an empty part stays between the list and the foot, so two lines follow each other (rest of WR2-347).
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - The design has eight steps, the app and the mock have seven. The design counts; `StepBar`, `runtime.ts` and the mock follow, before anything else here.
 - `sonar.consent` stands in no design (WR2-205): the state goes from the mock.
 - What each credential store protects against (WR2-203) waits for its design; the generic line stays.
 - For WR2-279, look at the running app first.
+- **A table on the phone is a scroll area** (`components.adoc:489`); the line `README.adoc:273` goes, and the devices table hides no column (WC-163).
+- **Forms that hold typed text** guard their leaving with `createForm` and `UnsavedChangesGuard` (`components-fields.adoc:115`); both exist and no real form uses them.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 80. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 80, and about 90 with deliverable 10: then deliverable 10 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -250,6 +299,13 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/web-app/onboarding-steps-4-7.adoc`
 - HYPOTHESIS: `doc/design/web-app/onboarding-texts.adoc`
 - HYPOTHESIS: `doc/design/shared/consents.adoc`
+- HYPOTHESIS: `pm-web-app/src/lib/forms/index.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/AppRouter.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/PairingView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/RevokedView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/DefaultsScreen.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/SummaryScreen.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/TokensScreen.svelte`
 
 ## Dependencies and Sequencing
 

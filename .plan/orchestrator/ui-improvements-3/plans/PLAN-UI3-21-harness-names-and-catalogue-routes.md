@@ -39,16 +39,28 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+5. **What the code audit found in these files**
+   - What: findings of `/ui-audit cli code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-cli-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - CC-004 (major): Verbs of the specification with no registered command, outside the design's open list
+     - CC-087 (minor): `enrol-harness` runs the version probe in the client process and resolves the executable from the probe's first word or the client id
+     - CC-105 (minor): `bundle_drift` of the design has no kind, no badge and no command
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - The package names `pm-relay` and `pm-web-e2e`, where no hit was found: search again.
 - `FIELD_DECISIONS` of `PlanCompletionReport` is the report's own name and stays.
 - The web app's catalogue settings wait for a design.
+- **The probe of a harness's version belongs to the runtime** (`02-operator-channel.adoc:164`). Until it serves one, the deviation stands in the implementation watch and the landing lists the ask (CC-087).
+- CC-004 names verbs of the specification that no command has. `waive`, `decline`, `unwaive` and `waivers` are not built (the operator, 2026-12-27), `kit` and the export of the log of decisions wait for a plan of their own.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 70. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 70, and about 76 with deliverable 5. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -112,6 +124,10 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-api/src/main/resources/messages/settings.de.properties`
 - HYPOTHESIS: `doc/design/terminal-client/01-commands.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/08-transcripts-later.adoc`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/overview/NeedsOperatorKind.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleNotice.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsolePrompt.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java`
 
 ## Dependencies and Sequencing
 

@@ -107,6 +107,54 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+7. **What the code audit found in these files**
+   - What: findings of `/ui-audit web code full` (2026-12-27, read at `fbf90c2ef`), given to this plan because it changes these files anyway. Each one in full, with lines, reason and expected behaviour: `.plan/orchestrator/ui-improvements-3/reviews/2026-12-27-web-code/findings.md`. Blockers and majors passed a second look; minor and polish were read once.
+   - Findings:
+     - WC-023 (major): The cleanup states a next check, a reminder date and a number of days that are literals of the source
+     - WC-024 (major): Focus falls to the page when the cleanup preview opens or closes and when a decision is left
+     - WC-025 (major): An item of the cleanup does not open as the design says: no column, no address, three facts
+     - WC-028 (major): After "Withdraw the upgrade" the System view offers no runtime act until it is left
+     - WC-029 (major): The runtime card says "newer version not checked" whenever no newer version is known, also right after a check
+     - WC-030 (major): A snapshot read that fails while figures are shown is silent, and the old figures stand under the new window or project
+     - WC-031 (major): Snapshot reads carry no order: an older read can overwrite a newer one
+     - WC-038 (major): The first keystroke in a unit's text displaces the caret by the length the stamp adds to or takes from the frontmatter
+     - WC-039 (major): An opened unit shows no structure until the text is edited or Validate is pressed
+     - WC-040 (major): After a placing conflict the "new difference" and the next digest come from the units the client already holds
+     - WC-041 (major): The placing confirmation states which projects get the unit and how many keep their own copy without knowing either
+     - WC-047 (major): An edit of the frontmatter deletes indented lines below a scalar field
+     - WC-148 (minor): The cleanup's _Delete_ is a visible primary button, the kept items are a tab, and _Release all_ asks nothing
+     - WC-149 (minor): The cleanup does not follow the cleanup's own events
+     - WC-150 (minor): Lists without a key, and one keyed by a text that can repeat
+     - WC-151 (minor): `||` where zero is a value, and a failed read told as "nothing kept"
+     - WC-152 (minor): A stale failure stays beside a success, and the acts stay live after the decision
+     - WC-153 (minor): Hand-made cards, notices, tags and a table beside the components that exist
+     - WC-164 (minor): Values that bypass the tokens, and one weight outside the type scale
+     - WC-165 (minor): The Copy button of the stopped page does nothing over plain HTTP and never reports a failure
+     - WC-166 (minor): The stopped page promises to connect again by itself, but SystemView has no retry and its button is labelled "Reconnecting …"
+     - WC-167 (minor): Whole panels with headings and buttons are live regions
+     - WC-168 (minor): Words and figures of the System view that bypass the catalogue and the locale
+     - WC-169 (minor): Font weights and sizes that bypass the tokens; physical properties; viewport queries on parts
+     - WC-170 (minor): SystemView draws cards, notices and a key-value list of its own, and a filled danger button outside ConfirmDialog
+     - WC-171 (minor): The reload after an upgrade does not release itself when the text is sent or its field goes away
+     - WC-193 (minor): Lists without a key or keyed by index
+     - WC-194 (minor): A group toggle of the block palette does nothing while a search is active, and ArrowLeft then closes the group for later
+     - WC-195 (minor): `O` opens nothing in the process designer's rail
+     - WC-196 (minor): Inserting a block as the first change does not stamp the frontmatter or drop the signature
+     - WC-197 (minor): The landing lines name the wrong file for a recipe and an empty commit
+     - WC-204 (minor): Results the operator waits for are not status messages, or their region is created together with its text
+     - WC-205 (minor): State is mirrored through effects where a derived value or a plain variable is meant
+     - WC-206 (minor): API payloads that are only reassigned are deeply reactive state
+     - WC-207 (minor): Lists without a key, window listeners in `onMount`, and two event syntaxes on one component
+     - WC-208 (minor): Field, empty-state and alert looks are rebuilt beside the components, one through an unscoped global class
+     - WC-209 (minor): Values that bypass a token, a focus ring of another build, and viewport queries for parts of a column
+     - WC-275 (polish): Small leftovers
+     - WC-276 (polish): Leftovers in the start and pairing path of `runtime.ts`
+     - WC-280 (polish): Small markup points
+     - WC-281 (polish): The designer's first read has no loading or failure state of its own
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+
 ### Settle first
 
 - The step names of `system.cleanup.residue.step` differ from the design (from the document review, open at `2319826aa`): they follow it.
@@ -114,11 +162,13 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
 - The upgrade stands in one place (WR2-364): the row _Update_ in `system.adoc:62`; the banner goes.
 - The subject of a report stays as designed (`ended: merged (#214)`); the row and the trail name the plan more clearly (WR2-222).
 - Holders of locks, their instants and figures per project are not served by a real runtime (WR2-239, WR2-384, WR2-235): built against the mock, listed in the landing as an ask.
+- **_Delete_ on the cleanup page stays on the page, plain,** red only in the confirmation: the operator's answer of 2026-12-27 wins over the proposal in WC-148. The width is the template's 1440.
+- Since PLAN-UI3-6 `SystemView` has no table of tones of its own.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 108 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -185,6 +235,28 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/web-app/process-designer.adoc`
 - HYPOTHESIS: `doc/design/web-app/process-designer-texts.adoc`
 - HYPOTHESIS: `doc/design/web-app/view-layouts.adoc`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/event/EventName.java`
+- HYPOTHESIS: `pm-web-app/src/lib/chat/client.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Breadcrumb.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Card.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/ChatMarkdown.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/ChatTurn.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/Dialog.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/FlowRail.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/TextArea.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/stores/unsentInput.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/templates/TriagePage.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/utils/frontmatter.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/CompletionReportView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/DecisionView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/DecompositionReviewView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicDecompositionView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/RecipeReadyView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/RevokedView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/SettingsView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/StartView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/UnreachableView.svelte`
 
 ## Dependencies and Sequencing
 

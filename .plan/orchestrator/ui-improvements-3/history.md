@@ -196,3 +196,12 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - `PM-2`, the web app on the shared viewer of `cui-workflow`, is staged nowhere in this repository. The ledger there says that a message about it was queued in the inbox of `ui-improvements-2` on 2026-12-25; no such message is in this ledger or its history. Their PLAN-UI-4 and PLAN-UI-5 wait for it. Trigger: PLAN-UI3-3 is handed over; then `PM-2` is put to the operator.
   [keep: open_item — found 2026-12-27, needs the operator's word]
 <!-- end-condense-generation: 1 -->
+
+## Settled entries moved 2026-12-28, after the landings of PLAN-UI3-1 and PLAN-UI3-6
+
+- PLAN-UI3-1 (staged 2026-12-26 on the operator's word) — WS-01, ports 21010/21011, five deliverables, about 40 files: `ui-audit` reworked (web or cli, visual or code, normal or full) and the new `ui-design` (optimize, add, rethink), both made with `skill-creator`. It runs since 2026-12-27.
+- PLAN-UI3-2 has shipped (#1007, #1011, 2026-12-27), no blocker, no major: `landings/PLAN-UI3-2.md`. The app draws one marshal everywhere; the poses get their places with PLAN-UI3-13.
+- PLAN-UI3-6 runs since 2026-12-27, on the operator's word the first of the cut.
+- PLAN-UI3-3 depends on PLAN-UI3-5 to -13 since the cut.
+- PLAN-UI3-2's landing message is `complete: false`: the fact `runbook_lane` is missing (found 2026-12-28).
+  [keep: owed_outside — the message is written by plan-marshall's runbook lane]

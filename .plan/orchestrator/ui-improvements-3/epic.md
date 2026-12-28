@@ -49,8 +49,7 @@ The input of the epic is planned. Every point below was looked up in the staged 
 | Document review: five missing designs, and the timeline | no plan: see the Watch | the same |
 | Left by PLAN-27 | 16, 18, 20, 22 | history.md:73-82 |
 | Left by PLAN-39 | 4, 9, 14, 22; its four questions to the contract's owner are not filed, see the Watch | history.md:84-92 |
-
-The two code audits of PLAN-UI3-1 (`/ui-audit web code`, `/ui-audit cli code`) arrive after the cut; what they find joins plans that have not started.
+| The two code audits of 2026-12-27 (web 291, terminal 205 findings) | 494 in the last deliverable of PLAN-UI3-5, -7 to -12 and -14 to -22 and in PLAN-UI3-23, each in exactly one, checked by script; WC-009 and WC-290 were repaired by PLAN-UI3-6 | `reviews/2026-12-27-web-code/`, `reviews/2026-12-27-cli-code/` |
 
 ### From the landing of PLAN-43
 
@@ -115,7 +114,9 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 20 | The console: Tab, history, notices and help | 55 | 17 |
 | 21 | The verb `harness`, five names, and the catalogues on their specified routes | 70 | 10, 18 |
 | 22 | One word for one thing, and the help in both languages | 85 | 13, 14, 15, 16, 17, 18, 19, 20, 21 |
+| 23 | One syntax, one set of tokens, and an audit that sees every state (the operator, 2026-12-28; beyond the ten) | 170, in three pull requests | 13 |
 
+- [2026-12-28] The files in the table are those of the cut. With the findings of the code audits 5, 7, 8, 9, 10, 11, 12, 15 and 16 come to about 90 to 115 and 22 to about 160: there the audit's deliverable is a pull request of its own. Each spec states its number.
 - Correction: C and D do not start at once, as noted before. No client reads the list of open waits, so PLAN-UI3-4 comes first.
 - [2026-12-28] PLAN-UI3-13 counted again after PLAN-UI3-2: the pictures are in place, the views of the 37 places were missing in its surface.
 - PLAN-UI3-10, -15 and -22 are estimated above 75 (rule 3). Each names what becomes its second part above 90.
@@ -124,11 +125,8 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 ## Queue annotations
 
-- PLAN-UI3-1 (staged 2026-12-26 on the operator's word) — WS-01, ports 21010/21011, five deliverables, about 40 files: `ui-audit` reworked (web or cli, visual or code, normal or full) and the new `ui-design` (optimize, add, rethink), both made with `skill-creator`. It runs since 2026-12-27.
-- PLAN-UI3-2 has shipped (#1007, #1011, 2026-12-27), no blocker, no major: `landings/PLAN-UI3-2.md`. The app draws one marshal everywhere; the poses get their places with PLAN-UI3-13.
-- PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there.
-- PLAN-UI3-6 runs since 2026-12-27, on the operator's word the first of the cut.
-- PLAN-UI3-3 depends on PLAN-UI3-5 to -13 since the cut.
+- PLAN-UI3-1, -2 and -6 have shipped: `landings/`. Their annotations and the note on the message of PLAN-UI3-2 are in `history.md:200-207`.
+- PLAN-UI3-3 (parked, 2026-12-27, on the operator's word) — WS-03, five deliverables, about 60 files, in `cuioss/cui-workflow`: what this epic repairs and designs anew is carried over to the copied controls and the viewer. It waits for the web plans of this epic, is then completed from their landings and handed to the orchestrator there. It depends on PLAN-UI3-5 to -13 and on -23.
 
 ## Decisions
 
@@ -147,12 +145,17 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - 2026-12-27 — The operator: land, then PLAN-UI3-6 first; what waits for a design or a contract comes on top of the ten plans; "pausiert"; the du form also in the terminal's menus.
 - 2026-12-28 — The operator: "analyze, cleanup, condense, land": PLAN-UI3-2 landed, the later specs corrected, the settled input moved to `history.md`.
 
+- 2026-12-28 — The operator, through the dialog: `plan cancel` and `plan abandon` without an option for the pull request ask; starting an epic's next plan over a full scope leaves the scope as it is ("Limit stays"), so `pm-api`, both clients and the runtime follow the design; the older Svelte syntax gets a plan of its own (PLAN-UI3-23).
+- 2026-12-28 — The other 17 questions of the two code audits are decided from the design, the specification or an earlier answer; each stands under _Settle first_ of the spec it touches (5, 9, 10, 11, 12, 15, 16, 18, 20, 21, 22, 23). The second spellings of wire fields in `client.ts` (question 7 of the web audit) go with PLAN-UI3-4, where only the mock or a test writes them. Running work on the shared columns (question 2) was built by PLAN-UI3-6.
+
 ## Open Defects
 
-- PLAN-UI3-2's landing message is `complete: false`: the fact `runbook_lane` is missing (found 2026-12-28).
-  [keep: owed_outside — the message is written by plan-marshall's runbook lane]
+- None beyond what the staged specs carry.
 
 ## Watches
+
+- The runtime must follow "Limit stays" (`over_scope` instead of `raise_scope`) and serve the acts of an epic's hold, the subject of a chat's reference and the probe of a harness's version. Trigger: the landing of PLAN-UI3-14; the request to core needs the operator's word.
+  [keep: owed_outside — the runtime is core's]
 
 - What the agreed work still has no plan for: the timeline, the decisions of a plan, the harness bundles, the escalation of a role, `kit`, the export of the log of decisions, plan E, the web app's catalogue settings. Trigger: a design accepted, or a contract answered.
   [keep: open_item — each becomes a plan on the operator's word]
