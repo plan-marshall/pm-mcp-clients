@@ -125,8 +125,9 @@ continues it. What differs is how much is looked at, and the report says how muc
   is nothing to be `normal` against: say so and ask whether to run `full`. A folder of an earlier run without a
   `report.md` is an unfinished run, not a report.
 
-`scope=` narrows either mode and is named in the report's head, so that nobody reads a part as the whole. It
-replaces the mode's own choice of rows or files: `normal scope=changed` is only what changed since the baseline,
+`scope=` narrows either mode and is named in the report's head and in the first line of `inbox.md`, so that nobody
+reads a part as the whole. It replaces the mode's own choice of rows or files (a named path is read whole, changed
+or not; a scope of a few files needs one reader and only the library pages its files use): `normal scope=changed` is only what changed since the baseline,
 without the resting state of everything else, and of the tasks only those that pass through a changed view or verb.
 `scope=changed` without a baseline has nothing to compare with: say so and ask for another scope or none.
 

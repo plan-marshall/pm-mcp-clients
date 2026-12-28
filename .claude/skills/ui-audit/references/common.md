@@ -142,6 +142,7 @@ Not looked at: <each part with its reason>
 ## Word tables       visual
 ## Tasks             visual: each task with its steps, decisions and dead ends
 ## Baseline          each old id with its verdict; fixed since
+## Second look       code and visual: sent, reproduced, lowered, dropped
 ## Looked at and fine
 ## Questions for the operator
 ## Clusters
@@ -180,11 +181,16 @@ differences as questions or findings; do not open the other client.
 The baseline is the newest earlier report of the same client and kind: `baseline=` when given (`none`: nothing is reconciled, and an old id met on the way is only named under `Old id`),
 else the newest
 `ui-audit-*-<client>-<kind>` message in the inbox or inbox archive of any epic on `origin/main` (also an archived
-one), else the newest folder `.plan/temp/ui-audit/*-<client>-<kind>-*` with a `report.md`. With none, say so in the
+one) or, not yet landed, in the ledger worktree (`.plan/local/worktrees/_orchestrator/.plan/orchestrator/*/inbox/`), else the newest folder `.plan/temp/ui-audit/*-<client>-<kind>-*` with a `report.md`. With none, say so in the
 head.
 
 Every finding of the baseline gets one verdict, checked at its place and not assumed: `fixed`, `still open`,
-`partly`, `came back`, `overtaken by a decision`. The middle three are findings of this run that keep their id. On
+`partly`, `came back`, `overtaken by a decision`. The middle three are findings of this run that keep their id:
+the heading carries the old id, `Old id` says `none`, and the text is this run's. A run with `scope=` gives a
+verdict only to baseline findings whose place lies in the scope, for the part inside it, and says `no verdict` for
+the count of the others. One more place of a baseline finding is a note under **Baseline** at that id, not a new
+finding. New ids start above the baseline's highest. Cluster ids continue too: a finding that fits a baseline
+cluster joins it by its id, and `Files` is this run's estimate. On
 the first run of a series the older reports of the same client are its baseline, and each of their ids is reconciled
 the same way and named under `Old id`. Such older reports lie in the inbox archives of the epics, in
 `doc/claude_review/ux/` and, from before the dated folders, directly in `.plan/temp/ui-audit/`. They serve the

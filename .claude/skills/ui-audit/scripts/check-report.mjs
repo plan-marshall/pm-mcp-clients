@@ -53,6 +53,10 @@ for (const block of blocks) {
   for (const name of ['Where', 'Evidence', 'Expected', 'Cluster']) {
     if (!line(name)) faults.push(`${id}: no "- ${name}:" line`);
   }
+  const status = line('Status');
+  if (!status) faults.push(`${id}: no "- Status:" line`);
+  else if (!/^(new|still open|came back|partly)\b/.test(status)) faults.push(`${id}: "${status}" is no status`);
+  if (['blocker', 'major'].includes(severity) && !line('Second look')) faults.push(`${id}: a ${severity} without its second look`);
   for (const [, cited] of (line('Evidence') ?? '').matchAll(/`([^`]+)`/g)) {
     const bare = cited.replace(/:\d+(-\d+)?$/, '');
     if (!bare) {

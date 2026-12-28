@@ -38,13 +38,22 @@ MAIN="$(cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)"
 WT="$MAIN/.plan/local/worktrees/$NAME"
 OUT="$MAIN/.plan/temp/$OUT_DIR"
 
-if [ -e "$WT" ]; then
-    echo "BLOCKED: $WT exists; never reuse or remove a worktree this run did not create." >&2
-    exit 1
-fi
-if [ -e "$OUT" ] && [ -n "$(ls -A "$OUT")" ]; then
-    echo "BLOCKED: $OUT holds files of an earlier run; move it away or name it as the baseline, never write into it." >&2
-    exit 1
+# A second run of the same call on one day gets a number of its own: nothing of an earlier run is reused or written
+# into, and no worktree this run did not create is touched.
+taken() { [ -e "$MAIN/.plan/local/worktrees/$1" ] || { [ -e "$MAIN/.plan/temp/$2" ] && [ -n "$(ls -A "$MAIN/.plan/temp/$2")" ]; }; }
+if taken "$NAME" "$OUT_DIR"; then
+    for n in 2 3 4 5 6 7 8 9; do
+        if ! taken "$NAME-$n" "$OUT_DIR-$n"; then
+            NAME="$NAME-$n" OUT_DIR="$OUT_DIR-$n"
+            break
+        fi
+    done
+    if taken "$NAME" "$OUT_DIR"; then
+        echo "BLOCKED: nine runs of this call exist today below $MAIN/.plan/temp; move the finished ones away." >&2
+        exit 1
+    fi
+    WT="$MAIN/.plan/local/worktrees/$NAME"
+    OUT="$MAIN/.plan/temp/$OUT_DIR"
 fi
 
 MOCK_PORT=""
