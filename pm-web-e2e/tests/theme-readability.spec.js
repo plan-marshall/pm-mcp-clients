@@ -13,7 +13,7 @@ import {
 } from './helpers/pairing.js';
 import { collectTextGuardViolations, formatViolation } from './helpers/textGuard.js';
 import { auditViewA11y, formatViolation as formatA11yViolation } from './helpers/a11y.js';
-import { openAnyPlan } from './helpers/plans.js';
+import { openAnyPlan, showPlanCards } from './helpers/plans.js';
 import { makeRuntimeUnreachable } from './helpers/unreachable.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -605,8 +605,9 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           // 1. Overview page
           await page.goto('/overview');
           await expect(page.locator('.overview')).toBeVisible();
-          // The flow needs some plan card on screen; which plan it is does not matter.
-          await expect(page.locator('[data-testid="plan-card"]').first()).toBeVisible();
+          // The flow needs some plan card on screen; which plan it is does not matter. In one
+          // column the list of the lens stands alone until a project is chosen.
+          await showPlanCards(page);
 
           // 2. Switch to by epic
           const byEpicBtn = page.getByRole('radio', { name: /by epic/i });
@@ -686,8 +687,19 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           await page.goto('/overview');
           await expect(page.locator('.overview')).toBeVisible();
 
+          // In one column the list of the lens stands alone until a project is chosen
+          // (`navigation.adoc#phone`): that state is audited too, then the first project is chosen.
+          const byPlanRadio = page.getByRole('radio', { name: /by plan/i });
+          await expect(
+            byPlanRadio.or(page.locator('[data-testid^="project-row-"]').first()).first(),
+          ).toBeVisible();
+          if (!(await byPlanRadio.isVisible())) {
+            await auditView(page, testInfo, { view: 'OverviewView', theme, viewport: vp });
+          }
+          await showPlanCards(page);
+
           // Audit by-plan
-          await page.getByRole('radio', { name: /by plan/i }).click();
+          await byPlanRadio.click();
           await auditView(page, testInfo, { view: 'OverviewView', theme, viewport: vp });
 
           // Audit by-epic
@@ -729,6 +741,7 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
 
           await page.goto('/overview');
           await expect(page.locator('.overview')).toBeVisible();
+          await showPlanCards(page);
 
           const byEpicRadio = page.getByRole('radio', { name: /by epic/i });
           await byEpicRadio.click({ force: true });
