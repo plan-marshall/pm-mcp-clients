@@ -287,4 +287,28 @@ describe('Tabs', () => {
       HTMLElement.prototype.scrollIntoView = originalScroll;
     }
   });
+
+  it('marks the edge behind which more tabs follow, and no edge of a list that shows them all (WR2-048)', async () => {
+    render(Tabs, { props: { tabs: TABS, active: 'open', label: LABEL } });
+    const tablist = screen.getByRole('tablist', { name: LABEL });
+
+    // Every tab is in view: the list ends cleanly at both edges.
+    await fireEvent.scroll(tablist);
+    expect(tablist).not.toHaveAttribute('data-scroll-end');
+    expect(tablist).not.toHaveAttribute('data-scroll-start');
+
+    // Tabs follow behind the end: that edge says so.
+    Object.defineProperty(tablist, 'scrollWidth', { configurable: true, value: 300 });
+    Object.defineProperty(tablist, 'clientWidth', { configurable: true, value: 120 });
+    tablist.scrollLeft = 0;
+    await fireEvent.scroll(tablist);
+    expect(tablist).toHaveAttribute('data-scroll-end');
+    expect(tablist).not.toHaveAttribute('data-scroll-start');
+
+    // Scrolled to the last tab: the start is the edge that hides tabs now.
+    tablist.scrollLeft = 180;
+    await fireEvent.scroll(tablist);
+    expect(tablist).not.toHaveAttribute('data-scroll-end');
+    expect(tablist).toHaveAttribute('data-scroll-start');
+  });
 });

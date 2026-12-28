@@ -387,6 +387,9 @@
 
   .settings-modal__actions {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     gap: var(--space-2);
     margin-inline-start: auto;
   }

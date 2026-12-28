@@ -816,7 +816,16 @@
         </div>
       </div>
     {:else if isNewRun}
-      <div class="state-card" data-testid="project-checkout-step">
+      <!-- A form, so Enter in its one field presses the act, as it does for the pairing code. -->
+      <form
+        class="state-card"
+        data-testid="project-checkout-step"
+        novalidate
+        onsubmit={(event) => {
+          event.preventDefault();
+          void startRun();
+        }}
+      >
         <div class="state-card__header">
           <h2 class="state-card__title">{$t('project.checkout.title')}</h2>
           <p class="state-card__summary">{$t('project.adding.path_hint')}</p>
@@ -837,13 +846,13 @@
             variant="primary"
             loading={isStarting}
             disabled={!checkoutDraft.trim()}
-            on:click={startRun}
+            type="submit"
             data-testid="project-checkout-start"
           >
             {$t('project.onboarding.start')}
           </Button>
         </div>
-      </div>
+      </form>
     {:else if run}
       <div class="state-card" data-testid="project-onboarding-step">
         <div class="state-card__header">

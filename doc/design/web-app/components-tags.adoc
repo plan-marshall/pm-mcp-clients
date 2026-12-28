@@ -70,7 +70,7 @@ Every element that looks like a tag is one of seven components, one per type. A 
 
 image::../../resources/diagrams/web-component-status-label.svg[StatusLabel in its five tones,360,align=center]
 
-An 8 px dot in the tone of the state, followed by the state word in `--color-text-secondary`. No box. One per row and one per object head. A reader never has to know a colour to know the state.
+An 8 px dot in the tone of the state, followed by the state word in `--color-text-secondary`. No box. The word stands on the line of the row's title and the dot sits on that line, on the first line of a word that wraps. One per row and one per object head. A reader never has to know a colour to know the state.
 
 [cols="1,2,2",options="header"]
 |===
@@ -94,8 +94,10 @@ An 8 px dot in the tone of the state, followed by the state word in `--color-tex
 
 |`neutral`
 |`--color-neutral`
-|staged, paused, ended, cancelled, released, not needed; a criterion not verified or not reviewed yet, a done-when check pending
+|staged, paused, ended, cancelled, abandoned, aborted, handed back, released, not needed; a criterion not verified or not reviewed yet, a done-when check pending
 |===
+
+A state the table does not name is neutral, so work that ended without success never carries the red dot of a failure.
 
 *Verdicts* are states too: a criterion of a plan's intent (`state.criterion.*`) and a done-when check of an epic (`state.check.*`) take a `StatusLabel` (link:../shared/intent-and-outline.adoc#web[Intent and Outline, The Web App]). `not verified` is neutral, never attention: it is evidence for the operator, not something that waits for them.
 
@@ -295,6 +297,7 @@ KindMark · title · Chip(id)                                     ReasonBadge ·
 
 * The right group ends with the state and its time and then the row's acts (its `RowMenu`, link:components.adoc#row-menu[Components, RowMenu]), which are always the last element. The phase, the tasks and the whole duration stand in the row's second line. The row's other tags stand before the state; where a row carries a reason badge, it names what the operator acts on (in a project row the counts and age stand before it).
 * [[state-time]]*The state of a plan or an epic* is the sentence of link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence] with its time: the icon of the part it is in, in place of the dot (link:../shared/time.adoc#parts[The Parts]), and the sentence, both in `--color-text-secondary`, then the time, semibold in `--color-text-primary`. Where it waits for the operator the whole label is a pill on `--color-attention-subtle` with `--color-attention-text`, so that in a calm list only these rows stand out. The times stand right-aligned below each other; in a narrow list column a time may take a second line, and it is never cut. Every other object keeps the dot and the word in the fixed state slot.
+* *Where the title and the tags do not fit one line*, the row keeps its order and breaks once: the title keeps the first line, whole, with the row's acts at its end, and the tags take the line below, flush to the same right end, the state and its time last. A title is never shortened to make room for a tag, and a title longer than its row wraps. The row breaks by what it holds, not at a width of the window: a row with room for both keeps the reason left of the act on the first line. A narrow project row, which carries three acts, puts them on a line of their own after the facts, starts the facts under the name and leaves the web address to the project page; in the list column beside an open project its state shares the line of the acts.
 * At most one tag of each type per row.
 * The row's detail line never repeats a fact one of its tags shows: a side job that failed says `failed` once, in its `StatusLabel`, and `! landing failed` once, in its `ReasonBadge`.
 * `time` is how long the state of a plan or an epic has lasted (link:../shared/time.adoc[The Time of a Plan]); in a list of anything else it is an age in the `relative` style (link:../shared/texts-and-languages.adoc#time[Texts and Languages, Time and Duration]: minutes, hours, days, then months and years from the language's relative-time data, never weeks).

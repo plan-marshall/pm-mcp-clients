@@ -3,7 +3,7 @@
   import { registerShortcut } from '../components/shortcuts';
   import { t, currentLocale, hasMessage } from '../i18n';
   import { formatTime } from '../display/format';
-  import { displayState } from '../display';
+  import { displayState, stateTone } from '../display';
   import { epicPlans, runningPlanCount } from '../display/projectCounts';
   import { writeAddress } from '../navigation/history';
   import { pathForRoute, designerLevelOfWireLevel } from '../routes';
@@ -876,16 +876,37 @@
    * @param project the project the row stands for
    */
   function onRowClick(event: MouseEvent, project: EnrolledProject): void {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('button') !== null) return;
-    if (target?.closest('[role="menu"]') !== null) return;
-    const anchor = target?.closest('a');
-    if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
+    if (!opensRow(event)) return;
     event.preventDefault();
     openProject(project);
+  }
+
+  /**
+   * @param event a click inside a row
+   * @returns whether the click opens the row's object: a plain click that is not on a control of
+   *   the row's own (a button, a menu, another link)
+   */
+  function opensRow(event: MouseEvent): boolean {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return false;
+    }
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button') !== null) return false;
+    if (target?.closest('[role="menu"]') !== null) return false;
+    const anchor = target?.closest('a');
+    return anchor === null || anchor === undefined || anchor.classList.contains('row-link__title');
+  }
+
+  /**
+   * Handles a click on a row of ended work: the row opens the plan or the epic as it ended.
+   *
+   * @param event the click
+   * @param item the ended plan or epic the row stands for
+   */
+  function onEndedRowClick(event: MouseEvent, item: EndedWorkPage['items'][number]): void {
+    if (!opensRow(event)) return;
+    event.preventDefault();
+    openEndedItem(item);
   }
 
   /**
@@ -961,26 +982,6 @@
     // The wire names the count of what waits, never a kind: a ready project with a waiting item is
     // shown with the generic decision reason rather than a field no record carries.
     return 'decision';
-  }
-
-  /**
-   * @param outcome the ended outcome or terminal reason
-   * @returns the status label tone
-   */
-  function outcomeTone(
-    outcome: string | null | undefined,
-  ): 'success' | 'neutral' | 'attention' | 'danger' {
-    const value = outcome?.toLowerCase();
-    if (value === 'merged' || value === 'completed') return 'success';
-    if (
-      value === 'cancelled' ||
-      value === 'failed' ||
-      value === 'aborted' ||
-      value === 'abandoned'
-    ) {
-      return 'danger';
-    }
-    return 'neutral';
   }
 
   /**
@@ -1064,6 +1065,7 @@
           variant="secondary"
           size="sm"
           disabled={project.readiness !== 'ready'}
+          showReason={false}
           disabledReason={addPlanReason(project)}
           on:click={() => runProjectAct(project, 'add_plan')}
           data-testid="add-plan-{project.project_id}"
@@ -1376,20 +1378,34 @@
             </Button>
           </div>
           <div class="project-page__identity">
-            <SubjectMark
-              kind="project"
-              mark={selectedProjectMark}
-              size={24}
-              decorative
-              wordHidden={false}
-            />
-            <div class="project-page__names">
-              <h1 class="project-page__title" id="project-page-title">
-                {selectedProject.display_name}
-              </h1>
-              {#if selectedProject.display_name !== selectedProject.project_id}
-                <span class="mono project-id">{selectedProject.project_id}</span>
-              {/if}
+            <!-- The mark, the name and the star are one piece: the name wraps inside it, so the
+                 star never falls onto a line of its own. -->
+            <div class="project-page__name-line">
+              <SubjectMark
+                kind="project"
+                mark={selectedProjectMark}
+                size={24}
+                decorative
+                wordHidden={false}
+              />
+              <div class="project-page__names">
+                <h1 class="project-page__title" id="project-page-title">
+                  {selectedProject.display_name}
+                </h1>
+                {#if selectedProject.display_name !== selectedProject.project_id}
+                  <span class="mono project-id">{selectedProject.project_id}</span>
+                {/if}
+              </div>
+              <Toggle
+                pressed={selectedProject.is_favourite}
+                label={selectedProject.is_favourite
+                  ? $t('project.action.unfavourite')
+                  : $t('project.action.favourite')}
+                icon="act.favourite"
+                pressedIcon="act.favourite-on"
+                onToggle={() => handleToggleFavourite(selectedProject)}
+                data-testid="project-page-favourite"
+              />
             </div>
             <StatusLabel
               tone={readinessTone(selectedProject)}
@@ -1401,16 +1417,6 @@
                 count={selectedProject.needs_operator_count}
               />
             {/if}
-            <Toggle
-              pressed={selectedProject.is_favourite}
-              label={selectedProject.is_favourite
-                ? $t('project.action.unfavourite')
-                : $t('project.action.favourite')}
-              icon="act.favourite"
-              pressedIcon="act.favourite-on"
-              onToggle={() => handleToggleFavourite(selectedProject)}
-              data-testid="project-page-favourite"
-            />
           </div>
           <div class="project-page__acts" data-testid="project-page-acts">
             <ActionBar
@@ -1488,7 +1494,7 @@
                             />
                           {/if}
                           <StatusLabel
-                            tone="running"
+                            tone={stateTone(plan.phase_state)}
                             label={displayState('plan', plan.phase_state, $t)}
                             fixed
                           />
@@ -1535,31 +1541,41 @@
                   {:else}
                     <ul class="project-rows" data-testid="project-ended-rows">
                       {#each endedWork.items as item (item.id ?? item.item_id)}
-                        <li>
-                          <Button
-                            look="bare"
-                            class="ended-row"
-                            onclick={() => openEndedItem(item)}
-                            data-testid="project-ended-{item.id ?? item.item_id}"
+                        <!-- The row of running work: the kind mark, the name, then the outcome and
+                             the time, which take the line below the name where the row is narrow.
+                             The keyboard's route is the row's link; the wrapper carries the pointer. -->
+                        <li data-testid="project-ended-{item.id ?? item.item_id}">
+                          <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+                          <div role="presentation" onclick={(event) => onEndedRowClick(event, item)}>
+                          <RowLink
+                            href={item.kind === 'epic'
+                              ? `/epics/${item.id ?? item.item_id}`
+                              : `/plans/${item.id ?? item.item_id}`}
+                            title={item.title}
                           >
-                            <span class="ended-row__title">{item.title}</span>
-                            <span class="ended-row__meta">
+                            {#snippet kind()}
+                              <KindMark kind={item.kind === 'epic' ? 'epic' : 'plan'} wordHidden />
+                            {/snippet}
+                            {#snippet tags()}
                               {#if item.outcome}
                                 <StatusLabel
-                                  tone={outcomeTone(item.outcome)}
+                                  tone={stateTone(item.outcome)}
                                   label={$t('overview.ended.outcome', { outcome: item.outcome })}
                                   fixed
                                 />
                               {:else if item.terminal_reason}
                                 <StatusLabel
-                                  tone={outcomeTone(item.terminal_reason)}
+                                  tone={stateTone(item.terminal_reason)}
                                   label={$t('overview.ended.epic_end', { end: item.terminal_reason })}
                                   fixed
                                 />
                               {/if}
-                              <span class="text-xs text-muted">{formatRelative(item.ended_at)}</span>
-                            </span>
-                          </Button>
+                              <span class="project-ended-time text-xs text-muted"
+                                >{formatRelative(item.ended_at)}</span
+                              >
+                            {/snippet}
+                          </RowLink>
+                          </div>
                         </li>
                       {/each}
                     </ul>
@@ -1912,11 +1928,14 @@
     min-inline-size: 0;
   }
 
+  /* The list keeps the inset Decisions gives its list: with the object's own it is the gap between
+     the two columns, and it is the room a focus ring needs in a column that cuts what leaves it. */
   .projects-list {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
     min-inline-size: 220px;
+    padding-inline: var(--space-2);
     container-type: inline-size;
     container-name: projects-list;
   }
@@ -1937,6 +1956,33 @@
 
     .projects-list :global(.row-link__detail) {
       display: none;
+    }
+
+    /* Only the state is left of a project row's facts here. It shares the second line with the
+       acts, so the row has two lines and the state stands on none alone. The list's name in the
+       selector lets these rules win over the row's own narrow form further down. */
+    .projects-list .project-row :global(.row-link__grid) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'head head'
+        'tags acts';
+      align-items: center;
+    }
+
+    .projects-list .project-row :global(.row-link__main) {
+      display: contents;
+    }
+
+    .projects-list .project-row :global(.row-link__head) {
+      grid-area: head;
+    }
+
+    .projects-list .project-row :global(.row-link__tags) {
+      grid-area: tags;
+    }
+
+    .projects-list .project-row :global(.row-link__acts) {
+      grid-area: acts;
     }
 
     .projects-list .being-added-step {
@@ -2033,21 +2079,30 @@
   /*
    * A narrow project row gives its name the whole first line. A project row carries three acts (the
    * favourite, Add a plan, the row menu), 219 px of them in German, which left the name 53 px of a
-   * 320 px row. Below 32rem the acts stand on a line of their own at the row's right end, after the
-   * tags and the detail, in the order the markup has them. The query is the row's own (RowLink is
-   * the container), so the list column beside an open project page gets it in a wide window too.
+   * 320 px row. Below 32rem the row has one order: the name, below it the facts with the state
+   * last, then the acts on a line of their own at the row's right end. The web address is left
+   * out; the project page shows it. The query is the row's own (RowLink is the container), so the
+   * list column beside an open project page gets it in a wide window too.
    */
   @container (max-width: 32rem) {
-    .project-row :global(.row-link__grid--kind) {
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-areas:
-        'kind title'
-        'tags tags';
+    .project-row :global(.row-link__grid) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'main';
     }
 
     .project-row :global(.row-link__acts) {
       grid-area: auto;
       grid-column: 1 / -1;
+    }
+
+    .project-row :global(.row-link__detail) {
+      display: none;
+    }
+
+    /* The facts start under the name and the state follows them, so it stands on no line alone. */
+    .project-row :global(.row-link__tags) {
+      justify-content: flex-start;
+      margin-inline-start: 0;
     }
   }
 
@@ -2086,6 +2141,7 @@
     flex-direction: column;
     gap: var(--space-4);
     min-inline-size: 0;
+    margin-inline: var(--space-2);
     padding: var(--space-4);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -2112,6 +2168,14 @@
     gap: var(--space-2);
   }
 
+  .project-page__name-line {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
   .project-page__names {
     display: flex;
     flex-direction: column;
@@ -2123,6 +2187,7 @@
     font-weight: var(--weight-semibold);
     color: var(--color-text-primary);
     margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .project-page__acts {
@@ -2149,31 +2214,9 @@
     gap: var(--space-2);
   }
 
-  .project-explorer :global(.ended-row) {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-2);
-    inline-size: 100%;
-    padding-block: var(--space-2);
-    padding-inline: var(--space-2);
-    border: 0;
-    border-block-end: 1px solid var(--color-border);
-    border-radius: 0;
-    background: none;
-    color: var(--color-text-primary);
-    text-align: start;
-    cursor: pointer;
-  }
-
-  .project-explorer :global(.ended-row):hover {
-    background-color: var(--color-bg-subtle);
-  }
-
-  .ended-row__meta {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
+  /* The time of an ended row is one piece: it moves to the next line whole, never breaks in two. */
+  .project-ended-time {
+    white-space: nowrap;
   }
 
   :global(.field-input) {

@@ -69,7 +69,8 @@ describe('StatusLabel', () => {
     expect(fixedRule).toContain('display: inline-grid');
     expect(fixedRule).toContain('inline-size: var(--state-slot-width)');
     expect(fixedRule).toContain('grid-template-columns: auto minmax(0, 1fr)');
-    expect(fixedRule).toContain('align-items: start');
+    // The first line of a wrapped word carries the dot: the baseline is the first line's.
+    expect(fixedRule).toContain('align-items: baseline');
 
     const wordRule = ruleOf(STYLE, '.status-label--fixed .status-label__word');
     expect(wordRule).toContain('overflow-wrap: anywhere');
@@ -83,5 +84,14 @@ describe('StatusLabel', () => {
     // The state's word comes from the view's catalogue key; the component translates nothing.
     expect(SOURCE).not.toContain('$t(');
     expect(SOURCE).not.toContain('humanizeKey');
+  });
+
+  it('stands on the line of the title: the word gives the label its baseline, the dot sits on it (WR2-288)', () => {
+    // A row sets its elements on one common line by their baselines. A box that is centred or set
+    // to the start takes the dot's lower edge as its baseline, and the word then hangs below the
+    // title's line; aligned by the baseline, the word's own line is the label's.
+    expect(ruleOf(STYLE, '.status-label')).toMatch(/align-items:\s*baseline;/);
+    expect(ruleOf(STYLE, '.status-label--fixed')).toMatch(/align-items:\s*baseline;/);
+    expect(ruleOf(STYLE, '.status-label--fixed')).not.toMatch(/align-items:\s*start;/);
   });
 });

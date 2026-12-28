@@ -39,6 +39,8 @@ describe('LocalChangesDiffPreview', () => {
 
     const file = await screen.findByTestId('local-file');
     expect(file).toHaveTextContent('Dialog.svelte');
+    // WR2-160: the directories give way, the file name stays.
+    expect(file.querySelector('.path-text__name')).toHaveTextContent('/Dialog.svelte');
     expect(file).toHaveTextContent('+12');
     expect(file).toHaveTextContent('-3');
   });

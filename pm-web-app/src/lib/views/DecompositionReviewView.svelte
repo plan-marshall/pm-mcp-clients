@@ -346,6 +346,7 @@
         variant="primary"
         data-testid="agree-commit"
         disabled={busy || failures.length > 0}
+        showReason={false}
         disabledReason={failures.length > 0
           ? $t('start.decomposition.checks_fail', { count: failures.length })
           : undefined}

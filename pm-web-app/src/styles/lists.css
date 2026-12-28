@@ -3,6 +3,8 @@
  *
  * Separation is structure only: a 1px rule in --color-border under every element, including the
  * last, one common left edge and one fixed row rhythm. No new colour and no new token is added.
+ * The one exception is the list that ends a card: the card's edge closes it, so its last row draws
+ * no rule a few pixels above that edge.
  */
 
 .list-rows {
@@ -22,6 +24,11 @@
 
 .list-row:last-child {
   border-block-end: 1px solid var(--color-border);
+}
+
+/* The list that is the last piece of a card's body: the card's edge follows its last row. */
+[data-card] > .card__body > .list-rows:last-child > .list-row:last-child {
+  border-block-end: 0;
 }
 
 /* A card list keeps its gap and card edge as the separation between its elements. */

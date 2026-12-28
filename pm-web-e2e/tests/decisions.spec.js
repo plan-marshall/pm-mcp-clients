@@ -223,7 +223,16 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
     await expect(detail.getByTestId('options-Q-012-1')).toBeVisible();
     // The reopened part is unanswered: the recommendation must not answer for the operator.
     await expect(detail.getByTestId('options-Q-012-1').locator('input:checked')).toHaveCount(0);
-    await expect(detail.getByRole('button', { name: 'Decide' })).toBeDisabled();
+    const decide = detail.getByRole('button', { name: 'Decide' });
+    await expect(decide).toBeDisabled();
+
+    // The grey act says why, as visible text right beside it, not only on hover (WR2-111).
+    const reason = detail.locator('.decision-actions .btn-reason').first();
+    await expect(reason).toBeVisible();
+    await expect(reason).toHaveText('Answer every part first.');
+    const decideBox = await decide.boundingBox();
+    const reasonBox = await reason.boundingBox();
+    expect(reasonBox.x).toBeGreaterThanOrEqual(decideBox.x + decideBox.width);
   });
 
   test('waives a gate only with its reason', async ({ page }) => {
@@ -360,4 +369,79 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
       'storage-v2 asks a decision',
     ]);
   });
+
+  for (const { width, locale } of [
+    { width: 1440, locale: 'de' },
+    { width: 1440, locale: 'en' },
+    { width: 1024, locale: 'de' },
+    { width: 1024, locale: 'en' },
+  ]) {
+    test(`cuts no act of the notification banner and not the count beside the title at ${width} px in ${locale} (WR2-116)`, async ({
+      page,
+    }) => {
+      // The browser has not been asked yet, so the banner offers its two acts.
+      await page.addInitScript(() => {
+        class AskingNotification {
+          static permission = 'default';
+          static requestPermission = async () => 'default';
+        }
+        Object.defineProperty(window, 'Notification', { value: AskingNotification });
+      });
+      await page.evaluate((value) => {
+        localStorage.removeItem('pm_decision_notify');
+        localStorage.setItem('pm_locale', value);
+      }, locale);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      await openDecisions(page);
+      await openDecision(page, 'Q-007');
+      await page.setViewportSize({ width, height: 900 });
+
+      // The banner waits for the first decision that arrives.
+      const opened = await page.request.post(`${BASE}/mock/broadcast`, {
+        data: {
+          event: 'decision.opened',
+          data: {
+            id: 'Q-098',
+            revision: 1,
+            title: 'A decision that arrived (Q-098)',
+            subject: 'plan fix-relay',
+            scope: 'plan',
+            asking_phase: 'execute',
+            asking_role: 'implement',
+            blocks: 'plan',
+            reversibility: 'reversible',
+            parts: [],
+          },
+        },
+      });
+      expect(opened.ok()).toBeTruthy();
+      const banner = page.getByTestId('notify-banner');
+      await expect(banner).toBeVisible();
+
+      const pane = await page.locator('.decisions-list-pane').boundingBox();
+      const bannerBox = await banner.boundingBox();
+      const buttons = await banner.getByRole('button').all();
+      expect(buttons).toHaveLength(2);
+      for (const button of buttons) {
+        const box = await button.boundingBox();
+        // The whole button lies inside its banner and its column, and its label is not clipped.
+        expect(box.x).toBeGreaterThanOrEqual(bannerBox.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(bannerBox.x + bannerBox.width + 0.5);
+        expect(box.x + box.width).toBeLessThanOrEqual(pane.x + pane.width + 0.5);
+        const clipped = await button.evaluate(
+          (element) => element.scrollWidth > element.clientWidth,
+        );
+        expect(clipped).toBe(false);
+      }
+
+      const head = await page.locator('.decisions-header').boundingBox();
+      const count = await page
+        .locator('.decisions-header')
+        .getByTestId('count-badge')
+        .boundingBox();
+      expect(count.x).toBeGreaterThanOrEqual(head.x);
+      expect(count.x + count.width).toBeLessThanOrEqual(head.x + head.width + 0.5);
+    });
+  }
 });

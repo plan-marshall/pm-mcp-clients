@@ -236,6 +236,17 @@
 
   /**
    * @param spec the act's table entry
+   * @returns why the act cannot run, in the client's words where the design names them: a landing
+   *   epic's _Archive_ waits for its ledger (`work-actions.adoc#epic-actions`)
+   */
+  function actReasonOf(spec: ActSpec): string | undefined {
+    const archiveWaits =
+      subjectKind === 'epic' && actState === 'landing' && spec.id === 'archive' && spec.disabled;
+    return archiveWaits ? $t('control.epic.archive_landing') : spec.disabledReason;
+  }
+
+  /**
+   * @param spec the act's table entry
    * @returns the act as the bar draws it, refused while the epic's own resource is not read
    */
   function toBarAct(spec: ActSpec) {
@@ -251,7 +262,7 @@
         ? $t(
             resourceFailed ? 'control.epic.next_unreadable' : 'control.epic.next_waiting',
           )
-        : spec.disabledReason,
+        : actReasonOf(spec),
       ...(spec.id === 'chat' && chatCount > 0
         ? {
             count: chatCount,

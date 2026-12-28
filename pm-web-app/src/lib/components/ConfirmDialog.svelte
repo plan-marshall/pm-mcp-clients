@@ -89,6 +89,7 @@
       variant="danger"
       data-testid="confirm-dialog-confirm"
       disabled={!typedMatches || confirmDisabled}
+      showReason={false}
       disabledReason={confirmDisabled ? confirmDisabledReason : undefined}
       loading={busy}
       on:click={confirm}

@@ -20,4 +20,13 @@ describe('shared list separation', () => {
     );
     expect(ruleOf(css, '.list-rows')).toContain('gap: 0');
   });
+
+  it('draws no rule after the last row of a list that ends a card: the card\u2019s edge closes it (WR2-361)', () => {
+    const css = withoutComments(fs.readFileSync(path.resolve(__dirname, 'lists.css'), 'utf-8'));
+
+    // Only the list that is the last piece of the card's body, and only its last row.
+    expect(
+      ruleOf(css, '[data-card] > .card__body > .list-rows:last-child > .list-row:last-child'),
+    ).toContain('border-block-end: 0');
+  });
 });

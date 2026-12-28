@@ -19,9 +19,14 @@
 </span>
 
 <style>
+  /*
+   * The word gives the label its baseline and the dot sits on that line: a row that sets its
+   * elements on one common line then sets the word on the line of its title. A centred box would
+   * hand the row the dot's lower edge as its baseline, and the word would hang below the line.
+   */
   .status-label {
     display: inline-flex;
-    align-items: center;
+    align-items: baseline;
     gap: var(--space-2);
     font-size: var(--text-sm);
     line-height: var(--line-height-sm);
@@ -41,14 +46,14 @@
 
   /*
    * In a list the state takes a slot of fixed width (var(--state-slot-width)): the dot keeps a column of its own and
-   * the word a second one, so a long word wraps without moving the dot and the dots stand one under
-   * the other down the rows.
+   * the word a second one, so a long word wraps without moving the dot — it stays on the word's
+   * first line — and the dots stand one under the other down the rows.
    */
   .status-label--fixed {
     display: inline-grid;
     inline-size: var(--state-slot-width);
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
+    align-items: baseline;
     max-inline-size: 100%;
   }
 
