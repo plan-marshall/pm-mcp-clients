@@ -1413,9 +1413,9 @@ describe('DecisionView component', () => {
     });
 
     it.each([
-      ['refused', new ClientError('already_answered'), 'withdrawn', 'The decision was withdrawn.'],
+      ['refused', new Error('already_answered'), 'withdrawn', 'The decision was withdrawn.'],
       ['lost', new ClientError('timeout'), 'withdrawn', 'The decision was withdrawn.'],
-      ['refused', new ClientError('already_answered'), 'expired', 'dec-101 is closed. Nothing was sent.'],
+      ['refused', new Error('already_answered'), 'expired', 'dec-101 is closed. Nothing was sent.'],
       ['lost', new ClientError('timeout'), 'expired', UNCONFIRMED],
     ])('tells an end that came while the answer was %s (%s, %s)', async (_case, err, closure, line) => {
       const emit = captureEvents();
