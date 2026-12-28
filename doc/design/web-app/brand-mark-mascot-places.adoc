@@ -145,7 +145,7 @@ While the machine is out of reach (`network_offline`), a page that could not be 
 |The machine is out of reach.
 
 |The access of this browser has ended
-|`RevokedView`
+|`PairingView`, with the reason above its form
 |`access-ended`
 |The browser may pair again.
 

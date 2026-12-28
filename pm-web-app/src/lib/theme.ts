@@ -51,13 +51,21 @@ export function isThemeChoice(value: unknown): value is ThemeChoice {
  * @returns the stored choice, `system` when there is none
  */
 export function readThemeChoice(): ThemeChoice {
-  const storage = themeStorage();
-  if (!storage) return 'system';
+  return storedTheme() ?? 'system';
+}
+
+/** @returns whether this browser keeps a theme of its own; `system` is one it can keep */
+export function keepsTheme(): boolean {
+  return storedTheme() !== null;
+}
+
+/** @returns the stored choice, or null where none is kept, readable or valid */
+function storedTheme(): ThemeChoice | null {
   try {
-    const stored = storage.getItem(THEME_STORAGE_KEY);
-    return isThemeChoice(stored) ? stored : 'system';
+    const stored = themeStorage()?.getItem(THEME_STORAGE_KEY);
+    return isThemeChoice(stored) ? stored : null;
   } catch {
-    return 'system';
+    return null;
   }
 }
 

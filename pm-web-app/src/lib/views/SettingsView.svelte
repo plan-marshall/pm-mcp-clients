@@ -40,6 +40,7 @@
     withdrawConsent,
     storeCredential,
     openOnboardingStep,
+    endPairing,
   } from '../stores/runtime';
   import { SETTINGS_TABS, designerLevelOfWireLevel, type SettingsTab } from '../routes';
   import { methodsInUse } from './onboarding/speech';
@@ -432,18 +433,14 @@
       pendingRevokeTarget = null;
       if (isCurrent) {
         apiClient.clearAuth();
-        runtimeStore.update((s) => ({
-          ...s,
-          isPaired: false,
-          isRevoked: true,
-          revokedReason: 'device_revoked',
-          revokedInfo: {
+        endPairing(
+          {
             reason: 'device_revoked',
             revoked_by: $runtimeStore.deviceLabel,
-            details: $t('web.settings.devices.revoked_this'),
+            revoked_at: new Date().toISOString(),
           },
-          currentRoute: 'revoked',
-        }));
+          true,
+        );
       }
     } catch (err: unknown) {
       actionError = $t('web.settings.devices.revoke_failed');

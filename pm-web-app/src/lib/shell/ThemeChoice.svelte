@@ -7,36 +7,33 @@
   /**
    * The three-way theme choice: one native radio group, applied at once.
    *
-   * The entry pages and the settings page offer the same control as the rail; the storage and the
-   * document's `data-theme` stay `theme.ts`'s, so a choice here is the one `app.html` applies
-   * before the next paint. The group is `RadioGroup` (components), so the raw radios are one
-   * implementation and the vocabulary lint has one owner; `idPrefix` keeps two controls on one
-   * page from sharing a radio group.
+   * It stands where the browser is asked once (the first call) and in the settings' tab _This
+   * browser_, and nowhere else (`README.adoc`, Themes); the storage and the document's
+   * `data-theme` stay `theme.ts`'s, so a choice here is the one `app.html` applies before the next
+   * paint.
    */
   interface Props {
-    /** A prefix for the radio group's name and test ids, so several controls stay distinct. */
-    idPrefix?: string;
-    /** The visible legend; the rail's compact form keeps the catalogue's own label. */
-    legend?: string;
-    /** Whether the legend is for the screen reader alone, where the view asks the question. */
-    legendHidden?: boolean;
+    /** A prefix for the control's name and test ids, so controls stay distinguishable. */
+    idPrefix: string;
+    /** The visible legend. */
+    legend: string;
+    /** Whether a choice is kept at once; the first call keeps it with its own Save. */
+    keep?: boolean;
   }
 
-  let { idPrefix = '', legend, legendHidden = false }: Props = $props();
+  let { idPrefix, legend, keep = true }: Props = $props();
 
-  const prefix = $derived(idPrefix ? `${idPrefix}-` : '');
   const options = $derived(
     THEME_CHOICES.map((choice) => ({ value: choice, label: $t(`web.frame.theme.${choice}`) })),
   );
 </script>
 
 <RadioGroup
-  legend={legend ?? $t('web.frame.theme.label')}
-  name={`${prefix}theme`}
+  {legend}
+  name={`${idPrefix}-theme`}
   value={$themeChoiceStore}
   {options}
-  testid={`${prefix}theme-choice`}
-  optionTestIdPrefix={`${prefix}theme`}
-  {legendHidden}
-  onchange={(value) => chooseTheme(value as ThemeChoiceValue)}
+  testid={`${idPrefix}-theme-choice`}
+  optionTestIdPrefix={`${idPrefix}-theme`}
+  onchange={(value) => chooseTheme(value as ThemeChoiceValue, { keep })}
 />

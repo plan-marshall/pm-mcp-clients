@@ -9,11 +9,13 @@
  */
 package de.planmarshall.mock;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.Map;
 
 
@@ -120,6 +122,9 @@ class PairedDevicesScenarioTest {
                 assertEquals("stream.closed", closedEvent.event());
                 var closedData = JsonTree.asObject(JsonTree.parse(closedEvent.data()));
                 assertEquals("device_revoked", JsonTree.string(closedData, "reason"));
+                var revokedAt = JsonTree.string(closedData, "revoked_at");
+                assertDoesNotThrow(() -> Instant.parse(revokedAt),
+                        "The page of the ended pairing reads the moment as an instant");
 
                 // Verify device is gone from list
                 var listRes = client.send(HttpRequest.get("/api/v1/web/devices").withHeader("Authorization", auth));

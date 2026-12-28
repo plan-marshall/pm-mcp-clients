@@ -8,13 +8,13 @@ import AppRouter from '../lib/views/AppRouter.svelte';
 import {
   apiClient,
   EVENT_STREAM_STATES,
+  type NeedsOperatorPage,
   type ProcessTree,
   type ReportsPage,
   type StatusResponse,
   type EpicDecomposition,
   type EpicProcess,
   type EpicResource,
-  type NeedsOperatorPage,
 } from '../lib/api/client';
 import { ClientError } from '../lib/api/errors';
 import {
@@ -22,6 +22,7 @@ import {
   retryEventStream,
   handleRuntimeEvent,
   isRuntimeRecovering,
+  retryRuntime,
   RECONNECT_INTERVAL_MS,
   stopRuntimeRecovery,
 } from '../lib/stores/runtime';
@@ -77,6 +78,12 @@ afterEach(() => {
   stopRuntimeRecovery();
 });
 
+/** The browser of these cases was asked for its theme and language before, so nothing is asked. */
+function keepBrowserChoices(): void {
+  localStorage.setItem('pm_theme', 'light');
+  localStorage.setItem('pm_locale', 'en');
+}
+
 const STATUS: StatusResponse = {
   status: 'ready',
   onboarded: true,
@@ -102,6 +109,7 @@ const REPORTS: ReportsPage = { items: [], unread_count: 0, has_older: false, old
 describe('the app shell', () => {
   beforeEach(() => {
     localStorage.clear();
+    keepBrowserChoices();
     runtimeStore.set(
       makeRuntimeState({ isInitialized: false, isPaired: false, currentRoute: 'pair' }),
     );
@@ -1052,6 +1060,7 @@ describe('the stream offline notice', () => {
   beforeEach(() => {
     vi.mocked(retryEventStream).mockClear();
     localStorage.clear();
+    keepBrowserChoices();
     localStorage.setItem('pm_device_secret', 'pmw_valid');
     runtimeStore.set(
       makeRuntimeState({ isInitialized: false, isPaired: false, currentRoute: 'pair' }),
@@ -1166,6 +1175,142 @@ describe('the stream offline notice', () => {
 });
 
 /**
+ * The first call of a browser (entry.adoc, The First Call): right after the pairing, in the place
+ * of the pairing page and before anything else opens; the frame has no way past it.
+ */
+describe('the first call of a browser', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    window.history.replaceState(null, '', '/reports');
+    runtimeStore.set(
+      makeRuntimeState({ isInitialized: false, isPaired: false, currentRoute: 'pair' }),
+    );
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue(loadMessages('en'));
+    messagesStore.set(loadMessages('en'));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(STATUS);
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
+      loopback_open: true,
+      lan_enabled: false,
+      paired_devices_count: 1,
+      onboarded: true,
+    });
+    vi.spyOn(apiClient, 'getMachineSettings').mockRejectedValue(new Error('network_offline'));
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue(NOTHING_WAITS);
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(REPORTS);
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+  });
+
+  const openView = createRawSnippet(() => ({
+    render: () => '<h1 data-testid="opened-view">Reports</h1>',
+  }));
+
+  it('stands before the view the address names, takes the focus, and opens the view on Save', async () => {
+    render(Layout, { props: { children: openView } });
+
+    await screen.findByTestId('first-call-view');
+    const heading = screen.getByRole('heading', { name: 'Set up this browser' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.queryByTestId('opened-view')).toBeNull();
+    expect(screen.queryByTestId('nav-rail')).toBeNull();
+    expect(screen.queryByTestId('top-bar')).toBeNull();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    const opened = await screen.findByTestId('opened-view');
+    await waitFor(() => expect(opened).toHaveFocus());
+    expect(screen.queryByTestId('first-call-view')).toBeNull();
+    expect(window.location.pathname).toBe('/reports');
+  });
+
+  it('comes before the first step of a new machine', async () => {
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...STATUS,
+      onboarded: false,
+      machine: { name: 'mbp-oliver', onboarded: false },
+    });
+    render(Layout, { props: { children: openView } });
+
+    expect(await screen.findByTestId('first-call-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('onboarding-view')).toBeNull();
+  });
+
+  it('waits behind the page of a runtime that is not reachable', async () => {
+    render(Layout, { props: { children: openView } });
+    await screen.findByTestId('first-call-view');
+
+    runtimeStore.update((state) => ({ ...state, isOffline: true }));
+
+    expect(await screen.findByTestId('unreachable-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('first-call-view')).toBeNull();
+    expect(screen.queryByTestId('opened-view')).toBeNull();
+  });
+
+  it('waits also when the runtime was not reachable from the start, and nothing opens before it', async () => {
+    const status = vi.mocked(apiClient.getStatus);
+    status.mockRejectedValue(new ClientError('network_offline'));
+    render(Layout, { props: { children: openView } });
+
+    expect(await screen.findByTestId('unreachable-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('opened-view')).toBeNull();
+
+    status.mockResolvedValue(STATUS);
+    await retryRuntime();
+
+    expect(await screen.findByTestId('first-call-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('unreachable-view')).toBeNull();
+    expect(screen.queryByTestId('opened-view')).toBeNull();
+  });
+
+  it('is not shown to a browser that keeps both values', async () => {
+    localStorage.setItem('pm_theme', 'dark');
+    localStorage.setItem('pm_locale', 'en');
+    render(Layout, { props: { children: openView } });
+
+    expect(await screen.findByTestId('opened-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('first-call-view')).toBeNull();
+  });
+
+  it('says who the browser is paired as when the pairing asked nothing, with the way to rename it', async () => {
+    localStorage.setItem('pm_theme', 'dark');
+    localStorage.setItem('pm_locale', 'en');
+    render(Layout, { props: { children: openView } });
+    await screen.findByTestId('opened-view');
+
+    runtimeStore.update((state) => ({
+      ...state,
+      deviceLabel: 'Firefox on mbp-oliver',
+      pairedNote: true,
+    }));
+
+    expect(await screen.findByText('Paired as Firefox on mbp-oliver')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/settings?tab=access');
+    expect(screen.queryByText('Paired as Firefox on mbp-oliver')).toBeNull();
+  });
+
+  it('shows the pairing page with its reason once the pairing ended', async () => {
+    render(Layout, { props: { children: openView } });
+    await screen.findByTestId('first-call-view');
+
+    runtimeStore.update((state) => ({
+      ...state,
+      isPaired: false,
+      isRevoked: true,
+      currentRoute: 'revoked',
+    }));
+
+    expect(await screen.findByTestId('revoked-reason')).toHaveTextContent(
+      'Its pairing is no longer accepted.',
+    );
+    expect(screen.getByLabelText('Code')).toBeInTheDocument();
+  });
+});
+
+/**
  * The runtime that is not reachable (entry.adoc, After Pairing): the shell shows its page with the
  * held `searching` figure over the open view, which stays mounted but hidden, so the view and its
  * unsent input are there again once the runtime is back. The listener turned off keeps its own page.
@@ -1203,6 +1348,7 @@ describe('the runtime that is not reachable', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    keepBrowserChoices();
     localStorage.setItem('pm_device_secret', 'pmw_valid');
     runtimeStore.set(
       makeRuntimeState({ isInitialized: false, isPaired: false, currentRoute: 'pair' }),
@@ -1213,6 +1359,7 @@ describe('the runtime that is not reachable', () => {
     vi.spyOn(apiClient, 'getMessages').mockResolvedValue(loadMessages('en'));
     messagesStore.set(loadMessages('en'));
     vi.spyOn(apiClient, 'getStatus').mockResolvedValue(STATUS);
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue(NOTHING_WAITS);
     vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
     vi.spyOn(apiClient, 'getReports').mockResolvedValue(REPORTS);
     vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
@@ -1291,6 +1438,60 @@ describe('the runtime that is not reachable', () => {
   });
 });
 
+/** The one line that stands while a code of the address is redeemed (entry.adoc, Pairing). */
+describe('a code in the address', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    keepBrowserChoices();
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    localStorage.setItem('pm_theme', 'dark');
+    localStorage.setItem('pm_locale', 'en');
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue(loadMessages('en'));
+    messagesStore.set(loadMessages('en'));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(STATUS);
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
+      loopback_open: true,
+      lan_enabled: false,
+      paired_devices_count: 1,
+      onboarded: true,
+    });
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(REPORTS);
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({ items: [], total: 0 } as never);
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+    resetAttention();
+    runtimeStore.set(makeRuntimeState({ isInitialized: false, currentRoute: 'pair' }));
+  });
+
+  it('says that it pairs also while the code replaces a secret the runtime refused', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_ended');
+    window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
+    vi.mocked(apiClient.getStatus).mockRestore();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })));
+    vi.spyOn(apiClient, 'pair').mockReturnValue(new Promise(() => {}));
+
+    render(Layout);
+
+    expect(await screen.findByText('Pairing this browser …')).toBeInTheDocument();
+    expect(screen.queryByTestId('revoked-reason')).toBeNull();
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', '/pair');
+  });
+
+  it('says that it pairs while the code of the address is redeemed', async () => {
+    localStorage.removeItem('pm_device_secret');
+    window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
+    vi.spyOn(apiClient, 'pair').mockReturnValue(new Promise(() => {}));
+
+    render(Layout);
+
+    expect(await screen.findByText('Pairing this browser …')).toBeInTheDocument();
+    expect(screen.queryByText('Initializing application…')).not.toBeInTheDocument();
+    window.history.replaceState(null, '', '/pair');
+  });
+});
+
 /**
  * The recovery after a failed start: the shell, not the page of the unreachable runtime, owns the
  * retry of the initialization. A successful request that clears the offline state removes that
@@ -1306,6 +1507,7 @@ describe('the recovery of a failed start', () => {
     // The spies of the tests above are counted afresh, so a call is this test's own.
     vi.restoreAllMocks();
     localStorage.clear();
+    keepBrowserChoices();
     localStorage.setItem('pm_device_secret', 'pmw_valid');
     // The machine is onboarded, but this browser has not loaded that yet.
     runtimeStore.set(
@@ -1354,11 +1556,14 @@ describe('the recovery of a failed start', () => {
     expect(isRuntimeRecovering()).toBe(true);
 
     // The runtime comes back, and a successful request clears the offline state before the first
-    // retry tick; the page and its own timer go with it.
+    // retry tick. The machine was never read, so nothing is known of its setup: the page stays
+    // until it is, and no onboarding shows on a machine already onboarded.
     reachable = true;
     subscribe.mockClear();
     runtimeStore.update((state) => ({ ...state, isOffline: false }));
-    await waitFor(() => expect(screen.queryByTestId('unreachable-view')).not.toBeInTheDocument());
+    await tick();
+    expect(screen.getByTestId('unreachable-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('onboarding-view')).toBeNull();
     await vi.advanceTimersByTimeAsync(RECONNECT_INTERVAL_MS);
 
     await waitFor(() => expect(decisions).toHaveBeenCalled());

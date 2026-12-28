@@ -5,8 +5,6 @@
   import { formatTime } from '../display/format';
   import { runtimeStore, createReconnectLoop, retryRuntime } from '../stores/runtime';
   import MascotFigure, { FIGURE_HEIGHT } from '../components/MascotFigure.svelte';
-  import ThemeChoice from '../shell/ThemeChoice.svelte';
-  import LocaleSwitch from '../shell/LocaleSwitch.svelte';
   import { heldFigure } from '../stores/heldFigure';
 
   /**
@@ -39,15 +37,9 @@
 <div class="listener-off" data-testid="listener-off-view">
   <MascotFigure pose="searching" height={FIGURE_HEIGHT} src={$heldFigure} />
   <div class="listener-off__card">
-    <!-- Below 768 px the rail is hidden, so this page carries the browser's two choices. -->
-    <div class="entry-preferences" data-testid="listener-off-preferences">
-      <ThemeChoice idPrefix="listener-off" />
-      <LocaleSwitch idPrefix="listener-off" />
-    </div>
-
     <!--
-      The alert announces the static message only: a theme change or the reconnect act's loading
-      state is no event of the page's own, so neither stands in the announced subtree.
+      The alert announces the static message only: the reconnect act's loading state is no event of
+      the page's own, so it does not stand in the announced subtree.
     -->
     <div class="listener-off__alert" role="alert">
       <h1 class="listener-off__title">{$t('web.entry.lan_off.title')}</h1>
@@ -107,22 +99,6 @@
     background-color: var(--color-attention-subtle);
     border: 1px solid var(--color-attention);
     border-radius: var(--radius-lg);
-  }
-
-  /* The page's own choices show on a phone, where the rail is hidden. */
-  .entry-preferences {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-block-end: var(--space-3);
-  }
-
-  @media (min-width: 768px) {
-    .entry-preferences {
-      display: none;
-    }
   }
 
   .listener-off__title {

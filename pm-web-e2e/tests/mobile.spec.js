@@ -443,11 +443,10 @@ test.describe('Mobile viewports (WEB-1)', () => {
     await startAsAskedBrowser(page);
     await page.goto('/pair');
 
-    // A page with no destination carries no bottom bar; the page itself carries the two choices.
+    // A page with no destination carries no bottom bar, and the pairing page asks for the code alone.
+    await expect(page.locator('#pairing-code')).toBeVisible();
     await expect(page.getByTestId('bottom-bar')).toHaveCount(0);
-    await expect(page.getByTestId('pairing-preferences')).toBeVisible();
-    await expect(page.getByTestId('pairing-language-toggle')).toBeVisible();
-    await expect(page.getByTestId('pairing-theme-dark')).toBeVisible();
+    await expect(page.getByRole('radio')).toHaveCount(0);
   });
 
   test.afterAll(async ({ request }) => {

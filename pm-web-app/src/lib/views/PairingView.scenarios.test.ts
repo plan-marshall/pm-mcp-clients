@@ -123,26 +123,6 @@ describe('PairingView against the mock runtime scenarios', () => {
     });
   });
 
-  it('shows the reason above the pairing page when the device was revoked', () => {
-    arrange({
-      isRevoked: true,
-      revokedReason: 'device_revoked',
-      revokedInfo: {
-        reason: 'device_revoked',
-        revoked_by: 'iPad (Safari)',
-        revoked_at: '14:32',
-      },
-    });
-
-    render(PairingView);
-
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'This browser is no longer paired',
-    );
-    // The page stays a pairing page: the way back is a new code.
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Pair this browser');
-  });
-
   it('does not probe the authenticated connection status before pairing', async () => {
     const probe = vi.spyOn(apiClient, 'getConnectionStatus');
     vi.spyOn(window, 'location', 'get').mockReturnValue({

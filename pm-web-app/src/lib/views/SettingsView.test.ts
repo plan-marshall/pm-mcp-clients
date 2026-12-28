@@ -247,6 +247,27 @@ describe('SettingsView component', () => {
     });
   });
 
+  it('says who revoked this browser and when, until the runtime reports it itself', async () => {
+    vi.spyOn(apiClient, 'getDeviceId').mockReturnValue('dev-1');
+    vi.spyOn(apiClient, 'revokeDevice').mockResolvedValue();
+    const before = Date.now();
+    render(SettingsView);
+
+    const row = await screen.findByTestId('device-row-dev-1');
+    await fireEvent.click(await within(row).findByTestId('action-bar-overflow'));
+    await fireEvent.click(await within(row).findByTestId('action-revoke'));
+    await fireEvent.click(await screen.findByTestId('confirm-dialog-confirm'));
+
+    await waitFor(() => expect(get(runtimeStore).isRevoked).toBe(true));
+    const { revokedInfo, revokedInfoAssumed } = get(runtimeStore);
+    expect(revokedInfo).toMatchObject({
+      reason: 'device_revoked',
+      revoked_by: 'Firefox on mbp-oliver',
+    });
+    expect(Date.parse(revokedInfo?.revoked_at ?? '')).toBeGreaterThanOrEqual(before);
+    expect(revokedInfoAssumed).toBe(true);
+  });
+
   it('holds the revoke confirmation open and ignores a second confirm while it runs', async () => {
     let settle: () => void = () => {};
     const pending = new Promise<void>((resolve) => {

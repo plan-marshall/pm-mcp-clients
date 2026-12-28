@@ -43,6 +43,11 @@ Every element that looks like a tag is one of seven components, one per type. A 
 |monospace, `--radius-sm`, copies on click
 |a plan, epic, task or unit id, a branch, a version, a machine's name
 
+|Command
+|<<copy-command,`CopyCommand`>>
+|monospace, with a visible _Copy_ beside it
+|`pm-operator web pair`
+
 |Pull request
 |<<pr-chip,`PrChip`>>
 |monospace in the chip look, opens the pull request
@@ -142,6 +147,13 @@ image::../../resources/diagrams/web-component-chip.svg[A chip with an identifier
 For ids, branches, versions and a machine's name: `--text-xs` in the monospace face on `--color-bg-subtle`, `--radius-sm`, copied on click. Anything a person compares character by character or copies is a chip, not a sentence. A chip is a button (it acts: it copies); its advisory names the act. An id is never coloured to stand out: the decision's subject, a task's id and a workstream's id are chips like every other id.
 
 Source and surface: `pm-web-app/src/lib/components/Chip.svelte`, tests in `Chip.test.ts`; the prop is `value`, which is both the visible label and what the chip copies. Its accessible name names the act with the value, `common.chip.copy` (_Copy {value}_), so a keyboard, touch or screen-reader user learns that it copies without the hover advisory.
+
+[#copy-command]
+=== CopyCommand
+
+For a command the reader types in a terminal, where the act must be seen before it is tried: the command in the monospace face, and beside it a visible _Copy_ (`web.common.copy`). The accessible name of the button names the command with the act (`common.chip.copy`), the confirmation `web.common.copied` stands outside the button in a live region and clears itself after two seconds, and a refused clipboard claims nothing. The pairing page shows its two commands with it (link:entry.adoc#pairing[Entry, The Pairing Page]), and the pages of a runtime that is stopped or not reachable show the one that starts it.
+
+Source and surface: `pm-web-app/src/lib/components/CopyCommand.svelte`, tests in `CopyCommand.test.ts`; the prop is `command`.
 
 [#pr-chip]
 === PrChip

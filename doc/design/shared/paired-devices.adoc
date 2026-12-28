@@ -60,19 +60,7 @@ Every paired browser can do what the operator does: it is an operator channel. T
 [#revoked-page]
 == A Revoked Page
 
-An open page of a device that was revoked elsewhere, or expired after its idle time, does not fail silently: it shows why it can no longer act, and the way back.
-
-----
-  This browser is no longer paired
-  ─────────────────────────────────────────────────────────────────────────────
-  It was revoked from the terminal client today at 14:10.
-  To use the web app here again, pair it with a new code: run pm-operator in a
-  terminal of this machine.
-                                                              [Pair this browser]
-----
-
-* The reason is that of the last event `stream.closed`: `device_revoked` names who revoked it (the terminal client, or the label of another device) and when; `device_expired` says that it expired after not being used (the device idle expiry).
-* Nothing the page showed stays visible behind the message.
+An open page of a device that was revoked elsewhere, or expired after its idle time, does not fail silently: the web app replaces it with its pairing page, which says why the pairing ended above the form that pairs the browser again. The page, its reasons and its texts are designed once, in link:../web-app/entry.adoc#revoked[Web App, Entry, A Revoked Device].
 
 [#texts]
 == Texts

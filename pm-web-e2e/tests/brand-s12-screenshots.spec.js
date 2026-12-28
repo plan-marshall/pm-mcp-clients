@@ -629,7 +629,7 @@ test.describe('S12 mascot evidence', () => {
 
           await page.setViewportSize({ width, height });
           // On the phone the shot shows the page without the figure, as the design draws it.
-          await expectFigureAtWidth(page.getByTestId('revoked-view'), 'access-ended', desktop);
+          await expectFigureAtWidth(page.getByTestId('pairing-hero'), 'access-ended', desktop);
           await captureEvidence(page, 'revoked', shot);
         });
 

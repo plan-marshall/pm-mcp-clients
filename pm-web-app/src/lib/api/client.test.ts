@@ -99,6 +99,56 @@ describe('ApiClient', () => {
     expect(onRevoked).toHaveBeenCalledWith('unauthorized');
   });
 
+  it('keeps the new pairing when a request of the ended one is refused late', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_ended');
+    const onRevoked = vi.fn();
+    client.setOnRevoked(onRevoked);
+    let refuse: () => void = () => {};
+    globalThis.fetch = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        refuse = () => resolve({ ok: false, status: 401, json: async () => ({}) });
+      }),
+    );
+    const late = client.getStatus();
+
+    localStorage.setItem('pm_device_secret', 'pmw_new');
+    refuse();
+
+    await expect(late).rejects.toThrow('unauthorized');
+    expect(client.getSecret()).toBe('pmw_new');
+    expect(onRevoked).not.toHaveBeenCalled();
+  });
+
+  it('keeps the new pairing when the stream of the ended one closes late', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_ended');
+    const onRevoked = vi.fn();
+    client.setOnRevoked(onRevoked);
+    let close: () => void = () => {};
+    const body = new ReadableStream({
+      start(controller) {
+        close = () => {
+          const last = 'event: stream.closed\ndata: {"reason":"device_revoked"}\n\n';
+          controller.enqueue(new TextEncoder().encode(last));
+          controller.close();
+        };
+      },
+    });
+    const fetched = vi.fn().mockResolvedValue({ ok: true, status: 200, body });
+    globalThis.fetch = fetched as unknown as typeof fetch;
+    const listener = vi.fn();
+    const off = client.subscribeEvents(listener);
+    await vi.waitFor(() => expect(fetched).toHaveBeenCalled());
+
+    localStorage.setItem('pm_device_secret', 'pmw_new');
+    close();
+
+    const last = ['stream.closed', { reason: 'device_revoked' }];
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledWith(...last));
+    off();
+    expect(client.getSecret()).toBe('pmw_new');
+    expect(onRevoked).not.toHaveBeenCalled();
+  });
+
   it('follows hypermedia link with proper HTTP method', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'pmw_secret');

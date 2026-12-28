@@ -3379,6 +3379,8 @@ export class ApiClient {
 
   private readonly baseUrl: string;
   private onRevokedCallback?: (info?: string | RevokedEventData) => void;
+  /** The end of the pairing that was reported while no callback was registered. */
+  private unheardRevocation: string | RevokedEventData | null = null;
   private onOfflineCallback?: () => void;
   private onOnlineCallback?: () => void;
   /** Called with the state of the shared event stream, for the offline notice. */
@@ -3407,8 +3409,45 @@ export class ApiClient {
     this.baseUrl = baseUrl;
   }
 
+  /**
+   * Registers the callback for a pairing the runtime no longer accepts.
+   *
+   * The texts are read before the runtime store starts, so the refusal can arrive while nobody
+   * listens yet: it is told to the callback as soon as one registers, or the browser would open the
+   * page of a first visit (`entry.adoc`, A Revoked Device).
+   *
+   * @param callback called with what the runtime reported
+   */
   public setOnRevoked(callback: (info?: string | RevokedEventData) => void): void {
     this.onRevokedCallback = callback;
+    const missed = this.unheardRevocation;
+    if (missed) {
+      this.unheardRevocation = null;
+      callback(missed);
+    }
+  }
+
+  /**
+   * Ends the pairing a request or a stream was sent with. A late answer to a secret this browser
+   * has replaced since says nothing about the pairing it holds now.
+   *
+   * @param secret the pairing secret that was sent
+   * @param info what the runtime reported about the end
+   */
+  private endPairingOf(secret: string, info?: string | RevokedEventData): void {
+    const held = this.getSecret();
+    if (held !== null && held !== secret) return;
+    this.clearAuth();
+    this.reportRevoked(info);
+  }
+
+  /** @param info what the runtime reported about the pairing it ended */
+  private reportRevoked(info: string | RevokedEventData = 'unauthorized'): void {
+    if (this.onRevokedCallback) {
+      this.onRevokedCallback(info);
+    } else {
+      this.unheardRevocation = info;
+    }
   }
 
   public setOnOffline(callback: () => void): void {
@@ -4726,10 +4765,7 @@ export class ApiClient {
   private failUnauthorized(secret: string | null): never {
     // Only an authenticated request can lose a pairing: an unauthenticated 401 means the route
     // needs pairing, not that the device was revoked.
-    if (secret) {
-      this.clearAuth();
-      this.onRevokedCallback?.('unauthorized');
-    }
+    if (secret) this.endPairingOf(secret, 'unauthorized');
     throw new ClientError('unauthorized');
   }
 
@@ -5563,6 +5599,9 @@ export class ApiClient {
       }
     };
 
+    /** The secret the open stream was connected with. */
+    let streamSecret = '';
+
     /**
      * Hands every complete message to the callback.
      *
@@ -5578,8 +5617,7 @@ export class ApiClient {
         if (!parsed.eventData) continue;
 
         const revoked = handleSseMessage(parsed.eventType, parsed.eventData, onEvent, (reason) => {
-          this.clearAuth();
-          this.onRevokedCallback?.(reason);
+          this.endPairingOf(streamSecret, reason);
         });
 
         if (revoked) return true;
@@ -5591,6 +5629,7 @@ export class ApiClient {
       const secret = this.getSecret();
       if (!secret || !active || internalController.signal.aborted) return;
       if (connecting || currentReader) return;
+      streamSecret = secret;
       connecting = true;
       onState?.(failures === 0 ? 'connecting' : 'reconnecting');
 
@@ -5613,8 +5652,7 @@ export class ApiClient {
         if (res.status === 401) {
           // The stream always carries the secret (connect returns without one), so this is a
           // genuine auth loss.
-          this.clearAuth();
-          this.onRevokedCallback?.('unauthorized');
+          this.endPairingOf(secret, 'unauthorized');
           abortAll();
           onState?.('offline');
           return;

@@ -12,7 +12,9 @@
     addressOfState,
     lifecycleEpochOf,
     lifecycleFieldsOf,
+    navigateTo,
     retryEventStream,
+    selectObjectTab,
     stopRuntimeRecovery,
   } from '../lib/stores/runtime';
   import { apiClient } from '../lib/api/client';
@@ -20,6 +22,7 @@
   import { ROUTE_TITLES, parseAddress, replaceLegacyAddress, type AppRoute } from '../lib/routes';
   import { writeAddress } from '../lib/navigation/history';
   import { applyTheme, watchSystemTheme } from '../lib/theme';
+  import { runtimeCovers } from '../lib/shell/frame';
   import { currentThemeChoice } from '../lib/shell/preferences';
   import { installAdvisoryTitles } from '../lib/utils/advisoryTitle';
   import { applyFavicon, faviconSubjectOf } from '../lib/favicon';
@@ -27,13 +30,14 @@
   import PairingView from '../lib/views/PairingView.svelte';
   import OnboardingView from '../lib/views/OnboardingView.svelte';
   import ListenerOffView from '../lib/views/ListenerOffView.svelte';
-  import RevokedView from '../lib/views/RevokedView.svelte';
+  import FirstCallView from '../lib/views/FirstCallView.svelte';
   import UnreachableView from '../lib/views/UnreachableView.svelte';
   import { holdFigure } from '../lib/stores/heldFigure';
   import GitSourceIntakeModal from '../lib/components/GitSourceIntakeModal.svelte';
   import AppShell from '../lib/shell/AppShell.svelte';
   import ActionBar from '../lib/components/ActionBar.svelte';
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
+  import Toast from '../lib/components/Toast.svelte';
   import ErrorState from '../lib/components/ErrorState.svelte';
   import { RUNTIME_ACTS } from '../lib/actions/byState';
   import { gitSourceModalStore, closeGitSource } from '../lib/stores/gitSource';
@@ -51,6 +55,18 @@
   let drainingFailure = $state('');
   /** Whether "Stop now" asks for its own short confirmation. */
   let stopNowConfirm = $state(false);
+
+  /** Takes the note of a finished pairing off the screen. */
+  function endPairedNote(): void {
+    runtimeStore.update((state) => ({ ...state, pairedNote: false }));
+  }
+
+  /** Opens the list of the paired devices, where this browser gets its name. */
+  function renameThisBrowser(): void {
+    endPairedNote();
+    navigateTo('settings');
+    selectObjectTab('access');
+  }
 
   // A drain that ends leaves nothing to confirm, and its refusal belonged to that drain alone.
   $effect(() => {
@@ -200,6 +216,19 @@
     typeof window !== 'undefined' &&
     (window.location.pathname === '/dev' || window.location.pathname.startsWith('/dev/'));
 
+  // A browser opened with a pairing code pairs before the app opens, and says that it does.
+  const pairsAtStart =
+    typeof window !== 'undefined' &&
+    window.location.hash.includes('code=') &&
+    !apiClient.isPaired();
+  /** A secret the runtime refuses gives way to the code of the address in the same start. */
+  const isPairing = $derived(
+    pairsAtStart || ($runtimeStore.isRevoked && window.location.hash.includes('code=')),
+  );
+
+  /** Whether a page of the frame covers the open view, which stays mounted behind it. */
+  const covered = $derived(runtimeCovers($runtimeStore));
+
   onMount(() => {
     // Native buttons and the views rendered later get their hover advisory from the observer.
     const stopAdvisoryTitles = installAdvisoryTitles();
@@ -338,7 +367,7 @@
   </main>
 {:else if !$runtimeStore.isInitialized}
   <div class="app-loading" role="status">
-    <Spinner size="3rem" label={$t('web.frame.initializing')} />
+    <Spinner size="3rem" label={$t(isPairing ? 'web.pair.page.pairing' : 'web.frame.initializing')} />
   </div>
 {:else}
   <AppShell>
@@ -397,23 +426,26 @@
     {/snippet}
 
     {#snippet content()}
-      {#if $runtimeStore.isRevoked}
-        <RevokedView />
-      {:else if !$runtimeStore.isPaired}
+      {#if !$runtimeStore.isPaired || $runtimeStore.isRevoked}
         <PairingView />
       {:else if $runtimeStore.isListenerClosed && $runtimeStore.currentRoute === 'listener-off'}
         <ListenerOffView />
-      {:else if !$runtimeStore.isOnboarded && !$runtimeStore.isOffline && $runtimeStore.currentRoute !== 'onboarding'}
+      {:else if $runtimeStore.firstCall && !covered}
+        <FirstCallView />
+      {:else if !$runtimeStore.isOnboarded && !covered && $runtimeStore.currentRoute !== 'onboarding'}
         <OnboardingView />
       {:else}
         <!-- The runtime that is not reachable covers the open view without replacing it: the view
              stays mounted but hidden, so its state and unsent input survive the reconnection. -->
-        {#if $runtimeStore.isOffline}
+        {#if covered}
           <UnreachableView />
         {/if}
-        <div class="open-view" hidden={$runtimeStore.isOffline} data-testid="open-view">
-          {@render children?.()}
-        </div>
+        <!-- Nothing opens behind the first call, also while the runtime is not reachable. -->
+        {#if !$runtimeStore.firstCall}
+          <div class="open-view" hidden={covered} data-testid="open-view">
+            {@render children?.()}
+          </div>
+        {/if}
       {/if}
     {/snippet}
   </AppShell>
@@ -431,6 +463,16 @@
   <div class="sr-only" aria-live="polite">
     {$runtimeStore.quietNavigationNotice || ''}
   </div>
+
+  <!-- A pairing that asked nothing says under which name the browser is paired; the first call
+       carries that line itself. The names are changed in the settings, which a new machine has not. -->
+  <Toast
+    open={$runtimeStore.pairedNote === true}
+    message={$t('web.pair.done.paired_as', { label: $runtimeStore.deviceLabel })}
+    actionLabel={$runtimeStore.isOnboarded ? $t('web.pair.done.rename') : undefined}
+    onAction={renameThisBrowser}
+    onDismiss={endPairedNote}
+  />
 {/if}
 
 <ConfirmDialog
