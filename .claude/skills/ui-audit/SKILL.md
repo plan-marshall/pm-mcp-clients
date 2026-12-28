@@ -6,7 +6,7 @@ description: Read-only audit of one client of this repository, the web app (pm-w
 # UI Audit
 
 One call audits one client in one kind and writes one report. It looks and reports; it changes nothing. A capable
-session runs it alone, directly for the operator, and a real run takes hours: the arguments decide how many.
+session runs it alone, directly for the operator, and a real run takes an hour or several: the arguments decide how many.
 
 ```
 /ui-audit <web|cli> <visual|code> [normal|full] [epic=<slug>] [baseline=<report|none>] [scope=<...>]

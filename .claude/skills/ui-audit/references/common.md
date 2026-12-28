@@ -26,8 +26,8 @@ decision is dropped, or, when the decision's reason no longer holds, becomes a q
 ## The pin
 
 The run looks at one commit: the one `prepare.sh` printed (`$COMMIT`). Every quoted line is that commit's. The one
-exception is the orchestrator ledger: what is settled or already planned is read on `origin/main`, the newest, and
-cited as such. The date in the names of the run (folder, sender id) is the day it started. At the
+exception is the orchestrator ledger: what is settled or already planned is read on `origin/main`, the newest
+(`git show origin/main:.plan/orchestrator/<epic>/…`, not the worktree's copy), and cited as such. Sub-agents are told so. The date in the names of the run (folder, sender id) is the day it started. At the
 end, list what reached `main` in the client since the pin (`git log --oneline $COMMIT..origin/main -- <module>`) and
 look again at what those commits touched, or say that it was not looked at again.
 
@@ -70,7 +70,7 @@ One scale for all four audits:
 
 | Severity | Means |
 |---|---|
-| `blocker` | Unusable or unreadable; work is lost; a false statement that leads to a wrong act. In code: wrong behaviour a user reaches, or a broken hard rule of `CLAUDE.md`. |
+| `blocker` | Unusable or unreadable; work is lost; a false statement that leads to a wrong act. In code: wrong behaviour a user reaches with that effect, or a line of `CLAUDE.md` that says never or forbidden broken in production code with an effect a person or the build meets. The same rule broken without such an effect is a major at most. |
 | `major` | A person is misled or cannot do the task without a detour. In code: a defect that is reachable, or a pattern that will produce one. |
 | `minor` | Rough: it costs a moment or a second look. In code: a deviation without visible effect today. |
 | `polish` | A detail. |
@@ -87,7 +87,8 @@ client.
 ## Ids
 
 Each audit has its own series, never renumbered and never reused: `WV-001` web visual, `WC-001` web code, `CV-001`
-cli visual, `CC-001` cli code. A run continues after the highest id of its baseline, in `normal` and `full` alike.
+cli visual, `CC-001` cli code. A run continues after the highest id of its baseline, in `normal` and `full` alike. Within a run the ids are given
+when the report is written and are fixed from the moment it is filed; before that they may still be set anew.
 Older series (`UA-`, `VA-`, `WR2-`, `DE-`, `CR2-`) are named in a finding's `Old id` line and reconciled once
 (_Baseline_); they are never continued.
 
@@ -107,9 +108,14 @@ Older series (`UA-`, `VA-`, `WR2-`, `DE-`, `CR2-`) are named in a finding's `Old
 - Cluster: C3
 ```
 
+A code finding has `- Area:` in place of `Dimension` and `- What the code does:` in place of `What a person sees`,
+and two more lines: `- Rule:` (the quoted line of the specification, the design, `CLAUDE.md` or the library's
+documentation with its version) and `- Reach:` (the caller, call or route that reaches the place).
+
 `Evidence` names what proves it, in back-ticks: a picture or a capture below the run's folder for a visual finding,
 `path/File.ext:line` at the pin for a code finding. One picture per rendered finding at least. A visual finding names
-no source file; a code finding claims nothing about how a screen looks. `Expected` says what would be right in one
+no source file; a code finding claims nothing about how a screen looks. Only paths stand in back-ticks there, each
+whole (`pm-operator/src/main/java/…/File.java:12`); code words and short names go into the other lines. `Expected` says what would be right in one
 sentence, not how to build it. `Cluster` is the cluster's id, or `none` for a finding not worth a plan, with the
 reason in the clusters section.
 
@@ -171,7 +177,8 @@ differences as questions or findings; do not open the other client.
 
 ## Baseline and old ids
 
-The baseline is the newest earlier report of the same client and kind: `baseline=` when given, else the newest
+The baseline is the newest earlier report of the same client and kind: `baseline=` when given (`none`: nothing is reconciled, and an old id met on the way is only named under `Old id`),
+else the newest
 `ui-audit-*-<client>-<kind>` message in the inbox or inbox archive of any epic on `origin/main` (also an archived
 one), else the newest folder `.plan/temp/ui-audit/*-<client>-<kind>-*` with a `report.md`. With none, say so in the
 head.
@@ -186,8 +193,11 @@ reconciling of ids only: they are not a report `normal` can be measured against.
 ## Second look
 
 Every blocker and major goes to a fresh sub-agent that gets the claim, the place and the evidence, and not the
-reasoning. It answers `reproduced`, `lowered` (with the reason, which stays in the finding) or `dropped`. State the
-numbers in the report. For a visual run the sub-agent looks at pictures and, where it must look again, runs the
+reasoning. It answers `reproduced`, `lowered` (with the reason, which stays in the finding) or `dropped`. For a code
+finding it gets the title, `Where`, `Evidence`, `Expected` and `Rule`, not `What the code does` and not `Reach`:
+it finds both itself. Where it corrects the cause and keeps the severity, the finding is rewritten to the corrected
+cause. Two second looks that disagree: the lower stands and both are named. The main run may lower a finding
+afterwards with its reason, never raise one. State the numbers in the report, in a section `## Second look`. For a visual run the sub-agent looks at pictures and, where it must look again, runs the
 capture tool after the main run has finished with the mock: one mock serves one user.
 
 A still picture of a passing moment proves nothing. A claim such as "nothing happens after the act" is watched over
@@ -196,7 +206,9 @@ time (a held scenario, or several pictures some seconds apart) before it stands.
 ## Questions for the operator
 
 Where the design is silent, contradicts itself or contradicts a skill, write a question, not a finding: what is open,
-the numbered proposals, and a recommendation with its reason. At most ten, the ones that change the most first.
+the numbered proposals, and a recommendation with its reason. At most ten in the report, the ones that change the
+most first, equal ones joined; the others go to `questions-all.md` beside it. A rule of a loaded skill that goes
+beyond `CLAUDE.md` and that the code does not follow is a question, once, not a finding per place.
 
 ## Clusters
 
@@ -211,10 +223,16 @@ counts.
 - Why together: one source for the count repairs all three.
 ```
 
-Every finding is in exactly one cluster or under **Not worth a plan** with its reason.
+Every finding is in exactly one cluster or under **Not worth a plan** with its reason; one that a staged plan of the
+epic already covers has `Cluster: none` and names the plan. `Files` is an estimate of the files the repair would
+change. A file several clusters change is counted in each and named as shared, with the order to build them in; a
+cluster that would pass 90 is cut along its findings.
 
 ## Before filing
 
 Run `check-report.mjs`. Then have one fresh sub-agent read the finished report against this file and the call's
 reference file and name what breaks them: a verdict over something not seen, a finding of the wrong kind, a taste, a
-count that does not add up. Repair it, and file.
+count that does not add up. Repair what changes a severity, a count, a cluster or a false sentence; list the rest
+in the report as not applied. Keep the reader's list and the repairs beside the report. `Duration` ends when the
+report is written; the check runs with the session sourced (it reads `$WT`) and before `finish.sh` removes the
+worktree.

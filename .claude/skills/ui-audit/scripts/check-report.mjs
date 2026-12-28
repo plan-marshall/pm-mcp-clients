@@ -55,6 +55,10 @@ for (const block of blocks) {
   }
   for (const [, cited] of (line('Evidence') ?? '').matchAll(/`([^`]+)`/g)) {
     const bare = cited.replace(/:\d+(-\d+)?$/, '');
+    if (!bare) {
+      faults.push(`${id}: evidence ${cited} names no file`);
+      continue;
+    }
     const there = fs.existsSync(path.join(folder, bare)) || (tree && fs.existsSync(path.join(tree, bare)));
     if (!there) faults.push(`${id}: evidence ${cited} is neither in the report's folder nor in the tree`);
   }

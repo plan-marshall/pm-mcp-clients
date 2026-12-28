@@ -9,8 +9,9 @@ Read first, beside what `common.md` names: `pm-web-app/doc/developer/modern-web-
 
 ## What is read
 
-Production files: everything below `pm-web-app/src` that is not a test (`*.test.*`, `*.spec.*`, `src/lib/test/`).
-Tests are opened only to confirm a behaviour.
+Production files: everything below `pm-web-app/src` that is not a test or its support (`*.test.*`, `*.spec.*`,
+`src/test/`, `src/lib/test/`, `src/setupTests.ts`, fixtures that only tests import). Tests are opened only to
+confirm a behaviour. Binary pictures are listed and counted apart, not read.
 
 - `full`: every production file. Count them at the start (`find`), give each area its list, and state in the report
   the number read against the number that exist. A file a sub-agent did not open is `not read`, never `fine`.
@@ -32,7 +33,12 @@ form of `common.md`; the main run gives the ids and writes the files.
 6. `lib/stores`, `lib/api`, `lib/utils`, `lib/display`, `lib/actions`, `lib/start`, `lib/i18n`, `lib/*.ts`, `app.html`
 7. Global CSS and tokens: `src/**/*.css` and the patterns that cross the `<style>` blocks of all components
 
-A directory of `src/lib` that is in no area is a finding against this list: put it into the nearest area and say so.
+Anything below `src` that is in no area (`lib/assets`, `lib/dev` and `routes/dev`, `src/styles/*.ts`, type
+declarations) goes into the nearest one, and the report's Coverage says where. An area is a subject, not a size:
+one reader takes about 8,000 lines at most, so a large area has several readers with disjoint files, and the
+cross-cutting area 7 says what it counted by search and what it opened. Each reader gets: its files, the lenses in
+their order, the finding form, the settled table, where the ledger is read, and that it loads the skill of a lens
+when its files give that lens something to judge (and says which it loaded).
 
 ## Lenses, in this order
 
@@ -82,7 +88,7 @@ mistake. A finding the decision already calls for is a defect against the decisi
 | Focus ring | A box-shadow ring with a transparent outline; `:focus-visible` on button-like controls |
 | Layout | The viewport decides the frame; a part inside a column uses `@container` |
 | Reduced motion | Every duration zero; the spinner stops and shows its label |
-| Svelte 5 | Snippets and attachments are a planned migration, not a defect of each file |
+| Svelte 5 | Snippets, attachments and the old component syntax (`export let`, `$:`, `on:`, `<slot>`) are a planned migration, not a defect of each file |
 | Rail tooltips | A hidden label is the control's name, not an advisory tooltip |
 | Theme | The inline script sets `color-scheme` and accepts light and dark only; no `light-dark()` |
 | Toast | Four seconds, paused while focus or pointer is inside |
