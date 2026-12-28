@@ -285,7 +285,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isDraining: true,
         drainInfo: {
-          who: 'the console',
+          askedBy: 'operator',
           count: 2,
           items: ['execute task of fix-relay', 'build of fix-relay'],
         },
@@ -301,7 +301,7 @@ describe('the app shell', () => {
     runtimeStore.update((state) => ({
       ...state,
       drainInfo: {
-        who: 'the console',
+        askedBy: 'operator',
         count: 1,
         items: ['build of fix-relay'],
       },
@@ -311,6 +311,82 @@ describe('the app shell', () => {
       expect(screen.getByTestId('draining-banner')).toHaveTextContent('1 left: build of fix-relay');
     });
     expect(within(screen.getByTestId('draining-list')).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  /**
+   * Draws the shell of a runtime that drains, as a browser that loads the app during a drain.
+   *
+   * @param drain what the status says of the drain, beside its state
+   */
+  async function renderDraining(drain: Partial<StatusResponse>): Promise<void> {
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...STATUS,
+      lifecycle_state: 'draining',
+      draining_by: 'the console',
+      ...drain,
+    });
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
+      loopback_open: true,
+      lan_enabled: false,
+      paired_devices_count: 1,
+      onboarded: true,
+    });
+    runtimeStore.set(makeRuntimeState({ isInitialized: false }));
+    render(Layout);
+    await screen.findByTestId('draining-banner');
+  }
+
+  it.each([
+    ['operator', 'asked in a client'],
+    ['signal', 'by a signal'],
+    ['service_manager', 'by the service manager'],
+  ])('says that a drain was asked by %s, beside what it still runs', async (askedBy, sentence) => {
+    await renderDraining({ drain_remaining_count: 3 });
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...STATUS,
+      lifecycle_state: 'draining',
+      drain_remaining_items: ['execute task of fix-relay', 'build of fix-relay'],
+    });
+
+    handleRuntimeEvent('runtime.draining', { asked_by: askedBy, withdrawable: true, then: 'exit' });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('draining-text')).toHaveTextContent(
+        '2 left: execute task of fix-relay, build of fix-relay',
+      ),
+    );
+    expect(screen.queryByTestId('draining-asked')).toHaveTextContent(sentence);
+  });
+
+  it('keeps who asked when it reads the runtime again after an act without an answer', async () => {
+    await renderDraining({ drain_remaining_count: 3 });
+    handleRuntimeEvent('runtime.draining', {
+      asked_by: 'operator',
+      withdrawable: true,
+      then: 'exit',
+    });
+    vi.spyOn(apiClient, 'withdrawStop').mockRejectedValue(new Error('network_offline'));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...STATUS,
+      lifecycle_state: 'draining',
+      drain_remaining_count: 1,
+    });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Withdraw the stop' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('draining-text')).toHaveTextContent('1 left: running work'),
+    );
+    expect(screen.queryByTestId('draining-asked')).toHaveTextContent('asked in a client');
+  });
+
+  it('names nobody for a drain that only the status names, in words of its own', async () => {
+    await renderDraining({ drain_remaining_count: 2 });
+
+    expect(screen.getByTestId('draining-banner')).toHaveTextContent('2 left');
+    expect(screen.getByTestId('draining-banner')).not.toHaveTextContent('the console');
+    expect(screen.queryByTestId('draining-asked')).toBeNull();
   });
 
   it('caps the names at three and counts the rest', async () => {
@@ -331,7 +407,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isDraining: true,
         drainInfo: {
-          who: 'the console',
+          askedBy: 'operator',
           count: 5,
           items: ['one', 'two', 'three', 'four', 'five'],
         },
@@ -362,7 +438,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     const stopNow = vi
@@ -406,7 +482,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     vi.spyOn(apiClient, 'stopRuntime').mockResolvedValue({ lifecycle_state: 'running' });
@@ -438,7 +514,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     let refuseWithdraw: (reason: Error) => void = () => {};
@@ -477,7 +553,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     let refuseStopNow: (reason: Error) => void = () => {};
@@ -518,7 +594,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     let answerStopNow: (answer: { lifecycle_state: string }) => void = () => {};
@@ -531,7 +607,7 @@ describe('the app shell', () => {
     const banner = await screen.findByTestId('draining-banner');
     await fireEvent.click(within(banner).getByRole('button', { name: 'Stop now' }));
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
-    handleRuntimeEvent('runtime.stopping', { lifecycle_state: 'stopped' });
+    handleRuntimeEvent('runtime.stopping', { then: 'exit' });
     expect(get(runtimeStore).isStopped).toBe(true);
 
     answerStopNow({ lifecycle_state: 'running' });
@@ -558,7 +634,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     const withdraw = vi
@@ -605,7 +681,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     vi.spyOn(apiClient, 'withdrawStop').mockRejectedValue(
@@ -644,7 +720,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     vi.spyOn(apiClient, 'withdrawStop').mockRejectedValue(
@@ -678,7 +754,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     vi.spyOn(apiClient, 'withdrawStop').mockRejectedValue(new Error('network_offline'));
@@ -721,7 +797,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
 
@@ -781,7 +857,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     vi.spyOn(apiClient, 'stopRuntime').mockRejectedValue(new Error('network_offline'));
@@ -823,7 +899,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     vi.spyOn(apiClient, 'stopRuntime').mockRejectedValue(
@@ -858,7 +934,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     const stopNow = vi
@@ -894,7 +970,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isDraining: true,
         drainInfo: {
-          who: 'the console',
+          askedBy: 'operator',
           count: 3,
           items: ['execute task of fix-relay', 'build of fix-relay', 'release of fix-relay'],
         },
@@ -905,10 +981,16 @@ describe('the app shell', () => {
     const banner = await screen.findByTestId('draining-banner');
     expect(banner).toHaveTextContent('3 left: execute task of fix-relay, build of fix-relay');
 
-    // The runtime reports the work that ended, through the event the shell listens to.
+    // The runtime says that the drain moved, and its status names what is left.
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...STATUS,
+      lifecycle_state: 'draining',
+      drain_remaining_items: ['execute task of fix-relay', 'build of fix-relay'],
+    });
     handleRuntimeEvent('runtime.draining', {
-      draining_by: 'the console',
-      remaining_items: ['execute task of fix-relay', 'build of fix-relay'],
+      asked_by: 'operator',
+      withdrawable: true,
+      then: 'exit',
     });
 
     await waitFor(() => {
@@ -939,7 +1021,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     vi.spyOn(apiClient, 'stopRuntime').mockRejectedValue(new Error('network_offline'));
@@ -977,7 +1059,7 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { who: 'the console', count: 1, items: ['build of fix-relay'] },
+        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
       }),
     );
     vi.spyOn(apiClient, 'stopRuntime').mockRejectedValue(new Error('network_offline'));
@@ -1000,15 +1082,43 @@ describe('the app shell', () => {
 
   it('keeps the count the runtime reports when it names no items', async () => {
     runtimeStore.set(makeRuntimeState({ isDraining: false }));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...STATUS,
+      lifecycle_state: 'draining',
+      drain_remaining_items: [],
+      drain_remaining_count: 2,
+    });
 
     handleRuntimeEvent('runtime.draining', {
-      draining_by: 'the console',
-      remaining_items: [],
-      count: 2,
+      asked_by: 'operator',
+      withdrawable: true,
+      then: 'exit',
     });
 
     // An empty list says nothing: the count the runtime reported beside it stands.
-    expect(get(runtimeStore).drainInfo?.count).toBe(2);
+    await waitFor(() => expect(get(runtimeStore).drainInfo?.count).toBe(2));
+  });
+
+  it('says that the runtime is stopping, and no number, until it knows what is left', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ ...STATUS, lifecycle_state: 'draining' });
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
+      loopback_open: true,
+      lan_enabled: false,
+      paired_devices_count: 1,
+      onboarded: true,
+    });
+    runtimeStore.set(makeRuntimeState({ isInitialized: false }));
+
+    render(Layout);
+
+    expect(await screen.findByTestId('draining-text')).toHaveTextContent(
+      'The runtime is stopping; nothing new starts.',
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Stop now' }));
+    expect(screen.getByTestId('stop-now-confirm')).toHaveTextContent(
+      'Stop the running work now; the work in progress is interrupted',
+    );
   });
 
   it('probes the connection again after 30 seconds and reports the machine online again', async () => {

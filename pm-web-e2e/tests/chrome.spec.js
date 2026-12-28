@@ -5,6 +5,7 @@ import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import {
   STREAM_OFFLINE_NOTICE_TIMEOUT_MS,
   dropMockStream,
+  openDecisionOnMock,
   restoreMockStream,
 } from './helpers/mockRuntime.js';
 
@@ -753,22 +754,17 @@ test.describe('The stream offline notice', () => {
       (response) =>
         response.url().includes('/api/v1/decisions') && response.request().method() === 'GET',
     );
-    const broadcast = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
-      data: {
-        event: 'decision.opened',
-        data: {
-          id: 'Q-867',
-          revision: 1,
-          title: 'A decision after the stream resumed',
-          subject: 'plan fix-relay',
-          scope: 'plan',
-          asking_phase: 'execute',
-          asking_role: 'implement',
-          blocks: 'plan',
-          reversibility: 'reversible',
-          parts: [],
-        },
-      },
+    const broadcast = await openDecisionOnMock(request, {
+      id: 'Q-867',
+      revision: 1,
+      title: 'A decision after the stream resumed',
+      subject: 'plan fix-relay',
+      scope: 'plan',
+      asking_phase: 'execute',
+      asking_role: 'implement',
+      blocks: 'plan',
+      reversibility: 'reversible',
+      parts: [],
     });
     expect(broadcast.ok()).toBeTruthy();
     await expect(

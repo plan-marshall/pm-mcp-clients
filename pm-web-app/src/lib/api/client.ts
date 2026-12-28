@@ -37,9 +37,11 @@ export type EventStreamState = (typeof EVENT_STREAM_STATES)[number];
 
 export interface RevokedEventData {
   reason?: string;
-  revoked_by?: string;
+  /** The channel the device was revoked over, `cli` for the terminal. */
+  channel?: string;
+  /** The label of the device it was revoked from, where the event names one. */
+  device?: string;
   revoked_at?: string;
-  details?: string;
   [key: string]: unknown;
 }
 
@@ -556,6 +558,12 @@ export interface ActivityEntry {
   tool: ActivityTool | null;
   /** The result, on a `tool_result` entry. */
   result: ActivityResult | null;
+  /**
+   * The harness's own id of the call, on a `tool_call` and a `tool_result` entry; `null` where the
+   * harness reports none. It pairs a result with its call and is compared only: never shown, never
+   * stored and no key of anything else.
+   */
+  call_id: string | null;
   /** The changed file, on a `file_changed` entry. */
   path: string | null;
   /** Why the turn ended, on a `turn` entry. */
@@ -611,6 +619,18 @@ function wireText(value: unknown): string | null {
  */
 function wireNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** A `call_id` the contract allows: 1 to 128 characters, counted as code points like its schema. */
+const CALL_ID = /^.{1,128}$/su;
+
+/**
+ * @param value the `call_id` member of an entry
+ * @returns the id, or `null` when the member is no string of 1 to 128 characters
+ */
+function readActivityCallId(value: unknown): string | null {
+  const id = wireText(value);
+  return id !== null && CALL_ID.test(id) ? id : null;
 }
 
 /**
@@ -689,6 +709,7 @@ export function readActivityEntry(value: unknown): ActivityEntry | null {
     truncated: source.truncated === true,
     tool: readActivityTool(source.tool),
     result: readActivityResult(source.result),
+    call_id: readActivityCallId(source.call_id),
     path: wireText(source.path),
     stop_reason: wireText(source.stop_reason),
     link: readActivityLink(source.link),
@@ -1598,8 +1619,8 @@ export interface DecisionAnswerPayload {
   channel?: string;
   device?: string;
   /**
-   * The client's own identifier of this answer, which `decision.answered` echoes: the client
-   * attributes the answered event to its own request by it (`decisions.adoc#outcomes`).
+   * The client's own identifier of this answer. No event echoes it: a client knows its own answer
+   * from the response to its request.
    */
   request_id?: string;
 }
@@ -4531,6 +4552,16 @@ export class ApiClient {
     const qs = q.toString();
     if (qs) path += `?${qs}`;
     return this.request<DecisionEnvelope[]>('GET', path);
+  }
+
+  /**
+   * Reads one decision at its address: an event of a decision names it and carries nothing of it.
+   *
+   * @param decision the decision as the event names it
+   * @returns the decision; one that is no longer open is refused with the status 404
+   */
+  public async getDecision(decision: AddressedDecision): Promise<DecisionEnvelope> {
+    return this.request<DecisionEnvelope>('GET', this.decisionPath(decision));
   }
 
   /**

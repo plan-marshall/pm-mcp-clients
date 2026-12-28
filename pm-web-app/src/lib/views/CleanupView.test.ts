@@ -125,7 +125,6 @@ describe('CleanupView component', () => {
         isDraining: false,
         drainInfo: null,
         isStopped: false,
-        stoppedInfo: null,
         activeStep: 1,
         unreadReportsCount: 0,
       }),

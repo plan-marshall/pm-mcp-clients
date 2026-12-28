@@ -233,10 +233,11 @@ While the runtime drains, every client shows one line at the top of every view, 
 
 ----
   ◐ Stopping when what runs is done · 2 left: execute task of fix-relay, build of fix-relay
-    since 14:02 · by the console                          [Stop now]  [Keep it running]
+    asked in a client                                     [Stop now]  [Keep it running]
 ----
 
 * *What is left* by name, at most three, then `+2 more`; a name is text rather than a step, because the runtime sends the names of what it still runs (`drain_remaining_items`) and no link to each one's view. The line shrinks as each ends.
+* *Who asked* is what `asked_by` of the event `runtime.draining` says: `asked in a client` (`operator`), `by a signal` (`signal`), or `by the service manager` (`service_manager`; `system.stopping.asked.*`). The web app shows it in the line of every view, the terminal client in the line of its full-screen system view. The event names neither the client's device nor since when it drains, so no client shows them; a client that did not get the event, such as a page loaded during the drain, or that lost its connection and reads the runtime again, since the drain can be another one by then, shows the line without who asked.
 * *The end of a drain*: the end of the last item ends the drain. The runtime leaves `draining` for the state its stop names: `stopped` for a drain that ends in an exit, and for a restart the state that follows it (<<restart>>). No line of `0 left` is shown; the line gives way to the state line of the view (<<state-line>>), `stopped` for an exit.
 * *Stop now* turns the drain into the stop now, with its own short confirmation, which names how much is still left (`Withdraw what still runs (2 left) and stop now?`): the runtime sends the names of what it still runs, not a split into tasks and jobs.
 * *Keep it running* withdraws the stop: waiting work starts again, and every client drops the line (`The runtime keeps running; the stop was withdrawn.`). It is offered only for a drain the operator asked in a client; a drain of a signal shows `by a signal` and no _Keep it running_. Once the runtime has begun to stop, a withdraw that arrives is answered as too late, and the client says `Too late to keep it running; the runtime is stopping.`
@@ -252,7 +253,7 @@ While the runtime drains, every client shows one line at the top of every view, 
 [#stopped]
 === Stopped, and Starting Again
 
-* *The web app* shows a page in place of the view it showed: `The runtime is stopped (by the console, 14:12).`, how to start it on the machine (`pm-operator runtime start`, or any verb of `pm-operator` that needs the runtime), with a button that copies the command, and that the page connects again by itself once the runtime runs. It tries again every five seconds, quietly, and returns to the view it showed. A browser that loads the app while the runtime is stopped gets no page at all, since nothing serves it; that is the browser's own error.
+* *The web app* shows a page in place of the view it showed: `The runtime is stopped.` (`system.stopped.title_plain`; the event `runtime.stopping` carries `then` only, so the page names neither who stopped it nor when), how to start it on the machine (`pm-operator runtime start`, or any verb of `pm-operator` that needs the runtime), with a button that copies the command, and that the page connects again by itself once the runtime runs. It tries again every five seconds, quietly, and returns to the view it showed. A browser that loads the app while the runtime is stopped gets no page at all, since nothing serves it; that is the browser's own error.
 * *The terminal client* keeps the console open, prints that the connection is lost (`operator.console.connection.lost`), and shows the prompt `pm ✗ reconnecting ›`. It connects again by itself once the runtime runs, and never starts it by doing so; `runtime start` starts it, and so does the next verb that needs the runtime (not `status`, `system`, `drain`, or `runtime stop`; <<channels>>), saying so first (`Starting the runtime …`).
 * A runtime that stopped itself or ended unexpectedly is shown the same way, with what the runtime recorded (`ended unexpectedly at 14:12`) where it recorded anything.
 
@@ -349,8 +350,8 @@ _Try again_ is offered where the cause can pass (a download, a check of the sour
 [#several]
 === Several Clients, One Runtime
 
-* Every client and every paired device sees a stop, a restart, or an upgrade as it starts, with who started it (`by the console`, `by the web app (iPad)`), and its progress line.
-* *Two acts at once*: the first one the runtime accepts wins; a second stop while one runs is no error (`The runtime is already stopping (by the web app, iPad, 14:02).`), and its confirmation closes.
+* Every client and every paired device sees a stop, a restart, or an upgrade as it starts, with its progress line. Who asked is said only while the runtime drains (<<draining>>): `runtime.stopping` carries `then` only and `runtime.upgrading` no actor, so a stop now and the steps of an upgrade name nobody.
+* *Two acts at once*: the first one the runtime accepts wins; a second stop while one runs is no error: its confirmation closes, and the client shows the line of the stop that runs.
 * *An act while another runs*: while it drains, an upgrade or a restart is refused with `The runtime is stopping; keep it running first.`; while it upgrades, a stop or a restart is refused, naming the act the upgrade offers in its phase (<<upgrade-progress>>): before the links are switched `An upgrade runs; withdraw it first.` (`system.busy.upgrade_withdraw`), after it `An upgrade waits for what runs; Upgrade now shortens the wait.` (`system.busy.upgrade_now`). The progress line's own buttons (_Stop now_, _Upgrade now_) are the way to hurry it.
 
 [#safety]

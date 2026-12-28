@@ -156,16 +156,17 @@
   let chatHiddenReplies = $state(0);
 
   /**
-   * The request ids this client sent that the runtime has not answered yet, by decision. A
-   * `decision.answered` whose `request_id` is one of these is this client's own answer; every other
-   * one was answered elsewhere (`#outcomes`).
+   * The answers of this client the runtime has not responded to yet, by decision, each with the
+   * events of the decision that arrived meanwhile. No event says whose answer it reports: only the
+   * response to this client's request does, so its events wait for that response (`#outcomes`).
    */
-  const ownRequests = new Map<string, string>();
+  const answering = new Map<string, { requestId: string; held: Array<[string, unknown]> }>();
 
   /**
-   * The own answers whose `decision.answered` has not been handled yet, by decision, each with the
-   * words that name the chosen answer. A reload can drop the decision before its event arrives; the
-   * kept words name the answer until the event, the close, or that reload is handled.
+   * The answers the runtime accepted from this client whose `decision.answered` has not been handled
+   * yet, by decision, each with the words that name the chosen answer. A reload can drop the decision
+   * before its event arrives; the kept words name the answer until the event, the close, or that
+   * reload is handled.
    */
   const pendingOwnAnswers = new Map<string, string>();
 
@@ -175,13 +176,8 @@
   /** The names of every decision the list ever held, by its key. */
   const everNamed = new Map<string, string[]>();
 
-  /**
-   * The answer words of a request still in flight, by decision, with the request they belong to.
-   *
-   * They stand before the request settles, so a `decision.answered` that arrives first names the
-   * answer. A failed or settled request removes only its own entry.
-   */
-  const inFlightAnswers = new Map<string, { requestId: string; answer: string }>();
+  /** The read each announced decision waits for, by its key; the end of the decision drops it. */
+  const announcedReads = new Map<string, symbol>();
 
   let unsubscribeEvents: (() => void) | null = null;
   let isMounted = true;
@@ -767,12 +763,11 @@
    * Replaces a decision with its newer revision and drops the answers to the old one.
    *
    * @param revised the newer revision
-   * @param change what changed, as `decision.changed` reports it, if it does
    */
-  function applyRevision(revised: DecisionEnvelope, change?: string | null): void {
+  function applyRevision(revised: DecisionEnvelope): void {
     const key = decisionKeyOf(revised);
     revisedNotices[key] = $t('decision.outcome.revised', {
-      change: change || $t('decision.changed'),
+      change: $t('decision.changed'),
     });
     clearDecisionState(key);
     // A proposal the chat made for the old question must not be taken for the revised one, and the
@@ -811,14 +806,38 @@
   }
 
   /**
-   * The decision a `decision.opened` or `decision.changed` payload carries.
+   * Reads the decision an event announces and puts it into the list. The event names the decision and
+   * carries nothing of it. One the event does not name, or that cannot be read, is a read of the list.
    *
    * @param data the event's data
-   * @returns the decision, or `null` when the payload names none
    */
-  function decisionOf(data: unknown): DecisionEnvelope | null {
-    const decision = (data as { decision?: DecisionEnvelope } | null)?.decision;
-    return decision?.id ? decision : null;
+  async function readAnnounced(data: unknown): Promise<void> {
+    const named = decisionOfEvent(data);
+    if (named === null || decisionPathOf(named) === null) {
+      void loadDecisions();
+      return;
+    }
+    const key = decisionKeyOf(named);
+    const read = Symbol(key);
+    announcedReads.set(key, read);
+    const dec = await apiClient.getDecision(named).catch(() => null);
+    // The decision ended, or was announced again, while it was read.
+    if (!isMounted || announcedReads.get(key) !== read) return;
+    announcedReads.delete(key);
+    if (dec === null) {
+      void loadDecisions();
+      return;
+    }
+    const existing = decisions.find((entry) => isSame(entry, dec));
+    if (existing) {
+      if (dec.revision > existing.revision) applyRevision(dec);
+      return;
+    }
+    decisions = [dec, ...decisions];
+    remember(dec);
+    // A list read still in flight can predate this event: read again so its answer cannot drop the
+    // decision the event just added.
+    if (isLoading) void loadDecisions();
   }
 
   /**
@@ -826,21 +845,13 @@
    *
    * @param id the decision
    * @param channel the channel the answer names, if any
-   * @param device the device the answer names, if any
    * @returns the line
    */
-  function answeredElsewhereNotice(id: string, channel?: string, device?: string): string {
+  function answeredElsewhereNotice(id: string, channel?: string): string {
     if (channel !== 'cli' && channel !== 'web') return $t('decision.chat.answered', { id });
-    if (!device) {
-      return $t('decision.chat.closed_elsewhere_no_device', {
-        id,
-        channel: $t(`decision.channel.${channel}`),
-      });
-    }
-    return $t('decision.chat.closed_elsewhere', {
+    return $t('decision.chat.closed_elsewhere_no_device', {
       id,
       channel: $t(`decision.channel.${channel}`),
-      device,
     });
   }
 
@@ -900,33 +911,30 @@
   }
 
   /**
-   * Keeps the answer's words until its event, its close, or a reload that drops it is handled.
+   * The runtime accepted an answer of this client: its words are kept until its event, its close, or
+   * a reload that drops the decision is handled, and the events that waited for it follow.
    *
    * @param key the key of the decision this client just answered
+   * @param requestId the request that was accepted
    * @param answer the words that name the answer that was sent
    */
-  function rememberOwnAnswer(key: string, answer: string): void {
-    // An event that already dropped the decision owns the answer: no marker to keep for it.
-    if (!seenKeys.has(key)) return;
-    pendingOwnAnswers.set(key, answer);
+  function acceptAnswer(key: string, requestId: string, answer: string): void {
+    // An event that already dropped the decision owns the answer: no words to keep for it.
+    if (seenKeys.has(key)) pendingOwnAnswers.set(key, answer);
+    settleAnswer(key, requestId);
   }
 
   /**
-   * @param key the key of the decision an answer is sent for
-   * @param requestId the request the answer belongs to
-   * @param answer the words that name the answer
-   */
-  function rememberInFlightAnswer(key: string, requestId: string, answer: string): void {
-    if (!seenKeys.has(key)) return;
-    inFlightAnswers.set(key, { requestId, answer });
-  }
-
-  /**
+   * Handles the events that waited for the response to an answer, in the order they arrived.
+   *
    * @param key the key of the decision an answer was sent for
-   * @param requestId the request that settled
+   * @param requestId the request that settled; a newer one keeps its own events
    */
-  function forgetInFlightAnswer(key: string, requestId: string): void {
-    if (inFlightAnswers.get(key)?.requestId === requestId) inFlightAnswers.delete(key);
+  function settleAnswer(key: string, requestId: string): void {
+    const settled = answering.get(key);
+    if (settled?.requestId !== requestId) return;
+    answering.delete(key);
+    for (const [event, data] of settled.held) handleEvent(event, data);
   }
 
   /**
@@ -939,7 +947,6 @@
       // A decision still listed, or one that never arrived, has nothing to announce here.
       if (decisions.some((dec) => decisionKeyOf(dec) === key) || !seenKeys.has(key)) continue;
       pendingOwnAnswers.delete(key);
-      ownRequests.delete(key);
       announcedOwnAnswers.add(key);
       outcome = { tone: 'success', text: $t('decision.outcome.answered', { answer }) };
       removeDecision(key, order);
@@ -951,33 +958,16 @@
    * where no other decision of that id was ever listed.
    *
    * @param event the decision as the event names it
-   * @param requestId the request the event answers, if it names one
    * @returns the key of the decision, or `null` when it can be more than one
    */
-  function keyOfEvent(event: AddressedDecision, requestId?: string): string | null {
+  function keyOfEvent(event: AddressedDecision): string | null {
     const { id } = event;
     const path = decisionPathOf(event);
     // A decision whose scope this version does not know is kept under its id: the event can mean that one
     // or one the list never served.
     if (path !== null) return !everNamed.has(path) && everNamed.has(id) ? null : path;
-    for (const [key, own] of ownRequests) {
-      if (requestId && own === requestId && isKeyOfDecision(key, id)) return key;
-    }
     const known = [...everNamed.keys()].filter((key) => isKeyOfDecision(key, id));
     return known.length > 1 ? null : (known[0] ?? id);
-  }
-
-  /**
-   * @param key the key of the decision an answer names
-   * @param requestId the request id the answering client sent, where it sent one
-   * @returns whether this client sent that answer
-   */
-  function isOwnAnswer(key: string, requestId?: string | null, channel?: string): boolean {
-    // An answer the runtime names as the console's is never this client's, whatever the id says.
-    if (channel === 'cli') return false;
-    const pending = ownRequests.get(key);
-    if (pending === undefined) return false;
-    return requestId ? pending === requestId : true;
   }
 
   function handleEvent(event: string, data: unknown) {
@@ -988,136 +978,63 @@
       return;
     }
     if (!isMounted || !handlesDecisionViewEvent(event)) return;
-    if (event === DECISION_EVENTS.OPENED) {
-      sawDecisionEvent = true;
-      const dec = decisionOf(data);
-      if (dec) {
-        const existing = decisions.find((entry) => isSame(entry, dec));
-        if (existing) {
-          if (dec.revision > existing.revision) {
-            applyRevision(dec);
-          }
-        } else {
-          decisions = [dec, ...decisions];
-          remember(dec);
-          // A list read still in flight predates this event: read again so its answer cannot drop
-          // the decision the event just added.
-          if (isLoading) void loadDecisions();
-        }
-      } else {
-        void loadDecisions();
-      }
-    } else if (event === DECISION_EVENTS.CHANGED) {
-      const revised = decisionOf(data);
-      if (revised) {
-        if (decisions.some((entry) => isSame(entry, revised))) {
-          applyRevision(revised, (data as { change_summary?: string | null }).change_summary);
-        } else {
-          decisions = [revised, ...decisions];
-          remember(revised);
-          if (isLoading) void loadDecisions();
-        }
-      } else {
-        void loadDecisions();
-      }
-    } else if (event === DECISION_EVENTS.ANSWERED) {
-      const answer = data as {
-        channel?: string;
-        device?: string;
-        answer?: string;
-        request_id?: string;
-      };
-      const named = decisionOfEvent(data);
-      const key = named ? keyOfEvent(named, answer.request_id) : null;
-      if (named && key !== null) {
-        // The event carries the option key the answer names; the option's label is the word the
-        // operator chose. The decision is taken from the list here, before it is dropped below.
-        const answered = decisions.find((decision) => decisionKeyOf(decision) === key);
-        const optionKey = answer.answer || '';
-        const own = isOwnAnswer(key, answer.request_id, answer.channel);
-        // A reload can drop the decision before this event: the words kept at the answer name it.
-        const kept = own
-          ? (pendingOwnAnswers.get(key) ?? inFlightAnswers.get(key)?.answer)
-          : undefined;
-        const label = kept ?? optionLabelOf(answered, optionKey);
-        const announced = announcedOwnAnswers.delete(key);
-        pendingOwnAnswers.delete(key);
-        inFlightAnswers.delete(key);
-        // The reload that already named this answer owns the line; a late event adds none.
-        if (!announced) {
-          outcome = own
-            ? { tone: 'success', text: $t('decision.outcome.answered', { answer: label }) }
-            : {
-                tone: 'neutral',
-                text: answer.device
-                  ? $t('decision.outcome.answered_elsewhere', {
-                      channel:
-                        answer.channel === 'cli' || answer.channel === 'web'
-                          ? $t(`decision.channel.${answer.channel}`)
-                          : $t('decision.channel.other'),
-                      device: answer.device,
-                      answer: label,
-                    })
-                  : $t('decision.outcome.answered_elsewhere_no_device', {
-                      channel:
-                        answer.channel === 'cli' || answer.channel === 'web'
-                          ? $t(`decision.channel.${answer.channel}`)
-                          : $t('decision.channel.other'),
-                      answer: label,
-                    }),
-              };
-        }
-        ownRequests.delete(key);
-        // The chat already ended with the answer given here; only an answer from elsewhere ends it
-        // and says so, so this client's own answer never posts the answered-elsewhere line.
-        if (!own) {
-          endChatOf(key, answeredElsewhereNotice(named.id, answer.channel, answer.device));
-        }
-        if (own) {
-          // The answer ends the chat the person is in: closed here, before the successor is
-          // selected, so it never stands open over the next decision. An in-place decision owns
-          // none of the caller's chat, so its answer never closes the chat beside its caller.
-          if (ownsChatOf(key)) {
-            hideDecisionChat();
-          }
-        }
-        removeDecision(key);
-      } else {
-        void loadDecisions();
-      }
-      void refreshDecisionsCount();
-    } else if (event === DECISION_EVENTS.CLOSED) {
-      const closeData = data as {
-        outcome?: string;
-        reason?: string;
-      };
-      const named = decisionOfEvent(data);
-      const key = named ? keyOfEvent(named) : null;
-      if (named && key !== null) {
-        const { id } = named;
-        ownRequests.delete(key);
-        pendingOwnAnswers.delete(key);
-        announcedOwnAnswers.delete(key);
-        inFlightAnswers.delete(key);
-        if (ownsChatOf(key)) {
-          // A revision that removed the need for the decision withdraws it; every other outcome
-          // (answered, waived, declined) is an answer, and the chat ends with it as answered.
-          endChatOf(
-            key,
-            closeData.outcome === 'withdrawn'
-              ? $t('decision.chat.withdrawn', {
-                  id,
-                  reason: closeData.reason || $t('decision.outcome.withdrawn'),
-                })
-              : $t('decision.chat.answered', { id }),
-          );
-        }
-        removeDecision(key);
-      } else {
-        void loadDecisions();
-      }
-      void refreshDecisionsCount();
+    if (event === DECISION_EVENTS.OPENED) sawDecisionEvent = true;
+    if (event === DECISION_EVENTS.OPENED || event === DECISION_EVENTS.CHANGED) {
+      void readAnnounced(data);
+    } else {
+      handleEnd(event, data);
     }
+  }
+
+  /**
+   * Handles the end of a decision: `decision.answered` or `decision.closed`.
+   *
+   * @param event the name of the event
+   * @param data its payload
+   */
+  function handleEnd(event: string, data: unknown): void {
+    const { channel, closure } = (data ?? {}) as { channel?: string; closure?: string };
+    const named = decisionOfEvent(data);
+    const key = named ? keyOfEvent(named) : null;
+    if (named === null || key === null) {
+      void loadDecisions();
+      void refreshDecisionsCount();
+      return;
+    }
+    announcedReads.delete(key);
+    const sent = answering.get(key);
+    // An answer over the console is never this client's, whatever its own request is doing.
+    if (sent && channel !== 'cli') {
+      sent.held.push([event, data]);
+      return;
+    }
+    const kept = pendingOwnAnswers.get(key);
+    const announced = announcedOwnAnswers.delete(key);
+    pendingOwnAnswers.delete(key);
+    if (event === DECISION_EVENTS.CLOSED) {
+      // A revision that removed the need for the decision withdraws it, and the event carries no
+      // reason; every other closure is an answer, and the chat ends with it as answered.
+      endChatOf(
+        key,
+        closure === 'withdrawn'
+          ? $t('decision.chat.withdrawn_plain', { id: named.id })
+          : $t('decision.chat.answered', { id: named.id }),
+      );
+    } else if (announced) {
+      // The reload that already named this answer owns the line; its late event adds none.
+    } else if (kept !== undefined && channel !== 'cli') {
+      outcome = { tone: 'success', text: $t('decision.outcome.answered', { answer: kept }) };
+      // The answer ends the chat the person is in: closed here, before the successor is selected, so
+      // it never stands open over the next decision. An in-place decision owns none of the caller's
+      // chat, so its answer never closes the chat beside its caller.
+      if (ownsChatOf(key)) hideDecisionChat();
+    } else {
+      // The event names the channel and not the answer, and no text names the one without the other.
+      outcome = { tone: 'neutral', text: $t('decision.refused.already_answered') };
+      endChatOf(key, answeredElsewhereNotice(named.id, channel));
+    }
+    removeDecision(key);
+    void refreshDecisionsCount();
   }
 
   /**
@@ -1443,15 +1360,16 @@
     const reason = waiverReasons[key]?.trim() || '';
     if (!reason) return;
     const requestId = newRequestId();
-    ownRequests.set(key, requestId);
+    answering.set(key, { requestId, held: [] });
     isSubmitting[key] = true;
     try {
       await apiClient.answerDecision(dec, { action, reason, request_id: requestId });
       clearActFailure(`waiver:${key}`);
+      acceptAnswer(key, requestId, $t(`decision.waiver.${action}`));
       // The list follows the answer even when the stream is down: the runtime no longer lists it.
       void loadDecisions(true);
     } catch (err: unknown) {
-      ownRequests.delete(key);
+      settleAnswer(key, requestId);
       if (await showsNewerRevision(dec, err)) return;
       showActFailure(`waiver:${key}`, actFailureText(err, $t('decision.waiver.failed')));
     } finally {
@@ -1507,15 +1425,13 @@
       return;
     }
     const requestId = newRequestId();
-    ownRequests.set(decisionKeyOf(dec), requestId);
+    answering.set(decisionKeyOf(dec), { requestId, held: [] });
     isSubmitting[key] = true;
     // The answer that is sent is the one named later, whatever the operator picks meanwhile.
     const answerText =
       option === 'own_words'
         ? ownWordsTexts[key]?.trim() || optionLabelOf(dec, option, part)
         : optionLabelOf(dec, option, part);
-    // The words stand before the request waits, so an event that arrives first can name the answer.
-    rememberInFlightAnswer(decisionKeyOf(dec), requestId, answerText);
     try {
       await apiClient.answerDecision(dec, {
         words: ownWordsTexts[key],
@@ -1525,13 +1441,11 @@
       });
       clearActFailure(`answer:${key}`);
       setAnswer(dec, part, index, option);
-      rememberOwnAnswer(decisionKeyOf(dec), answerText);
-      forgetInFlightAnswer(decisionKeyOf(dec), requestId);
+      acceptAnswer(decisionKeyOf(dec), requestId, answerText);
       void loadDecisions(true);
     } catch (err: unknown) {
       // Clear only this attempt's record: a newer confirmation keeps its own.
-      if (ownRequests.get(decisionKeyOf(dec)) === requestId) ownRequests.delete(decisionKeyOf(dec));
-      forgetInFlightAnswer(decisionKeyOf(dec), requestId);
+      settleAnswer(decisionKeyOf(dec), requestId);
       if (await showsNewerRevision(dec, err)) return;
       showActFailure(`answer:${key}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {
@@ -1543,12 +1457,10 @@
     if (!allPartsAnswered(dec)) return;
     const submittingKey = dec.parts[0] ? keyOf(dec, dec.parts[0], 0) : decisionKeyOf(dec);
     const requestId = newRequestId();
-    ownRequests.set(decisionKeyOf(dec), requestId);
+    answering.set(decisionKeyOf(dec), { requestId, held: [] });
     isSubmitting[submittingKey] = true;
     // The answer that is sent is the one named later, whatever the operator picks meanwhile.
     const answerText = ownAnswerText(dec);
-    // The words stand before the request waits, so an event that arrives first can name the answer.
-    rememberInFlightAnswer(decisionKeyOf(dec), requestId, answerText);
     try {
       if (dec.parts.length === 1) {
         const part = dec.parts[0];
@@ -1578,15 +1490,13 @@
         });
       }
       clearActFailure(`answer:${submittingKey}`);
-      rememberOwnAnswer(decisionKeyOf(dec), answerText);
-      forgetInFlightAnswer(decisionKeyOf(dec), requestId);
+      acceptAnswer(decisionKeyOf(dec), requestId, answerText);
       // An answer closes the decision, and its chat ends with it: the next decision inherits none.
       if (ownsChatOf(decisionKeyOf(dec))) hideDecisionChat();
       void loadDecisions(true);
     } catch (err: unknown) {
       // Clear only this attempt's record: a newer attempt keeps its own.
-      if (ownRequests.get(decisionKeyOf(dec)) === requestId) ownRequests.delete(decisionKeyOf(dec));
-      forgetInFlightAnswer(decisionKeyOf(dec), requestId);
+      settleAnswer(decisionKeyOf(dec), requestId);
       if (await showsNewerRevision(dec, err)) return;
       showActFailure(`answer:${submittingKey}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {

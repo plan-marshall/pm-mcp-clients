@@ -14,6 +14,7 @@
  * - A disabled act's binding moves focus to its control instead of running its handler.
  */
 
+import { untrack } from 'svelte';
 import { derived, get, writable, type Readable } from 'svelte/store';
 
 /** The scope order from highest to lowest dispatch priority. */
@@ -38,7 +39,8 @@ export interface ShortcutBinding {
   handler: (event: KeyboardEvent) => void;
   /**
    * Whether a `dialog` binding stands for an open dialog, which keeps the page's other shortcuts from
-   * firing; the default. `false` takes its own key before a dialog does and leaves the others alone.
+   * firing; the default. `false` leaves the others alone and takes its own key before the dialogs that
+   * were open when it was registered, which stand around it; a dialog opened since is on top and wins.
    */
   modal?: boolean;
   /** Optional guard predicate; when false the binding is skipped for this event. */
@@ -77,6 +79,8 @@ interface InternalEntry {
   steps: ParsedStep[];
   singleKey: boolean;
   order: number;
+  /** The dialogs that were open when a binding with `modal: false` was registered. */
+  dialogsAround: ReadonlySet<InternalEntry>;
 }
 
 const SEQUENCE_TIMEOUT_MS = 1500;
@@ -656,10 +660,29 @@ function matchesSingleStep(entry: InternalEntry, event: KeyboardEvent): boolean 
   return eventMatchesStep(step, event, Boolean(entry.binding.allowShift));
 }
 
-function hasActiveDialogEntry(): boolean {
-  return entries.some(
+/** @returns the bindings that stand for a dialog open now */
+function activeDialogEntries(): InternalEntry[] {
+  return entries.filter(
     (entry) =>
       entry.binding.scope === 'dialog' && entry.binding.modal !== false && isEntryActive(entry),
+  );
+}
+
+function hasActiveDialogEntry(): boolean {
+  return activeDialogEntries().length > 0;
+}
+
+/**
+ * Tells a dialog on top of a binding from one around it. The order of registration cannot: a dialog
+ * registers when it is mounted, often long before it opens.
+ *
+ * @param entry a registry entry
+ * @returns whether it has `modal: false` and a dialog was opened since it was registered
+ */
+function isBelowDialog(entry: InternalEntry): boolean {
+  return (
+    entry.binding.modal === false &&
+    activeDialogEntries().some((dialog) => !entry.dialogsAround.has(dialog))
   );
 }
 
@@ -735,7 +758,9 @@ export function dispatchShortcutEvent(scope: ShortcutScope, event: KeyboardEvent
   } else if (event.key === 'Escape') {
     resetSequenceState();
   }
-  const match = entriesForScope(scope).find((entry) => matchesSingleStep(entry, event));
+  const match = entriesForScope(scope).find(
+    (entry) => matchesSingleStep(entry, event) && !isBelowDialog(entry),
+  );
   if (match) {
     event.preventDefault();
     runEntry(match, event);
@@ -801,6 +826,9 @@ function detachScopeListenerIfEmpty(scope: ShortcutScope): void {
  * Registers a keyboard shortcut binding in its scope and returns its unregister callback.
  * Throws if the binding uses a browser or OS reserved combination.
  *
+ * The dialogs around a binding are those open at this moment. An `$effect` that registers one must
+ * not depend on them: it would run again when a dialog opens and take it for one around the binding.
+ *
  * @param binding shortcut definition
  * @returns cleanup function that removes this binding
  */
@@ -818,6 +846,7 @@ export function registerShortcut(binding: ShortcutBinding): () => void {
     steps,
     singleKey,
     order: ++registrationCounter,
+    dialogsAround: new Set(binding.modal === false ? untrack(activeDialogEntries) : []),
   };
   entries.push(entry);
   ensureScopeListener(binding.scope);

@@ -16,7 +16,6 @@
   import TriagePage, { type Level } from '../templates/TriagePage.svelte';
   import {
     apiClient,
-    normaliseReportItem,
     type IdentityMarkRecord,
     type ReportItem,
     type ReportsPage,
@@ -581,23 +580,9 @@
     }
     if (!isMounted || !handlesReportsViewEvent(event)) return;
     if (event === REPORTS_EVENTS.SENT) {
-      // The runtime announces a report wrapped as `{ report: … }`; a fixture may send it bare.
-      const payload = (data ?? {}) as { report?: ReportItem };
-      const received = payload.report ?? (data as ReportItem);
-      const newReport = received ? normaliseReportItem(received) : received;
-      if (newReport && newReport.id) {
-        if (!items.some((i) => i.id === newReport.id)) {
-          items = [newReport, ...items];
-          unreadCount++;
-          listEpoch++;
-          showArrivalNotice(newReport);
-        }
-      } else {
-        void loadReports();
-      }
+      void addArrivedReport((data as { report_id?: string } | null)?.report_id);
     } else if (event === REPORTS_EVENTS.READ) {
-      const readData = data as { report_id?: string; report_ids?: string[] };
-      const ids = readData?.report_ids || (readData?.report_id ? [readData.report_id] : []);
+      const ids = (data as { report_ids?: string[] } | null)?.report_ids ?? [];
       if (ids.length > 0) {
         // One read counts once, and the ids are taken before the list drops them. A report outside
         // the loaded page still counts: the server's unread count includes it, and a read of an
@@ -611,6 +596,28 @@
         void loadReports();
       }
     }
+  }
+
+  /**
+   * Puts an arrived report at the head of the list. The event names the report and its origin; the
+   * report itself is read, and where it cannot be, the list is.
+   *
+   * @param reportId the report the event names
+   */
+  async function addArrivedReport(reportId: string | undefined): Promise<void> {
+    const report = reportId ? await apiClient.getReport(reportId).catch(() => null) : null;
+    if (!isMounted) return;
+    if (!report?.id) {
+      void loadReports();
+      return;
+    }
+    if (items.some((shown) => shown.id === report.id)) return;
+    unreadCount++;
+    listEpoch++;
+    // Read on another client while its own read ran: the count took it off already.
+    if (countedReadIds.has(report.id)) return;
+    items = [report, ...items];
+    showArrivalNotice(report);
   }
 
   /**

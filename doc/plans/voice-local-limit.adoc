@@ -14,9 +14,9 @@ Status and dependencies:: in the link:README.adoc#packages[index], the only plac
 . The check's real-time factor and the longest recording in time in the onboarding contract and the machine's answer; the mock runtime offers a fast and a slow local model.
   Anchor: link:../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-speed[Model Work § Speech Transcription, real-time factor].
   Proof: contract tests against both models.
-. Both clients show the limit on the check line; the web app ends a recording of the local method at it and shows it while recording.
-  Anchor: link:../design/web-app/onboarding-steps-4-7.adoc#speech[Web App, Onboarding, The Speech Role]; link:../design/web-app/chat.adoc#microphone[Web App, Chat, The App's Microphone].
-  Proof: tests against the slow model stop a recording at the limit, and the fast model's recording runs to two minutes.
+. Both clients show the limit on the check line; the web app ends a recording of the local method at it and shows it while recording, and after a failed provider it offers the local model only for a recording no longer than the limit.
+  Anchor: link:../design/web-app/onboarding-steps-4-7.adoc#speech[Web App, Onboarding, The Speech Role]; link:../design/web-app/chat.adoc#microphone[Web App, Chat, The App's Microphone]; link:../specification/cli-and-security/03-web-app.adoc#web-voice-local-retry[CLI & Security § Voice Input, after a failed provider].
+  Proof: tests against the slow model stop a recording at the limit, and the fast model's recording runs to two minutes; after a failed provider, the slow model is offered for a recording within the limit and not for a longer one.
 
 == Trace
 

@@ -769,27 +769,34 @@ describe('ReportsView component', () => {
     render(ReportsView);
     await waitFor(() => expect(eventHandler).not.toBeNull());
 
-    eventHandler?.('report.sent', {
-      report: {
+    const arrived: ReportItem[] = [
+      {
         id: 'rep-0201',
         from: { project: 'pm-mcp-clients', epic: 'relay-hardening', plan: 'relay-docs' },
         kind: 'plan.started',
         subject: 'relay-docs started by relay-hardening (2 of 3 at once)',
         created_at: '2026-10-21T10:00:00Z',
         created: 'today 10:00',
-      } satisfies ReportItem,
-    });
-    eventHandler?.('report.sent', {
-      report: {
+      },
+      {
         id: 'rep-0202',
         from: { project: 'pm-mcp-clients', epic: 'relay-hardening' },
         kind: 'epic.launchable',
         subject: '2 plans can start now in relay-hardening',
         created_at: '2026-10-21T10:01:00Z',
         created: 'today 10:01',
-      } satisfies ReportItem,
-    });
+      },
+    ];
+    // The event names the report; the runtime serves it at its own address.
+    vi.spyOn(apiClient, 'getReport').mockImplementation(
+      async (id) => arrived.find((report) => report.id === id) as ReportItem,
+    );
+    eventHandler?.('report.sent', { report_id: 'rep-0201', kind: 'plan.started' });
+    eventHandler?.('report.sent', { report_id: 'rep-0202', kind: 'epic.launchable' });
 
+    await waitFor(() =>
+      expect(screen.queryByTestId('report-arrival-notice')).toHaveTextContent('2 new reports'),
+    );
     const notice = await screen.findByTestId('report-arrival-notice');
     expect(notice).toHaveAttribute('aria-live', 'polite');
     expect(notice).toHaveTextContent('2 new reports · relay-hardening');
@@ -1000,6 +1007,7 @@ describe('ReportsView component', () => {
       has_older: false,
       older_count: 0,
     };
+    vi.spyOn(apiClient, 'getReport').mockRejectedValue(new Error('HTTP 404'));
     eventHandler?.('report.sent', { report_id: 'rep-9001' });
 
     await waitFor(() => {
@@ -1158,7 +1166,7 @@ describe('ReportsView component', () => {
 
     // The runtime answers the request with an event that can overtake the HTTP response.
     expect(apiClient.markReportRead).toHaveBeenCalledWith('rep-0142');
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
 
     // The row stays, marked read, even though the event was handled before the request resolved.
     await waitFor(() => {
@@ -1210,7 +1218,7 @@ describe('ReportsView component', () => {
     await waitFor(() => expect(document.querySelector('.report-title')).not.toBeNull());
 
     // The runtime reports the read while the request is still in flight, so the read is counted.
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await tick();
     if (!rejectRead) throw new Error('the read request was never created');
     rejectRead(new Error('read failed'));
@@ -1242,7 +1250,7 @@ describe('ReportsView component', () => {
     await fireEvent.click(screen.getByRole('button', { name: /Mark all shown read/i }));
     // The runtime reports the retained row read while the act runs, so its marker survives the
     // failure; the operator closes the detail meanwhile, so nothing is left to keep the row for.
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await tick();
     runtimeStore.update((s) => ({
       ...s,
@@ -1284,7 +1292,7 @@ describe('ReportsView component', () => {
     // A reload starts, then the runtime reports the read of a row the reload will still serve.
     eventHandler?.('report.read', {});
     await waitFor(() => expect(releaseStale).toBeDefined());
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await tick();
     expect(document.querySelector('[data-report-id="rep-0142"]')).toBeNull();
 
@@ -1361,7 +1369,7 @@ describe('ReportsView component', () => {
     await fireEvent.click(screen.getByRole('button', { name: /Mark all shown read/i }));
     // The runtime reports the row read, so its marker survives the failure; its own read request
     // is still in flight.
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await tick();
     rejectMarkAll(new Error('mark all failed'));
     await waitFor(() => {
@@ -1521,7 +1529,7 @@ describe('ReportsView component', () => {
     });
 
     // The event overtakes the HTTP response and counts the read.
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await waitFor(() => {
       expect(screen.getByText(/2 unread/)).toBeInTheDocument();
     });
@@ -1560,7 +1568,7 @@ describe('ReportsView component', () => {
     });
 
     // The event for the same read arrives afterwards; it must not count it again.
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await tick();
     await tick();
 
@@ -1588,7 +1596,7 @@ describe('ReportsView component', () => {
 
     // The runtime also announces reads of the older page this view has not loaded; the server's
     // unread count includes them, so the unread count has to move.
-    eventHandler?.('report.read', { report_id: 'rep-0120' });
+    eventHandler?.('report.read', { report_ids: ['rep-0120'] });
     await waitFor(() => {
       expect(screen.getByText(/2 unread/)).toBeInTheDocument();
     });
@@ -1611,7 +1619,7 @@ describe('ReportsView component', () => {
       expect(document.querySelector('.report-title')).not.toBeNull();
     });
 
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await waitFor(() => {
       expect(screen.getByText(/2 unread/)).toBeInTheDocument();
     });
@@ -1636,13 +1644,13 @@ describe('ReportsView component', () => {
     render(ReportsView);
     await screen.findByText('Ended: merged (#214)');
 
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await waitFor(() => {
       expect(screen.getByText(/2 unread/)).toBeInTheDocument();
     });
 
     // A replayed event names a read that is already accounted for.
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await tick();
     await tick();
 
@@ -1653,7 +1661,7 @@ describe('ReportsView component', () => {
     render(ReportsView);
     await screen.findByText('Ended: merged (#214)');
 
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await waitFor(() => {
       expect(screen.getByText(/2 unread/)).toBeInTheDocument();
     });
@@ -1666,7 +1674,7 @@ describe('ReportsView component', () => {
     });
     await screen.findByText('Ended: merged (#214)');
 
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await waitFor(() => {
       expect(screen.getByText(/2 unread/)).toBeInTheDocument();
     });
@@ -2217,8 +2225,9 @@ describe('ReportsView component', () => {
     const markAllBtn = screen.getByRole('button', { name: /Mark all shown read/i });
     await fireEvent.click(markAllBtn);
 
-    eventHandler?.('report.sent', { report: arrivedReport });
-    await tick();
+    vi.spyOn(apiClient, 'getReport').mockResolvedValue(arrivedReport);
+    eventHandler?.('report.sent', { report_id: arrivedReport.id });
+    await screen.findByText('Arrived during request');
 
     if (!resolveMarkAll) throw new Error('markAllReportsRead was never called');
     resolveMarkAll();
@@ -2495,7 +2504,7 @@ describe('ReportsView component', () => {
     await fireEvent.click(screen.getByRole('button', { name: /Mark all shown read/i }));
 
     // The runtime reports the read of the retained row while the request is still in flight.
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await waitFor(() => {
       expect(screen.getByText(/2 unread/)).toBeInTheDocument();
     });
@@ -2532,7 +2541,7 @@ describe('ReportsView component', () => {
     });
 
     await fireEvent.click(screen.getByRole('button', { name: /Mark all shown read/i }));
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
     await waitFor(() => {
       expect(screen.getByText(/2 unread/)).toBeInTheDocument();
     });
@@ -2584,8 +2593,8 @@ describe('ReportsView component', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: /Mark all shown read/i }));
     // The retained row and a row outside the detail are read while the request runs.
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
-    eventHandler?.('report.read', { report_id: 'rep-0139' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
+    eventHandler?.('report.read', { report_ids: ['rep-0139'] });
     await waitFor(() => {
       expect(screen.getByText(/1 unread/)).toBeInTheDocument();
     });
@@ -2613,7 +2622,7 @@ describe('ReportsView component', () => {
     );
     expect(screen.getByText(/1 unread/)).toBeInTheDocument();
     // The reload kept the read in flight counted, so a repeated event for it moves no count.
-    eventHandler?.('report.read', { report_id: 'rep-0139' });
+    eventHandler?.('report.read', { report_ids: ['rep-0139'] });
     await tick();
     await tick();
     expect(screen.getByText(/1 unread/)).toBeInTheDocument();
@@ -2646,8 +2655,8 @@ describe('ReportsView component', () => {
     await waitFor(() => expect(document.querySelector('.report-title')).not.toBeNull());
 
     await fireEvent.click(screen.getByRole('button', { name: /Mark all shown read/i }));
-    eventHandler?.('report.read', { report_id: 'rep-0142' });
-    eventHandler?.('report.read', { report_id: 'rep-0139' });
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
+    eventHandler?.('report.read', { report_ids: ['rep-0139'] });
     await waitFor(() => expect(screen.getByText(/1 unread/)).toBeInTheDocument());
 
     // A reload lands first and serves two unread rows, one of them only this response marks read.

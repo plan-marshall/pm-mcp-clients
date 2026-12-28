@@ -262,7 +262,8 @@ describe('SettingsView component', () => {
     const { revokedInfo, revokedInfoAssumed } = get(runtimeStore);
     expect(revokedInfo).toMatchObject({
       reason: 'device_revoked',
-      revoked_by: 'Firefox on mbp-oliver',
+      channel: 'web',
+      device: 'Firefox on mbp-oliver',
     });
     expect(Date.parse(revokedInfo?.revoked_at ?? '')).toBeGreaterThanOrEqual(before);
     expect(revokedInfoAssumed).toBe(true);

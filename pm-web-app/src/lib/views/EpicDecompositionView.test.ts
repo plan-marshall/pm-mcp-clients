@@ -60,6 +60,14 @@ function cut(overrides: Partial<EpicDecomposition> = {}): EpicDecomposition {
   };
 }
 
+/** @param epicId an epic @returns the payload that says its cut changed, with its envelope */
+function cutChangedOf(epicId: string) {
+  return {
+    state: 'epic.review',
+    scope: { kind: 'epic', id: epicId, project_id: 'plan-marshall' },
+  };
+}
+
 /**
  * @param projectId the project the epic belongs to, per its resource
  * @returns an epic resource with the members this view reads
@@ -216,9 +224,9 @@ describe('EpicDecompositionView', () => {
   });
 
   it('reuses the epic’s project on an event-driven reload', async () => {
-    let deliver: ((event: string) => void) | undefined;
+    let deliver: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      deliver = callback as (event: string) => void;
+      deliver = callback;
       return () => {};
     });
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(epicResource('plan-marshall'));
@@ -227,17 +235,33 @@ describe('EpicDecompositionView', () => {
     render(EpicDecompositionView);
     await screen.findByTestId('plan-relay-cursor-order');
 
-    deliver?.('epic.decomposition_updated');
+    deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
     await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2));
     expect(get).toHaveBeenLastCalledWith('plan-marshall', 'relay-hardening');
     // The epic's resource is read once per epic: the event-driven reload reuses its project.
     expect(apiClient.getEpicResource).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the loading state when a reload overtakes the first read', async () => {
-    let deliver: ((event: string) => void) | undefined;
+  it('keeps its cut when the cut of another epic changed', async () => {
+    let deliver: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      deliver = callback as (event: string) => void;
+      deliver = callback;
+      return () => {};
+    });
+    const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    render(EpicDecompositionView);
+    await screen.findByTestId('plan-relay-cursor-order');
+    read.mockClear();
+
+    deliver?.('epic.decomposition_changed', cutChangedOf('platform-setup'));
+
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('leaves the loading state when a reload overtakes the first read', async () => {
+    let deliver: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      deliver = callback;
       return () => {};
     });
     let releaseFirst: ((value: EpicResource) => void) | undefined;
@@ -252,7 +276,7 @@ describe('EpicDecompositionView', () => {
     await vi.waitFor(() => expect(apiClient.getEpicResource).toHaveBeenCalledTimes(1));
 
     // The event's reload answers before the first read: the cut must leave the skeleton.
-    deliver?.('epic.decomposition_updated');
+    deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
     expect(await screen.findByTestId('plan-relay-cursor-order')).toBeInTheDocument();
 
     // The overtaken first read answers late: it must not restore the skeleton.
@@ -694,9 +718,9 @@ describe('EpicDecompositionView', () => {
 
   it('shows neither the previous cut, its banner nor its error after a switch, and keeps the new epic’s acts usable', async () => {
     let releaseB: ((value: EpicResource) => void) | undefined;
-    let onEvent: ((event: string) => void) | undefined;
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback as (event: string) => void;
+      onEvent = callback;
       return () => {};
     });
     vi.spyOn(apiClient, 'getEpicResource').mockImplementation((id: string) =>
@@ -754,7 +778,7 @@ describe('EpicDecompositionView', () => {
 
     // A's own refresh then fails: its load error stands beside the read-back and the waiting request.
     aFails = true;
-    onEvent?.('epic.decomposition_updated');
+    onEvent?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
     await screen.findByTestId('decomposition-error');
 
     runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
@@ -805,7 +829,7 @@ describe('EpicDecompositionView', () => {
     // A's refresh then fails, and the route leaves the decomposition: no failed read of the epic
     // stands as the empty view's error.
     aFails = true;
-    onEvent?.('epic.decomposition_updated');
+    onEvent?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
     await screen.findByTestId('decomposition-error');
     runtimeStore.update((s) => ({ ...s, selectedEpicId: null }));
     await vi.waitFor(() => expect(screen.queryByTestId('decomposition-error')).toBeNull());

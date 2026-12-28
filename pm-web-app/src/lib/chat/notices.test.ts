@@ -106,9 +106,9 @@ const NOTICES: Array<[key: string, en: string, de: string]> = [
     '{id} ist beantwortet; der Chat endet mit ihr.',
   ],
   [
-    'decision.chat.withdrawn',
-    '{id} is closed: the revision removed the need for it ({reason}); the chat has ended with it.',
-    '{id} ist geschlossen: die Überarbeitung hat sie überflüssig gemacht ({reason}); der Chat endet mit ihr.',
+    'decision.chat.withdrawn_plain',
+    '{id} is closed: the revision removed the need for it; the chat has ended with it.',
+    '{id} ist geschlossen: die Überarbeitung hat sie überflüssig gemacht; der Chat endet mit ihr.',
   ],
   [
     'decision.outcome.answered_elsewhere_no_device',

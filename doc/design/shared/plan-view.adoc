@@ -181,7 +181,7 @@ Selecting a task of a leaf shows what its worker does, as it does it (link:../..
 |The tool and its target, a file or a command.
 
 |`tool_result`
-|No row of its own. Its size, and `failed` where the call failed, stand on the row of the call it answers (`failed · 4 KB`): the earliest call of the same attempt that has no result yet. A call without a result is drawn without them. The content of a result is never shown.
+|No row of its own. Its size, and `failed` where the call failed, stand on the row of the call it answers (`failed · 4 KB`). A result with a `call_id`, the harness's own id of the call, belongs to the call of the same attempt with the same `call_id`; where no call has it, the result is drawn at no call. A result without a `call_id` belongs to the earliest call of the same attempt that has no `call_id` and no result yet. A `call_id` that is empty or longer than 128 characters counts as none. It is compared only and never shown. A call without a result is drawn without size and failure. The content of a result is never shown.
 
 |`file_changed`
 |The path of the file.

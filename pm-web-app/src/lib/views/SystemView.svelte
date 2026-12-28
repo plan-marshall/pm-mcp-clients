@@ -54,16 +54,30 @@
   let selectedProject = $state<string>('');
   let selectedGroupBy = $state<'model' | 'role'>('model');
 
+  /** The places of the check list an upgrade walks through. */
+  const UPGRADE_STEPS = ['fetch', 'verify', 'install', 'wait', 'stop', 'start'] as const;
+
+  /** The place in the check list each step of `runtime.upgrading` stands for. */
+  const PLACE_OF_STEP: Readonly<Record<string, (typeof UPGRADE_STEPS)[number]>> = {
+    fetching: 'fetch',
+    verifying: 'verify',
+    unpacking: 'install',
+    switching: 'install',
+    draining: 'wait',
+  };
+
   /** Where the upgrade is: offered, consented to, running, failed, or waiting to reload. */
   type UpgradePhase = 'idle' | 'consent' | 'progress' | 'withdrawn' | 'failed' | 'reload';
   let upgradePhase = $state<UpgradePhase>('idle');
   let upgradeInfo = $state<{
     version?: string;
+    /** The place in the check list the upgrade reached, one of {@link UPGRADE_STEPS}. */
     step?: string;
     installed?: string;
     withdrawable?: boolean;
     reason?: string;
-    restored?: string;
+    /** Whether the runtime went back to the installed release after the new one did not start. */
+    rolledBack?: boolean;
   }>({});
   let reloadWaitsForInput = $state(false);
   /**
@@ -81,16 +95,6 @@
 
   let unsubscribeEvents: (() => void) | null = null;
   let isMounted = true;
-
-  /**
-   * Who stopped the runtime and when, where the runtime recorded both; `null` otherwise, and the
-   * stopped page then says only that the runtime is stopped rather than inventing either.
-   */
-  const stoppedBy = $derived.by(() => {
-    const info = $runtimeStore.stoppedInfo;
-    const time = formatTime(info?.time, 'short', $currentLocale);
-    return info?.who && time ? { who: info.who, time } : null;
-  });
 
   /**
    * Reads the filters the browser remembered, keeping only values this view understands.
@@ -231,13 +235,23 @@
       return;
     }
     if (event === 'runtime.upgrading') {
+      const { version, step, withdrawable } = (data ?? {}) as {
+        version?: string;
+        step?: string;
+        withdrawable?: boolean;
+      };
       upgradePhase = 'progress';
-      upgradeInfo = { ...upgradeInfo, ...((data ?? {}) as typeof upgradeInfo) };
+      upgradeInfo = {
+        ...upgradeInfo,
+        version: version ?? upgradeInfo.version,
+        step: PLACE_OF_STEP[step ?? ''] ?? upgradeInfo.step,
+        withdrawable,
+      };
       return;
     }
     if (event === 'runtime.upgraded') {
-      const info = (data ?? {}) as { version?: string };
-      upgradeInfo = { ...upgradeInfo, version: info.version ?? upgradeInfo.version };
+      const { to_version: version } = (data ?? {}) as { to_version?: string };
+      upgradeInfo = { ...upgradeInfo, version: version ?? upgradeInfo.version };
       upgradePhase = 'reload';
       reloadWaitsForInput = false;
       void loadSnapshot(false);
@@ -245,8 +259,13 @@
       return;
     }
     if (event === 'runtime.upgrade_failed') {
+      const { version, reason, rolled_back: rolledBack } = (data ?? {}) as {
+        version?: string;
+        reason?: string;
+        rolled_back?: boolean;
+      };
       upgradePhase = 'failed';
-      upgradeInfo = { ...upgradeInfo, ...((data ?? {}) as typeof upgradeInfo) };
+      upgradeInfo = { ...upgradeInfo, version: version ?? upgradeInfo.version, reason, rolledBack };
       return;
     }
   }
@@ -321,8 +340,7 @@
         if (when === 'drain') {
           runtimeStore.update((s) => ({ ...s, isDraining: true }));
         } else {
-          // This stop has no recorded attribution yet: a previous stop's must not be shown for it.
-          runtimeStore.update((s) => ({ ...s, isStopped: true, stoppedInfo: null }));
+          runtimeStore.update((s) => ({ ...s, isStopped: true }));
         }
       } else {
         await apiClient.stopRuntime(when, 'restart');
@@ -348,6 +366,7 @@
       step: 'fetch',
       installed: snapshot?.runtime.version,
       withdrawable: true,
+      rolledBack: false,
     };
     upgradePhase = 'progress';
     try {
@@ -456,26 +475,33 @@
    * @returns the step index the upgrade reached, for the check list
    */
   let upgradeStepIndex = $derived.by(() => {
-    const order = ['fetch', 'verify', 'install', 'wait', 'stop', 'start'];
-    const index = order.indexOf(upgradeInfo.step ?? '');
-    return index < 0 ? 0 : index;
+    const index = UPGRADE_STEPS.findIndex((step) => step === upgradeInfo.step);
+    return Math.max(index, 0);
   });
 
-  /** @returns the catalogue key of the failure the upgrade reported */
-  function upgradeFailureKey(): string {
-    if (upgradeInfo.step === 'start') {
-      return upgradeInfo.restored ? 'system.upgrade.failed_start' : 'system.upgrade.failed_both';
-    }
-    return 'system.upgrade.failed_before';
-  }
+  /**
+   * The sentence of a failed upgrade: a rollback says that the new release did not start and the
+   * installed one runs again; without one nothing was changed. The event names no step, so a client
+   * that saw none says the reason alone.
+   */
+  const upgradeFailure = $derived.by(() => {
+    const reason = upgradeInfo.reason ?? $t('system.figure.unavailable');
+    const releases = {
+      version: upgradeInfo.version ?? '',
+      reason,
+      installed: upgradeInfo.installed ?? snapshot?.runtime.version ?? '',
+    };
+    if (upgradeInfo.rolledBack) return $t('system.upgrade.failed_start', releases);
+    if (!upgradeInfo.step) return reason;
+    return $t('system.upgrade.failed_before', { ...releases, step: upgradeInfo.step });
+  });
 
   /**
    * @param step the upgrade step
    * @returns its place in the check list
    */
   function stepState(step: string): 'done' | 'running' | 'pending' {
-    const order = ['fetch', 'verify', 'install', 'wait', 'stop', 'start'];
-    const index = order.indexOf(step);
+    const index = UPGRADE_STEPS.findIndex((place) => place === step);
     if (index < upgradeStepIndex) return 'done';
     if (index === upgradeStepIndex) return 'running';
     return 'pending';
@@ -789,7 +815,7 @@
           })}
         </h2>
         <ul class="upgrade-steps list-rows" data-testid="upgrade-steps">
-          {#each ['fetch', 'verify', 'install', 'wait', 'stop', 'start'] as step}
+          {#each UPGRADE_STEPS as step (step)}
             {@const state = stepState(step)}
             <li class="upgrade-step list-row upgrade-step--{state}" data-testid={`upgrade-step-${step}`}>
               <span class="upgrade-step__glyph" aria-hidden="true">
@@ -810,7 +836,7 @@
           {/each}
         </ul>
         <div class="upgrade-panel__actions">
-          {#if upgradeInfo.withdrawable !== false && upgradeStepIndex < 2}
+          {#if upgradeInfo.withdrawable}
             <Button variant="secondary" loading={isWithdrawingUpgrade} onclick={withdrawUpgrade}>
               {$t('system.upgrade.withdraw')}
             </Button>
@@ -835,13 +861,7 @@
         data-testid="upgrade-failed"
       >
         <p>
-          {$t(upgradeFailureKey(), {
-            version: upgradeInfo.version ?? '',
-            step: upgradeInfo.step ?? '',
-            reason: upgradeInfo.reason ?? $t('system.figure.unavailable'),
-            installed:
-              upgradeInfo.restored ?? upgradeInfo.installed ?? snapshot?.runtime.version ?? '',
-          })}
+          {upgradeFailure}
         </p>
         <div class="upgrade-panel__actions">
           <Button variant="secondary" onclick={dismissUpgrade}>
@@ -887,9 +907,7 @@
     {:else if $runtimeStore.isStopped}
       <div class="stopped-panel" role="region" aria-label={$t('system.stopped.region')}>
         <h2 class="stopped-title">
-          {stoppedBy
-            ? $t('system.stopped.title', { who: stoppedBy.who, time: stoppedBy.time })
-            : $t('system.stopped.title_plain')}
+          {$t('system.stopped.title_plain')}
         </h2>
         <p class="stopped-desc">
           {$t('system.stopped.how', { command: 'pm-operator runtime start' })}

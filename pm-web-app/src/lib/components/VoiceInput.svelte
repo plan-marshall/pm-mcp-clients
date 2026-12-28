@@ -173,8 +173,9 @@
   // A method another device withdrew ends the dictation it runs.
   $effect(() => dictation.allow(usable));
 
-  // `Escape` cancels the recording and nothing else: the binding registered last wins over the one
-  // of a dialog around the field, and the event does not reach a panel that closes on it.
+  // `Escape` cancels the recording and nothing else: the binding wins over the one of a dialog around
+  // the field, and the event does not reach a panel that closes on it. A dialog opened over the
+  // recording since, such as the command palette, takes `Escape` first (`modal: false`).
   $effect(() => {
     if (!open) return;
     return registerShortcut({
