@@ -19,6 +19,15 @@ import path from 'node:path';
 import { APP, OUT, axe, enter, launch, measure, mock, newPage, open, pairStorage, play, settle } from './lib.mjs';
 
 const args = process.argv.slice(2);
+// A word the tool does not know is an error: a pass that ran without its tag has overwritten the main pictures.
+const KNOWN = { flags: ['all', 'rest', 'axe', 'controls', 'scrolled', 'window', 'forced-colors', 'reduced-motion'], values: ['ids', 'routes', 'areas', 'variants', 'limit', 'tag', 'media'] };
+for (let i = 0; i < args.length; i += 1) {
+  const name = args[i].replace(/^--/, '');
+  if (!args[i].startsWith('--') || !(KNOWN.flags.includes(name) || KNOWN.values.includes(name))) {
+    throw new Error(`unknown argument "${args[i]}"; known: ${[...KNOWN.flags, ...KNOWN.values].map((n) => `--${n}`).join(' ')}`);
+  }
+  if (KNOWN.values.includes(name)) i += 1;
+}
 const flag = (name) => args.includes(`--${name}`);
 const value = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
 const listOf = (name) => (value(name) ?? '').split(',').filter(Boolean);
@@ -70,7 +79,9 @@ const hashes = new Map();
  * @returns {Promise<{file: string, sameAs?: string}>} the file and the earlier picture with the same pixels
  */
 async function shoot(page, name, options = {}) {
-  const buffer = await page.screenshot({ animations: 'disabled', fullPage: !flag('window'), ...options });
+  const take = () => page.screenshot({ animations: 'disabled', fullPage: !flag('window'), ...options });
+  // One more try: a picture that timed out once is as a rule there the second time.
+  const buffer = await take().catch(take);
   const hash = crypto.createHash('sha1').update(buffer).digest('hex');
   const file = `${name}.png`;
   fs.writeFileSync(path.join(shots, file), buffer);

@@ -14,7 +14,7 @@ tree has no row. Rows marked `rest` are the resting state of a route.
 | Rows | Every resting row; for the views changed since the baseline (`git diff --stat <baseline pin>..$COMMIT -- pm-web-app/src`: only the names of the changed files are read, `routes/<route>` and `lib/views/<view>` name the view; a change that names none counts for every view), all their rows: overlays, states, errors | Every row of the list, and the screens the design and the use cases describe that the list does not hold (each becomes a row, a completeness finding or a `mock limit`) |
 | Variants | `1440:en:light` and `390:en:dark` | Sixteen a row: 1440, 1024, 768, 390 in `en` and `de`, light and dark |
 | Controls | Not separately | `--controls`: hover and focus of every control, disabled where it is |
-| Preferences | None | One pass each with `--forced-colors`, `--media print`, `--reduced-motion` over the resting rows |
+| Preferences | None | One pass each with `--forced-colors`, `--media print`, `--reduced-motion` over the resting rows at `1440:en:light` and `390:en:dark`; each pass names its pictures by itself (`forced`, `print`, `still`) |
 | Scrolled parts | `--scrolled` on the resting rows | `--scrolled` on all |
 | Tasks | Five by mouse, one by keyboard | All, by mouse, by keyboard and at 390, and each kind of source for a plan and an epic |
 | Change under the eye, hard content | Only for the changed views | All (below) |
@@ -48,7 +48,8 @@ Run from the main checkout with the session sourced; the scripts read `$WT`, `$O
 S=.claude/skills/ui-audit/scripts
 node $S/web/capture.mjs --rest --variants 1440:en:light,390:en:dark --axe --scrolled     # normal, resting rows
 node $S/web/capture.mjs --routes '/plans/[id]' --variants 1440:en:light,390:en:dark --axe  # a changed view, all rows
-node $S/web/capture.mjs --all --variants <the sixteen> --axe --controls --scrolled       # full
+V=$(for w in 1440 1024 768 390; do for l in en de; do for t in light dark; do printf '%s:%s:%s,' $w $l $t; done; done; done)
+node $S/web/capture.mjs --all --variants "${V%,}" --axe --controls --scrolled           # full: the sixteen
 node $S/manifest.mjs --sample 30 && node $S/sheets.mjs && node $S/viewer.mjs
 ```
 

@@ -33,7 +33,7 @@ for (const name of required) {
   if (!head(name)) faults.push(`the head has no "${name}:" line`);
 }
 
-if (/PLACEHOLDER|TODO|<(the|a|an|each|rows|commit|date|client|kind|mode|epic|path) [a-z ]*>|<(commit|date|client|kind|mode|epic|path)>/.test(text.split(/^## /m)[0])) faults.push('the head still holds a placeholder');
+if (/PLACEHOLDER|TODO|@[A-Z_]+@|<(the|a|an|each|rows|commit|date|client|kind|mode|epic|path) [a-z ]*>|<(commit|date|client|kind|mode|epic|path)>/.test(text.split(/^## /m)[0])) faults.push('the head still holds a placeholder');
 // A finding: "### WV-012 · major · title", then its lines up to the next heading.
 const findings = [];
 const blocks = whole.split(/^(?=#{2,3} )/m);

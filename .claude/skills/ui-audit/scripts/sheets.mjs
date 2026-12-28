@@ -1,6 +1,7 @@
 // Puts the pictures of the manifest on contact sheets, sixteen a sheet, each with its row and variant below it, so
 // that a whole view is compared at a glance and a single picture is opened only where the sheet shows something.
-// usage: node sheets.mjs [--by row|variant]      needs the sourced session and manifest.json; writes $OUT/sheets/
+// The cuts of single controls are left out unless --controls is given: among them a row's variants are not found.
+// usage: node sheets.mjs [--by row|variant] [--controls]   needs the sourced session and manifest.json; writes $OUT/sheets/
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -10,7 +11,10 @@ if (!OUT || !modules) throw new Error('source the session.env that prepare.sh wr
 const { chromium } = await import(`${modules}/playwright/index.mjs`);
 // Default: a web row's variants on one sheet; terminal captures by size and language, as a terminal row is one capture.
 const by = process.argv.includes('--by') ? process.argv[process.argv.indexOf('--by') + 1] : undefined;
-const { pictures } = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8'));
+const withControls = process.argv.includes('--controls');
+const pictures = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8')).pictures.filter(
+  (picture) => withControls || !picture.file.includes('__ctl-'),
+);
 
 const groups = new Map();
 for (const picture of pictures) {
@@ -19,6 +23,8 @@ for (const picture of pictures) {
   groups.set(key, [...(groups.get(key) ?? []), picture]);
 }
 const sheets = path.join(OUT, 'sheets');
+// Sheets of an earlier manifest would be taken for this one's.
+fs.rmSync(sheets, { recursive: true, force: true });
 fs.mkdirSync(sheets, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });

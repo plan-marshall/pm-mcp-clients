@@ -9,6 +9,15 @@ import path from 'node:path';
 import { OUT, enter, launch, newPage, open, pairStorage, play, settle } from './lib.mjs';
 
 const args = process.argv.slice(2);
+// A word the tool does not know is an error: a pass that ran without its tag has overwritten the main pictures.
+const KNOWN = { flags: [], values: ['ids', 'variant', 'max', 'keys'] };
+for (let i = 0; i < args.length; i += 1) {
+  const name = args[i].replace(/^--/, '');
+  if (!args[i].startsWith('--') || !(KNOWN.flags.includes(name) || KNOWN.values.includes(name))) {
+    throw new Error(`unknown argument "${args[i]}"; known: ${[...KNOWN.flags, ...KNOWN.values].map((n) => `--${n}`).join(' ')}`);
+  }
+  if (KNOWN.values.includes(name)) i += 1;
+}
 const value = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback);
 const [width, lang, theme] = value('variant', '1440:en:light').split(':');
 const variant = { width: Number(width), lang, theme };
