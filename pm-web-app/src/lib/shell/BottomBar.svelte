@@ -41,8 +41,12 @@
   /** The shown route, so a change of page closes the sheet (a Back would leave it over it). */
   const currentRoute = $derived($runtimeStore.currentRoute);
 
+  /** Whether the page carries the bar; the sheet closes with it and does not come back with it. */
+  const leadsOn = $derived(pageLeadsOn($runtimeStore));
+
   $effect(() => {
     void currentRoute;
+    void leadsOn;
     sheetOpen = false;
   });
 
@@ -73,7 +77,7 @@
   }
 </script>
 
-{#if pageLeadsOn($runtimeStore)}
+{#if leadsOn}
   <nav class="bottom-bar" data-testid="bottom-bar" aria-label={$t('web.frame.bottom.label')}>
     {#each BOTTOM_ITEMS as item (item.id)}
       <NavLink

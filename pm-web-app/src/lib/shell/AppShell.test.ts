@@ -1,12 +1,13 @@
 import path from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
+import { get } from 'svelte/store';
 import AppShell from './AppShell.svelte';
 import FilterInput from '../components/FilterInput.svelte';
 import SideColumn from '../templates/SideColumn.svelte';
 import { runtimeStore } from '../stores/runtime';
-import { commandPaletteOpen } from '../stores/searchIndex';
+import { commandPaletteOpen, searchIndexStore } from '../stores/searchIndex';
 import { clearAllShortcuts } from '../components/shortcuts';
 import { makeRuntimeState } from '../test/runtimeState';
 import { currentLocale, messagesStore } from '../i18n';
@@ -91,6 +92,31 @@ describe('AppShell', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
 
     expect(await screen.findByTestId('command-palette')).toBeInTheDocument();
+  });
+
+  // The frame withdraws both dialogs with the rail; the runtime's return must not open them again.
+  it.each([
+    ['the command palette', { key: 'k', metaKey: true }, 'command-palette'],
+    ['the shortcut help', { key: '?' }, 'shortcut-help-dialog'],
+  ])('keeps %s closed after a break of the runtime', async (_dialog, key, testid) => {
+    arrange(true);
+    render(AppShell, { props: { content } });
+    await fireEvent.keyDown(document.body, key);
+    expect(await screen.findByTestId(testid)).toBeInTheDocument();
+    if (testid === 'command-palette') {
+      await fireEvent.input(screen.getByRole('combobox'), { target: { value: 'relay' } });
+      expect(get(searchIndexStore).text).toBe('relay');
+    }
+
+    runtimeStore.update((state) => ({ ...state, isOffline: true }));
+    await tick();
+    expect(screen.queryByTestId(testid)).toBeNull();
+    runtimeStore.update((state) => ({ ...state, isOffline: false }));
+    await tick();
+
+    expect(screen.getByTestId('nav-rail')).toBeInTheDocument();
+    expect(screen.queryByTestId(testid)).toBeNull();
+    expect(get(searchIndexStore).text).toBe('');
   });
 
   it('makes the shell regions inert while the phone chat takes the screen', async () => {

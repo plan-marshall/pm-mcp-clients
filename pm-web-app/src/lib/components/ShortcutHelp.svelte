@@ -59,8 +59,8 @@
     })).filter((group) => group.items.length > 0),
   );
 
-  onMount(() =>
-    registerShortcut({
+  onMount(() => {
+    const unregister = registerShortcut({
       id: 'global.help',
       scope: 'global',
       keys: '?',
@@ -68,8 +68,13 @@
       handler: () => {
         openShortcutHelp();
       },
-    }),
-  );
+    });
+    return () => {
+      unregister();
+      // The frame withdraws the dialog with the rail; it must not come back open.
+      closeShortcutHelp();
+    };
+  });
 </script>
 
 <Dialog

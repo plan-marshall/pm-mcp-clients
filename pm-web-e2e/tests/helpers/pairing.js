@@ -39,11 +39,11 @@ export async function openPairingCode(request) {
 }
 
 /**
- * Empties the browser's storage and keeps the two values a browser is asked for once.
+ * Empties the browser's storage and keeps the two values of a browser that has chosen both.
  *
- * A browser without its theme or its language is asked for them right after its pairing, before
- * the app opens (`entry.adoc`, The First Call). A spec about anything else starts as a browser that
- * was asked before; `pairing.spec.js` covers the call itself.
+ * The design asks a browser once for its theme and its language, right after its pairing
+ * (`entry.adoc`, The First Call). A spec about anything else starts as a browser that has chosen,
+ * so it reads the same before and after that call is built.
  *
  * @param page the Playwright page, on an address of the app
  */

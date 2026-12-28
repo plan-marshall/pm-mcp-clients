@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import path from 'node:path';
+import { tick } from 'svelte';
 import { render, fireEvent } from '@testing-library/svelte';
 import BottomBar from './BottomBar.svelte';
 import * as runtime from '../stores/runtime';
@@ -126,6 +127,21 @@ describe('BottomBar component', () => {
       expect(document.activeElement).toBe(getByTestId('bottom-more'));
     },
   );
+
+  it('keeps the More sheet closed after a break of the runtime', async () => {
+    openRoute('overview');
+    const { getByTestId, queryByRole } = renderBar();
+    await fireEvent.click(getByTestId('bottom-more'));
+    expect(queryByRole('dialog')).toBeInTheDocument();
+
+    runtimeStore.update((state) => ({ ...state, isOffline: true }));
+    await tick();
+    runtimeStore.update((state) => ({ ...state, isOffline: false }));
+    await tick();
+
+    expect(getByTestId('bottom-more')).toHaveAttribute('aria-expanded', 'false');
+    expect(queryByRole('dialog')).toBeNull();
+  });
 
   it('calls openAttention when What waits is clicked', async () => {
     openRoute('overview');
