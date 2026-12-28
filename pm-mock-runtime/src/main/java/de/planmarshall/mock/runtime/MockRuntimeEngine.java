@@ -240,6 +240,7 @@ import de.planmarshall.mock.http.MockHttpResponse;
 import de.planmarshall.mock.junit5.MockRuntimeLogMessages;
 import de.planmarshall.mock.scenario.CatalogueMembers;
 import de.planmarshall.mock.scenario.LinkDefinition;
+import de.planmarshall.mock.scenario.PlanWaits;
 import de.planmarshall.mock.scenario.RouteDefinition;
 import de.planmarshall.mock.scenario.Scenario;
 import de.planmarshall.mock.scenario.ScenarioLoader;
@@ -411,8 +412,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             Pattern.compile("/api/v1/(reports|decisions)(/[^/]+)?"));
     private static final String MESSAGE_MARK_UNUSABLE =
             "A mark needs two letters and a known colour, and a glyph only from the set";
-    private static final String PROJECT_ROUTE_PREFIX = "GET /api/v1/projects/";
-    private static final String SEGMENT_ENDED = "/ended";
+    private static final String PROJECT_ROUTE_PREFIX = ScenarioLoader.PROJECT_ROUTE_PREFIX;
+    private static final String SEGMENT_ENDED = ScenarioLoader.SEGMENT_ENDED;
     private static final String KEY_ITEMS = "items";
     private static final String KEY_NEEDS_OPERATOR = "needs_operator";
     private static final String REBASE_ONTO_MAIN = "Rebase onto main";
@@ -9144,7 +9145,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private static boolean isProjectDetailRoute(String routeKey) {
-        return routeKey.startsWith(PROJECT_ROUTE_PREFIX) && !routeKey.endsWith(SEGMENT_ENDED);
+        return ScenarioLoader.isProjectDetailRoute(routeKey);
     }
 
     private static boolean isEndedRoute(String routeKey) {

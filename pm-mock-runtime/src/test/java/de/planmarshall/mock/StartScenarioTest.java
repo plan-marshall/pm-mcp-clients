@@ -112,7 +112,7 @@ class StartScenarioTest {
     }
 
     @Test
-    @DisplayName("starts a plan from a description and broadcasts plan.started")
+    @DisplayName("starts a plan from a description and broadcasts scope.started")
     void shouldStartPlanFromDescription() throws Exception {
         try (var runtime = MockRuntime.start(state("start.sources"))) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -173,7 +173,7 @@ class StartScenarioTest {
     }
 
     @Test
-    @DisplayName("starts an epic and broadcasts epic.started")
+    @DisplayName("starts an epic and broadcasts scope.started")
     void shouldStartEpic() throws Exception {
         try (var runtime = MockRuntime.start(state("start.sources"))) {
             var client = new UnixSocketHttpClient(runtime.socketPath());

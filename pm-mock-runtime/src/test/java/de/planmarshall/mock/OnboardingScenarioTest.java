@@ -166,7 +166,7 @@ class OnboardingScenarioTest {
     class GuidedRun {
 
         @Test
-        @DisplayName("steps the aspects, holds on a declined consent, and broadcasts step_completed")
+        @DisplayName("steps the aspects, holds on a declined consent, and broadcasts progress.changed")
         void shouldStepThroughTheAspects() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());

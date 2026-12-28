@@ -229,7 +229,7 @@ class StartRegistryTest {
     class Adopting {
 
         @Test
-        @DisplayName("adopts an offered epic: the start ends created and broadcasts epic.started")
+        @DisplayName("adopts an offered epic: the start ends created and broadcasts scope.started")
         void adoptsTheEpic() throws Exception {
             var epicId = lowerLetters();
             var title = lowerLetters();
@@ -431,7 +431,7 @@ class StartRegistryTest {
         }
 
         @Test
-        @DisplayName("creates the plan under the id the operator set and broadcasts plan.started")
+        @DisplayName("creates the plan under the id the operator set and broadcasts scope.started")
         void createsUnderTheOperatorsId() throws Exception {
             var entryId = seedPlanEntry();
             registry.act(entryId, "add_description", Map.of("text", lowerLetters()));
@@ -465,7 +465,7 @@ class StartRegistryTest {
         }
 
         @Test
-        @DisplayName("creates an epic and broadcasts epic.started")
+        @DisplayName("creates an epic and broadcasts scope.started")
         void createsAnEpic() throws Exception {
             var entryId = seedEpicEntry(null, null, null);
             registry.act(entryId, "add_description", Map.of("text", lowerLetters()));

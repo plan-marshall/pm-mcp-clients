@@ -140,11 +140,11 @@ class ConsoleNeedsNoticeTest {
         console.applyConsoleEvent("decision.opened", Map.of(
                             "event", "decision.opened", "scope", Map.of("kind", "plan", "id", plan),
                             "address", plan + "/" + decision, "revision", 1), reader);
-        console.applyConsoleEvent("needs_operator.changed", Map.of(
-                            "event", "needs_operator.changed", "scope", Map.of("kind", "plan", "id", plan),
-                            "kind", "plan", "id", plan, "needs_operator", Map.of("count", 1, "items",
-                                                List.of(item("decision", "/api/v1/plans/" + plan + "/decisions/" + decision)))),
-                            reader);
+        var scope = Map.of("kind", "plan", "id", plan);
+        var item = item("decision", "/api/v1/plans/" + plan + "/decisions/" + decision);
+        var summary = Map.of("count", 1, "items", List.of(item));
+        console.applyConsoleEvent("needs_operator.changed", Map.of("event", "needs_operator.changed", "scope", scope,
+                            "kind", "plan", "id", plan, "needs_operator", summary), reader);
 
         var text = output();
         assertAll(

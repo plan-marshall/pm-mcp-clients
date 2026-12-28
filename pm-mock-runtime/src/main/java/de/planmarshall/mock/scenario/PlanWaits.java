@@ -7,7 +7,7 @@
  * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
  * the root of this repository.
  */
-package de.planmarshall.mock.runtime;
+package de.planmarshall.mock.scenario;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -22,16 +22,16 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.PlanWaitChangedEvent;
-import de.planmarshall.mock.scenario.RouteDefinition;
 
 /**
  * What the plans of a scenario's state wait for, as the rows of its project details say: a row that
  * carries {@code state_entered_at} names the plan's first open {@code wait}, or none. No act moves these
  * rows, so a plan's wait changes where the mock enters another state, and the difference of the two is
- * what {@code plan.wait_changed} announces.
+ * what {@code plan.wait_changed} announces. The loader reads the same rows, so a row the event could not
+ * carry fails the load and never a change of the state.
  */
 @UtilityClass
-class PlanWaits {
+public class PlanWaits {
 
     /**
      * @param projects the project details a state serves
@@ -39,7 +39,7 @@ class PlanWaits {
      *         names no {@code state_entered_at} is left out
      * @throws java.time.format.DateTimeParseException if a row's {@code state_entered_at} is no instant
      */
-    static Map<String, PlanWaitChangedEvent> of(Collection<RouteDefinition> projects) {
+    public static Map<String, PlanWaitChangedEvent> of(Collection<RouteDefinition> projects) {
         var waits = new LinkedHashMap<String, PlanWaitChangedEvent>();
         for (var project : projects) {
             var detail = JsonTree.asObject(project.representation());
@@ -55,7 +55,7 @@ class PlanWaits {
      * @return the event of every plan both states list and whose wait differs; a plan only one of them
      *         lists started or ended, which other events announce
      */
-    static List<PlanWaitChangedEvent> changed(Map<String, PlanWaitChangedEvent> before,
+    public static List<PlanWaitChangedEvent> changed(Map<String, PlanWaitChangedEvent> before,
             Map<String, PlanWaitChangedEvent> after) {
         return after.values().stream().filter(now -> {
             var earlier = before.get(now.planId());
