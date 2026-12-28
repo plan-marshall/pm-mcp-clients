@@ -697,7 +697,7 @@ class PlanCommandTest {
 
         assertAll(
                             () -> assertEquals(StartDialogue.EXIT_MISSING_INPUT, outcome.code()),
-                            () -> assertTrue(outcome.rendered().contains("start.sources"), outcome.rendered()));
+                            () -> assertTrue(outcome.rendered().contains("Needs a choice: <description>|--document <path>"), outcome.rendered()));
     }
 
     @Test

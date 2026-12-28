@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -274,17 +273,11 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
-     * Takes the chat's end that arrived while no reply was followed, clearing it.
-     *
-     * @return the end, or {@code null}
-     */
-    /**
      * Takes the end of one chat that arrived while no reply was followed, clearing it.
      *
      * @param chatId the chat whose end is taken
      * @return the end, or {@code null}
      */
-    @SuppressWarnings("java:S8491")
     @Nullable
     ChatEndedEvent takePendingEnded(String chatId) {
         // One end per chat, taken once: the map holds what arrived while no reply was followed.
@@ -357,25 +350,59 @@ final class ChatStreamFollower implements AutoCloseable {
 
     Outcome followReply(LineReader reader, String chatId, String operatorTurnId, String fallbackRole,
                         Set<String> printedTurnIds) {
+        return following(new FollowSession(reader, writingPrompt(), stopKey(), chatId, operatorTurnId,
+                            new ReplyRenderState(reader, fallbackRole, printedTurnIds)));
+    }
+
+    /**
+     * Drops the pieces of replies that arrived before the chat was read: its transcript holds them already.
+     */
+    void dropQueuedPieces() {
+        queue.removeIf(item -> EVENT_DELTA.equals(item.eventName()));
+    }
+
+    /**
+     * Follows a reply the role began before the chat was opened: its text so far is printed as every
+     * reply's, line by line, and what the stream adds goes on from there.
+     *
+     * @param reader         the line editor
+     * @param chatId         the chat
+     * @param writing        the reply as it stands
+     * @param printedTurnIds the turns printed so far
+     * @return how the reply ended
+     */
+    Outcome followOpenReply(LineReader reader, String chatId, ChatTurn writing, Set<String> printedTurnIds) {
+        var state = new ReplyRenderState(reader, writing.author(), printedTurnIds);
+        var session = new FollowSession(reader, writingPrompt(), stopKey(), chatId, "", state);
+        session.beginReplyTurn(writing.turnId());
+        state.open = true;
+        state.beginReply(writing.author(), writing.untrusted());
+        if (!writing.text().isEmpty()) {
+            state.appendDelta(writing.text());
+        }
+        return following(session);
+    }
+
+    private Outcome following(FollowSession session) {
         following = true;
         try {
-            return followReplyReply(reader, chatId, operatorTurnId, fallbackRole, printedTurnIds);
+            return followUntilDone(session);
         } finally {
             following = false;
         }
     }
 
-    private Outcome followReplyReply(LineReader reader, String chatId, String operatorTurnId,
-                        String fallbackRole, Set<String> printedTurnIds) {
-        var stopKey = MessageCatalogue.format(locale, "operator.actions.key.stop", Map.of());
-        var leaveKey = leaveKey(locale);
-        var writingPrompt = AsciiOutput.text(client.context(),
-                            MessageCatalogue.format(locale, "operator.actions.chat.writing",
-                                                Map.of("stop", stopKey, "leave", leaveKey)) + StartPrompt.SUFFIX);
-        var session = new FollowSession(reader, writingPrompt, stopKey, chatId, operatorTurnId,
-                            new ReplyRenderState(reader, fallbackRole, printedTurnIds));
+    private String stopKey() {
+        return MessageCatalogue.format(locale, "operator.actions.key.stop", Map.of());
+    }
 
-        var terminal = reader.getTerminal();
+    private String writingPrompt() {
+        return AsciiOutput.text(client.context(), MessageCatalogue.format(locale, "operator.actions.chat.writing",
+                            Map.of("stop", stopKey(), "leave", ChoicePrompt.leaveKey(locale))) + StartPrompt.SUFFIX);
+    }
+
+    private Outcome followUntilDone(FollowSession session) {
+        var terminal = session.reader.getTerminal();
         var previousInt = terminal.handle(Terminal.Signal.INT, Terminal.SignalHandler.SIG_IGN);
         var inputThread = Thread.ofPlatform().daemon(true).name("chat-writing-input")
                             .start(() -> readWritingInput(session));
@@ -746,6 +773,15 @@ final class ChatStreamFollower implements AutoCloseable {
 
     /**
      * @param event an event of the stream
+     * @return what it carries without its envelope, or {@code null} for data that is no object
+     */
+    static @Nullable Map<String, Object> payload(SseEvent event) {
+        var parsed = parseMap(event.data());
+        return parsed == null ? null : stripEnvelope(parsed);
+    }
+
+    /**
+     * @param event an event of the stream
      * @return its name, or {@code null} for an event that names none
      */
     static @Nullable String eventName(SseEvent event) {
@@ -800,17 +836,13 @@ final class ChatStreamFollower implements AutoCloseable {
         return map.get(key) instanceof String text ? text : null;
     }
 
+    /** Takes off what the envelope adds to the data line; an {@code id} there is the payload's own. */
     private static Map<String, Object> stripEnvelope(Map<String, Object> raw) {
         var stripped = new LinkedHashMap<String, Object>(raw);
         stripped.remove(EventEnvelope.FIELD_EVENT);
-        stripped.remove(EventEnvelope.FIELD_ID);
         stripped.remove(EventEnvelope.FIELD_AT);
         stripped.remove(EventEnvelope.FIELD_SCOPE);
         return stripped;
-    }
-
-    private static String leaveKey(String locale) {
-        return locale.toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
     }
 
     static void closeQuietly(HttpExchange target) {
@@ -915,6 +947,9 @@ final class ChatStreamFollower implements AutoCloseable {
         private boolean sawDelta;
         private boolean firstLinePrinted;
         private boolean completed;
+        /** Whether the reply was begun before the chat was opened, so a piece of it can be missing here. */
+        private boolean open;
+        private int printedLines;
         private @Nullable ChatEndedEvent endedEvent;
         private List<TurnRef> completedRefs = List.of();
 
@@ -938,6 +973,8 @@ final class ChatStreamFollower implements AutoCloseable {
             this.sawDelta = false;
             this.firstLinePrinted = false;
             this.headerPrinted = false;
+            this.open = false;
+            this.printedLines = 0;
         }
 
         private void ensureHeader() {
@@ -966,12 +1003,8 @@ final class ChatStreamFollower implements AutoCloseable {
             completedRefs = event.refs();
             this.untrusted = this.untrusted || event.untrusted();
             boolean isUntrusted = this.untrusted;
-            if (!sawDelta && !event.text().isBlank()) {
-                ensureHeader();
-                var lines = event.text().split("\\R", -1);
-                for (int i = 0; i < lines.length; i++) {
-                    printReplyLine(lines[i], isUntrusted && i == lines.length - 1);
-                }
+            if ((open || !sawDelta) && !event.text().isBlank()) {
+                printRest(event.text(), isUntrusted);
             } else if (sawDelta) {
                 if (!pendingLine.isEmpty()) {
                     var tail = pendingLine.toString();
@@ -991,6 +1024,15 @@ final class ChatStreamFollower implements AutoCloseable {
             completed = true;
         }
 
+        /** Prints the lines of the whole reply that are not printed yet. */
+        private void printRest(String text, boolean isUntrusted) {
+            ensureHeader();
+            var lines = text.split("\\R", -1);
+            for (int i = printedLines; i < lines.length; i++) {
+                printReplyLine(lines[i], isUntrusted && i == lines.length - 1);
+            }
+        }
+
         private void printFailureReason(MessageText reason, String activeLocale) {
             var rendered = ChatMessageKeys.render(reason);
             var args = new LinkedHashMap<String, Object>(rendered.args());
@@ -1008,6 +1050,7 @@ final class ChatStreamFollower implements AutoCloseable {
                                 ? "  " + " ".repeat(safeRole.length()) + "  "
                                 : "  " + safeRole + "  " + openQuote;
             firstLinePrinted = true;
+            printedLines++;
             var suffix = closingQuote && untrusted ? "\"" + untrustedTag(locale) : "";
             printAbove(prefix + safeLine + suffix);
         }

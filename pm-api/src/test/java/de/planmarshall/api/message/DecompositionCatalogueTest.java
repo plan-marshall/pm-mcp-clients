@@ -72,8 +72,7 @@ class DecompositionCatalogueTest {
                 "decomposition.workstream_label",
                 "decomposition.refused",
                 "decomposition.plan_not_found",
-                "decomposition.committed_follow",
-                "decomposition.left"
+                "decomposition.committed_follow"
         };
 
         for (var key : requiredKeys) {

@@ -24,10 +24,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
-import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.source.git.LocalChangesPreview;
 import de.planmarshall.api.start.EntryKind;
@@ -42,7 +42,7 @@ import de.planmarshall.api.start.SourceState;
 import de.planmarshall.api.start.StartState;
 import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
-import de.planmarshall.operator.dialogue.PromptWrap;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -58,6 +58,8 @@ final class StartDialogue {
     /** The exit code of a verb stopped by {@code --no-input} at a state that needs the operator. */
     static final int EXIT_MISSING_INPUT = 3;
     private static final int EXIT_FAILURE = 1;
+    private static final String FOLLOW_KEY = "start.started.follow";
+    private static final String RECIPE_PARAM = "recipe";
     private static final int EXIT_OK = 0;
 
     private static final String KEY_KIND = "kind";
@@ -80,7 +82,6 @@ final class StartDialogue {
     private static final String KEY_STATE_ADOPT = "start-epic.adopt";
     private static final String KEY_STATE_ADOPT_FAILED = "start-epic.adopt-failed";
     private static final String KEY_DOCUMENTS = "start.source.documents";
-    private static final String KEY_ADOPT_PROMPT = "start.adopt.prompt";
     private static final String KEY_CHAT = "operator.actions.key.chat";
     private static final String KEY_TRY_AGAIN = "operator.start.key.try_again";
     private static final String KEY_USE_ANYWAY = "operator.start.key.use_anyway";
@@ -98,6 +99,18 @@ final class StartDialogue {
     private static final String CHAT_OWN_GUARD = "start.chat.waits";
     private static final String KEY_BACK = "operator.key.back";
     private static final String KEY_FOLLOW = "operator.start.key.follow";
+    private static final String KEY_EDIT = "operator.key.edit";
+    private static final String KEY_START_NEW = "operator.start.key.start_new";
+    private static final String KEY_ABANDON = "operator.start.key.abandon";
+    private static final String TEXT_BACK = "start.sources.back";
+    private static final String TEXT_TRY_AGAIN = "start.source.try_again";
+    private static final String TEXT_DESCRIPTION = "start.source.description";
+
+    /** The key that marks the documents of this run as written by others. */
+    private static final String BY_OTHERS = "o";
+
+    /** The key that copies the documents of this run and of every later one. */
+    private static final String COPY_ALWAYS = "a";
     private static final String KEY_NOT_NOW = "operator.start.key.not_now";
     private static final String LINK_BACK = "back";
 
@@ -166,11 +179,8 @@ final class StartDialogue {
         } catch (StartPrompt.MissingInputException missing) {
             dialogue.printMissing(missing);
             return EXIT_MISSING_INPUT;
-        } catch (StartPrompt.InterruptException interrupt) {
-            return interrupt.leaveWith(out, dialogue.text("start.entry.left", Map.of()));
-        } catch (StartPrompt.StartLeftException _) {
-            dialogue.prompt.line("start.entry.left", Map.of());
-            return EXIT_OK;
+        } catch (StartPrompt.StartLeftException left) {
+            return left.leaveWith(out, dialogue.text("start.entry.left", Map.of()));
         } catch (StartApi.StartActException refused) {
             dialogue.prompt.refusalRaw(OutputSafety.stripControlSequences(
                                 refused.message(dialogue.prompt.locale())));
@@ -197,7 +207,7 @@ final class StartDialogue {
      */
     private int chooseProject() throws IOException {
         if (!prompt.asks()) {
-            StartPrompt.missing(KEY_STATE_PROJECT, text("operator.projects.select.title", Map.of()), null);
+            StartPrompt.missing(KEY_STATE_PROJECT, "--project <project_id>", null);
         }
         var selection = ProjectSelector.rewrite(context, prompt.out(), prompt.err(),
                             new String[]{"--project", "?"}, prompt.reader());
@@ -284,7 +294,8 @@ final class StartDialogue {
                 renderer.refused(Objects.requireNonNull(current.refusal(), "refusal"));
                 return OptionalInt.of(EXIT_FAILURE);
             }
-            default -> throw new IllegalStateException("unknown start state: " + reached);
+            default -> throw new IllegalStateException(text("start.state_unknown",
+                                Map.of("state", OutputSafety.stripControlSequences(String.valueOf(reached)))));
         }
         return OptionalInt.empty();
     }
@@ -317,7 +328,7 @@ final class StartDialogue {
             return;
         }
         if (recipeMode && !recipeSelected) {
-            state = act("recipe", Map.of());
+            state = act(RECIPE_PARAM, Map.of());
             return;
         }
         if (!prompt.asks()) {
@@ -326,40 +337,72 @@ final class StartDialogue {
                 continueToReady();
                 return;
             }
-            StartPrompt.missing(KEY_STATE_SOURCES, text("start.need.source", Map.of()),
+            StartPrompt.missing(KEY_STATE_SOURCES, sourceOptions(entry),
                                 entry.entryId());
             return;
         }
         renderer.sources(state, 1, totalSteps(), project, fromWorkingDirectory);
-        var row = renderer.sourcesPrompt(entry, offersBack());
-        handleSourceKey(prompt.askRaw(wrapped(row), KEY_STATE_SOURCES, row, entry.entryId()));
+        if (!entry.chatAvailable() && entry.recipe() == null && entry.chatDisabledReason() != null) {
+            prompt.line(Style.Role.MUTED, "start.chat.waits_title",
+                                Map.of(KEY_REASON, chatReason(entry.chatDisabledReason())));
+        }
+        takeSourceKey(entry, prompt.askKeys(sourceKeys(entry), KEY_STATE_SOURCES, sourceOptions(entry),
+                            entry.entryId(), text("start.help.sources", Map.of("leave", ChoicePrompt.leaveKey(prompt.locale())))));
     }
 
-    private void handleSourceKey(String answer) throws IOException {
-        var entry = entry();
-        if (answer.isEmpty()) {
-            if (entry.canContinue()) {
-                continueToReady();
-            } else {
-                // Enter continues only a list that can continue; otherwise it is answered, not ignored.
-                unoffered(answer, sourceKeys(entry));
-            }
-            return;
+    /**
+     * @param entry the entry
+     * @return the arguments of the verb that name a source, for the kinds the entry offers
+     */
+    private static String sourceOptions(EntryResource entry) {
+        return entry.kindOffers().stream().filter(SourceKindOffer::available)
+                            .map(offer -> switch (offer.kind()) {
+                                case DESCRIPTION -> "<description>";
+                                case DOCUMENTS -> "--document <path>";
+                                case ISSUE -> "--issue <issue>";
+                                case LESSON -> "--lesson <lesson_id>";
+                                case LOCAL_CHANGES -> "--local-changes";
+                                case PULL_REQUEST -> "--pull-request <pull_request>";
+                            }).collect(Collectors.joining("|"));
+    }
+
+    /**
+     * The keys of the sources prompt: Enter where the list can continue, the kinds the entry takes, and the
+     * chat, removing a source and back, each only where the state offers it.
+     */
+    private PromptKeys sourceKeys(EntryResource entry) {
+        var keys = PromptKeys.of(prompt.locale());
+        if (entry.canContinue()) {
+            keys.enter(text("start.sources.continue", Map.of()));
         }
-        if (leaves(answer)) {
-            throw new StartPrompt.StartLeftException();
+        entry.kindOffers().stream().filter(SourceKindOffer::available)
+                            .forEach(offer -> keys.key(renderer.keyOf(offer.kind()), renderer.kindLabel(offer.kind())));
+        if (entry.chatAvailable()) {
+            keys.key(renderer.key(KEY_CHAT), text("start.sources.chat", Map.of()));
         }
-        if ("?".equals(answer)) {
-            prompt.line("start.help.sources", Map.of());
-            return;
+        if (!entry.sources().isEmpty()) {
+            keys.key(renderer.key(StartRenderer.KEY_REMOVE_ONE), text("start.sources.remove_one", Map.of()));
         }
-        var key = answer.toLowerCase(Locale.ROOT);
+        if (offersBack()) {
+            keys.key(renderer.key(KEY_BACK), text(TEXT_BACK, Map.of()));
+        }
+        return keys;
+    }
+
+    private void takeSourceKey(EntryResource entry, String key) throws IOException {
         var sourceKind = kindOfKey(key);
-        if (sourceKind != null && offered(sourceKind)) {
+        if (PromptKeys.ENTER.equals(key)) {
+            continueToReady();
+        } else if (sourceKind != null && offered(sourceKind)) {
             addOfKind(sourceKind);
-        } else if (!otherSourceKey(entry, key)) {
-            // A kind the list does not offer, x without a source, and any other input change nothing.
-            notOffered(answer, sourceKeys(entry));
+        } else if (renderer.key(KEY_CHAT).equals(key) && entry.chatAvailable()) {
+            openChat();
+        } else if (renderer.key(StartRenderer.KEY_REMOVE_ONE).equals(key)) {
+            removeSource();
+        } else {
+            // Back from the sources of a recipe leaves the recipe: it is chosen again, as from its parameters.
+            recipeSelected = false;
+            state = act(LINK_BACK, Map.of());
         }
     }
 
@@ -399,25 +442,12 @@ final class StartDialogue {
             return;
         }
         printPreview(preview);
-        var no = renderer.key(KEY_NOT_NOW);
-        var question = text("start.local_changes.question", Map.of("key", no));
-        while (true) {
-            var answer = prompt.askRaw(INDENT + question, KEY_STATE_SOURCES, question, entry().entryId());
-            if (answer.isEmpty()) {
-                addSource(new SourceIntent(SourceKind.LOCAL_CHANGES, null));
-                return;
-            }
-            if (no.equalsIgnoreCase(answer)) {
-                return;
-            }
-            if (leaves(answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            if ("?".equals(answer)) {
-                prompt.line("start.local_changes.explain", Map.of());
-            } else {
-                notOffered(answer, "Enter, " + no + ", ?, " + leaveKey());
-            }
+        var keys = PromptKeys.of(prompt.locale()).enter(text("start.local_changes.add", Map.of()))
+                            .key(renderer.key(KEY_NOT_NOW), text("start.local_changes.not_now", Map.of()));
+        var answer = prompt.askKeys(keys, KEY_STATE_SOURCES, text("start.local_changes.add", Map.of()),
+                            entry().entryId(), text("start.local_changes.explain", Map.of()));
+        if (PromptKeys.ENTER.equals(answer)) {
+            addSource(new SourceIntent(SourceKind.LOCAL_CHANGES, null));
         }
     }
 
@@ -463,38 +493,6 @@ final class StartDialogue {
     }
 
     /**
-     * Takes a key of the sources prompt that names no kind: the chat, back or removing a source,
-     * each only where the prompt offers it.
-     *
-     * @return whether the key was one of them
-     */
-    private boolean otherSourceKey(EntryResource entry, String key) throws IOException {
-        if (renderer.key(KEY_CHAT).equals(key) && entry.recipe() == null) {
-            openChat();
-            return true;
-        }
-        if (renderer.key(KEY_BACK).equals(key) && offersBack()) {
-            // Back from the sources of a recipe leaves the recipe: it is chosen again, as from its parameters.
-            recipeSelected = false;
-            state = act(LINK_BACK, Map.of());
-            return true;
-        }
-        if (renderer.key(StartRenderer.KEY_REMOVE_ONE).equals(key) && !entry.sources().isEmpty()) {
-            removeSource();
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Wraps the sources prompt between its keys at the terminal's width, each further row indented
-     * like the first.
-     */
-    private String wrapped(String row) {
-        return PromptWrap.indented(row, prompt.reader().getTerminal().getColumns(), INDENT);
-    }
-
-    /**
      * @return whether the entry's links carry {@code back} in the state shown: the sources of a plan
      *         with no source stored do, an epic's and those of a follow-up, which starts with one, do not
      */
@@ -511,29 +509,15 @@ final class StartDialogue {
         return null;
     }
 
-    private String sourceKeys(EntryResource entry) {
-        var keys = new ArrayList<String>();
-        entry.kindOffers().stream().filter(SourceKindOffer::available)
-                            .forEach(offer -> keys.add(renderer.keyOf(offer.kind())));
-        if (entry.chatAvailable()) {
-            keys.add(renderer.key(KEY_CHAT));
-        }
-        if (!entry.sources().isEmpty()) {
-            keys.add(renderer.key(StartRenderer.KEY_REMOVE_ONE));
-        }
-        if (offersBack()) {
-            keys.add(renderer.key(KEY_BACK));
-        }
-        keys.add(leaveKey());
-        keys.add("?");
-        return String.join(", ", keys);
-    }
-
     private void addDescription() throws IOException {
-        prompt.raw(text("start.source.description", Map.of()) + " " + text("start.description.ends", Map.of()));
+        prompt.raw(text(TEXT_DESCRIPTION, Map.of()) + " " + text("start.description.ends", Map.of()));
         var text = new StringBuilder();
         while (true) {
-            var line = prompt.askRaw("", KEY_STATE_SOURCES, text("start.source.description", Map.of()),
+            // The first line is a field with its keys; behind it every line is text, a single letter too.
+            var line = text.isEmpty()
+                                ? prompt.askField(text(TEXT_DESCRIPTION, Map.of()), KEY_STATE_SOURCES,
+                                text(TEXT_DESCRIPTION, Map.of()), entry().entryId(), null)
+                                : prompt.askRaw("", KEY_STATE_SOURCES, text(TEXT_DESCRIPTION, Map.of()),
                                 entry().entryId());
             if (line.isEmpty()) {
                 break;
@@ -543,12 +527,14 @@ final class StartDialogue {
             }
             text.append(line);
         }
-        addSource(new SourceIntent(SourceKind.DESCRIPTION, text.toString()));
+        if (!text.isEmpty()) {
+            addSource(new SourceIntent(SourceKind.DESCRIPTION, text.toString()));
+        }
     }
 
     private void addDocument() throws IOException {
-        var path = prompt.askRaw(text(KEY_DOCUMENTS, Map.of()), KEY_STATE_SOURCES,
-                            text(KEY_DOCUMENTS, Map.of()), entry().entryId());
+        var path = prompt.askField(text(KEY_DOCUMENTS, Map.of()), KEY_STATE_SOURCES,
+                            "--document <path>", entry().entryId(), null);
         if (path.isEmpty()) {
             return;
         }
@@ -565,25 +551,15 @@ final class StartDialogue {
         if (!prompt.asks()) {
             return false;
         }
-        var option = text("start.documents.by_others_option", Map.of());
-        while (true) {
-            var answer = prompt.askRaw(option, KEY_STATE_SOURCES, option, entry().entryId());
-            if (answer.isEmpty()) {
-                return false;
-            }
-            if ("o".equalsIgnoreCase(answer)) {
-                return true;
-            }
-            if (leaves(answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            notOffered(answer, "o, " + leaveKey());
-        }
+        var keys = PromptKeys.of(prompt.locale()).enter(text("start.documents.add", Map.of()))
+                            .key(BY_OTHERS, text("start.documents.by_others_option", Map.of()));
+        return BY_OTHERS.equals(prompt.askKeys(keys, KEY_STATE_SOURCES, text(KEY_DOCUMENTS, Map.of()),
+                            entry().entryId(), null));
     }
 
     private void addExternal(SourceKind sourceKind, String questionKey) throws IOException {
-        var value = prompt.askRaw(text(questionKey, Map.of()), KEY_STATE_SOURCES,
-                            text(questionKey, Map.of()), entry().entryId());
+        var value = prompt.askField(text(questionKey, Map.of()), KEY_STATE_SOURCES,
+                            text(questionKey, Map.of()), entry().entryId(), null);
         if (!value.isEmpty()) {
             addSource(new SourceIntent(sourceKind, value));
         }
@@ -614,22 +590,12 @@ final class StartDialogue {
             prompt.raw(INDENT + INDENT + text("start.lesson.row", Map.of("number", index + 1,
                                 KEY_TITLE, TerminalSanitizer.sanitizeLine(lesson.title()), "age", age)));
         }
-        var back = renderer.key(KEY_BACK);
-        while (true) {
-            var answer = prompt.askRaw("", KEY_STATE_SOURCES, text("start.source.lesson", Map.of()),
-                                entry().entryId());
-            if (answer.isEmpty() || back.equals(answer.toLowerCase(Locale.ROOT))) {
-                return;
-            }
-            if (leaves(answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            var chosen = indexIn(answer, lessons.size());
-            if (chosen > 0) {
-                addSource(new SourceIntent(SourceKind.LESSON, lessons.get(chosen - 1).lessonId()));
-                return;
-            }
-            notOffered(answer, (lessons.size() == 1 ? "1" : "1-" + lessons.size()) + ", " + back + ", " + leaveKey());
+        var keys = PromptKeys.of(prompt.locale()).numbers(lessons.size(), text("start.sources.add_one", Map.of()))
+                            .key(renderer.key(KEY_BACK), text(TEXT_BACK, Map.of()));
+        var chosen = indexIn(prompt.askKeys(keys, KEY_STATE_SOURCES, text("start.source.lesson", Map.of()),
+                            entry().entryId(), null), lessons.size());
+        if (chosen > 0) {
+            addSource(new SourceIntent(SourceKind.LESSON, lessons.get(chosen - 1).lessonId()));
         }
     }
 
@@ -646,49 +612,26 @@ final class StartDialogue {
     }
 
     private String askDocumentsMode() {
-        while (true) {
-            var answer = prompt.askRaw(text("start.documents.mode.prompt", Map.of()), KEY_STATE_SOURCES,
-                                text(KEY_DOCUMENTS, Map.of()), entry().entryId());
-            // Enter takes the preselected copy; 1, 2 and a are the keys the prompt shows.
-            switch (answer.toLowerCase(Locale.ROOT)) {
-                case "", "1" -> {
-                    return "copy";
-                }
-                case "2" -> {
-                    return "move";
-                }
-                case "a" -> {
-                    return "copy_always";
-                }
-                default -> {
-                    if (leaves(answer)) {
-                        throw new StartPrompt.StartLeftException();
-                    }
-                    notOffered(answer, "1-2, a, " + leaveKey());
-                }
-            }
-        }
+        prompt.raw(Style.Role.PLACE, text("start.documents.mode.title", Map.of()));
+        prompt.raw(INDENT + "1) " + text("start.documents.mode.copy", Map.of()) + " " + Glyphs.ARROW_LEFT);
+        prompt.raw(INDENT + "2) " + text("start.documents.mode.move", Map.of()));
+        prompt.raw(INDENT + COPY_ALWAYS + ") " + text("start.documents.mode.always", Map.of()));
+        var keys = PromptKeys.of(prompt.locale()).enter(text("start.documents.mode.copy_short", Map.of())).numbers(2)
+                            .shownAbove(COPY_ALWAYS);
+        return switch (prompt.askKeys(keys, KEY_STATE_SOURCES, text(KEY_DOCUMENTS, Map.of()), entry().entryId(), null)) {
+            case "2" -> "move";
+            case COPY_ALWAYS -> "copy_always";
+            default -> "copy";
+        };
     }
 
     private void resolvePending(SourceResource source) throws IOException {
         renderer.sourceLine(source);
-        var acts = pendingActs(source);
-        var keys = acts.stream().map(renderer::key).toList();
-        var options = pendingOptions(acts);
-        if (!prompt.asks()) {
-            StartPrompt.missing(KEY_STATE_SOURCES, options, entry().entryId());
-            return;
+        var keys = PromptKeys.of(prompt.locale());
+        for (var act : pendingActs(source)) {
+            keys.key(renderer.key(act), text(pendingLabel(act), Map.of()));
         }
-        var answer = prompt.askRaw(options, KEY_STATE_SOURCES, options, entry().entryId());
-        var key = answer.toLowerCase(Locale.ROOT);
-        if (!keys.contains(key)) {
-            if (leaves(answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            // Only the keys this source's state shows are offered; the source is shown again.
-            unoffered(answer, String.join(", ", keys) + ", " + leaveKey());
-            return;
-        }
+        var key = prompt.askKeys(keys, KEY_STATE_SOURCES, renderer.kindLabel(source.kind()), entry().entryId(), null);
         var retry = renderer.key(KEY_TRY_AGAIN);
         var remove = renderer.key(KEY_REMOVE);
         if (retry.equals(key)) {
@@ -725,38 +668,29 @@ final class StartDialogue {
         return acts;
     }
 
-    private String pendingOptions(List<String> acts) {
-        var options = new ArrayList<String>();
-        for (var act : acts) {
-            options.add(text(switch (act) {
-                case KEY_TRY_AGAIN -> "start.source.try_again";
-                case KEY_USE_ANYWAY -> "start.source.use_anyway";
-                case KEY_ACCEPT_UNTRUSTED -> "start.source.accept_untrusted";
-                default -> "start.source.remove_option";
-            }, Map.of("key", renderer.key(act))));
-        }
-        return String.join("   ", options);
+    private static String pendingLabel(String act) {
+        return switch (act) {
+            case KEY_TRY_AGAIN -> TEXT_TRY_AGAIN;
+            case KEY_USE_ANYWAY -> "start.source.use_anyway";
+            case KEY_ACCEPT_UNTRUSTED -> "start.source.accept_untrusted";
+            default -> "start.source.remove_option";
+        };
     }
 
     private void removeSource() throws IOException {
         var sources = entry().sources();
-        while (true) {
-            var answer = prompt.askRaw(text("start.sources.remove_which",
-                                Map.of("count", sources.size())), KEY_STATE_SOURCES,
-                                text("start.sources.remove_one", Map.of()), entry().entryId());
-            if (answer.isEmpty()) {
-                // Enter names no source: the list is shown again with nothing removed.
-                return;
-            }
-            if (leaves(answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            var index = indexIn(answer, sources.size());
-            if (index > 0) {
-                state = act("remove:" + sources.get(index - 1).sourceId(), Map.of());
-                return;
-            }
-            notOffered(answer, range(sources.size()) + ", " + leaveKey());
+        var which = text("start.sources.remove_which", Map.of());
+        prompt.raw(Style.Role.PLACE, which);
+        for (var index = 0; index < sources.size(); index++) {
+            var source = sources.get(index);
+            prompt.raw(INDENT + (index + 1) + ") " + renderer.kindLabel(source.kind()) + "  "
+                                + OutputSafety.stripControlSequences(Objects.requireNonNullElse(source.title(), source.reference())));
+        }
+        var keys = PromptKeys.of(prompt.locale()).numbers(sources.size(), text("start.source.remove_option", Map.of()))
+                            .key(renderer.key(KEY_BACK), text(TEXT_BACK, Map.of()));
+        var index = indexIn(prompt.askKeys(keys, KEY_STATE_SOURCES, which, entry().entryId(), null), sources.size());
+        if (index > 0) {
+            state = act("remove:" + sources.get(index - 1).sourceId(), Map.of());
         }
     }
 
@@ -813,30 +747,30 @@ final class StartDialogue {
         if (!prompt.asks()) {
             return create();
         }
-        var answer = prompt.askRaw(text("start.ready.prompt", Map.of(KEY_KIND, kind.wireValue())),
-                            KEY_STATE_READY, text("start.ready.prompt", Map.of(KEY_KIND, kind.wireValue())),
-                            entry.entryId());
-        if (answer.isEmpty()) {
+        var start = startAct(entry);
+        var keys = PromptKeys.of(prompt.locale()).enter(start)
+                            .key(renderer.key(KEY_EDIT), text("start.ready.edit", Map.of()));
+        var answer = prompt.askKeys(keys, KEY_STATE_READY, start, entry.entryId(),
+                            text("start.ready.explain", Map.of(KEY_KIND, kind.wireValue(), "edit", renderer.key(KEY_EDIT))));
+        if (PromptKeys.ENTER.equals(answer)) {
             return create();
         }
-        if ("e".equalsIgnoreCase(answer)) {
-            editReady(entry);
-            return OptionalInt.empty();
-        }
-        if (leaves(answer)) {
-            throw new StartPrompt.StartLeftException();
-        }
-        // The ready step offers Enter, e and ?; anything else changes nothing and is asked again.
-        unoffered(answer, "e, " + leaveKey() + ", ?");
+        editReady(entry);
         return OptionalInt.empty();
     }
 
+    /** What Enter does at the ready step: runs the recipe by its name, or starts the plan or the epic. */
+    private String startAct(EntryResource entry) {
+        var recipe = entry.recipe();
+        if (recipe != null) {
+            return text("start.recipe.run_named", Map.of(RECIPE_PARAM, OutputSafety.stripControlSequences(recipe.key())));
+        }
+        return text(kind == EntryKind.PLAN ? "start.ready.start_plan" : "start.ready.start_epic", Map.of());
+    }
+
     private void editReady(EntryResource entry) {
-        var title = prompt.askRaw(text("start.ready.title_row", Map.of(KEY_TITLE, "",
-                            KEY_ORIGIN, text("start.ready.title_origin", Map.of()))), KEY_STATE_READY,
-                            text("start.ready.title_row", Map.of(KEY_TITLE, "",
-                                                KEY_ORIGIN, text("start.ready.title_origin", Map.of()))),
-                            entry.entryId());
+        var title = prompt.askField(text("start.ready.title", Map.of()), KEY_STATE_READY,
+                            text("start.ready.title", Map.of()), entry.entryId(), null);
         if (!title.isEmpty()) {
             titleOverride = title;
         }
@@ -846,7 +780,7 @@ final class StartDialogue {
             var row = typed != null ? text("start.ready.id_typed", Map.of("id", typed))
                                 : text("start.ready.id_row", Map.of("id", ready.planId(),
                                 KEY_ORIGIN, text("start.ready.id_origin_free", Map.of())));
-            var id = prompt.askRaw(row, KEY_STATE_READY, row, entry.entryId());
+            var id = prompt.askField(row, KEY_STATE_READY, row, entry.entryId(), null);
             if (!id.isEmpty()) {
                 idOverride = id;
             }
@@ -937,73 +871,62 @@ final class StartDialogue {
     /** Asks for the cut of the started epic. Leaving it leaves the cut, never the start, which is done. */
     private void decompose(String epic) throws IOException {
         try {
-            new EpicDecompositionDialogue(api, prompt, project, epic, answers.instruction).run();
+            new EpicDecompositionDialogue(context, prompt, project, epic, EpicDecompositionDialogue.Place.START)
+                                .run(answers.instruction);
         } catch (StartPrompt.InterruptException interrupt) {
             // The cut said itself that its draft is kept; an interrupt leaves with its exit code.
             throw interrupt;
         } catch (StartPrompt.StartLeftException _) {
-            prompt.line("start.decomposition.left_kept", Map.of("epic", OutputSafety.stripControlSequences(epic)));
+            // The cut said itself that its draft is kept; the start is done.
         }
     }
 
     /**
      * Offers the two ways on after a start ({@code 18-starting.adoc}): the plan's or the epic's own
-     * view, or the project's actions in the explorer. {@code Enter}, the leave key, {@code Ctrl+C}
-     * and the end of the input leave without another word, because the work has started.
+     * view, or the project's actions in the explorer. {@code Enter}, the leave key, {@code Ctrl+C} and
+     * the end of the input leave without another word, because the work has started.
      *
      * @param name the id of the work that started
      */
     private void followOrBack(String name) throws IOException {
         var follow = renderer.key(KEY_FOLLOW);
-        var back = renderer.key(KEY_BACK);
-        var row = text("start.started.next", Map.of("follow", follow, "back", back));
-        while (prompt.asks()) {
-            var answer = askAfterStart(INDENT + INDENT + row);
-            if (answer == null || answer.isEmpty()) {
-                return;
-            }
-            if (follow.equalsIgnoreCase(answer)) {
-                open(kind.wireValue(), name);
-                return;
-            }
-            if (back.equalsIgnoreCase(answer)) {
-                open(KEY_PROJECT, project);
-                return;
-            }
-            unoffered(answer, follow + ", " + back + ", ?");
+        var keys = PromptKeys.of(prompt.locale()).key(follow, text(FOLLOW_KEY, Map.of()))
+                            .key(renderer.key(KEY_BACK), text("start.started.back", Map.of())).leavingOnEnter();
+        var answer = askAfterStart(keys);
+        if (answer == null) {
+            return;
+        }
+        if (follow.equals(answer)) {
+            open(kind.wireValue(), name);
+        } else {
+            open(KEY_PROJECT, project);
         }
     }
 
     /** Offers an adopted epic's view on {@code Enter} ({@code 18-starting.adoc}). */
     private void followAdopted() throws IOException {
-        while (prompt.asks()) {
-            var answer = askAfterStart(text("start.adopt.follow", Map.of()));
-            if (answer == null) {
-                return;
-            }
-            if (answer.isEmpty()) {
-                open(EntryKind.EPIC.wireValue(), Objects.requireNonNull(adoptedEpic, "adoptedEpic"));
-                return;
-            }
-            unoffered(answer, "Enter, " + leaveKey() + ", ?");
+        if (askAfterStart(PromptKeys.of(prompt.locale()).enter(text(FOLLOW_KEY, Map.of()))) != null) {
+            open(EntryKind.EPIC.wireValue(), Objects.requireNonNull(adoptedEpic, "adoptedEpic"));
         }
     }
 
     /**
-     * @param question the rendered question
-     * @return the answer, or {@code null} when the operator left: nothing is open any more
+     * @param keys the ways on
+     * @return the answer, or {@code null} when the operator left or may not be asked: nothing is open any more
      */
-    private @Nullable String askAfterStart(String question) {
+    private @Nullable String askAfterStart(PromptKeys keys) {
+        if (!prompt.asks()) {
+            return null;
+        }
         try {
-            var answer = prompt.askRaw(question, "start.committed", question, null);
-            return leaves(answer) ? null : answer;
+            return prompt.askKeys(keys, "start.committed", text(FOLLOW_KEY, Map.of()), null, null);
         } catch (StartPrompt.StartLeftException _) {
             return null;
         }
     }
 
     private void open(String target, String id) throws IOException {
-        ActionSupport.open(context, prompt.out(), new WorkChatDialogue.OpenTarget(target, id, null));
+        ActionSupport.open(context, prompt.out(), prompt.reader().getTerminal(), new WorkChatDialogue.OpenTarget(target, id, null));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -1020,37 +943,20 @@ final class StartDialogue {
         var key = answers.recipeKey;
         if (key == null || key.isBlank()) {
             if (!prompt.asks()) {
-                StartPrompt.missing(state.state().wireValue(), text("start.recipe.choose.title", Map.of()),
+                StartPrompt.missing(state.state().wireValue(), "<recipe>",
                                     entry().entryId());
             }
             renderer.recipes(recipes);
-            var answer = prompt.askRaw(text("start.source.prompt", Map.of()), state.state().wireValue(),
-                                text("start.recipe.choose.title", Map.of()), entry().entryId());
-            if (leaves(answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            key = recipeKeyAt(recipes, answer);
-            if (key == null) {
-                // An answer that names no recipe of the list chooses nothing; the list is shown again.
-                unoffered(answer, range(recipes.size()) + ", " + leaveKey());
-                return;
-            }
+            var keys = PromptKeys.of(prompt.locale()).numbers(recipes.size(), text("start.recipe.choose", Map.of()));
+            var answer = prompt.askKeys(keys, state.state().wireValue(), text("start.recipe.choose.title", Map.of()),
+                                entry().entryId(), null);
+            key = recipes.get(indexIn(answer, recipes.size()) - 1).key();
         }
         state = act("choose:" + key, Map.of());
         if (answers.recipeKey != null && answers.recipeKey.equals(key)) {
             answers.recipeKey = null;
         }
         recipeSelected = true;
-    }
-
-    private @Nullable String recipeKeyAt(List<RecipeRef> recipes, String answer) {
-        try {
-            var index = Integer.parseInt(answer);
-            return index >= 1 && index <= recipes.size() ? recipes.get(index - 1).key() : null;
-        } catch (NumberFormatException _) {
-            return recipes.stream().filter(recipe -> recipe.key().equals(answer)).map(RecipeRef::key)
-                                .findFirst().orElse(null);
-        }
     }
 
     private void recipeParameters() throws IOException {
@@ -1082,18 +988,11 @@ final class StartDialogue {
 
     /** Only b and q remain while a parameter has no option. */
     private void answerUnavailableParameter(EntryResource entry) throws IOException {
-        var answer = prompt.askRaw(text("start.source.prompt", Map.of()), KEY_STATE_RECIPE_PARAMETERS,
-                            text("start.recipe.no_option", Map.of("parameter", "", KEY_REASON, "")),
-                            entry.entryId());
-        if ("b".equalsIgnoreCase(answer)) {
-            recipeSelected = false;
-            state = act("back", Map.of());
-            return;
-        }
-        if (leaves(answer)) {
-            throw new StartPrompt.StartLeftException();
-        }
-        unoffered(answer, "b, " + leaveKey());
+        var keys = PromptKeys.of(prompt.locale()).key(renderer.key(KEY_BACK), text(TEXT_BACK, Map.of()));
+        prompt.askKeys(keys, KEY_STATE_RECIPE_PARAMETERS,
+                            text("start.recipe.no_module", Map.of()), entry.entryId(), null);
+        recipeSelected = false;
+        state = act(LINK_BACK, Map.of());
     }
 
     /**
@@ -1104,22 +1003,22 @@ final class StartDialogue {
      */
     private boolean askParameters(EntryResource entry, RecipeRef recipe, List<RecipeParameter> parameters)
                         throws IOException {
-        var answer = prompt.askRaw(text("start.recipe.set", Map.of("range",
-                            "1-" + parameters.size())), KEY_STATE_RECIPE_PARAMETERS,
-                            text("start.recipe.parameters.title", Map.of("recipe", recipe.key())),
-                            entry.entryId());
-        if ("b".equalsIgnoreCase(answer)) {
+        var back = renderer.key(KEY_BACK);
+        var keys = PromptKeys.of(prompt.locale()).enter(text("start.recipe.go_on", Map.of()))
+                            .numbers(parameters.size(), text("start.recipe.change", Map.of()))
+                            .key(back, text(TEXT_BACK, Map.of()))
+                            .accepting(line -> line.indexOf('=') > 0
+                                                && indexIn(line.substring(0, line.indexOf('=')), parameters.size()) > 0);
+        var answer = prompt.askKeys(keys, KEY_STATE_RECIPE_PARAMETERS,
+                            text("start.recipe.parameters.title", Map.of(RECIPE_PARAM, recipe.key())), entry.entryId(),
+                            text("start.recipe.explain", Map.of("back", renderer.key(KEY_BACK))));
+        if (back.equals(answer)) {
             recipeSelected = false;
-            state = act("back", Map.of());
+            state = act(LINK_BACK, Map.of());
             return false;
         }
-        if (leaves(answer)) {
-            throw new StartPrompt.StartLeftException();
-        }
-        if (!answer.isEmpty() && !changeParameter(parameters, answer)) {
-            // An answer that names no parameter sends nothing; the parameters are shown again.
-            unoffered(answer, range(parameters.size()) + ", b, " + leaveKey() + ", ?");
-            return false;
+        if (!PromptKeys.ENTER.equals(answer)) {
+            changeParameter(parameters, answer);
         }
         return true;
     }
@@ -1134,35 +1033,24 @@ final class StartDialogue {
         return parameters;
     }
 
-    /**
-     * Applies {@code n=value} or asks the value of parameter {@code n}.
-     *
-     * @return {@code false} if the answer names no parameter of the list
-     */
-    private boolean changeParameter(List<RecipeParameter> parameters, String answer) {
+    /** Applies {@code n=value} or asks the value of parameter {@code n}. */
+    private void changeParameter(List<RecipeParameter> parameters, String answer) {
         var separator = answer.indexOf('=');
         if (separator > 0) {
-            var index = indexIn(answer.substring(0, separator).trim(), parameters.size());
-            if (index == 0) {
-                return false;
-            }
-            parameterValues.put(parameters.get(index - 1).name(), answer.substring(separator + 1).trim());
-            return true;
+            var named = indexIn(answer.substring(0, separator), parameters.size());
+            parameterValues.put(parameters.get(named - 1).name(), answer.substring(separator + 1).trim());
+            return;
         }
         var index = indexIn(answer, parameters.size());
-        if (index == 0) {
-            return false;
-        }
         var parameter = parameters.get(index - 1);
-        var value = prompt.askRaw(text("start.recipe.param_plain", Map.of(KEY_INDEX, index,
-                            "name", parameter.name(), "value", parameter.value() != null
-                                                ? parameter.value() : "")),
-                            KEY_STATE_RECIPE_PARAMETERS, text("start.recipe.parameters.title", Map.of()),
-                            entry().entryId());
+        var value = prompt.askField(text("start.recipe.param_plain", Map.of(KEY_INDEX, index,
+                            "name", OutputSafety.stripControlSequences(parameter.name()), "value",
+                            OutputSafety.stripControlSequences(Objects.requireNonNullElse(parameter.value(), "")))),
+                            KEY_STATE_RECIPE_PARAMETERS, OutputSafety.stripControlSequences(parameter.name()),
+                            entry().entryId(), null);
         if (!value.isEmpty()) {
             parameterValues.put(parameter.name(), value);
         }
-        return true;
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -1176,26 +1064,17 @@ final class StartDialogue {
         if (answers.adopt != null && !answers.adopt.isBlank()) {
             return adopt(answers.adopt);
         }
-        if (!prompt.asks()) {
-            StartPrompt.missing(KEY_STATE_ADOPT, text(KEY_ADOPT_PROMPT, Map.of()), entry.entryId());
-            return OptionalInt.empty();
+        var epics = entry.adoptableEpics();
+        if (prompt.asks()) {
+            renderer.adoption(entry);
         }
-        renderer.adoption(entry);
-        var answer = prompt.askRaw(text(KEY_ADOPT_PROMPT, Map.of()), KEY_STATE_ADOPT,
-                            text(KEY_ADOPT_PROMPT, Map.of()), entry.entryId());
-        if ("n".equalsIgnoreCase(answer)) {
-            state = act("new", Map.of());
-            return OptionalInt.empty();
-        }
-        if (leaves(answer)) {
-            throw new StartPrompt.StartLeftException();
-        }
-        var index = indexIn(answer, entry.adoptableEpics().size());
+        var keys = PromptKeys.of(prompt.locale()).numbers(epics.size(), text("start.adopt.one", Map.of()))
+                            .key(renderer.key(KEY_START_NEW), text("start.adopt.new", Map.of()));
+        var index = indexIn(prompt.askKeys(keys, KEY_STATE_ADOPT, "--adopt <epic_id>", entry.entryId(), null), epics.size());
         if (index > 0) {
-            return adopt(entry.adoptableEpics().get(index - 1).epicId());
+            return adopt(epics.get(index - 1).epicId());
         }
-        // An answer that names no epic of the offer adopts nothing; the offer is shown again.
-        unoffered(answer, range(entry.adoptableEpics().size()) + ", n, " + leaveKey() + ", ?");
+        state = act("new", Map.of());
         return OptionalInt.empty();
     }
 
@@ -1203,7 +1082,11 @@ final class StartDialogue {
         var entryId = entry().entryId();
         try {
             state = api.act(entryId, "adopt:" + epicId, Map.of());
-        } catch (StartApi.StartActException _) {
+        } catch (StartApi.StartActException refused) {
+            prompt.refusalRaw(OutputSafety.stripControlSequences(refused.message(prompt.locale())));
+            if (!prompt.asks()) {
+                return OptionalInt.of(EXIT_FAILURE);
+            }
             answers.adopt = null;
             state = api.fetch(entryId);
             return OptionalInt.empty();
@@ -1227,34 +1110,22 @@ final class StartDialogue {
     private void adoptionFailed() throws IOException {
         var failure = Objects.requireNonNull(state.adoptionFailure(), "adoption failure");
         renderer.adoptionFailure(failure);
-        if (!prompt.asks()) {
-            StartPrompt.missing(KEY_STATE_ADOPT_FAILED, text("start.adopt.failed.retry", Map.of()),
-                                entry().entryId());
-            return;
-        }
-        var answer = prompt.askRaw(text(KEY_ADOPT_PROMPT, Map.of()), KEY_STATE_ADOPT_FAILED,
-                            text("start.adopt.failed.retry", Map.of()), entry().entryId());
-        switch (answer.toLowerCase(Locale.ROOT)) {
-            case "t" -> {
-                answers.adopt = null;
-                state = act("retry", Map.of());
-            }
-            case "b" -> {
-                answers.adopt = null;
-                state = act("back", Map.of());
-            }
-            case "x" -> {
-                state = act("abandon", Map.of());
-                prompt.line(Style.Role.DANGER, "start.entry.abandoned", Map.of());
-                throw new StartPrompt.StartLeftException();
-            }
-            default -> {
-                if (leaves(answer)) {
-                    throw new StartPrompt.StartLeftException();
-                }
-                // the cause is shown again with the keys it offers
-                unoffered(answer, "t, b, x, " + leaveKey());
-            }
+        var retry = renderer.key(KEY_TRY_AGAIN);
+        var back = renderer.key(KEY_BACK);
+        var keys = PromptKeys.of(prompt.locale()).key(retry, text(TEXT_TRY_AGAIN, Map.of()))
+                            .key(back, text(TEXT_BACK, Map.of()))
+                            .key(renderer.key(KEY_ABANDON), text("start.adopt.failed.abandon", Map.of()));
+        var answer = prompt.askKeys(keys, KEY_STATE_ADOPT_FAILED, text(TEXT_TRY_AGAIN, Map.of()),
+                            entry().entryId(), null);
+        answers.adopt = null;
+        if (retry.equals(answer)) {
+            state = act("retry", Map.of());
+        } else if (back.equals(answer)) {
+            state = act(LINK_BACK, Map.of());
+        } else {
+            state = act("abandon", Map.of());
+            prompt.line(Style.Role.DANGER, "start.entry.abandoned", Map.of());
+            throw new StartPrompt.StartLeftException(true);
         }
     }
 
@@ -1284,11 +1155,6 @@ final class StartDialogue {
 
     private void openChat() throws IOException {
         var entry = entry();
-        if (!entry.chatAvailable()) {
-            prompt.line(Style.Role.ATTENTION, "start.chat.waits_title",
-                                Map.of(KEY_REASON, chatReason(entry.chatDisabledReason())));
-            return;
-        }
         // The chat is the entry's own chat resource (Starting Work, Chatting About the Request): it is
         // opened on the entry's chat route, and a refusal is said and leaves the sources as they are.
         var entryId = entry.entryId();
@@ -1308,7 +1174,7 @@ final class StartDialogue {
 
     private void prepareAnswers() {
         if (StartAnswers.STDIN.equals(answers.description)) {
-            answers.description = readStandardInput();
+            answers.description = readStandardInput(prompt.locale());
         }
         if (answers.description != null && !answers.description.isBlank()) {
             pending.add(new SourceIntent(SourceKind.DESCRIPTION, answers.description));
@@ -1379,35 +1245,6 @@ final class StartDialogue {
                             .findFirst().orElse(null);
     }
 
-    private boolean leaves(String answer) {
-        return ChoicePrompt.isLeave(prompt.locale(), answer);
-    }
-
-    private String leaveKey() {
-        return prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
-    }
-
-    /**
-     * Answers an input the prompt does not offer: Enter where the prompt has no primary link, {@code ?}
-     * where the state has nothing more to explain, and any other input with the keys it offers
-     * (design <em>Dialogues</em>, links as keys). Nothing is sent.
-     */
-    private void unoffered(String answer, String offered) {
-        if (answer.isEmpty()) {
-            prompt.line(Style.Role.ATTENTION, "operator.dialogue.enter_no_default", Map.of());
-        } else if ("?".equals(answer)) {
-            prompt.line(Style.Role.MUTED, "operator.dialogue.no_explanation", Map.of());
-        } else {
-            notOffered(answer, offered);
-        }
-    }
-
-    private void notOffered(String answer, String offered) {
-        prompt.line(Style.Role.ATTENTION, "operator.dialogue.not_offered",
-                            Map.of("input", TerminalSanitizer.sanitizeLine(answer),
-                                                "offered", offered));
-    }
-
     /**
      * @return the 1-based index the answer names within {@code 1..size}, or {@code 0} if it names none
      */
@@ -1420,27 +1257,20 @@ final class StartDialogue {
         }
     }
 
-    private static String range(int size) {
-        return size == 1 ? "1" : "1-" + size;
-    }
-
     private int totalSteps() {
         return kind.epic() ? 3 : 2;
     }
 
+    /** Names the argument that is missing, and how the entry that is kept goes on. */
     private void printMissing(StartPrompt.MissingInputException missing) {
-        prompt.line(Style.Role.ATTENTION, "start.no_input.need", Map.of(
-                            KEY_STATE, missing.state(),
-                            "need", missing.need()));
+        prompt.needsChoice(missing, text("operator.dialogue.label.start", Map.of()));
         if (missing.entryId() != null) {
-            prompt.raw(JsonTree.write(Map.of(
-                                KEY_STATE, missing.state(),
-                                "need", missing.need(),
-                                KEY_ENTRY, missing.entryId())));
+            prompt.line(Style.Role.MUTED, "start.entry.kept", Map.of("command",
+                                "pm-operator " + kind.wireValue() + " add --entry " + missing.entryId()));
         }
     }
 
-    private static String readStandardInput() {
+    private static String readStandardInput(String locale) {
         try (var reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
             var text = new StringBuilder();
             String line;
@@ -1452,7 +1282,8 @@ final class StartDialogue {
             }
             return text.toString().strip();
         } catch (IOException e) {
-            throw new IllegalStateException("cannot read standard input: " + e.getMessage(), e);
+            throw new IllegalStateException(MessageCatalogue.format(locale, "start.stdin_unreadable",
+                                Map.of("reason", OperatorRefusedException.screenText(e, locale))), e);
         }
     }
 

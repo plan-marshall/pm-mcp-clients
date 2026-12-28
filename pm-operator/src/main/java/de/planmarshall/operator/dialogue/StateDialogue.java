@@ -102,7 +102,6 @@ public final class StateDialogue {
     private static final String PARAMS = "params";
     private static final String STEP_SUMMARIES = "step_summaries";
     private static final String ONBOARD_FIELD = "onboard.field.";
-    private static final String OPERATOR_FIELD = "operator.field.";
     private static final String ROLE = "role";
     private static final String MODEL_ID = "model_id";
     private static final String HARNESS_ID = "harness_id";
@@ -902,8 +901,7 @@ public final class StateDialogue {
     }
 
     private String fieldLabel(String name) {
-        for (var key : List.of(ONBOARD_FIELD + name, OPERATOR_FIELD + name,
-                            ONBOARD_FIELD + name.replace('_', '-'))) {
+        for (var key : List.of(ONBOARD_FIELD + name, ONBOARD_FIELD + name.replace('_', '-'))) {
             if (MessageCatalogue.hasKey(locale, key)) {
                 return MessageCatalogue.format(locale, key, Map.of());
             }
@@ -929,35 +927,38 @@ public final class StateDialogue {
     private Object askEnum(ChoicePrompt prompt, Frame frame, String name, String label, List<String> options,
                         boolean optional) {
         var defaultOption = defaultOption(frame, name, options);
-        var rendered = new StringBuilder(label).append(":");
+        var keys = PromptKeys.of(locale).lead(label);
         for (int i = 0; i < options.size(); i++) {
-            rendered.append("  ").append(i + 1).append(") ").append(options.get(i));
+            var number = String.valueOf(i + 1);
             if (options.get(i).equals(defaultOption)) {
-                rendered.append(" ").append(Glyphs.ARROW_LEFT);
+                keys.preselected(number, options.get(i));
+            } else {
+                keys.key(number, options.get(i));
             }
         }
+        if (optional) {
+            keys.takingEnter();
+        }
         while (true) {
-            var line = prompt.readPromptedLine(rendered.toString()).trim();
-            if (line.isEmpty()) {
-                if (defaultOption != null) {
-                    return defaultOption;
-                }
-                if (optional) {
-                    return SKIP;
-                }
-                out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED,
-                                    Map.of(INPUT, line, OFFERED, offered(options))));
-                out.flush();
-                continue;
+            var line = prompt.readField(keys).trim();
+            if (line.isEmpty() && defaultOption != null) {
+                return defaultOption;
+            }
+            if (line.isEmpty() && optional) {
+                return SKIP;
             }
             var chosen = optionChoice(line, options);
             if (chosen != null) {
                 return chosen;
             }
-            out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED,
-                                Map.of(INPUT, line, OFFERED, offered(options))));
-            out.flush();
+            printNotOffered(line, keys);
         }
+    }
+
+    private void printNotOffered(String line, PromptKeys keys) {
+        out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED, Map.of(
+                            INPUT, TerminalSanitizer.sanitizeLine(line), OFFERED, keys.offered())));
+        out.flush();
     }
 
     /**
@@ -1020,9 +1021,9 @@ public final class StateDialogue {
 
     private Object readToggle(ChoicePrompt prompt, String label, List<String> options, List<String> defaults,
                         ParamType type) {
-        var rendered = togglePrompt(label, options, defaults);
+        var keys = toggleKeys(label, options, defaults);
         while (true) {
-            var line = prompt.readPromptedLine(rendered).trim();
+            var line = prompt.readField(keys).trim();
             if (line.isEmpty()) {
                 if (!defaults.isEmpty()) {
                     return defaults;
@@ -1033,9 +1034,7 @@ public final class StateDialogue {
             if (selected != null) {
                 return selected;
             }
-            out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED,
-                                Map.of(INPUT, line, OFFERED, offered(options))));
-            out.flush();
+            printNotOffered(line, keys);
         }
     }
 
@@ -1080,13 +1079,13 @@ public final class StateDialogue {
         }
     }
 
-    private static String togglePrompt(String label, List<String> options, List<String> selected) {
-        var rendered = new StringBuilder(label).append(":");
+    private PromptKeys toggleKeys(String label, List<String> options, List<String> selected) {
+        var keys = PromptKeys.of(locale).lead(label).takingEnter();
         for (int i = 0; i < options.size(); i++) {
-            var mark = selected.contains(options.get(i)) ? "[x]" : "[ ]";
-            rendered.append("  ").append(i + 1).append(") ").append(mark).append(" ").append(options.get(i));
+            var mark = selected.contains(options.get(i)) ? "[x] " : "[ ] ";
+            keys.key(String.valueOf(i + 1), mark + options.get(i));
         }
-        return rendered.toString();
+        return keys;
     }
 
     private static @Nullable List<String> toggleChoice(String line, List<String> options, List<String> defaults) {
@@ -1121,17 +1120,6 @@ public final class StateDialogue {
             }
             return null;
         }
-    }
-
-    private static String offered(List<String> options) {
-        var offered = new StringBuilder();
-        for (int i = 0; i < options.size(); i++) {
-            if (!offered.isEmpty()) {
-                offered.append(", ");
-            }
-            offered.append(i + 1);
-        }
-        return offered.toString();
     }
 
     private static List<String> factList(Frame frame, String name) {

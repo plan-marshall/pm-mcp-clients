@@ -262,7 +262,7 @@ class AsciiOutputTest {
                             () -> assertFalse(hasHighByte(combined), combined),
                             () -> assertTrue(combined.contains("| working +"), combined),
                             () -> assertTrue(combined.contains("+ saved - ready"), combined),
-                            () -> assertTrue(combined.contains("Choice  > "), combined));
+                            () -> assertTrue(combined.contains("Choice   > "), combined));
     }
 
     @Test
@@ -283,7 +283,7 @@ class AsciiOutputTest {
                                 () -> assertFalse(hasHighByte(combined), combined),
                                 () -> assertTrue(combined.contains("[1/2] Sources - What the plan starts from"),
                                                     combined),
-                                () -> assertTrue(combined.contains("?  > "), combined));
+                                () -> assertTrue(combined.contains("?   > "), combined));
         }
     }
 

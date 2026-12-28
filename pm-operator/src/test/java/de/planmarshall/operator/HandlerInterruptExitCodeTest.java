@@ -187,12 +187,12 @@ class HandlerInterruptExitCodeTest {
             }
         });
 
-        var code = interruptedAt("add a plan",
+        var code = interruptedAt("Add a plan",
                             () -> WorkActionDialogue.run(context, new PrintWriter(out), "epic", epic, "decompose", false, null));
 
         assertAll(
                             () -> assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("Left [3/3] Decomposition of " + epic + ". The draft is kept."),
+                            () -> assertTrue(out.toString().contains("Left the decomposition of " + epic + ". The draft is kept;"),
                                                 out.toString()),
                             () -> assertFalse(out.toString().contains("Left the act"), out.toString()));
         assertNoAct(server);

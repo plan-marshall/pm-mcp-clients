@@ -46,8 +46,8 @@ class ChatRevisionTextTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-                        "en, Revision from the chat queued \u00b7 applies after TASK-4, h) chat",
-                        "de, Revision aus dem Chat vorgemerkt \u00b7 gilt nach TASK-4, t) Chat"})
+                        "en, Revision from the chat queued \u00b7 applies after TASK-4, a actions",
+                        "de, Revision aus dem Chat vorgemerkt \u00b7 gilt nach TASK-4, a Aktionen"})
     @DisplayName("an open chat gives the way to it")
     void openChatGivesTheWay(String locale, String line, String way) {
         var text = ChatRevisionText.line(locale, revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK),
@@ -122,7 +122,7 @@ class ChatRevisionTextTest {
                             "fix-relay");
         assertAll(
                             () -> assertTrue(text.contains(origin), text),
-                            () -> assertFalse(text.contains("h) chat"), text));
+                            () -> assertFalse(text.contains("a actions"), text));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -133,6 +133,6 @@ class ChatRevisionTextTest {
                             "fix-relay");
         assertAll(
                             () -> assertTrue(text.contains(origin), text),
-                            () -> assertFalse(text.contains("h) chat"), text));
+                            () -> assertFalse(text.contains("a actions"), text));
     }
 }

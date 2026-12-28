@@ -46,6 +46,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The one state dialogue ({@code CLI-UC-S-06}): a fake runtime reports three states, and the
@@ -797,6 +798,57 @@ class StateDialogueTest {
                             () -> assertEquals(List.of(), body.get("blank")),
                             () -> assertEquals(List.of("one", "three", "seven"), body.get("roles")),
                             () -> assertEquals(List.of("claude"), body.get("harnesses")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "text                       | Name   q) leave   ?",
+                        "int                        | Name   q) leave   ?",
+                        "enum[alpha,beta]           | Name   1) alpha   2) beta   q) leave   ?",
+                        "list<enum[alpha,beta]>     | Name   1) [ ] alpha   2) [ ] beta   q) leave   ?",
+                        "list<text>                 | Name   q) leave   ?"})
+    @DisplayName("CR2-137: a field names leave and ?, and ? explains instead of becoming the value")
+    void fieldNamesLeaveAndHelp(String type, String prompt) throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"form.one","operator":{"state":{"state_id":"form.one","kind":"operator_wait"},
+                              "facts":{"summary":"One field"},
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                                "params":{"name":"%s"}}]}}
+                            """.formatted(type.replace(',', '|')), 7, false);
+        var source = new RecordingSource(frame, completed());
+        var writer = new StringWriter();
+
+        var dialogue = dialogue(source, "\n?\nq\n", writer);
+
+        assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+
+        var shown = writer.toString();
+        assertAll(
+                            () -> assertTrue(shown.contains(prompt), shown),
+                            () -> assertTrue(shown.contains("q) leave   ?   \u203a"), shown),
+                            () -> assertTrue(shown.contains("Type the value and press Enter"), shown),
+                            () -> assertTrue(source.sent.isEmpty(), source.sent.toString()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"enum[alpha,beta]", "list<enum[alpha,beta]>"})
+    @DisplayName("CR2-326: an input a list does not offer is answered with every key that works")
+    void listNamesEveryKey(String type) throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"form.one","operator":{"state":{"state_id":"form.one","kind":"operator_wait"},
+                              "facts":{"summary":"One field"},
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                                "params":{"name":"%s"}}]}}
+                            """.formatted(type.replace(',', '|')), 7, false);
+        var writer = new StringWriter();
+        var input = Generators.letterStrings(8, 12).next();
+
+        var dialogue = dialogue(new RecordingSource(frame, completed()), "\n" + input + "\nq\n", writer);
+
+        assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+
+        assertTrue(writer.toString().contains(input + " is not offered here: "
+                            + (type.startsWith("list") ? "Enter, 1, 2, q, ?" : "1, 2, q, ?")), writer.toString());
     }
 
     @Test

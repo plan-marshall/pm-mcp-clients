@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.AsciiOutput;
+import de.planmarshall.operator.OperatorRefusedException;
+import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.SecretReader;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.tui.Glyphs;
@@ -42,8 +44,8 @@ import de.planmarshall.operator.tui.Style;
  * <ul>
  *   <li>Options can be chosen by key, 1-based number, or range (in multi-choice mode)</li>
  *   <li>Enter takes the preselection only where declared; otherwise it re-asks and never falls through</li>
- *   <li>{@code ?} prints the dialogue explanation and {@code ?n} the explanation of item n, both only
- *       where an explanation was declared; without one the prompt says so and offers no {@code ?}</li>
+ *   <li>{@code ?} is offered by every prompt: it prints the dialogue explanation, or the keys where none
+ *       was declared; {@code ?n} prints the explanation of item n</li>
  *   <li>{@code q} (or German {@code v}) leaves with {@code "Left <state>. Nothing was sent."}</li>
  *   <li>A declared keep key ({@code k}, German {@code b}) keeps the current state: it leaves like
  *       {@code q} and prints nothing, because the act was offered as a button and not abandoned</li>
@@ -67,6 +69,7 @@ public final class ChoicePrompt {
     }
 
     private static final String PRESELECT_ARROW = " " + Glyphs.ARROW_LEFT;
+    private static final String NO_DEFAULT_KEY = "operator.dialogue.enter_no_default";
     private static final String KEY = "key";
     private static final String LABEL = "label";
     private static final String CHOICE = "choice";
@@ -128,6 +131,7 @@ public final class ChoicePrompt {
     private final String stateId;
     private final @Nullable BufferedReader buffered;
     private final List<Choice> choices = new ArrayList<>();
+    private @Nullable String option;
     private Style style = Style.forProcess();
     private @Nullable StartPrompt startPrompt;
     private @Nullable LineReader reader;
@@ -141,6 +145,7 @@ public final class ChoicePrompt {
     private @Nullable String leaveMessageKey;
     private @Nullable String keepLabel;
     private boolean keyed;
+    private boolean quietLeave;
     private @Nullable String leaveKeyLabel;
     private @Nullable String consentPromptLabel;
     private final AtomicBoolean interruptRequested = new AtomicBoolean();
@@ -155,7 +160,7 @@ public final class ChoicePrompt {
      */
     public ChoicePrompt(LineReader reader, PrintWriter out, String locale, String stateId) {
         Objects.requireNonNull(reader, "reader");
-        this.input = reader::readLine;
+        this.input = promptText -> reader.readLine(PromptKeys.drawn(promptText));
         this.buffered = null;
         this.out = Objects.requireNonNull(out, "out");
         this.locale = Objects.requireNonNull(locale, "locale");
@@ -193,7 +198,7 @@ public final class ChoicePrompt {
      * @param stateId the state identifier
      */
     public ChoicePrompt(StartPrompt prompt, String stateId) {
-        this.input = promptText -> prompt.reader().readLine(promptText);
+        this.input = promptText -> prompt.reader().readLine(PromptKeys.drawn(promptText));
         this.buffered = null;
         this.out = prompt.out();
         this.locale = prompt.locale();
@@ -201,6 +206,19 @@ public final class ChoicePrompt {
         this.noInput = !prompt.asks();
         this.style = prompt.style();
         this.startPrompt = prompt;
+        this.quietLeave = prompt.leavesQuietly();
+    }
+
+    /**
+     * Names the options of the verb that answer this prompt, which a run without prompts is told
+     * ({@code 03-dialogues.adoc#no-input}).
+     *
+     * @param option the options as the operator types them, such as {@code --close-pr|--keep-pr}
+     * @return this prompt
+     */
+    public ChoicePrompt option(String option) {
+        this.option = Objects.requireNonNull(option, "option");
+        return this;
     }
 
     /**
@@ -238,8 +256,7 @@ public final class ChoicePrompt {
     }
 
     /**
-     * Declares the dialogue explanation behind {@code ?}. Without a dialogue or item explanation the
-     * prompt does not offer {@code ?} and answers it by saying that there is nothing to explain.
+     * Declares the dialogue explanation behind {@code ?}. Without one {@code ?} names the keys.
      *
      * @param explanation the explanation
      * @return this prompt
@@ -263,6 +280,16 @@ public final class ChoicePrompt {
      */
     public ChoicePrompt leaveLabel(String leaveLabel) {
         this.leaveLabel = Objects.requireNonNull(leaveLabel, "leaveLabel");
+        return this;
+    }
+
+    /**
+     * Leaves without a line: the dialogue around this prompt says what was left, and what was sent before.
+     *
+     * @return this prompt
+     */
+    public ChoicePrompt leavingQuietly() {
+        this.quietLeave = true;
         return this;
     }
 
@@ -307,8 +334,7 @@ public final class ChoicePrompt {
     }
 
     /**
-     * Names the single key that leaves a keyed prompt, drawn as the last part of the bar. Without
-     * it the leave key ({@code q}, German {@code v}) still leaves, but the bar does not name it.
+     * Names the key that leaves ({@code q}, German {@code v}) where it is not plain {@code leave}.
      *
      * @param label the rendered label, without its key
      * @return this prompt
@@ -321,7 +347,7 @@ public final class ChoicePrompt {
     /**
      * Overrides the consent prompt text (such as {@code Delete? y) yes   n) no, back}).
      *
-     * @param label the rendered prompt text before the optional {@code ?} and prompt suffix
+     * @param label the rendered prompt text before the leave key, {@code ?} and the prompt suffix
      * @return this prompt
      */
     public ChoicePrompt consentPromptLabel(String label) {
@@ -357,14 +383,14 @@ public final class ChoicePrompt {
         prepare();
         while (true) {
             renderFrame();
-            var line = nextLine();
+            var line = nextLine(keyed ? StartPrompt.SUFFIX : choiceKeys().line(barWidth()));
             if (isKeep(line)) {
                 throw new KeepException();
             }
             if (isQuit(line)) {
                 throw left();
             }
-            if (!explained(line)) {
+            if (!explained(line, choiceKeys())) {
                 var chosen = choiceFor(line);
                 if (chosen != null) {
                     return echoed(chosen);
@@ -373,17 +399,73 @@ public final class ChoicePrompt {
         }
     }
 
+    /**
+     * Asks a prompt whose keys the caller built, until one of them is typed: {@code ?} explains, an
+     * input that is not offered is answered with the keys that are, and the leave key leaves with the
+     * line of every dialogue.
+     *
+     * @param keys the keys of the prompt
+     * @param need what the state needs, named when {@code --no-input} stops the run
+     * @return the key as {@link PromptKeys#match(String)} answers it
+     */
+    public String askKeys(PromptKeys keys, String need) {
+        if (noInput) {
+            throw new StartPrompt.MissingInputException(stateId, need, null);
+        }
+        prepare();
+        while (true) {
+            printTitle();
+            var line = nextLine(keys.line(barWidth()));
+            if (isQuit(line) && keys.match(line) == null) {
+                throw left();
+            }
+            if ("?".equals(line)) {
+                printExplanation(keys);
+                continue;
+            }
+            var matched = keys.match(line);
+            if (matched != null) {
+                return matched;
+            }
+            if (line.isEmpty()) {
+                printLine(NO_DEFAULT_KEY, Map.of());
+            } else {
+                printNotOffered(line, keys.offered());
+            }
+        }
+    }
+
+    private PromptKeys choiceKeys() {
+        var keys = PromptKeys.of(locale);
+        if (leaveKeyLabel != null) {
+            keys.leave(leaveKeyLabel);
+        }
+        var preselected = preselectedChoice();
+        if (preselected != null && !keyed) {
+            keys.enter(preselected.label());
+        }
+        if (keyed) {
+            choices.forEach(choice -> keys.key(choice.key(), choice.label()));
+        } else {
+            keys.numbers(choices.size());
+        }
+        if (keepLabel != null) {
+            keys.shownAbove(keepKey());
+        }
+        return keys;
+    }
+
     private @Nullable Choice choiceFor(String line) {
         if (line.isEmpty()) {
             var preselected = preselectedChoice();
             if (preselected == null) {
-                printLine("operator.dialogue.enter_no_default", Map.of());
+                printLine(NO_DEFAULT_KEY, Map.of());
             }
             return preselected;
         }
         var matched = match(line);
         if (matched == null) {
-            printNotOffered(line);
+            printNotOffered(line, choiceKeys().offered());
         }
         return matched;
     }
@@ -404,7 +486,7 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            if (!explained(line)) {
+            if (!explained(line, consentPromptKeys(false))) {
                 var answer = consentAnswer(line);
                 if (answer != null) {
                     return answer;
@@ -438,7 +520,7 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            if (explained(line)) {
+            if (explained(line, consentPromptKeys(true))) {
                 continue;
             }
             var answer = rememberableConsentAnswer(line);
@@ -460,33 +542,45 @@ public final class ChoicePrompt {
             printLine("operator.dialogue.consent.type_ynr", Map.of());
             return;
         }
-        printNotOffered(line, rememberableOffered());
+        printNotOffered(line, consentPromptKeys(true).offered());
     }
 
-    private String rememberableOffered() {
-        return String.join(", ", catalogueKey("operator.key.yes", "y"),
-                            catalogueKey("operator.key.yes_remember", "r"),
-                            catalogueKey("operator.key.no", "n"), leaveKey(), "?");
+    private PromptKeys consentPromptKeys(boolean rememberable) {
+        var keys = PromptKeys.of(locale).shownAbove(yesKey());
+        if (rememberable) {
+            keys.shownAbove(rememberKey());
+        }
+        return keys.shownAbove(noKey());
     }
 
-    private static @Nullable ConsentChoice rememberableConsentAnswer(String line) {
-        if ("y".equalsIgnoreCase(line) || "j".equalsIgnoreCase(line)) {
+    private String yesKey() {
+        return catalogueKey("operator.key.yes", "y");
+    }
+
+    private String rememberKey() {
+        return catalogueKey("operator.key.yes_remember", "r");
+    }
+
+    private String noKey() {
+        return catalogueKey("operator.key.no", "n");
+    }
+
+    private @Nullable ConsentChoice rememberableConsentAnswer(String line) {
+        return rememberKey().equalsIgnoreCase(line) ? ConsentChoice.REMEMBER : plainAnswer(line);
+    }
+
+    private @Nullable ConsentChoice plainAnswer(String line) {
+        if (yesKey().equalsIgnoreCase(line)) {
             return ConsentChoice.YES;
         }
-        if ("r".equalsIgnoreCase(line) || "m".equalsIgnoreCase(line)) {
-            return ConsentChoice.REMEMBER;
-        }
-        if ("n".equalsIgnoreCase(line)) {
-            return ConsentChoice.NO;
-        }
-        return null;
+        return noKey().equalsIgnoreCase(line) ? ConsentChoice.NO : null;
     }
 
     private void rejectConsent(String line) {
         if (line.isEmpty()) {
             printLine("operator.dialogue.consent.type_yn", Map.of());
         } else {
-            printNotOffered(line, consentOffered());
+            printNotOffered(line, consentPromptKeys(false).offered());
         }
     }
 
@@ -504,38 +598,46 @@ public final class ChoicePrompt {
         addPreselected(selected);
         while (true) {
             renderMultiFrame(selected);
-            var line = nextLine();
+            var line = nextLine(multiKeys().line(barWidth()));
             if (isKeep(line)) {
                 throw new KeepException();
             }
             if (isQuit(line)) {
                 throw left();
             }
-            if (line.isEmpty() || "Enter".equalsIgnoreCase(line)) {
+            if (line.isEmpty()) {
                 return selected.stream().map(choices::get).toList();
             }
-            if (explained(line)) {
+            if (explained(line, multiKeys())) {
                 continue;
             }
             if (!toggleTokens(selected, line)) {
-                printNotOffered(line);
+                printNotOffered(line, multiKeys().offered());
             }
         }
     }
 
+    private PromptKeys multiKeys() {
+        var keys = PromptKeys.of(locale)
+                            .enter(MessageCatalogue.format(locale, "operator.dialogue.take_selection", Map.of()))
+                            .numbers(choices.size());
+        if (keepLabel != null) {
+            keys.shownAbove(keepKey());
+        }
+        return keys;
+    }
+
     private String neededChoice() {
+        if (option != null) {
+            return option;
+        }
         return choices.stream().filter(Choice::preselected).findFirst()
                             .map(Choice::label).orElse(CHOICE);
     }
 
     private @Nullable Boolean consentAnswer(String line) {
-        if ("y".equalsIgnoreCase(line) || "j".equalsIgnoreCase(line)) {
-            return Boolean.TRUE;
-        }
-        if ("n".equalsIgnoreCase(line)) {
-            return Boolean.FALSE;
-        }
-        return null;
+        var answer = plainAnswer(line);
+        return answer == null ? null : answer == ConsentChoice.YES;
     }
 
     private @Nullable Choice preselectedChoice() {
@@ -672,13 +774,7 @@ public final class ChoicePrompt {
      * at the dialogue width so a narrow terminal never breaks a part.
      */
     private void printKeyedBar() {
-        var parts = new ArrayList<String>();
-        for (var choice : choices) {
-            parts.add(rendered(choice.key() + ") " + choice.label()));
-        }
-        if (leaveKeyLabel != null) {
-            parts.add(rendered(leaveKey() + ") " + leaveKeyLabel));
-        }
+        var parts = choiceKeys().parts().stream().map(this::rendered).toList();
         var width = barWidth();
         var line = new StringBuilder();
         for (var part : parts) {
@@ -784,7 +880,7 @@ public final class ChoicePrompt {
      */
     private void printTwoColumn(String left, String consequence, int labelWidth) {
         var renderedLeft = rendered(left);
-        var lines = wrap(rendered(consequence), Math.max(MAX_ROW - labelWidth, MIN_CONSEQUENCE_COLUMN));
+        var lines = StateDialogue.wrap(rendered(consequence), Math.max(MAX_ROW - labelWidth, MIN_CONSEQUENCE_COLUMN));
         out.println(pad(renderedLeft, labelWidth) + lines.getFirst());
         for (var line : lines.subList(1, lines.size())) {
             out.println(pad("", labelWidth) + line);
@@ -801,23 +897,6 @@ public final class ChoicePrompt {
 
     private static String pad(String text, int width) {
         return text.length() >= width ? text : text + " ".repeat(width - text.length());
-    }
-
-    private static List<String> wrap(String text, int width) {
-        var lines = new ArrayList<String>();
-        var current = new StringBuilder();
-        for (var word : text.split(" ")) {
-            if (!current.isEmpty() && current.length() + 1 + word.length() > width) {
-                lines.add(current.toString());
-                current.setLength(0);
-            }
-            if (!current.isEmpty()) {
-                current.append(' ');
-            }
-            current.append(word);
-        }
-        lines.add(current.toString());
-        return lines;
     }
 
     private void renderMultiFrame(Set<Integer> selected) {
@@ -840,7 +919,11 @@ public final class ChoicePrompt {
     private void printTitle() {
         if (title != null) {
             // The design gives the prompt's question the place weight by default, or the caller's role.
-            out.println(style.paint(titleRole, title));
+            for (var line : title.split("\n", -1)) {
+                // A line that fits keeps its own spaces, an indented one its indent.
+                var rows = line.length() <= barWidth() ? List.of(line) : StateDialogue.wrap(line, barWidth());
+                rows.forEach(row -> out.println(style.paint(titleRole, row)));
+            }
             out.flush();
         }
     }
@@ -850,10 +933,8 @@ public final class ChoicePrompt {
                             : "operator.dialogue.consent.prompt_yn";
         var question = consentPromptLabel != null ? consentPromptLabel
                             : MessageCatalogue.format(locale, key, Map.of());
-        if (hasExplanation()) {
-            question = question + "   ?";
-        }
-        return question + "   " + Glyphs.CHEVRON + " ";
+        var ways = String.join(PromptWrap.SEPARATOR, PromptKeys.of(locale).parts());
+        return PromptWrap.betweenKeys(question + PromptWrap.SEPARATOR + ways + StartPrompt.SUFFIX, barWidth());
     }
 
     /**
@@ -879,7 +960,7 @@ public final class ChoicePrompt {
         var primary = stateChoices.stream().filter(StateChoice::preselected).findFirst()
                             .orElse(null);
         while (true) {
-            var line = nextLine(statePrompt(primary, stateChoices, keepLabel));
+            var line = nextLine(stateKeys(primary, stateChoices, keepLabel).line(barWidth()));
             if (isKeep(line)) {
                 throw new KeepException();
             }
@@ -896,21 +977,21 @@ public final class ChoicePrompt {
     private @Nullable String chooseState(String stateTitle, List<StateChoice> stateChoices,
                         @Nullable String keepLabel, @Nullable StateChoice primary, String line) {
         if ("?".equals(line)) {
-            printStateHelp(stateTitle, offeredStateKeys(stateChoices, keepLabel));
+            printStateHelp(stateTitle, stateKeys(primary, stateChoices, keepLabel).offered());
             return null;
         }
         if (line.isEmpty()) {
             if (primary != null) {
                 return primary.id();
             }
-            printLine("operator.dialogue.enter_no_default", Map.of());
+            printLine(NO_DEFAULT_KEY, Map.of());
             return null;
         }
         var matched = stateChoiceFor(line, stateChoices);
         if (matched != null) {
             return matched.id();
         }
-        printNotOffered(line, offeredStateKeys(stateChoices, keepLabel));
+        printNotOffered(line, stateKeys(primary, stateChoices, keepLabel).offered());
         return null;
     }
 
@@ -929,16 +1010,17 @@ public final class ChoicePrompt {
         }
         prepare();
         var keys = consentKeys(stateChoices);
+        var offered = stateConsentKeys(stateChoices, keys);
         var rememberable = stateChoices.stream()
                             .anyMatch(c -> "yes_remember".equals(c.id()) || "remember".equals(c.id()));
         while (true) {
             printTitle();
-            var line = nextLine(consentPromptLine(stateChoices, keys));
+            var line = nextLine(offered.line(barWidth()));
             if (isQuit(line)) {
                 throw left();
             }
             if ("?".equals(line)) {
-                printStateHelp(stateTitle, offeredConsentKeys(stateChoices));
+                printStateHelp(stateTitle, offered.offered());
             } else if (line.isEmpty()) {
                 printLine(rememberable ? "operator.dialogue.consent.type_ynr"
                                     : "operator.dialogue.consent.type_yn", Map.of());
@@ -947,22 +1029,15 @@ public final class ChoicePrompt {
                 if (matched != null) {
                     return matched.id();
                 }
-                printNotOffered(line, offeredConsentKeys(stateChoices));
+                printNotOffered(line, offered.offered());
             }
         }
     }
 
-    private String consentPromptLine(List<StateChoice> stateChoices, Map<String, String> keys) {
-        var parts = new ArrayList<String>();
-        for (var choice : stateChoices) {
-            var key = keys.get(choice.id());
-            if (key != null) {
-                parts.add(key + ") " + choice.label());
-            }
-        }
-        parts.add(leaveKey() + ") " + MessageCatalogue.format(locale, "operator.dialogue.leave", Map.of()));
-        parts.add("?");
-        return String.join("   ", parts) + StartPrompt.SUFFIX;
+    private PromptKeys stateConsentKeys(List<StateChoice> stateChoices, Map<String, String> keys) {
+        var offered = PromptKeys.of(locale);
+        stateChoices.forEach(choice -> offered.key(Objects.requireNonNull(keys.get(choice.id())), choice.label()));
+        return offered;
     }
 
     /**
@@ -972,11 +1047,27 @@ public final class ChoicePrompt {
      * @return the typed line
      */
     public String readPromptedLine(String label) {
-        var line = nextLine(label + ": " + Glyphs.CHEVRON + " ");
-        if (isQuit(line)) {
-            throw left();
+        return readField(PromptKeys.of(locale).lead(label));
+    }
+
+    /**
+     * Reads one line of a field whose prompt offers its values as keys: the leave key leaves and
+     * {@code ?} explains and asks again; any other line is the caller's to judge.
+     *
+     * @param keys the label and the keys of the field
+     * @return the typed line
+     */
+    public String readField(PromptKeys keys) {
+        while (true) {
+            var line = nextLine(keys.line(barWidth()));
+            if (isQuit(line)) {
+                throw left();
+            }
+            if (!"?".equals(line)) {
+                return line;
+            }
+            printLine("operator.dialogue.field_explain", Map.of());
         }
-        return line;
     }
 
     /**
@@ -986,6 +1077,9 @@ public final class ChoicePrompt {
      * @return the secret
      */
     public String readSecretLine(String label) {
+        if (noInput) {
+            throw new StartPrompt.MissingInputException(stateId, label, null);
+        }
         if (buffered != null) {
             out.print(label + ": " + Glyphs.CHEVRON + " ");
             out.flush();
@@ -996,28 +1090,29 @@ public final class ChoicePrompt {
                 }
                 return line.trim();
             } catch (IOException e) {
-                throw new IllegalStateException("Failed to read input: " + e.getMessage(), e);
+                throw unreadable(e);
             }
         }
         var terminal = terminal();
-        if (terminal != null) {
-            try {
-                var secret = SecretReader.readAt(label + ": " + Glyphs.CHEVRON + " ", terminal, out);
-                try {
-                    if (secret == null) {
-                        throw left();
-                    }
-                    return new String(secret);
-                } finally {
-                    SecretReader.dispose(secret);
-                }
-            } catch (UserInterruptException _) {
-                throw interrupted();
-            } catch (IOException e) {
-                throw new IllegalStateException("Failed to read input: " + e.getMessage(), e);
-            }
+        if (terminal == null) {
+            // Without a terminal nothing can switch the echo off, so the secret is not asked for.
+            throw new StartPrompt.MissingInputException(stateId, label, null);
         }
-        return readPromptedLine(label);
+        try {
+            var secret = SecretReader.readAt(label + ": " + Glyphs.CHEVRON + " ", terminal, out);
+            try {
+                if (secret == null) {
+                    throw left();
+                }
+                return new String(secret);
+            } finally {
+                SecretReader.dispose(secret);
+            }
+        } catch (UserInterruptException _) {
+            throw interrupted();
+        } catch (IOException e) {
+            throw unreadable(e);
+        }
     }
 
     /**
@@ -1137,71 +1232,38 @@ public final class ChoicePrompt {
         return null;
     }
 
-    private String statePrompt(@Nullable StateChoice primary, List<StateChoice> stateChoices,
+    private PromptKeys stateKeys(@Nullable StateChoice primary, List<StateChoice> stateChoices,
                         @Nullable String keepLabel) {
-        var parts = new ArrayList<String>();
+        var keys = PromptKeys.of(locale);
         if (primary != null) {
-            parts.add(MessageCatalogue.format(locale, "operator.prompt.primary",
-                                Map.of("action", primary.label())));
+            keys.enter(primary.label());
         }
         for (int i = 0; i < stateChoices.size(); i++) {
             var choice = stateChoices.get(i);
-            if (choice == primary) {
-                continue;
+            if (!choice.equals(primary)) {
+                keys.key(stateKey(choice, i), choice.label());
             }
-            var label = choice.key() != null ? choice.key() : String.valueOf(i + 1);
-            parts.add(label + ") " + choice.label());
         }
         if (keepLabel != null) {
-            parts.add(keepLabel);
+            keys.key(keepKey(), keepLabel.substring(keepLabel.indexOf(')') + 1).strip());
         }
-        parts.add(leaveKey() + ") " + MessageCatalogue.format(locale, "operator.dialogue.leave", Map.of()));
-        parts.add("?");
-        return PromptWrap.betweenKeys(String.join(PromptWrap.SEPARATOR, parts) + StartPrompt.SUFFIX, barWidth());
+        return keys;
     }
 
-    private @Nullable StateChoice stateChoiceFor(String line, List<StateChoice> stateChoices) {
-        var number = numberOfStateChoice(line, stateChoices.size());
-        if (number != null) {
-            return stateChoices.get(number - 1);
-        }
-        for (var choice : stateChoices) {
-            if (line.equalsIgnoreCase(choice.id())
-                                || line.equalsIgnoreCase(choice.key())) {
+    private static String stateKey(StateChoice choice, int index) {
+        return choice.key() != null ? choice.key() : String.valueOf(index + 1);
+    }
+
+    /** A number answers only the choice that is drawn with it: neither what Enter takes nor a letter key. */
+    private static @Nullable StateChoice stateChoiceFor(String line, List<StateChoice> stateChoices) {
+        for (int i = 0; i < stateChoices.size(); i++) {
+            var choice = stateChoices.get(i);
+            var drawnNumber = choice.key() == null && !choice.preselected() && line.equals(String.valueOf(i + 1));
+            if (drawnNumber || line.equalsIgnoreCase(choice.key())) {
                 return choice;
             }
         }
         return null;
-    }
-
-    private static @Nullable Integer numberOfStateChoice(String line, int size) {
-        try {
-            var number = Integer.parseInt(line);
-            return number >= 1 && number <= size ? number : null;
-        } catch (NumberFormatException _) {
-            return null;
-        }
-    }
-
-    private String offeredStateKeys(List<StateChoice> stateChoices, @Nullable String keepLabel) {
-        var offered = new StringBuilder();
-        for (int i = 0; i < stateChoices.size(); i++) {
-            var key = stateChoices.get(i).key();
-            appendPart(offered, key != null ? key : String.valueOf(i + 1));
-        }
-        appendPart(offered, leaveKey());
-        if (keepLabel != null) {
-            appendPart(offered, keepKey());
-        }
-        appendPart(offered, "?");
-        return offered.toString();
-    }
-
-    private static void appendPart(StringBuilder offered, String part) {
-        if (!offered.isEmpty()) {
-            offered.append(", ");
-        }
-        offered.append(part);
     }
 
     private Map<String, String> consentKeys(List<StateChoice> stateChoices) {
@@ -1227,38 +1289,18 @@ public final class ChoicePrompt {
     private @Nullable StateChoice consentChoiceFor(String line, List<StateChoice> stateChoices,
                         Map<String, String> keys) {
         for (var choice : stateChoices) {
-            var key = keys.get(choice.id());
-            if (line.equalsIgnoreCase(key)) {
-                return choice;
-            }
-            if (line.equalsIgnoreCase(choice.id())) {
+            // Only the keys the prompt draws: a word nobody offered never gives a consent.
+            if (line.equalsIgnoreCase(keys.get(choice.id()))) {
                 return choice;
             }
         }
         return null;
     }
 
-    private String offeredConsentKeys(List<StateChoice> stateChoices) {
-        var keys = consentKeys(stateChoices);
-        var offered = new StringBuilder();
-        for (var choice : stateChoices) {
-            var key = keys.get(choice.id());
-            if (key != null) {
-                appendPart(offered, key);
-            }
-        }
-        appendPart(offered, leaveKey());
-        return offered.toString();
-    }
-
     private void printStateHelp(String stateTitle, String keysOffered) {
         out.println("  " + MessageCatalogue.format(locale, "operator.state.help",
                             Map.of("title", stateTitle, "keys", keysOffered)));
         out.flush();
-    }
-
-    private String nextLine() {
-        return nextLine(StartPrompt.SUFFIX);
     }
 
     private String nextLine(String prompt) {
@@ -1288,13 +1330,12 @@ public final class ChoicePrompt {
         try {
             return input.readLine(ascii(prompt));
         } catch (UserInterruptException _) {
-            // Ctrl+C is not q: the exit-code table gives it 130, and the caller decides. A prompt that
-            // knows its dialogue's name says where it stopped, as it does for q.
+            // Ctrl+C is not q: the exit-code table gives it 130. It says where it stopped, as q does.
             throw interrupted();
         } catch (EndOfFileException _) {
             throw left();
         } catch (IOException e) {
-            throw new IllegalStateException("Failed to read input: " + e.getMessage(), e);
+            throw unreadable(e);
         }
     }
 
@@ -1314,8 +1355,11 @@ public final class ChoicePrompt {
         return isGerman() ? "b" : "k";
     }
 
-    private String leaveKey() {
-        return leaveKey(locale);
+    /** The input failed: the text names the cause and is printed as it is. */
+    private IllegalStateException unreadable(IOException cause) {
+        return new IllegalStateException(MessageCatalogue.format(locale, "operator.dialogue.input_failed",
+                            Map.of("reason", OutputSafety.stripControlSequences(
+                                                OperatorRefusedException.screenText(cause, locale)))), cause);
     }
 
     /**
@@ -1343,32 +1387,28 @@ public final class ChoicePrompt {
     }
 
     private StartPrompt.InterruptException interrupted() {
-        if (leaveLabel == null) {
-            return new StartPrompt.InterruptException();
-        }
         printLeft();
-        return new StartPrompt.InterruptException(true);
+        return new StartPrompt.InterruptException(!quietLeave);
     }
 
     private StartPrompt.StartLeftException left() {
         printLeft();
-        return new StartPrompt.StartLeftException();
+        return new StartPrompt.StartLeftException(!quietLeave);
     }
 
     private void printLeft() {
+        if (quietLeave) {
+            return;
+        }
         out.println(MessageCatalogue.format(locale,
                             leaveMessageKey != null ? leaveMessageKey : "operator.dialogue.left",
                             Map.of("state", leaveLabel != null ? leaveLabel : stateId)));
         out.flush();
     }
 
-    private boolean hasExplanation() {
-        return explanation != null || choices.stream().anyMatch(choice -> choice.explanation() != null);
-    }
-
-    private boolean explained(String line) {
+    private boolean explained(String line, PromptKeys keys) {
         if ("?".equals(line)) {
-            printExplanation();
+            printExplanation(keys);
             return true;
         }
         if (line.startsWith("?") && line.length() > 1) {
@@ -1378,19 +1418,28 @@ public final class ChoicePrompt {
         return false;
     }
 
-    private void printExplanation() {
+    private void printExplanation(PromptKeys keys) {
         if (explanation != null) {
-            out.println("  " + explanation);
+            printParagraph(explanation);
+        } else if (title != null) {
+            printStateHelp(title, keys.offered());
         } else {
             printLine("operator.dialogue.no_explanation", Map.of());
         }
         out.flush();
     }
 
+    /** Prints an explanation indented and broken between its words, never by the terminal inside one. */
+    private void printParagraph(String text) {
+        for (var line : StateDialogue.wrap(text, barWidth() - 2)) {
+            out.println("  " + line);
+        }
+    }
+
     private void printItemExplanation(String target) {
         var matched = item(target);
         if (matched != null && matched.explanation() != null) {
-            out.println("  " + matched.explanation());
+            printParagraph(matched.explanation());
         } else {
             printLine("operator.dialogue.no_explanation", Map.of());
         }
@@ -1415,61 +1464,9 @@ public final class ChoicePrompt {
         out.flush();
     }
 
-    private void printNotOffered(String line) {
-        printNotOffered(line, formatOffered());
-    }
-
     private void printNotOffered(String line, String offered) {
         out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered",
                             Map.of("input", line, "offered", offered)));
         out.flush();
-    }
-
-    private String consentOffered() {
-        var offered = new StringBuilder(isGerman() ? "j, n" : "y, n");
-        if (consentPromptLabel == null) {
-            offered.append(", ").append(isGerman() ? "v" : "q");
-        }
-        if (hasExplanation()) {
-            offered.append(", ?");
-        }
-        return offered.toString();
-    }
-
-    private String formatOffered() {
-        if (keyed) {
-            var offered = new StringBuilder();
-            for (var choice : choices) {
-                if (!offered.isEmpty()) {
-                    offered.append(", ");
-                }
-                offered.append(choice.key());
-            }
-            appendLeaveAndKeep(offered);
-            return offered.toString();
-        }
-        var sb = new StringBuilder();
-        if (!choices.isEmpty()) {
-            if (choices.size() == 1) {
-                sb.append("1");
-            } else {
-                sb.append("1-").append(choices.size());
-            }
-        }
-        appendLeaveAndKeep(sb);
-        return sb.toString();
-    }
-
-    private void appendLeaveAndKeep(StringBuilder offered) {
-        if (!offered.isEmpty()) {
-            offered.append(", ");
-        }
-        offered.append(leaveKey());
-        if (keepLabel != null) {
-            offered.append(", ").append(keepKey());
-        }
-        if (hasExplanation()) {
-            offered.append(", ?");
-        }
     }
 }

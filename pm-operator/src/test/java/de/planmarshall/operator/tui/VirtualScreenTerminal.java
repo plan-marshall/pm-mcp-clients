@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -242,6 +243,19 @@ public final class VirtualScreenTerminal implements AutoCloseable {
         terminal.raise(Terminal.Signal.WINCH);
     }
 
+    /**
+     * Copies what the terminal draws, without its control sequences, to the output a verb writes, as both
+     * reach one screen in a shell: the line reader draws a prompt on the terminal, and the verb prints its
+     * lines to its output.
+     *
+     * @param verbOutput the output of the verb
+     * @return this terminal
+     */
+    public VirtualScreenTerminal alsoWriteTo(StringWriter verbOutput) {
+        output.copyTo(verbOutput);
+        return this;
+    }
+
     /** @return the JLine terminal the view draws on */
     public Terminal terminal() {
         return terminal;
@@ -411,10 +425,24 @@ public final class VirtualScreenTerminal implements AutoCloseable {
      */
     private static final class NotifyingOutput extends ByteArrayOutputStream {
 
+        private static final Pattern CONTROL =
+                            Pattern.compile("\u001b(?:\\[[0-9;?]*[@-~]|[=>]|\\(B|\\][^\u0007]*\u0007)|\r");
+
         private int flushed;
+        private int copied;
+        private @Nullable StringWriter copy;
+
+        private synchronized void copyTo(StringWriter target) {
+            copy = target;
+            copied = flushed;
+        }
 
         private synchronized void endFrame() {
             flushed = count;
+            if (copy != null) {
+                copy.write(CONTROL.matcher(new String(buf, copied, flushed - copied, StandardCharsets.UTF_8)).replaceAll(""));
+                copied = flushed;
+            }
         }
 
         /** @return what was written from the position on, up to the end of the last frame */

@@ -82,7 +82,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class WorkChatDialogueTest {
 
     /** The keys below a read-back: what is typed before they are printed never answers the proposal. */
-    private static final String READ_BACK_KEYS = "r) reject   ?";
+    private static final String READ_BACK_KEYS = "r) reject   q) leave   ?";
 
     private static final String CHAT_PROPOSAL = """
                         {"id":"C-1","subject":{"kind":"plan","id":"p"},
@@ -176,6 +176,7 @@ class WorkChatDialogueTest {
         });
         var input = Generators.letterStrings(8, 12).next();
         var out = new StringWriter();
+        virtual.alsoWriteTo(out);
         virtual.typeOnceShown(out::toString, READ_BACK_KEYS, input + "\n?\nq\n");
 
         var exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", "p", false, false);
@@ -183,8 +184,9 @@ class WorkChatDialogueTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, exitCode),
-                            () -> assertTrue(text.contains(input + " is not offered here: y, r, q, ?"), text),
-                            () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                            () -> assertTrue(text.contains("Answer the proposal first: Enter accepts, r rejects, q leaves the chat."), text),
+                            () -> assertTrue(text.contains("Nothing changes before you accept. Rejecting drops the proposal, and the chat goes on."),
+                                                text),
                             () -> assertFalse(text.contains("is kept with"), text),
                             () -> assertEquals(0, server.requests().stream()
                                                                     .filter(recorded -> !("/api/v1/plans/p/chat".equals(recorded.target())
@@ -230,6 +232,7 @@ class WorkChatDialogueTest {
         virtual.type(msg1 + "\n\n" + msg2 + "\n\nq\n");
         virtual.endOfInput();
         var out = new StringWriter();
+        virtual.alsoWriteTo(out);
 
         var exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -253,7 +256,7 @@ class WorkChatDialogueTest {
                         "abandon|plan abandon P-1",
                         "settings|config <aspect> --plan P-1",
                         "next_plan|epic next P-1",
-                        "auto|epic auto P-1",
+                        "auto|'epic auto P-1 on|off'",
                         "decompose|epic decompose P-1",
                         "archive|epic archive P-1",
                         "cancel_epic|epic cancel P-1"})
@@ -303,6 +306,7 @@ class WorkChatDialogueTest {
             }
             virtual.endOfInput();
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
 
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -328,6 +332,7 @@ class WorkChatDialogueTest {
                 }
             });
             var firstOut = new StringWriter();
+            virtual.alsoWriteTo(firstOut);
             if ("q".equals(variant)) {
                 virtual.typeOnceShown(firstOut::toString, READ_BACK_KEYS, "q\n");
             } else {
@@ -338,6 +343,7 @@ class WorkChatDialogueTest {
 
             var secondOut = new StringWriter();
             try (var secondTerminal = VirtualScreenTerminal.create(120, 30)) {
+                secondTerminal.alsoWriteTo(secondOut);
                 var env = new HashMap<>(fixture.environment());
                 env.put("LANG", "en_US.UTF-8");
                 var secondContext = new OperatorContext(env, Files.createTempDirectory("pm-wd2"), true,
@@ -390,6 +396,7 @@ class WorkChatDialogueTest {
             virtual.type(line1 + "\n" + line2 + "\n\nq\n");
             virtual.endOfInput();
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
 
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -420,6 +427,7 @@ class WorkChatDialogueTest {
             virtual.type("new\ny\nq\n");
             virtual.endOfInput();
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
 
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -427,7 +435,7 @@ class WorkChatDialogueTest {
             assertAll(
                                 () -> assertEquals(0, exitCode),
                                 () -> assertTrue(text.contains("Start a new chat?"), text),
-                                () -> assertTrue(text.contains("y) yes   n) no [Enter]"), text),
+                                () -> assertTrue(text.contains("y) yes   n) no [Enter]   q) leave   ?"), text),
                                 () -> assertTrue(text.contains("The earlier chat is kept with " + subject + "."), text),
                                 () -> assertTrue(calls.contains("POST /api/v1/plans/" + subject + "/chat/end"),
                                                     calls.toString()),
@@ -459,6 +467,7 @@ class WorkChatDialogueTest {
             virtual.type("new\n" + ("enter".equals(reply) ? "\n" : "n\n") + "q\n");
             virtual.endOfInput();
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
 
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -500,11 +509,12 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var germanTerminal = VirtualScreenTerminal.create(120, 30)) {
+                germanTerminal.alsoWriteTo(out);
                 var env = new HashMap<>(fixture.environment());
                 env.put("LANG", "de_DE.UTF-8");
                 var deContext = new OperatorContext(env, Files.createTempDirectory("pm-wd2-de"), true,
                                     ClientEnvironment.capture(env), germanTerminal::terminal, null);
-                germanTerminal.typeOnceShown(out::toString, "l) lehne ab   ?", "neu\nj\nv\n");
+                germanTerminal.typeOnceShown(out::toString, "l) lehne ab   v) verlassen   ?", "neu\nj\nv\n");
 
                 int exitCode = WorkChatDialogue.run(deContext, new PrintWriter(out), "plan", "p", false, false);
                 var text = out.toString();
@@ -588,6 +598,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var exitRef = new AtomicInteger(-1);
             var runner = Thread.ofPlatform().start(() -> {
                 try (var writer = new PrintWriter(out)) {
@@ -683,6 +694,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var exitRef = new AtomicInteger(-1);
             var runner = Thread.ofPlatform().start(() -> {
                 try (var writer = new PrintWriter(out)) {
@@ -738,6 +750,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var exitRef = new AtomicInteger(-1);
             var runner = Thread.ofPlatform().start(() -> {
                 try (var writer = new PrintWriter(out)) {
@@ -826,6 +839,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var exitRef = new AtomicInteger(-1);
             var runner = Thread.ofPlatform().start(() -> {
                 try (var writer = new PrintWriter(out)) {
@@ -845,7 +859,7 @@ class WorkChatDialogueTest {
             heldTyped.countDown();
             // The reply is printed while its writing reader still reads, and that reader swallows
             // what is typed: only the next message prompt takes the two empty lines.
-            awaitScreenContains(virtual, "done1", "you  › " + heldMessage);
+            awaitScreenContains(virtual, "done1", "you   › " + heldMessage);
             virtual.type("\n\n");
             awaitScreenContains(virtual, "done2");
             virtual.type("q\n");
@@ -904,6 +918,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var exitRef = new AtomicInteger(-1);
             var runner = Thread.ofPlatform().start(() -> {
                 try (var writer = new PrintWriter(out)) {
@@ -970,6 +985,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var exitRef = new AtomicInteger(-1);
             var runner = Thread.ofPlatform().start(() -> {
                 try (var writer = new PrintWriter(out)) {
@@ -1028,6 +1044,7 @@ class WorkChatDialogueTest {
             virtual.type("hi\n\nq\n");
             virtual.endOfInput();
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
 
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -1052,6 +1069,7 @@ class WorkChatDialogueTest {
                 var mockContext = new OperatorContext(env, Files.createTempDirectory("pm-wd3-mock"), true,
                                     ClientEnvironment.capture(env), virtual::terminal, null);
                 var out = new StringWriter();
+                virtual.alsoWriteTo(out);
                 var exitRef = new AtomicInteger(-1);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -1114,6 +1132,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var exitRef = new AtomicInteger(-1);
             var runner = Thread.ofPlatform().start(() -> {
                 try (var writer = new PrintWriter(out)) {
@@ -1197,6 +1216,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var exitRef = new AtomicInteger(-1);
             var runner = Thread.ofPlatform().start(() -> {
                 try (var writer = new PrintWriter(out)) {
@@ -1308,6 +1328,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -1322,10 +1343,10 @@ class WorkChatDialogueTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', value = {
-                            "en | q | Accept? [Enter]   r) reject   ? | an empty line leaves it",
-                            "de | v | Annehmen? [Enter]   l) lehne ab   ? | eine leere Zeile verl\u00e4sst ihn"})
+                            "en | q | Accept? [Enter]   r) reject   q) leave   ?",
+                            "de | v | Annehmen? [Enter]   l) lehne ab   v) verlassen   ?"})
         @DisplayName("the proposal shows its change once, and its prompt names every key (TE-197, TE-203)")
-        void openProposalNamesItsKeys(String locale, String leave, String row, String head)
+        void openProposalNamesItsKeys(String locale, String leave, String row)
                             throws Exception {
             var subject = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
             var summary = Generators.letterStrings(9, 9).next();
@@ -1348,13 +1369,13 @@ class WorkChatDialogueTest {
             var localized = new OperatorContext(environment, context.workingDirectory(), true,
                                 ClientEnvironment.capture(environment), virtual::terminal, null);
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, row, leave + "\n");
             WorkChatDialogue.run(localized, new PrintWriter(out), "plan", subject, false, false);
 
             var text = out.toString().replaceAll("\u001b\\[[0-9;]*m", "");
             assertAll(
                                 () -> assertTrue(text.contains(row), text),
-                                () -> assertTrue(text.contains(head), text),
                                 () -> assertFalse(text.contains("+ " + summary), text),
                                 () -> assertTrue(text.contains("  - " + before), text),
                                 () -> assertTrue(text.contains("  + " + after), text));
@@ -1390,6 +1411,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -1440,6 +1462,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -1488,6 +1511,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -1542,6 +1566,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -1599,6 +1624,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\nok\n\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -1701,6 +1727,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, true, false);
 
@@ -1724,6 +1751,7 @@ class WorkChatDialogueTest {
                                     "{\"event\":\"phase.changed\",\"data\":{\"plan_id\":\"fix-relay\",\"phase\":\"sanity-check\"}}"));
                 assertEquals(200, broadcast.status(), broadcast.bodyText());
                 var out = new StringWriter();
+                virtual.alsoWriteTo(out);
                 virtual.type("q\n");
                 int exitCode = WorkChatDialogue.run(mockContext, new PrintWriter(out),
                                     "plan", "fix-relay", false, false);
@@ -1773,6 +1801,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "epic", epic, true, false);
             var client = new WorkActionsClient(context);
@@ -1818,6 +1847,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "?\nbogus\nnew\nbad\nn\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -1857,6 +1887,7 @@ class WorkChatDialogueTest {
                 }
             });
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.typeOnceShown(out::toString, READ_BACK_KEYS, "\nnew\nn\nr\nq\n");
             int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
 
@@ -1905,6 +1936,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 term.type("q\n");
                 term.endOfInput();
@@ -1958,6 +1990,7 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             var exitRef = new AtomicInteger(-1);
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -2013,6 +2046,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 term.type("1\n\n\n");
                 term.endOfInput();
@@ -2053,6 +2087,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 term.type("older\nolder\nq\n");
                 term.endOfInput();
@@ -2091,6 +2126,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 term.type(typed + "\n\nq\n");
                 term.endOfInput();
@@ -2312,6 +2348,7 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             WorkChatDialogue.Outcome outcome;
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 term.type("o\nq\n");
                 term.endOfInput();
@@ -2362,7 +2399,8 @@ class WorkChatDialogueTest {
             var printing = new OperatorContext(env, fixture.base().getParent(), false,
                                 ClientEnvironment.capture(env), virtual::terminal, null);
             var out = new StringWriter();
-            ActionSupport.open(printing, new PrintWriter(out),
+            virtual.alsoWriteTo(out);
+            ActionSupport.open(printing, new PrintWriter(out), virtual.terminal(),
                                 new WorkChatDialogue.OpenTarget("plan", "fix-relay", null));
             assertTrue(out.toString().contains("fix-relay"), out.toString());
         }
@@ -2411,6 +2449,7 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             var exitRef = new AtomicInteger(-1);
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -2482,6 +2521,7 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             WorkChatDialogue.Outcome outcome;
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 term.typeOnceShown(out::toString, READ_BACK_KEYS, "\no\n");
                 outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
@@ -2570,6 +2610,7 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             WorkChatDialogue.Outcome outcome;
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 term.type("ask\n\n" + after);
                 term.endOfInput();
@@ -2659,6 +2700,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContextWithCursorControl(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -2687,7 +2729,7 @@ class WorkChatDialogueTest {
                 term.endOfInput();
                 awaitEnd(runner);
                 done.countDown();
-                var all = term.rawOutput() + "\n" + out;
+                var all = out.toString();
                 assertAll(
                                     () -> assertEquals(1, countIn(all, "TASK-4 done"), all),
                                     () -> assertEquals(1, countIn(all, "phase execute"), all),
@@ -2749,6 +2791,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -2766,7 +2809,7 @@ class WorkChatDialogueTest {
                 term.endOfInput();
                 awaitEnd(runner);
                 done.countDown();
-                var all = term.rawOutput() + "\n" + out;
+                var all = out.toString();
                 assertAll(
                                     () -> assertFalse(all.contains("pwned"), all),
                                     () -> assertTrue(all.contains("visible answer"), all),
@@ -2820,6 +2863,7 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             var outcome = new AtomicReference<WorkChatDialogue.Outcome>();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContextWithCursorControl(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -2844,6 +2888,51 @@ class WorkChatDialogueTest {
                 assertNull(target);
                 assertTrue(posted.stream().anyMatch(body -> body.contains("o " + decisionId)), posted.toString());
             }
+        }
+
+        @Test
+        @Timeout(30)
+        @DisplayName("CR2-362: the end of the earlier chat arriving before its answer is said once, not twice")
+        void earlierChatNamedOnce() throws Exception {
+            var newChatId = "C-" + Generators.integers(10, 99).next();
+            var ending = new CountDownLatch(1);
+            var arrived = new CountDownLatch(1);
+            var reads = new AtomicInteger();
+            var out = new StringWriter();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                try {
+                    if (path.endsWith("/events")) {
+                        try (var stream = response.events(200)) {
+                            assertTrue(ending.await(10, TimeUnit.SECONDS));
+                            stream.send("chat.ended", eventData("chat.ended", SUBJECT,
+                                                Map.of("chat_id", "C-1", "ended_by", "operator")));
+                            // The notice behind it is printed at once: when it stands there, the end was read.
+                            stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                                noticeMerged("C-1", "T-9", 216)));
+                            assertTrue(awaitWritten(out, "#216 merged"));
+                            arrived.countDown();
+                        }
+                    } else if (path.endsWith("/chat/end")) {
+                        ending.countDown();
+                        assertTrue(arrived.await(10, TimeUnit.SECONDS));
+                        response.json(200, emptyChat("C-1"));
+                    } else if (path.endsWith("/chat")) {
+                        response.json(200, emptyChat(reads.getAndIncrement() == 0 ? "C-1" : newChatId));
+                    } else {
+                        response.send(404, null, "");
+                    }
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            virtual.alsoWriteTo(out);
+            virtual.type("new\ny\nq\n");
+
+            WorkChatDialogue.run(fixedContextWithCursorControl(virtual), new PrintWriter(out), "plan", SUBJECT, false, false);
+
+            var text = TestText.plain(out.toString());
+            assertEquals(1, text.split("The earlier chat is kept with " + SUBJECT, -1).length - 1, text);
         }
 
         @Test
@@ -2873,6 +2962,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContextWithCursorControl(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -2887,7 +2977,7 @@ class WorkChatDialogueTest {
                 term.type("q\n");
                 term.endOfInput();
                 awaitEnd(runner);
-                var all = term.rawOutput() + "\n" + out;
+                var all = out.toString();
                 assertFalse(all.contains("has ended; the chat has ended with it"), all);
             }
         }
@@ -2906,6 +2996,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -2952,6 +3043,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -2986,6 +3078,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -3035,6 +3128,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContextWithCursorControl(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -3079,6 +3173,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContextWithCursorControl(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -3093,7 +3188,7 @@ class WorkChatDialogueTest {
                 term.type("q\n");
                 term.endOfInput();
                 awaitEnd(runner);
-                var all = term.rawOutput() + "\n" + out;
+                var all = out.toString();
                 assertFalse(all.contains("#214 merged"), all);
             }
         }
@@ -3192,6 +3287,7 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             String screen;
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = cursorControl ? fixedContextWithCursorControl(term) : fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -3275,6 +3371,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
@@ -3451,6 +3548,7 @@ class WorkChatDialogueTest {
             });
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
+                term.alsoWriteTo(out);
                 var fixed = fixedContext(term);
                 term.type("hi\n\nq\n");
                 term.endOfInput();

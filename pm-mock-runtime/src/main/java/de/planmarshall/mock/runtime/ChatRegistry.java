@@ -142,6 +142,9 @@ final class ChatRegistry {
     private static final String SEGMENT_WORKSPACE = "workspace";
     /** The chat of a decision of the machine, which has none. */
     private static final Pattern MACHINE_CHAT = Pattern.compile("/api/v1/machine/decisions/[^/]+/chat(?:/.*)?");
+    private static final String SEGMENT_DECOMPOSITION = "decomposition";
+    private static final String SEGMENT_REGISTERS = "registers";
+    private static final String SEGMENT_ITEMS = "items";
     private static final String SEGMENT_DECISIONS = "decisions";
     private static final String SEGMENT_CHAT = "chat";
     private static final String SEGMENT_TURNS = "turns";
@@ -2392,6 +2395,12 @@ final class ChatRegistry {
                         new EventScope(EventScopeKind.ENTRY, id, null), null);
             };
         }
+        if (SEGMENT_EPICS.equals(first)) {
+            var called = epicStateAddress(id, segments.subList(2, segments.size()));
+            if (called != null) {
+                return called;
+            }
+        }
         if (segments.size() != 4 || !SEGMENT_DECISIONS.equals(segments.get(2))) {
             return null;
         }
@@ -2405,6 +2414,39 @@ final class ChatRegistry {
             default -> new Address(ChatRoutes.entryDecision(id, questionId), decision, ChatScopeKind.DECISION,
                     ROLE_REFINE, new EventScope(EventScopeKind.ENTRY, id, null), null);
         };
+    }
+
+    /**
+     * The chat a state of the epic calls: about its decomposition's draft, a register of its review, or one
+     * item of the register. Its subject is the epic's, with the path below the epic as its id.
+     *
+     * @param epicId the epic
+     * @param below  the segments below the epic
+     * @return the address, or {@code null} where the segments name none of them
+     */
+    private static @Nullable Address epicStateAddress(String epicId, List<String> below) {
+        var stream = new EventScope(EventScopeKind.EPIC, epicId, null);
+        if (below.equals(List.of(SEGMENT_DECOMPOSITION))) {
+            return new Address(ChatRoutes.decomposition(epicId),
+                    new ChatSubject(ChatSubjectKind.EPIC, epicId + "/" + SEGMENT_DECOMPOSITION),
+                    ChatScopeKind.DRAFT, ROLE_DECOMPOSE, stream, null);
+        }
+        if (below.size() < 2 || !SEGMENT_REGISTERS.equals(below.getFirst())) {
+            return null;
+        }
+        var register = decode(below.get(1));
+        if (below.size() == 2) {
+            return new Address(ChatRoutes.register(epicId, register),
+                    new ChatSubject(ChatSubjectKind.EPIC, epicId + "/" + register), ChatScopeKind.REGISTER,
+                    ROLE_DECOMPOSE, stream, null);
+        }
+        if (below.size() != 4 || !SEGMENT_ITEMS.equals(below.get(2))) {
+            return null;
+        }
+        var item = decode(below.get(3));
+        return new Address(ChatRoutes.registerItem(epicId, register, item),
+                new ChatSubject(ChatSubjectKind.EPIC, epicId + "/" + register + "/" + item), ChatScopeKind.ITEM,
+                ROLE_DECOMPOSE, stream, null);
     }
 
     /**

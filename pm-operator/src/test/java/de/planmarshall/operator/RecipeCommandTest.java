@@ -69,7 +69,7 @@ class RecipeCommandTest {
                             "recipe", "run", "--project", "pm-mcp-clients", "--no-input");
         assertAll(
                             () -> assertEquals(StartDialogue.EXIT_MISSING_INPUT, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.rendered().contains("start.recipe needs"), outcome.rendered()));
+                            () -> assertTrue(outcome.rendered().contains("Needs a choice: <recipe>"), outcome.rendered()));
     }
 
     @Test

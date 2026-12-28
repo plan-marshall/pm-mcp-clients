@@ -129,11 +129,11 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("relay-hardening · decomposition"), output),
+                            () -> assertTrue(output.contains("Decomposition · relay-hardening"), output),
                             () -> assertTrue(output.contains("WS-1")),
                             () -> assertTrue(output.contains("relay-auth-v2")),
                             () -> assertTrue(output.contains("1 check fails"), output)
@@ -154,7 +154,7 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
@@ -173,7 +173,7 @@ class DecomposeCommandTest {
             response.json(200, CUT_PASSING);
         });
 
-        var code = execute("epic", "decompose", "ep-001", "--project", project);
+        var code = execute("epic", "decompose", "ep-001", "--project", project, "--no-input");
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
@@ -210,7 +210,7 @@ class DecomposeCommandTest {
     void epicReadFailed() throws Exception {
         fixture.start((request, response) -> response.json(500, "{\"epic_id\":\"ep-001\"}"));
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(1, code),
@@ -224,7 +224,7 @@ class DecomposeCommandTest {
     void epicWithoutProject() throws Exception {
         fixture.start((request, response) -> response.json(200, "{\"epic_id\":\"ep-001\"}"));
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(1, code),
@@ -241,11 +241,11 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = executeInGerman("epic", "decompose", "ep-001");
+        var code = executeInGerman("epic", "decompose", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("relay-hardening · Zerlegung"), out.toString()),
+                            () -> assertTrue(out.toString().contains("Zerlegung · relay-hardening"), out.toString()),
                             () -> assertTrue(out.toString().contains("jede Prüfung besteht"), out.toString())
         );
     }
@@ -268,11 +268,12 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = execute("epic", "decompose", "ep-001", "--instruction", "split the token work off");
+        var code = execute("epic", "decompose", "ep-001", "--instruction", "split the token work off", "--no-input");
         assertEquals(0, code);
         assertEquals(1, bodies.size(), bodies.toString());
         assertTrue(bodies.getFirst().contains("split the token work off"));
         assertTrue(bodies.getFirst().contains("\"rewrite\""));
+        assertEquals(1, out.toString().split("Reconnect", -1).length - 1, "the tree is printed once: " + out);
     }
 
     @Test
@@ -292,7 +293,7 @@ class DecomposeCommandTest {
             }
         });
 
-        var code = execute("epic", "decompose", "ep-001");
+        var code = execute("epic", "decompose", "ep-001", "--no-input");
 
         var output = out.toString();
         assertAll(
@@ -344,7 +345,7 @@ class DecomposeCommandTest {
             response.json(200, CUT_PASSING);
         });
 
-        var code = execute("epic", "review", "ep-001");
+        var code = execute("epic", "review", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(0, code),
@@ -592,10 +593,10 @@ class DecomposeCommandTest {
             }
         });
 
-        var decompose = execute("epic", "decompose", "ep-001");
+        var decompose = execute("epic", "decompose", "ep-001", "--no-input");
         var decomposeError = err.toString();
         err.getBuffer().setLength(0);
-        var review = execute("epic", "review", "ep-001");
+        var review = execute("epic", "review", "ep-001", "--no-input");
 
         assertAll(
                             () -> assertEquals(1, decompose),

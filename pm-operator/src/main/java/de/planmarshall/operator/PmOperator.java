@@ -530,8 +530,10 @@ public final class PmOperator implements Callable<Integer> {
 
     private static int handleExecutionException(Exception exception, CommandLine command,
                         OperatorContext context, PrintWriter err, boolean machineReadable) {
-        if (exception instanceof StartPrompt.InterruptException
-                            || exception instanceof UserInterruptException) {
+        if (exception instanceof StartPrompt.StartLeftException left) {
+            return left.exitCode();
+        }
+        if (exception instanceof UserInterruptException) {
             return StartPrompt.EXIT_INTERRUPTED;
         }
         if (exception instanceof OperatorSecurityException ose) {

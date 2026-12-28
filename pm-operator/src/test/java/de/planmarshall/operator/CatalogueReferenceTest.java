@@ -75,6 +75,20 @@ class CatalogueReferenceTest {
     }
 
     @Test
+    @DisplayName("each text of the terminal its code names is in the packs, or begins the keys it composes")
+    void everyNamedTextExists() throws Exception {
+        var packed = packed("en");
+        var named = Pattern.compile("\"(operator\\.[\\w.-]+)\"");
+        var missing = new TreeSet<String>();
+        for (var source : productionFiles()) {
+            named.matcher(Files.readString(source)).results().map(match -> match.group(1))
+                                .filter(key -> packed.stream().noneMatch(text -> text.startsWith(key))).forEach(missing::add);
+        }
+
+        assertEquals(Set.of(), missing);
+    }
+
+    @Test
     @DisplayName("the test reads the packs and the sources it is about")
     void readsPacksAndSources() throws Exception {
         assertFalse(keys("en").isEmpty());
@@ -109,6 +123,12 @@ class CatalogueReferenceTest {
     }
 
     private static Set<String> keys(String locale) throws IOException {
+        var keys = packed(locale);
+        keys.removeIf(key -> !FAMILIES.matcher(key).matches());
+        return keys;
+    }
+
+    private static Set<String> packed(String locale) throws IOException {
         var keys = new TreeSet<String>();
         try (Stream<Path> packs = Files.list(Path.of("../pm-api/src/main/resources/messages"))) {
             for (var pack : packs.filter(path -> path.toString().endsWith("." + locale + ".properties")).toList()) {
@@ -119,7 +139,6 @@ class CatalogueReferenceTest {
                 keys.addAll(properties.stringPropertyNames());
             }
         }
-        keys.removeIf(key -> !FAMILIES.matcher(key).matches());
         return keys;
     }
 

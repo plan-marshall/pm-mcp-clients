@@ -485,7 +485,15 @@ final class WorkActionDialogue {
 
     private int decompose(@Nullable EpicResource epic) throws IOException {
         var resource = epic != null ? epic : client.epic(id);
-        return new EpicDecompositionDialogue(new StartApi(context), prompt, resource.projectId(), id, null).run();
+        try {
+            return new EpicDecompositionDialogue(context, prompt, resource.projectId(), id,
+                                EpicDecompositionDialogue.Place.LATER_RUN).run((String) null);
+        } catch (StartPrompt.InterruptException interrupt) {
+            throw interrupt;
+        } catch (StartPrompt.StartLeftException left) {
+            // The dialogue said itself that the draft is kept.
+            return left.exitCode();
+        }
     }
 
     private int archive() throws IOException {

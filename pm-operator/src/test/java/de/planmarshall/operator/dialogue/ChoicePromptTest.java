@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -27,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Size;
 import org.jline.terminal.Terminal;
@@ -40,6 +43,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Unit tests for {@link ChoicePrompt} covering every rule of CLI-UC-P-02 / PLAN-10:
@@ -56,6 +61,7 @@ import org.junit.jupiter.api.io.TempDir;
  *   <li>Options with consequences render in aligned two-column layout with {@code ←}</li>
  * </ul>
  */
+@EnableGeneratorController
 @DisplayName("ChoicePrompt strict choice dialogue rules")
 class ChoicePromptTest {
 
@@ -122,7 +128,7 @@ class ChoicePromptTest {
     @DisplayName("rule 3: picks multi-selection ranges and toggles")
     void picksMultiSelectionRanges() {
         var out = new StringWriter();
-        var prompt = createPrompt("1-2\nEnter\n", out, "en");
+        var prompt = createPrompt("1-2\n\n", out, "en");
         prompt.addChoice("opt1", "Option 1");
         prompt.addChoice("opt2", "Option 2");
         prompt.addChoice("opt3", "Option 3");
@@ -257,18 +263,17 @@ class ChoicePromptTest {
         var result = prompt.ask();
         assertEquals("now", result.key());
         var output = out.toString();
-        assertTrue(output.contains("9 is not offered here: 1-2, q"), output);
+        assertTrue(output.contains("9 is not offered here: 1-2, q, ?"), output);
     }
 
     @Test
-    @DisplayName("rule 9b: ? is only offered where something is explained, and never promises what it cannot tell")
-    void questionMarkOfferedOnlyWithExplanation() {
+    @DisplayName("rule 9b: every prompt offers ?, and without an explanation it names the keys (CR2-137)")
+    void questionMarkIsOfferedByEveryPrompt() {
         var without = new StringWriter();
-        var plain = createPrompt("?\n1\n", without, "en");
+        var plain = createPrompt("?\n1\n", without, "en").title("Where does it hold?");
         plain.addChoice("now", "now");
         assertEquals("now", plain.ask().key());
-        assertFalse(without.toString().contains("q, ?"), without.toString());
-        assertTrue(without.toString().contains("Nothing more is explained here"), without.toString());
+        assertTrue(without.toString().contains("Where does it hold?    Keys: 1, q, ?"), without.toString());
 
         var with = new StringWriter();
         var explained = createPrompt("9\n\n?\n1\n", with, "en");
@@ -278,6 +283,48 @@ class ChoicePromptTest {
         assertTrue(with.toString().contains("9 is not offered here: 1, q, ?"), with.toString());
         assertTrue(with.toString().contains("Enter does nothing here"), with.toString());
         assertTrue(with.toString().contains("The pause keeps the work ready to resume."), with.toString());
+    }
+
+    @Test
+    @DisplayName("rule 9d: the prompt line says what Enter takes, the numbers, how to leave and ? (CR2-137)")
+    void promptLineNamesEveryKey() {
+        var out = new StringWriter();
+        var prompt = createPrompt("\n", out, "en");
+        prompt.addChoice("now", "now", null, null, false);
+        prompt.addChoice("task", "after the current task", null, null, true);
+        prompt.addChoice("phase", "after the current phase", null, null, false);
+
+        prompt.ask();
+
+        assertTrue(out.toString().contains("after the current task? [Enter]   1-3   q) leave   ?   \u203a "),
+                            out.toString());
+    }
+
+    @Test
+    @DisplayName("rule 9e: the German prompt line names v, and no Enter where nothing is preselected (CR2-137)")
+    void germanPromptLineWithoutPreselection() {
+        var out = new StringWriter();
+        var prompt = createPrompt("1\n", out, "de");
+        prompt.addChoice("now", "jetzt");
+        prompt.addChoice("task", "nach dem Task");
+
+        prompt.ask();
+
+        assertTrue(out.toString().lines().anyMatch(line -> line.startsWith("1-2   v) verlassen   ?   \u203a ")),
+                            out.toString());
+    }
+
+    @Test
+    @DisplayName("rule 9f: the offered keys name Enter where Enter works (CR2-326)")
+    void offeredKeysNameEnter() {
+        var out = new StringWriter();
+        var prompt = createPrompt("zzz\n\n", out, "en");
+        prompt.addChoice("now", "now", null, null, false);
+        prompt.addChoice("task", "after the current task", null, null, true);
+
+        prompt.ask();
+
+        assertTrue(out.toString().contains("zzz is not offered here: Enter, 1-2, q, ?"), out.toString());
     }
 
     @Test
@@ -293,13 +340,14 @@ class ChoicePromptTest {
     }
 
     @Test
-    @DisplayName("rule 10b: a consent without explanation offers no ?")
-    void consentWithoutExplanationOffersNoQuestionMark() {
+    @DisplayName("rule 10b: a consent offers ? also without an explanation, and names its keys")
+    void consentWithoutExplanationNamesItsKeys() {
         var out = new StringWriter();
-        var prompt = createPrompt("\ny\n", out, "en");
+        var prompt = createPrompt("?\ny\n", out, "en").title("End the plan?");
 
         assertTrue(prompt.askConsent());
-        assertTrue(out.toString().contains("y) yes   n) no   q) leave   \u203a "), out.toString());
+        assertTrue(out.toString().contains("y) yes   n) no   q) leave   ?   \u203a "), out.toString());
+        assertTrue(out.toString().contains("End the plan?    Keys: y, n, q, ?"), out.toString());
     }
 
     @Test
@@ -323,11 +371,11 @@ class ChoicePromptTest {
 
         assertEquals("only", prompt.ask().key());
         assertTrue(out.toString().contains("Nothing more is explained here"), out.toString());
-        assertTrue(out.toString().contains("9 is not offered here: 1, q"), out.toString());
+        assertTrue(out.toString().contains("9 is not offered here: 1, q, ?"), out.toString());
     }
 
     @Test
-    @DisplayName("rule 11: consent accepts y, j and n, and nothing else")
+    @DisplayName("rule 11: consent accepts the language's keys, and nothing else")
     void consentAcceptedKeys() {
         var out1 = new StringWriter();
         var prompt1 = createPrompt("y\n", out1, "en");
@@ -344,7 +392,91 @@ class ChoicePromptTest {
         var out4 = new StringWriter();
         var prompt4 = createPrompt("r\nn\n", out4, "en");
         assertFalse(prompt4.askConsent());
-        assertTrue(out4.toString().contains("r is not offered here: y, n, q"), out4.toString());
+        assertTrue(out4.toString().contains("r is not offered here: y, n, q, ?"), out4.toString());
+    }
+
+    @ParameterizedTest(name = "{0}: {1} grants nothing")
+    @CsvSource(delimiter = '|', textBlock = """
+                        en | j | y | y, n, q, ?
+                        de | y | j | j, n, v, ?
+                        """)
+    @DisplayName("rule 11e: the other language's yes key grants no consent (CC-036)")
+    void otherLanguagesKeyGrantsNothing(String locale, String foreign, String own, String offered) {
+        var out = new StringWriter();
+        var prompt = createPrompt(foreign + "\nn\n", out, locale);
+
+        assertFalse(prompt.askConsent(), foreign + " is no yes in " + locale);
+        assertTrue(out.toString().contains(offered), out.toString());
+        assertTrue(createPrompt(own + "\n", new StringWriter(), locale).askConsent());
+    }
+
+    @Test
+    @DisplayName("rule 11: a state consent takes the drawn keys only; the wire name of a choice agrees to nothing")
+    void wireNameGrantsNothing() {
+        var out = new StringWriter();
+        var choices = List.of(new ChoicePrompt.StateChoice("yes", "ja", null, false),
+                            new ChoicePrompt.StateChoice("no", "nein", null, false));
+
+        assertEquals("no", createPrompt("yes\nn\n", out, "de").askStateConsent("Erlauben?", choices), out.toString());
+    }
+
+    @ParameterizedTest(name = "{0}: {1} remembers nothing")
+    @CsvSource(delimiter = '|', textBlock = """
+                        en | m | j
+                        de | r | y
+                        """)
+    @DisplayName("rule 11f: the other language's keys grant and remember nothing (CC-036)")
+    void otherLanguagesKeyRemembersNothing(String locale, String remember, String yes) {
+        var out = new StringWriter();
+        var prompt = createPrompt(remember + "\n" + yes + "\nn\n", out, locale);
+
+        assertEquals(ChoicePrompt.ConsentChoice.NO, prompt.askRememberableConsent(), out.toString());
+    }
+
+    @Test
+    @DisplayName("rule 16: a number is no answer where the option carries a letter or Enter (CR2-205)")
+    void numberIsNotOfferedWhereNoOptionCarriesIt() {
+        var out = new StringWriter();
+        var choices = List.of(new ChoicePrompt.StateChoice("record", "Record this choice", null, true),
+                            new ChoicePrompt.StateChoice("back", "Back", "b", false));
+
+        var chosen = createPrompt("1\n2\nb\n", out, "en").askState("Roles", choices, null);
+
+        assertAll(
+                            () -> assertEquals("back", chosen, "neither number stands at an option: " + out),
+                            () -> assertTrue(out.toString().contains("1 is not offered here: Enter, b, q, ?"),
+                                                out.toString()));
+    }
+
+    @Test
+    @DisplayName("rule 17: a secret without a terminal is refused, never read with the echo on (CC-133)")
+    void secretWithoutTerminalIsRefused(@TempDir Path tempDir) {
+        var context = new OperatorContext(Map.of(), tempDir, false);
+        var prompt = new ChoicePrompt(
+                            new StartPrompt(context, new PrintWriter(new StringWriter()), "en", true),
+                            "providers.credentials");
+
+        assertThrows(StartPrompt.MissingInputException.class, () -> prompt.readSecretLine("Token"));
+    }
+
+    @Test
+    @DisplayName("a long question and a long explanation break between their words, never inside one")
+    void longSentencesBreakBetweenWords() {
+        var words = IntStream.range(0, 30).mapToObj(_ -> Generators.letterStrings(4, 9).next()).toList();
+        var sentence = String.join(" ", words);
+        var out = new StringWriter();
+        var prompt = createPrompt("?\ny\n", out, "en").title(sentence).explanation(sentence);
+
+        assertTrue(prompt.askConsent());
+
+        // The input is no terminal and echoes no line end: what follows a prompt stands on its row.
+        var lines = out.toString().replace("\u203a ", "\u203a\n").lines().toList();
+        assertAll(
+                            () -> assertTrue(lines.stream().allMatch(line -> line.length() <= 80), out.toString()),
+                            () -> assertTrue(String.join(" ", lines.stream().map(String::strip).toList())
+                                                .contains(sentence), out.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.startsWith("  " + words.getFirst())),
+                                                out.toString()));
     }
 
     @Test
@@ -370,7 +502,7 @@ class ChoicePromptTest {
         var out = new StringWriter();
         var prompt = createPrompt("x\nj\n", out, "de");
         assertTrue(prompt.askConsent());
-        assertTrue(out.toString().contains("x wird hier nicht angeboten: j, n, v"), out.toString());
+        assertTrue(out.toString().contains("x wird hier nicht angeboten: j, n, v, ?"), out.toString());
     }
 
     @Test
@@ -414,7 +546,7 @@ class ChoicePromptTest {
     @DisplayName("rule 13: multi-selection toggles keys, ranges and numbers, and re-asks an unknown input")
     void multiSelectionTogglesAndReAsks() {
         var out = new StringWriter();
-        var prompt = createPrompt("opt1\n9\n2 2\n3-3\na-b\nEnter\n", out, "en");
+        var prompt = createPrompt("opt1\n9\n2 2\n3-3\na-b\nEnter\n\n", out, "en");
         prompt.addChoice("opt1", "Option 1");
         prompt.addChoice("opt2", "Option 2");
         prompt.addChoice("opt3", "Option 3");
@@ -423,8 +555,10 @@ class ChoicePromptTest {
         assertEquals(2, results.size());
         assertEquals("opt1", results.get(0).key());
         assertEquals("opt3", results.get(1).key());
-        assertTrue(out.toString().contains("9 is not offered here: 1-3, q"), out.toString());
-        assertTrue(out.toString().contains("a-b is not offered here: 1-3, q"), out.toString());
+        assertTrue(out.toString().contains("9 is not offered here: Enter, 1-3, q, ?"), out.toString());
+        assertTrue(out.toString().contains("a-b is not offered here: Enter, 1-3, q, ?"), out.toString());
+        assertTrue(out.toString().contains("Enter is not offered here: Enter, 1-3, q, ?"),
+                            "the key is Enter, the typed word is an input nobody offered (CC-195): " + out);
     }
 
     @Test
@@ -505,7 +639,7 @@ class ChoicePromptTest {
         assertThrows(ChoicePrompt.KeepException.class, prompt::ask);
         var output = out.toString();
         assertTrue(output.contains("b) lass sie laufen"), output);
-        assertTrue(output.contains("1-2, v, b"), output);
+        assertTrue(output.contains("Enter, 1-2, b, v, ?"), output);
     }
 
     @Test
@@ -531,7 +665,7 @@ class ChoicePromptTest {
 
         prompt.ask();
         var output = out.toString();
-        assertTrue(output.contains("1 is not offered here: d, r, i, x, o, q"), output);
+        assertTrue(output.contains("1 is not offered here: d, r, i, x, o, q, ?"), output);
     }
 
     @Test
@@ -632,10 +766,10 @@ class ChoicePromptTest {
     }
 
     @Test
-    @DisplayName("rule 11: a state consent explains on ?, lists custom keys and accepts a choice id")
-    void stateConsentHelpIdsAndCustomKeys() {
+    @DisplayName("rule 11: a state consent explains on ?, lists custom keys and accepts them")
+    void stateConsentHelpAndCustomKeys() {
         var out = new StringWriter();
-        var prompt = createPrompt("?\nmaybe\n", out, "en").explanation("Consent explained.");
+        var prompt = createPrompt("?\nm\n", out, "en").explanation("Consent explained.");
         var choices = List.of(new ChoicePrompt.StateChoice("yes", "Yes", null, false),
                             new ChoicePrompt.StateChoice("no", "No", null, false),
                             new ChoicePrompt.StateChoice("maybe", "Maybe", "m", false),
@@ -739,6 +873,27 @@ class ChoicePromptTest {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var prompt = new ChoicePrompt(reader, new PrintWriter(new StringWriter(), true), "en", STATE);
             assertThrows(StartPrompt.StartLeftException.class, () -> prompt.readSecretLine("Token"));
+        }
+    }
+
+    @Test
+    @DisplayName("a percent sign in the text of a prompt stands on the terminal as it was written")
+    void percentIsNoPattern() throws Exception {
+        var action = Generators.letterStrings(4, 8).next() + " 100%done %{x%} 80%";
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(new ByteArrayInputStream("\n".getBytes(StandardCharsets.UTF_8)), rendered)) {
+            terminal.setSize(Size.of(160, 24));
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var out = new StringWriter();
+
+            var prompt = new ChoicePrompt(reader, new PrintWriter(out, true), "en", STATE);
+            prompt.addChoice("a", action, null, null, true);
+            var given = prompt.ask();
+
+            var shown = out + rendered.toString(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertEquals("a", given.key(), shown),
+                                () -> assertTrue(shown.contains(action + "? [Enter]"), shown));
         }
     }
 

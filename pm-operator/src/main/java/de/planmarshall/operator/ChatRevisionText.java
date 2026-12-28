@@ -26,6 +26,8 @@ public final class ChatRevisionText {
 
     private static final String ON_START = "on_start";
     private static final String AFTER_TASK = "after_task";
+    /** The key that opens the acts in every view, the same in every language. */
+    private static final String ACTIONS_KEY = "a";
 
     private ChatRevisionText() {
     }
@@ -34,7 +36,7 @@ public final class ChatRevisionText {
      * @param locale   the interface locale
      * @param revision the revision accepted in a chat
      * @param planId   the plan it belongs to
-     * @return the line, with {@code h) chat} or the origin of the chat that proposed it
+     * @return the line, with the key of the menu that holds the chat ({@code a actions}) or the origin of the chat that proposed it
      */
     public static String line(String locale, QueuedRevision revision, String planId) {
         var args = new LinkedHashMap<String, Object>();
@@ -52,8 +54,8 @@ public final class ChatRevisionText {
                             ? MessageCatalogue.format(locale, "control.chat.revision_queued_unscheduled", Map.of())
                             : MessageCatalogue.format(locale, "control.chat.revision_queued", args);
         if (revision.chatOpen()) {
-            return text + "   " + MessageCatalogue.format(locale, "operator.actions.key.chat", Map.of())
-                                + ") " + MessageCatalogue.format(locale, "operator.actions.chat.label", Map.of());
+            // The views give the letter of the chat to a key of their own; the chat is an act of the menu.
+            return text + "   " + ACTIONS_KEY + " " + MessageCatalogue.format(locale, "operator.plan.keys.actions", Map.of());
         }
         return text + "   " + origin(locale, revision);
     }
