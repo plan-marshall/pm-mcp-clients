@@ -40,7 +40,7 @@ A control's visible or accessible label is identified by a catalogue key stem `X
 
 |`decision.notify.allow`
 |`decision.notify.allow.title`
-|Allow desktop notifications for decisions in this browser
+|Allow desktop notifications in this browser for decisions and everything else that stops work
 
 |`web.frame.home`
 |`web.frame.home.title`
