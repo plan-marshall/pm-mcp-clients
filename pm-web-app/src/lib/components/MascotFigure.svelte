@@ -24,8 +24,8 @@
   /**
    * One figure of the mascot on a calm surface (components-brand.adoc, MascotFigure).
    *
-   * The surface names a pose and a crop; the files come from `mascotFiles`, so a pose switches to its
-   * accepted artwork without a change of the surface. The image is decorative and sized by its
+   * The surface names a pose and a crop; the files come from `mascotFiles`, so a pose gets its
+   * own picture without a change of the surface. The image is decorative and sized by its
    * `width` and `height` attributes: a style attribute is blocked by the daemon's content security
    * policy, so the halo and the entrance live in this stylesheet alone.
    */

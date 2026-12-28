@@ -64,4 +64,4 @@ pr: #995 (merge commit `1d9cec723`, 74 files, +21195 −753), merged through the
 ## Follow-Ups
 
 - Everything goes to `ui-improvements-3` (the operator, 2026-12-26): its section _From the landing of PLAN-43_. The seven proposed plans stand in full in the archived message, `inbox/archive/`.
-- Questions to core and to the contract's owner: `requests/REQ-10-open-points-of-the-time-design.md`, a draft, not filed.
+- Questions to core and to the contract's owner: `requests/REQ-10-open-points-of-the-time-design.md`, filed 2026-12-27.

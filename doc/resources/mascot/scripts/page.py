@@ -16,7 +16,7 @@ def _words(candidate: Mapping, known: Mapping[int, Mapping]) -> tuple[str, list[
     if candidate['parents']:
         parent = candidate['parents'][0]
         return f'Compared with {parent}', traits.in_words(known[parent]['values'], candidate['values'])
-    return 'Compared with the source picture', traits.in_words(traits.source_values(), candidate['values'])
+    return 'Compared with the first figure', traits.in_words(traits.source_values(), candidate['values'])
 
 
 def _fill(target: Path, data: Mapping, title: str) -> None:

@@ -171,7 +171,7 @@ def push(values: Mapping[str, float], base: Mapping[str, float], aspects: Mappin
 
     Args:
         values: The values of the candidate.
-        base: What it is compared with, as a rule the source picture.
+        base: What it is compared with, as a rule the first figure.
         aspects: 1 for more and -1 for less, by aspect.
     """
     result = dict(values)
@@ -345,14 +345,12 @@ class Family:
 
 
 def _start(family: Family, hand: Path) -> int:
+    if family.candidates:  # as after a run that broke off once the family was saved; `page` then writes its pages
+        raise ValueError(f'The family in {family.folder} already has candidates; go on with "next", or write its pages with "page"')
     entries = json.loads(hand.read_text(encoding='utf-8'))
-    generation = 1 + max((c.generation for c in family.candidates), default=0)
-    number = 1 + max((c.number for c in family.candidates), default=0)
-    for entry in entries:
-        family.candidates.append(Candidate(number, generation, entry['line'], tuple(entry.get('parents', ())),
-                                           traits.complete(entry['values']), entry.get('note', '')))
-        number += 1
-    return generation
+    for number, entry in enumerate(entries, start=1):
+        family.candidates.append(Candidate(number, 1, entry['line'], (), traits.complete(entry['values']), entry.get('note', '')))
+    return 1
 
 
 def _next(family: Family, options: argparse.Namespace) -> int:
@@ -382,7 +380,7 @@ def main() -> None:
     parser.add_argument('--family', type=Path, required=True)
     parser.add_argument('--hand', type=Path, help='values written by hand')
     parser.add_argument('--choice', type=Path, help='the text the page copied')
-    parser.add_argument('--picture', type=Path, help='the source picture, shown beside the candidates')
+    parser.add_argument('--picture', type=Path, help='a picture to compare with, shown beside the candidates')
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--size', type=int, default=7)
     options = parser.parse_args()

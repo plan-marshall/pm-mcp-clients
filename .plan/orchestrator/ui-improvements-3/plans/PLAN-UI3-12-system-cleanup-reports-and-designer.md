@@ -1,0 +1,202 @@
+# PLAN-UI3-12: System, cleanup, the list of reports, and the process designer
+
+epic: ui-improvements-3
+workstream: WS-05
+
+> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+
+## Objective
+
+The runtime serves the facts, the screens leave them out: who asked for a stop, what goes with a cleaned plan, what a report is about, and why the designer draws nothing.
+
+## Deliverables
+
+1. **System**
+   - What: Whose figures, since when, which count; old figures are marked; one plain failure.
+   - Findings:
+     - WR2-237 (minor): /system, cards of the runtime, store and cleanup: It reads "measured not available" / "gemessen nicht verfügbar".
+     - WR2-239 (minor): /system, choice in the head: The select reads "Per project: All" / "Pro Projekt: Alle".
+     - WR2-240 (minor): /system, card Jobs: The count beside the title Jobs is 3.
+     - WR2-384 (minor): The locks are counted and cannot be opened: "Locks 3 held" is plain text.
+     - WR2-389 (minor): System says nothing about the cleanup while nothing is due: With nothing due the line of the cleanup is not there.
+     - WR2-388 (minor): A refresh of System that fails says nothing: When the server answers with a failure, the old figures stay and look like new ones.
+     - WR2-373 (polish): /reports and /system when the load fails: The same failure has two forms: on System a large red panel, on Reports bare text in the middle of the page.
+     - WR2-366 (polish): /system, steps of an upgrade: The step that is under way is written as done: a clock before "fetched" / "geholt".
+     - WR2-365 (polish): /system, rows of the cards: The values do not start on one line: "3 projects with running work" and the chips stand 13 px right of "4 running", and the longer label "Speicherbereich" push…
+     - WR2-364 (polish): /system, the newer version: That 0.10.0 is available is told twice with the same two acts: in a banner above the cards and in the row Update of the first card.
+     - WR2-231 (minor): heads of /system/cleanup and /system: The lines of the head touch each other: "System", "Cleanup" and "due since …" have no space between them, on the phone "System" sits right under the …
+     - WR2-027 (major): /system, tables Workers and Models: Columns are hidden without any sign that more is there; the table scrolls sideways inside its card.
+     - WR2-236 (minor): /system, the cards at 768: Two cards of about 230 px stand side by side.
+     - WR2-263 (minor): figures in German: Sizes are written with a point ("1.9 GB", "2.3 GB"), tokens on the same page with a comma ("2,02 Mio.").
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+2. **Stop, restart and withdraw**
+   - What: What runs, who asked and when, one sentence for each act, and a withdrawal that is confirmed in words.
+   - Findings:
+     - WR2-028 (major): /system, a stop that came by a signal: The line is the same as for a stop from the app.
+     - WR2-238 (minor): /system, the line while the runtime stops: What is left is told twice in one line and since when and by whom is missing.
+     - WR2-244 (minor): /system, confirmation of Stop now: The dialog offers "Keep it running" and "Stop now".
+     - WR2-280 (minor): A stop that was withdrawn goes without a word: The line about the stop vanishes and nothing takes its place.
+     - WR2-241 (minor): page while the runtime is stopped: "Reconnecting …" / "Verbinde erneut …" is a filled violet button, so a state looks like the act to press.
+     - WR2-242 (minor): /system, confirmation of Stop: The dialog names "4 tasks · 3 projects" only.
+     - WR2-243 (minor): /system, confirmation of Upgrade: Title and button are danger red although an upgrade deletes nothing.
+     - WR2-375 (polish): /system, confirmation of Restart: The two choices speak of a stop only: "When what runs is done – … then the runtime stops".
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+3. **Cleanup**
+   - What: The operator's decision: the button stands on the page, plain, and only the confirmation is red. All kinds are known and counted, what goes with an item is listed, the job closes after an answer, instants and words come from the client.
+   - Findings:
+     - WR2-026 (major): /system/cleanup, summary line against the button: All items are checked and the line counts plans, epics, logs, read reports and an unenrolled project, but button and confirmation name on…
+     - WR2-029 (major): /system/cleanup after "Ask me again in 3 days" and after "Ignore": The line says "Nothing was deleted.
+     - WR2-232 (minor): /system/cleanup, the acts: "Delete 3 plans" is the filled violet button, the strongest thing on the page, and has no "…" although a confirmation follows.
+     - WR2-233 (minor): /system/cleanup, rows of a job: A plan's row does not say how many logs go with it.
+     - WR2-234 (minor): /system/cleanup: With no job open the page is a single sentence.
+     - WR2-235 (minor): /system/cleanup, the kept list: The rows do not name the project, a kept plan or epic cannot be opened, and the kind is a small mark for some rows and a word for others ("3 read reports R…
+     - WR2-254 (minor): /system/cleanup, Kept for good, "Release all": One press on "Release all" gives all 4 kept items back at once: no question before, no way back after.
+     - WR2-255 (minor): /system/cleanup, a plan opened from the job: The opened plan shows only "ended 12 Sep", "Detail merged (#214)" and "Space it frees 84 MB", all of which stood in its row.
+     - WR2-256 (minor): /system/cleanup, rows without a check: Rows without a check fade as if they were switched off: name, end, size and "Open" are grey on grey, although each can be checked and opened.
+     - WR2-230 (minor): /system/cleanup in German: English parts in German sentences: "fällig seit today 03:00", "Die nächste Prüfung ist tomorrow 03:00.", "merged (#214)", "no change", "logs of relay-docs", "pl…
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+4. **Reports**
+   - What: The client writes the subject from its kind and values; the row names the plan; opening one keeps the way back.
+   - Findings:
+     - WR2-222 (minor): /reports, reports of an ended plan: The bold line says only "ended: merged (#214)" or "ended: no change".
+     - WR2-023 (major): /reports, every report row and the trail of an opened report: The German page shows every subject in English: "relay-token-store started by relay-hardening (2 of 3 at once)", "ended: merg…
+     - WR2-363 (polish): /reports, filter field beside an opened report; on the phone in full width: The hint in the field is cut: "Filter by project, plan, subject, body, c", "Nach Projekt, Plan, Betreff, T".
+     - WR2-223 (minor): /reports on the phone; the list beside an opened report: The path breaks after each part with wide gaps between the lines ("pm-mcp-clients ›", "relay-hardening ›", "fix-relay").
+     - WR2-356 (polish): /reports, head of the list: The count of unread reports floats between title and button at 1440, stands at the right beside an open report and under the title in German at 1024.
+     - WR2-357 (polish): /reports, a report with a longer text: "Show the text" / "Text anzeigen" stands centred in plain letters under a text that starts at the left.
+     - WR2-267 (minor): Back from an opened report leaves the reports: Back goes to the view that was open before the reports (System in the test), from a new tab out of the app.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+5. **Designer: the structure and its results**
+   - What: A unit is checked when it opens, its structure is drawn or the page says why not, one band for results, one choice of the project. A unit of more than twelve steps is a list in the order of its template.
+   - Findings:
+     - WR2-245 (minor): /designer, pane Structure: After a unit is opened the pane that should draw it holds only "—", in Flow and in Outline.
+     - WR2-246 (minor): /designer, text that does not parse: "The text does not parse from line 1: the structure shows its last parse." stands over a pane that shows only "—".
+     - WR2-257 (minor): /designer, the composed process: It is titled "If a plan started now in this machine's projects" and shows one process: six phases, each "planned".
+     - WR2-258 (minor): /designer, the opened result band: The opened process pushes the work away.
+     - WR2-250 (minor): /designer, dialog Place without an enrolled project: The last check is "not run" / "nicht ausgeführt" without a reason, right beside the green "Valid: the runtime would load it.".
+     - WR2-248 (minor): /designer, tab About: Type, entries and exits cannot be changed but are drawn as fields; the reason is a small "kept: …" below.
+     - WR2-368 (polish): /designer, list of units: The code of a unit is cut: "landing.pu…", "git.c…".
+     - WR2-370 (polish): /designer, tab Building blocks: "Füge ein" does not stand in one column: it moves 7 px from row to row and passes the edge of the list at git.commit_and_push.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+6. **Designer: placing, removing, and small windows**
+   - What: Each act names its target and its effect; a press opens a unit; on the phone the list of units has the whole width and no tabs, so WR2-261 falls away.
+   - Findings:
+     - WR2-249 (minor): /designer, dialog Place, choice of the target: The choice of a project does not say that this writes a file of the team, committed and pushed, nor which copy is in force there now.
+     - WR2-251 (minor): /designer, dialog Place, comparison and result: German: "gegenüber die Kopie dieser Maschine" (wrong case) and "−1 Zeilen"; English: "−1 lines", "0 keep their own copy".
+     - WR2-253 (minor): /designer, confirmation of Remove: The dialog says "No copy is in force afterwards." It does not say what that means: whether plans that land with this unit still can, or what they use in…
+     - WR2-259 (minor): /designer, result of placing in a project: The unit was placed in the project API-Sheriff, but neither the dialog nor the line on the page names the project: only "written to .marshall/co…
+     - WR2-260 (minor): /designer after Remove: After "Remove it" the page shows another unit, "Commit and push", without a word.
+     - WR2-247 (minor): /designer below the wide layout: With "Start from an installed unit" chosen the text says "Choose an installed unit on the left", but nothing stands on the left.
+     - WR2-252 (minor): /designer, From a file: The control to choose a file is the browser's own: grey, in another form than every button, and in the language of the browser, here "Datei auswählen / Keine ausge…
+     - WR2-261 (minor): /designer on the phone, Units, tab Building blocks: The tab opens an empty panel: no list, no search, no word.
+     - WR2-262 (minor): /designer below the wide layout, "A new recipe": After "A new recipe" the drawer stays open and covers the text that was just made; only "1 format 1" looks out beside it.
+     - WR2-281 (minor): A unit of the designer does not open on a press: The page says "Choose an installed unit on the left".
+     - WR2-376 (polish): /designer on the phone, the drawer Units: Two rows of tabs stand one below the other: Input, Text, Flow, About and Units, Building blocks, About, the last one twice.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+
+### Settle first
+
+- The step names of `system.cleanup.residue.step` differ from the design (from the document review, open at `2319826aa`): they follow it.
+- Kept items are no longer "released" (WR2-235, WR2-254): "let go" / "loslassen", in `cleanup-texts.adoc`.
+- The upgrade stands in one place (WR2-364): the row _Update_ in `system.adoc:62`; the banner goes.
+- The subject of a report stays as designed (`ended: merged (#214)`); the row and the trail name the plan more clearly (WR2-222).
+- Holders of locks, their instants and figures per project are not served by a real runtime (WR2-239, WR2-384, WR2-235): built against the mock, listed in the landing as an ask.
+
+## Standing Constraints
+
+- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
+- **At most 90 changed files** in a pull request; the estimate is 75. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
+- **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
+- **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
+- **Texts belong to both clients:** a changed key is searched in `pm-web-app` and `pm-operator`, and the tests of both follow. German acts in the du form; words for leaving stay.
+- **Ports:** mock web `21120`, app `21121`. Never stop or reuse a process this worktree did not start.
+- **No new dependency or plugin.** Java 25, no generic exception caught or thrown, JUnit 5 only, input from `Generators`; no timer wait in a test; `svelte/store` stays the state model; no shim and no second spelling.
+- **Zero open Sonar findings** on the new code; `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). A dismissal only on the operator's selection.
+- **Web skills (the operator, 2026-11-29):** load `svelte-core-bestpractices` before the first change to a Svelte file and `modern-web-guidance` before the first change to HTML, CSS or client code (only `search` and `retrieve`, with `DISABLE_TELEMETRY=1`). Where they disagree with this repository, the repository wins.
+- **Parts copied by `cui-workflow`** (rule 7 of the epic) that change here are named in the landing, each with its finding or decision.
+- The main checkouts are never edited; work only in the session's own worktree and branch. Other plans run at the same time.
+
+## Claim Labels
+
+- OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
+- HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 75 files — confirm by counting at the setup (verify-at-outline)
+
+## Expected Surface
+
+The unit test beside each named part belongs to it. New files are named in the deliverables.
+
+- HYPOTHESIS: `pm-web-app/src/lib/views/SystemView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/SystemView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/CleanupView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/CleanupView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ReportsView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ReportsView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProcessDesigner.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProcessDesigner.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/WorkflowValidationResults.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/WorkflowValidationResults.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/BlockPalette.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/BlockPalette.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/DataTable.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/DataTable.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/actions/byState.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/actions/byState.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/stores/runtime.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/stores/runtime.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/api/client.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/api/client.test.ts`
+- HYPOTHESIS: `pm-web-app/src/routes/+layout.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/display/format.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/display/format.test.ts`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/reports-and-system.json`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/designer.json`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/system/SystemRecordsTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/ReportsScenarioTest.java`
+- HYPOTHESIS: `pm-web-e2e/tests/system.spec.js`
+- HYPOTHESIS: `pm-web-e2e/tests/reports.spec.js`
+- HYPOTHESIS: `pm-web-e2e/tests/designer.spec.js`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/system.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/system.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/reports.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/reports.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/designer.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/designer.de.properties`
+- HYPOTHESIS: `doc/design/shared/system.adoc`
+- HYPOTHESIS: `doc/design/shared/system-texts.adoc`
+- HYPOTHESIS: `doc/design/shared/cleanup.adoc`
+- HYPOTHESIS: `doc/design/shared/cleanup-texts.adoc`
+- HYPOTHESIS: `doc/design/shared/reports.adoc`
+- HYPOTHESIS: `doc/design/web-app/process-designer.adoc`
+- HYPOTHESIS: `doc/design/web-app/process-designer-texts.adoc`
+- HYPOTHESIS: `doc/design/web-app/view-layouts.adoc`
+
+## Dependencies and Sequencing
+
+- Depends on: PLAN-UI3-6
+- PLAN-UI3-7 builds the same list of steps for a plan and changes `FlowRail`: the later of the two uses the other's part.
+
+## Hand-Off Command
+
+```text
+/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-12-system-cleanup-reports-and-designer.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec edits repository source and ITS OWN plan directory only. It never creates, edits, or deletes any file under `.plan/orchestrator/`, with the one exception of its own `inbox/{sender}-{seq}` message through the inbox verb; the exception's qualifiers and the sole sanctioned write mechanism are stated in `persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.

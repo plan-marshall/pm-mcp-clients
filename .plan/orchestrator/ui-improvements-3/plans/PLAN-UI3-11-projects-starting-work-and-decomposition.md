@@ -1,0 +1,199 @@
+# PLAN-UI3-11: Projects, starting work, and the decomposition of an epic
+
+epic: ui-improvements-3
+workstream: WS-05
+
+> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+
+## Objective
+
+From a project to a plan or an epic: what is recorded, what it is called, whether it may start, and what an epic was cut into.
+
+## Deliverables
+
+1. **Setting up a project**
+   - What: It ends with its card, each step says what it records, one main act, abandoning stands apart.
+   - Findings:
+     - WR2-030 (major): A project that has finished its setup is asked to start it again: The act answers "ent-cui is ready" (step 10 of 10).
+     - WR2-154 (minor): /projects/onboarding, step Identity: "Record the identity" (filled), "Continue" and "Abandon" stand side by side; what "Continue" does before the identity is recorded is not said.
+     - WR2-155 (minor): /projects/onboarding, step Identity: "No build environment captured yet: run pm-operator project add in a terminal of this machine." stands as plain text at the end of the identity step.
+     - WR2-336 (polish): /projects/onboarding, step bar: The ten steps wrap to two or three lines, each step with its own short underline, inside a white band.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+2. **The projects and leaving one**
+   - What: Order and idle projects, one block for one failure, and releasing, unenrolling and abandoning with a true title and a true list of what ends and what stays.
+   - Findings:
+     - WR2-146 (minor): /projects: "Being added" is the first group; "Favourites" comes second.
+     - WR2-147 (minor): /projects, rows without work: Idle projects say "0 plans · 0 epics" / "0 Pläne · 0 Epics" with a time.
+     - WR2-153 (minor): /projects/{id}?tab=setup: Parts are glued together: "Identity mark" touches "Letters", "Process" stands right under "Save the mark", "Colour" touches its ring.
+     - WR2-011 (major): /projects, Release the project: Under the red title "Release …?" stand two red points: "3 plans, each ended as released …" and "the repository: branches, worktrees, pull requests, and .ma…
+     - WR2-012 (major): /projects and onboarding, Abandon: German: the title asks "Hinzufügen von ~/git/cui-parent abbrechen?", and the button "Abbrechen" does the opposite: it closes the question and keeps the …
+     - WR2-150 (minor): /projects "Being added", onboarding step: "Abandon" / "Verwirf es" is a visible button beside "Continue" and has no dots, though a question follows.
+     - WR2-167 (minor): /projects, the three questions: Release and unenrol are left with "Keep it" / "Behalte es", abandoning with "Cancel".
+     - WR2-172 (minor): /projects, Unenrol while work runs: The question is offered although plans run.
+     - WR2-148 (minor): /projects and project page, projects that are not ready or released: "Add a plan" is grey with no reason to be seen.
+     - WR2-152 (minor): /projects/{id}?tab=setup: "The runtime refused the request" stands twice, each time about 300 px high.
+     - WR2-333 (polish): /projects without a project: The sentence says "+ add a project starts one", in German "Mit + add legst du eines an."; the button is called "Add a project" / "Füge ein Projekt hinzu".
+     - WR2-334 (polish): /projects/{id}, head: "Setup" stands as a button and as a tab right below it.
+     - WR2-344 (polish): /projects/onboarding: English mixes two words: "Set up a project", "Start the setup", but "Enter the checkout path on this machine to begin onboarding."
+     - WR2-132 (minor): identity mark in the epic's settings: The preview is an empty grey bar.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+3. **The state of a source decides**
+   - What: A flagged source without a verdict cannot start; a missing credential leads to the settings; each fact is said once.
+   - Findings:
+     - WR2-013 (major): /entries/{id}, a flagged pull request: The pull request is "flagged" and "Use it anyway" is still open, but "Continue" is filled.
+     - WR2-162 (minor): /entries/{id}, an issue without a credential: "no credential for GitHub; add one to read it" does not say where and leads nowhere.
+     - WR2-163 (minor): /entries/{id}, a source not screened: The source was already accepted as untrusted, "Continue" is ready, yet the row keeps the clock icon and still offers "Accept it as untrusted".
+     - WR2-168 (minor): /entries/{id}, Documents: The note "only on this machine: a move deletes your files, and your home directory is not shown to other devices" is shown at the machine itself, beside an open …
+     - WR2-338 (polish): /entries/{id}, list of sources: Small repeats: "untrusted" as a tag and again in "1 changed file · untrusted"; "rate limited until 20 Oct, 16:40" followed by "20 Oct, 16:40".
+     - WR2-340 (polish): /entries/{id}, issue of another repository: The answers read "No", "for this project", "this time": two start in lower case, all other buttons do not.
+     - WR2-343 (polish): /start, project not ready: The heading "Sources" stands over a refusal.
+     - WR2-156 (minor): /start without a project: "There is no project to start work in" although projects exist; only none was chosen.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+4. **Adding a source**
+   - What: One panel at a time, each can be closed, labels that differ, dates, and _Add_ off while there is nothing to add.
+   - Findings:
+     - WR2-164 (minor): /start, a recipe: Every button says "Choose a recipe" / "Ein Rezept wählen".
+     - WR2-165 (minor): /entries/{id}, adding a source: After choosing "Issue" the empty description stays open above it: two forms and two "Add" buttons on one card.
+     - WR2-170 (minor): /entries/{id}, Local changes: The heading of the list is only "2 · main".
+     - WR2-171 (minor): /entries/{id}, Lesson: The list has no heading and shows only titles: not that these are the open lessons of the project, nor when each was recorded.
+     - WR2-269 (minor): An empty issue field is answered with a wrong reason: "not a forge this machine knows" stands under the empty field.
+     - WR2-271 (minor): The number of a pull request is sent as the number of an issue: For "214" the app sends ".../pm-mcp-clients/issues/214" to the runtime.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+5. **What is about to start**
+   - What: Title and id before the start, the settings with their origin, and the mark set by `set_identity_mark` or sent with the start.
+   - Findings:
+     - WR2-157 (minor): /start and /entries/{id}: The page has no title.
+     - WR2-158 (minor): /entries/{id}, an epic: While an epic is started the top bar says "Start a plan in pm-mcp-clients" / "Einen Plan in pm-mcp-clients starten"; the card says "What the epic starts from".
+     - WR2-159 (minor): /entries/{id}, list of sources: State, tag and acts take another place in each row and at each width: "Remove it" on a line of its own, indented; on the phone it stands behind "stored" an…
+     - WR2-169 (minor): /entries/{id}, Ready: The title is empty, the id reads "started-work" with "← from the title", and "Start the plan" is ready.
+     - WR2-174 (minor): /entries/{id}, Ready of an epic: The source is "Bring the relay to a second transport"; the proposed title is "Start an epic in pm-mcp-clients", the id "start-an-epic-in-pm-mcp-clients", …
+     - WR2-175 (minor): /entries/{id}, Ready of an epic: Only "Starts its plans: by itself (from the project)" is shown.
+     - WR2-341 (polish): /entries/{id}, adopting an epic: Each epic is a box inside the card.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+6. **The decomposition**
+   - What: The cards show objective, order and sources; the plans' states have words; decomposing asks for the instruction first.
+   - Findings:
+     - WR2-007 (major): /epics/relay-hardening/decomposition: A card shows id, title, surface and dependencies and does not open.
+     - WR2-098 (minor): Decomposition, trail and title: The trail ends with the epic drawn as the current page, "decomposition" is not in it, and there is no Up.
+     - WR2-139 (minor): "Decompose again" of an epic: The act opens the decomposition at once.
+     - WR2-311 (polish): Decomposition, a check that fails: The reason stands twice in each card and once more in the banner; the mark and the red dot say the same.
+     - WR2-097 (minor): Decomposition in German: "draft" stands untranslated beside German words.
+     - WR2-099 (minor): Decomposition, dialog of "Add a plan…" and "Edit…": "Add a plan…" asks "What should change in the new plan?", in German "Was soll sich an der neue Plan ändern?", which is wrong grammar.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
+
+### Settle first
+
+- The catalogue lacks `start.decomposition.claims` (from the document review, open at `2319826aa`): it comes with the decomposition.
+- The mark of an epic travels with its start (I-1, `#identity-marks`); `starting-work.adoc#identity-mark` still says that a second act sets it.
+- For WR2-030, look at the running app first.
+- The German words of a project are "eintragen" and "austragen".
+
+## Standing Constraints
+
+- **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
+- **At most 90 changed files** in a pull request; the estimate is 70. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
+- **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
+- **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
+- **Texts belong to both clients:** a changed key is searched in `pm-web-app` and `pm-operator`, and the tests of both follow. German acts in the du form; words for leaving stay.
+- **Ports:** mock web `21110`, app `21111`. Never stop or reuse a process this worktree did not start.
+- **No new dependency or plugin.** Java 25, no generic exception caught or thrown, JUnit 5 only, input from `Generators`; no timer wait in a test; `svelte/store` stays the state model; no shim and no second spelling.
+- **Zero open Sonar findings** on the new code; `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). A dismissal only on the operator's selection.
+- **Web skills (the operator, 2026-11-29):** load `svelte-core-bestpractices` before the first change to a Svelte file and `modern-web-guidance` before the first change to HTML, CSS or client code (only `search` and `retrieve`, with `DISABLE_TELEMETRY=1`). Where they disagree with this repository, the repository wins.
+- **Parts copied by `cui-workflow`** (rule 7 of the epic) that change here are named in the landing, each with its finding or decision.
+- The main checkouts are never edited; work only in the session's own worktree and branch. Other plans run at the same time.
+
+## Claim Labels
+
+- OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
+- HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 70 files — confirm by counting at the setup (verify-at-outline)
+
+## Expected Surface
+
+The unit test beside each named part belongs to it. New files are named in the deliverables.
+
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectExplorerView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/StartView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/StartView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/RecipeReadyView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/RecipeReadyView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicAdoptView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicAdoptView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicDecompositionView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicDecompositionView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/EpicView.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/SourceList.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/SourceList.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/GrantModal.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/GrantModal.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/ConfinedFilePicker.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/ConfinedFilePicker.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/IdentityMarkEditor.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/IdentityMarkEditor.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/IdentityMarkField.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/components/IdentityMarkField.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/IdentityMarkChoice.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/display/identityMark.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/display/identityMark.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/start/sourceLabels.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/start/sourceLabels.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/navigation/chain.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/navigation/chain.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/display/projectCounts.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/display/projectCounts.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/routes.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/routes.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/api/client.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/api/client.test.ts`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/StartRegistry.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/IdentityMarkScenarioTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/projects-and-start.json`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/running-work.json`
+- HYPOTHESIS: `pm-web-e2e/tests/projects.spec.js`
+- HYPOTHESIS: `pm-web-e2e/tests/start.spec.js`
+- HYPOTHESIS: `pm-web-e2e/tests/git-sources.spec.js`
+- HYPOTHESIS: `pm-web-e2e/tests/grant-modal.spec.js`
+- HYPOTHESIS: `pm-web-e2e/tests/decomposition.spec.js`
+- HYPOTHESIS: `pm-web-e2e/tests/identity-marks.spec.js`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/projects.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/projects.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/start.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/start.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/decomposition.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/decomposition.de.properties`
+- HYPOTHESIS: `doc/design/shared/starting-work.adoc`
+- HYPOTHESIS: `doc/design/shared/project-onboarding.adoc`
+- HYPOTHESIS: `doc/design/shared/project-explorer.adoc`
+
+## Dependencies and Sequencing
+
+- Depends on: PLAN-UI3-6
+
+## Hand-Off Command
+
+```text
+/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-11-projects-starting-work-and-decomposition.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec edits repository source and ITS OWN plan directory only. It never creates, edits, or deletes any file under `.plan/orchestrator/`, with the one exception of its own `inbox/{sender}-{seq}` message through the inbox verb; the exception's qualifiers and the sole sanctioned write mechanism are stated in `persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.

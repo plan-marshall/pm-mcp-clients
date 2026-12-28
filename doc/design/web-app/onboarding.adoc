@@ -99,7 +99,7 @@ The onboarding fills the whole app until it is complete; the rest of the app is 
   [ Decide everything for me… ]                      [ Begin with step 1 ]
 ----
 
-* *The figure*: beside the list of steps stands the mascot, full figure, about `240` px, in the pose `welcome` (the source figure until that pose is accepted); decorative, hidden on a phone, where the list takes the width (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]).
+* *The figure*: beside the list of steps stands the mascot, full figure, about `240` px, in the pose `welcome` (the default marshal until this place switches to it); decorative, hidden on a phone, where the list takes the width (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]).
 * *Decide everything for me…* is the automatic run (xref:onboarding-steps-4-7.adoc#auto[auto]); it opens its consent first.
 
 Terminal: link:../terminal-client/05-transcripts-entry.adoc#t-entry-first[Terminal Client, transcript].

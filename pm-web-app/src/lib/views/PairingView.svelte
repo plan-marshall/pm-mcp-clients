@@ -142,7 +142,8 @@
               label={$t('web.pair.page.code')}
               bind:value={codeInput}
               bind:complete={isCodeValid}
-              error={errorMessage || ($runtimeStore.pairingFailed ? $t('web.pair.page.invalid') : null)}
+              error={errorMessage ||
+                ($runtimeStore.pairingFailed ? $t('web.pair.page.invalid') : null)}
               disabled={isPairing}
               placeholder={$t('web.pair.page.code_placeholder')}
               testid="pairing-code"
@@ -369,8 +370,8 @@
 
   /*
    * Where the hero is hidden, first: where the page is too narrow to hold it beside a card that
-   * keeps its command rows and its button whole. The threshold is the hero's 257 px wide figure,
-   * the gap, the page's side padding and a card of about 30rem. Without the hero the icon stands at
+   * keeps its command rows and its button whole. The threshold leaves room for the hero's 218 px wide
+   * figure, the gap, the page's side padding and a card of about 30rem. Without the hero the icon stands at
    * 64 px above the wordmark and the page drops its outer margin.
    */
   @container pairing-page (max-width: 50rem) {
