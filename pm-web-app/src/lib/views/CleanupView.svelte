@@ -286,7 +286,8 @@
       closeDeleteModal();
       // The act that had the focus is gone with what it deleted: the focus goes to the page's
       // heading instead of falling to the page (`navigation.adoc#keys`).
-      void focusOpenedHeading({ always: true });
+      // A page the operator left meanwhile is not there to take it.
+      if (!isDestroyed) void focusOpenedHeading({ always: true });
       uncheckedIds = {};
       previewItemId = null;
       runtimeStore.update((s) => ({

@@ -324,10 +324,16 @@ test.describe("the plan's chat in the side column", () => {
         // the window, and the reader who was at the end is still there.
         await expect(composer).toBeInViewport({ ratio: 1 });
         await expect.poll(atEnd).toBeLessThanOrEqual(24);
-        const pageGrew = await page.evaluate(
-          () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
-        );
-        expect(pageGrew).toBeLessThanOrEqual(0);
+        // The frame's content is the page's scroller: neither the document nor it may grow.
+        const pageGrew = await page.evaluate(() => {
+          const root = document.documentElement;
+          const main = document.querySelector('#main-content');
+          return Math.max(
+            root.scrollHeight - root.clientHeight,
+            main === null ? 0 : main.scrollHeight - main.clientHeight,
+          );
+        });
+        expect(pageGrew).toBeLessThanOrEqual(1);
       }
 
       // Scrolled up, the transcript stays where the reader put it and the pill names the new reply.
@@ -337,6 +343,12 @@ test.describe("the plan's chat in the side column", () => {
       });
       await composer.fill('One more, while I read above.');
       await page.getByRole('button', { name: 'Send' }).click();
+      // The reply itself has come and ended before the place is read: the operator's own turn
+      // raises the pill too, and a reply that scrolled the reader down would arrive after it.
+      await expect(page.locator(CHAT)).toContainText('One more, while I read above.');
+      const replying = page.getByRole('button', { name: 'Stop the reply' });
+      await expect(replying).toBeVisible({ timeout: 15000 });
+      await expect(replying).toHaveCount(0, { timeout: 30000 });
       await expect(page.getByRole('button', { name: 'New reply' })).toBeVisible({ timeout: 30000 });
       expect(await log.evaluate((el) => el.scrollTop)).toBeLessThan(24);
       await page.getByRole('button', { name: 'New reply' }).click();

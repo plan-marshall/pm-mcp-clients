@@ -2385,7 +2385,8 @@
       return [...levels, planLevel];
     }
     const taskLevel: Level = {
-      key: 'task',
+      // The key names the task: another task is another level, which ends a look at an earlier one.
+      key: `task:${taskLevelTaskId}`,
       kind: 'task',
       title: stripControlSequences(taskLevelTaskId),
       href: '#',

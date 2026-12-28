@@ -2148,6 +2148,40 @@ describe('OverviewView component', () => {
       expect(screen.queryByTestId('up-link')).toBeNull();
     });
 
+    it('keeps the notice of a refused list refresh with the list that stands alone', async () => {
+      let onEvent: ((event: string) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string) => void;
+        return () => {};
+      });
+      render(OverviewView);
+      await screen.findByTestId('project-row-pm-mcp-clients');
+      reportBox(screen.getByTestId('triage-page'), 600, 800);
+      await waitFor(() => expect(screen.queryByTestId('triage-detail')).toBeNull());
+
+      vi.spyOn(apiClient, 'getProjects').mockRejectedValue(new ClientError('timeout'));
+      onEvent?.('project.changed');
+
+      const notice = await screen.findByTestId('overview-refresh-error');
+      expect(screen.getByTestId('triage-list')).toContainElement(notice);
+      expect(within(notice).getByTestId('overview-refresh-retry')).toBeInTheDocument();
+    });
+
+    it('puts the focus on the heading of a project chosen in one column, where its row left the page', async () => {
+      render(OverviewView);
+      const row = await screen.findByTestId('project-row-pm-mcp-clients');
+      reportBox(screen.getByTestId('triage-page'), 600, 800);
+      await waitFor(() => expect(screen.queryByTestId('triage-detail')).toBeNull());
+      const link = within(screen.getByTestId('project-row-pm-mcp-clients')).getByRole('link');
+      link.focus();
+
+      await fireEvent.click(link);
+
+      const heading = await screen.findByRole('heading', { level: 1 });
+      await waitFor(() => expect(document.activeElement).toBe(heading));
+      expect(row.isConnected).toBe(false);
+    });
+
     it('shows the chosen project alone in one column, with Up to the list', async () => {
       runtimeStore.update((state) => ({ ...state, lensProject: 'pm-mcp-clients' }));
       render(OverviewView);

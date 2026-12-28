@@ -14,13 +14,16 @@ let endPendingWait: (() => void) | null = null;
 
 /**
  * Finds the heading of what the content area shows: the object's own title where the view has one,
- * else the first heading of the content.
+ * else the first heading of the content. The object's title is an `h1`; a level that stands beside
+ * it as a compact column (the plan beside its task) carries the same mark on an `h2` and comes
+ * first in the page, so the `h1` is asked for before any title.
  *
  * @returns the heading, or `null` while a view that reads its object shows none yet
  */
 function findOpenedHeading(): HTMLElement | null {
   return (
     document.querySelector<HTMLElement>('#project-page-title') ??
+    document.querySelector<HTMLElement>('h1[data-testid="object-page-title"]') ??
     document.querySelector<HTMLElement>('[data-testid="object-page-title"]') ??
     document.querySelector<HTMLElement>('[data-testid="decision-detail"] h1') ??
     document.querySelector<HTMLElement>('[data-testid="report-detail"] h1') ??

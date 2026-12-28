@@ -501,7 +501,12 @@
     const active = document.activeElement;
     const onNothing =
       active === null || active === document.body || (active as HTMLElement).id === 'main-content';
-    return onNothing && element.closest('[hidden], [inert]') === null;
+    if (!onNothing || element.closest('[hidden], [inert]') !== null) {
+      return false;
+    }
+    // A window a style rule takes off the page (the plan under a report opened in place on a phone)
+    // has no box: it answers no key, and would announce a column nobody sees.
+    return typeof element.checkVisibility !== 'function' || element.checkVisibility();
   }
 
   onMount(() =>

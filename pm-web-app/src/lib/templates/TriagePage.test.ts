@@ -508,6 +508,19 @@ describe('the gap strip, the peek, the focus and the keys', () => {
     expect(document.querySelector('.triage-page__window')).toHaveAttribute('data-start', start);
   });
 
+  it('answers no key from an unfocused page while a style rule hides the window', async () => {
+    await renderWindow(1168);
+    const frame = screen.getByTestId('triage-page');
+    Object.defineProperty(frame, 'checkVisibility', { configurable: true, value: () => false });
+    (document.activeElement as HTMLElement | null)?.blur();
+    const before = get(runtimeStore).quietNavigationNotice;
+
+    await fireEvent.keyDown(document.body, { key: '[' });
+
+    expect(document.activeElement).toBe(document.body);
+    expect(get(runtimeStore).quietNavigationNotice).toBe(before);
+  });
+
   it('leaves the keys to a control outside the columns', async () => {
     await renderWindow(1168);
     const outside = document.createElement('button');

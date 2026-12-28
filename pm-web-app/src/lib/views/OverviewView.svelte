@@ -54,6 +54,7 @@
     type RuntimeState,
   } from '../stores/runtime';
   import { readRememberedPlace, writeRememberedPlace } from '../navigation/rememberedPlace';
+  import { focusOpenedHeading } from '../navigation/openedHeading';
   import { carriesAppMark, openedFromOutside, writeAddress, readEndedPage, writeEndedPage } from '../navigation/history';
   import { openStartWork, openStartEntry } from '../stores/start';
   import { openGitSource } from '../stores/gitSource';
@@ -937,6 +938,9 @@
       },
       'replace',
     );
+    // In one column the list leaves the page with the row that had the focus: the focus then goes
+    // to the project's heading. Beside the project the row stays, and keeps it.
+    void focusOpenedHeading({ onlyIfLost: true });
     void loadProjectDetail(projectId);
   }
 
@@ -1209,6 +1213,29 @@
   }
 </script>
 
+{#snippet refreshNotice()}
+  {#if refreshError !== null}
+    <!-- One notice for a read behind the rows, whatever the panel shows: the rows stay, and the
+         retry says so while it runs. -->
+    <p class="detail-refresh-error" data-testid="overview-refresh-error" role="status">
+      <span>
+        {$t('overview.details.refresh_failed', {
+          reason: displayError(refreshError, $t).title,
+        })}
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        loading={refreshing}
+        data-testid="overview-refresh-retry"
+        onclick={() => void refreshAll()}
+      >
+        {$t('common.action.retry')}
+      </Button>
+    </p>
+  {/if}
+{/snippet}
+
 {#snippet listColumn()}
   <!-- The list of the lens: the projects with running work, a list column of the window. -->
   <div class="overview-sidebar">
@@ -1221,6 +1248,10 @@
       </div>
     </div>
 
+    {#if !objectShown}
+      <!-- The list stands alone: the notice of a read behind its rows stands with it. -->
+      {@render refreshNotice()}
+    {/if}
     {#if errorCode !== null}
       <div class="sidebar-error" data-testid="overview-error">
         <ErrorState
@@ -1298,26 +1329,7 @@
 {#snippet objectColumn()}
   <!-- The project the list names: the object column of the window. -->
   <div class="overview-main">
-    {#if refreshError !== null}
-      <!-- One notice for a read behind the rows, whatever the panel shows: the rows stay, and the
-           retry says so while it runs. -->
-      <p class="detail-refresh-error" data-testid="overview-refresh-error" role="status">
-        <span>
-          {$t('overview.details.refresh_failed', {
-            reason: displayError(refreshError, $t).title,
-          })}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          loading={refreshing}
-          data-testid="overview-refresh-retry"
-          onclick={() => void refreshAll()}
-        >
-          {$t('common.action.retry')}
-        </Button>
-      </p>
-    {/if}
+    {@render refreshNotice()}
     {#if errorCode !== null}
       <!-- The sidebar already states the failed read; the main panel adds no empty sentence. -->
     {:else if !selectedProject}

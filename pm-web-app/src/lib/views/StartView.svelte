@@ -2214,9 +2214,13 @@
     font-size: var(--text-lg);
   }
 
+  /* The docked chat fills the side column's body and may shrink below its transcript, which then
+     scrolls in its own box while the field stays in view. */
   .start-view__chat {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
     min-inline-size: 0;
+    min-block-size: 0;
   }
 </style>

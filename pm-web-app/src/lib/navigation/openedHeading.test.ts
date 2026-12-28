@@ -68,6 +68,17 @@ describe('the focus after something was opened (WR2-265)', () => {
     expect(document.activeElement).toBe(title);
   });
 
+  it('takes the title of the object, not the title of the compact level that stands before it', async () => {
+    const plan = add(main, 'h2', 'Plan');
+    plan.dataset.testid = 'object-page-title';
+    const task = add(main, 'h1', 'TASK-003');
+    task.dataset.testid = 'object-page-title';
+
+    await focusOpenedHeading();
+
+    expect(document.activeElement).toBe(task);
+  });
+
   it('waits for a view that reads its object before it shows a heading', async () => {
     const pending = focusOpenedHeading();
     await pending;
