@@ -356,7 +356,7 @@ class EventCatalogueGuardTest {
 
     @Test
     @DisplayName("no main source of pm-api names an event the catalogue lacks")
-    void noEventNameOutsideTheCatalogue() throws IOException {
+    void noEventNameOutsideTheCatalogue() throws Exception {
         var outside = new TreeMap<String, String>();
         for (var source : mainSources()) {
             for (var name : eventConstantsOf(source)) {
@@ -399,7 +399,7 @@ class EventCatalogueGuardTest {
 
     @Test
     @DisplayName("one record per event name is left, and every record that names an event stands in this guard")
-    void oneRecordPerEventName() throws IOException {
+    void oneRecordPerEventName() throws Exception {
         var guarded = new TreeSet<String>();
         var recordsOf = new TreeMap<String, Set<String>>();
         for (var payload : PAYLOADS) {

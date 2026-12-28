@@ -166,7 +166,7 @@ class EventPayloadRecordsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("payloads")
     @DisplayName("a payload with the catalogue's members is read and written back unchanged")
-    void roundTrip(String event, Map<String, Object> payload, Codec codec) throws IOException {
+    void roundTrip(String event, Map<String, Object> payload, Codec codec) throws Exception {
         var written = codec.roundTrip(payload);
 
         assertEquals(payload, written);
@@ -246,7 +246,7 @@ class EventPayloadRecordsTest {
 
         @Test
         @DisplayName("members that are absent stay absent: a drain without a deadline, figures not measured")
-        void absentStaysAbsent() throws IOException {
+        void absentStaysAbsent() throws Exception {
             var drain = RuntimeDrainingEvent.fromMap(payload("asked_by", "signal", "withdrawable", false, "then",
                     "restart"));
             var tokens = TokensChangedEvent.fromMap(payload("coverage", Map.of("tasks_total", 3, "tasks_measured", 0)));

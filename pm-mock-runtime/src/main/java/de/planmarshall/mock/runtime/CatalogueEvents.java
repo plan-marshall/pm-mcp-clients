@@ -13,13 +13,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+
+import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.event.EventEnvelope;
 import de.planmarshall.api.event.EventName;
 import de.planmarshall.api.event.EventPayloads;
 import de.planmarshall.mock.scenario.EventDefinition;
-import lombok.experimental.UtilityClass;
 
 /**
  * Holds every event the mock sends to the catalogue

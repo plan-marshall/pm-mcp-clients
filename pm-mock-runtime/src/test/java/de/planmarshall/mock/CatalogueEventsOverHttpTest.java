@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -289,7 +290,7 @@ class CatalogueEventsOverHttpTest {
 
         @Test
         @DisplayName("with a member the catalogue does not give the event does not load: file, state and member")
-        void refusesAnUnknownMember(@TempDir Path directory) throws IOException {
+        void refusesAnUnknownMember(@TempDir Path directory) throws Exception {
             var state = "s" + Generators.letterStrings(3, 8).next().toLowerCase();
             var member = "x_" + Generators.letterStrings(3, 8).next().toLowerCase();
             var file = directory.resolve(Generators.letterStrings(4, 9).next().toLowerCase() + ".json");
@@ -309,7 +310,7 @@ class CatalogueEventsOverHttpTest {
 
         @Test
         @DisplayName("with the catalogue's members loads")
-        void loadsTheCataloguesMembers(@TempDir Path directory) throws IOException {
+        void loadsTheCataloguesMembers(@TempDir Path directory) throws Exception {
             var state = "s" + Generators.letterStrings(3, 8).next().toLowerCase();
             var file = directory.resolve("known.json");
             Files.writeString(file, scenario(state, "runtime.stopping", "\"then\":\"restart\""));
