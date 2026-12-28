@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- The board viewer of one round. new-board.mjs copies it into the round's folder as index.html; it opens from
+     disk without a server: classic scripts, data as script files, screens in frames addressed by their hash. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boards</title>
+    <link rel="stylesheet" href="viewer.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <label>Board <select id="board"></select></label>
+      <label>State <select id="case"></select></label>
+      <label>Language <select id="lang"></select></label>
+      <label>Theme <select id="theme"><option>light</option><option>dark</option></select></label>
+      <label>Zoom <input id="zoom" type="range" min="25" max="150" step="25" value="50" /></label>
+      <label>Text size <input id="text" type="range" min="12" max="24" step="2" value="14" /></label>
+      <label><input id="two" type="checkbox" /> Second board</label>
+      <label class="second">Board <select id="board2"></select></label>
+      <label><input id="notes" type="checkbox" checked /> Notes</label>
+    </header>
+    <main id="panes"></main>
+    <script src="boards.js"></script>
+    <script src="viewer.js"></script>
+  </body>
+</html>

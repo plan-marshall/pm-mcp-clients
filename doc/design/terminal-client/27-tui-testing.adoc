@@ -180,7 +180,9 @@ a dumb `0 × 0` terminal, on which the view refuses and the status tree is print
 directory, so a relative path lands below the module.
 
 The set is `pm-operator/src/test/resources/screen-captures/{set}.txt`, one capture per line, pipe
-separated:
+separated. `-Dpm.screens.dir=/absolute/directory` reads `{set}.txt` from that directory instead, for a
+set that is written for one run and belongs to no plan, as the sets of the `ui-audit` skill are:
+blank lines and lines that start with `#` are left out there too.
 
 [cols="2,5",options="header"]
 |===
@@ -203,7 +205,10 @@ separated:
 `\c` for Ctrl+C, `-` for none)
 
 |columns x rows
-|The pinned terminal size
+|The pinned terminal size, or `pipe` for a line that runs without a terminal: the verb's standard
+input is empty, and its standard output, its standard error and its exit code are written apart.
+Such a line types no key and sends no broadcast: its fields for them are not read. `0x0` means the same
+as `pipe` and is no terminal size
 
 |locale
 |The `LANG` of the child
@@ -213,8 +218,11 @@ separated:
 
 |keys before the capture (optional)
 |Keys typed once the screen has settled and before the capture is written, so that the capture shows
-the state they opened (`\n` for Enter, `\t` for Tab, `\e` for Esc, `\c` for Ctrl+C, `-` for none).
-The fifth field's keys are then typed after the capture, and they end the process.
+the state they opened (`\n` for Enter, `\t` for Tab, `\e` for Esc, `\c` for Ctrl+C, `\d` for Ctrl+D,
+`\b` for Backspace, `\s` for a space, `-` for none). The fifth field's keys are then typed after the
+capture, and they end the process. Keys in several steps, separated by `;;`, are a walk: every step is
+typed once the step before it has settled and writes a screen of its own, and a step that draws
+nothing is recorded as such and does not fail the line.
 
 |broadcast body (optional)
 |A JSON body sent as `POST /mock/broadcast` over the runtime's socket once the screen has settled,
@@ -261,8 +269,40 @@ Every capture writes its files below `target/screens/{set}/` (or `-Dpm.screens.o
   view) is read. A capture that types keys writes the whole output, the part after the keys
   included, so what a verb prints when it leaves a view (`q`) is read here.
 
+* `{name}.raw.txt` — the raw output up to the captured screen, without the part the exit keys add.
+  A second terminal that replays it must arrive at `{name}.txt`; the `ui-audit` skill compares its
+  pictures with such a replay. The screen before the keys and the screen of each step of a walk have
+  theirs too (`{name}.before.raw.txt`, `{name}.NN.raw.txt`).
+
 * `{name}.before.txt` and `{name}.before.attrs.txt` — a capture whose line names the optional keys
   before the capture also writes the screen as it was before those keys, in the same two shapes.
+
+* `{name}.NN.txt` and `{name}.NN.attrs.txt` — a walk writes the screen after each of its steps,
+  numbered from `01`, and `{name}.steps.txt` with one line per step: its number, its keys and the
+  number of characters it drew, tab separated. `{name}.txt` is the screen after the last step.
+
+* `{name}.out.txt`, `{name}.err.txt` and `{name}.exit.txt` — a line of the size `pipe` writes these
+  three and no screen.
+
+Every run also writes `results.tsv` beside its captures, one line per capture: its name, `OK` or
+`FAIL`, the milliseconds it took and the message of a failure, tab separated. A count of the set's
+lines against it shows a capture that was not written. Three properties change how a set runs:
+
+[cols="2,5",options="header"]
+|===
+|Property |Effect
+
+|`-Dpm.screens.keepGoing=true`
+|A line that fails is recorded in `results.tsv` and does not fail the set, so one broken line does not
+cost the others. Without it every failure of the set fails the test, after all lines ran.
+
+|`-Dpm.screens.workers={n}`
+|Runs `n` captures at a time, each with a mock and a terminal of its own. The default is 1.
+
+|`-Dpm.screens.resume=true`
+|Leaves out the lines `results.tsv` of an earlier run into the same directory records as written. The file is
+written when a run ends, so a run that was killed leaves none and is taken again from its first line.
+|===
 
 The screen is captured only once something was drawn: a full-screen view enters the alternate
 screen after JLine's terminal probe is answered, so a quiet stretch before that is not a settled
