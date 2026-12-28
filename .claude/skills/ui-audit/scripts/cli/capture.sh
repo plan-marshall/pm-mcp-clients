@@ -36,13 +36,21 @@ case "$OUT" in *[[:space:]]*) echo "BLOCKED: the run folder has a space in its p
 # is not newer than this mark is the earlier run's, and the build ended before the harness.
 MARK="$SCREENS/.started"
 # What an earlier run wrote is taken up only for the same lines, the same kind of binary and the same tree: its
-# commit and what is changed in it. A native binary is not built here, so one rebuilt from the same tree is not seen.
-KEY="$(cksum < "$SET_FILE") $BINARY $(git -C "$WT" rev-parse HEAD) $(git -C "$WT" status --porcelain | cksum)"
+# commit, the content of what is changed in it and of its files git does not know. A native binary is not built
+# here, so one rebuilt from the same tree is not seen: after a rebuild, run without --resume.
+KEY="$(cksum < "$SET_FILE") $BINARY $(git -C "$WT" rev-parse HEAD) $( { git -C "$WT" diff HEAD; cd "$WT" && git ls-files --others --exclude-standard -z | xargs -0 cksum; } 2>/dev/null | cksum)"
 if [ -n "$RESUME" ] && [ -f "$SCREENS/results.tsv" ] && [ "$(cat "$SCREENS/.key" 2>/dev/null)" != "$KEY" ]; then
     echo "BLOCKED: --resume, but $SCREENS was written for another set file or binary; run without --resume." >&2
     exit 1
 fi
 printf '%s\n' "$KEY" > "$SCREENS/.key"
+# A resumed run takes a capture again that was not written: what its earlier try left (a step's screen, a picture)
+# goes first, so that nothing of a try that failed stands beside the new one.
+if [ -n "$RESUME" ] && [ -f "$SCREENS/results.tsv" ]; then
+    awk -F '\t' '$2 != "OK" { print $1 }' "$SCREENS/results.tsv" | while IFS= read -r NAME; do
+        [ -n "$NAME" ] && find "$SCREENS" -maxdepth 1 -type f -name "$NAME.*" -delete
+    done
+fi
 : > "$MARK"
 
 GOALS="verify -pl pm-operator -am -Pintegration-tests -Dsurefire.failIfNoSpecifiedTests=false -Dtest=NoSuchTest"

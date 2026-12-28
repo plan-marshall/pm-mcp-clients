@@ -62,7 +62,7 @@ for (const id of ids) {
   // A row of the pairing screen is walked on a page that holds no pairing, as the capture takes it.
   const page = row.unpaired ? (unpairedPage ??= await newPage(browser)) : pairedPage;
   const status = await open(page, { ...variant, height: row.height }, row.path);
-  if (status >= 400 && status !== row.status) {
+  if (row.status === undefined ? status >= 400 : status !== row.status) {
     console.error(`${id}: the app answered ${status}, no walk`);
     faults += 1;
     continue;
