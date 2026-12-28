@@ -27,9 +27,10 @@ done
 SET_FILE="$OUT/sets/$SET.txt"
 [ -f "$SET_FILE" ] || { echo "BLOCKED: no set $SET_FILE; write it with cli/sets.mjs." >&2; exit 1; }
 # The files of a capture are <name>.<something>: a capture named like another one with a dot and more would write
-# into the other's files (`a` with a second step and `a.02`), so such a set is not run.
-CLASH="$(grep -Ev '^[[:space:]]*(#|$)' "$SET_FILE" | awk -F '|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $1); names[NR] = $1 } END { for (i = 1; i <= NR; i++) for (j = 1; j <= NR; j++) if (i != j && index(names[j], names[i] ".") == 1) { print names[i] " and " names[j]; exit } }')"
-[ -z "$CLASH" ] || { echo "BLOCKED: two capture names share their files: $CLASH. Rename one in $SET_FILE." >&2; exit 1; }
+# into the other's files (`a` with a second step and `a.02`), so such a set is not run. Nor is one with a name of
+# other characters than the harness takes: it strips white space this check would not see.
+CLASH="$(grep -Ev '^[[:space:]]*(#|$)' "$SET_FILE" | awk -F '|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $1); names[NR] = $1; if ($1 !~ /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/) { print "a name with other characters than letters, digits, . _ - in line " NR; exit } } END { for (i = 1; i <= NR; i++) for (j = 1; j <= NR; j++) if (i != j && index(names[j], names[i] ".") == 1) { print names[i] " and " names[j]; exit } }')"
+[ -z "$CLASH" ] || { echo "BLOCKED: the capture names of $SET_FILE: $CLASH. Two names must not share their files (one being the other with a dot and more)." >&2; exit 1; }
 SCREENS="$OUT/screens/$SET"
 mkdir -p "$SCREENS"
 case "$OUT" in *[[:space:]]*) echo "BLOCKED: the run folder has a space in its path, which the build arguments cannot carry: $OUT" >&2; exit 1 ;; esac
