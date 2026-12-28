@@ -17,7 +17,7 @@ Status: `AGREED`. A part of link:components.adoc[Components]: every tag-like ele
 [#tag-set]
 == One Closed Set of Tags
 
-Every element that looks like a tag is one of seven components, one per type. A view draws no tag of its own: no `badge` class, no pill, no coloured span outside these components.
+Every element that looks like a tag is one of the components listed here, one per type. A view draws no tag of its own: no `badge` class, no pill, no coloured span outside these components.
 
 [cols="1,1,2,3",options="header"]
 |===
@@ -66,7 +66,7 @@ Every element that looks like a tag is one of seven components, one per type. A 
 
 *A box means "needs you", a dot means "for information".* The only boxes in a row are its `ReasonBadge` and, in a group head, a `CountBadge`; a calm row carries no box at all. The one exception is a visible act in a row (link:components.adoc#fixed-places[Components, Fixed Places]), which is a button, not a tag.
 
-*Everything else is text.* What looks like a tag and is none of the seven types is a part of the row's detail line, in `--color-text-secondary`, separated by `·`: an epic's automatic start (`Automatic: on`), its scope (`2 of 3 at once`), the counts of an epic's plans (`3 running · 3 staged`), what a cleanup frees (`frees 1.2 MB`), worker counts, votes (`3 of 4 votes`), and whether a decision can be undone (`can be undone`, with a neutral icon). Danger and attention colour none of them: a reversibility, an untrusted source or a retry is a sentence with an icon, not an alarm.
+*Everything else is text.* What looks like a tag and is none of the listed types is a part of the row's detail line, in `--color-text-secondary`, separated by `·`: an epic's automatic start (`Automatic: on`), its scope (`2 of 3 at once`), the counts of an epic's plans (`3 running · 3 staged`), what a cleanup frees (`frees 1.2 MB`), worker counts, votes (`3 of 4 votes`), and whether a decision can be undone (`can be undone`, with a neutral icon). Danger and attention colour none of them: a reversibility, an untrusted source or a retry is a sentence with an icon, not an alarm.
 
 *Markers* name a property of one option among several: _recommended_, _default_, _this one_ (the device the operator uses). A marker is a small neutral icon and its word in `--color-text-secondary`, after the option's label (<<markers>>); it is never a brand-coloured pill.
 

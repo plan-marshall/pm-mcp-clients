@@ -3414,17 +3414,16 @@ export class ApiClient {
    *
    * The texts are read before the runtime store starts, so the refusal can arrive while nobody
    * listens yet: it is told to the callback as soon as one registers, or the browser would open the
-   * page of a first visit (`entry.adoc`, A Revoked Device).
+   * page of a first visit (`entry.adoc`, A Revoked Device). A browser that holds a secret again was
+   * paired meanwhile, in another tab, and the old end says nothing about that pairing.
    *
    * @param callback called with what the runtime reported
    */
   public setOnRevoked(callback: (info?: string | RevokedEventData) => void): void {
     this.onRevokedCallback = callback;
     const missed = this.unheardRevocation;
-    if (missed) {
-      this.unheardRevocation = null;
-      callback(missed);
-    }
+    this.unheardRevocation = null;
+    if (missed !== null && !this.isPaired()) callback(missed);
   }
 
   /**

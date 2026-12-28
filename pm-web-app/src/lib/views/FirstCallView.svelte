@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t, currentLocale, keepLocale, wishedLanguage } from '../i18n';
+  import { t, currentLocale, keepLocale, LOCALES, wishedLanguage } from '../i18n';
   import { apiClient } from '../api/client';
   import Button from '../components/Button.svelte';
   import BrandMark from '../components/BrandMark.svelte';
@@ -36,7 +36,7 @@
     const wished = wishedLanguage();
     if (!asked.language || wished === null || $currentLocale !== 'en') return null;
     const names = new Intl.DisplayNames([$currentLocale], { type: 'language' });
-    const packs = ['en', 'de'].map((locale) => names.of(locale) ?? locale);
+    const packs = LOCALES.map((locale) => names.of(locale) ?? locale);
     return $t('web.first.page.no_pack', {
       language: names.of(wished) ?? wished,
       packs: new Intl.ListFormat($currentLocale, { type: 'conjunction' }).format(packs),

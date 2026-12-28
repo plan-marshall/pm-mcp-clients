@@ -2,7 +2,10 @@ import { writable, derived, get } from 'svelte/store';
 import { apiClient } from '../api/client';
 import { reloadDeferred } from '../stores/reloadDeferred';
 
-export type Locale = 'en' | 'de';
+/** The languages the app has a pack of, in the order they are offered. */
+export const LOCALES = ['en', 'de'] as const;
+
+export type Locale = (typeof LOCALES)[number];
 
 /** The storage key of the locale the person last chose. */
 const LOCALE_STORAGE_KEY = 'pm_locale';
@@ -427,7 +430,7 @@ function storedLocale(): Locale | null {
   if (!storage) return null;
   try {
     const saved = storage.getItem(LOCALE_STORAGE_KEY);
-    return saved === 'en' || saved === 'de' ? saved : null;
+    return saved !== null && hasPack(saved) ? saved : null;
   } catch {
     return null;
   }
@@ -440,9 +443,9 @@ function wishedLanguages(): string[] {
   return listed.filter(Boolean).map((tag) => tag.toLowerCase().split('-')[0]);
 }
 
-/** @param language a primary language @returns whether the app has a pack of it */
+/** @param language a language code @returns whether the app has a pack of it */
 function hasPack(language: string): language is Locale {
-  return language === 'en' || language === 'de';
+  return LOCALES.some((locale) => locale === language);
 }
 
 /**

@@ -621,7 +621,11 @@ export async function checkUrlHashForCode(): Promise<boolean> {
   try {
     return await mine.done;
   } finally {
-    if (redemption === mine) redemption = null;
+    if (redemption === mine) {
+      redemption = null;
+      // The page of a pairing that ended meanwhile waited for this code; it shows now.
+      runtimeStore.update((s) => (s.isRevoked ? { ...s, isInitialized: true } : s));
+    }
   }
 }
 
@@ -659,8 +663,6 @@ async function redeemCodeOfAddress(): Promise<boolean> {
     // plain redirect to /pair. The pairing page shows why the code did not pair.
     runtimeStore.update((s) => ({
       ...s,
-      // The page of the ended pairing waited for this code; it shows now.
-      isInitialized: s.isInitialized || s.isRevoked,
       pairingFailed: true,
       refusedCode: runtimeWasMissed(err) ? undefined : extracted,
     }));
@@ -990,6 +992,18 @@ export function endPairing(info: RevokedInfo, assumed = false): void {
   forgetMachineSpeech();
 }
 
+/** Opens the page of a browser without a pairing: the first visit's, or the ended pairing's. */
+function openUnpaired(): void {
+  stopRuntimeRecovery();
+  runtimeStore.update((s) => ({
+    ...s,
+    isInitialized: true,
+    isPaired: false,
+    // A pairing that ended keeps its page, which says so above the form.
+    currentRoute: s.isRevoked ? 'revoked' : 'pair',
+  }));
+}
+
 /**
  * Starts the runtime: the pairing probe, the status read, the route and the shared stream.
  *
@@ -1050,14 +1064,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
   const mark = routeMark();
 
   if (!isPaired) {
-    stopRuntimeRecovery();
-    runtimeStore.update((s) => ({
-      ...s,
-      isInitialized: true,
-      isPaired: false,
-      // A pairing that ended keeps its page, which says so above the form.
-      currentRoute: s.isRevoked ? 'revoked' : 'pair',
-    }));
+    openUnpaired();
     return;
   }
 
@@ -1069,6 +1076,11 @@ export async function initRuntime(keepLive = false): Promise<void> {
     // The landing point depends on whether work runs or waits; the explorer summary answers it.
     // A paired browser that the runtime reports as not onboarded needs no summary.
     const summary = onboarded ? await apiClient.getProjects().catch(() => null) : null;
+    if (!apiClient.isPaired()) {
+      // The second read was refused: the pairing ended after the first.
+      openUnpaired();
+      return;
+    }
 
     // If there is a current state reported in status, store it
     const currentState: StateRepresentation = (status as unknown as StateRepresentation) || null;
@@ -2000,9 +2012,24 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
   }
 }
 
+/**
+ * Pairs this browser with a code and opens the app.
+ *
+ * The runtime can end the new pairing before the app is read: the browser then stays on the page of
+ * the ended pairing, with the reason of this one.
+ *
+ * @param code the pairing code, as it was typed or as the address carries it
+ */
 export async function pairBrowser(code: string): Promise<void> {
   const res = await apiClient.pair(code);
-  const read = await apiClient.getStatus().catch(() => null);
+  let refused = false;
+  /** @param err the failure of a read @returns nothing, so the read counts as not answered */
+  const unread = (err: unknown): null => {
+    // A refusal that left a secret in place was meant for another one.
+    refused ||= err instanceof Error && err.message === 'unauthorized' && !apiClient.isPaired();
+    return null;
+  };
+  const read = await apiClient.getStatus().catch(unread);
   // A machine that was not read is not one that is not set up: the page of the lost connection
   // stands until it was, and it goes on trying.
   const statusOwed = read === null;
@@ -2016,7 +2043,14 @@ export async function pairBrowser(code: string): Promise<void> {
   // Pairing is the main path into the app, so it applies the same landing rule as a reload. A
   // deep link opened with the code keeps its route and its identifiers.
   const requested = matchPath(window.location.pathname);
-  const summary = onboarded ? await apiClient.getProjects().catch(() => null) : null;
+  const summary = onboarded ? await apiClient.getProjects().catch(unread) : null;
+  if (refused) {
+    // What is known of an earlier end does not explain this one.
+    runtimeStore.update((s) => ({ ...s, revokedInfo: null }));
+    endPairing({ reason: 'unauthorized' });
+    openUnpaired();
+    return;
+  }
   const place = readRememberedPlace();
 
   const firstCall = askedAtFirstCall();

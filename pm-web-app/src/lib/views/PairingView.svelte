@@ -147,7 +147,7 @@
 
     try {
       await pairBrowser(codeInput);
-      navigateTo($runtimeStore.currentRoute);
+      if ($runtimeStore.isPaired) navigateTo($runtimeStore.currentRoute);
     } catch (err: unknown) {
       refusal = { code: submitted, text: pairingErrorText(err) };
     } finally {

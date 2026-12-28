@@ -1,6 +1,6 @@
 <script lang="ts">
   import { get } from 'svelte/store';
-  import { t, currentLocale, setLocale, type Locale } from '../i18n';
+  import { t, currentLocale, LOCALES, setLocale, type Locale } from '../i18n';
   import RadioGroup from '../components/RadioGroup.svelte';
 
   /**
@@ -22,10 +22,9 @@
 
   let { idPrefix, legend, keep = true }: Props = $props();
 
-  const languages = $derived([
-    { value: 'en', label: $t('onboard.language.name.en') },
-    { value: 'de', label: $t('onboard.language.name.de') },
-  ]);
+  const languages = $derived(
+    LOCALES.map((value) => ({ value, label: $t(`onboard.language.name.${value}`) })),
+  );
 
   /** The language the control marks; it always follows the language the screen really shows. */
   let chosen = $state<Locale>(get(currentLocale));

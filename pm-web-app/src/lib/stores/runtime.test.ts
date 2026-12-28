@@ -1682,6 +1682,46 @@ describe('the pairing state the store keeps', () => {
     expect(get(runtimeStore)).toMatchObject({ isInitialized: true, isRevoked: true });
   });
 
+  it('shows the end that came while a code of the address was looked at and not needed', async () => {
+    // Arrange: the browser is paired, so its secret is asked about before the code is redeemed.
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
+    let answer: (status: StatusResponse) => void = () => {};
+    vi.spyOn(apiClient, 'getStatus').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const looked = checkUrlHashForCode();
+
+    // Act: the pairing ends while the answer is on its way
+    endPairing({ reason: 'device_revoked' });
+    expect(get(runtimeStore).isInitialized).toBe(false);
+    answer(PAIRED_STATUS);
+    await looked;
+
+    // Assert: no spinner is left over
+    expect(get(runtimeStore)).toMatchObject({ isInitialized: true, isRevoked: true });
+  });
+
+  it('opens no app when the pairing ended between the two reads of the start', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_ended');
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+    const stream = vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })));
+
+    await initRuntime();
+    vi.unstubAllGlobals();
+
+    expect(get(runtimeStore)).toMatchObject({
+      isInitialized: true,
+      isPaired: false,
+      isRevoked: true,
+      currentRoute: 'revoked',
+    });
+    expect(stream).not.toHaveBeenCalled();
+  });
+
   describe('what a pairing asks and says', () => {
     const paired = { device_secret: 'pmw_1', device_id: 'dev-1', label: 'Firefox on mbp-oliver' };
 
@@ -1719,6 +1759,37 @@ describe('the pairing state the store keeps', () => {
 
       expect(get(runtimeStore)).toMatchObject({ firstCall: null, pairedNote: true });
     });
+
+    it.each(['getStatus', 'getProjects'] as const)(
+      'is over again where the runtime refuses the new secret at once (%s)',
+      async (read) => {
+        // Arrange: the client drops the secret with the refusal, and the store hears of it
+        const FORMER = {
+          reason: 'device_revoked',
+          revoked_by: 'iPad (Safari)',
+          revoked_at: '2026-10-16T14:32:00Z',
+        };
+        runtimeStore.update((s) => ({ ...s, revokedInfo: FORMER }));
+        vi.spyOn(apiClient, read).mockImplementation(async () => {
+          endPairing({ reason: 'unauthorized' });
+          throw new Error('unauthorized');
+        });
+
+        // Act
+        await pairBrowser('KXQB-MRTN');
+
+        // Assert: the page of the ended pairing, with the reason of this one and no note
+        expect(get(runtimeStore)).toMatchObject({
+          isInitialized: true,
+          isPaired: false,
+          isRevoked: true,
+          revokedInfo: { reason: 'unauthorized' },
+          currentRoute: 'revoked',
+          pairedNote: false,
+        });
+        expect(apiClient.subscribeEvents).not.toHaveBeenCalled();
+      },
+    );
 
     it('waits for a machine it could not read, and never takes it for one that is not set up', async () => {
       vi.mocked(apiClient.getStatus).mockRejectedValue(new Error('timeout'));

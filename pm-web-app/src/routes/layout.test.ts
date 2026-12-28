@@ -1623,6 +1623,7 @@ describe('the recovery of a failed start', () => {
  */
 describe('the tab title', () => {
   beforeEach(() => {
+    keepBrowserChoices();
     localStorage.setItem('pm_device_secret', 'pmw_valid');
     document.title = '';
     resetAttention();

@@ -119,6 +119,24 @@ describe('ApiClient', () => {
     expect(onRevoked).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['tells the end nobody heard to the one who listens later', null, 1],
+    ['forgets it where the browser was paired again meanwhile', 'pmw_new', 0],
+  ])('%s', async (_case, secret, calls) => {
+    localStorage.setItem('pm_device_secret', 'pmw_ended');
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
+    await expect(client.getStatus()).rejects.toThrow('unauthorized');
+    if (secret !== null) localStorage.setItem('pm_device_secret', secret);
+    const onRevoked = vi.fn();
+
+    client.setOnRevoked(onRevoked);
+
+    expect(onRevoked).toHaveBeenCalledTimes(calls);
+    // It is told once, whoever listens next.
+    client.setOnRevoked(onRevoked);
+    expect(onRevoked).toHaveBeenCalledTimes(calls);
+  });
+
   it('keeps the new pairing when the stream of the ended one closes late', async () => {
     localStorage.setItem('pm_device_secret', 'pmw_ended');
     const onRevoked = vi.fn();

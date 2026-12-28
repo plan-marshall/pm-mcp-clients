@@ -93,7 +93,10 @@ A browser is asked once for its theme and its language: right after its pairing,
 |The first call, with the line that names the language of the models; then the app opens.
 
 |A paired browser that left the page and keeps neither value
-|The first call again, before the app opens. It asks only for the value the browser does not keep, with `web.first.page.intro_one` in place of the two.
+|The first call again, before the app opens.
+
+|A paired browser that keeps one of the two values
+|The first call for the other value alone, with `web.first.page.intro_one` in place of the sentence about both.
 
 |A browser that was asked before (it keeps both values)
 |Nothing; the app opens, and a toast says `Paired as …`, on a machine that is set up with _Rename_.

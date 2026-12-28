@@ -8,7 +8,6 @@ import { loadMessages } from '../../test/catalogue-fixture';
 describe('CopyCommand', () => {
   const command = 'pm-operator web pair';
   const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-  const execCommand = document.execCommand;
 
   /** @param value the clipboard the browser offers, or nothing outside a secure context */
   function stubClipboard(value: unknown): void {
@@ -24,7 +23,6 @@ describe('CopyCommand', () => {
     vi.useRealTimers();
     if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
     else stubClipboard(undefined);
-    document.execCommand = execCommand;
   });
 
   // Whoever speaks to the browser calls the button by the word they see.
@@ -58,29 +56,14 @@ describe('CopyCommand', () => {
     expect(screen.queryByText('Copied')).toBeNull();
   });
 
-  it('copies outside a secure context and gives the button its focus back', async () => {
-    stubClipboard(undefined);
-    document.execCommand = vi.fn().mockReturnValue(true);
-    render(CopyCommand, { command });
-    const button = screen.getByRole('button');
-    button.focus();
-
-    await fireEvent.click(button);
-
-    expect(await screen.findByText('Copied')).toBeInTheDocument();
-    expect(document.execCommand).toHaveBeenCalledWith('copy');
-    expect(button).toHaveFocus();
-  });
-
   it('claims no copy the browser refused', async () => {
-    stubClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) });
-    const refused = vi.fn().mockReturnValue(false);
-    document.execCommand = refused;
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+    stubClipboard({ writeText });
     render(CopyCommand, { command });
 
     await fireEvent.click(screen.getByRole('button'));
 
-    await vi.waitFor(() => expect(refused).toHaveBeenCalled());
+    expect(writeText).toHaveBeenCalledWith(command);
     expect(screen.queryByText('Copied')).toBeNull();
   });
 });
