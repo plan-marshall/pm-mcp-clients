@@ -62,6 +62,14 @@ source of these texts, and this design does not repeat them.
 |`system.upgrade.afterwards`
 |Afterwards: pm-operator harness update for {count, plural, one {# harness} other {# harnesses}}.
 |Danach: pm-operator harness update für {count, plural, one {# Harness} other {# Harnesses}}.
+
+|`system.upgrade.remember`
+|Don't ask again: upgrade by itself when no work runs
+|Nicht mehr fragen: von selbst aktualisieren, wenn keine Arbeit läuft
+
+|`system.upgrade.remember_needs_check`
+|Needs the daily check for a newer version, which is off.
+|Braucht die tägliche Suche nach einer neueren Version, die ausgeschaltet ist.
 |===
 
 The title of the consent kind `check_updates` is `common.consent.kind.check_updates` (link:consents.adoc#texts[Consents, Texts]); `system.upgrade.failed_before` names its step by the same keys as `system.upgrade.step`, in the form the sentence needs (`failed while verifying`).
