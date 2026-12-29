@@ -106,11 +106,15 @@ public final class RefusalRenderer {
      */
     public static List<String> renderLines(@Nullable String locale, @Nullable ApiErrorCode code,
                         @Nullable String serverMessage, Map<String, ?> arguments) {
-        return List.of(
-                            titleLine(locale, code, serverMessage),
-                            causeLine(locale, code),
-                            fixLine(locale, code, arguments)
-        );
+        var lines = new ArrayList<String>();
+        lines.add(titleLine(locale, code, serverMessage));
+        lines.add(causeLine(locale, code));
+        var detail = detailLine(locale, code, serverMessage);
+        if (detail != null) {
+            lines.add(detail);
+        }
+        lines.add(fixLine(locale, code, arguments));
+        return List.copyOf(lines);
     }
 
     /**
@@ -192,6 +196,28 @@ public final class RefusalRenderer {
                                 + sanitized;
         }
         return GLYPH_REFUSED + ErrorTexts.title(locale, (ApiErrorCode) null);
+    }
+
+    /**
+     * The detail the runtime sent with a code this client knows: the catalogue's title and cause are
+     * fixed sentences, and only the runtime says which value it refused
+     * ({@code 03-dialogues.adoc#refusals}). An unknown code already carries the message in its title.
+     *
+     * @param locale        the locale
+     * @param code          the API error code, or {@code null} for unknown
+     * @param serverMessage the message the body carried, or {@code null}
+     * @return the line between the cause and the fix, or {@code null} when the body carried none or
+     *         only repeated the title
+     */
+    static @Nullable String detailLine(@Nullable String locale, @Nullable ApiErrorCode code,
+                        @Nullable String serverMessage) {
+        if (code == null || serverMessage == null) {
+            return null;
+        }
+        var sanitized = TerminalSanitizer.sanitizeLine(serverMessage).strip();
+        // A body that only repeats the code or the title says nothing the two lines above do not.
+        var repeats = sanitized.equals(code.wire()) || sanitized.equals(ErrorTexts.title(locale, code));
+        return sanitized.isBlank() || repeats ? null : sanitized;
     }
 
     /**

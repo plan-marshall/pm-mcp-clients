@@ -520,6 +520,15 @@ public final class PmOperator implements Callable<Integer> {
         if (exception instanceof UserInterruptException) {
             return StartPrompt.EXIT_INTERRUPTED;
         }
+        if (exception instanceof StartPrompt.MissingInputException missing) {
+            // A stop at a choice is no error: the line names what the run needs, as every dialogue
+            // prints it, and the run is not finished (01-commands.adoc, Exit Codes).
+            var out = command.getOut();
+            out.println(MessageCatalogue.format(context.locale(), "operator.common.needs_choice",
+                                Map.of("option", TerminalSanitizer.sanitizeLine(missing.need()))));
+            out.flush();
+            return StartPrompt.EXIT_NOT_FINISHED;
+        }
         if (exception instanceof OperatorSecurityException ose) {
             return renderOperatorChecks(ose, commandPath(command), context, err, machineReadable);
         }

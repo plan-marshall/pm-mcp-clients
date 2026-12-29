@@ -92,9 +92,6 @@ public final class EpicCommand implements Callable<Integer> {
     @Nullable
     String epicId;
 
-    @Option(names = "--all", description = "Show all details")
-    boolean all;
-
     @Option(names = "--tokens", description = "Show the epic's tokens per plan and its own tasks")
     boolean tokens;
 
@@ -813,10 +810,8 @@ public final class EpicCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            ActionSupport.refuseBoth(context, spec, overScope, noOverScope, ActionSupport.FlagPair.OVER_SCOPE);
             context.gate().verify();
-            if (ActionSupport.contradicts(context, spec, overScope, noOverScope, ActionSupport.FlagPair.OVER_SCOPE)) {
-                return ActionSupport.EXIT_USAGE;
-            }
             return WorkActionDialogue.next(context, ActionSupport.prompt(context, spec, noInput), epicId,
                                 WorkActionDialogue.Answers.ofFlags(overScope, noOverScope));
         }
@@ -868,7 +863,8 @@ public final class EpicCommand implements Callable<Integer> {
         @Parameters(index = "0", description = "Epic ID")
         String epicId = "";
 
-        @Parameters(index = "1", arity = "0..1", paramLabel = "on|off",
+        @Parameters(index = "1", arity = "0..1", paramLabel = "<on|off>", converter = ClosedSet.OnOff.class,
+                            completionCandidates = ClosedSet.OnOff.class,
                             description = "Whether the epic starts its plans by itself")
         @Nullable
         String mode;
@@ -889,13 +885,10 @@ public final class EpicCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            context.gate().verify();
             if (!accepted()) {
-                var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.epic.auto_usage", Map.of()));
-                err.flush();
-                return ActionSupport.EXIT_USAGE;
+                throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.epic.auto_usage", Map.of());
             }
+            context.gate().verify();
             var prompt = ActionSupport.prompt(context, spec, true);
             var code = 0;
             if (mode != null) {
@@ -1057,10 +1050,8 @@ public final class EpicCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            ActionSupport.refuseBoth(context, spec, withPlans, withoutPlans, ActionSupport.FlagPair.PLANS);
             context.gate().verify();
-            if (ActionSupport.contradicts(context, spec, withPlans, withoutPlans, ActionSupport.FlagPair.PLANS)) {
-                return ActionSupport.EXIT_USAGE;
-            }
             return WorkActionDialogue.verb(context, ActionSupport.prompt(context, spec, options.noInput), KIND, options.id,
                                 ActionSupport.CANCEL, WorkActionDialogue.Answers.ending(options.reason, null,
                                                     WorkActionDialogue.Answers.ofFlags(withPlans, withoutPlans)));

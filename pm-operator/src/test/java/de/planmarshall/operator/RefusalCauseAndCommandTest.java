@@ -208,8 +208,7 @@ class RefusalCauseAndCommandTest {
 
             assertAll(
                                 () -> assertEquals(2, code, errText()),
-                                () -> assertEquals("\u2717 " + shell + " is no shell with a completion script."
-                                                    + " \u2192 pm-operator completion bash or pm-operator completion zsh prints one.",
+                                () -> assertEquals("\u2717 " + shell + " is no value for <shell>. \u2192 Use one of: bash, zsh.",
                                                     errLine())
             );
         }
@@ -224,8 +223,8 @@ class RefusalCauseAndCommandTest {
 
             assertAll(
                                 () -> assertEquals(2, code, errText()),
-                                () -> assertEquals("\u2717 " + action + " is no action of catalogue."
-                                                    + " \u2192 show, set, unset, enable or disable.", errLine())
+                                () -> assertEquals("\u2717 " + action + " is no value for <action>."
+                                                    + " \u2192 Use one of: show, set, unset, enable, disable.", errLine())
             );
         }
 
@@ -269,7 +268,7 @@ class RefusalCauseAndCommandTest {
             assertAll(
                                 () -> assertEquals(2, code, errText()),
                                 () -> assertEquals("\u2717 " + value + " is no value for --page."
-                                                    + " \u2192 pm-operator needs --help lists the values.", errLine())
+                                                    + " \u2192 Give a whole number.", errLine())
             );
         }
     }

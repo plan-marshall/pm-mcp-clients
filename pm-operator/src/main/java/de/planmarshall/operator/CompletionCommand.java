@@ -10,7 +10,6 @@
 package de.planmarshall.operator;
 
 import java.io.IOException;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -37,7 +36,8 @@ public final class CompletionCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", paramLabel = "<shell>", descriptionKey = "operator.completion.usage.shell")
+    @Parameters(index = "0", paramLabel = "<shell>", converter = ClosedSet.Shells.class,
+                        completionCandidates = ClosedSet.Shells.class, descriptionKey = "operator.completion.usage.shell")
     String shell = "";
 
     CompletionCommand(OperatorContext context) {
@@ -49,18 +49,11 @@ public final class CompletionCommand implements Callable<Integer> {
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
         var locale = context.clientEnvironment().locale();
-        var normalized = shell == null ? "" : shell.trim().toLowerCase(Locale.ROOT);
-        if (!"bash".equals(normalized) && !"zsh".equals(normalized)) {
-            // A shell without a script is a wrong value on the line: the usage exit code, 2.
-            throw new CommandLine.ParameterException(spec.commandLine(), MessageCatalogue.format(locale,
-                                "operator.completion.usage.unsupported",
-                                Map.of("shell", TerminalSanitizer.sanitizeLine(shell == null ? "" : shell))));
-        }
         var root = PmOperator.rootCommandLine(context, out, err);
         var bashScript = AutoComplete.bash("pm-operator", root);
         // A script is printed as it is: a line broken at the terminal's width is another script.
         var script = AsciiOutput.verbatim(out);
-        if ("zsh".equals(normalized)) {
+        if ("zsh".equals(shell)) {
             script.print(MessageCatalogue.format(locale, "operator.completion.zsh.preamble", Map.of()));
         }
         script.print(bashScript);

@@ -1687,7 +1687,7 @@ class PlanCommandTest {
             int code = execute("plan", planId, "--changes", "--file", "");
 
             assertAll(
-                                () -> assertEquals(1, code, out.toString() + err),
+                                () -> assertEquals(2, code, out.toString() + err),
                                 () -> assertTrue(err.toString().contains("--file needs a path."), err.toString()),
                                 () -> assertEquals("", out.toString()),
                                 () -> assertTrue(requests.isEmpty(), requests.toString()));
@@ -1724,14 +1724,14 @@ class PlanCommandTest {
             var fileErr = err.toString();
 
             assertAll(
-                                () -> assertEquals(1, tokens, out.toString()),
+                                () -> assertEquals(2, tokens, out.toString()),
                                 () -> assertTrue(tokensErr.contains("--changes cannot be combined"), tokensErr),
-                                () -> assertEquals(1, activity, out.toString()),
-                                () -> assertEquals(1, components, out.toString()),
+                                () -> assertEquals(2, activity, out.toString()),
+                                () -> assertEquals(2, components, out.toString()),
                                 () -> assertTrue(componentsErr.contains("--changes cannot be combined"), componentsErr),
-                                () -> assertEquals(1, watch, out.toString()),
+                                () -> assertEquals(2, watch, out.toString()),
                                 () -> assertTrue(watchErr.contains("--changes cannot be combined"), watchErr),
-                                () -> assertEquals(1, file, out.toString()),
+                                () -> assertEquals(2, file, out.toString()),
                                 () -> assertTrue(fileErr.contains("--changes cannot be combined"), fileErr),
                                 () -> assertTrue(requests.isEmpty(), requests.toString()));
         }

@@ -214,7 +214,9 @@ public final class AnswerCommand implements Callable<Integer> {
     @Nullable
     String reason;
 
-    @Option(names = "--action", description = "What to do with the question: answer, waive, decline or withdraw")
+    @Option(names = "--action", converter = ClosedSet.AnswerActions.class,
+                        completionCandidates = ClosedSet.AnswerActions.class,
+                        description = "What to do with the question: answer, later or withdraw; for a waiver: waive, decline or later")
     @Nullable
     String action;
 
