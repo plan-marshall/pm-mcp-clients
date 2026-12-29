@@ -1439,9 +1439,9 @@ public final class ChoicePrompt {
 
     private void printItemExplanation(String target) {
         var matched = item(target);
-        var explanation = matched == null ? null : matched.explanation();
-        if (explanation != null) {
-            printParagraph(explanation);
+        var ofTheItem = matched == null ? null : matched.explanation();
+        if (ofTheItem != null) {
+            printParagraph(ofTheItem);
         } else {
             printLine("operator.dialogue.no_explanation", Map.of());
         }

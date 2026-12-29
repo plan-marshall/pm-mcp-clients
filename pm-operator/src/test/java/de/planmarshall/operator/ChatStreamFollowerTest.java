@@ -423,7 +423,7 @@ class ChatStreamFollowerTest {
             serve(Arrays.asList(null, first + "\n"), true, List.of(second + "\n", third + "\n"));
             try (var follower = open()) {
                 var writing = writing(shown);
-                var awaited = new ChatStreamFollower.OpenReply("", second + "\n");
+                var awaited = new ChatStreamFollower.OpenReply("", second + "\n", true);
 
                 // Settling an empty queue takes nothing, so it is asked until the first piece has arrived.
                 var held = follower.settleQueuedPieces("C-1", writing);
@@ -439,6 +439,32 @@ class ChatStreamFollowerTest {
                 assertAll(
                                     () -> assertEquals(awaited, atTheRead),
                                     () -> assertShownOnce(outcome, 0));
+            }
+        }
+
+        @Test
+        @DisplayName("begun again with no piece in the stream yet: the first piece that differs says that it starts again")
+        void begunAgainWithoutAPiece() throws Exception {
+            var shown = "Earlier " + Generators.letterStrings(4, 8).next();
+            serve(Arrays.asList((String) null), true, List.of(first + "\n", second + "\n", third + "\n"));
+            try (var follower = open()) {
+                var writing = writing(shown);
+                var awaited = new ChatStreamFollower.OpenReply("", shown, true);
+
+                // Settling an empty queue takes nothing, so it is asked until the start has arrived.
+                var held = follower.settleQueuedPieces("C-1", writing);
+                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!awaited.equals(held) && System.nanoTime() < deadline) {
+                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                    held = follower.settleQueuedPieces("C-1", writing);
+                }
+                var atTheRead = held;
+                settled.countDown();
+                var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
+
+                assertAll(
+                                    () -> assertEquals(awaited, atTheRead),
+                                    () -> assertShownOnce(outcome, 1));
             }
         }
 
@@ -485,16 +511,20 @@ class ChatStreamFollowerTest {
                             Arguments.of("no start, the text ends between two pieces", a + b, b + c, false, held(c, "")),
                             Arguments.of("no start, every piece is newer", a, b + c, false, held(b + c, "")),
                             Arguments.of("no start, an empty text holds none", "", a, false, held(a, "")),
-                            Arguments.of("a start, no piece yet", a, "", true, held("", a)),
+                            Arguments.of("a start, no piece yet", a, "", true, sinceStart(a)),
                             Arguments.of("a start, the stream is ahead", a, a + b, true, held(b, "")),
-                            Arguments.of("a start, the stream is behind", a + b, a, true, held("", b)),
+                            Arguments.of("a start, the stream is behind", a + b, a, true, sinceStart(b)),
                             Arguments.of("a start, a piece repeats the end of the text", a + "\n", a + "\n\n" + b, true,
                                                 held("\n" + b, "")),
                             Arguments.of("a start, another text: begun again", a, b, true, null));
     }
 
     private static ChatStreamFollower.OpenReply held(String past, String awaited) {
-        return new ChatStreamFollower.OpenReply(past, awaited);
+        return new ChatStreamFollower.OpenReply(past, awaited, false);
+    }
+
+    private static ChatStreamFollower.OpenReply sinceStart(String awaited) {
+        return new ChatStreamFollower.OpenReply("", awaited, true);
     }
 
     @Nested

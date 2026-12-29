@@ -437,9 +437,9 @@ public final class StartPrompt {
             requireAsk(state, need, entryId);
             var lineReader = reader();
             // Wrapped between its keys at the width of the terminal that reads it, never inside one.
-            var columns = lineReader.getTerminal().getColumns();
+            // The mark stands behind the last row; a terminal that names no width leaves none here either.
             var answer = read(lineReader, asked(PromptWrap.betweenKeys(fieldLine(label),
-                                columns < 1 ? columns : Math.max(1, columns - SUFFIX.length()))), null);
+                                lineReader.getTerminal().getColumns() - SUFFIX.length())), null);
             if (ChoicePrompt.isLeave(locale, answer)) {
                 throw new StartLeftException();
             }

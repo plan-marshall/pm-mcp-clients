@@ -12,6 +12,8 @@ package de.planmarshall.operator;
 import java.io.IOError;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -358,20 +360,24 @@ final class ChatStreamFollower implements AutoCloseable {
      * What the stream held of the reply that was being written when the chat was read, against the text
      * the chat showed.
      *
-     * @param past    what the stream brought beyond that text, to be shown after it
-     * @param awaited the end of that text the stream had not brought yet, which is skipped when it comes
+     * @param past       what the stream brought beyond that text, to be shown after it
+     * @param awaited    the end of that text the stream had not brought yet, which is skipped when it comes
+     * @param sinceStart whether the awaited text is counted from a start of the reply in the stream: a
+     *                   piece that then differs from it belongs to a reply begun again after the chat was read
      */
-    record OpenReply(String past, String awaited) {
+    record OpenReply(String past, String awaited, boolean sinceStart) {
 
         /** Nothing held and nothing awaited. */
-        static final OpenReply NONE = new OpenReply("", "");
+        static final OpenReply NONE = new OpenReply("", "", false);
 
         /**
          * Holds the queued pieces of a reply against the text the chat showed of it.
          *
          * <p>With the start of the reply in the queue the pieces are the reply from its beginning, so the
          * comparison is exact: the one is the beginning of the other, or the start began the reply again
-         * after the chat was read. Without it the stream was opened in the middle of the reply and names no
+         * after the chat was read. A start that no piece follows yet can be either; the text is then awaited
+         * from that start, and the first piece that differs from it shows that the reply was begun again.
+         * Without it the stream was opened in the middle of the reply and names no
          * position, so the pieces are placed where they fit the text: inside it where it holds them, else
          * at the longest overlap of its end with their beginning. A piece that only repeats the end of the
          * text (a second empty line, say) is then taken as held; the finished reply closes that gap as far
@@ -385,20 +391,20 @@ final class ChatStreamFollower implements AutoCloseable {
          */
         static @Nullable OpenReply of(String snapshot, String queued, boolean anchored) {
             if (queued.startsWith(snapshot)) {
-                return new OpenReply(queued.substring(snapshot.length()), "");
+                return new OpenReply(queued.substring(snapshot.length()), "", false);
             }
             if (anchored) {
-                return snapshot.startsWith(queued) ? new OpenReply("", snapshot.substring(queued.length())) : null;
+                return snapshot.startsWith(queued) ? new OpenReply("", snapshot.substring(queued.length()), true) : null;
             }
             var inside = queued.isEmpty() ? -1 : snapshot.lastIndexOf(queued);
             if (inside >= 0) {
-                return new OpenReply("", snapshot.substring(inside + queued.length()));
+                return new OpenReply("", snapshot.substring(inside + queued.length()), false);
             }
             var overlap = Math.min(snapshot.length(), queued.length());
             while (overlap > 0 && !snapshot.endsWith(queued.substring(0, overlap))) {
                 overlap--;
             }
-            return new OpenReply(queued.substring(overlap), "");
+            return new OpenReply(queued.substring(overlap), "", false);
         }
     }
 
@@ -436,17 +442,27 @@ final class ChatStreamFollower implements AutoCloseable {
         var settled = writing == null ? OpenReply.NONE
                             : OpenReply.of(writing.text(), queued.toString(), lastStart >= 0);
         // A reply begun again keeps its start and what follows it; everything else of the reply is settled.
-        var keptFrom = settled == null ? lastStart : items.size();
+        takeSettled(items, settled == null ? lastStart : items.size(), chatId, writing);
+        return Objects.requireNonNullElse(settled, OpenReply.NONE);
+    }
+
+    /**
+     * Takes from the queue what the chat as it was read stands for: the pieces of every other reply, and
+     * of the reply that is being written its starts and pieces before {@code keptFrom}. The items are
+     * taken as the ones they are, so that an equal piece further back stays.
+     */
+    private void takeSettled(List<StreamItem> items, int keptFrom, String chatId, @Nullable ChatTurn writing) {
+        Set<StreamItem> taken = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int i = 0; i < items.size(); i++) {
             var item = items.get(i);
             var ofWriting = writing != null && (startsReply(item.payload(), chatId, writing.turnId())
                                 || pieceOf(item.payload(), chatId, writing.turnId()) != null);
             if (EVENT_DELTA.equals(item.eventName()) && !ofWriting
                                 || ofWriting && i < keptFrom && isStartOrPiece(item)) {
-                queue.remove(item);
+                taken.add(item);
             }
         }
-        return Objects.requireNonNullElse(settled, OpenReply.NONE);
+        queue.removeIf(taken::contains);
     }
 
     private static boolean isStartOrPiece(StreamItem item) {
@@ -504,6 +520,7 @@ final class ChatStreamFollower implements AutoCloseable {
             state.appendDelta(settled.past());
         }
         state.awaited = settled.awaited();
+        state.awaitedSinceStart = settled.sinceStart();
         return following(session);
     }
 
@@ -1076,6 +1093,8 @@ final class ChatStreamFollower implements AutoCloseable {
         private int printedLines;
         /** The end of the text the chat showed that the stream has not brought yet. */
         private String awaited = "";
+        /** Whether a piece that differs from the awaited text is one of a reply begun again. */
+        private boolean awaitedSinceStart;
         private @Nullable ChatEndedEvent endedEvent;
         private List<TurnRef> completedRefs = List.of();
 
@@ -1102,6 +1121,7 @@ final class ChatStreamFollower implements AutoCloseable {
             this.open = false;
             this.printedLines = 0;
             this.awaited = "";
+            this.awaitedSinceStart = false;
         }
 
         /** A piece the stream brings: what the chat showed already is passed over, the rest is appended. */
@@ -1110,10 +1130,24 @@ final class ChatStreamFollower implements AutoCloseable {
                 awaited = awaited.substring(piece.length());
                 return;
             }
-            // A piece that goes past the awaited end is appended from there; one that differs ends the wait.
-            var rest = piece.startsWith(awaited) ? piece.substring(awaited.length()) : piece;
-            awaited = "";
-            appendDelta(rest);
+            if (piece.startsWith(awaited)) {
+                // A piece that goes past the awaited end is appended from there.
+                var rest = piece.substring(awaited.length());
+                awaited = "";
+                appendDelta(rest);
+            } else if (awaitedSinceStart) {
+                // The start in the stream began the reply again: what the chat showed is taken back.
+                var author = role;
+                var untrustedFlag = untrusted;
+                resetForReplacement();
+                printAbove("  " + MessageCatalogue.format(locale, "operator.actions.chat.restarted", Map.of()));
+                beginReply(author, untrustedFlag);
+                appendDelta(piece);
+            } else {
+                // Without a start to count from, a piece that differs only ends the wait.
+                awaited = "";
+                appendDelta(piece);
+            }
         }
 
         private void ensureHeader() {
