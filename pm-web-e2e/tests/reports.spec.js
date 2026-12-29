@@ -293,21 +293,27 @@ test.describe('Reports: paths, details, and the quiet notice (UC-PLN-6)', () => 
   test('announces an arriving report politely and coalesces it', async ({ page, request }) => {
     const title = await page.title();
 
-    const report = {
-      report: {
-        id: 'rep-9001',
-        from: {
-          project_id: 'pm-mcp-clients',
-          epic_id: 'relay-hardening',
-          plan_id: 'new-plan',
-        },
-        kind: 'plan.started',
-        subject: 'new-plan started by relay-hardening',
-        created_at: '2026-10-21T10:00:00Z',
+    // The event names the report; the client reads it, and the mock serves none it did not send.
+    const announced = {
+      kind: 'plan.started',
+      from: {
+        project_id: 'pm-mcp-clients',
+        epic_id: 'relay-hardening',
+        plan_id: 'new-plan',
       },
     };
+    await page.route('**/api/v1/reports/rep-9001', (route) =>
+      route.fulfill({
+        json: {
+          id: 'rep-9001',
+          ...announced,
+          subject: 'new-plan started by relay-hardening',
+          created_at: '2026-10-21T10:00:00Z',
+        },
+      }),
+    );
     const res = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
-      data: { event: 'report.sent', data: report },
+      data: { event: 'report.sent', data: { report_id: 'rep-9001', ...announced } },
     });
     expect(res.ok()).toBeTruthy();
 

@@ -27,7 +27,7 @@ source of these texts, and this design does not repeat them.
 [#texts-commands]
 === Delete, Ask Me Again, Ignore
 
-The keys `system.cleanup.action.*` and `system.cleanup.confirm.*`, and what became of the job: `system.cleanup.deleting`, `.deleted`, `.not_deleted`, `.reminded`, `.ignored`, `.none`, `.decided_elsewhere`, `.item_deleted`, and `.logs_deleted`.
+The keys `system.cleanup.action.*` and `system.cleanup.confirm.*`, and what became of the job: `system.cleanup.deleting`, `.deleted`, `.not_deleted`, `.reminded`, `.ignored`, `.none`, `.decided_elsewhere`, and `.logs_deleted`. `system.cleanup.item_deleted` names who deleted an item and when; no client prints it, because neither an event nor a resource names the two (xref:cleanup.adoc[Cleanup], _Open elsewhere_).
 
 The texts are in the packs
 link:../../../pm-api/src/main/resources/messages/system.en.properties[`system.en.properties`] and

@@ -163,7 +163,6 @@ describe('SystemView component', () => {
         isDraining: false,
         drainInfo: null,
         isStopped: false,
-        stoppedInfo: null,
         activeStep: 1,
         unreadReportsCount: 0,
       }),
@@ -510,22 +509,6 @@ describe('SystemView component', () => {
     expect(container.querySelectorAll('.btn--primary')).toHaveLength(1);
   });
 
-  it('names who stopped the runtime and when, where the runtime recorded both', async () => {
-    runtimeStore.update((s) => ({
-      ...s,
-      isStopped: true,
-      stoppedInfo: { who: 'by the console', time: new Date(2026, 10, 13, 14, 12).toISOString() },
-    }));
-    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
-
-    render(SystemView);
-
-    const stopped = await screen.findByRole('region', { name: 'Stopped runtime' });
-    expect(within(stopped).getByRole('heading')).toHaveTextContent(
-      /^The runtime is stopped \(by the console, .*14:12\)\.$/,
-    );
-  });
-
   it('remembers the window, the grouping, and the project per browser', async () => {
     const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
     render(SystemView);
@@ -653,8 +636,7 @@ describe('SystemView component', () => {
 
     eventHandler?.('runtime.upgrading', {
       version: '0.10.0',
-      installed: '0.9.1',
-      step: 'verify',
+      step: 'verifying',
       withdrawable: true,
     });
 
@@ -669,15 +651,19 @@ describe('SystemView component', () => {
     render(SystemView);
     await waitFor(() => expect(eventHandler).not.toBeNull());
 
+    eventHandler?.('runtime.upgrading', {
+      version: '0.10.0',
+      step: 'verifying',
+      withdrawable: true,
+    });
     eventHandler?.('runtime.upgrade_failed', {
       version: '0.10.0',
-      installed: '0.9.1',
-      step: 'verify',
-      reason: 'the digest did not match',
+      reason: 'digest_mismatch',
+      rolled_back: false,
     });
 
     const failed = await screen.findByTestId('upgrade-failed');
-    expect(failed).toHaveTextContent('failed while verify: the digest did not match');
+    expect(failed).toHaveTextContent('failed while verifying: digest_mismatch');
     expect(screen.getByRole('button', { name: /Try again/i })).toBeInTheDocument();
   });
 
@@ -690,7 +676,7 @@ describe('SystemView component', () => {
     field.value = 'a half-written answer';
     document.body.appendChild(field);
 
-    eventHandler?.('runtime.upgraded', { version: '0.10.0' });
+    eventHandler?.('runtime.upgraded', { from_version: '0.9.1', to_version: '0.10.0' });
 
     const reload = await screen.findByTestId('upgrade-reload');
     expect(reload).toHaveTextContent('0.10.0');
@@ -708,7 +694,7 @@ describe('SystemView component', () => {
     field.value = 'a half-written answer';
     field.dispatchEvent(new Event('input', { bubbles: true }));
 
-    eventHandler?.('runtime.upgraded', { version: '0.10.0' });
+    eventHandler?.('runtime.upgraded', { from_version: '0.9.1', to_version: '0.10.0' });
 
     await screen.findByTestId('upgrade-reload');
     expect(get(reloadDeferred)).toBe(true);
@@ -728,7 +714,7 @@ describe('SystemView component', () => {
     const field = document.createElement('textarea');
     document.body.appendChild(field);
     field.value = 'a half-written answer';
-    eventHandler?.('runtime.upgraded', { version: '0.10.0' });
+    eventHandler?.('runtime.upgraded', { from_version: '0.9.1', to_version: '0.10.0' });
     await screen.findByTestId('upgrade-reload');
     expect(get(reloadDeferred)).toBe(true);
 
@@ -776,15 +762,14 @@ describe('SystemView component', () => {
     };
 
     /** Renders the view and waits until the runtime's upgrade is in the given step. */
-    async function renderUpgrading(step: string): Promise<void> {
+    async function renderUpgrading(step: string, withdrawable = true): Promise<void> {
       vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
       render(SystemView);
       await waitFor(() => expect(eventHandler).not.toBeNull());
       eventHandler?.('runtime.upgrading', {
         version: '0.10.0',
-        installed: '0.9.1',
         step,
-        withdrawable: true,
+        withdrawable,
       });
       await screen.findByTestId('upgrade-steps');
     }
@@ -799,7 +784,7 @@ describe('SystemView component', () => {
       ['HTTP 409', 'The upgrade could not be withdrawn: Action failed.'],
     ])('answers a withdraw refused with %s by its own sentence', async (refusal, sentence) => {
       vi.spyOn(apiClient, 'withdrawUpgrade').mockRejectedValue(new Error(refusal));
-      await renderUpgrading('fetch');
+      await renderUpgrading('fetching');
 
       await fireEvent.click(screen.getByRole('button', { name: 'Withdraw the upgrade' }));
 
@@ -807,11 +792,23 @@ describe('SystemView component', () => {
       expect(screen.getByTestId('upgrade-steps')).toBeInTheDocument();
     });
 
+    it.each([
+      ['fetching', 'fetch'],
+      ['verifying', 'verify'],
+      ['unpacking', 'install'],
+      ['switching', 'install'],
+      ['draining', 'wait'],
+    ])('shows the step %s at its place in the check list', async (step, place) => {
+      await renderUpgrading(step);
+
+      expect(screen.getByTestId(`upgrade-step-${place}`)).toHaveClass('upgrade-step--running');
+    });
+
     it('offers no withdraw once the links are switched, and hurries a waiting upgrade', async () => {
       const upgradeSpy = vi
         .spyOn(apiClient, 'upgradeRuntime')
         .mockResolvedValue({ status: 'upgrading' });
-      await renderUpgrading('wait');
+      await renderUpgrading('draining', false);
 
       expect(screen.queryByRole('button', { name: 'Withdraw the upgrade' })).toBeNull();
       await fireEvent.click(screen.getByRole('button', { name: 'Upgrade now' }));
@@ -826,7 +823,7 @@ describe('SystemView component', () => {
 
     it("shows the refusal's sentence when hurrying the upgrade fails", async () => {
       vi.spyOn(apiClient, 'upgradeRuntime').mockRejectedValue(new Error('act_not_available'));
-      await renderUpgrading('wait');
+      await renderUpgrading('draining', false);
 
       await fireEvent.click(screen.getByRole('button', { name: 'Upgrade now' }));
 
@@ -838,37 +835,114 @@ describe('SystemView component', () => {
 
     it.each([
       [
-        'verify',
-        undefined,
-        'The upgrade to 0.10.0 failed while verify: no space. 0.9.1 keeps running; nothing was changed.',
+        'without a rollback',
+        false,
+        'digest_mismatch',
+        'The upgrade to 0.10.0 failed while verifying: digest_mismatch. 0.9.1 keeps running; nothing was changed.',
       ],
       [
-        'start',
-        '0.9.1',
-        '0.10.0 did not start: no space. 0.9.1 was restored and runs again; running work goes on from its last committed state.',
+        'with a rollback',
+        true,
+        'successor_unresponsive',
+        '0.10.0 did not start: successor_unresponsive. 0.9.1 was restored and runs again; running work goes on from its last committed state.',
       ],
-      ['start', undefined, 'Neither 0.10.0 nor 0.9.1 started: no space.'],
-    ])('says what a failure at %s (restored %s) left running', async (step, restored, sentence) => {
+    ])('says what a failure %s left running', async (_case, rolledBack, reason, sentence) => {
+      await renderUpgrading('verifying');
+
+      eventHandler?.('runtime.upgrade_failed', {
+        version: '0.10.0',
+        reason,
+        rolled_back: rolledBack,
+      });
+
+      expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(sentence);
+    });
+
+    it.each([
+      ['fetching', 'Die Aktualisierung auf 0.10.0 ist beim Holen fehlgeschlagen'],
+      ['verifying', 'Die Aktualisierung auf 0.10.0 ist beim Prüfen fehlgeschlagen'],
+      ['unpacking', 'Die Aktualisierung auf 0.10.0 ist beim Installieren fehlgeschlagen'],
+    ])('names the step %s of a failure in German too', async (step, sentence) => {
+      await renderUpgrading(step);
+      useCatalogue('de');
+
+      eventHandler?.('runtime.upgrade_failed', {
+        version: '0.10.0',
+        reason: 'fetch_failed',
+        rolled_back: false,
+      });
+
+      expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(sentence);
+    });
+
+    it.each(['switching', 'draining'])(
+      'claims no running release for a failure at %s that was not rolled back',
+      async (step) => {
+        await renderUpgrading(step, false);
+
+        eventHandler?.('runtime.upgrade_failed', {
+          version: '0.10.0',
+          reason: 'switch_failed',
+          rolled_back: false,
+        });
+
+        const failed = await screen.findByTestId('upgrade-failed');
+        expect(failed).toHaveTextContent('The upgrade to 0.10.0 failed: switch_failed.');
+        expect(failed).not.toHaveTextContent('keeps running');
+      },
+    );
+
+    it.each([
+      ['draining', false, 'Upgrade now'],
+      ['fetching', true, 'Withdraw the upgrade'],
+    ])('offers nothing more at %s once the runtime stops for the upgrade', async (step, withdrawable, act) => {
+      await renderUpgrading(step, withdrawable);
+      expect(screen.getByRole('button', { name: act })).toBeInTheDocument();
+
+      eventHandler?.('runtime.stopping', { then: 'restart' });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('upgrade-step-stop')).toHaveClass('upgrade-step--running'),
+      );
+      expect(screen.queryByRole('button', { name: act })).toBeNull();
+    });
+
+    it('takes no other stop of the runtime for a step of the upgrade', async () => {
+      await renderUpgrading('fetching');
+
+      eventHandler?.('runtime.stopping', { then: 'exit' });
+      eventHandler?.('runtime.upgrading', { version: '0.10.0', withdrawable: false });
+
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Withdraw the upgrade' })).toBeNull(),
+      );
+      expect(screen.getByTestId('upgrade-step-fetch')).toHaveClass('upgrade-step--running');
+    });
+
+    it('names no step of a failure when it saw none, as the event carries none', async () => {
       vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
       render(SystemView);
       await waitFor(() => expect(eventHandler).not.toBeNull());
 
       eventHandler?.('runtime.upgrade_failed', {
         version: '0.10.0',
-        installed: '0.9.1',
-        step,
-        reason: 'no space',
-        ...(restored ? { restored } : {}),
+        reason: 'fetch_failed',
+        rolled_back: false,
       });
 
-      expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(sentence);
+      const failed = await screen.findByTestId('upgrade-failed');
+      expect(failed).toHaveTextContent('The upgrade to 0.10.0 failed: fetch_failed.');
     });
 
     it('dismisses a failed upgrade and offers the upgrade again', async () => {
       vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
       render(SystemView);
       await waitFor(() => expect(eventHandler).not.toBeNull());
-      eventHandler?.('runtime.upgrade_failed', { version: '0.10.0', step: 'fetch', reason: 'x' });
+      eventHandler?.('runtime.upgrade_failed', {
+        version: '0.10.0',
+        reason: 'fetch_failed',
+        rolled_back: false,
+      });
       await screen.findByTestId('upgrade-failed');
 
       await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
@@ -894,8 +968,25 @@ describe('SystemView component', () => {
 
       expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'now');
       expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(
-        'The upgrade to 0.10.0 failed while fetch: Reload the view and choose an act the state offers',
+        'The upgrade to 0.10.0 failed while fetching: Reload the view and choose an act the state offers',
       );
+    });
+
+    it('claims no running release when the response to the consent is lost', async () => {
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      vi.spyOn(apiClient, 'upgradeRuntime').mockRejectedValue(new ClientError('timeout'));
+      render(SystemView);
+      await waitFor(() =>
+        expect(screen.getAllByRole('button', { name: /Upgrade/i }).length).toBeGreaterThan(0),
+      );
+      await fireEvent.click(screen.getAllByRole('button', { name: /Upgrade/i })[0]);
+      await screen.findByTestId('upgrade-consent');
+      await fireEvent.click(screen.getByRole('radio', { name: /^Now/ }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Upgrade now' }));
+
+      const failed = await screen.findByTestId('upgrade-failed');
+      expect(failed).toHaveTextContent('The upgrade to 0.10.0 failed:');
+      expect(failed).not.toHaveTextContent('keeps running');
     });
 
     it('closes the consent on Not now without sending anything', async () => {

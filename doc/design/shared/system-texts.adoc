@@ -64,7 +64,7 @@ source of these texts, and this design does not repeat them.
 |Danach: pm-operator harness update für {count, plural, one {# Harness} other {# Harnesses}}.
 |===
 
-The title of the consent kind `check_updates` is `common.consent.kind.check_updates` (link:consents.adoc#texts[Consents, Texts]); the step names in `system.upgrade.failed_before` are those of `system.upgrade.step`.
+The title of the consent kind `check_updates` is `common.consent.kind.check_updates` (link:consents.adoc#texts[Consents, Texts]); `system.upgrade.failed_before` names its step by the same keys as `system.upgrade.step`, in the form the sentence needs (`failed while verifying`).
 
 [#texts-figures-upgrade]
 === Work figures, the upgrade's checks, and the reload

@@ -47,6 +47,22 @@ export async function restoreMockStream() {
   }
 }
 
+/**
+ * Lets the mock runtime ask a decision, as a scope of the runtime does.
+ *
+ * The event carries the decision's address and its revision only, so the decision itself is the
+ * mock's own fact: it joins the open ones, and a client reads it at its address.
+ *
+ * @param {import('@playwright/test').APIRequestContext} request the request context
+ * @param {object} decision the decision as the runtime serves it
+ * @returns {Promise<import('@playwright/test').APIResponse>} the mock's answer
+ */
+export async function openDecisionOnMock(request, decision) {
+  return request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+    data: { event: 'decision.opened', data: {}, mock: { decision } },
+  });
+}
+
 /** @returns the descriptor the global setup wrote, or `null` when it left no process behind */
 function readDescriptor() {
   try {

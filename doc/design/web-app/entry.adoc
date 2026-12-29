@@ -146,7 +146,7 @@ The texts are in the area `pairing`. The two legends are `web.settings.browser.t
 [#revoked]
 == A Revoked Device
 
-When the device is revoked, its open pages are told at once (the runtime ends its event streams with the last event `stream.closed`, reason `device_revoked` with the terminal or the device that revoked it in `revoked_by` and the moment in `revoked_at`, or `device_expired`); a page opened later gets the refusal on its first request. Either way the app deletes the stored device secret and shows the pairing page with the reason above it:
+When the device is revoked, its open pages are told at once (the runtime ends its event streams with the last event `stream.closed`, reason `device_revoked` with the `channel` it was revoked over, the label of the `device` that revoked it and the moment in `revoked_at`, or `device_expired`); a page opened later gets the refusal on its first request. Either way the app deletes the stored device secret and shows the pairing page with the reason above it:
 
 [source,text]
 ----
@@ -171,10 +171,10 @@ The heading takes the focus, since the page before it is gone. The reason names 
 |===
 |Reason |Line
 
-|revoked by a device (`device_revoked`, `revoked_by` a device label)
+|revoked by a device (`device_revoked`, with its label in `device`)
 |`It was revoked from iPad (Safari) today 14:32.`
 
-|revoked in the terminal (`device_revoked`, `revoked_by` `terminal` or `the terminal client`)
+|revoked in the terminal (`device_revoked`, `channel` `cli`)
 |`It was revoked in the terminal today 14:32.`
 
 |expired (`device_expired`), with the moment of the last use in `revoked_at`
@@ -183,14 +183,14 @@ The heading takes the focus, since the page before it is gone. The reason names 
 |expired, without a moment
 |`It expired because it was not used for a long time.`
 
-|no reason known: the page was not open, or a revocation came without its actor or without a moment
+|no reason known: the page was not open, or a revocation came without its device or without a moment
 |`Its pairing is no longer accepted.`
 |===
 
 * *The figure*: the one the pairing page names for a page with a reason (<<pairing>>), quieter than its hero.
 * *No choices*: the page carries neither theme nor language and uses what this browser keeps.
 * Nothing typed in an open form survives the revocation: the page that was open is replaced, not covered.
-* Revoking the device the operator acts from asks first (link:../shared/paired-devices.adoc[Paired Devices]) and then lands here with the revocation the runtime reported; the wire carries one actor, so the line names the actor it sends rather than claiming a self-revocation on its own.
+* Revoking the device the operator acts from asks first (link:../shared/paired-devices.adoc[Paired Devices]) and then lands here with the revocation the runtime reported; the wire carries one channel and one device, so the line names what it sends rather than claiming a self-revocation on its own.
 
 [#listener-off]
 == The Network Listener Turned Off

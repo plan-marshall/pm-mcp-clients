@@ -1031,8 +1031,8 @@
       // that opens for this plan is read even before the process reports the wait; one that leaves
       // matters while the plan waits or while its own decision stands beside it.
       if (isPlanDecisionEvent(event)) {
-        const payload = data as { plan?: unknown } | null;
-        const namesThisPlan = typeof payload?.plan === 'string' && payload.plan === planId;
+        const { scope } = (data ?? {}) as { scope?: { kind?: string; id?: string | null } };
+        const namesThisPlan = scope?.kind === 'plan' && scope.id === planId;
         if (namesThisPlan || waiting || openDecision !== null) {
           void loadOpenDecision();
         }

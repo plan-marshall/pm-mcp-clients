@@ -28,11 +28,31 @@ function entry(
   return read;
 }
 
-const call = (seq: number, attempt: number, name: string): ActivityEntry =>
-  entry(seq, attempt, 'tool_call', { tool: { name, target: null } });
+/**
+ * @param callId the `call_id` of the wire, of any type; left out where the harness reports none
+ * @returns the member as the wire carries it
+ */
+const callIdMember = (callId: unknown): Record<string, unknown> =>
+  callId === undefined ? {} : { call_id: callId };
 
-const result = (seq: number, attempt: number, bytes: number, failed: boolean): ActivityEntry =>
-  entry(seq, attempt, 'tool_result', { result: { bytes, failed } });
+const call = (seq: number, attempt: number, name: string, callId?: unknown): ActivityEntry =>
+  entry(seq, attempt, 'tool_call', { tool: { name, target: null }, ...callIdMember(callId) });
+
+const result = (
+  seq: number,
+  attempt: number,
+  bytes: number,
+  failed: boolean,
+  callId?: unknown,
+): ActivityEntry =>
+  entry(seq, attempt, 'tool_result', { result: { bytes, failed }, ...callIdMember(callId) });
+
+/**
+ * @param entries the entries of the activity, oldest first
+ * @returns the name of each drawn call with the size of its result, or `null` without one
+ */
+const sizesByCall = (entries: ActivityEntry[]): Array<[string | undefined, number | null]> =>
+  activityRows(entries).map((row) => [row.entry.tool?.name, row.result?.bytes ?? null]);
 
 describe('readActivityEntry', () => {
   it('reads the head and every member of the journal entry', () => {
@@ -47,6 +67,7 @@ describe('readActivityEntry', () => {
       truncated: true,
       tool: { name: 'bash', target: './mvnw test' },
       result: { bytes: 4096, failed: true },
+      call_id: 'call-a',
       path: 'a/b.java',
       stop_reason: 'tool_use',
       link: { rel: 'submit', target: 'TASK-003' },
@@ -70,6 +91,7 @@ describe('readActivityEntry', () => {
       truncated: true,
       tool: { name: 'bash', target: './mvnw test' },
       result: { bytes: 4096, failed: true },
+      call_id: 'call-a',
       path: 'a/b.java',
       stop_reason: 'tool_use',
       link: { rel: 'submit', target: 'TASK-003' },
@@ -96,6 +118,7 @@ describe('readActivityEntry', () => {
       truncated: false,
       tool: null,
       result: null,
+      call_id: null,
       path: null,
       stop_reason: null,
       link: null,
@@ -125,6 +148,9 @@ describe('readActivityEntry', () => {
     ['a signal without an action', { signal: { signal: 'repeating' } }, 'signal'],
     ['a signal that is a string', { signal: 'repeating' }, 'signal'],
     ['an egress without a destination', { egress: {} }, 'egress'],
+    ['a call id that is a number', { call_id: 7 }, 'call_id'],
+    ['an empty call id', { call_id: '' }, 'call_id'],
+    ['a call id of 129 characters', { call_id: 'a'.repeat(129) }, 'call_id'],
     ['a path that is a list', { path: ['a'] }, 'path'],
     ['a text that is an object', { text: { a: 1 } }, 'text'],
     ['a question id that is a number', { question_id: 14 }, 'question_id'],
@@ -293,6 +319,115 @@ describe('activityRows', () => {
     ]);
 
     expect(rows.map((row) => row.result)).toEqual([{ bytes: 4096, failed: true }]);
+  });
+
+  it('finds each result at its call when the results of two calls arrive in the other order', () => {
+    const sizes = sizesByCall([
+      call(1, 1, 'first', 'call-a'),
+      call(2, 1, 'second', 'call-b'),
+      result(3, 1, 20, false, 'call-b'),
+      result(4, 1, 10, false, 'call-a'),
+    ]);
+
+    expect(sizes).toEqual([
+      ['first', 10],
+      ['second', 20],
+    ]);
+  });
+
+  it('pairs entries without an id by order, also between entries with one', () => {
+    const sizes = sizesByCall([
+      call(1, 1, 'with an id', 'call-a'),
+      call(2, 1, 'first without'),
+      call(3, 1, 'another with an id', 'call-b'),
+      call(4, 1, 'second without'),
+      result(5, 1, 30, false),
+      result(6, 1, 20, false, 'call-b'),
+      result(7, 1, 40, false),
+      result(8, 1, 10, false, 'call-a'),
+    ]);
+
+    expect(sizes).toEqual([
+      ['with an id', 10],
+      ['first without', 30],
+      ['another with an id', 20],
+      ['second without', 40],
+    ]);
+  });
+
+  it('draws a result with an unknown id at no call', () => {
+    const sizes = sizesByCall([
+      call(1, 1, 'with an id', 'call-a'),
+      call(2, 1, 'without an id'),
+      result(3, 1, 99, false, 'call-unknown'),
+    ]);
+
+    expect(sizes).toEqual([
+      ['with an id', null],
+      ['without an id', null],
+    ]);
+  });
+
+  it('gives a result without an id to no call that has one', () => {
+    const sizes = sizesByCall([call(1, 1, 'with an id', 'call-a'), result(2, 1, 99, false)]);
+
+    expect(sizes).toEqual([['with an id', null]]);
+  });
+
+  it('pairs the same id within its attempt only', () => {
+    const sizes = sizesByCall([
+      call(1, 1, 'of attempt 1', 'call-a'),
+      call(2, 1, 'also of attempt 1', 'call-b'),
+      call(3, 2, 'of attempt 2', 'call-c'),
+      call(4, 2, 'also of attempt 2', 'call-a'),
+      result(5, 2, 20, false, 'call-a'),
+      result(6, 1, 10, false, 'call-a'),
+      result(7, 2, 99, false, 'call-b'),
+    ]);
+
+    expect(sizes).toEqual([
+      ['of attempt 1', 10],
+      ['also of attempt 1', null],
+      ['of attempt 2', null],
+      ['also of attempt 2', 20],
+    ]);
+  });
+
+  it.each([
+    ['an id of 129 characters', 'a'.repeat(129), 'b'.repeat(129)],
+    ['an empty id', '', ''],
+    ['an id that is a number', 7, 8],
+    ['an id that is null', null, null],
+  ])('counts %s as none', (_case, idOfCall, idOfResult) => {
+    const sizes = sizesByCall([
+      call(1, 1, 'with an id', 'call-a'),
+      call(2, 1, 'without a valid id', idOfCall),
+      result(3, 1, 20, false, idOfResult),
+      result(4, 1, 10, false, 'call-a'),
+    ]);
+
+    expect(sizes).toEqual([
+      ['with an id', 10],
+      ['without a valid id', 20],
+    ]);
+  });
+
+  it.each([
+    ['1 character', 'a', 'b'],
+    ['128 characters', `${'x'.repeat(127)}a`, `${'x'.repeat(127)}b`],
+    ['128 characters outside the basic plane', `${'𠮷'.repeat(127)}a`, `${'𠮷'.repeat(127)}b`],
+  ])('compares an id of %s', (_case, first, second) => {
+    const sizes = sizesByCall([
+      call(1, 1, 'first', first),
+      call(2, 1, 'second', second),
+      result(3, 1, 20, false, second),
+      result(4, 1, 10, false, first),
+    ]);
+
+    expect(sizes).toEqual([
+      ['first', 10],
+      ['second', 20],
+    ]);
   });
 
   it('draws no rows for no entries', () => {

@@ -156,7 +156,7 @@ describe('ListenerOffView', () => {
 
       expect(view).toHaveTextContent('Its network access was turned off at');
       expect(view).toHaveTextContent(
-        'This browser stays paired: it works again once the network access is on (pm-operator web lan).',
+        'This browser stays paired: it works again once the network access is on (pm-operator web enable --lan).',
       );
       expect(view).not.toHaveTextContent('This machine is not reachable over the network.');
     });

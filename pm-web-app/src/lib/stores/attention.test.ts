@@ -533,6 +533,63 @@ describe('the attention store', () => {
     expect(get(attentionStore).leftNotice).toBe('decision');
   });
 
+  it.each([
+    ['answer', () => apiClient.answerDecision(openDecision('Q-9'), { option: '1' })],
+    ['withdraw', () => apiClient.withdrawDecision(openDecision('Q-9'))],
+  ])('names no other client for a decision whose %s lost its response', async (path, act) => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/plans/fix-relay/decisions/Q-9',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).endsWith(`/${path}`)) return Promise.reject(new TypeError('Failed to fetch'));
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    await expect(act()).rejects.toThrow('network_offline');
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
+    expect(get(attentionStore).leftNotice).toBeNull();
+  });
+
+  it('names no other client either when the repeated answer comes too late', async () => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/plans/fix-relay/decisions/Q-9',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    let isLost = true;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).endsWith('/answer')) {
+        if (isLost) return Promise.reject(new TypeError('Failed to fetch'));
+        return Promise.resolve({
+          ok: false,
+          status: 409,
+          json: async () => ({ error: 'already_answered' }),
+        });
+      }
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+    const answer = () => apiClient.answerDecision(openDecision('Q-9'), { option: '1' });
+
+    await expect(answer()).rejects.toThrow('network_offline');
+    isLost = false;
+    await expect(answer()).rejects.toThrow('already_answered');
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).leftNotice).toBeNull();
+  });
+
   it('appends a later page without repeating an item the list already shows', async () => {
     servePages(
       pageOf([itemOf('decision', { plan: { id: 'a', title: 'A' }, blocks: 'plan' })], {

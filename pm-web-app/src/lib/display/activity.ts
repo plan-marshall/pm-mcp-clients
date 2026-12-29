@@ -50,25 +50,27 @@ export function activityKindOf(kind: string): ActivityKind | 'unknown' {
 /**
  * Assigns each result to the call it answers.
  *
- * An entry of the journal names no call, so the assignment rests on an assumption the journal
- * does not guarantee: that within an attempt the results arrive in the order of their calls. A
- * result is therefore given to the earliest call of its attempt that has none yet, and a harness
- * that answers calls out of order, or a list that misses an entry, puts a result on another call.
- * A result with no such call is assigned to nothing.
+ * Within an attempt a result with a `call_id` is given to the call with the same `call_id`, and a
+ * result without one to the earliest call without one that has no result yet: a harness that
+ * reports no ids leaves only the order of the entries. A result with no such call is assigned to
+ * nothing. The id is compared here only; what is returned does not carry it.
  *
  * @param entries the entries of the task's activity, oldest first
  * @returns the result of each call that has one, by the position of the call
  */
 function resultsByCall(entries: readonly ActivityEntry[]): Map<number, ActivityResult> {
-  const openCalls = new Map<number, number[]>();
+  // The open calls of each attempt by their id; the calls without an id stand under `null`.
+  const openCalls = new Map<number, Map<string | null, number[]>>();
   const results = new Map<number, ActivityResult>();
   entries.forEach((entry, index) => {
     if (entry.kind === 'tool_call') {
-      const open = openCalls.get(entry.attempt) ?? [];
+      const ofAttempt = openCalls.get(entry.attempt) ?? new Map<string | null, number[]>();
+      const open = ofAttempt.get(entry.call_id) ?? [];
       open.push(index);
-      openCalls.set(entry.attempt, open);
+      ofAttempt.set(entry.call_id, open);
+      openCalls.set(entry.attempt, ofAttempt);
     } else if (entry.kind === 'tool_result' && entry.result) {
-      const call = openCalls.get(entry.attempt)?.shift();
+      const call = openCalls.get(entry.attempt)?.get(entry.call_id)?.shift();
       if (call !== undefined) {
         results.set(call, entry.result);
       }

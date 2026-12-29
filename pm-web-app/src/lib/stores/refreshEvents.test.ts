@@ -104,10 +104,13 @@ describe('the refresh events', () => {
 
   // The sets themselves are the definition the views read, but a pin is what makes a removed
   // member fail: a consumer test that iterates `it.each(<the set>)` proves only what is still there.
-  // The literals are the sets of `ac538733` (PLAN-165's base) minus `project.released` and
-  // `project.enrolled`, the two names the operator dropped because `EventName` does not hold them.
+  // An enrolment and a release arrive as `project.changed`; `EventName` holds no name of their own.
   it.each([
-    ['project', PROJECT_REFRESH_EVENTS, ['project.changed', 'project.mark_changed', 'epic.mark_changed']],
+    [
+      'project',
+      PROJECT_REFRESH_EVENTS,
+      ['project.changed', 'favourites.changed', 'project.mark_changed', 'epic.mark_changed'],
+    ],
     [
       'entry',
       ENTRY_REFRESH_EVENTS,
