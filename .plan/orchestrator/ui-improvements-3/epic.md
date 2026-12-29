@@ -205,8 +205,8 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - Handed over by `ui-improvements-2`, waiting for the daemon or core: an epic's count of running plans (the terminal counts those inside the epic only, `OverviewFormatting.java:212`, the web app also those beside it); `landing_failed` of a short landing, which nothing writes yet; a chat about ended work against a real runtime. Trigger: the daemon serves them.
   [keep: owed_outside — handed over 2026-12-29]
 
-- The origin of a review item's disposition ("changed in the chat"): a tenth point for `doc/input_from_clients.adoc` of the documentation (#311 is merged without it, so it needs a pull request of its own), text in `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 009. Not added yet: it waits for the operator's word in this session. The two asks to core of message 008 are closed and not to be filed. Until it is served, the mark in PLAN-UI3-9 and PLAN-UI3-11 lasts as long as the page.
-  [keep: open_item — needs the operator's word]
+- The origin of a review item's disposition ("changed in the chat"), FILED on 2026-12-30 on the operator's word as R-3 of `doc/input_from_clients.adoc` (documentation #313, merged, `0b5e74be7`). The two asks to core of message 008 are closed and not to be filed. Until it is served, the mark in PLAN-UI3-9 and PLAN-UI3-11 lasts as long as the page. Trigger: the answer.
+  [keep: owed_outside — the answer is the documentation's]
 
 - From `ui-improvements-2` (archived 2026-12-29), owned by plan-marshall and not checked again: `executor-skew` answers `could_not_check` in a runbook lane on opencode; token counts and the version are missing on opencode. The Sonar credential cannot change the state of an issue (HTTP 400), so findings are repaired in the code. Trigger: a plan meets one of them.
   [keep: owed_outside — plan-marshall's]
