@@ -429,7 +429,7 @@ class OverviewActionsMenuTest {
 
         @Test
         @DisplayName("giving up a removal asks first: with no answer nothing is sent")
-        void givingUpAsksFirst() throws IOException {
+        void givingUpAsksFirst() throws Exception {
             bodyOf.put("/api/v1/projects/" + project, "{\"project_id\":\"" + project + "\",\"display_name\":\""
                                 + project + "\",\"plans\":[],\"epics\":[],\"alongside_landings\":[{\"kind\":\"removal\","
                                 + "\"unit\":\"" + UNIT + "\",\"state\":\"failed\",\"hold_kind\":\"landing_failed\"}]}");

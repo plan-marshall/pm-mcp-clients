@@ -25,8 +25,8 @@ import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.actions.HoldActs;
+import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
@@ -209,8 +209,8 @@ final class WorkActionDialogue {
             var consent = new ChoicePrompt(prompt, STATE_ID).leaveLabel(dialogueLabel(action));
             consent.title(HoldActs.GIVE_UP_REMOVAL.equals(action)
                                 ? text("operator.actions.hold.confirm",
-                                                    Map.of(KEY_ACTION, HoldActs.question(prompt.locale(), action))) + GAP
-                                                    + text("control.hold.give_up_removal.explain", Map.of())
+                                Map.of(KEY_ACTION, HoldActs.question(prompt.locale(), action))) + GAP
+                                + text("control.hold.give_up_removal.explain", Map.of())
                                 : text("operator.actions.hold.confirm_unknown", Map.of(KEY_ACTION, clean(action))));
             consent.explanation(text("operator.actions.hold.consent_explain", Map.of()));
             if (!consent.askConsent()) {
