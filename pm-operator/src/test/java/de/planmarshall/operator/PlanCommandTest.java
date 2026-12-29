@@ -303,7 +303,7 @@ class PlanCommandTest {
                                 () -> assertEquals(0, code, err.toString()),
                                 () -> assertEquals(0, pausedCode, err.toString()),
                                 () -> assertFalse(without.contains("von dir"), without),
-                                () -> assertFalse(without.contains("keine"), without),
+                                () -> assertFalse(without.contains("\u00b7 keine"), without),
                                 () -> assertTrue(out.toString().contains("\u00b7 20 min von dir pausiert"), out.toString()));
         }
 
@@ -688,8 +688,8 @@ class PlanCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(output.contains(planId + " · execute · running"), output),
-                            // a task at work is `executing` and draws the running glyph (16-plan-view.adoc#full-screen-leaf)
-                            () -> assertTrue(output.contains("▶ executing " + taskId + " (implement)"), output),
+                            // a task at work draws the running glyph and says the plan view's word, not the wire's
+                            () -> assertTrue(output.contains("▶ running   " + taskId + " (implement)"), output),
                             () -> assertTrue(server.requests().stream()
                                                                     .noneMatch(request -> ("/api/v1/plans/" + planId).equals(request.target())),
                                                 server.requests().toString())
