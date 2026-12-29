@@ -798,8 +798,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 return 0;
             }
             if (response.status() == 404) {
-                return refuseNotFound(err, locale, VERB_UNENROL + " " + sanitizedId, response,
-                                    "enrolment.unenrol.not_found", Map.of("id", sanitizedId));
+                return refuseNotFound(context, err, VERB_UNENROL + " " + sanitizedId, response, sanitizedId);
             }
             if (response.status() == 409) {
                 if (ERR_SCOPE_ACTIVE.equals(refusalReason(response.bodyText()))) {

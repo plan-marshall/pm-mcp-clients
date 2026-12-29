@@ -58,7 +58,6 @@ class EnrolCatalogueTest {
                 "enrolment.enrol.failed",
                 "enrolment.unenrol.done",
                 "enrolment.unenrol.confirm_required",
-                "enrolment.unenrol.not_found",
                 "enrolment.unenrol.scope_active",
                 "enrolment.unenrol.failed",
                 "enrolment.accept.title",
