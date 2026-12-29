@@ -847,7 +847,7 @@ class ProjectCommandTest {
                             () -> assertTrue(output.contains("What stays"), output),
                             () -> assertTrue(output.contains("Afterwards"), output),
                             () -> assertTrue(output.contains(" is not offered here: y, n, q, ?"), output),
-                            () -> assertTrue(output.contains("Reason"), output)
+                            () -> assertTrue(output.contains("Reason   Skip? [Enter]"), output)
         );
     }
 

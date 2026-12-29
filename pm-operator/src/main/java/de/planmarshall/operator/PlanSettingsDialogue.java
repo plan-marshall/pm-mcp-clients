@@ -189,7 +189,7 @@ final class PlanSettingsDialogue {
             }
             var restoreState = result.restoreState();
             if (restoreState != null) {
-                prompt.line(Style.Role.ATTENTION, "control.settings.too_late",
+                prompt.refusalLine("control.settings.too_late",
                                     Map.of(PLAN, clean(planId), "position", clean(restoreState)));
                 return PmOperator.EXIT_FAILURE;
             }
@@ -275,7 +275,7 @@ final class PlanSettingsDialogue {
      */
     private boolean applyAgain() {
         return PromptKeys.BY_ENTER.equals(ask(PromptKeys.of(prompt.locale()).enter(text("common.conflict.apply_again"))
-                                .key(text("operator.actions.key.keep_current"), text("common.conflict.keep")),
+                                                .key(text("operator.actions.key.keep_current"), text("common.conflict.keep")),
                             text("operator.actions.settings.explain_conflict")));
     }
 

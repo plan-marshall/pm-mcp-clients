@@ -432,7 +432,7 @@ class CredentialsVerbsTest {
     }
 
     @Test
-    @DisplayName("CR2-331: q at a question of the migration leaves with 3 and does not report a store that was moved")
+    @DisplayName("CR2-331: q at a question of the migration leaves with 3")
     void migrateLeft() throws Exception {
         verificationFixture();
 

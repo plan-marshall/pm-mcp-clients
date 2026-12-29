@@ -69,8 +69,7 @@ pm-operator plan chat <plan_id>
                                                           [op]  act on a plan by its state (19-actions)
 pm-operator plan findings|watches <plan_id>                       the plan's review findings, and what listens on it (19-actions)
 pm-operator plan timeline <plan_id>                               what happened in the plan, in order (UC-PLN-1, 19-actions)
-pm-operator plan resolve <plan_id> [<hold_id>] [--act <act>] [--reason <text>] [--no-input]
-                                                          [op]  resolve what holds a plan (UC-CTL-4)
+pm-operator plan resolve <plan_id> ...                    [op]  resolve what holds a plan (UC-CTL-4)
 pm-operator plan settings <plan_id>                             a plan's own settings (UC-CTL-5)
 pm-operator plan settings <plan_id> ...                   [op]  change them
 pm-operator plan report <plan_id> [--time] [--tokens [--components]]
@@ -78,8 +77,7 @@ pm-operator plan report <plan_id> [--time] [--tokens [--components]]
 pm-operator epic next <epic_id> [--over-scope|--no-over-scope]
 pm-operator epic auto <epic_id> on|off | --common-files <n> | --at-once <n>
 pm-operator epic decompose <epic_id> [--instruction <text>] [--no-input]
-pm-operator epic archive <epic_id> [--no-input]
-pm-operator epic findings|watches|chat <epic_id>
+pm-operator epic archive|findings|watches|chat <epic_id>
 pm-operator epic review <epic_id> [--agree] [--no-input]  [op]  check the decomposition and agree the cut (19-actions)
 pm-operator epic instruct <epic_id> --instruction <text> [--plan <plan_id>] [--action edit|add|rewrite]
                                                           [op]  shape one staged plan and show the read-back (19-actions)

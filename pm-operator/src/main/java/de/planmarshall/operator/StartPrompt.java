@@ -355,6 +355,28 @@ public final class StartPrompt {
     }
 
     /**
+     * Asks as {@link #askOnce} does, at a list the run came back to after one of its entries was done:
+     * leaving it then owes nothing, so the line says only that it was left.
+     *
+     * @param keys        the prompt and the keys it offers
+     * @param label       the key of the catalogue that names what was asked
+     * @param explanation what {@code ?} prints
+     * @return the key, or {@code null} when the operator left the list; the line is printed
+     */
+    @Nullable
+    String askAgain(PromptKeys keys, String label, String explanation) {
+        var named = MessageCatalogue.format(locale, label, Map.of());
+        try {
+            return askKeys(keys, named, named, null, explanation);
+        } catch (InterruptException _) {
+            throw InterruptException.announcedAt(out, locale, label);
+        } catch (StartLeftException left) {
+            left.leaveWith(out, MessageCatalogue.format(locale, "operator.dialogue.left_done", Map.of("state", named)));
+            return null;
+        }
+    }
+
+    /**
      * Asks a question whose text is already rendered.
      *
      * @param question the question

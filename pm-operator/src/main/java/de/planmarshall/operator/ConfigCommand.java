@@ -84,6 +84,7 @@ public final class ConfigCommand implements Callable<Integer> {
     static final String CONFIG_PATH = "/api/v1/config";
     static final String MACHINE_SETTINGS_PATH = "/api/v1/machine/settings";
     private static final String LANGUAGE = "language";
+    private static final String CONSENTS_LABEL = "operator.dialogue.label.consents";
     private static final String HARNESSES = "harnesses";
     private static final String MODELS = "models";
     private static final String ROLES = "roles";
@@ -171,15 +172,20 @@ public final class ConfigCommand implements Callable<Integer> {
             out.flush();
             return 0;
         }
+        var done = false;
         while (true) {
             printSettings(out, locale, items);
             out.flush();
-            var chosen = readMenuChoice(out, locale, items);
+            var chosen = readMenuChoice(out, locale, items, done);
+            if (chosen == null) {
+                return 0;
+            }
             var code = PmOperator.execute(context, out, out, chosen.command().toArray(new String[0]));
             if (code == StartPrompt.EXIT_INTERRUPTED) {
                 out.flush();
                 return code;
             }
+            done |= code == 0;
             settings = readSettingsQuiet();
             items = settings != null ? itemsOf(locale, settings, devicesItem(locale)) : itemsOfValues(locale);
             if (items.isEmpty()) {
@@ -190,14 +196,20 @@ public final class ConfigCommand implements Callable<Integer> {
         }
     }
 
-    private Item readMenuChoice(PrintWriter out, String locale, List<Item> items) throws IOException {
+    /**
+     * @param done whether an entry of this run was carried out: leaving the list then owes nothing
+     * @return the chosen entry, or {@code null} when the list was left after one was carried out
+     */
+    private @Nullable Item readMenuChoice(PrintWriter out, String locale, List<Item> items, boolean done)
+                        throws IOException {
         try (var lease = context.openTerminal()) {
-            var answer = StartPrompt.on(context, out, lease.terminal(), locale).askOnce(
-                                PromptKeys.of(locale).numbers(items.size(), MessageCatalogue.format(locale,
-                                                    "operator.settings.open_prompt", Map.of())),
-                                "operator.dialogue.label.machine_settings",
-                                MessageCatalogue.format(locale, "operator.settings.explain_open", Map.of()));
-            return items.get(Integer.parseInt(answer) - 1);
+            var prompt = StartPrompt.on(context, out, lease.terminal(), locale);
+            var keys = PromptKeys.of(locale).numbers(items.size(), MessageCatalogue.format(locale,
+                                "operator.settings.open_prompt", Map.of()));
+            var label = "operator.dialogue.label.machine_settings";
+            var explanation = MessageCatalogue.format(locale, "operator.settings.explain_open", Map.of());
+            var answer = done ? prompt.askAgain(keys, label, explanation) : prompt.askOnce(keys, label, explanation);
+            return answer == null ? null : items.get(Integer.parseInt(answer) - 1);
         }
     }
 
@@ -1679,6 +1691,9 @@ public final class ConfigCommand implements Callable<Integer> {
                                 MessageCatalogue.format(locale, CONSENTS_NONE, Map.of()));
         }
 
+        /** Whether a consent was withdrawn in this run: leaving the list then owes nothing. */
+        private boolean withdrawn;
+
         private int withdraw(PrintWriter out, String locale, MachineSettingsRecord settings, ConsentRecord consent)
                             throws IOException {
             var title = MessageCatalogue.format(locale, consent.titleKey(), Map.of());
@@ -1695,6 +1710,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("PUT", MACHINE_SETTINGS_PATH, request.toJson()));
             if (response.status() == 200) {
+                withdrawn = true;
                 out.println(MessageCatalogue.format(locale, "operator.consents.withdrawn", Map.of(COUNT, 1)));
                 out.flush();
                 return 0;
@@ -1748,7 +1764,7 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         private boolean confirmWithdraw(PrintWriter out, String locale) throws IOException {
-            var keep = MessageCatalogue.format(locale, KEEP_CURRENT, Map.of());
+            var keep = MessageCatalogue.format(locale, "operator.key.keep", Map.of());
             try (var lease = context.openTerminal()) {
                 return PromptKeys.BY_ENTER.equals(StartPrompt.on(context, out, lease.terminal(), locale).askOnce(
                                     PromptKeys.of(locale)
@@ -1756,7 +1772,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                                                             "operator.consents.withdraw_confirm_prompt", Map.of()))
                                                         .key(keep, MessageCatalogue.format(locale,
                                                                             "operator.consents.keep_prompt", Map.of())),
-                                    "operator.dialogue.label.consents",
+                                    CONSENTS_LABEL,
                                     MessageCatalogue.format(locale, "operator.consents.withdraw_confirm_help",
                                                         Map.of("keep", keep))));
             }
@@ -1780,12 +1796,15 @@ public final class ConfigCommand implements Callable<Integer> {
                         return;
                     }
                     out.flush();
-                    var choice = Integer.parseInt(prompt.askOnce(PromptKeys.of(locale).numbers(current.consents().size(),
-                                                        MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
-                                                                            Map.of())),
-                                        "operator.dialogue.label.consents",
-                                        MessageCatalogue.format(locale, "operator.consents.explain_withdraw", Map.of())));
-                    withdraw(out, locale, current, current.consents().get(choice - 1));
+                    var keys = PromptKeys.of(locale).numbers(current.consents().size(),
+                                        MessageCatalogue.format(locale, "operator.consents.withdraw_prompt", Map.of()));
+                    var explanation = MessageCatalogue.format(locale, "operator.consents.explain_withdraw", Map.of());
+                    var answer = withdrawn ? prompt.askAgain(keys, CONSENTS_LABEL, explanation)
+                                        : prompt.askOnce(keys, CONSENTS_LABEL, explanation);
+                    if (answer == null) {
+                        return;
+                    }
+                    withdraw(out, locale, current, current.consents().get(Integer.parseInt(answer) - 1));
                     current = new ConfigCommand(context).readSettings();
                 }
             }

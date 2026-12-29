@@ -188,7 +188,7 @@ Cleanup · How long should ended work be kept?
 An item is offered when its end is older than its duration. Nothing is deleted without you.
 
 Keep them? [Enter]   1-6) change a duration   q) leave   ?   › 1
-days, at least 7, or never   q) leave   ?   › 60
+days, at least 7, or never   Keep? [Enter]   q) leave   ?   › 60
 Cleanup · How long should ended work be kept?
   1) Archived plans        after 60 days
   …

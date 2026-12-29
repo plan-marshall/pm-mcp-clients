@@ -353,7 +353,8 @@ final class ConfigCleanupCommand implements Callable<Integer> {
         while (true) {
             var answer = prompt.askField(MessageCatalogue.format(locale, askKey, Map.of("min", minimumOf(kind))),
                                 DURATIONS_STATE, kind, null,
-                                MessageCatalogue.format(locale, DURATIONS_EXPLAIN_KEY, Map.of()));
+                                MessageCatalogue.format(locale, DURATIONS_EXPLAIN_KEY, Map.of()),
+                                MessageCatalogue.format(locale, "operator.dialogue.enter_keep", Map.of()));
             if (answer.isBlank()) {
                 return null;
             }

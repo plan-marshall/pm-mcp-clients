@@ -119,11 +119,11 @@ Reach plan-marshall from a phone or another computer?
   undo        pm-operator web devices listener-off; this machine keeps its
               loopback access
 
-Open to the network? y) yes   n) no, keep it on this machine [Enter]   q) leave   ?   › ⏎
+Open to the network?   y) yes   n) no, keep it on this machine [Enter]   q) leave   ?   › ⏎
   Nothing was opened.
 pm › web enable --lan
 …
-Open to the network? y) yes   n) no, keep it on this machine [Enter]   q) leave   ?   › y
+Open to the network?   y) yes   n) no, keep it on this machine [Enter]   q) leave   ?   › y
 web       enabled (lan), port 7420, open
 ✓ Web access on https://mbp-oliver.local:7421 and every interface; http://127.0.0.1:7420 unchanged
 
@@ -150,7 +150,7 @@ pm ›
 
 [source,text]
 ----
-Open to the network? y) yes   n) no, keep it on this machine [Enter]   q) leave   ?   › y
+Open to the network?   y) yes   n) no, keep it on this machine [Enter]   q) leave   ?   › y
 ✗ The network listener did not open
 Port 7421 is in use on 192.168.1.20
 → Free the port or choose another: pm-operator config set web.lan_port <port>

@@ -190,8 +190,11 @@ class ConfigSettingsTest {
             }
         });
         var code = run(context("1\n\n"), "config");
-        assertEquals(3, code, out.toString());
+        // The aspect was carried out, so the list that ends with the input owes nothing.
+        assertEquals(0, code, out.toString());
         assertAll(
+                            () -> assertTrue(out.toString().contains("Left the settings."), out.toString()),
+                            () -> assertFalse(out.toString().contains("Nothing was sent"), out.toString()),
                             () -> assertEquals(3, steps.size(), steps.toString()),
                             () -> assertTrue(steps.get(0).contains("\"link\":\"settings\""), steps.toString()),
                             () -> assertTrue(steps.get(1).contains("\"link\":\"reconfigure:language\""),

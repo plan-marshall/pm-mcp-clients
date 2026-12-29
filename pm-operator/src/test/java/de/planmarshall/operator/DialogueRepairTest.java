@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -23,9 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 
 import de.planmarshall.api.control.PlanSettingsUpdateResult;
 import de.planmarshall.api.json.JsonTree;
@@ -59,8 +58,6 @@ class DialogueRepairTest {
     private VirtualScreenTerminal screen;
     private StringWriter out;
     private StringWriter err;
-    /** How many terminals the verb asked for. */
-    private AtomicInteger terminals;
     private String plan;
 
     @BeforeEach
@@ -74,7 +71,6 @@ class DialogueRepairTest {
         screen = VirtualScreenTerminal.create(160, 40);
         out = new StringWriter();
         err = new StringWriter();
-        terminals = new AtomicInteger();
         screen.alsoWriteTo(out);
         plan = lower();
     }
@@ -109,10 +105,7 @@ class DialogueRepairTest {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         var context = new OperatorContext(env, fixture.base().getParent(), true, ClientEnvironment.capture(env),
-                            () -> {
-                                terminals.incrementAndGet();
-                                return screen.terminal();
-                            }, null);
+                            screen::terminal, null);
         return PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true), args);
     }
 
@@ -181,7 +174,8 @@ class DialogueRepairTest {
 
             assertAll(
                                 () -> assertEquals(1, code, text()),
-                                () -> assertTrue(text().contains("Too late: " + plan + " landing;"), text()),
+                                () -> assertTrue(err.toString().contains("Too late: " + plan + " landing;"), text() + err),
+                                () -> assertFalse(out.toString().contains("Too late"), out.toString()),
                                 () -> assertFalse(text().contains("is refused"), text()));
         }
 

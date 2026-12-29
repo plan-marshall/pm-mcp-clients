@@ -726,7 +726,7 @@ public final class PmConsole {
         var entry = snapshot.entry(number);
         if (entry == null) {
             return refuseNumber("operator.needs.no_line", Map.of(NUMBER_PARAM, number, PARAM_COUNT,
-                                snapshot.entries().size()),
+                                                    snapshot.entries().size()),
                                 out, terminal);
         }
         var item = entry.item();

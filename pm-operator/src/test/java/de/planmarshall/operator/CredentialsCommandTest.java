@@ -384,12 +384,13 @@ class CredentialsCommandTest {
     }
 
     @Test
-    @DisplayName("the confirmation's back leaves without a request")
+    @DisplayName("the confirmation's back is an answer: nothing is stored")
     void back() throws Exception {
         present();
-        var code = run(context("s3cret\nb\n"), "credentials", "rotate", "github");
-        assertEquals(3, code);
+        var code = run(context("s3cret\nn\n"), "credentials", "rotate", "github");
+        assertEquals(0, code, out.toString() + err);
         assertTrue(out.toString().contains("Token (not shown while you type)"), out.toString());
+        assertFalse(requests.contains("PUT /api/v1/credentials/github"), requests.toString());
     }
 
     @Test

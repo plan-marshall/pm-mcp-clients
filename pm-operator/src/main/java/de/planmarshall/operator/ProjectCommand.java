@@ -644,7 +644,8 @@ public final class ProjectCommand implements Callable<Integer> {
             var defaultReason = text(locale, DEFAULT_RELEASE_REASON);
             var typed = StartPrompt.sharing(context, out, reader, locale).askField(label, "project.release", label, null,
                                 MessageCatalogue.format(locale, "project.release.reason_explain",
-                                                    Map.of("default", defaultReason)));
+                                                    Map.of("default", defaultReason)),
+                                text(locale, "operator.dialogue.enter_skip"));
             return typed.isBlank() ? defaultReason : typed;
         }
 

@@ -316,7 +316,7 @@ Release plan-marshall?
                  .marshall/ with the epics' ledgers, as they are
   Afterwards     no plan runs in plan-marshall; it stays listed as released
                  and can be enrolled again with its values
-Reason   q) leave   ?   › the gates move to the new repository
+Reason   Skip? [Enter]   q) leave   ?   › the gates move to the new repository
 Release the project? y) yes   n) no, keep it   q) leave   ?   › y
     ▶  waiting for git.land-removal to land   0:41
     ✓  doc/gates.adoc removed from git
