@@ -11,5 +11,8 @@ import type { EpicDecomposition } from '../api/client';
  * @returns `false` only when `arrived` is an older cut of the epic `shown` is of
  */
 export function replacesCut(shown: EpicDecomposition | null, arrived: EpicDecomposition): boolean {
-  return shown === null || shown.epic_id !== arrived.epic_id || arrived.revision >= shown.revision;
+  if (shown === null) {
+    return true;
+  }
+  return shown.epic_id !== arrived.epic_id || arrived.revision >= shown.revision;
 }
