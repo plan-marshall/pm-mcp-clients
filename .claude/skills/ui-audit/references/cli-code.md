@@ -46,7 +46,7 @@ files into disjoint reading groups by package of about 8,000 lines at most, one 
 each which areas matter for its files; add one reader for the picocli model as a whole (the tree, shared options,
 handlers) and join what it and the groups both found. Each returns findings in the form of `common.md`, the main
 run gives the ids. Each reader gets: its files, its areas, the library pages, the finding form, where the ledger is
-read, and the rule that a skill's advice beyond `CLAUDE.md` is a question.
+read, and the rule that a skill's advice beyond `AGENTS.md` is a question.
 
 1. **The command tree.** Every `@Command`: its place in the hierarchy, its name against the specification's verb
    list, a sub-command that is registered nowhere, one that is registered twice, the root's defaults.
@@ -74,7 +74,7 @@ read, and the rule that a skill's advice beyond `CLAUDE.md` is a question.
 11. **The full-screen views.** One way of drawing; every key in one registry, and the footer and the help read from
     it; the width of a character computed in one place.
 12. **The Java rules.** Load `pm-dev-java:java-core` and `pm-dev-java:java-null-safety` and hold the module against
-    them and against `CLAUDE.md` (_Code Standards_): no generic `Exception`, no `System.out` outside the client's own
+    them and against `AGENTS.md` (_Code Standards_): no generic `Exception`, no `System.out` outside the client's own
     output, `@NullMarked` on every package, logging through `LogMessages`, records and final fields.
 
 An area with nothing to find says what it checked under **Looked at and fine**.
@@ -84,7 +84,7 @@ An area with nothing to find says what it checked under **Looked at and fine**.
 For every candidate blocker or major: name the call that reaches the line (a verb with its options; a branch no
 call reaches is a minor finding of its own); look whether the specification or the design asks for exactly this; and
 quote the rule it breaks: the specification's line, the library's documented contract with its version, or the rule
-of `CLAUDE.md`.
+of `AGENTS.md`.
 
 ## Also here: the design against the code
 

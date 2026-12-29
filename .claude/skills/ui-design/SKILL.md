@@ -92,7 +92,7 @@ the way's first questions, and without holding the run: the epic is needed only 
    it needs an answer from the owner of data first. The proposals are filed to the epic's inbox
    (`python3 .plan/execute-script.py plan-marshall:plan-orchestrator:orchestrator inbox write --slug <epic>
    --sender-type orchestrator --sender-id ui-design-<date>-<subject> --kind finding --payload-file "$OUT/plans.md"`);
-   the design documents go the way of every change (`CLAUDE.md`, _Git Workflow_). Then
+   the design documents go the way of every change (`AGENTS.md`, _Git Workflow_). Then
    `.claude/skills/ui-audit/scripts/finish.sh "$OUT/session.env"` stops what the run started.
 
 Every result names its way, its rounds, the questions asked with their answers, and what was written where.

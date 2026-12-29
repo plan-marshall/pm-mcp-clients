@@ -31,7 +31,7 @@ A client flow is built in this order; what each package depends on is stated in 
 [#rules]
 == Standing Rules
 
-Beside the rules of `CLAUDE.md` and of link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_planning_the_work[Project Setup § Planning the Work], for every plan of the client work:
+Beside the rules of `AGENTS.md` and of link:../../../plan-marshall-documentation/doc/developer/project-setup.adoc#_planning_the_work[Project Setup § Planning the Work], for every plan of the client work:
 
 * *Use cases and specification first.* A package implements what the use cases, the specification sections its file names, and the design state; a gap found in a use case is fixed there first (`plan-marshall-documentation`, `doc/use-cases/`), a gap in a client's specification here (`doc/Specification.adoc`, `doc/specification/`), a gap in a client's design here (`doc/design/`).
 * *Both clients, one state.* A state is never designed or built for one client only; the texts come from the message catalogue, never from a client's code.

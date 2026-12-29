@@ -5,9 +5,9 @@ description: Investigate and fix failures of the pm-web-e2e theme-readability Pl
 
 # Theme Readability Audit (`pm-web-e2e`)
 
-The Playwright matrix in `pm-web-e2e/tests/theme-readability.spec.js` audits all 24 declared views in `light` and `dark` themes, three viewports (`desktop`, `mobile`, `narrow`), both locales (`de`, `en`), and axe-core checks (including the command palette). Because it takes longer than 120 s, `.github/workflows/theme-readability.yml` runs it on every push to `main` and on `workflow_dispatch` (non-blocking) rather than on pull requests or the merge queue.
+The Playwright matrix in `pm-web-e2e/tests/theme-readability.spec.js` audits every declared view (each of `pm-web-app/src/lib/views/` except the router) in `light` and `dark` themes, three viewports (`desktop`, `mobile`, `narrow`), both locales (`de`, `en`), and axe-core checks (including the command palette). Because it takes longer than 120 s, `.github/workflows/theme-readability.yml` runs it on every push to `main` and on `workflow_dispatch` (non-blocking) rather than on pull requests or the merge queue.
 
-Design authority: `doc/design/web-app/theme-readability.adoc`. Repo rules (`CLAUDE.md` Web Standards, `AGENTS.md` Ports) always apply.
+Design authority: `doc/design/web-app/theme-readability.adoc`. Repo rules (`AGENTS.md`: _Web Standards_, _Ports_) always apply.
 
 ## 0. When to use this skill
 
