@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { stateSentenceOf, TIME_GROUPS, timeGroupSign } from './stateSentence';
+import { HOLD_REASONS, stateSentenceOf, TIME_GROUPS, timeGroupSign } from './stateSentence';
 import type { RowWait, StateSentence } from './stateSentence';
 import { loadMessages } from '../../test/catalogue-fixture';
 
@@ -22,9 +22,19 @@ interface SentenceCase extends StateSentence {
   decision_known: boolean;
 }
 
-const cases = (JSON.parse(fs.readFileSync(CASES_FILE, 'utf-8')) as { cases: SentenceCase[] }).cases;
+const table = JSON.parse(fs.readFileSync(CASES_FILE, 'utf-8')) as {
+  groups: string[];
+  hold_reasons: string[];
+  cases: SentenceCase[];
+};
+const cases = table.cases;
 
 describe('the sentence of a plan state', () => {
+  it('shares the hold reasons and the order of the groups with the table the Java client reads too', () => {
+    expect([...HOLD_REASONS].sort()).toEqual([...table.hold_reasons].sort());
+    expect([...TIME_GROUPS]).toEqual(table.groups);
+  });
+
   it('has cases to hold both clients to', () => {
     expect(cases.length).toBeGreaterThanOrEqual(30);
   });

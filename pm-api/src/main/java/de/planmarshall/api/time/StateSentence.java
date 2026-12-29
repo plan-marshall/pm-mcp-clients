@@ -36,7 +36,7 @@ public record StateSentence(String key, boolean pausing, boolean alsoPaused, Tim
     private static final String KEY_DECISION = "common.time.state.decision";
     private static final String KEY_BUILD = "common.time.state.build";
     /** The reasons of a wait for the operator that are a hold, not a question. */
-    private static final Set<String> HOLD_REASONS = Set.of("integrity_hold", "condition_hold", "stalled");
+    static final Set<String> HOLD_REASONS = Set.of("integrity_hold", "condition_hold", "stalled");
 
     /**
      * The instant the time of a sentence counts from.

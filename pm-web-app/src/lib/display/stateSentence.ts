@@ -60,7 +60,7 @@ export interface StateSentence {
 }
 
 /** The reasons of a wait for the operator that are a hold, not a question. */
-const HOLD_REASONS: ReadonlySet<string> = new Set(['integrity_hold', 'condition_hold', 'stalled']);
+export const HOLD_REASONS: ReadonlySet<string> = new Set(['integrity_hold', 'condition_hold', 'stalled']);
 const KEY_HELD = 'common.time.state.held';
 
 /**

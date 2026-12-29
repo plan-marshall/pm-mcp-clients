@@ -1,4 +1,19 @@
 {
+  "groups": [
+    "operator",
+    "build",
+    "models",
+    "external",
+    "other_work",
+    "paused",
+    "asleep",
+    "runtime"
+  ],
+  "hold_reasons": [
+    "integrity_hold",
+    "condition_hold",
+    "stalled"
+  ],
   "cases": [
     {
       "name": "nothing waits: plan-marshall works",

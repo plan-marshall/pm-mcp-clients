@@ -414,6 +414,18 @@ class PlanTimeContractTest {
             };
         }
 
+        @Test
+        @DisplayName("reads back the longest duration it writes, and refuses the millisecond after it")
+        void readsBackTheLongestDuration() {
+            var longest = new TimeShare(Generators.letterStrings(2, 12).next(), Duration.ofMillis(Long.MAX_VALUE),
+                    null);
+            var beyond = new LinkedHashMap<>(longest.toMap());
+            beyond.put("seconds", new JsonNumber("9223372036854775.808"));
+
+            assertAll(() -> assertEquals(longest, TimeShare.fromMap(longest.toMap())),
+                    () -> assertThrows(JsonFormatException.class, () -> TimeShare.fromMap(beyond)));
+        }
+
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"100e2147483647", "1e400", "1e19", "1.5", "0.5e-2147483647", "-1"})
         @DisplayName("refuses a count that is no whole number a long holds, whatever its exponent")

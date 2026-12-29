@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -252,6 +253,21 @@ class TimeWordsTest {
                     entries.add(JsonTree.asObject(entry));
                 }
                 return entries;
+            }
+        }
+
+        @Test
+        @DisplayName("shares the hold reasons and the order of the groups with the table the web client reads too")
+        void sharesItsVocabulary() throws Exception {
+            try (var stream = TimeWordsTest.class.getResourceAsStream("/time/state-sentence-cases.json")) {
+                var table = JsonTree.asObject(JsonTree.parse(new String(stream.readAllBytes(),
+                        StandardCharsets.UTF_8)));
+
+                assertAll(
+                        () -> assertEquals(Set.copyOf(JsonTree.asArray(table.get("hold_reasons"))),
+                                StateSentence.HOLD_REASONS),
+                        () -> assertEquals(JsonTree.asArray(table.get("groups")),
+                                Arrays.stream(TimeGroup.values()).map(TimeGroup::wire).toList()));
             }
         }
 

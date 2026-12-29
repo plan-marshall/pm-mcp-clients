@@ -37,7 +37,8 @@ final class TimeJson {
 
     private static final String IN = " in ";
     private static final BigDecimal MILLIS = BigDecimal.valueOf(1000);
-    private static final BigDecimal LARGEST = BigDecimal.valueOf(Long.MAX_VALUE / 1000);
+    /** The longest duration in seconds: every millisecond a {@code long} counts, so what is written is read. */
+    private static final BigDecimal LARGEST = BigDecimal.valueOf(Long.MAX_VALUE, 3);
     private static final BigDecimal HALF_A_MILLISECOND = new BigDecimal("0.0005");
     private static final BigDecimal LARGEST_COUNT = BigDecimal.valueOf(Long.MAX_VALUE);
 
