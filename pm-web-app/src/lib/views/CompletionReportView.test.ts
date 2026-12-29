@@ -344,8 +344,9 @@ describe('CompletionReportView component', () => {
     // The base sheet's rule for a focused heading stands (`styles/focus.test.ts`); a rule of the
     // component would outweigh it.
     const sheet = stylesheetOf(path.resolve(__dirname, 'CompletionReportView.svelte'));
-    expect(sheet).not.toContain('.report-title:focus-visible');
-    expect(sheet).not.toMatch(/\.report-title:focus\s*\{[^}]*(--focus-ring|box-shadow)/);
+    // Also not with a qualifier between the class and the state, as `[tabindex="-1"]`.
+    expect(sheet).not.toMatch(/\.report-title[^\s{,]*:focus-visible/);
+    expect(sheet).not.toMatch(/\.report-title[^\s{,]*:focus[^{]*\{[^}]*(--focus-ring|box-shadow)/);
   });
 
   it('moves focus to the report title when the report opens (D3)', async () => {

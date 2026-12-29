@@ -443,6 +443,39 @@ describe('the event stream state', () => {
     },
   );
 
+  it('says nothing of an end when the refusal arrives after the subscriber left', async () => {
+    // Arrange: the answer is there, and what the client makes of it has not run yet
+    const answer = Promise.withResolvers<{ ok: boolean; status: number }>();
+    globalThis.fetch = vi.fn().mockReturnValue(answer.promise) as never;
+    const ended = vi.fn();
+    const unsubscribe = client.subscribeEntryEvents('ent-gone', () => {}, { onEnd: ended });
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Act
+    answer.resolve({ ok: false, status: 404 });
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    // Assert
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it('tells the end of a refused entry stream once, whatever wakes the browser afterwards', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    globalThis.fetch = fetchMock as never;
+    const ended = vi.fn();
+    const unsubscribe = client.subscribeEntryEvents('ent-gone', () => {}, { onEnd: ended });
+    await vi.advanceTimersByTimeAsync(0);
+
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    unsubscribe();
+
+    expect(ended).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it('says nothing of an end to the one that ended an entry stream itself', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
     const ended = vi.fn();

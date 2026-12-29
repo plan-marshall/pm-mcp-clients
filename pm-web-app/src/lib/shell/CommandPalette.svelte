@@ -81,8 +81,17 @@
   /** The panel's own element: the box the focus stays in. */
   let panel = $state<HTMLElement | undefined>(undefined);
 
-  /** The row the operator moved to, anchored to its kind and id, never to its position. */
-  let chosenKey = $state<string | null>(null);
+  /**
+   * The row the operator moved to, anchored to its kind and id, never to its position, with the
+   * query it was chosen in: it stands for that query's answers only, so a read of the same text
+   * keeps it and another search starts at its first match (`needs-and-find.adoc`).
+   */
+  let chosen = $state<{ key: string; query: string } | null>(null);
+
+  /** @param key the row the operator moved to, or `null` for none */
+  function choose(key: string | null): void {
+    chosen = key === null ? null : { key, query: $searchIndexStore.text };
+  }
 
   /** The one-line answer for an Enter on an empty field. */
   let notice = $state('');
@@ -209,7 +218,9 @@
    * the first row otherwise, so Enter always has somewhere to go.
    */
   const selectedKey = $derived(
-    chosenKey !== null && optionIds.has(chosenKey) ? chosenKey : (rows[0]?.key ?? null),
+    chosen !== null && chosen.query === $searchIndexStore.text && optionIds.has(chosen.key)
+      ? chosen.key
+      : (rows[0]?.key ?? null),
   );
 
   /** The id of the row the field's active descendant names, or `undefined` for no row. */
@@ -255,7 +266,7 @@
     const current = rows.findIndex((row) => row.key === selectedKey);
     const from = current === -1 ? (direction === 1 ? -1 : 0) : current;
     const next = (from + direction + rows.length) % rows.length;
-    chosenKey = rows[next]?.key ?? null;
+    choose(rows[next]?.key ?? null);
   }
 
   /**
@@ -310,6 +321,8 @@
     resetSearchIndex();
     text = '';
     notice = '';
+    // The next opening starts at its first row, also at the empty field, which is the same query.
+    chosen = null;
     closeCommandPalette();
   }
 
@@ -613,7 +626,7 @@
                   data-testid="command-palette-match"
                   data-kind={match.kind}
                   onclick={() => openRow({ key: matchKey(match), kind: match.kind, match })}
-                  onmouseenter={() => (chosenKey = matchKey(match))}
+                  onmouseenter={() => choose(matchKey(match))}
                 >
                   <!-- Projects mix in the matches, so the mark says first whose a match is. A
                        project or an epic is named by its own mark in place of the kind icon; the
@@ -668,7 +681,7 @@
             aria-selected={isSelected(act.key)}
             data-testid="command-palette-act"
             onclick={() => openRow(act)}
-            onmouseenter={() => (chosenKey = act.key)}
+            onmouseenter={() => choose(act.key)}
           >
             <span class="command-palette__act-label">{act.label}</span>
           </div>

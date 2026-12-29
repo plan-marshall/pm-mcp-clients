@@ -192,6 +192,11 @@ export interface RuntimeState {
    * speak of.
    */
   pairingUnreadable?: boolean;
+  /**
+   * How many codes of the address did not pair: every refusal counts on, so the page tells a second
+   * one from the first while `pairingFailed` stands, and puts the focus into the code field again.
+   */
+  pairingRefusals?: number;
   /** The one line above the page that says what is gone; the next navigation takes it away. */
   goneNotice?: string | null;
   projectEventNotice?: string | null;
@@ -723,6 +728,7 @@ async function redeemCodeOfAddress(): Promise<boolean> {
     runtimeStore.update((s) => ({
       ...s,
       pairingFailed: true,
+      pairingRefusals: (s.pairingRefusals ?? 0) + 1,
       pairingNoSiteData: noSiteData,
       pairingCodeSpent: noSiteData && err.codeSpent,
       pairingUnreadable: unreadable,

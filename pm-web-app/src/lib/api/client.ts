@@ -5418,6 +5418,9 @@ export class ApiClient {
       waiters.forEach((settle) => settle());
     };
 
+    /** @returns whether the stream was ended, by its caller or by a subscriber */
+    const ended = (): boolean => !active || internalController.signal.aborted;
+
     const abortAll = () => {
       active = false;
       clearRetry();
@@ -5430,8 +5433,12 @@ export class ApiClient {
       }
     };
 
-    /** Ends the stream by its own decision, and tells the one that opened it. */
+    /**
+     * Ends the stream by its own decision, and tells the one that opened it: once, and never after
+     * the stream was ended already, by its caller or by itself.
+     */
     const endItself = () => {
+      if (ended()) return;
       abortAll();
       onEnd?.();
     };
@@ -5556,9 +5563,6 @@ export class ApiClient {
       return false;
     };
 
-    /** @returns whether the stream was ended, by its caller or by a subscriber */
-    const ended = (): boolean => !active || internalController.signal.aborted;
-
     /**
      * Asks the machine for the stream.
      *
@@ -5586,7 +5590,8 @@ export class ApiClient {
         return null;
       }
       if (isStreamRefusal(res.status)) {
-        refuse();
+        // A refusal that arrives after the stream was ended is nobody's: nothing is made of it.
+        if (!ended()) refuse();
         return null;
       }
       if (!res.ok || !res.body) {
@@ -5845,7 +5850,8 @@ function handleSseMessage(
     // Data that is no JSON is handed on as text, and never parsed a second time.
   }
   try {
-    onEvent(eventType, payload);
+    // A message that names no type, or an empty one, is a `message` by the rule of the event stream.
+    onEvent(eventType === '' ? 'message' : eventType, payload);
   } catch (error) {
     // One broken listener is no stream failure, and is never called again with the raw text.
     reportListenerFailure(error);

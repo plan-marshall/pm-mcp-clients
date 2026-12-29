@@ -161,6 +161,23 @@ describe('the routes of the app', () => {
     expect(canonicalAddress('/overview?step=3')).toBe('/overview');
   });
 
+  it.each([
+    ['more digits than a whole number holds exactly', '1000000000000000000000'],
+    ['the first number that is no safe one', '9007199254740992'],
+    ['so many digits that the number is infinite', '9'.repeat(309)],
+  ])('reads a step of %s as none, so the address it writes is one it reads', (_case, step) => {
+    expect(parseAddress(`/onboarding?step=${step}`)?.onboardingStep).toBeUndefined();
+    expect(canonicalAddress(`/onboarding?step=${step}`)).toBe('/onboarding');
+  });
+
+  it('keeps a step that is a whole number', () => {
+    expect(parseAddress('/onboarding?step=3')?.onboardingStep).toBe(3);
+    expect(canonicalAddress('/onboarding?step=3')).toBe('/onboarding?step=3');
+    expect(canonicalAddress('/onboarding?step=9007199254740991')).toBe(
+      '/onboarding?step=9007199254740991',
+    );
+  });
+
   it('writes none of the old addresses of the moved views (WC-080)', () => {
     // The plan of a report and the explorer's project are no part of an address any longer: the
     // lists have one address each, whatever else the parameters hold.

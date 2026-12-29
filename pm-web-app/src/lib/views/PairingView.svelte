@@ -60,6 +60,8 @@
   const code = $derived(plainCode(codeInput));
   /** Whether the code of the address did not pair; the page then stands with its refusal. */
   const addressRefused = $derived($runtimeStore.pairingFailed === true);
+  /** Which refusal of a code of the address stands: the store counts them. */
+  const addressRefusals = $derived($runtimeStore.pairingRefusals ?? 0);
   /**
    * Why the code of the address did not pair: no site data, an answer the client cannot read, a
    * refused code, or no answer.
@@ -142,7 +144,10 @@
 
   // A code the address brought and that did not pair: the refusal stands at the field, and the
   // focus with it, on the page that opens with it and on the open page a new address reaches.
+  // Every refusal is one of its own: a second code of the address, refused while the first refusal
+  // stands, takes the focus again, and no other change of the store does.
   $effect(() => {
+    void addressRefusals;
     if (addressRefused) void focusCodeField();
   });
 

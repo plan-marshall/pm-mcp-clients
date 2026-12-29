@@ -679,6 +679,66 @@ describe('the command palette listbox', () => {
     });
   });
 
+  describe('the row the operator moved to (needs-and-find.adoc, Enter opens the first match)', () => {
+    /** @returns the text of the option the field names as selected */
+    function selectedText(): string {
+      const id = screen.getByTestId('command-palette-field').getAttribute('aria-activedescendant');
+      return document.getElementById(id ?? '')?.textContent ?? '';
+    }
+
+    /** Opens the panel on three matches and moves to the second, the epic. */
+    async function moveToTheEpic(): Promise<void> {
+      openPalette({
+        text: 'rel',
+        matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH],
+        status: 'done',
+      });
+      render(CommandPalette);
+      await fireEvent.keyDown(screen.getByTestId('command-palette-field'), { key: 'ArrowDown' });
+      await waitFor(() => expect(selectedText()).toContain('Relay Hardening'));
+    }
+
+    it('is forgotten with the query: another search that answers the same row selects its first match', async () => {
+      await moveToTheEpic();
+
+      searchIndexStore.set({ text: 'fix', matches: [PLAN_MATCH, EPIC_MATCH], status: 'done' });
+
+      // The plan is the first match of the new answer; the epic, chosen before, stands second.
+      await waitFor(() => expect(selectedText()).toContain('Fix Relay Transport'));
+    });
+
+    it('stays for an answer to the same query', async () => {
+      await moveToTheEpic();
+
+      searchIndexStore.set({
+        text: 'rel',
+        matches: [PLAN_MATCH, PROJECT_MATCH, EPIC_MATCH],
+        status: 'done',
+      });
+      // The list is drawn in the new order once its first option is the plan.
+      await waitFor(() =>
+        expect(screen.getAllByRole('option')[0]?.textContent).toContain('Fix Relay Transport'),
+      );
+
+      expect(selectedText()).toContain('Relay Hardening');
+    });
+
+    it('is forgotten when the panel closes', async () => {
+      await moveToTheEpic();
+
+      await fireEvent.keyDown(screen.getByTestId('command-palette-field'), { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByTestId('command-palette-field')).toBeNull());
+      openPalette({
+        text: 'rel',
+        matches: [PROJECT_MATCH, EPIC_MATCH, PLAN_MATCH],
+        status: 'done',
+      });
+
+      await waitFor(() => expect(screen.getByTestId('command-palette-field')).toBeInTheDocument());
+      expect(selectedText()).not.toContain('Relay Hardening');
+    });
+  });
+
   it('names the next option in aria-activedescendant when ArrowDown moves the selection', async () => {
     openPalette({
       text: 'rel',

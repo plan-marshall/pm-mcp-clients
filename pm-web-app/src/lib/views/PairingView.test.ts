@@ -518,6 +518,24 @@ describe('PairingView component', () => {
       await waitFor(() => expect(screen.getByLabelText('Code')).toHaveFocus());
     });
 
+    it('goes there again for the next code of the address that is refused while the first refusal stands', async () => {
+      runtimeStore.update((s) => ({
+        ...s,
+        pairingFailed: true,
+        pairingRefusals: 1,
+        refusedCode: 'KXQB-MRTN',
+      }));
+      render(PairingView);
+      await waitFor(() => expect(screen.getByLabelText('Code')).toHaveFocus());
+      const copy = screen.getAllByRole('button', { name: /copy/i })[0];
+      copy.focus();
+
+      // The address brings another code, refused too: the failure stands, the refusal is a new one.
+      runtimeStore.update((s) => ({ ...s, pairingRefusals: 2, refusedCode: 'ABCD-EFGH' }));
+
+      await waitFor(() => expect(screen.getByLabelText('Code')).toHaveFocus());
+    });
+
     it('is not taken again while the refusal stands and the store changes', async () => {
       runtimeStore.update((s) => ({ ...s, pairingFailed: true, refusedCode: 'KXQB-MRTN' }));
       render(PairingView);

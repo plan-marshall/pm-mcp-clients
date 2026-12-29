@@ -736,7 +736,10 @@
       appliedEntryRead = read;
       apply(resource);
     } catch (e) {
-      if (showsFailure && !destroyed && generation === entryGeneration) {
+      // A read that fails after a newer read or act was applied says nothing of what is shown: it
+      // is as stale as an answer of it would be.
+      const stale = destroyed || generation !== entryGeneration || read < appliedEntryRead;
+      if (showsFailure && !stale) {
         loadError = errorCodeOf(e);
       }
     }

@@ -1095,6 +1095,32 @@ describe('StartView', () => {
       expect(screen.queryByText(NO_LIVE)).toBeNull();
     });
 
+    it('keeps what a newer act answered when the read made for the ended stream fails late', async () => {
+      const { subscribe, read, endStream } = await openWithStream();
+      const late = Promise.withResolvers<never>();
+      read.mockReturnValue(late.promise);
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+      endStream();
+      await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+
+      // A newer act is answered and applied while the older read is still on its way.
+      const description = screen.getByTestId('description-input');
+      await fireEvent.input(description, { target: { value: 'Add a Codeberg provider' } });
+      await fireEvent.keyDown(description, { key: 'Enter', ctrlKey: true });
+      await vi.waitFor(() => expect(act).toHaveBeenCalledOnce());
+      await act.mock.results[0]?.value;
+      late.reject(new Error('entry_not_found'));
+      await late.promise.catch(() => undefined);
+      await tick();
+      await tick();
+
+      // The failure is older than what the page shows: it takes nothing from it.
+      expect(screen.queryByTestId('start-error')).toBeNull();
+      expect(screen.getByTestId('start-sources-step')).toBeInTheDocument();
+      // The entry stands, as the act answered: its stream is asked for the one more time.
+      expect(subscribe).toHaveBeenCalledTimes(2);
+    });
+
     it('asks for no stream of an entry whose work is started', async () => {
       const { subscribe, read, endStream } = await openWithStream();
       const started = sources({ state: 'start.committed', plan_id: 'fix-relay' });

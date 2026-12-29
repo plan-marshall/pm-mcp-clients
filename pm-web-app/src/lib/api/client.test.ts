@@ -140,8 +140,11 @@ describe('ApiClient', () => {
       status: 200,
       json: async () => ({ device_secret: 'pmw_secret_123', device_id: 'dev-1', label: 'Firefox' }),
     }) as unknown as typeof fetch;
-    const keep = vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((key) => {
+    // The secret is really kept before the next write fails: a pairing left half-kept would show.
+    const store = globalThis.localStorage.setItem.bind(globalThis.localStorage);
+    const keep = vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((key, value) => {
       if (key === 'pm_device_id') throw new DOMException('quota', 'QuotaExceededError');
+      store(key, value);
     });
 
     // Act
@@ -1648,6 +1651,26 @@ describe('ApiClient', () => {
       // Assert
       await vi.waitFor(() => expect(listener).toHaveBeenCalledWith('log.line', 'plain text'));
       expect(listener).toHaveBeenCalledTimes(1);
+      off();
+    });
+
+    it.each([
+      ['an event line without a colon', 'event\ndata: text\n\n', 'message'],
+      ['an event line with an empty value', 'event:\ndata: text\n\n', 'message'],
+      ['no event line', 'data: text\n\n', 'message'],
+      ['an event line that names a type', 'event: update\ndata: text\n\n', 'update'],
+    ])('dispatches a message with %s under its type', async (_case, message, type) => {
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: sseBody(message),
+      }) as unknown as typeof fetch;
+      const listener = vi.fn();
+
+      const off = client.subscribeEvents(listener);
+
+      await vi.waitFor(() => expect(listener).toHaveBeenCalled());
+      expect(listener).toHaveBeenCalledExactlyOnceWith(type, 'text');
       off();
     });
 

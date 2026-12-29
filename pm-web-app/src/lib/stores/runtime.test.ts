@@ -1932,6 +1932,19 @@ describe('the pairing state the store keeps', () => {
     expect(window.location.hash).toBe('#code=KXQB-MRTN');
   });
 
+  it('counts every refusal of a code of the address, so the page tells the second from the first', async () => {
+    vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));
+    window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
+    await checkUrlHashForCode();
+    const first = get(runtimeStore).pairingRefusals ?? 0;
+
+    window.history.replaceState(null, '', '/pair#code=ABCD-EFGH');
+    await checkUrlHashForCode();
+
+    expect(first).toBeGreaterThan(0);
+    expect(get(runtimeStore)).toMatchObject({ pairingFailed: true, pairingRefusals: first + 1 });
+  });
+
   describe('what a failed pairing left, once the failure is over', () => {
     /** Nothing of the failure stands. */
     const OVER = {

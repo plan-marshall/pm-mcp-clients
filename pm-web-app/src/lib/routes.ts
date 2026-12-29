@@ -699,12 +699,16 @@ function applyDesignerKeys(address: Address, query: URLSearchParams): void {
   }
 }
 
-/** Reads the onboarding's step, a whole number from one on, leaving it unset on other routes. */
+/**
+ * Reads the onboarding's step, a whole number from one on, leaving it unset on other routes. A
+ * number too large to be held exactly is none: written back it would read `1e+21`, which is no step.
+ */
 function applyOnboardingStep(address: Address, query: URLSearchParams): void {
   if (address.route !== 'onboarding') return;
   const raw = valueOf(query, 'step');
   if (!raw || !/^[1-9]\d*$/.test(raw)) return;
-  address.onboardingStep = Number(raw);
+  const step = Number(raw);
+  if (Number.isSafeInteger(step)) address.onboardingStep = step;
 }
 
 /** Reads every query key the scheme knows onto the address, dropping the rest. */
