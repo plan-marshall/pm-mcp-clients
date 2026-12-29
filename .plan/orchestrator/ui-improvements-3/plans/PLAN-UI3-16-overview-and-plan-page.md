@@ -114,6 +114,8 @@ Plan D of the design review joined with the findings on the overview: the head o
      - CR2-346 (polish): The sign for what needs you is not bold
      - CR2-357 (polish): The watched plan looks like a finished print
      - CR2-348 (polish): The sign ! is red for a failed landing and yellow elsewhere
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - (major) The overview does not follow `favourites.changed` (`OverviewFullScreenApp.java:152-156,1944-1948`): when the web app changes the favourites, the open list stays as it was.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).

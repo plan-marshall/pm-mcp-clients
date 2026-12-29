@@ -67,8 +67,8 @@ the mode screen.
 |A "Change" link per row that opens the sub-workflow of that aspect.
 
 |`language.choose` (UC-ONB-3)
-|After recording, set the locale of the app to the interface language. The header toggle overrides it for this
-browser only, and says so in its hover advisory.
+|`language.record` governs `pm-operator` and the runtime's own texts; `pm-web-app` keeps each browser's own chosen
+locale (the header toggle changes it for that browser only, never overwritten by `language.record`).
 
 |`harness.choose` (UC-ONB-4)
 |Monogram when no icon is fetched (link:../../design/web-app/harness-icons.adoc[Harness Icons]). The token line says
@@ -195,7 +195,7 @@ between the clients.
 [#UC-P-09]
 === UC-P-09: New UC-PLN-7 "See What Needs You"
 
-Status:: `done` — `PLAN-08` (`use-case-documents`) added UC-PLN-7 to `03-plans.adoc` and the index, and `PLAN-49`/`PLAN-36` build the two client halves; `UC-V-09` is `not verified` for its `doc-review` clause only.
+Status:: `done` — `PLAN-08` (`use-case-documents`) added UC-PLN-7 to `03-plans.adoc` and the index (`AGREED`), `PLAN-49`/`PLAN-36` build the two client halves, and `UC-V-09` is verified (see the authoritative use case in link:{uc}/03-plans.adoc#UC-PLN-7[UC-PLN-7]; the snippet below is the superseded initial draft).
 
 Resolves: UC-F-46. Target: `03-plans.adoc`, after UC-PLN-6.
 
@@ -229,7 +229,7 @@ Design:: the shared design: no design document yet.
 [#UC-P-10]
 === UC-P-10: New UC-PLN-8 "Go to Work by Name"
 
-Status:: `done` — `PLAN-08` added UC-PLN-8, and `PLAN-46`/`PLAN-84` build the palette and the terminal's `find`; `UC-V-09` is `not verified` for its `doc-review` clause only.
+Status:: `done` — `PLAN-08` added UC-PLN-8 (`AGREED`), `PLAN-46`/`PLAN-84` build the palette and the terminal's `find`, and `UC-V-09` is verified (see the authoritative use case in link:{uc}/03-plans.adoc#UC-PLN-8[UC-PLN-8]; the snippet below is the superseded initial draft).
 
 Resolves: UC-F-47. Target: `03-plans.adoc`, after UC-PLN-7.
 

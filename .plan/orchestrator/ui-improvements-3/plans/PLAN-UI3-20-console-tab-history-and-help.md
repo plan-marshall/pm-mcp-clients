@@ -43,6 +43,8 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
      - CR2-322 (minor): Notice of several reports prints a raw data structure
      - CR2-324 (minor): Exit hint counts waiver requests as questions
      - CR2-325 (minor): The greeting's advice cannot help directly after opening
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - The notice of a raised condition names the plan and not the condition (`ConsoleNotice.java:524,619-641`), for example `ci_red`.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).

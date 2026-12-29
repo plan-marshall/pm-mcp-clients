@@ -95,7 +95,7 @@ All paths are in `cuioss/cui-workflow`.
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-5, PLAN-UI3-6, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-13, PLAN-UI3-23
+- Depends on: PLAN-UI3-5, PLAN-UI3-6, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-13, PLAN-UI3-23, PLAN-UI3-24
 - The web plans of this epic. PLAN-UI3-13 hands over the list of changed originals; PLAN-UI3-23 changes their syntax afterwards and adds to it.
 - Before `PM-2`: then the web app takes packages that already look as it does, and each repair is made there once.
 

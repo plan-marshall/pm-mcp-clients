@@ -19,6 +19,9 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
      - WR2-154 (minor): /projects/onboarding, step Identity: "Record the identity" (filled), "Continue" and "Abandon" stand side by side; what "Continue" does before the identity is recorded is not said.
      - WR2-155 (minor): /projects/onboarding, step Identity: "No build environment captured yet: run pm-operator project add in a terminal of this machine." stands as plain text at the end of the identity step.
      - WR2-336 (polish): /projects/onboarding, step bar: The ten steps wrap to two or three lines, each step with its own short underline, inside a white band.
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - The step prints the reason a chat is not offered (`chat_disabled_reason`) as if it were a message key, so a closed reason code is shown raw (`ProjectOnboardingView.svelte:136`). It gets words.
+     - The chat of the setup, `chat.adoc`: the chat of the question the setup waits on, beside the step; today the page draws a dialog of its own and sends through `applyStep('chat')`. **Only once the contract's owner has said how the state of a setup names its question** (the question is not filed). Until then the dialog stays, and WC-034 and WC-177 are repaired in it.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -65,6 +68,8 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
      - WR2-171 (minor): /entries/{id}, Lesson: The list has no heading and shows only titles: not that these are the open lessons of the project, nor when each was recorded.
      - WR2-269 (minor): An empty issue field is answered with a wrong reason: "not a forge this machine knows" stands under the empty field.
      - WR2-271 (minor): The number of a pull request is sent as the number of an issue: For "214" the app sends ".../pm-mcp-clients/issues/214" to the runtime.
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - `SourceList.svelte:294` hands `chat_disabled_reason` to the catalogue in the same way; the repair is the one of deliverable 1.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -78,6 +83,10 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
      - WR2-174 (minor): /entries/{id}, Ready of an epic: The source is "Bring the relay to a second transport"; the proposed title is "Start an epic in pm-mcp-clients", the id "start-an-epic-in-pm-mcp-clients", …
      - WR2-175 (minor): /entries/{id}, Ready of an epic: Only "Starts its plans: by itself (from the project)" is shown.
      - WR2-341 (polish): /entries/{id}, adopting an epic: Each epic is a box inside the card.
+   - From the landing of PLAN-UI3-5, 2026-12-29 (`landings/PLAN-UI3-5.md`):
+     - (major) The find panel's act _Start a plan in …_ pushes the start without its kind (`CommandPalette.svelte:292`): after an epic was started in the same tab, it opens the start of an epic and sends that kind. `openStartWork` of `stores/start.ts` sets the kind. For the project of an entry that was just opened, the act changes the address and the page still shows the entry (`AppRouter.svelte:38`).
+     - After the second refusal of an entry's stream the notice says that the app keeps trying by itself, which it does not (`StartView.svelte:1361`, `common.error.stream_offline.cause`). _Try again_ takes away its own focused button and subscribes without reading the entry (`:705`).
+     - The rest of WR2-031: `ErrorState` is drawn without its values, so the command to copy keeps a placeholder (`StartView.svelte:1441`, `OverviewView.svelte:1366,1604`, `WorkListColumn.svelte:310`).
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -146,13 +155,14 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
 - For WR2-030, look at the running app first.
 - The German words of a project are "eintragen" and "austragen".
 - **Forms that hold typed text** guard their leaving with `createForm` and `UnsavedChangesGuard` (`components-fields.adoc:115`), as in PLAN-UI3-10.
-- WC-015 is carried by PLAN-40 of `ui-improvements-2`: check that it is repaired, build nothing twice.
+- WC-015 is repaired by PLAN-40 of `ui-improvements-2`: `EpicDecompositionView.svelte:66` follows `epic.decomposition_changed` (read at `fea1e09e3`).
+- PLAN-3 of `ui-improvements-2` moves the page of _Decompose again_ onto `WizardPage` and gives it its chat; deliverable 6 then works on its cards, and WC-111 is settled there.
 - An ended row without an id is plain text, not a link that leads nowhere (left by PLAN-UI3-6). The grey _Add a plan_ of a project that is not ready keeps no visible sentence, as the design says.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 70, and about 91 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 76, and about 97 with deliverable 7: then deliverable 7 is a pull request of its own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -246,10 +256,16 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/views/AppRouter.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/PlanView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/epicEvents.ts`
+- OBSERVED: `pm-web-app/src/lib/shell/CommandPalette.svelte`
+- OBSERVED: `pm-web-app/src/lib/shell/CommandPalette.test.ts`
+- OBSERVED: `pm-web-app/src/lib/stores/start.ts`
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.svelte`
 
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-UI3-6
+- Starts after PLAN-3 of `ui-improvements-2` has landed, which changes the start and the decomposition. The line above cannot name a plan of another epic.
 
 ## Hand-Off Command
 
