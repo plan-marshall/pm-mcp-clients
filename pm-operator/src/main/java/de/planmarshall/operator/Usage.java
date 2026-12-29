@@ -119,6 +119,10 @@ class Usage {
                                 Map.of("value", TerminalSanitizer.sanitizeLine(value).strip(), OPTION, label(argSpec),
                                                     "expected", expected(ex, argSpec, locale, hint)));
         }
+        if (argSpec == null && ex.getClass() == CommandLine.ParameterException.class && ex.getMessage() != null) {
+            // A verb's own usage error names no argument and already speaks the catalogue's words.
+            return TerminalSanitizer.sanitizeLine(ex.getMessage());
+        }
         return MessageCatalogue.format(locale, "operator.cli.usage", Map.of(VERB, named, HINT, hint));
     }
 

@@ -244,7 +244,8 @@ class ConsentWithdrawTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(0, code, text + err),
+                            // --yes applies it again; the second conflict is the runtime's refusal, never a success.
+                            () -> assertEquals(1, code, text + err),
                             () -> assertTrue(text.contains("Changed meanwhile: it is now kept."), text),
                             () -> assertFalse(text.contains("it is now ."), text));
     }

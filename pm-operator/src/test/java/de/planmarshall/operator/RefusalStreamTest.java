@@ -238,7 +238,7 @@ class RefusalStreamTest {
         fixture.start((request, response) -> response.json(200, "{\"plan_id\":\"p\",\"revision\":1,\"values\":[]}"));
         var plan = Generators.letterStrings(4, 10).next();
 
-        assertEquals(1, execute("plan", "settings", plan, "--set", Generators.letterStrings(4, 10).next()));
+        assertEquals(2, execute("plan", "settings", plan, "--set", Generators.letterStrings(4, 10).next()));
         assertTrue(err.toString().contains("Give the value as --set aspect=value."), err.toString());
         assertFalse(out.toString().contains("Give the value"), out.toString());
     }
@@ -249,7 +249,7 @@ class RefusalStreamTest {
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> response.send(500, null, ""));
 
-        assertEquals(1, execute("reports", "read"));
+        assertEquals(2, execute("reports", "read"));
         assertTrue(TestText.plain(err.toString()).contains("✗ Give the report ids, or --all."), err.toString());
         assertFalse(out.toString().contains("Give the report ids"), out.toString());
     }

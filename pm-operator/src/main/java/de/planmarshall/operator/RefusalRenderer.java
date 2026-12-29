@@ -166,7 +166,9 @@ public final class RefusalRenderer {
             return null;
         }
         var sanitized = TerminalSanitizer.sanitizeLine(serverMessage).strip();
-        return sanitized.isBlank() || sanitized.equals(ErrorTexts.title(locale, code)) ? null : sanitized;
+        // A body that only repeats the code or the title says nothing the two lines above do not.
+        var repeats = sanitized.equals(code.wire()) || sanitized.equals(ErrorTexts.title(locale, code));
+        return sanitized.isBlank() || repeats ? null : sanitized;
     }
 
     /**

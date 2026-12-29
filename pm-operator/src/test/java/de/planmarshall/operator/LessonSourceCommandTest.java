@@ -111,10 +111,11 @@ class LessonSourceCommandTest {
     }
 
     @Test
-    @DisplayName("lesson without subcommands prints usage")
+    @DisplayName("lesson without subcommands is a usage error: its usage on stderr")
     void lessonUsage() {
-        assertEquals(0, run("lesson"));
-        assertTrue(TestText.plain(out.toString()).contains("Usage: pm-operator lesson"), out.toString());
+        assertEquals(2, run("lesson"));
+        assertTrue(TestText.plain(err.toString()).contains("Usage: pm-operator lesson"), err.toString());
+        assertEquals("", out.toString());
     }
 
     @Test
@@ -122,9 +123,9 @@ class LessonSourceCommandTest {
     void lessonCheckRequiresId() {
         var code = run("lesson", "check");
         assertAll(
-                            () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains("Lesson id required."), err.toString()),
-                            () -> assertFalse(out.toString().contains("Lesson id required."), out.toString()));
+                            () -> assertEquals(2, code),
+                            () -> assertTrue(err.toString().contains("lesson check needs <lesson_id>."), err.toString()),
+                            () -> assertEquals("", out.toString()));
     }
 
     @Test

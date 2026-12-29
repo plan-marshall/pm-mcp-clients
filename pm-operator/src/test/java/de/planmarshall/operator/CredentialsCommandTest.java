@@ -471,10 +471,11 @@ class CredentialsCommandTest {
     }
 
     @Test
-    @DisplayName("the verb without a subcommand prints its usage")
+    @DisplayName("the verb without a subcommand is a usage error: its usage on stderr, exit code 2")
     void usage() {
         var code = run(context(""), "credentials");
-        assertEquals(0, code);
-        assertTrue(out.toString().contains("credentials") || err.toString().contains("credentials"));
+        assertEquals(2, code);
+        assertTrue(err.toString().contains("Usage: pm-operator credentials"), err.toString());
+        assertEquals("", out.toString());
     }
 }

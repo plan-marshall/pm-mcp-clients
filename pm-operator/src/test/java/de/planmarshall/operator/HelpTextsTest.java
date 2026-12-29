@@ -188,7 +188,7 @@ class HelpTextsTest {
         "config credentials|--store|os or file",
         "config show|--project|projects",
         "roles show|<role>|roles list",
-        "answer|--action|answer, waive, decline or withdraw",
+        "answer|--action|answer, later or withdraw; for a waiver: waive, decline or later",
         "project release|<projectId>|projects"})
     @DisplayName("an option with a set of values names them, or the command that lists them")
     void namesTheValues(String verb, String name, String expected) {

@@ -741,7 +741,7 @@ class AsciiOutputPromptsTest {
         });
         var env = langCEnv();
 
-        var document = oneShot(env, "system", "--json", "--by", "-h");
+        var document = oneShot(env, "system", "--json", "--project", "-h");
 
         assertAll(
                             () -> assertTrue(document.contains(NON_ASCII_TEXT),

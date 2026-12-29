@@ -299,9 +299,8 @@ public final class PmOperator implements Callable<Integer> {
      */
     private static @Nullable Boolean parsedHelp(OperatorContext context, String[] args) {
         try {
-            // The one construction of the command line, so the probe knows the --help of a sub-verb.
-            var silent = new PrintWriter(Writer.nullWriter());
-            var parsed = rootCommandLine(context, silent, silent).parseArgs(args);
+            var probe = new CommandLine(new PmOperator(context), new Factory(context));
+            var parsed = probe.parseArgs(args);
             return parsed.isUsageHelpRequested() || parsed.isVersionHelpRequested();
         } catch (CommandLine.ParameterException _) {
             return null;

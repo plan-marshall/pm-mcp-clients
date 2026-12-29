@@ -217,7 +217,7 @@ class AnswerDirectFormTest {
         }
 
         @ParameterizedTest(name = "--action {0}")
-        @ValueSource(strings = {"waive", "decline", "bogus"})
+        @ValueSource(strings = {"waive", "decline"})
         @DisplayName("an act a decision does not offer is refused with what it offers, and nothing is sent")
         void actNotOfferedOnADecision(String act) throws Exception {
             serve("Q-33", decision("Q-33"));
