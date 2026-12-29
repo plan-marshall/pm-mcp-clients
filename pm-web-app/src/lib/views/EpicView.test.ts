@@ -1135,48 +1135,83 @@ describe('EpicView component', () => {
     expect(screen.getByTestId('review-untrusted')).toHaveTextContent('untrusted');
   });
 
-  it('runs the epic chat open, send, reply and proposal accept on B1 fixtures', async () => {
+  it('opens the chat of the review about the item, and the item shows what an accepted proposal changed without a reload', async () => {
+    const itemChat = '/api/v1/epics/relay-hardening/registers/findings/items/F-0004/chat';
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
-    vi.spyOn(apiClient, 'getEpicReview').mockResolvedValue(mockReview);
-    const chatReadBack = {
-      chat_id: 'C-0005',
-      subject_id: 'relay-hardening',
-      subject_kind: 'epic',
-      role: 'decompose',
-      scope: 'epic',
-      state: 'chat.read-back',
-      turns: [
-        {
-          role: 'operator',
-          text: 'Split the reconnect work',
-          at: '2026-10-16T12:00:00Z',
-          untrusted: false,
+    let accepted = false;
+    const review = vi.spyOn(apiClient, 'getEpicReview').mockImplementation(async () =>
+      accepted
+        ? {
+            ...mockReview,
+            decided: 2,
+            items: mockReview.items.map((item) =>
+              item.item_id === 'F-0004' ? { ...item, state: 'watch' } : item,
+            ),
+          }
+        : mockReview,
+    );
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const request = vi.spyOn(apiClient, 'request').mockImplementation(async (method, address) => {
+      accepted = accepted || String(address).endsWith('/proposal/accept');
+      return {
+        id: 'C-0005',
+        subject: { kind: 'epic', id: 'relay-hardening/findings/F-0004' },
+        role: { name: 'decompose', model: 'sonnet' },
+        scope: 'item',
+        state: accepted ? 'chat.turn' : 'chat.read-back',
+        context: { knows: [], as_of: '2026-12-29T10:00:00Z' },
+        turns: [
+          {
+            turn_id: 'T-0500',
+            kind: 'proposal',
+            author: 'decompose',
+            status: 'complete',
+            format: 'markdown',
+            untrusted: false,
+            text: 'Watch it instead of fixing it now.',
+            steps: [],
+            refs: [],
+            at: '2026-12-29T10:00:00Z',
+          },
+        ],
+        proposal: {
+          turn_id: 'T-0500',
+          reply_turn_id: 'T-0499',
+          kind: 'item',
+          summary: 'Watch it instead of fixing it now.',
+          before: 'open',
+          after: 'watch',
+          state: accepted ? 'applied' : 'open',
         },
-      ],
-      proposal: {
-        turn_id: 'T-0500',
-        summary: 'Two plans',
-        after: 'split the epic in two plans',
-        untrusted: false,
-      },
-    };
-    const chat = vi.spyOn(apiClient, 'getChat').mockResolvedValue(chatReadBack);
-    const accept = vi.spyOn(apiClient, 'answerSubjectChatProposal').mockResolvedValue({
-      ...chatReadBack,
-      proposal: null,
+        before: null,
+      };
     });
     render(EpicView);
     await screen.findByTestId('epic-title');
-
     await fireEvent.click(screen.getByRole('tab', { name: /Reviews/ }));
     await fireEvent.click(await screen.findByTestId('open-findings-review'));
+    expect(await screen.findByTestId('review-item-F-0004')).toHaveTextContent('open');
+    const readsBefore = review.mock.calls.length;
+
     await fireEvent.click(screen.getByTestId('review-chat'));
 
-    await waitFor(() => expect(chat).toHaveBeenCalledWith('epic:relay-hardening'));
-    await fireEvent.click(await screen.findByTestId('chat-accept'));
-    await waitFor(() => {
-      expect(accept).toHaveBeenCalledWith('epic:relay-hardening', 'T-0500', true);
-    });
+    await waitFor(() => expect(request).toHaveBeenCalledWith('GET', itemChat));
+    const column = within(screen.getByTestId('review-modal')).getByTestId('side-column');
+    await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('POST', `${itemChat}/proposal/accept`, {
+        turn_id: 'T-0500',
+      }),
+    );
+    await waitFor(() => expect(screen.getByTestId('review-item-F-0004')).toHaveTextContent('watch'));
+    expect(review.mock.calls.length).toBe(readsBefore + 1);
+    expect(screen.getByTestId('review-progress')).toHaveTextContent('2 of 3 decided');
+    expect(screen.getByTestId('review-item-changed-F-0004')).toHaveTextContent(
+      'changed in the chat',
+    );
+    // The review stays open, with its chat beside the item.
+    expect(screen.getByTestId('review-modal')).toContainElement(column);
   });
 
   it('shows that no task is measured yet where the epic reports none', async () => {

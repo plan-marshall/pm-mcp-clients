@@ -1,5 +1,10 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '../i18n';
+  import type { ChatTarget } from '../chat/types';
+  import { MEASURE_FALLBACK, windowFor } from '../templates/columnWindow';
+  import SideColumn from '../templates/SideColumn.svelte';
+  import Chat from './Chat.svelte';
   import {
     WATCH_TRIGGERS,
     type DraftedPlan,
@@ -41,6 +46,11 @@
    * secondary, the ways out ghost), the operator's words are a `Compose` and the drop reason a
    * `TextField`. The order of the items, the first-open selection and the register's logic are the
    * review's own.
+   *
+   * _Chat_ opens the shared `Chat` as a side column inside the dialog, beside the item: about the
+   * item that is shown, and about the whole register where none is (`chat.adoc#placement`). Where the
+   * dialog cannot show both, the chat takes its space. A review has no address, so the chat writes
+   * none.
    */
   interface Props {
     epicId: string;
@@ -70,7 +80,8 @@
     /** Accepts the remaining proposals; answers what was taken, or `null` where nothing was. */
     onAcceptRemaining?: () => void | Promise<Remaining | null>;
     onCommit?: () => void;
-    onChat?: (itemId: string | null) => void;
+    /** Told when a proposal accepted in the chat changed the review, which is then read again. */
+    onChatApplied?: () => void;
     onClose?: () => void;
   }
 
@@ -92,7 +103,7 @@
     onBack = () => {},
     onAcceptRemaining = () => {},
     onCommit = () => {},
-    onChat = () => {},
+    onChatApplied = () => {},
     onClose = () => {},
   }: Props = $props();
 
@@ -114,6 +125,13 @@
   let remaining = $state.raw<(Remaining & { withoutProposal: number }) | null>(null);
   /** Counts the drafts forgotten, so that an answer that comes after one is not told. */
   let forgotten = 0;
+  /** Whether the chat stands beside the item. */
+  let chatShown = $state(false);
+  /** The act that opened the chat, which takes the focus back when the chat is hidden. */
+  let chatOpener: HTMLElement | null = null;
+  /** The box of the item and its chat, whose width decides whether both fit. */
+  let frameWidth = $state(0);
+  let frame = $state<HTMLElement>();
 
   let selected = $derived<ReviewItem | null>(
     review?.items.find((item) => item.item_id === selectedId) ?? null,
@@ -127,6 +145,34 @@
   let drafted: DraftedPlan | null = $derived(review?.drafted_plan ?? null);
   let readBack: ReviewReadBack | null = $derived(review?.read_back ?? null);
 
+  /** What the chat is about: the item that is shown, or the whole register where none is. */
+  let chatTarget = $derived<ChatTarget & { title: string }>(
+    selected
+      ? {
+          kind: 'item',
+          id: selected.item_id,
+          epicId,
+          register,
+          title: selected.item_id,
+        }
+      : {
+          kind: 'register',
+          id: epicId,
+          register,
+          title: $t('control.review.title', { epic: epicId, register }),
+        },
+  );
+  // The side column's measures are the page's, taken on the dialog's own box, never the viewport.
+  let chatLayout = $derived(
+    windowFor({
+      container: frameWidth > 0 ? frameWidth : MEASURE_FALLBACK,
+      depth: 1,
+      sideOpen: chatShown,
+    }),
+  );
+  /** The items a proposal accepted in a chat of this review changed, marked until it is closed. */
+  let changedInChat = $state.raw<ReadonlySet<string>>(new Set());
+
   // The review opens on its first open item: a review is read by working through what is still
   // open, so the panel never opens on a decided item, or on nothing at all. A selection the person
   // made stays theirs — only an empty one, or one the review no longer carries, is replaced.
@@ -137,6 +183,9 @@
       selectedId = null;
       refusedReasons.clear();
       resetDraft();
+      chatShown = false;
+      chatOpener = null;
+      changedInChat = new Set();
       return;
     }
     const items = review?.items ?? [];
@@ -231,7 +280,44 @@
   function close(): void {
     selectedId = null;
     resetDraft();
+    chatShown = false;
     onClose();
+  }
+
+  /** Opens the chat beside the item, about the item that is shown or the whole register. */
+  function openChat(event: Event): void {
+    chatOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    chatShown = true;
+  }
+
+  /** Hides the chat and returns to the item; the chat itself goes on in the runtime. */
+  async function hideChat(): Promise<void> {
+    chatShown = false;
+    // The act that opened the chat is shown again only after the update.
+    await tick();
+    if (chatOpener?.isConnected) {
+      chatOpener.focus();
+    } else {
+      frame?.closest<HTMLElement>('[role="dialog"]')?.focus();
+    }
+  }
+
+  /** `Escape` in the chat hides the chat and leaves the review open; anywhere else it closes the review. */
+  function dismiss(): void {
+    const focused = document.activeElement;
+    if (chatShown && focused instanceof Element && focused.closest('[data-testid="side-column"]')) {
+      void hideChat();
+      return;
+    }
+    close();
+  }
+
+  /** A proposal accepted in the chat changed the item it is about: the review is read again. */
+  function chatApplied(): void {
+    if (chatTarget.kind === 'item') {
+      changedInChat = new Set([...changedInChat, chatTarget.id]);
+    }
+    onChatApplied();
   }
 
   async function drop(): Promise<void> {
@@ -329,7 +415,8 @@
 <Dialog
   {open}
   title={$t('control.review.title', { epic: epicId, register })}
-  onClose={close}
+  size={chatShown ? 'wide' : 'default'}
+  onClose={dismiss}
   testid="review-modal"
 >
   <div class="review-modal__head">
@@ -356,7 +443,18 @@
     {/if}
   </div>
 
-  <div class="review-modal__host">
+  <div
+    class="review-modal__frame"
+    class:review-modal__frame--chat={chatShown}
+    bind:this={frame}
+    bind:clientWidth={frameWidth}
+  >
+  <div
+    class="review-modal__host"
+    data-testid="review-item-column"
+    hidden={chatLayout.sideTakesSpace}
+    style:inline-size={chatShown ? `${chatLayout.objectWidth}px` : undefined}
+  >
     <div class="review-modal__body">
     <nav class="review-modal__items" aria-label={$t('control.review.items')}>
       <h3 class="review-modal__subtitle">{$t('control.review.items')}</h3>
@@ -374,6 +472,14 @@
                 <span class="review-modal__item-id mono">{item.item_id}</span>
                 <span class="review-modal__item-text">{item.statement}</span>
                 <StatusLabel fixed tone={toneOf(item.state)} label={stateLabel(item.state)} />
+                {#if changedInChat.has(item.item_id)}
+                  <span
+                    class="review-modal__changed"
+                    data-testid={`review-item-changed-${item.item_id}`}
+                  >
+                    {$t('control.chat.changed_in_chat')}
+                  </span>
+                {/if}
               </Button>
             </li>
           {/each}
@@ -451,7 +557,7 @@
             variant="secondary"
             data-testid="review-chat"
             disabled={busy}
-            on:click={() => onChat(selected!.item_id)}
+            on:click={openChat}
           >
             {$t('control.review.chat')}
           </Button>
@@ -590,6 +696,16 @@
         {/if}
       {:else}
         <p class="review-modal__empty">{$t('control.review.select_item')}</p>
+        <div class="review-modal__actions">
+          <Button
+            variant="secondary"
+            data-testid="review-chat"
+            disabled={busy}
+            on:click={openChat}
+          >
+            {$t('control.review.chat')}
+          </Button>
+        </div>
       {/if}
 
       {#if confirmingRemaining}
@@ -612,6 +728,25 @@
       {/if}
     </section>
     </div>
+  </div>
+  {#if chatShown}
+    <SideColumn
+      width={chatLayout.sideWidth}
+      takesSpace={chatLayout.sideTakesSpace}
+      onHide={() => void hideChat()}
+    >
+      {#snippet side()}
+        <Chat
+          subject={chatTarget}
+          scope={chatTarget.kind === 'item' ? 'item' : 'register'}
+          project={project ?? null}
+          hideAct={false}
+          onapplied={chatApplied}
+          onhide={() => void hideChat()}
+        />
+      {/snippet}
+    </SideColumn>
+  {/if}
   </div>
 
   <svelte:fragment slot="footer">
@@ -671,9 +806,43 @@
     color: var(--color-text-secondary);
   }
 
+  /*
+   * The item and, beside it, its chat. The chat's column needs a height of its own to scroll its
+   * transcript in, so the frame takes one while the chat is shown; alone, the item keeps its own.
+   */
+  .review-modal__frame {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .review-modal__frame--chat {
+    block-size: 60vh;
+    gap: var(--space-4);
+  }
+
   .review-modal__host {
     container-type: inline-size;
+    flex: 1 1 auto;
+    min-inline-size: 0;
     min-height: 0;
+  }
+
+  .review-modal__frame--chat .review-modal__host {
+    flex: 0 0 auto;
+    overflow-y: auto;
+  }
+
+  /* The item stays mounted while the chat takes the space: what was typed for it is kept. */
+  .review-modal__host[hidden] {
+    display: none;
+  }
+
+  .review-modal__changed {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
   }
 
   .review-modal__body {

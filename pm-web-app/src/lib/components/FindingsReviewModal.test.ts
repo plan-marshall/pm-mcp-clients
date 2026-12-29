@@ -1,9 +1,10 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import FindingsReviewModal from './FindingsReviewModal.svelte';
-import type { ReviewResource } from '../api/client';
+import { apiClient, type ReviewResource } from '../api/client';
+import type { ChatResource } from '../chat/types';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { allowDictation } from '../test/voice';
@@ -788,6 +789,234 @@ describe('FindingsReviewModal component', () => {
     await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the chat of the review', () => {
+    const ITEM_CHAT = '/api/v1/epics/relay-hardening/registers/findings/items/F-0004/chat';
+
+    /** A chat as the runtime answers a read of one, about whatever the address names. */
+    function chatAt(path: string, overrides: Partial<ChatResource> = {}): ChatResource {
+      return {
+        id: `chat:${path}`,
+        subject: { kind: 'epic', id: path },
+        role: { name: 'decompose', model: 'sonnet' },
+        scope: path.includes('/items/') ? 'item' : 'register',
+        state: 'chat.open',
+        context: { knows: [], as_of: '2026-12-29T10:00:00Z' },
+        proposal: null,
+        turns: [],
+        before: null,
+        ...overrides,
+      };
+    }
+
+    /** Answers every request with the chat of its address and lists the addresses that were read. */
+    function answerChats(chatOf: (path: string) => ChatResource = chatAt): () => string[] {
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      const request = vi
+        .spyOn(apiClient, 'request')
+        .mockImplementation(async (_method, path) => chatOf(String(path).replace(/\/chat.*$/, '/chat')));
+      return () => request.mock.calls.filter(([method]) => method === 'GET').map(([, path]) => path);
+    }
+
+    beforeEach(() => {
+      localStorage.clear();
+      vi.restoreAllMocks();
+    });
+
+    it('opens the chat about the item that is shown, at the address of the item', async () => {
+      const read = answerChats();
+      render(FindingsReviewModal, {
+        props: { epicId: 'relay-hardening', register: 'findings', review, open: true },
+      });
+
+      await fireEvent.click(screen.getByTestId('review-chat'));
+
+      await waitFor(() => expect(read()).toEqual([ITEM_CHAT]));
+      const column = screen.getByTestId('side-column');
+      expect(screen.getByRole('dialog')).toContainElement(column);
+      expect(within(column).getByTestId('chat')).toHaveTextContent('F-0004');
+      expect(apiClient.subscribePathEvents).toHaveBeenCalledWith(
+        '/api/v1/epics/relay-hardening/events',
+        expect.anything(),
+        undefined,
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    it('opens the chat about the whole register where no item is shown', async () => {
+      const read = answerChats();
+      render(FindingsReviewModal, {
+        props: {
+          epicId: 'relay-hardening',
+          register: 'watches',
+          review: { ...review, register: 'watches', items: [] },
+          open: true,
+        },
+      });
+
+      await fireEvent.click(screen.getByTestId('review-chat'));
+
+      await waitFor(() =>
+        expect(read()).toEqual(['/api/v1/epics/relay-hardening/registers/watches/chat']),
+      );
+      expect(within(screen.getByTestId('side-column')).getByTestId('chat')).toHaveTextContent(
+        'the whole register',
+      );
+    });
+
+    it('shows another chat for another item', async () => {
+      const read = answerChats();
+      render(FindingsReviewModal, {
+        props: { epicId: 'relay-hardening', register: 'findings', review, open: true },
+      });
+      await fireEvent.click(screen.getByTestId('review-chat'));
+      await waitFor(() => expect(read()).toEqual([ITEM_CHAT]));
+
+      await fireEvent.click(screen.getByTestId('review-item-F-0005'));
+
+      await waitFor(() =>
+        expect(read()).toEqual([
+          ITEM_CHAT,
+          '/api/v1/epics/relay-hardening/registers/findings/items/F-0005/chat',
+        ]),
+      );
+      const chat = within(screen.getByTestId('side-column')).getByTestId('chat');
+      expect(chat).toHaveTextContent('F-0005');
+      expect(chat).not.toHaveTextContent('F-0004');
+    });
+
+    it('hides the chat on Escape in the chat and leaves the review open', async () => {
+      answerChats();
+      const onClose = vi.fn();
+      render(FindingsReviewModal, {
+        props: { epicId: 'relay-hardening', register: 'findings', review, open: true, onClose },
+      });
+      const opener = screen.getByTestId('review-chat');
+      await fireEvent.click(opener);
+      const field = await within(screen.getByTestId('side-column')).findByRole('textbox');
+      field.focus();
+
+      await fireEvent.keyDown(field, { key: 'Escape' });
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).not.toBeInTheDocument());
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      await waitFor(() => expect(document.activeElement).toBe(opener));
+    });
+
+    it('closes the review on Escape outside the chat, the chat with it', async () => {
+      answerChats();
+      const onClose = vi.fn();
+      render(FindingsReviewModal, {
+        props: { epicId: 'relay-hardening', register: 'findings', review, open: true, onClose },
+      });
+      await fireEvent.click(screen.getByTestId('review-chat'));
+      await screen.findByTestId('side-column');
+      const row = screen.getByTestId('review-item-F-0004');
+      row.focus();
+
+      await fireEvent.keyDown(row, { key: 'Escape' });
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByTestId('side-column')).not.toBeInTheDocument());
+    });
+
+    it('returns to the item with Hide the chat', async () => {
+      answerChats();
+      render(FindingsReviewModal, {
+        props: { epicId: 'relay-hardening', register: 'findings', review, open: true },
+      });
+      await fireEvent.click(screen.getByTestId('review-chat'));
+      const column = await screen.findByTestId('side-column');
+
+      await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).not.toBeInTheDocument());
+      expect(screen.getByTestId('review-statement')).toBeVisible();
+    });
+
+    it('tells the review that an accepted proposal changed the item, and marks the item', async () => {
+      const proposal = {
+        turn_id: 'T-0002',
+        reply_turn_id: 'T-0001',
+        kind: 'item' as const,
+        summary: 'Watch it instead of fixing it now.',
+        before: 'open',
+        after: 'watch',
+        state: 'open' as const,
+      };
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) =>
+        chatAt(ITEM_CHAT, {
+          state: method === 'POST' ? 'chat.turn' : 'chat.read-back',
+          turns: [
+            {
+              turn_id: 'T-0002',
+              kind: 'proposal',
+              author: 'decompose',
+              status: 'complete',
+              format: 'markdown',
+              untrusted: false,
+              text: proposal.summary,
+              steps: [],
+              refs: [],
+              at: '2026-12-29T10:00:00Z',
+            },
+          ],
+          proposal: {
+            ...proposal,
+            state: String(path).endsWith('/proposal/accept') ? 'applied' : 'open',
+          },
+        }),
+      );
+      const onChatApplied = vi.fn();
+      render(FindingsReviewModal, {
+        props: {
+          epicId: 'relay-hardening',
+          register: 'findings',
+          review,
+          open: true,
+          onChatApplied,
+        },
+      });
+      await fireEvent.click(screen.getByTestId('review-chat'));
+      const column = await screen.findByTestId('side-column');
+      expect(screen.queryByTestId('review-item-changed-F-0004')).not.toBeInTheDocument();
+
+      await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
+
+      await waitFor(() => expect(onChatApplied).toHaveBeenCalledTimes(1));
+      expect(apiClient.request).toHaveBeenCalledWith('POST', `${ITEM_CHAT}/proposal/accept`, {
+        turn_id: 'T-0002',
+      });
+      expect(screen.getByTestId('review-item-changed-F-0004')).toHaveTextContent(
+        'changed in the chat',
+      );
+      expect(screen.queryByTestId('review-item-changed-F-0005')).not.toBeInTheDocument();
+    });
+
+    it('lets the chat take the space of the dialog where both do not fit', async () => {
+      answerChats();
+      const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(342);
+      try {
+        render(FindingsReviewModal, {
+          props: { epicId: 'relay-hardening', register: 'findings', review, open: true },
+        });
+        await fireEvent.click(screen.getByTestId('review-chat'));
+
+        const column = await screen.findByTestId('side-column');
+        await waitFor(() => expect(column).toHaveClass('side-column--taken'));
+        expect(screen.getByTestId('review-item-column')).not.toBeVisible();
+
+        await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
+
+        await waitFor(() => expect(screen.getByTestId('review-item-column')).toBeVisible());
+      } finally {
+        width.mockRestore();
+      }
+    });
   });
 
   it('stacks its body columns from a container query instead of a viewport breakpoint', async () => {

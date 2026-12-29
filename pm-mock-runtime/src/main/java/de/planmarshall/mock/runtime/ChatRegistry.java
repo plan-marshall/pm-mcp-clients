@@ -309,14 +309,18 @@ final class ChatRegistry {
 
     /**
      * A proposal applied in a chat, handed to the hook that changes its subject's resource: an entry's
-     * description, or an epic's staged rows or decomposition draft. The start a follow-up plan of ended
-     * work opens is not the hook's: {@link ChatFacts#openFollowUp} opens it.
+     * description, an epic's staged rows or decomposition draft, or one item of a register of its review.
+     * The start a follow-up plan of ended work opens is not the hook's: {@link ChatFacts#openFollowUp}
+     * opens it.
      *
      * @param subject what the chat is about
+     * @param below   the path below the epic of what a chat a state of the epic calls is about (its
+     *                decomposition, a register, or a register and one of its items), or {@code null} for
+     *                a chat about the subject itself
      * @param kind    the kind of change
      * @param after   the text after the change, or {@code null}
      */
-    record AppliedProposal(ChatSubject subject, ProposalKind kind, @Nullable String after) {
+    record AppliedProposal(ChatSubject subject, @Nullable String below, ProposalKind kind, @Nullable String after) {
     }
 
     /**
@@ -1879,7 +1883,7 @@ final class ChatRegistry {
             chat.state = ChatStatus.TURN;
         }
         return new Outcome(200, chat.toResource(chat.turns.size()).toMap(), List.of(answered),
-                applyHook(owner(chat.subject, chat.stream), chat.proposal));
+                applyHook(chat, chat.proposal));
     }
 
     /**
@@ -2024,12 +2028,15 @@ final class ChatRegistry {
      * @return the call of the hook that changes the subject's resource when the proposal is applied, or
      *         {@code null} when it is not, or when it is a follow-up, which {@link #openFollowUp} applies
      */
-    private @Nullable Runnable applyHook(ChatSubject subject, ChatProposal proposal) {
+    private @Nullable Runnable applyHook(Chat chat, ChatProposal proposal) {
+        var subject = owner(chat.subject, chat.stream);
         if (proposal.state() != ProposalState.APPLIED || subject.kind() == ChatSubjectKind.DECISION
                 || proposal.kind() == ProposalKind.FOLLOW_UP) {
             return null;
         }
-        var change = new AppliedProposal(subject, proposal.kind(), proposal.after());
+        // A chat a state of the epic calls is named by the epic's id and the path below it.
+        var below = subject.equals(chat.subject) ? null : chat.subject.id().substring(subject.id().length() + 1);
+        var change = new AppliedProposal(subject, below, proposal.kind(), proposal.after());
         return () -> applied.accept(change);
     }
 
@@ -2167,7 +2174,7 @@ final class ChatRegistry {
         if (chat.proposal.entryId() != null) {
             sent.put(ChatProposalEvent.FIELD_ENTRY_ID, chat.proposal.entryId());
         }
-        var outcome = broadcasted(chat, event, sent, applyHook(owner(chat.subject, chat.stream), chat.proposal));
+        var outcome = broadcasted(chat, event, sent, applyHook(chat, chat.proposal));
         if (chat.proposal.state() == ProposalState.ACCEPTED && chat.proposal.kind() == ProposalKind.REVISION
                 && chat.planId != null) {
             // Another device accepted a revision: it is queued exactly as a local accept queues it.

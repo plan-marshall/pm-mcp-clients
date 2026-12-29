@@ -11,7 +11,6 @@
   import WorkListColumn from '../components/WorkListColumn.svelte';
   import UpLink from '../components/UpLink.svelte';
   import FindingsReviewModal from '../components/FindingsReviewModal.svelte';
-  import ChatPanel from '../components/ChatPanel.svelte';
   import Chat from '../components/Chat.svelte';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
@@ -28,7 +27,6 @@
   import { stripControlSequences } from '../utils/outputSafety';
   import {
     apiClient,
-    type ChatReadBack,
     type EpicProcess,
     type EpicResource,
     type EpicWorkRow,
@@ -71,8 +69,6 @@
       review = null;
       reviewOpen = false;
       reviewNotice = '';
-      reviewChat = null;
-      reviewChatOpen = false;
       void loadEpic(true);
     } else if (current && lastLoadedEpicId === null) {
       lastLoadedEpicId = current;
@@ -222,9 +218,6 @@
       .join(' '),
   );
 
-  let reviewChat = $state<ChatReadBack | null>(null);
-  let reviewChatOpen = $state(false);
-  let reviewChatBusy = $state(false);
 
   /** Whether the tokens line shows its plan-by-plan disclosure. */
   let tokensOpen = $state(false);
@@ -334,8 +327,6 @@
       return;
     }
     reviewOpen = false;
-    reviewChatOpen = false;
-    reviewChat = null;
   });
 
   /** The five tabs of the epic's object column, the `! n` badge while findings are new. */
@@ -975,47 +966,13 @@
     if (taken && isShown(opened)) reviewOpen = false;
   }
 
-  async function openReviewChat() {
-    reviewChatBusy = true;
-    try {
-      reviewChat = await apiClient.getChat(`epic:${epicId}`);
-      reviewChatOpen = true;
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewChatBusy = false;
-    }
-  }
-
-  async function sendReviewChat(text: string) {
-    reviewChatBusy = true;
-    try {
-      reviewChat = await apiClient.chatWithSubject(`epic:${epicId}`, text);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewChatBusy = false;
-    }
-  }
-
-  async function answerReviewProposal(accept: boolean) {
-    const turnId = reviewChat?.proposal?.turn_id;
-    if (!turnId) {
-      return;
-    }
-    reviewChatBusy = true;
-    try {
-      reviewChat = await apiClient.answerSubjectChatProposal(`epic:${epicId}`, turnId, accept);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewChatBusy = false;
-    }
-  }
-
-  async function endReviewChat() {
-    reviewChatOpen = false;
-    reviewChat = null;
+  /**
+   * Reads the review again after a proposal accepted in its chat changed an item, so the item shows
+   * its new disposition or text at once.
+   */
+  async function reviewChangedInChat() {
+    await readReviewAgain(openedReview());
+    await loadEpic(false).catch(() => {});
   }
 </script>
 
@@ -1526,27 +1483,9 @@
   onBack={leaveDraft}
   onAcceptRemaining={acceptRemaining}
   onCommit={commitReview}
-  onChat={openReviewChat}
+  onChatApplied={() => void reviewChangedInChat()}
   onClose={() => (reviewOpen = false)}
 />
-
-{#if reviewChatOpen}
-  <ChatPanel
-    open={true}
-    role={reviewChat?.role ?? ''}
-    subject={reviewChat?.subject_id ?? epicId}
-    turns={reviewChat?.turns ?? []}
-    proposal={reviewChat?.proposal ?? null}
-    available={reviewChat !== null}
-    busy={reviewChatBusy}
-    onSend={sendReviewChat}
-    onEnd={endReviewChat}
-    onAccept={() => answerReviewProposal(true)}
-    onReject={() => answerReviewProposal(false)}
-    onToggle={openReviewChat}
-    onClose={() => (reviewChatOpen = false)}
-  />
-{/if}
 
 <style>
   /*

@@ -36,6 +36,11 @@
     proposalRejectLabel?: string | null;
     /** Told once when the chat's follow-up proposal is applied, so the view refreshes what it lists. */
     onfollowupopened?: () => void;
+    /**
+     * Told once when a proposal of the chat is applied to its subject (a draft, an item of a
+     * register), so the view reads what the chat changed. A follow-up is `onfollowupopened`'s.
+     */
+    onapplied?: () => void;
     onhide?: () => void;
     onnew?: () => void;
     /** The project of the subject, which a dictation into the composer names. */
@@ -58,6 +63,7 @@
     proposalAcceptLabel = null,
     proposalRejectLabel = null,
     onfollowupopened,
+    onapplied,
     onhide,
     onnew,
     project = null,
@@ -124,8 +130,8 @@
     }
     subscribedStore = store;
     // A store swap is another subject: the follow-up guard belongs to the chat, not the component.
-    followUpSeeded = false;
-    toldFollowUp = '';
+    appliedSeeded = false;
+    toldApplied = '';
     let chatId: string | null = null;
     return store.subscribe((value) => {
       const nextId = value.chat?.id ?? null;
@@ -160,10 +166,10 @@
   /** The last proposal turn announced, seeded from the first snapshot so an open one is silent. */
   let announcedProposalId: string | null = null;
   let proposalSeeded = false;
-  /** The follow-up proposal whose start opening the view was told about, so it is told once. */
-  let toldFollowUp = '';
-  /** Whether the chat's first snapshot seeded the follow-up guard, so an old start is not told again. */
-  let followUpSeeded = false;
+  /** The applied proposal the view was told about, so it is told once. */
+  let toldApplied = '';
+  /** Whether the chat's first snapshot seeded that guard, so an old proposal is not told again. */
+  let appliedSeeded = false;
 
   /**
    * Writes an announcement into the polite region. A live region announces only a change, so the same
@@ -197,6 +203,9 @@
   function kindMarkOf(kind: ChatTarget['kind']): Kind {
     switch (kind) {
       case 'epic':
+      case 'decomposition':
+      case 'register':
+      case 'item':
         return 'epic';
       case 'decision':
         return 'decision';
@@ -213,6 +222,12 @@
       case 'entry':
       case 'decision':
         return { kind: target.kind, id: target.id };
+      // A chat a state of the epic calls is about the epic until its own read names its subject.
+      case 'decomposition':
+      case 'register':
+        return { kind: 'epic', id: target.id };
+      case 'item':
+        return { kind: 'epic', id: target.epicId };
     }
   }
 
@@ -584,24 +599,29 @@
   });
 
   $effect(() => {
-    // Accepting a follow-up opens the start of a new plan: the view that mounts the chat refreshes
-    // what it lists, once per applied proposal. The first snapshot of a chat seeds the guard, so a
-    // follow-up already applied when the chat opens is not told again.
+    // An applied proposal changed what the view shows: a follow-up opened the start of a new plan,
+    // any other one changed the chat's subject. The view that mounts the chat reads it again, once
+    // per applied proposal. The first snapshot of a chat seeds the guard, so a proposal already
+    // applied when the chat opens is not told again.
     const chat = chatState.chat;
     if (!chat) return;
     const proposal = chat.proposal;
-    const applied = proposal?.kind === 'follow_up' && proposal.state === 'applied';
+    const applied = proposal?.state === 'applied';
     const identity = applied ? `${chat.id}:${proposal.turn_id}` : '';
-    if (!followUpSeeded) {
-      followUpSeeded = true;
-      toldFollowUp = identity;
+    if (!appliedSeeded) {
+      appliedSeeded = true;
+      toldApplied = identity;
       return;
     }
-    if (!applied || toldFollowUp === identity) {
+    if (!applied || toldApplied === identity) {
       return;
     }
-    toldFollowUp = identity;
-    onfollowupopened?.();
+    toldApplied = identity;
+    if (proposal?.kind === 'follow_up') {
+      onfollowupopened?.();
+    } else {
+      onapplied?.();
+    }
   });
 
   onDestroy(() => {
