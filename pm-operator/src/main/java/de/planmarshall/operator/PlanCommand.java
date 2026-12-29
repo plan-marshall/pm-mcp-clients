@@ -234,6 +234,20 @@ public final class PlanCommand implements Callable<Integer> {
         return watch ? "--watch" : null;
     }
 
+    /**
+     * Prints a local refusal of a verb run as one shell command on stderr, where every refusal goes
+     * ({@code 03-dialogues.adoc#refusals}), so stdout carries none of it.
+     *
+     * @param err  the verb's error output
+     * @param line the refusal's text in the operator's locale
+     * @return the exit code of a refusal
+     */
+    private static int refuse(PrintWriter err, String line) {
+        err.println(line);
+        err.flush();
+        return PmOperator.EXIT_FAILURE;
+    }
+
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
