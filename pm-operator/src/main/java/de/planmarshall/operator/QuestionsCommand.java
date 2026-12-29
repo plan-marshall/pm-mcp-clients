@@ -12,6 +12,8 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +25,7 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -36,6 +39,8 @@ import picocli.CommandLine.Spec;
 @OperatorVerb
 public final class QuestionsCommand implements Callable<Integer> {
 
+    private static final String ANSWER_COMMAND = "answer <id>";
+    private static final String KEY_COUNT = "count";
     private static final String COMMON_UNKNOWN = "common.unknown";
 
     private final OperatorContext context;
@@ -75,54 +80,96 @@ public final class QuestionsCommand implements Callable<Integer> {
             // An id is short only where no other open decision carries it, also outside the filter.
             var addresses = project == null && plan == null ? DecisionAddress.of(parsed)
                                 : DecisionAddress.openDecisions(context.runtime(true));
-            printQuestions(out, parsed, addresses, context.clientEnvironment().locale(), context.clock());
+            printQuestions(out, parsed, addresses, context.clientEnvironment().locale(), context.clock(),
+                                context.isConsoleActive());
             return 0;
         }
         throw new OperatorRefusedException("questions", response);
     }
 
     private static void printQuestions(PrintWriter out, @Nullable Object parsed,
-                        @Nullable List<DecisionAddress> addresses, String locale, Clock clock) {
+                        @Nullable List<DecisionAddress> addresses, String locale, Clock clock, boolean console) {
         if (parsed instanceof List<?> list && !list.isEmpty()) {
             boolean allWaivers = list.stream().allMatch(item -> item instanceof Map<?, ?> m
                                 && isWaiver(m, text(m.get("id"))));
 
             if (allWaivers) {
                 out.println(MessageCatalogue.format(locale, "operator.questions.waivers_pending",
-                                    Map.of("count", list.size())));
+                                    Map.of(KEY_COUNT, list.size())));
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.questions.open_pending",
-                                    Map.of("count", list.size())));
+                                    Map.of(KEY_COUNT, list.size())));
             }
 
+            // Each column is as wide as its longest cell, so a waiver and a question stand in the
+            // same columns and the phase never reads as a part of the scope before it.
+            var columns = columnsOf(list, addresses, locale);
             for (var item : list) {
-                printQuestionItem(out, item, addresses, locale, clock);
+                printQuestionItem(out, item, addresses, locale, clock, columns);
             }
+            // The list names the command that answers one, as needs and find do on their rows.
+            out.println(MessageCatalogue.format(locale, "operator.questions.answer_hint",
+                                Map.of("command", console ? ANSWER_COMMAND : "pm-operator " + ANSWER_COMMAND)));
         } else {
             out.println(MessageCatalogue.format(locale, "operator.questions.none", Map.of()));
         }
         out.flush();
     }
 
+    /** The widths of the id and the scope column of one list. */
+    private record Columns(int id, int scope) {
+
+        String row(String id, String scope, String rest) {
+            return "  " + pad(id, this.id) + "  " + pad(scope, this.scope) + "  " + rest;
+        }
+
+        String below(String text) {
+            return " ".repeat(2 + id + 2) + text;
+        }
+
+        private static String pad(String text, int width) {
+            return text + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(text)));
+        }
+    }
+
+    private static Columns columnsOf(List<?> list, @Nullable List<DecisionAddress> addresses, String locale) {
+        int id = 0;
+        int scope = 0;
+        for (var item : list) {
+            if (item instanceof Map<?, ?> q) {
+                id = Math.max(id, TuiLayout.displayWidth(addressOf(q, addresses)));
+                scope = Math.max(scope, TuiLayout.displayWidth(scopeOf(q, locale)));
+            }
+        }
+        return new Columns(id, scope);
+    }
+
     private static void printQuestionItem(PrintWriter out, Object item, @Nullable List<DecisionAddress> addresses,
-                        String locale, Clock clock) {
+                        String locale, Clock clock, Columns columns) {
         if (!(item instanceof Map<?, ?> q)) {
             out.println("  " + OutputSafety.stripControlSequences(String.valueOf(item)));
             return;
         }
         var id = addressOf(q, addresses);
-        var scope = scopeOf(q);
+        var scope = scopeOf(q, locale);
         var title = titleOf(q);
         var waitingStr = waitingSince(q, locale, clock);
         if (isWaiver(q, text(q.get("id")))) {
-            printWaiver(out, q, locale, id, scope, title, waitingStr);
+            printWaiver(out, q, locale, columns.row(id, scope, ""), columns.below(quoted(title, waitingStr)));
         } else {
-            printDecision(out, q, locale, id, scope, title, waitingStr);
+            printDecision(out, q, locale, new Shown(id, scope, title, waitingStr), columns);
         }
     }
 
-    private static void printWaiver(PrintWriter out, Map<?, ?> q, String locale, String id, String scope,
-                        String title, String waitingStr) {
+    /** What one row of the list shows of a decision. */
+    private record Shown(String id, String scope, String title, String waiting) {
+    }
+
+    private static String quoted(String title, String waiting) {
+        return title.isEmpty() ? "" : "\"" + title + "\"" + waiting;
+    }
+
+    private static void printWaiver(PrintWriter out, Map<?, ?> q, String locale, String rowStart, String below) {
         var gate = q.get("waiver_gate");
         if (gate == null) {
             gate = q.get("gate");
@@ -132,14 +179,13 @@ public final class QuestionsCommand implements Callable<Integer> {
                             ? Display.gate(locale, OutputSafety.stripControlSequences(gate.toString()))
                             : gateFallback;
         var waiverPrefix = MessageCatalogue.format(locale, "operator.questions.waiver_prefix", Map.of());
-        out.printf("  %-4s  %-15s %s %s%n", id, scope, waiverPrefix, gateStr);
-        if (!title.isEmpty()) {
-            out.printf("        \"%s\"%s%n", title, waitingStr);
+        out.println(rowStart + waiverPrefix + " " + gateStr);
+        if (!below.isBlank()) {
+            out.println(below);
         }
     }
 
-    private static void printDecision(PrintWriter out, Map<?, ?> q, String locale, String id, String scope,
-                        String title, String waitingStr) {
+    private static void printDecision(PrintWriter out, Map<?, ?> q, String locale, Shown shown, Columns columns) {
         var phase = q.get("asking_phase");
         if (phase == null) {
             phase = q.get("phase");
@@ -159,17 +205,17 @@ public final class QuestionsCommand implements Callable<Integer> {
 
         var metaParts = List.of(phaseStr, blocksWord, revWord).stream()
                             .filter(s -> s != null && !s.isBlank()).toList();
-        out.printf("  %-6s %-15s %s%n", id, scope, String.join(Glyphs.SEP, metaParts));
+        out.println(columns.row(shown.id(), shown.scope(), String.join(Glyphs.SEP, metaParts)).stripTrailing());
         var recommendation = ConsoleNotice.reversibleRecommendation(JsonTree.asObject(q));
         if (recommendation == null) {
-            out.printf("         \"%s\"%s%n", title, waitingStr);
+            out.println(columns.below("\"" + shown.title() + "\"" + shown.waiting()));
             return;
         }
         // The dialogue hides the recommendation of a costly decision behind a key, so the list names
         // only one that can be undone.
-        out.printf("         \"%s\"%n", title);
-        out.printf("         %s%s%n", MessageCatalogue.format(locale, "operator.questions.recommended",
-                            Map.of("option", TerminalSanitizer.sanitizeLine(recommendation))), waitingStr);
+        out.println(columns.below("\"" + shown.title() + "\""));
+        out.println(columns.below(MessageCatalogue.format(locale, "operator.questions.recommended",
+                            Map.of("option", TerminalSanitizer.sanitizeLine(recommendation))) + shown.waiting()));
     }
 
     /** The short id, or the full address where the same id waits in another scope as well. */
@@ -188,13 +234,38 @@ public final class QuestionsCommand implements Callable<Integer> {
                             || "waiver".equalsIgnoreCase(String.valueOf(q.get("kind")));
     }
 
-    private static String scopeOf(Map<?, ?> q) {
-        var scopeObj = q.get("subject");
-        if (scopeObj == null) {
-            var planVal = q.get("plan");
-            scopeObj = planVal != null ? "plan " + planVal : q.get("scope");
+    /**
+     * The scope of a decision in the words of the interface language: the kind's word of the
+     * catalogue and the name, never the text the runtime serves as {@code subject}, which is English
+     * ({@code 01-commands.adoc}: only names are the same in every language).
+     *
+     * @param q      the decision as served
+     * @param locale the interface locale
+     * @return the scope's cell
+     */
+    private static String scopeOf(Map<?, ?> q, String locale) {
+        var subject = text(q.get("subject"));
+        var scope = text(q.get("scope"));
+        var plan = text(q.get("plan"));
+        if (scope.isEmpty() && !plan.isEmpty()) {
+            scope = "plan";
         }
-        return text(scopeObj);
+        if ("setup".equals(scope) && q.get("project") != null) {
+            return MessageCatalogue.format(locale, "operator.questions.scope.setup",
+                                Map.of("project", text(q.get("project"))));
+        }
+        var kindKey = "common.kind." + scope;
+        if (scope.isEmpty() || !MessageCatalogue.hasKey(locale, kindKey)) {
+            return subject.isEmpty() ? scope : subject;
+        }
+        String name;
+        if ("plan".equals(scope) && !plan.isEmpty()) {
+            name = plan;
+        } else {
+            name = subject.startsWith(scope + " ") ? subject.substring(scope.length() + 1) : subject;
+        }
+        var word = MessageCatalogue.format(locale, kindKey, Map.of());
+        return name.isEmpty() ? word : word + " " + name;
     }
 
     private static String titleOf(Map<?, ?> q) {
@@ -210,7 +281,15 @@ public final class QuestionsCommand implements Callable<Integer> {
         if (deliveredAt == null) {
             return "";
         }
-        var ws = Display.eventTime(OutputSafety.stripControlSequences(deliveredAt.toString()), clock);
+        // The moment with its day: a bare clock time only for a question of today
+        // (texts-and-languages.adoc, a moment).
+        var raw = OutputSafety.stripControlSequences(deliveredAt.toString());
+        String ws;
+        try {
+            ws = Display.time(locale, Instant.parse(raw.trim()), Display.TimeStyle.SHORT, clock);
+        } catch (DateTimeParseException _) {
+            ws = raw;
+        }
         return ws.isEmpty() ? "" : "   " + MessageCatalogue.format(locale, "operator.questions.waiting_since",
                             Map.of("time", ws));
     }

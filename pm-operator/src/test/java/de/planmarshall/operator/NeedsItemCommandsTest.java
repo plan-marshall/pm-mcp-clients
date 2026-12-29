@@ -245,7 +245,7 @@ class NeedsItemCommandsTest {
         var decision = item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + SCOPE + "/decisions/" + id + "%1B%5B2J", null,
                             null, null, "plan");
 
-        var row = OverviewFormatting.printedNeedsRow(1, decision, "en", Clock.systemUTC(), 120);
+        var row = OverviewFormatting.printedNeedsRow(1, decision, "en", Clock.systemUTC(), false);
 
         assertAll(
                             () -> assertTrue(row.contains("answer " + id), row),
@@ -266,7 +266,7 @@ class NeedsItemCommandsTest {
                             item(NeedsOperatorKind.DECISION, "/api/v1/plans/" + other + "/decisions/" + alone, null, null, null,
                                                 "plan"));
 
-        var rows = OverviewFormatting.printedNeedsRows(items, 1, "en", Clock.systemUTC(), 200, false).stream()
+        var rows = OverviewFormatting.printedNeedsRows(items, 1, "en", Clock.systemUTC(), false).stream()
                             .map(TestText::plain).map(String::stripTrailing).toList();
 
         assertAll(

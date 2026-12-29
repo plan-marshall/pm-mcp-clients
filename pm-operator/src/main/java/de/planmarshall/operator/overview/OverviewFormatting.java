@@ -670,79 +670,54 @@ public final class OverviewFormatting {
 
     /**
      * Formats the printed need rows for the scrollback ({@code needs}, {@code status} and the
-     * printed epic): each column is sized once from the widest value of the rows printed, so a
-     * later column starts at the same cell offset on every row; the command is always whole. The
-     * subject and optional columns give way first, then the act column when the printed number plus
-     * the command alone leave no room; a command that still exceeds the width stays whole and
-     * overflows.
+     * printed epic): each column is as wide as the widest value of the rows printed, so a later
+     * column starts at the same cell offset on every row. Nothing is cut: the one writer of printed
+     * lines breaks a row that is wider than the terminal.
      *
      * @param items       the items in print order
      * @param firstNumber the number of the first item
      * @param locale      the interface locale
      * @param clock       the reference clock
-     * @param width       the maximum columns each line may occupy
      * @param ascii       whether the output alphabet is ASCII
      * @return the printed rows in item order
      */
     public static List<String> printedNeedsRows(List<NeedsOperatorItem> items, int firstNumber, String locale,
-                        Clock clock, int width, boolean ascii) {
+                        Clock clock, boolean ascii) {
         var sharedIds = sharedDecisionIds(items);
         var parts = new ArrayList<PrintedNeedParts>(items.size());
         for (int index = 0; index < items.size(); index++) {
             parts.add(printedNeedsParts(firstNumber + index, items.get(index), sharedIds, locale, clock, ascii));
         }
-        var columns = printedNeedsColumns(parts, width);
+        var columns = printedNeedsColumns(parts);
         var rows = new ArrayList<String>(parts.size());
         for (var part : parts) {
-            rows.add(renderPrintedNeedsRow(part, columns, ascii));
+            rows.add(renderPrintedNeedsRow(part, columns));
         }
         return List.copyOf(rows);
     }
 
     /**
-     * Formats one printed need row for the scrollback ({@code needs}, {@code status} and the printed
-     * epic): the number in reserved width, the act verb, the decision or waiver id, the subject,
-     * the scope, the age and the command. The subject and optional columns give way first, then the
-     * act column when the printed number plus the command alone leave no room; the command is always
-     * whole and overflows only when the number and the command alone exceed the width.
+     * Formats one printed need row for the final output alphabet: the number, the act verb, the
+     * decision or waiver id, the scope, the subject, the age and the command, each whole.
      *
      * @param number the item's number, from 1
      * @param item   the item
      * @param locale the interface locale
      * @param clock  the reference clock
-     * @param width  the maximum columns the line may occupy
-     * @return the printed row
-     */
-    public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock,
-                        int width) {
-        return printedNeedsRow(number, item, locale, clock, width, false);
-    }
-
-    /**
-     * Formats a printed need row for the final output alphabet. Under the ASCII table the fields
-     * are converted before their visible width is measured, so an ellipsis that becomes three dots
-     * or a transliterated umlaut never pushes the row past {@code width}.
-     *
-     * @param number the item's number, from 1
-     * @param item   the item
-     * @param locale the interface locale
-     * @param clock  the reference clock
-     * @param width  the maximum columns the line may occupy
      * @param ascii  whether the output alphabet is ASCII
      * @return the printed row
      */
     public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock,
-                        int width, boolean ascii) {
+                        boolean ascii) {
         var part = printedNeedsParts(number, item, Set.of(), locale, clock, ascii);
-        return renderPrintedNeedsRow(part, printedNeedsColumns(List.of(part), width), ascii);
+        return renderPrintedNeedsRow(part, printedNeedsColumns(List.of(part)));
     }
 
     private record PrintedNeedParts(int number, String act, String id, String scope, String subject,
     String age, String command) {
     }
 
-    private record PrintedNeedsColumns(int numberWidth, int actWidth, boolean id, boolean scope, boolean age,
-    int subjectWidth) {
+    private record PrintedNeedsColumns(int number, int act, int id, int scope, int subject, int age) {
     }
 
     private static PrintedNeedParts printedNeedsParts(int number, NeedsOperatorItem item, Set<String> sharedIds,
@@ -758,157 +733,64 @@ public final class OverviewFormatting {
         return new PrintedNeedParts(number, act, id, scope, subject, age, command);
     }
 
-    private record PrintedNeedMeasure(int numberWidth, int actWidth, int maxCommand, boolean id, boolean scope,
-    boolean age, boolean anySubject) {
-    }
-
-    private record OptionalColumns(boolean id, boolean scope, boolean age) {
-
-        boolean any() {
-            return id || scope || age;
-        }
-
-        OptionalColumns dropNext() {
-            if (age) {
-                return new OptionalColumns(id, scope, false);
-            }
-            if (scope) {
-                return new OptionalColumns(id, false, false);
-            }
-            return new OptionalColumns(false, false, false);
-        }
-    }
-
-    private static PrintedNeedsColumns printedNeedsColumns(List<PrintedNeedParts> parts, int width) {
-        int target = Math.max(20, width);
-        var measure = measurePrintedNeeds(parts);
-        var optional = new OptionalColumns(measure.id(), measure.scope(), measure.age());
-        int subjectMin = measure.anySubject() ? 6 : 0;
-        int subject = subjectWidth(target, measure.numberWidth(), measure.actWidth(), optional, measure.maxCommand());
-        while (subject < subjectMin && optional.any()) {
-            optional = optional.dropNext();
-            subject = subjectWidth(target, measure.numberWidth(), measure.actWidth(), optional, measure.maxCommand());
-        }
-        int actWidth = measure.actWidth();
-        while (subject < subjectMin && actWidth > 1) {
-            actWidth = Math.max(1, actWidth - (subjectMin - subject));
-            subject = subjectWidth(target, measure.numberWidth(), actWidth, optional, measure.maxCommand());
-        }
-        if (subject < -1 && actWidth > 0) {
-            actWidth = 0;
-            subject = subjectWidth(target, measure.numberWidth(), actWidth, optional, measure.maxCommand());
-        }
-        return new PrintedNeedsColumns(measure.numberWidth(), actWidth, optional.id(), optional.scope(),
-                            optional.age(), Math.max(0, subject));
-    }
-
-    private static PrintedNeedMeasure measurePrintedNeeds(List<PrintedNeedParts> parts) {
-        int numberWidth = 2;
-        int actWidth = 1;
-        int maxCommand = 0;
-        boolean id = false;
-        boolean scope = false;
-        boolean age = false;
-        boolean anySubject = false;
+    /**
+     * The columns of the printed need rows: each as wide as its longest cell. Nothing is cut; a row
+     * wider than the terminal is broken by the one writer of printed lines.
+     */
+    private static PrintedNeedsColumns printedNeedsColumns(List<PrintedNeedParts> parts) {
+        int number = 2;
+        int act = 0;
+        int id = 0;
+        int scope = 0;
+        int subject = 0;
+        int age = 0;
         for (var part : parts) {
-            numberWidth = Math.max(numberWidth, Integer.toString(part.number()).length());
-            actWidth = Math.max(actWidth, TuiLayout.displayWidth(part.act()));
-            maxCommand = Math.max(maxCommand, TuiLayout.displayWidth(part.command()));
-            id = id || !part.id().isBlank();
-            scope = scope || !part.scope().isBlank();
-            age = age || !part.age().isBlank();
-            anySubject = anySubject || !part.subject().isBlank();
+            number = Math.max(number, Integer.toString(part.number()).length());
+            act = Math.max(act, TuiLayout.displayWidth(part.act()));
+            id = Math.max(id, TuiLayout.displayWidth(part.id()));
+            scope = Math.max(scope, TuiLayout.displayWidth(part.scope()));
+            subject = Math.max(subject, TuiLayout.displayWidth(part.subject()));
+            age = Math.max(age, TuiLayout.displayWidth(part.age()));
         }
-        return new PrintedNeedMeasure(numberWidth, actWidth, maxCommand, id, scope, age, anySubject);
+        return new PrintedNeedsColumns(number, act, id, scope, subject, age);
     }
 
-    private static int subjectWidth(int target, int numberWidth, int actWidth, OptionalColumns optional,
-                        int maxCommand) {
-        int widths = (optional.id() ? 6 : 0) + (optional.scope() ? 8 : 0) + (optional.age() ? 6 : 0);
-        int act = actWidth > 0 ? 1 : 0;
-        int columns = 2 + act + (optional.id() ? 1 : 0) + (optional.scope() ? 1 : 0)
-                            + (optional.age() ? 1 : 0);
-        int fixed = numberWidth + Math.max(0, actWidth) + maxCommand + widths + columns;
-        return target - fixed;
-    }
-
-    private static String renderPrintedNeedsRow(PrintedNeedParts part, PrintedNeedsColumns columns,
-                        boolean ascii) {
+    private static String renderPrintedNeedsRow(PrintedNeedParts part, PrintedNeedsColumns columns) {
         var cells = new ArrayList<String>();
         var number = Integer.toString(part.number());
-        cells.add(" ".repeat(Math.max(0, columns.numberWidth() - number.length())) + number);
-        if (columns.actWidth() > 0) {
-            cells.add(padPrinted(part.act(), columns.actWidth(), ascii));
-        }
-        if (columns.id()) {
-            cells.add(padPrinted(part.id(), 6, ascii));
-        }
-        if (columns.scope()) {
-            cells.add(padPrinted(part.scope(), 8, ascii));
-        }
-        if (columns.subjectWidth() > 0) {
-            cells.add(padPrinted(part.subject(), columns.subjectWidth(), ascii));
-        }
-        if (columns.age()) {
-            cells.add(padLeftPrinted(part.age(), 6, ascii));
-        }
-        var line = new StringBuilder(String.join(" ", cells));
+        cells.add(" ".repeat(Math.max(0, columns.number() - number.length())) + number);
+        addCell(cells, part.act(), columns.act(), false);
+        addCell(cells, part.id(), columns.id(), false);
+        addCell(cells, part.scope(), columns.scope(), false);
+        addCell(cells, part.subject(), columns.subject(), false);
+        addCell(cells, part.age(), columns.age(), true);
         if (!part.command().isEmpty()) {
-            line.append(' ').append(part.command());
+            cells.add(part.command());
         }
-        return line.toString();
+        return String.join(" ", cells).stripTrailing();
+    }
+
+    /** Adds a cell padded to its column; a column no row fills is left out. */
+    private static void addCell(List<String> cells, String text, int width, boolean right) {
+        if (width <= 0) {
+            return;
+        }
+        var padding = " ".repeat(Math.max(0, width - TuiLayout.displayWidth(text)));
+        cells.add(right ? padding + text : text + padding);
     }
 
     private static String printedText(String text, boolean ascii) {
         return ascii ? Glyphs.ascii(text) : text;
     }
 
-    private static String truncatePrinted(String text, int maxColumns, boolean ascii) {
-        if (TuiLayout.displayWidth(text) <= maxColumns) {
-            return text;
-        }
-        var suffix = ascii ? "..." : Glyphs.ELLIPSIS;
-        int suffixWidth = TuiLayout.displayWidth(suffix);
-        if (maxColumns <= suffixWidth) {
-            return maxColumns >= suffixWidth ? suffix : "";
-        }
-        int budget = maxColumns - suffixWidth;
-        var head = new StringBuilder();
-        int used = 0;
-        int index = 0;
-        while (index < text.length()) {
-            int codePoint = text.codePointAt(index);
-            int cells = Math.max(0, WCWidth.wcwidth(codePoint));
-            if (used + cells > budget) {
-                break;
-            }
-            head.appendCodePoint(codePoint);
-            used += cells;
-            index += Character.charCount(codePoint);
-        }
-        return head.append(suffix).toString();
-    }
-
-    private static String padPrinted(String text, int width, boolean ascii) {
-        var safe = truncatePrinted(text, width, ascii);
-        int padding = width - TuiLayout.displayWidth(safe);
-        return padding <= 0 ? safe : safe + " ".repeat(padding);
-    }
-
-    private static String padLeftPrinted(String text, int width, boolean ascii) {
-        var safe = truncatePrinted(text, width, ascii);
-        int padding = width - TuiLayout.displayWidth(safe);
-        return padding <= 0 ? safe : " ".repeat(padding) + safe;
-    }
-
     /**
      * @param item the item
      * @param locale the interface locale
      * @param clock the reference clock
-     * @return the printed row fitted to 80 columns
+     * @return the printed row, whole
      */
     public static String printedNeedsRow(int number, NeedsOperatorItem item, String locale, Clock clock) {
-        return printedNeedsRow(number, item, locale, clock, 80, false);
+        return printedNeedsRow(number, item, locale, clock, false);
     }
 
     /**

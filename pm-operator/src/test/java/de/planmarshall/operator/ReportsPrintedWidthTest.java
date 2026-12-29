@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -19,7 +20,6 @@ import java.io.StringWriter;
 import java.nio.file.Path;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +27,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-@DisplayName("printed reports fit 80 columns and keep the open hint whole (TE-205)")
+@DisplayName("printed reports cut nothing: subject, body and open hint are whole (TE-205, CR2-048)")
 class ReportsPrintedWidthTest {
 
     @TempDir
@@ -53,8 +53,8 @@ class ReportsPrintedWidthTest {
     }
 
     @Test
-    @DisplayName("every printed reports line fits 80 cells and no hint splits inside its id")
-    void printedRowsFitEighty() throws Exception {
+    @DisplayName("a long body and its hint stand whole on the line below the row")
+    void printedRowsAreWhole() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/reports".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
@@ -79,12 +79,8 @@ class ReportsPrintedWidthTest {
         assertAll(
                             () -> assertEquals(0, code, plain),
                             () -> assertTrue(plain.contains("reports open rep-0143"), plain),
-                            () -> {
-                                for (var line : plain.split("\n")) {
-                                    assertTrue(TuiLayout.displayWidth(line) <= 80,
-                                                        "line wider than 80 cells (" + TuiLayout.displayWidth(line)
-                                                                            + "): " + line);
-                                }
-                            });
+                            () -> assertTrue(plain.contains("until the operator toggles the body display control."), plain),
+                            () -> assertTrue(plain.contains("started by relay-hardening (2 of 3 at once)"), plain),
+                            () -> assertFalse(plain.contains("\u2026"), plain));
     }
 }

@@ -4503,11 +4503,13 @@ public final class OverviewFullScreenApp {
                 openSystem(null, null, null);
                 return pushSystemSection(SystemLevel.Section.CLEANUP);
             }
-            if (planId != null && openPlan(runtime, planId, null)) {
-                return true;
+            // A report opens what it is about: a plan that cannot be shown is said so, and the
+            // report stays unread; its epic or project is never opened in its place without a word.
+            if (planId != null) {
+                return openPlan(runtime, planId, null);
             }
-            if (epicId != null && openEpicView(epicId)) {
-                return true;
+            if (epicId != null) {
+                return openEpicView(epicId);
             }
             // A project level the runtime did not serve shows nothing, so the report stays unread.
             return !report.from().isSystem() && openProject(runtime, report.from().projectId(), false, null);

@@ -221,7 +221,7 @@ final class StatusCommand implements Callable<Integer> {
             out.println(MessageCatalogue.format(locale, "operator.needs.title",
                                 Map.of(TOTAL, scoped ? items.size() : load.total())));
             var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(), 80, ascii)) {
+            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(), ascii)) {
                 out.println(row);
             }
         }
