@@ -1193,6 +1193,27 @@ describe('WorkControlPanel component', () => {
       expect(request.mock.calls.filter(([, path]) => String(path).endsWith('/chat'))).toEqual([]);
     });
 
+    it('keeps how the plan ended when the chat act opens the page of an ended plan', async () => {
+      const endedPlan = { plan_id: 'codeberg-issues', outcome: 'merged' } as NonNullable<
+        ReturnType<typeof makeRuntimeState>['selectedPlanEnded']
+      >;
+      runtimeStore.update((state) => ({ ...state, selectedPlanEnded: endedPlan }));
+
+      render(WorkControlPanel, {
+        props: {
+          subjectId: 'codeberg-issues',
+          subjectKind: 'plan',
+          ended: true,
+          projectId: 'pm-mcp-clients',
+        },
+      });
+      await fireEvent.click(await screen.findByTestId('action-chat'));
+
+      await waitFor(() => expect(get(runtimeStore).chatOpen).toBe(true));
+      expect(window.location.pathname).toBe('/plans/codeberg-issues');
+      expect(get(runtimeStore).selectedPlanEnded).toEqual(endedPlan);
+    });
+
     it.each([
       { name: 'running work', ended: false },
       { name: 'ended work', ended: true },

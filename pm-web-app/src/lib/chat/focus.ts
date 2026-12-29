@@ -25,10 +25,15 @@ export async function returnFocusAfterChat(
 
 /**
  * @param acts the element that holds the acts of the page's own subject
- * @returns the chat act among them, or `null` where the bar does not show it
+ * @returns the chat act among them; where the bar keeps it in its closed menu, the control that
+ *   opens that menu; `null` where the bar offers no chat
  */
 export function chatActIn(acts: HTMLElement | null): HTMLElement | null {
-  return acts?.querySelector<HTMLElement>('[data-act="chat"]') ?? null;
+  return (
+    acts?.querySelector<HTMLElement>('[data-act="chat"]') ??
+    acts?.querySelector<HTMLElement>('[data-menu-acts~="chat"]') ??
+    null
+  );
 }
 
 /**

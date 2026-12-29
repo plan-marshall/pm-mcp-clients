@@ -430,10 +430,12 @@ final class ChatRegistry {
         if (outcome == null) {
             return false;
         }
-        publishEvents(outcome.events());
+        // The subject's resource changes before the event that tells of it: a client that reads the
+        // resource on the event finds the change.
         if (outcome.then() != null) {
             outcome.then().run();
         }
+        publishEvents(outcome.events());
         response.json(outcome.status(), outcome.body());
         return true;
     }
@@ -2071,10 +2073,10 @@ final class ChatRegistry {
         } catch (IOException | IllegalArgumentException e) {
             outcome = refused(ApiErrorCode.INVALID_ARGUMENTS, e.getMessage());
         }
-        outcome.events().forEach(broadcaster);
         if (outcome.then() != null) {
             outcome.then().run();
         }
+        outcome.events().forEach(broadcaster);
         response.json(outcome.status(), outcome.body());
         return true;
     }
@@ -2583,7 +2585,7 @@ final class ChatRegistry {
      * @param status the HTTP status
      * @param body   the JSON body
      * @param events the events, in order
-     * @param then   what plays after the events, before the answer is written, or {@code null}
+     * @param then   what plays before the events are sent and the answer is written, or {@code null}
      */
     private record Outcome(int status, Map<String, Object> body, List<ChatEvent> events, @Nullable Runnable then) {
 

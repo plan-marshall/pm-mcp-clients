@@ -907,6 +907,71 @@ describe('StartView', () => {
         return request;
       }
 
+      it('keeps the chat the entry\'s for a cut that was committed before it was read', async () => {
+        vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue({ ...CUT, status: 'commit' });
+        const request = await openDraft(() => draftChat(null));
+
+        await fireEvent.click(screen.getByTestId('decomposition-chat'));
+
+        await vi.waitFor(() =>
+          expect(
+            request.mock.calls.some(([, address]) => String(address).includes('/entries/')),
+          ).toBe(true),
+        );
+        expect(request).not.toHaveBeenCalledWith('GET', DRAFT_CHAT);
+      });
+
+      it('drops a read of the draft that an instruction overtook', async () => {
+        let answerRead: ((cut: typeof CUT) => void) | null = null;
+        let accepted = false;
+        const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
+        const request = await openDraft((_method, address) => {
+          accepted = accepted || address.endsWith('/proposal/accept');
+          return draftChat(accepted ? 'applied' : 'open');
+        });
+        await fireEvent.click(screen.getByTestId('decomposition-chat'));
+        const chat = await screen.findByTestId('chat');
+        // The read the accepted proposal starts stays open until the instruction was answered.
+        read.mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              answerRead = resolve;
+            }),
+        );
+        await fireEvent.click(await within(chat).findByRole('button', { name: 'Accept' }));
+        await vi.waitFor(() => expect(answerRead).not.toBeNull());
+        const newer: EpicDecomposition = {
+          ...CUT,
+          revision: CUT.revision + 2,
+          findings: [
+            {
+              severity: 'error',
+              rule: 'empty_workstream',
+              affected_plans: [],
+              message: 'the workstream has no plan',
+            },
+          ],
+        };
+        const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(newer);
+        await fireEvent.click(screen.getByTestId('decomposition-draft-again'));
+        const textbox = within(screen.getByTestId('draft-again-panel')).getByRole('textbox');
+        await fireEvent.input(textbox, { target: { value: 'Cut it by module.' } });
+        await fireEvent.keyDown(textbox, { key: 'Enter' });
+        await vi.waitFor(() => expect(instruct).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() =>
+          expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails'),
+        );
+
+        answerRead!({ ...CUT, revision: CUT.revision + 1 });
+        // The dropped read changes nothing: the accept's own answer is the signal that it was
+        // handled, and the checks still are those of the newer cut.
+        await vi.waitFor(() => expect(read.mock.results.at(-1)?.type).toBe('return'));
+        await read.mock.results.at(-1)?.value;
+        await tick();
+
+        expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails');
+      });
+
       it('opens the chat about the draft at the address of the draft, not of the entry', async () => {
         vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
         const request = await openDraft(() => draftChat(null));
@@ -967,7 +1032,7 @@ describe('StartView', () => {
         );
         expect(await screen.findByTestId('workstream-WS-2')).toHaveTextContent('Reconnect (split)');
         expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails');
-        expect(read.mock.calls.length).toBe(readsBefore + 1);
+        expect(read).toHaveBeenCalledTimes(readsBefore + 1);
         expect(read).toHaveBeenLastCalledWith(PROJECT, 'relay-hardening');
       });
 

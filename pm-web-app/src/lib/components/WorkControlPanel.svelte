@@ -22,8 +22,10 @@
   import { actFailureText } from '../api/errors';
   import {
     openCompletionReport,
+    openEndedPlanView,
     openEpicView,
     openPlanView,
+    runtimeStore,
     setChatOpen,
   } from '../stores/runtime';
 
@@ -895,8 +897,12 @@
     }
     // The page is opened as its row opens it, so the lens and the remembered place are the row's;
     // the chat is then the page's side column.
+    const endedPlan = $runtimeStore.selectedPlanEnded ?? null;
     if (subjectKind === 'epic') {
       openEpicView(subjectId);
+    } else if (ended && endedPlan?.plan_id === subjectId) {
+      // The page keeps how the plan ended: its chat is the archive's, not a live one.
+      openEndedPlanView(endedPlan);
     } else {
       openPlanView(subjectId);
     }

@@ -1349,7 +1349,61 @@ describe('EpicDecompositionView', () => {
       expect(screen.getByTestId('conflict-banner')).toHaveTextContent(
         'surface overlaps relay-auth-v2',
       );
-      expect(read.mock.calls.length).toBe(readsBefore + 1);
+      expect(read).toHaveBeenCalledTimes(readsBefore + 1);
+    });
+
+    it('reads the changed draft also when the chat was hidden before the accept was answered', async () => {
+      let accepted = false;
+      let answerAccept: (() => void) | null = null;
+      const read = vi
+        .spyOn(apiClient, 'getDecomposition')
+        .mockImplementation(async () => (accepted ? cut() : cut({ findings: [] })));
+      localStorage.clear();
+      window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      vi.spyOn(apiClient, 'request').mockImplementation((_method, address) => {
+        if (!String(address).endsWith('/proposal/accept')) {
+          return Promise.resolve(draftChat('open')) as never;
+        }
+        return new Promise((resolve) => {
+          answerAccept = () => {
+            accepted = true;
+            resolve(draftChat('applied'));
+          };
+        }) as never;
+      });
+      render(EpicDecompositionView);
+      await screen.findByTestId('decomposition-title');
+      await fireEvent.click(screen.getByTestId('decomposition-chat'));
+      const column = await screen.findByTestId('side-column');
+      await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
+      await vi.waitFor(() => expect(answerAccept).not.toBeNull());
+      const readsBefore = read.mock.calls.length;
+
+      await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
+      await vi.waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      answerAccept!();
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails'),
+      );
+      expect(read).toHaveBeenCalledTimes(readsBefore + 1);
+    });
+
+    it('offers no chat for a cut that was committed before it was read, and drops chat=open', async () => {
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(
+        cut({ status: 'commit', findings: [] }),
+      );
+      const request = arrangeChat(() => draftChat(null));
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+
+      render(EpicDecompositionView);
+      await screen.findByTestId('decomposition-title');
+
+      await vi.waitFor(() => expect(get(runtimeStore).chatOpen).toBe(false));
+      expect(screen.queryByTestId('side-column')).toBeNull();
+      expect(screen.queryByTestId('decomposition-chat')).toBeNull();
+      expect(request).not.toHaveBeenCalledWith('GET', DRAFT_CHAT);
     });
 
     it('keeps the text that was not sent when the chat is hidden and opened again', async () => {

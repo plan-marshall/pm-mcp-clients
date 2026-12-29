@@ -1205,7 +1205,7 @@ describe('EpicView component', () => {
       }),
     );
     await waitFor(() => expect(screen.getByTestId('review-item-F-0004')).toHaveTextContent('watch'));
-    expect(review.mock.calls.length).toBe(readsBefore + 1);
+    expect(review).toHaveBeenCalledTimes(readsBefore + 1);
     expect(screen.getByTestId('review-progress')).toHaveTextContent('2 of 3 decided');
     expect(screen.getByTestId('review-changed-F-0004')).toHaveTextContent(
       'changed in the chat',

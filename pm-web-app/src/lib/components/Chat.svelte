@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
+  import { get } from 'svelte/store';
   import { readPlanSnapshot } from '../chat/client';
   import { subjectKeyFor } from '../chat/routes';
   import { translateChatMessage } from '../chat/messages';
@@ -266,7 +267,16 @@
   let roleName = $derived(chatState.chat?.role.name ?? '');
   let roleModel = $derived(chatState.chat?.role.model ?? '');
   let subjectTitle = $derived(subject.title ?? subject.id);
-  let chatSubject = $derived(chatState.chat?.subject ?? toChatSubject(subject));
+  /**
+   * The subject a reference of the chat is opened below. A chat a state of the epic calls names its
+   * own subject by the epic's id and the path below it, which is no object with a page: its
+   * references stay those of the epic.
+   */
+  let chatSubject = $derived(
+    subject.kind === 'decomposition' || subject.kind === 'register' || subject.kind === 'item'
+      ? toChatSubject(subject)
+      : (chatState.chat?.subject ?? toChatSubject(subject)),
+  );
 
   const ACT_FAILURE_KEYS: Record<ChatAct, string> = {
     accept: 'control.chat.failed.accept',
@@ -599,30 +609,54 @@
     focusComposer();
   });
 
-  $effect(() => {
-    // An applied proposal changed what the view shows: a follow-up opened the start of a new plan,
-    // any other one changed the chat's subject. The view that mounts the chat reads it again, once
-    // per applied proposal. The first snapshot of a chat seeds the guard, so a proposal already
-    // applied when the chat opens is not told again.
-    const chat = chatState.chat;
-    if (!chat) return;
-    const proposal = chat.proposal;
-    const applied = proposal?.state === 'applied';
-    const identity = applied ? `${chat.id}:${proposal.turn_id}` : '';
-    if (!appliedSeeded) {
-      appliedSeeded = true;
-      toldApplied = identity;
+  /**
+   * Tells the view once that a proposal was applied: a follow-up opened the start of a new plan,
+   * any other one changed the chat's subject.
+   *
+   * @param chat the chat as the store holds it
+   */
+  function tellApplied(chat: ChatStoreState['chat']): void {
+    const proposal = chat?.proposal;
+    if (!chat || proposal?.state !== 'applied') {
       return;
     }
-    if (!applied || toldApplied === identity) {
+    const identity = `${chat.id}:${proposal.turn_id}`;
+    if (toldApplied === identity) {
       return;
     }
     toldApplied = identity;
-    if (proposal?.kind === 'follow_up') {
+    if (proposal.kind === 'follow_up') {
       onfollowupopened?.();
     } else {
-      onapplied?.(proposal?.kind ?? '');
+      onapplied?.(proposal.kind);
     }
+  }
+
+  /**
+   * Accepts the proposal and tells the view what the accept applied, also when the chat was hidden
+   * while the request was on its way: the view outlives the hidden chat, and what it shows changed.
+   *
+   * @param proposalTurnId the proposal's turn
+   */
+  async function acceptProposal(proposalTurnId: string): Promise<void> {
+    const store = activeStore;
+    await store.acceptProposal(proposalTurnId);
+    tellApplied(get(store).chat);
+  }
+
+  $effect(() => {
+    // The view that mounts the chat reads its subject again, once per applied proposal. The first
+    // snapshot of a chat seeds the guard, so a proposal already applied when the chat opens is not
+    // told again.
+    const chat = chatState.chat;
+    if (!chat) return;
+    if (!appliedSeeded) {
+      appliedSeeded = true;
+      const proposal = chat.proposal;
+      toldApplied = proposal?.state === 'applied' ? `${chat.id}:${proposal.turn_id}` : '';
+      return;
+    }
+    tellApplied(chat);
   });
 
   onDestroy(() => {
@@ -758,7 +792,7 @@
           focusComposer();
         }}
         onlostretry={retryLostReply}
-        onacceptproposal={(proposalTurnId) => void activeStore.acceptProposal(proposalTurnId)}
+        onacceptproposal={(proposalTurnId) => void acceptProposal(proposalTurnId)}
         onrejectproposal={(proposalTurnId) => void activeStore.rejectProposal(proposalTurnId)}
         acceptLabel={proposalAcceptLabel}
         rejectLabel={proposalRejectLabel}

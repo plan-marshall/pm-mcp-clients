@@ -66,11 +66,17 @@
   const closeHintId = uniqueId('read-back-hint');
 
   /**
+   * Whether the cut is committed: here, or before it was read (on another device, before a reload).
+   * A committed cut is no draft and has no chat.
+   */
+  let cutCommitted = $derived(committed !== null || cut?.status === 'commit');
+
+  /**
    * The chat about the draft stands in the page's side column while the address says `chat=open`
    * and a draft is shown that can still change (`chat.adoc#placement`).
    */
   let chatShown = $derived(
-    ($runtimeStore.chatOpen ?? false) && cut !== null && loadError === null && committed === null,
+    ($runtimeStore.chatOpen ?? false) && cut !== null && loadError === null && !cutCommitted,
   );
   /** The act that opened the chat, which takes the focus back when the chat is hidden. */
   let chatOpener: HTMLElement | null = null;
@@ -210,6 +216,8 @@
       const nextCut = await apiClient.getDecomposition(projectId, targetId);
       if (generation !== loadGeneration) return;
       cut = nextCut;
+      // A committed cut has no chat: an address that still names one stops naming it.
+      if (nextCut.status === 'commit' && $runtimeStore.chatOpen) setChatOpen(false);
     } catch (err: unknown) {
       if (generation !== loadGeneration) return;
       // Only the epic's own read says that there is no such epic; its cut may be missing alone.
@@ -632,7 +640,7 @@
       >
         {$t('decomposition.draft_again')}
       </Button>
-      {#if committed === null}
+      {#if !cutCommitted}
         <Button
           variant="secondary"
           data-testid="decomposition-chat"

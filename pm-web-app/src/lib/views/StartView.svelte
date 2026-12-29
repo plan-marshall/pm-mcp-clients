@@ -224,6 +224,8 @@
     after: StagedPlanRecord | null;
   } | null = null;
   let decompositionCommitted = false;
+  /** Counts the reads and writes of the draft, so a late read never replaces a newer cut. */
+  let decompositionGeneration = 0;
   let decompositionError = '';
 
   let lastState = '';
@@ -276,7 +278,13 @@
    * (`createdId`): the draft was read for it.
    */
   $: draftShown =
-    step === 'decomposition' && decomposition !== null && !decompositionCommitted && createdId !== '';
+    step === 'decomposition' &&
+    decomposition !== null &&
+    !decompositionCommitted &&
+    // A cut that was committed before it was read here, on another device or before a reload, is
+    // no draft either.
+    decomposition.status !== 'commit' &&
+    createdId !== '';
   /**
    * The chat's subject: the draft while one is shown, else the entry the start opened; while the
    * sources are collected the chat is the entry's.
@@ -1259,9 +1267,14 @@
   async function loadDecomposition(): Promise<void> {
     showDecomposition = true;
     decompositionError = '';
+    // A read that an instruction or a later read overtook is dropped: its cut is the older one.
+    const generation = ++decompositionGeneration;
     try {
-      decomposition = await apiClient.getDecomposition(currentProject, createdId);
+      const read = await apiClient.getDecomposition(currentProject, createdId);
+      if (generation !== decompositionGeneration) return;
+      decomposition = read;
     } catch (e) {
+      if (generation !== decompositionGeneration) return;
       decompositionError = messageOf(e);
     }
   }
@@ -1282,6 +1295,7 @@
         instruction,
         action,
       });
+      decompositionGeneration += 1;
       decomposition = result;
       let changed: ChangedPlan | null = null;
       if (planId) {

@@ -66,6 +66,18 @@ describe('the focus after a hidden chat', () => {
 
     expect(chatActIn(own)).toBe(chat);
     expect(chatActIn(document.createElement('div'))).toBeNull();
+  });
+
+  it('finds the control of the menu that keeps the chat act while the menu is closed', () => {
+    const acts = document.createElement('div');
+    const menu = document.createElement('button');
+    menu.dataset.menuActs = 'pause chat';
+    const other = document.createElement('button');
+    other.dataset.menuActs = 'chatter';
+    acts.append(other, button('pause'), menu);
+    document.body.append(acts);
+
+    expect(chatActIn(acts)).toBe(menu);
     expect(chatActIn(null)).toBeNull();
   });
 

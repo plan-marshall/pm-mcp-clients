@@ -176,6 +176,7 @@
               aria-expanded={open}
               disabled={busy}
               data-testid="action-bar-overflow"
+              data-menu-acts={shownOverflow.map((act) => act.id).join(' ')}
               on:click={handleTriggerClick}
             />
             <ActMenu

@@ -6100,7 +6100,7 @@ describe('PlanView chat side column', () => {
       expect(
         await within(await screen.findByTestId('side-column')).findByTestId('proposal-folded'),
       ).toHaveTextContent('A new plan is being started in pm-mcp-clients with this description');
-      expect(process.mock.calls.length).toBe(readsBefore);
+      expect(process).toHaveBeenCalledTimes(readsBefore);
     });
 
     it('shows a refused follow-up and keeps the proposal open', async () => {
