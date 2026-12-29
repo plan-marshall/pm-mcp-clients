@@ -707,6 +707,25 @@ describe('the command palette listbox', () => {
       await waitFor(() => expect(selectedText()).toContain('Fix Relay Transport'));
     });
 
+    it('is not taken up again when the first query is typed once more', async () => {
+      await moveToTheEpic();
+      searchIndexStore.set({ text: 'fix', matches: [PLAN_MATCH, EPIC_MATCH], status: 'done' });
+      await waitFor(() => expect(selectedText()).toContain('Fix Relay Transport'));
+
+      searchIndexStore.set({
+        text: 'rel',
+        matches: [PLAN_MATCH, PROJECT_MATCH, EPIC_MATCH],
+        status: 'done',
+      });
+      await waitFor(() =>
+        expect(screen.getAllByRole('option')[0]?.textContent).toContain('Fix Relay Transport'),
+      );
+      await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(2));
+
+      // The epic was chosen in the first search for "rel"; this one starts at its first match.
+      expect(selectedText()).toContain('Fix Relay Transport');
+    });
+
     it('stays for an answer to the same query', async () => {
       await moveToTheEpic();
 

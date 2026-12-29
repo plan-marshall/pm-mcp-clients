@@ -256,6 +256,9 @@ describe('the focus ring of a heading in a component', () => {
     ]);
   });
 
+  // What this scan does not see: a heading whose class is set by `class={…}` or a `class:`
+  // directive, a ring that a rule of another component or of a global sheet draws on it, and a
+  // heading class inside `:is()` or `:where()`.
   it('is drawn by no component', () => {
     const rings = componentsIn(SRC).flatMap((file) =>
       headingRingsOf(fs.readFileSync(file, 'utf-8'), path.relative(SRC, file)),

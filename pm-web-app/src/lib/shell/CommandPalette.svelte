@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { cancelOpenedHeadingWait, focusOpenedHeading } from '../navigation/openedHeading';
   import { runtimeStore } from '../stores/runtime';
   import { get } from 'svelte/store';
@@ -92,6 +92,14 @@
   function choose(key: string | null): void {
     chosen = key === null ? null : { key, query: $searchIndexStore.text };
   }
+
+  // A choice ends with its query: typing another text and then the first one again is a new
+  // search, which starts at its first match, not at the row chosen before.
+  onDestroy(
+    searchIndexStore.subscribe((index) => {
+      if (chosen !== null && chosen.query !== index.text) chosen = null;
+    }),
+  );
 
   /** The one-line answer for an Enter on an empty field. */
   let notice = $state('');
