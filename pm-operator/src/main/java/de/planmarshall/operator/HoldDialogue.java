@@ -17,9 +17,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.AwaitedRecord;
@@ -27,11 +31,13 @@ import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.HoldResolutionResult;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.actions.ActionMenus;
 import de.planmarshall.operator.actions.HoldActs;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
-import de.planmarshall.operator.dialogue.PromptWrap;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * What holds a plan, and its acts ({@code hold.show}, {@code hold.resolve}, {@code hold.apply},
@@ -49,24 +55,36 @@ final class HoldDialogue {
     private static final String ACT_ACCEPT = "accept";
     private static final String ACT_SHOW_PR = "show_pr";
     private static final String AWAITED_WAIT = "wait";
-    private static final String KEY_HELP = "?";
     private static final String INDENT = "  ";
     private static final String GAP = "   ";
     private static final String ARG_SPAN = "span";
     private static final int DIGEST_END = 4;
 
+    private static final String PLAN = "plan";
+    private static final String OPTION_ACT = "--act ";
+
+    private final OperatorContext context;
     private final StartPrompt prompt;
     private final WorkActionsClient client;
     private final Clock clock;
+    private final String kind;
     private final String planId;
     private final @Nullable String preselectedAct;
 
-    private HoldDialogue(OperatorContext context, PrintWriter out, String planId, boolean noInput,
-                        @Nullable String preselectedAct) {
+    private final WorkActionDialogue.Answers answers;
+
+    /** Whether an act was sent: leaving then does not say that nothing was. */
+    private boolean sent;
+
+    private HoldDialogue(OperatorContext context, StartPrompt prompt, String kind, String planId, @Nullable String preselectedAct,
+                        WorkActionDialogue.Answers answers) {
+        this.context = context;
+        this.kind = kind;
         this.planId = planId;
         this.preselectedAct = preselectedAct;
+        this.answers = answers;
         this.clock = context.clock();
-        this.prompt = new StartPrompt(context, out, context.clientEnvironment().locale(), noInput);
+        this.prompt = prompt;
         this.client = new WorkActionsClient(context);
     }
 
@@ -83,38 +101,114 @@ final class HoldDialogue {
      */
     static int run(OperatorContext context, PrintWriter out, String planId, @Nullable String holdId,
                         boolean noInput) throws IOException {
-        return run(context, out, planId, holdId, null, noInput);
+        return run(context, out, PLAN, planId, holdId, null, noInput);
     }
 
     /**
-     * Runs the dialogue of what holds a plan, with the act an actions menu already chose.
+     * Runs the dialogue of what holds a plan or an epic, with the act an actions menu already chose.
      *
      * @param context the operator context
      * @param out     the verb's output
-     * @param planId  the plan
+     * @param kind    {@code plan} or {@code epic}
+     * @param id      the subject
      * @param holdId  the hold to resolve, or {@code null} for the first
      * @param act     the act the menu chose, or {@code null} to ask it
      * @param noInput whether the verb may ask nothing
      * @return the exit code
      * @throws IOException on transport failure
      */
-    static int run(OperatorContext context, PrintWriter out, String planId, @Nullable String holdId,
+    static int run(OperatorContext context, PrintWriter out, String kind, String id, @Nullable String holdId,
                         @Nullable String act, boolean noInput) throws IOException {
-        var dialogue = new HoldDialogue(context, out, planId, noInput, act);
+        var prompt = new StartPrompt(context, out, context.clientEnvironment().locale(), noInput);
+        var dialogue = new HoldDialogue(context, prompt, kind, id, act, WorkActionDialogue.Answers.NONE);
+        return dialogue.guarded(() -> dialogue.execute(holdId));
+    }
+
+    /**
+     * Runs {@code plan resolve}: a hold or an act the plan does not have is refused and nothing is sent,
+     * and what the verb does not name is asked ({@code 19-actions.adoc#holds}).
+     *
+     * @param context the operator context
+     * @param prompt  the prompt of the verb, with its two streams
+     * @param planId  the plan
+     * @param holdId  the hold, or {@code null} for the plan's one hold
+     * @param act     the act, or {@code null} to ask
+     * @param answers what the options answer
+     * @return the exit code
+     * @throws IOException on transport failure, or when the runtime refuses the read
+     */
+    static int verb(OperatorContext context, StartPrompt prompt, String planId, @Nullable String holdId,
+                        @Nullable String act, WorkActionDialogue.Answers answers) throws IOException {
+        var dialogue = new HoldDialogue(context, prompt, PLAN, planId, act, answers);
+        return dialogue.guarded(() -> dialogue.resolveNamed(holdId));
+    }
+
+    @FunctionalInterface
+    private interface Step {
+        int run() throws IOException;
+    }
+
+    private int guarded(Step step) throws IOException {
         try {
-            return dialogue.execute(holdId);
-        } catch (StartPrompt.MissingInputException _) {
-            return StartDialogue.EXIT_MISSING_INPUT;
-        } catch (StartPrompt.InterruptException interrupt) {
-            return interrupt.leave(out, dialogue.prompt.locale(), MessageCatalogue.format(dialogue.prompt.locale(),
-                                "operator.dialogue.label.hold", Map.of("plan", OutputSafety.stripControlSequences(planId))));
-        } catch (StartPrompt.StartLeftException _) {
-            return 0;
+            return step.run();
+        } catch (StartPrompt.MissingInputException missing) {
+            return prompt.needsChoice(missing, dialogueLabel());
+        } catch (StartPrompt.StartLeftException left) {
+            return sent ? left.leaveWith(prompt.out(), text("operator.actions.hold.left_held", Map.of(PLAN, clean(planId))))
+                                : left.leave(prompt.out(), prompt.locale(), dialogueLabel());
         }
     }
 
+    private String dialogueLabel() {
+        return text("operator.dialogue.label.hold", Map.of(PLAN, clean(planId)));
+    }
+
+    /** A prompt of this dialogue; it leaves the line about leaving to the dialogue, which knows what was sent. */
+    private ChoicePrompt ask() {
+        return new ChoicePrompt(prompt, STATE_ID).leaveLabel(dialogueLabel()).leavingQuietly();
+    }
+
+    private int resolveNamed(@Nullable String holdId) throws IOException {
+        var holds = client.holds(kind, planId);
+        if (holds.isEmpty()) {
+            prompt.refusalLine("operator.actions.hold.none", Map.of(PLAN, clean(planId)));
+            return 1;
+        }
+        var ids = holds.stream().map(HoldRecord::holdId).toList();
+        if (holdId != null && !ids.contains(holdId)) {
+            return notOffered(holdId, ids);
+        }
+        var named = holdId != null ? holdId : oneOf(holds);
+        var hold = select(holds, named);
+        if (preselectedAct != null && !hold.offers(preselectedAct)) {
+            return notOffered(preselectedAct, hold.acts());
+        }
+        return execute(named);
+    }
+
+    private int notOffered(String input, List<String> offered) {
+        prompt.refusalLine("operator.dialogue.not_offered", Map.of("input", clean(input),
+                            "offered", String.join(", ", offered.stream().map(HoldDialogue::clean).toList())));
+        return 1;
+    }
+
+    /** The plan's one hold, or the one the operator picks where several things hold it. */
+    private String oneOf(List<HoldRecord> holds) {
+        if (holds.size() == 1) {
+            return holds.getFirst().holdId();
+        }
+        var choice = ask()
+                            .option(String.join("|", holds.stream().map(hold -> clean(hold.holdId())).toList()));
+        choice.title(text("operator.actions.hold.which", Map.of(PLAN, clean(planId))));
+        choice.explanation(text("operator.actions.hold.which_explain", Map.of()));
+        for (var hold : holds) {
+            choice.addChoice(hold.holdId(), clean(hold.holdId()), clean(hold.cause()), null, false);
+        }
+        return choice.ask().key();
+    }
+
     private int execute(@Nullable String holdId) throws IOException {
-        var holds = client.holds(planId);
+        var holds = client.holds(kind, planId);
         if (holds.isEmpty()) {
             prompt.line("operator.actions.hold.none", Map.of("plan", planId));
             return 0;
@@ -127,9 +221,6 @@ final class HoldDialogue {
             show(hold);
             var act = chosen != null ? chosen : askAct(hold);
             chosen = null;
-            if (act == null) {
-                return 0;
-            }
             var outcome = applyAct(hold, act);
             var nextHold = outcome.nextHold();
             if (nextHold == null) {
@@ -151,14 +242,22 @@ final class HoldDialogue {
             showPullRequest(hold);
             return new StepOutcome(0, hold);
         }
-        var reason = confirm(hold, act);
-        if (reason == null) {
+        if (endsSubject(act)) {
+            // Ending the subject is its own end, whichever menu or verb it is chosen in.
+            return new StepOutcome(WorkActionDialogue.verb(context, prompt, kind, planId, ActionSupport.CANCEL, answers),
+                                null);
+        }
+        if (!confirmed(hold, act)) {
+            prompt.line(Style.Role.MUTED, "common.consent.nothing_done", Map.of());
             return new StepOutcome(0, null);
         }
-        var result = resolve(hold, act, reason);
+        var result = resolve(hold, act);
         if (result == null) {
             return new StepOutcome(1, null);
         }
+        sent = true;
+        // From here on this dialogue says what was left: a line of its own would say that nothing was sent.
+        prompt.leaveQuietly();
         if (result.released()) {
             return new StepOutcome(released(act, result), null);
         }
@@ -168,11 +267,11 @@ final class HoldDialogue {
     private record StepOutcome(int exitCode, @Nullable HoldRecord nextHold) {
     }
 
-    private @Nullable HoldResolutionResult resolve(HoldRecord hold, String act, String reason) {
+    private @Nullable HoldResolutionResult resolve(HoldRecord hold, String act) {
         try {
-            return client.resolveHold(planId, hold.holdId(), act, reason);
+            return client.resolveHold(kind, planId, hold.holdId(), act, null);
         } catch (IOException refused) {
-            prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.hold.refused",
+            prompt.refusalRaw(MessageCatalogue.format(prompt.locale(), "operator.hold.refused",
                                 Map.of("reason", OutputSafety.stripControlSequences(
                                                     OperatorRefusedException.screenText(refused, prompt.locale())))));
             return null;
@@ -180,11 +279,9 @@ final class HoldDialogue {
     }
 
     private int released(String act, HoldResolutionResult result) {
-        prompt.line("control.hold.released", Map.of("subject", OutputSafety.stripControlSequences(
-                            result.subject())));
-        if (ACT_ACCEPT.equals(act)) {
-            prompt.line("operator.actions.hold.goes_on", Map.of("plan", planId));
-        }
+        var key = ACT_ACCEPT.equals(act) ? "operator.actions.hold.goes_on" : "control.hold.released";
+        var subject = clean(result.subject());
+        prompt.raw(Style.Role.DONE, Glyphs.CHECK + " " + text(key, Map.of(PLAN, subject, "subject", subject)));
         return 0;
     }
 
@@ -192,7 +289,7 @@ final class HoldDialogue {
         prompt.line("control.hold.still_held",
                             Map.of("cause", OutputSafety.stripControlSequences(
                                                 result.cause() != null ? result.cause() : "")));
-        var holds = client.holds(planId);
+        var holds = client.holds(kind, planId);
         if (holds.isEmpty()) {
             prompt.line("control.hold.released", Map.of("subject", planId));
             return null;
@@ -201,10 +298,10 @@ final class HoldDialogue {
     }
 
     private void show(HoldRecord hold) {
-        var kind = hold.kind() != null ? hold.kind() : "";
+        var holdKind = hold.kind() != null ? hold.kind() : "";
         var awaited = hold.awaited();
         var title = MessageCatalogue.format(prompt.locale(), "control.hold.title",
-                            Map.of("name", OutputSafety.stripControlSequences(hold.subjectId()), "kind", kind,
+                            Map.of("name", OutputSafety.stripControlSequences(hold.subjectId()), "kind", holdKind,
                                                 "awaited", awaited != null ? awaited.kind() : ""));
         var since = hold.since();
         prompt.raw(since == null ? title : text("operator.actions.hold.since",
@@ -219,7 +316,7 @@ final class HoldDialogue {
         if (awaited != null) {
             indented("operator.actions.hold.awaits", Map.of("what", awaits(hold, awaited)));
         }
-        if ("integrity_hold".equals(kind)) {
+        if ("integrity_hold".equals(holdKind)) {
             indented("operator.actions.hold.file", Map.of("file", clean(hold.filePath())));
             indented("operator.actions.hold.recorded",
                                 Map.of("size", size(hold.recordedSize()), "digest", digest(hold.recordedDigest())));
@@ -293,54 +390,24 @@ final class HoldDialogue {
     }
 
     /**
-     * Wraps the acts between their keys at the terminal's width, each row indented like the frame;
-     * a run that asks nothing opens no terminal and keeps the one row.
+     * Asks the act by its key, as every prompt asks ({@code 03-dialogues.adoc#keys}): {@code ?} explains
+     * and asks again, the leave key says where the dialogue stopped, and an input the hold does not offer
+     * is answered with one line and the same prompt.
      */
-    private String wrapped(String row) {
-        if (!prompt.asks()) {
-            return INDENT + row;
+    private String askAct(HoldRecord hold) {
+        var keys = PromptKeys.of(prompt.locale());
+        var offered = hold.acts().stream().filter(act -> HoldActs.isKnown(prompt.locale(), act)).toList();
+        var acts = new LinkedHashMap<String, String>();
+        var used = new HashSet<>(Set.of(ChoicePrompt.leaveKey(prompt.locale())));
+        for (var act : offered) {
+            var key = ActionMenus.freeKey(used, actKey(act), actLabel(act));
+            acts.put(key, act);
+            keys.key(key, actLabel(act));
         }
-        return PromptWrap.indented(row, prompt.reader().getTerminal().getColumns(), INDENT);
-    }
-
-    /**
-     * Asks the act by its key. An empty line or the leave key ({@code q}, German {@code v}) leaves,
-     * {@code ?} explains and asks again; any other input the hold does not offer is answered with one
-     * line and the same prompt, and nothing is sent ({@code 03-dialogues.adoc#keys}).
-     */
-    private @Nullable String askAct(HoldRecord hold) {
-        var options = new StringBuilder();
-        var keys = new ArrayList<String>();
-        for (var act : hold.acts()) {
-            var key = actKey(act);
-            keys.add(key);
-            options.append(key).append(") ").append(actLabel(act)).append(GAP);
-        }
-        // The catalogue's prompt mark is the mark the line ends with; the shared suffix would draw it twice.
-        options.append(KEY_HELP).append(GAP)
-                            .append(text("operator.actions.hold.prompt", Map.of()));
-        var row = wrapped(options.toString()) + ' ';
-        var leave = prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
-        keys.add(KEY_HELP);
-        keys.add(leave);
-        while (true) {
-            var answer = prompt.askInline(row, STATE_ID,
-                                text("control.hold.resolve", Map.of()), planId);
-            if (answer.isEmpty() || ChoicePrompt.isLeave(prompt.locale(), answer)) {
-                return null;
-            }
-            if (KEY_HELP.equals(answer)) {
-                indented("operator.actions.hold.explain", Map.of("leave", leave));
-                continue;
-            }
-            for (var act : hold.acts()) {
-                if (actKey(act).equalsIgnoreCase(answer)) {
-                    return act;
-                }
-            }
-            prompt.line("operator.dialogue.not_offered", Map.of("input",
-                                OutputSafety.stripControlSequences(answer), "offered", String.join(", ", keys)));
-        }
+        var ask = ask();
+        ask.explanation(text("operator.actions.hold.explain", Map.of("leave", ChoicePrompt.leaveKey(prompt.locale()))));
+        var key = ask.askKeys(keys, OPTION_ACT + String.join("|", hold.acts().stream().map(HoldDialogue::clean).toList()));
+        return Objects.requireNonNull(acts.get(key), "the prompt answers only a key it was given");
     }
 
     private String actKey(String act) {
@@ -348,43 +415,42 @@ final class HoldDialogue {
     }
 
     /**
-     * @return the reason to send with the act, an empty string when the act needs none, or
-     *         {@code null} when the operator declined
+     * Asks the consent of an act that cannot be undone and names what follows it
+     * ({@code 19-actions.adoc#holds}); an act that can be undone is not asked about.
      */
-    private @Nullable String confirm(HoldRecord hold, String act) {
-        String reason = "";
-        if (ACT_ACCEPT.equals(act)) {
-            var answer = prompt.askRaw(MessageCatalogue.format(prompt.locale(),
-                                                    "operator.actions.hold.accept_prompt",
-                                                    Map.of("file", OutputSafety.stripControlSequences(
-                                                                        hold.filePath() != null ? hold.filePath() : ""))),
-                                STATE_ID, MessageCatalogue.format(prompt.locale(),
-                                                    "operator.actions.hold.confirm_accept", Map.of()), planId);
-            if (!Answers.isYes(answer)) {
-                return null;
-            }
-        } else if (irreversible(act)) {
-            if (HoldActs.CANCEL_RUN.equals(act)) {
-                // What follows the act is named before it is confirmed (19-actions.adoc#holds).
-                indented("operator.actions.hold.confirm_cancel_run", Map.of());
-            }
-            var question = MessageCatalogue.format(prompt.locale(), "operator.actions.hold.confirm",
-                                Map.of("action", actLabel(act)));
-            var answer = prompt.askRaw(question, STATE_ID, act, planId);
-            if (!Answers.isYes(answer)) {
-                return null;
-            }
+    private boolean confirmed(HoldRecord hold, String act) {
+        var question = question(hold, act);
+        if (question == null || !prompt.asks()) {
+            return true;
         }
-        if (ends(act)) {
-            // An act that ends the work takes its reason as every end does: a blank one is refused
-            // and nothing is sent.
-            reason = ActionSupport.askEndReason(prompt, STATE_ID, actLabel(act), planId);
-        }
-        return reason;
+        var consent = ask();
+        consent.title(question);
+        consent.explanation(text("operator.actions.hold.consent_explain", Map.of()));
+        return consent.askConsent();
     }
 
-    private static boolean ends(String act) {
-        return HoldActs.END_PLAN.equals(act) || HoldActs.ABORT.equals(act) || HoldActs.CANCEL_EPIC.equals(act);
+    private @Nullable String question(HoldRecord hold, String act) {
+        var asked = text("operator.actions.hold.confirm", Map.of("action", HoldActs.question(prompt.locale(), act)));
+        return switch (act) {
+            case ACT_ACCEPT -> text("operator.actions.hold.accept_prompt", Map.of("file", clean(hold.filePath())))
+                                + GAP + text("operator.actions.hold.confirm_accept", Map.of());
+            case HoldActs.CANCEL_RUN -> asked + GAP + text("operator.actions.hold.confirm_cancel_run", Map.of());
+            case HoldActs.GIVE_UP_REMOVAL -> asked + GAP + text("control.hold.give_up_removal.explain", Map.of());
+            default -> openQuestion(act, asked);
+        };
+    }
+
+    private @Nullable String openQuestion(String act, String asked) {
+        if (HoldActs.needsNoConsent(act)) {
+            return null;
+        }
+        return HoldActs.isKnown(prompt.locale(), act) ? asked
+                            : text("operator.actions.hold.confirm_unknown", Map.of("action", clean(act)));
+    }
+
+    /** Whether the act ends what is held: the plan's end of an epic's item ends that plan, not the epic. */
+    private boolean endsSubject(String act) {
+        return HoldActs.ABORT.equals(act) || (PLAN.equals(kind) ? HoldActs.END_PLAN : HoldActs.CANCEL_EPIC).equals(act);
     }
 
     private void showPullRequest(HoldRecord hold) {
@@ -403,14 +469,6 @@ final class HoldDialogue {
 
     private static String keyName(String act) {
         return HoldActs.keyName(act);
-    }
-
-    /**
-     * @return whether the act is confirmed by the plain yes or no; {@code accept} has a confirmation of
-     *         its own and is asked before this is
-     */
-    private static boolean irreversible(String act) {
-        return ends(act) || HoldActs.GIVE_UP_REMOVAL.equals(act) || HoldActs.CANCEL_RUN.equals(act);
     }
 
     private static HoldRecord select(List<HoldRecord> holds, @Nullable String holdId) {

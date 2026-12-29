@@ -43,14 +43,14 @@ What the actions are, per state, is link:../shared/work-actions.adoc[Actions on 
   epic review <epic_id>                  check the decomposition and agree the cut
   epic instruct <epic_id> --instruction <text> [--plan <plan_id>] [--action edit|add|rewrite]
                                          shape one staged plan and show the read-back
-  epic archive <epic_id>
+  epic archive <epic_id> [--no-input]
   epic cancel <epic_id> [--reason <text>] [--with-plans|--without-plans]
   epic findings <epic_id>                the findings review
   epic watches <epic_id>                 the watches review
   epic chat <epic_id>                    the chat with the epic's planning role; on an ended epic, about its archive
 ----
 
-* All are operator acts, in the console and as one shell command, except the reads `epic <epic_id>` (the view), `epic findings`, `epic watches`, `plan findings`, `plan watches`, `plan timeline` and `plan settings` without arguments, which run without the checks, and direct verbs: an argument answers its state, a missing one is asked (the reason of a cancel or an abandon too), and `--no-input` stops there (xref:01-commands.adoc#direct-verbs[A Direct Verb Runs a Sub-Workflow]).
+* All are operator acts, in the console and as one shell command, except the reads `epic <epic_id>` (the view), `epic findings`, `epic watches`, `plan findings`, `plan watches`, `plan timeline` and `plan settings` without arguments, which run without the checks, and direct verbs: an argument answers its state, a missing one is asked (the reason of a cancel or an abandon and the choice for its open pull request too), and `--no-input` stops there with exit code `3` and names the option that answers it (xref:01-commands.adoc#direct-verbs[A Direct Verb Runs a Sub-Workflow]).
 * An action the state does not allow is refused with the state and the actions it allows (`fix-relay is paused: start, abandon, chat, settings`).
 * An unknown plan or epic is refused with `404` and the code `scope_not_found`: confirmed by the runtime's list of error codes (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#api-error-codes[Runtime & Interaction Model Specification, Error Codes]) and by the engine's rule that an id naming nothing is `scope_not_found`, never an empty result (link:../../../../pm-mcp-core/doc/specification/identifiers/01-general-rules-and-registry.adoc[Identifier Registry, General Rules], rule 6). `plan <plan_id>`, `epic <epic_id>` and `epic decompose` read that refusal the same way. The code travels as the `error` member of the JSON body.
 * A refusal of an answer names the part of the decision it concerns as the argument `part` of its detail (`invalid_answer`, `dependency_unanswered`; link:../../../../pm-mcp-core/doc/specification/hypermedia-format/01-representation-and-link-forms.adoc#runtime-texts[Hypermedia Format Specification, Texts of the Runtime]), and `epic decompose` takes the epic's project from the `project_id` of the epic it reads.
@@ -100,32 +100,38 @@ What the actions are, per state, is link:../shared/work-actions.adoc[Actions on 
 ----
 pm › x  (the menu's End the plan…)
 End fix-relay?
+  What ends      the running work: execute
+  Pull request   #214 is open
   Its epic       relay-hardening is told
-  Afterwards     the plan is archived as cancelled; its branch stays
-  Reason         › the approach is replaced by plan relay-v2
-  Pull request
+Reason   q) leave   ?   › the approach is replaced by plan relay-v2
+Pull request
   1) close it, with the reason
   2) leave it open
-  › 1
+1-2   q) leave   ?   › 1
 Chosen: close it, with the reason
-End the plan?
+End fix-relay? It is archived as cancelled; its branch stays, and #214 is closed
+with the reason.
 y) yes   n) no   q) leave   ?   › y
 ✓ fix-relay cancelled and archived
+✓ #214 closed
 ✓ relay-hardening told
 pm ›
 ----
 
-`plan cancel <plan>` on its own asks the same reason and the same consent, without the epic and
-afterwards lines and without the pull request, whose answer there is `--close-pr` or `--keep-pr`.
+`plan cancel <plan>` and `plan abandon <plan>` on their own are this same dialogue: `--reason` answers the reason, and
+`--close-pr` or `--keep-pr` answers the pull request. Neither answers the consent, which names the plan, the outcome, the
+branch and the pull request.
 
 [source,text]
 ----
 pm › plan pause fix-relay
 Where does fix-relay hold?
-  1) now                       running work is withdrawn at once; it runs again on start
+  1) now                       running work is withdrawn at once; it runs again
+                               on start
   2) after the current task ←  the running task finishes, then the plan holds
   3) after the current phase   the running phase finishes, then the plan holds
-› ⏎
+  Its epic   relay-hardening is told
+after the current task? [Enter]   1-3   q) leave   ?   › ⏎
 Chosen: after the current task
 ✓ fix-relay pausing after the task
 …
@@ -133,9 +139,11 @@ Chosen: after the current task
 pm ›
 ----
 
-* `plan pause` without an answer asks; `--after-task` is the answer of the default, and `--no-input` without one stops.
+* `plan pause` without an answer asks; `--after-task` is the answer of the default, and `--no-input` without one stops and names the three options. Two of them together are a usage error.
 * `plan start` asks nothing (`plan.start`): a paused plan runs on from where it rests, a pausing one has its pause withdrawn.
-* `plan cancel` and `plan abandon` ask the reason when `--reason` is missing; it is required, and `--no-input` without it stops. Afterwards the consent asks for the act the runtime performs in the plan's state (_End the plan_, _Abandon the plan_, or _Abort the plan_ on an integrity hold): `y` sends, `n` and `q` send nothing, and Enter has no default.
+* `plan cancel` and `plan abandon` ask the reason when `--reason` is missing; it is required. While the plan has an open pull request they ask what becomes of it when neither `--close-pr` nor `--keep-pr` is given; a plan without one is not asked. `--no-input` without one of these answers stops with exit code `3` and names the missing option (`--reason <text>`, or `--close-pr` and `--keep-pr` together), and nothing is sent.
+* Then the consent asks for the act the runtime performs in the plan's state (`End <plan>?`, `Abandon <plan>?`, or `Abort <plan>?` on an integrity hold, `operator.actions.end.confirm`): `y` sends, `n` and `q` send nothing, and Enter has no default. A run with `--no-input` that was given every answer sends without the consent.
+* *After the act* one line each says what changed: the plan with its outcome, the pull request where it was closed, the epic where it was told.
 
 [#settings]
 === A Plan's Settings (`plan-settings.open`, `plan-settings.aspect`, `plan-settings.value`, `plan-settings.validate`, `plan-settings.apply`)
@@ -172,9 +180,10 @@ Settings · fix-relay
 Change a value: config plan-defaults --plan fix-relay
 ----
 
+* `plan settings <plan_id>` without a value opens the settings as a dialogue: a number opens a group, then a value, then takes a choice, and `i) use the inherited value` removes the plan's own. `plan settings <plan_id> --set <aspect>=<value>` sets one value; the line after it names the value, what it was, and where it applies (`✓ Landing of fix-relay: Main branch (was Pull request) · applies where fix-relay next reads it, as version 8`, `operator.actions.settings.applied`). A group the plan has no settings in is refused with the groups it has.
 * A refused value prints its reason and asks the value again; `--no-input` stops there with the reason.
 * *Too late* prints its reason and changes nothing; the plan goes on with what it has.
-* *Changed meanwhile* (`conflict`, another client changed the value first) prints `Changed meanwhile: it is now <value>. Yours was not applied.` and asks `Apply yours again? [Enter]   k) keep the current value` (link:../shared/work-actions.adoc#conflict[Changed in Two Clients at Once]).
+* *Changed meanwhile* (`conflict`, another client changed the value first) prints `Changed meanwhile: it is now <value>. Yours was not applied.` and asks `Apply yours again? [Enter]   k) keep the current value   q) leave   ?` (link:../shared/work-actions.adoc#conflict[Changed in Two Clients at Once]).
 
 [#epic]
 == An Epic (`epic.next-work`, `epic.start-over-scope`, `epic.archive-check`, `epic.archive`, `epic.confirm-cancel`, `epic.cancel`)
@@ -186,7 +195,7 @@ pm › epic next relay-hardening
 
 pm › epic next relay-hardening
 relay-hardening runs 3 of 3 at once; the next plan, relay-token-store, waits for a free place.
-  s) Start it anyway (4 of 3 at once)   n) leave it   ?   › s
+s) Start it anyway (4 of 3 at once)   n) leave it   q) leave   ?   › s
 ✓ relay-token-store started (4 of 3 at once)
 
 pm › epic archive relay-hardening
@@ -202,23 +211,49 @@ relay-hardening cannot be archived yet: decide what the check names first.
 pm › epic archive relay-docs
 Archive relay-docs?
     ·  the completion review runs first
+Archive the epic?
+y) yes   n) not yet   q) leave   ?   › y
+The completion review of relay-docs runs first. The epic is archived only if every
+check passes then; if one does not, epic archive relay-docs names what is missing.
+
+pm › epic archive relay-docs
+Archive relay-docs?
     ✓  no plan running, pausing, or paused
     ✓  every plan shipped or ended            4 shipped
     ✓  open findings, not decided yet         0
     ✓  the ledger is landed
     ✓  the completion review is done
     ·  carried into the archive: 1 kept finding · 2 watches
-Archive the epic? y) yes   n) not yet   ?   › y
+Archive the epic?
+y) yes   n) not yet   q) leave   ?   › y
 ✓ relay-docs archived
+
+pm › epic cancel relay-hardening
+End relay-hardening?
+  Its plans
+    relay-cursor-order        running
+    relay-reconnect-docs      paused by you
+    relay-token-rotation      staged
+Its plans
+  1) cancel them too
+  2) let them run on
+1-2   q) leave   ?   › 1
+Chosen: cancel them too
+Reason   q) leave   ?   › replaced by relay-v2
+End relay-hardening? It is archived as cancelled, and its plans listed above are
+cancelled with it.
+y) yes   n) no   q) leave   ?   › y
+✓ relay-hardening cancelled and archived
+  cancelled with it: relay-cursor-order, relay-reconnect-docs, relay-token-rotation
 pm ›
 ----
 
 * With no plan launchable, `epic next` says why per row, by one of the reasons `dependency`, `lock`, `scope`, `overlap`, and `held`, which names its cause (link:../shared/work-actions.adoc#epic-actions[An Epic's Actions]; `relay-auth-v2 waits for relay-reconnect-backoff`, `relay-docs waits for a lock: the surface pm-relay`, `relay-docs waits: its specification cannot be read`); with only the scope full, it asks whether to start the plan over the full scope (`epic.start-over-scope`), which `--over-scope` answers yes and `--no-over-scope` no; `--no-input` without either stops. The plan counts toward the scope, which stays as it is.
-* With none launchable for an overlap, the reason names the running plan (`relay-docs waits: overlap with relay-auth-v2`); starting over the scope does not start it.
-* Where the epic's resource omits the count of running plans, or reports it `null`, the count is unknown: the head shows `? of 3 at once` (`? von 3 gleichzeitig`), a row that waits for the scope says `waits for a free place: ? of 3 taken`, and `epic next` asks to start over the scope only when no plan is launchable and a row waits for the scope, _Start it anyway_ then without the count, saying that the count is unknown (`control.epic.scope_unknown`) rather than naming a full scope (`control.epic.scope_full`). With a launchable plan it starts that plan without asking and sends `over_scope: false`: the engine defines a launchable row without the scope, admits a launchable row only while the scope has room, and gives a row it does not admit the reason `scope` (link:../../../../pm-mcp-core/doc/specification/model-work/08-epic-coordination.adoc#server-started-plans[Epic Coordination, Server-Started Plans]), so a row that waits for nothing is one the scope has room for. With no candidate at all it asks nothing and sends `over_scope: false`, naming no question. `over_scope: false` is thus sent on every path without a question, and `over_scope: true` only on the operator's answer (`s`, or `--over-scope` given before the question); the started line then says `? of 3 at once`, never `{running}+1` (link:../shared/work-actions.adoc#epic-actions[An Epic's Actions], link:../shared/epic-view.adoc#layout[Epic View]). _Leave it_ (or `--no-over-scope`) sends nothing, prints `operator.dialogue.left_raise_scope` and shows no state id.
-* `epic cancel` asks first (`epic.confirm-cancel`, link:../shared/work-actions.adoc#cancel-epic[Ending an Epic]): its plans cancelled too or left to run on (`--with-plans`, `--without-plans`), and the reason; confirmed, the epic is archived as cancelled (`epic.cancel`).
+* With none launchable for an overlap, the reason names the running plan (`relay-docs waits: overlap with relay-auth-v2`); starting over the scope does not start it. With no plan staged at all it says so (`operator.actions.epic.next_none_plain`), and a plan that was asked for and has not started by the time the epic is read again is said to be pending (`operator.actions.epic.next_pending`).
+* Where the epic's resource omits the count of running plans, or reports it `null`, the count is unknown: the head shows `? of 3 at once` (`? von 3 gleichzeitig`), a row that waits for the scope says `waits for a free place: ? of 3 taken`, and `epic next` asks to start over the scope only when no plan is launchable and a row waits for the scope, _Start it anyway_ then without the count, saying that the count is unknown (`control.epic.scope_unknown`) rather than naming a full scope (`control.epic.scope_full`). With a launchable plan it starts that plan without asking and sends `over_scope: false`: the engine defines a launchable row without the scope, admits a launchable row only while the scope has room, and gives a row it does not admit the reason `scope` (link:../../../../pm-mcp-core/doc/specification/model-work/08-epic-coordination.adoc#server-started-plans[Epic Coordination, Server-Started Plans]), so a row that waits for nothing is one the scope has room for. With no candidate at all it asks nothing and sends `over_scope: false`, naming no question. `over_scope: false` is thus sent on every path without a question, and `over_scope: true` only on the operator's answer (`s`, or `--over-scope` given before the question); the started line then says `? of 3 at once`, never `{running}+1` (link:../shared/work-actions.adoc#epic-actions[An Epic's Actions], link:../shared/epic-view.adoc#layout[Epic View]). _Leave it_ (or `--no-over-scope`) sends nothing, prints `operator.dialogue.left_over_scope` and shows no state id.
+* `epic cancel` asks first (`epic.confirm-cancel`, link:../shared/work-actions.adoc#cancel-epic[Ending an Epic]): it lists the plans that have not ended with their state and asks whether they are cancelled too or left to run on (`--with-plans`, `--without-plans`), then the reason; the consent names the epic and what becomes of its plans. Confirmed, the epic is archived as cancelled (`epic.cancel`), and the client reads its plans again: the line below names the plans that were cancelled with it, a plan that is still ending on a line of its own (`operator.actions.epic.cancel.done_ending`), or those that run on. Given `--with-plans`, the choice is sent also where no plan was listed, since one may be staged meanwhile. An epic without such a plan is asked only the reason. What becomes of a pull request is asked per plan by `plan cancel`, never here.
 * `epic archive` while the epic lands is refused with the reason (`relay-hardening is landing: archive waits until the ledger has landed`); only open findings hold the archive, and kept findings and watches are listed as carried.
-* On an epic whose completion review has not run yet (a manual one; an automatic epic has run it once it was through), `epic archive` runs the review first (`epic.review-completion`, link:../shared/work-actions.adoc#archive-check[Archiving]), prints `the completion review runs first` (`control.archive.review_first`), and prints the check below it once the review is done; with every check passing it asks _Archive the epic_ (`control.archive.action`, `n` is `control.archive.not_yet`) and prints `operator.actions.result.archived`. `q` and `Ctrl+C` leave while it runs, the review going on (xref:03-dialogues.adoc#resume[Interruption and Resume]); `epic archive` again shows the check once it is done. A review that stages further plans leaves the epic not through, and the check names them.
+* On an epic whose completion review has not run yet (a manual one; an automatic epic has run it once it was through), `epic archive` prints `the completion review runs first` (`control.archive.review_first`) and asks _Archive the epic_ (`control.archive.action`, `n` is `control.archive.not_yet`). On yes the runtime runs the review for that request (`epic.review-completion`, link:../shared/work-actions.adoc#archive-check[Archiving]) and archives the epic once every check passes; the client does not wait for it and says so (`operator.actions.archive.review_started`). `epic archive` again shows the check once the review is done; with every check passing it asks the same and prints `operator.actions.result.archived`. A review that stages further plans leaves the epic not through, and the check names them.
 
 [#epic-auto]
 === Automatic On or Off (`epic.auto`)
@@ -231,14 +266,15 @@ pm › epic auto relay-hardening on
 ✓ relay-hardening starts its plans by itself; relay-token-store started (2 of 3 at once)
 
 pm › epic auto relay-hardening on
-relay-hardening already starts its plans by itself.
+relay-hardening already starts its plans by itself
 
 pm › epic auto relay-hardening off
 ✓ relay-hardening starts no plan by itself any more; what runs goes on.
 ----
 
 * *Common files* (`epic auto <epic_id> --common-files <n>`, `m` in the menu below an epic's row, beside the toggle): the value and its act are those of link:../shared/work-actions.adoc#epic-auto[Actions on Plans and Epics, Automatic: On or Off]. The terminal prints the act's line (`✓ relay-hardening allows 2 common files; relay-docs started`, `control.epic.overlap_done`), and the head of `epic <epic_id>` shows the value (`Common files allowed: 0`).
-* *Plans at once* (`epic auto <epic_id> --at-once <n>`, `p` in the menu below an epic's row): how many of the epic's plans may run at once, at least 1 (link:../shared/work-actions.adoc#epic-settings[Actions on Plans and Epics, An Epic's Settings]); the head of `epic <epic_id>` shows it (`3 of 3 at once`). The project's setting applies to the epics started after it.
+* *After the act* the client reads the epic again and says what changed, the plans that started among it; a value the epic already has is said and not sent. Without `on`, `off`, `--common-files` or `--at-once` the verb is refused and names them.
+* *Plans at once* (`epic auto <epic_id> --at-once <n>`, `p` in the menu below an epic's row; `✓ relay-hardening runs up to 4 plans at once`): how many of the epic's plans may run at once, at least 1 (link:../shared/work-actions.adoc#epic-settings[Actions on Plans and Epics, An Epic's Settings]); the head of `epic <epic_id>` shows it (`3 of 3 at once`). The project's setting applies to the epics started after it.
 * Switched on with nothing launchable, the line says why (`Nothing can start now: relay-docs waits: overlap with relay-auth-v2`, `control.epic.auto_nothing`).
 * The head of `epic <epic_id>` names the mode (`automatic`, `manual`), and its events what the epic did by itself after a plan ended (link:../shared/epic-view.adoc#reactions[Epic View, What the Epic Does by Itself]).
 
@@ -306,7 +342,8 @@ Fix Relay Transport
     execute 2/3 · started 12:08 · 3 h 6 min in all
   cause   the plan reads cui-http, which this project may not read
   tried   3 times, last 14:10
-  g) grant read access to cui-http…   r) retry   x) end the plan…   ?   › g
+g) grant read access to cui-http…   r) retry   x) end the plan…   q) leave
+?   › g
 ----
 
 [source,text]
@@ -320,9 +357,12 @@ Order of the relay cursors
   file    references.json
   recorded  4,812 bytes   sha256 3f9a…c21e
   current   5,034 bytes   sha256 b70d…9a44
-  i) accept the change…   x) abort the plan…   ?   › i
-Accept references.json as it is?   its digest is recorded anew and the plan goes on with it; this cannot be undone
-  y) yes   n) no   ?   › y
+  The earlier content is not kept: accept the change as it is, or abort.
+r) Retry now   i) Accept the change…   x) Abort the plan…   q) leave
+?   › i
+Accept references.json as it is?   its digest is recorded anew and the plan goes
+on with it; this cannot be undone
+y) yes   n) no   q) leave   ?   › y
 ✓ relay-cursor-order goes on with the change
 ----
 
@@ -360,12 +400,15 @@ The acts of a hold are those of the shared design (link:../shared/work-actions.a
 |`r) retry   v) show the pull request   g) give up the landing…`
 |===
 
-* *The frame* begins as the printed plan does (xref:16-plan-view.adoc#tree[The Plan View, Printed]): the plan's title, its state with how long it has stood, what holds it, then the phase with its start and the whole duration. The cause, the tries, what an overdue hold awaits and the file of an integrity hold follow indented, then the prompt with the acts, `?` and the prompt mark. `?` explains the prompt and asks again; an input that is no key is answered with the keys offered. The title of an overdue hold follows the kind of what it awaits (`awaited.kind`: the CI wait, a job, a task, a lease, else _a wait is overdue_); where the hold names no pull request, the `awaits` line names the kind and the id of the awaited object, and a wait with no observed change reads `waiting for <span>`.
+* *The frame* begins as the printed plan does (xref:16-plan-view.adoc#tree[The Plan View, Printed]): the plan's title, its state with how long it has stood, what holds it, then the phase with its start and the whole duration. The cause, the tries, what an overdue hold awaits and the file of an integrity hold follow indented, then the prompt with the acts, the leave key, `?` and the prompt mark. `?` explains the prompt and asks again; an input that is no key is answered with the keys offered. The title of an overdue hold follows the kind of what it awaits (`awaited.kind`: the CI wait, a job, a task, a lease, else _a wait is overdue_); where the hold names no pull request, the `awaits` line names the kind and the id of the awaited object, and a wait with no observed change reads `waiting for <span>`.
+* *The acts come from the hold's record* (link:../shared/work-actions.adoc#holds[What Holds a Plan]), whatever holds the plan or the epic: the terminal shows those the runtime names and no others. An act this version does not know a text for is not offered; one it does not know to be harmless asks its consent. Two acts that would take the same key get different ones, and none takes `a`.
+* *Several holds* are asked first (`Several things hold fix-relay. Which one?`), each with its id and its cause; `plan resolve <plan_id> <hold_id>` names one, and a hold the plan does not have is refused with those it has.
+* *As one command*: `plan resolve <plan_id> [<hold_id>] --act <act>` sends the act; an act the hold does not offer is refused with the acts it offers, and nothing is sent. `--no-input` without `--act` stops with exit code `3`, and so does a plan that is still held after the act.
 * _Cancel the CI run_ prints what follows before it asks (`operator.actions.hold.confirm_cancel_run`): the runs of the head are cancelled on the provider, and the plan takes the cancelled run as a failed one.
 * *After the act* (`hold.apply`): released (`hold.released`), the line `✓ <subject> goes on` (`control.hold.released`), `<subject>` the plan, the epic, or the landing that was held; still held, `hold.show` prints the hold again with `Still held: <cause>` (`control.hold.still_held`) and its prompt.
 * The labels are the shared keys `control.hold.act.<act>`, the kind of the hold the shared `control.hold.kind.<kind>`; the mnemonics are `operator.actions.key.<act>` (xref:22-texts-actions-keys.adoc#actions-keys[Keys]).
 * The holds are exactly these six; a paused plan is none and offers its actions only.
-* An act that cannot be undone (_accept the change_, _accept these changes_, _take it as the project's baseline_, _cancel the CI run_, _end the plan_, _abort the plan_, _end the epic_, _give up the removal_, _give up the landing_) confirms first and names what follows; _abort the plan_ is the dialogue `Abort fix-relay?` of `plan cancel`. _Give up the removal_ keeps the moved files tracked in git: the removal's branch is dropped, and the source keeps its copy. _Give up the landing_ leaves the setup's changes uncommitted in the checkout.
+* An act that cannot be undone (_accept the change_, _accept these changes_, _take it as the project's baseline_, _cancel the CI run_, _end the plan_, _abort the plan_, _end the epic_, _give up the removal_, _give up the landing_) confirms first and names what follows; _abort the plan_ is the dialogue `Abort fix-relay?` of `plan cancel`. An act the client does not know asks too, and says that its effect is not known (`operator.actions.hold.confirm_unknown`). Leaving after an act was sent says that the hold is still there, not that nothing was sent (`operator.actions.hold.left_held`). An end of a plan that an epic's hold offers goes with that hold (`hold.resolve`). _Give up the removal_ keeps the moved files tracked in git: the removal's branch is dropped, and the source keeps its copy. _Give up the landing_ leaves the setup's changes uncommitted in the checkout.
 * *What happened before* a hold is `plan timeline <plan_id>`, which prints the plan's timeline with the hold at its `since` (link:../shared/plan-view.adoc#timeline[Plan View, The Timeline]).
 * _Show the pull request_ prints its number and URL. The path of a tampered file is printed after the control characters are removed (xref:04-console.adoc#output-safety[Output Safety]).
 
@@ -383,62 +426,64 @@ F-0004  Reconnect loses the last event                            open
               drops the connection between delivery and cursor write
   Origin      landing of relay-reconnect (#211) · 5 d ago
   Proposal    promote to a plan · it needs a change across two modules
-k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 5   f) finish
-›  e
-  What should change?
-  │ The rule should also name the SSE transport explicitly.
-  │
+k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 5
+f) finish   q) leave   ?   › e
+What should change?   q) leave   ?   › The rule should also name the SSE transport.
     ▶  the planning role rewrites F-0004
   I changed the rules:
   - a fix must hold for every transport; …
   + a fix must hold for every transport, the SSE stream included; …
-Accept? [Enter]   i) instruct again   x) discard   ?   › ⏎
-k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 5   f) finish
-›  p
+Accept? [Enter]   i) instruct again   x) discard   q) leave   ?   › ⏎
+k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 5
+f) finish   q) leave   ?   › p
     ▶  the planning role drafts a plan from F-0004
   Plan  relay-cursor-after-delivery
     Objective     write the cursor before an event counts as delivered
     Deliverables  cursor write order; a test per transport
     Surface       pm-relay, pm-api
     Depends on    —
-Stage it? [Enter]   e) edit   b) back   ?   › e
-  What should change in the drafted plan?
-  │ Also cover the cursor file's fsync.
-  │
+Stage it? [Enter]   e) edit   b) back   q) leave   ?   › e
+What should change in the drafted plan?   q) leave   ?   › Also cover the fsync.
     ▶  the planning role drafts the plan again
   - Deliverables  cursor write order; a test per transport
   + Deliverables  cursor write order and fsync; a test per transport
-Accept? [Enter]   i) instruct again   x) discard   ?   › ⏎
-Stage it? [Enter]   e) edit   b) back   ?   › ⏎
+Accept? [Enter]   i) instruct again   x) discard   q) leave   ?   › ⏎
+Stage it? [Enter]   e) edit   b) back   q) leave   ?   › ⏎
     ✓  F-0004 promoted: relay-cursor-after-delivery staged
 F-0005  Reconnect storms after a runtime restart                  open
   …
-k) keep   d) drop   p) promote   e) edit   h) chat   r) accept the remaining 4   f) finish
-›  k
-  Keep F-0005   1) as a finding ←   2) to the watches   › 2
-  When is it checked again?   1) At the next landing of the epic  2) When the default branch moves on   › 1
+k) keep   d) drop   p) promote   e) edit   h) chat   r) accept the remaining 4
+f) finish   q) leave   ?   › k
+Keep F-0005   1) as a finding [Enter]   2) to the watches   b) back   q) leave
+?   › 2
+When is it checked again?   1) At the next landing of the epic ←
+2) When the default branch moves on   b) back   q) leave   ?   › 1
     ✓  F-0005 moved to the watches
 F-0006  Relay ignores the proxy settings                          open · untrusted
   Statement   “The relay ignores HTTPS_PROXY; see the CI log …”
   Origin      review comment on #216 · 2 d ago
-k) keep   d) drop ←   p) promote   e) edit   h) chat   r) accept the remaining 3   f) finish
-›  d
-  Reason   › the relay never uses a proxy: it connects to the local runtime only
+k) keep   d) drop ←   p) promote   e) edit   h) chat   r) accept the remaining 3
+f) finish   q) leave   ?   › d
+Why do you drop it?   q) leave   ?   › it connects to the local runtime only
     ✓  F-0006 dropped
 F-0007  …
-k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 2   f) finish
-›  r
+k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 2
+f) finish   q) leave   ?   › r
 The remaining 2 proposals:
   F-0007  Cursor file not fsynced
       promote to a plan · stays open · it needs a change of the store
   F-0008  The backoff has no upper bound
       keep · the log of the last landing still shows it
-Take the proposal for this item?   y) yes   n) no  › y
+Take the proposal for this item?
+y) yes   n) no   q) leave   ?   › y
     ✓  1 proposal taken
     !  1 proposal needs a drafted plan or a trigger: its item stays open.
 F-0007  …
-k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 1   f) finish
-›  f
+k) keep   d) drop   p) promote ←   e) edit   h) chat   r) accept the remaining 1
+f) finish   q) leave   ?   › f
+Finishing writes the decisions to the epic's ledger. What is open stays open.
+Finish the review? 1 item stays open.
+y) yes   n) no   q) leave   ?   › y
 ✓ relay-hardening: 7 of 8 decided, written to the ledger
 pm ›
 ----
@@ -447,6 +492,7 @@ pm ›
 * *The prompt* ends with the leave key and `?` (`q) leave   ?   ›`), and wraps between its keys where the terminal is narrower than the row. `Enter` alone decides nothing and is answered with one line; `?` explains the prompt; the marker `←` stands at the act the planning role proposes (at _keep_ for a move to the watches, which _keep_ asks). _Accept the remaining_ is offered from one open item with a proposal on; its number counts those items.
 * *What is sent*: every act on an item is `POST …/registers/<register>/items/<item>/actions/<action>`: `keep` (`as`, and the `trigger` of a new watch), `drop` with the `reason`, `promote`, `edit` and then `instruct` with the operator's words as `text`, `accept`, `instruct_again` or `discard` for the read-back, and `stage` or `back` at _Stage it_; _Accept the remaining_ and _Finish_ are `POST …/registers/<register>/actions/accept_remaining` and `…/finish`; the same calls as the web app's (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/02-local-api-resources.adoc#register-review[Runtime & Interaction Model, The Review of a Register]). An act the runtime refuses, _Finish_ included, is named in one line (`control.review.failed`; a disposition with its item, `control.review.failed_item`), and the review goes on as the runtime holds it then.
 * `k) keep` asks whether as a finding or to the watches (in the watches review: as a watch or to the findings), the item's register preselected. A finding that goes to the watches is asked for what makes it be checked again (`control.review.trigger`): the next landing of the epic, preselected, or the next advance of the default branch.
+* *A drafted plan that waits* from an earlier run is named (`operator.actions.review.draft_waiting`). The runtime does not say which item it belongs to, so _promote_ is not offered while it waits, except on the item this dialogue drafted it for.
 * `b) back` at `Stage it?` returns to the item and stages nothing; the runtime is told, so that the item is offered its acts again.
 * `e) edit` at `Stage it?` asks what to change in the drafted plan (`review.instruct-plan`); the planning role drafts it again (`review.redraft-plan`) and the read-back shows old against new (`review.read-back-plan`): `Enter` takes the new draft, `i)` instructs again, `x)` keeps the draft before; each returns to `Stage it?`.
 * `e) edit` on an item works the same on its statement and rules (`review.instruct`, `review.rewrite`, `review.read-back`): `Enter` applies the change, `x)` leaves the item unchanged. The operator's words are not interpreted: the planning role works from them, and only its proposal is read back. Words the runtime refuses are asked again while the instruction is open, which offers nothing else (state catalogue, `review.instruct` and `review.instruct-plan`).
@@ -454,7 +500,7 @@ pm ›
 * `r) accept the remaining` lists every item not decided yet with its proposal and confirms once, then does what the shared design says (link:../shared/work-actions.adoc#review-remaining[Reviewing Findings or Watches, _Accept the remaining proposals_]); where no item's proposal can be taken it asks nothing and prints only the lines on what stays open.
 * *An item from outside the machine* (a finding from a review comment) carries `untrusted`; its text is printed as text between quotes, never rendered, after the control characters are removed.
 * `h) chat` asks its scope, `1) this item ←   2) the whole register`, and opens the chat (<<chat>>); an accepted change becomes the item's disposition or its rewrite.
-* `f) finish` writes the decisions to the epic's ledger. Leaving the review before (`q`, `Ctrl+D`) keeps what was decided; `epic findings relay-hardening` opens it where it stopped.
+* `f) finish` asks first, with the count of the items that stay open (`operator.actions.review.finish_ask`), and writes the decisions to the epic's ledger on `y`; `n` returns to the review. A review whose items are all decided lists them and asks the same. Leaving the review before (`q`, `Ctrl+D`) keeps what was decided; `epic findings relay-hardening` opens it where it stopped.
 
 [#chat]
 == A Chat (`chat.open`, `chat.turn`, `chat.read-back`, `chat.apply`, `chat.end`)
@@ -464,8 +510,10 @@ pm ›
 [source,text]
 ----
 pm › plan chat fix-relay
-Chat · fix-relay · with replan · the whole plan          an empty line leaves it
-  you     › Can the cursor test also cover the SSE transport?
+Chat · fix-relay · with replan · the whole plan   an empty first line leaves it
+you   › Can the cursor test also cover the SSE transport?
+  (an empty line sends)   › ⏎
+    Sending to replan; the reply follows here.
     ▶  replan answers
        reads TASK-4
        reads relay/SseSink.java
@@ -475,9 +523,9 @@ Chat · fix-relay · with replan · the whole plan          an empty line leaves
   - TASK-4  cursor write order: a test for the websocket transport
   + TASK-4  cursor write order: a test per transport, websocket and SSE
   Its epic   relay-hardening is told
-Accept? [Enter]   r) reject   ?   › ⏎
+Accept? [Enter]   r) reject   q) leave   ?   › ⏎
     ✓  accepted: applies after the current task; relay-hardening told
-  you     › ⏎
+you   › ⏎
 Left the chat; it stays with fix-relay.
 …
 ✓ fix-relay changed; the plan's version becomes 8
@@ -488,22 +536,22 @@ Stopping a reply while it is written:
 
 [source,text]
 ----
-  you     › Rewrite the outline for both transports.
+you   › Rewrite the outline for both transports.
     ▶  replan answers
        reads the outline
   replan  The outline has four parts. The first, the transport, would
-  s) stop the reply   q) leave: the reply goes on   › s
+s) stop the reply   q) leave: the reply goes on   › s
     Stopped; the reply so far is kept.
-  you     › 
+you   › 
 ----
 
-* *A message* is one line or several, sent by an empty line. A message is never interpreted or read back: the role answers it, and only a change it proposes is read back.
-* *Leaving* — an empty line as the first line, `q` or `Ctrl+D`, also at `Accept?` — leaves the chat as _Hide the chat_ does in the web app: the chat stays with its subject, an open proposal included, and prints `Left the chat; it stays with fix-relay.` (`operator.actions.chat.left`); `h) chat` or `plan chat` returns to it where it was, an open proposal printed again with its `Accept?`. A reply being written goes on in the runtime.
-* *A new chat*: `new` as the first line (German `neu`, `operator.actions.chat.new_command`) asks `Start a new chat? y) yes   n) no [Enter]` (`control.chat.new_confirm.title`, with `.body` while a proposal is open, which is dropped); `y` ends this chat and opens an empty one, which begins with `The earlier chat is kept with fix-relay.` (`control.chat.ended`). The earlier transcript stays with the subject for the audit.
+* *A message* is one line or several, sent by an empty line; the prompt of every further line says so (`operator.actions.chat.empty_sends`), and a line then says that it is being sent and where the reply comes (`operator.actions.chat.sending`). A message is never interpreted or read back: the role answers it, and only a change it proposes is read back.
+* *Leaving* — an empty line as the first line, `q` or `Ctrl+D`, `q` and `Ctrl+D` also at `Accept?`, where `Enter` accepts and the head's sentence on the empty line is not shown — leaves the chat as _Hide the chat_ does in the web app: the chat stays with its subject, an open proposal included, and prints `Left the chat; it stays with fix-relay.` (`operator.actions.chat.left`); `h) chat` or `plan chat` returns to it where it was, an open proposal printed again with its `Accept?`. A reply being written goes on in the runtime.
+* *A new chat*: `new` as the first line (German `neu`, `operator.actions.chat.new_command`) asks `Start a new chat?   y) yes   n) no [Enter]   q) leave   ?` (`control.chat.new_confirm.title`, with `.body` while a proposal is open, which is dropped); `y` ends this chat and opens an empty one, which begins with `The earlier chat is kept with fix-relay.` (`control.chat.ended`). The earlier transcript stays with the subject for the audit.
 * *The reply as it is written*: each step the role reports is printed at once as a muted line under `▶  replan answers` (`control.chat.step.*`), then the reply a line at a time as each line completes, never a part of a line. While the role writes, the prompt is `s) stop the reply   q) leave: the reply goes on   ›` (`operator.actions.chat.writing`, key `operator.actions.key.stop`, `s` in both languages; `v` in German for leaving) and the lines are printed above it (xref:04-console.adoc#line-editor[Line Editor]); `s` stops the reply, which keeps its text so far with the status `stopped` and the line `Stopped; the reply so far is kept.` (`control.chat.stopped`). Input while the role writes is line-based: `s` + `Enter` stops, `q` (German `v`) + `Enter` leaves, and any other line entered before the reply ends is held. Each held line is offered at a first line of its own, in the order they were entered, and a line typed but not yet entered when the reply ends is the last of them; none is sent before the operator enters it. A reply announced again for a replaced worker prints `The reply starts again.` (`operator.actions.chat.restarted`) and its new lines below; a harness that reports no pieces prints the whole reply when it ends. A reply that fails prints its notice (`control.chat.infeasible`, `control.chat.lost`, `control.chat.too_long_reply`).
 * *The answer* is printed as text after the control characters are removed (xref:04-console.adoc#output-safety[Output Safety]); an item from outside the machine stays marked `untrusted` and is printed between quotes.
-* *A proposed change* is a read-back, old against new: `Enter` or `y` (German `j`) accepts, `r) reject` drops it. Only an operator who has seen the proposal accepts it: what was typed before the read-back was printed is never an answer to it but is held like a line typed while the role writes. While such a line is held, the prompt reads `Accept? y) yes   r) reject   ?` (`operator.actions.accept_reject_held`), and an empty line accepts nothing: one line says that the typed text is kept and names the keys (`operator.actions.chat.held_not_accepted`). Where the chat ends or is left, by an answer, `q`, `Ctrl+D` or `Ctrl+C`, while the role still writes too, or a new chat takes its place, no message follows that could carry the lines still held: each is printed with that reason (`operator.actions.chat.held_not_sent`). A dumb terminal, whose input is a script, takes its lines in order, a read-back's answer among them; a check that fails prints its reason (`not applied: …`) and the chat goes on.
-* *A running plan* takes an accepted revision at its next task boundary, and the line after it says so once it is applied; a pausing plan takes it at that boundary too and then holds at its point; a paused plan takes it when the operator starts it again (`applies when fix-relay starts again`). A question changes nothing.
+* *A proposed change* is a read-back, old against new: `Enter` or `y` (German `j`) accepts, `r) reject` drops it. Anything else typed there is no answer and is not sent as a message: one line says to answer the proposal first and names the keys (`operator.actions.chat.answer_first`). Only an operator who has seen the proposal accepts it: what was typed before the read-back was printed is never an answer to it but is held like a line typed while the role writes. While such a line is held, the prompt reads `Accept?   y) yes   r) reject   q) leave   ?`, and an empty line accepts nothing: one line says that the typed text is kept and names the keys (`operator.actions.chat.held_not_accepted`). Where the chat ends or is left, by an answer, `q`, `Ctrl+D` or `Ctrl+C`, while the role still writes too, or a new chat takes its place, no message follows that could carry the lines still held: each is printed with that reason (`operator.actions.chat.held_not_sent`). A dumb terminal, whose input is a script, takes its lines in order, a read-back's answer among them; a check that fails prints its reason (`not applied: …`) and the chat goes on.
+* *A running plan* takes an accepted revision at its next task boundary, and the line after it says so once it is applied; until then the plan's view names the queued revision and points to `a actions`, where the chat is; a pausing plan takes it at that boundary too and then holds at its point; a paused plan takes it when the operator starts it again (`applies when fix-relay starts again`). A question changes nothing.
 * *When a revision is proposed*: only in Phase 5 (`execute`) or in finalize before the merge; earlier, and after the merge, the role answers and proposes none, and the chat says so once (`fix-relay proposes no change yet: a revision comes in execute or in finalize, until its merge`).
 * *Chat is refused* with its reason while no configuration of the routed role qualifies (`no configuration of replan qualifies yet`), and `--no-input` refuses it, since every turn needs the operator.
 
@@ -520,18 +568,20 @@ What the role knows (the line under the head), the starters, older turns (`older
 [source,text]
 ----
 pm › plan chat codeberg-issues
-Chat · codeberg-issues · with replan · its archived record   an empty line leaves it
+Chat · codeberg-issues · with replan · its archived record   an empty first line leaves it
   read only: the archive stays as it is
-  you     › Why was it cancelled, and what would a new attempt need?
+you   › Why was it cancelled, and what would a new attempt need?
+  (an empty line sends)   › ⏎
     ▶  replan answers
   replan  You cancelled it: replaced by relay-v2. Its outline was done; the
           provider's tests waited for the relay's new event API.
-  you     › Draft the follow-up on top of relay-v2.
+you   › Draft the follow-up on top of relay-v2.
+  (an empty line sends)   › ⏎
     ▶  replan answers
   Proposed follow-up plan
   + Add the Codeberg issue provider on top of relay-v2.
   + follows codeberg-issues, cancelled: replaced by relay-v2
-Start a plan with it? [Enter]   r) reject   ?   › ⏎
+Start a plan with it? [Enter]   r) reject   q) leave   ?   › ⏎
 A new plan is being started in pm-mcp-clients with this description, as entry ent-7c21d0aa; go on with its sources.
 Left the chat; it stays with codeberg-issues.
 ----

@@ -628,6 +628,23 @@ class ControlScenarioTest {
 
         @Test
         @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("the epic's settings store how many of its plans run at once, and refuse less than one")
+        void epicSettingsStoreTheScope() throws Exception {
+            var scope = Generators.integers(4, 9).next();
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
+                var stored = put(runtime, "/api/v1/epics/relay-hardening/settings",
+                        JsonTree.write(Map.of("parallelization_scope", scope)));
+                var refused = put(runtime, "/api/v1/epics/relay-hardening/settings",
+                        JsonTree.write(Map.of("parallelization_scope", 0)));
+
+                assertEquals(200, stored.status(), stored.bodyText());
+                assertEquals(400, refused.status(), refused.bodyText());
+                assertEquals(scope, epic(runtime, "relay-hardening").scope());
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
         @DisplayName("an epic cancel keeps the outcome of a plan that ended by a scope.ended event")
         void cancelKeepsTheOutcomeOfAnEndedPlan() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
@@ -746,6 +763,26 @@ class ControlScenarioTest {
                         () -> assertTrue(rows.stream().map(JsonTree::asObject)
                                         .anyMatch(row -> "overlap".equals(JsonTree.string(row, "wait_reason"))),
                                 String.valueOf(rows)));
+            }
+        }
+
+        @Test
+        @DisplayName("starts one plan over the full scope on over_scope and leaves the scope as it is")
+        void nextPlanOverTheFullScope() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.FULLY_ONBOARDED)) {
+                var next = "/api/v1/epics/relay-hardening/actions/next";
+                var scope = epic(runtime, "relay-hardening").scope();
+
+                var refused = JsonTree.asObject(JsonTree.parse(
+                        post(runtime, next, "{\"over_scope\":false}").bodyText()));
+                var started = JsonTree.asObject(JsonTree.parse(
+                        post(runtime, next, "{\"over_scope\":true}").bodyText()));
+
+                assertAll("only the operator's answer starts a plan over the scope",
+                        () -> assertNull(refused.get("started_plan"), refused.toString()),
+                        () -> assertEquals("relay-reconnect-metrics", started.get("started_plan")),
+                        () -> assertEquals("running", rowStatuses(epic(runtime, "relay-hardening")).get(3)),
+                        () -> assertEquals(scope, epic(runtime, "relay-hardening").scope()));
             }
         }
 

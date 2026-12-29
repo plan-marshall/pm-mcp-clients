@@ -313,18 +313,20 @@ class PmConsoleTest {
             } else if ("/api/v1/web/devices".equals(target)) {
                 response.json(200, "[{\"label\":\"local browser\",\"paired_by\":\"open\"}]");
             } else if ("/api/v1/plans".equals(target)) {
-                response.json(200, "[\"plan fix-relay (running)\"]");
+                response.json(200, "{\"plans\":[{\"id\":\"fix-relay\",\"phase\":\"execute\",\"state\":\"running\",\"title\":\"Fix Relay\"}]}");
             } else if ("/api/v1/plans/fix-relay/process".equals(target)) {
                 // plan <id> reads the plan's process resource; the runtime has no bare plan resource
                 response.json(200, "{\"plan_id\":\"fix-relay\",\"current_phase\":\"execute\","
                                     + "\"phase_state\":\"running\",\"nodes\":[]}");
             } else if ("/api/v1/epics/storage-v2".equals(target)) {
-                response.json(200, "{\"id\":\"storage-v2\",\"state\":\"active\"}");
+                response.json(200, "{\"epic_id\":\"storage-v2\",\"project_id\":\"pm-mcp-clients\","
+                                    + "\"state\":\"running\"}");
             } else if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(target) && "GET".equals(request.method())) {
                 // answer reads the decision it answers before it sends the answer.
-                response.json(200, "{\"id\":\"Q-007\",\"scope\":\"plan\",\"plan\":\"fix-relay\"}");
+                response.json(200, "{\"id\":\"Q-007\",\"scope\":\"plan\",\"plan\":\"fix-relay\",\"parts\":[{\"part_id\":\"part-1\","
+                                    + "\"options\":[{\"key\":\"1\",\"label\":\"rebase\"},{\"key\":\"2\",\"label\":\"merge\"}]}]}");
             } else if ("/api/v1/web/pairings".equals(target)) {
                 response.json(201, "{\"code\":\"NEW-CODE1\",\"url\":\"http://127.0.0.1:7420/pair#code=NEW-CODE1\"}");
             } else {
@@ -369,11 +371,11 @@ class PmConsoleTest {
                                                                     + helpVerbs(output, "without the program name",
                                                                     "help <verb> shows")),
                             () -> assertTrue(output.contains("Usage: pm-operator status"), "Should show help for status"),
-                            () -> assertTrue(output.contains("plan fix-relay (running)"), "Should list running plan"),
+                            () -> assertTrue(output.contains("fix-relay  execute  running  Fix Relay"), "Should list running plan"),
                             () -> assertTrue(output.contains("fix-relay · execute · running"), "Should show plan details"),
-                            () -> assertTrue(output.contains("\"id\":\"storage-v2\""), "Should show epic details"),
+                            () -> assertTrue(output.contains("storage-v2 · epic · running"), () -> "Should show epic details, but was:\n" + output),
                             () -> assertTrue(output.contains("  Q-007  plan "), () -> "Should show questions, but was:\n" + output),
-                            () -> assertTrue(output.contains("✓ Q-007 answered: 2.") || output.contains("✓ Q-007 beantwortet: 2."), () -> "Should answer question, but was:\n" + output),
+                            () -> assertTrue(output.contains("✓ Q-007 answered: merge.") || output.contains("✓ Q-007 beantwortet: merge."), () -> "Should answer question, but was:\n" + output),
                             // The terminal of this test takes no clipboard sequence: the command is printed
                             // and the line claims no copy.
                             () -> assertTrue(output.contains("ssh -L 7420:127.0.0.1:7420 "), "Should print the ssh command"),
@@ -394,7 +396,7 @@ class PmConsoleTest {
             } else if ("/api/v1/web/devices".equals(request.target())) {
                 response.json(200, "[{\"label\":\"local browser\",\"paired_by\":\"open\"}]");
             } else if ("/api/v1/plans".equals(request.target())) {
-                response.json(200, "[\"plan fix-relay (running)\"]");
+                response.json(200, "{\"plans\":[{\"id\":\"fix-relay\",\"phase\":\"execute\",\"state\":\"running\",\"title\":\"Fix Relay\"}]}");
             } else {
                 response.send(404, null, "");
             }
@@ -414,7 +416,7 @@ class PmConsoleTest {
         var output = outStream.toString(StandardCharsets.UTF_8);
         assertAll(
                             () -> assertEquals(0, exitCode),
-                            () -> assertTrue(output.contains("plan fix-relay (running)"), output)
+                            () -> assertTrue(output.contains("fix-relay  execute  running  Fix Relay"), output)
         );
     }
 

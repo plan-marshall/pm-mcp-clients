@@ -259,6 +259,8 @@ import de.planmarshall.mock.scenario.StateDefinition;
 public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private static final CuiLogger LOGGER = new CuiLogger(MockRuntimeEngine.class);
+    private static final String SETTINGS_PATH = "/settings";
+    private static final String SCOPE_KEY = "scope";
 
     private static final String PATH_RELEASE = "/release";
     private static final String KEY_ERROR = "error";
@@ -4698,7 +4700,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var state = JsonTree.string(epic, KEY_STATE);
             epicStates.put(epicId, state != null ? state : ACTIVITY_RUNNING);
             epicAuto.put(epicId, Boolean.TRUE.equals(epic.get(KEY_AUTO_START)));
-            var scope = JsonTree.integer(epic, "scope");
+            var scope = JsonTree.integer(epic, SCOPE_KEY);
             if (scope != null) {
                 // An epic whose control entry omits the scope keeps its resource's scope.
                 epicScope.put(epicId, scope);
@@ -6804,7 +6806,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             actions.add(ActionAvailability.enabled(ACTION_CANCEL));
         }
-        return new WorkActions(epicId, "epic", state, null, null, null, actions);
+        var hold = holdFor(epicId);
+        return new WorkActions(epicId, "epic", state, null, hold != null ? hold.kind() : null, null, actions);
     }
 
     private boolean handleControlRoutes(MockHttpRequest request, MockHttpResponse response) throws IOException {
@@ -6824,7 +6827,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
 
+        if (handleHoldRoutes(request, response, isPlan ? PATH_PLANS_PREFIX : PATH_EPICS_PREFIX)) {
+            return true;
+        }
+
         if (isPlan && handlePlanControlRoutes(request, response)) {
+            return true;
+        }
+
+        if (isEpic && "PUT".equals(method) && path.endsWith(SETTINGS_PATH)) {
+            handleUpdateEpicSettings(request, response, controlSubjectId(path, PATH_EPICS_PREFIX, SETTINGS_PATH));
             return true;
         }
 
@@ -6910,28 +6922,50 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return sub.substring(0, sub.indexOf('/'));
     }
 
-    /** Answers a plan's holds, the resolution of one hold and its settings; false for any other path. */
+    /** Answers the holds of a plan or an epic and the resolution of one of them; false for any other path. */
+    private boolean handleHoldRoutes(MockHttpRequest request, MockHttpResponse response, String prefix)
+            throws IOException {
+        var path = request.path();
+        if ("GET".equals(request.method()) && path.endsWith(SEGMENT_HOLDS)) {
+            handleListHolds(response, controlSubjectId(path, prefix, SEGMENT_HOLDS));
+            return true;
+        }
+        if (METHOD_POST.equals(request.method()) && path.contains(SEGMENT_HOLDS_PATH) && path.endsWith("/resolve")) {
+            var sub = path.substring(prefix.length());
+            var marker = sub.indexOf(SEGMENT_HOLDS_PATH);
+            var holdId = sub.substring(marker + SEGMENT_HOLDS_PATH.length(), sub.length() - "/resolve".length());
+            handleResolveHold(request, response, sub.substring(0, marker), holdId);
+            return true;
+        }
+        return false;
+    }
+
+    /** Stores how many of the epic's plans run at once; the other settings of an epic are its own acts. */
+    private void handleUpdateEpicSettings(MockHttpRequest request, MockHttpResponse response, String epicId)
+            throws IOException {
+        var scope = JsonTree.integer(readBodyMap(request), "parallelization_scope");
+        synchronized (controlLock) {
+            if (!controlEpics.containsKey(epicId)) {
+                response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, epicNotFound(epicId)));
+                return;
+            }
+            if (scope == null || scope < 1) {
+                response.json(400, Map.of(KEY_ERROR, ApiErrorCode.INVALID_ARGUMENTS.wire(), KEY_MESSAGE,
+                        "parallelization_scope is a number of at least 1"));
+                return;
+            }
+            controlEpicScope.put(epicId, scope);
+            response.json(200, Map.of(KEY_EPIC_ID, epicId, "parallelization_scope", scope));
+        }
+    }
+
+    /** Answers a plan's settings; false for any other path. */
     private boolean handlePlanControlRoutes(MockHttpRequest request, MockHttpResponse response)
             throws IOException {
         var path = request.path();
         var method = request.method();
-        if ("GET".equals(method) && path.endsWith(SEGMENT_HOLDS)) {
-            handleListHolds(response, controlSubjectId(path, PATH_PLANS_PREFIX, SEGMENT_HOLDS));
-            return true;
-        }
-
-        if (METHOD_POST.equals(method) && path.contains(SEGMENT_HOLDS_PATH) && path.endsWith("/resolve")) {
-            var sub = path.substring(PATH_PLANS_PREFIX.length());
-            var marker = sub.indexOf(SEGMENT_HOLDS_PATH);
-            var subjectId = sub.substring(0, marker);
-            var holdId = sub.substring(marker + SEGMENT_HOLDS_PATH.length(),
-                    sub.length() - "/resolve".length());
-            handleResolveHold(request, response, subjectId, holdId);
-            return true;
-        }
-
-        if (path.endsWith("/settings")) {
-            var planId = controlSubjectId(path, PATH_PLANS_PREFIX, "/settings");
+        if (path.endsWith(SETTINGS_PATH)) {
+            var planId = controlSubjectId(path, PATH_PLANS_PREFIX, SETTINGS_PATH);
             if ("GET".equals(method)) {
                 handleGetPlanSettings(response, planId);
                 return true;
@@ -7121,7 +7155,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         published.addAll(cancelEpicPlans(epicId, actionRequest.reason()));
                     }
                 }
-                case ACTION_NEXT -> answer.putAll(startNextEpicPlan(epicId, published));
+                case ACTION_NEXT -> answer.putAll(startNextEpicPlan(epicId,
+                        Boolean.TRUE.equals(actionRequest.overScope()), published));
                 default -> {
                     // decompose, findings, watches, archive, chat: the epic rests between its events
                 }
@@ -7216,14 +7251,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Starts the epic's next launchable row in the queue's order, when a place is free, or answers why
-     * no row starts, per staged row.
+     * Starts the epic's next launchable row in the queue's order, when a place is free or the operator
+     * starts it over the full scope, or answers why no row starts, per staged row. The scope stays as it
+     * is either way.
      *
      * @param epicId    the epic whose next plan the operator asked for
+     * @param overScope whether the row starts without a free place
      * @param published collects the transition of a started row
      * @return the members the answer carries: the started plan, or the rows that cannot start
      */
-    private Map<String, Object> startNextEpicPlan(String epicId, List<Map.Entry<String, Object>> published) {
+    private Map<String, Object> startNextEpicPlan(String epicId, boolean overScope,
+            List<Map.Entry<String, Object>> published) {
         var answer = new LinkedHashMap<String, Object>();
         var resource = controlEpics.get(epicId);
         if (resource == null) {
@@ -7232,7 +7270,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var rows = epicRows(resource);
         var launchable = firstLaunchableRow(epicId, rows);
         var scope = controlEpicScope.getOrDefault(epicId, resource.scope());
-        var place = countRunning(epicId, rows) < scope;
+        var place = overScope || countRunning(epicId, rows) < scope;
         if (launchable == null || !place) {
             answer.put(FIELD_NOT_STARTED, notStartedRows(epicId, rows));
             return answer;
@@ -7534,6 +7572,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if ("held".equals(controlPlanStates.get(planId))) {
             controlPlanStates.put(planId, ACTIVITY_RUNNING);
         }
+        if ("held".equals(controlEpicStates.get(planId))) {
+            controlEpicStates.put(planId, ACTIVITY_RUNNING);
+        }
         var cleared = holdEvent(EventName.HOLD_CLEARED, hold);
         published.add(() -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, cleared));
         return new HoldResolutionResult(holdId, true, null, planId);
@@ -7659,6 +7700,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (overlap != null) {
                 map.put(FIELD_OVERLAP_MAX_FILES, overlap);
             }
+            map.put(SCOPE_KEY, controlEpicScope.getOrDefault(epicId, resource.scope()));
             var time = controlEpicTimes.get(epicId);
             if (time != null) {
                 map.put(FIXTURE_TIME, time);
@@ -7808,7 +7850,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         new ReportFrom(CONST_PM_MCP_CLIENTS, CONST_RELAY_HARDENING, CONST_RELAY_TOKEN_STORE),
                         ReportKind.PLAN_STARTED,
                         "relay-token-store started by relay-hardening (2 of 3 at once)",
-                        Map.of("plan", CONST_RELAY_TOKEN_STORE, "epic", CONST_RELAY_HARDENING, ACTIVITY_RUNNING, 2, "scope", 3, "by", "epic"),
+                        Map.of("plan", CONST_RELAY_TOKEN_STORE, "epic", CONST_RELAY_HARDENING, ACTIVITY_RUNNING, 2, SCOPE_KEY, 3, "by", "epic"),
                         null,
                         Instant.parse(CONST_TIME_11_21),
                         Instant.parse(CONST_TIME_11_21),

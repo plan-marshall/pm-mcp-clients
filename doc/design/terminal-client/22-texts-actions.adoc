@@ -42,6 +42,18 @@ the area `operator`:
 |{name} has ended: its view, and a chat about it
 |{name} ist beendet: seine Ansicht und ein Chat darüber
 
+|`operator.actions.end.running_work`
+|the running work: {phase}
+|die laufende Arbeit: {phase}
+
+|`operator.actions.end.reason_explain`
+|{kind, select, epic {The reason goes to the archive of the epic and of each plan that ends with it.} other {The reason goes to the plan's archive, to its epic, and to the closing comment of its pull request.}} It is required; nothing is sent before you confirm.
+|{kind, select, epic {Der Grund kommt in das Archiv des Epics und jedes Plans, der mit ihm endet.} other {Der Grund kommt in das Archiv des Plans, an sein Epic und in den Abschlusskommentar seines Pull Requests.}} Er ist nötig; gesendet wird erst, wenn du zustimmst.
+
+|`operator.actions.end.confirm`
+|{action, select, cancel {End {plan}? It is archived as cancelled} abandon {Abandon {plan}? It is archived as abandoned} other {Abort {plan}? It is archived as aborted}}; its branch{pr, select, close { stays, and #{number} is closed with the reason} keep { and #{number} stay} close_unread { stays, and a pull request it has open is closed with the reason} keep_unread { and a pull request it has open stay} other { stays}}.
+|{action, select, cancel {Beende {plan}? Er wird als abgebrochen archiviert} abandon {Gib {plan} auf? Er wird als aufgegeben archiviert} other {Brich {plan} wegen der Integritätssperre ab? Er wird als abgebrochen archiviert}}; sein Branch{pr, select, close { bleibt, und #{number} wird mit dem Grund geschlossen} keep { und #{number} bleiben} close_unread { bleibt, und ein offener Pull Request dazu wird mit dem Grund geschlossen} keep_unread { und ein offener Pull Request dazu bleiben} other { bleibt}}.
+
 |`operator.actions.decide`
 |Decide {id}…
 |Entscheide {id}…
@@ -166,6 +178,38 @@ the area `operator`:
 |Which settings of {plan}?
 |Welche Einstellungen von {plan}?
 
+|`operator.actions.settings.type_value`
+|Type the new value
+|Tippe den neuen Wert
+
+|`operator.actions.settings.pick_value`
+|change a value
+|ändere einen Wert
+
+|`operator.actions.settings.pick_group`
+|open a group
+|öffne eine Gruppe
+
+|`operator.actions.settings.pick_choice`
+|take that value
+|nimm diesen Wert
+
+|`operator.actions.settings.no_group`
+|{plan} has no settings in {group}. The groups are: {groups}.
+|{plan} hat keine Einstellungen in {group}. Die Gruppen sind: {groups}.
+
+|`operator.actions.settings.kept`
+|{aspect} of {plan} stays {value}; nothing was sent.
+|{aspect} von {plan} bleibt {value}; es wurde nichts gesendet.
+
+|`operator.actions.settings.explain_conflict`
+|Another client changed this value while you decided. Enter puts yours over it; keeping leaves theirs.
+|Ein anderer Client hat diesen Wert geändert, während du entschieden hast. Enter setzt deinen darüber; behalten lässt den anderen stehen.
+
+|`operator.actions.settings.explain`
+|A value set here is the plan's own and holds for this plan only. Without one it takes the value of the project, the team or the machine.
+|Ein hier gesetzter Wert gehört dem Plan und gilt nur für ihn. Ohne eigenen Wert nimmt er den des Projekts, des Teams oder der Maschine.
+
 |`operator.plan.settings.change`
 |Change a value: {command}
 |Ändere einen Wert: {command}
@@ -194,6 +238,10 @@ the area `operator`:
 |#{number} closed
 |#{number} geschlossen
 
+|`operator.actions.result.pr_closed_unread`
+|a pull request it had open is closed too
+|ein offener Pull Request dazu ist auch geschlossen
+
 |`operator.actions.result.epic_told`
 |{epic} told
 |{epic} informiert
@@ -206,10 +254,6 @@ the area `operator`:
 |{plan} paused
 |{plan} angehalten
 
-|`operator.actions.result.next_started`
-|{plan} started ({running} of {scope} at once)
-|{plan} gestartet ({running} von {scope} gleichzeitig)
-
 |`operator.actions.result.not_archivable`
 |{epic} cannot be archived yet: decide what the check names first.
 |{epic} kann noch nicht archiviert werden: entscheide zuerst, was die Prüfung nennt.
@@ -218,13 +262,45 @@ the area `operator`:
 |{epic} archived
 |{epic} archiviert
 
+|`operator.actions.result.at_once`
+|{epic} runs up to {count, plural, one {# plan} other {# plans}} at once
+|{epic} führt bis zu {count, plural, one {# Plan} other {# Pläne}} gleichzeitig aus
+
+|`operator.actions.result.unread`
+|The act was sent, but {epic} could not be read afterwards; its view shows what changed.
+|Die Handlung ist gesendet, aber {epic} ließ sich danach nicht lesen; seine Ansicht zeigt, was sich geändert hat.
+
 |`operator.actions.archive_landing`
 |{epic} is landing: archive waits until the ledger has landed
 |{epic} landet gerade: das Archivieren wartet, bis das Ledger gelandet ist
 
+|`operator.actions.archive.yes`
+|yes
+|ja
+
+|`operator.actions.archive.not_yet`
+|not yet
+|noch nicht
+
+|`operator.actions.archive.explain`
+|Yes archives the epic for good; not yet sends nothing.
+|Ja archiviert das Epic endgültig; noch nicht sendet nichts.
+
+|`operator.actions.archive.review_started`
+|The completion review of {epic} runs first. The epic is archived only if every check passes then; if one does not, epic archive {epic} names what is missing.
+|Zuerst läuft die Abschlussprüfung von {epic}. Archiviert wird das Epic nur, wenn danach jede Prüfung besteht; sonst nennt epic archive {epic}, was fehlt.
+
 |`operator.actions.epic.needs_you`
 |needs you
 |braucht dich
+
+|`operator.actions.epic.next_pending`
+|Asked to start {plan}; it has not started yet.
+|{plan} soll starten, ist aber noch nicht gestartet.
+
+|`operator.actions.epic.next_none_plain`
+|No plan of {epic} is staged and can start.
+|Kein Plan von {epic} ist vorgemerkt und kann starten.
 
 |`operator.actions.epic.waits_for`
 |waits for {what}
@@ -250,13 +326,49 @@ the area `operator`:
 |{count} more today
 |{count} weitere heute
 
+|`operator.actions.epic.cancel.done_with`
+|cancelled with it: {plans}
+|mit ihm abgebrochen: {plans}
+
+|`operator.actions.epic.cancel.done_keep`
+|run on without it: {plans}
+|laufen ohne es weiter: {plans}
+
+|`operator.actions.epic.cancel.done_ending`
+|still ending: {plans}
+|enden noch: {plans}
+
+|`operator.actions.epic.cancel.confirm`
+|End {epic}? It is archived as cancelled{plans, select, with {, and its plans listed above are cancelled with it} keep {; its plans listed above run on without it} other {}}.
+|Beende {epic}? Es wird als abgebrochen archiviert{plans, select, with {, und seine oben genannten Pläne werden mit ihm abgebrochen} keep {; seine oben genannten Pläne laufen ohne es weiter} other {}}.
+
 |`operator.actions.hold.confirm_accept`
-|it becomes part of the plan's work; this cannot be undone
-|sie wird Teil der Arbeit des Plans; das lässt sich nicht rückgängig machen
+|its digest is recorded anew and the plan goes on with it; this cannot be undone
+|der Digest wird neu aufgezeichnet, und der Plan läuft damit weiter; das lässt sich nicht rückgängig machen
+
+|`operator.actions.hold.confirm_unknown`
+|Send {action}? This version does not know what it does.
+|{action} senden? Diese Version kennt die Wirkung nicht.
+
+|`operator.actions.hold.consent_explain`
+|Yes sends the act, and it cannot be taken back; no sends nothing, and the hold stays.
+|Ja sendet die Handlung, und sie lässt sich nicht zurücknehmen; Nein sendet nichts, und der Plan bleibt aufgehalten.
 
 |`operator.actions.hold.goes_on`
 |{plan} goes on with the change
 |{plan} läuft mit der Änderung weiter
+
+|`operator.actions.hold.which_explain`
+|Each is resolved on its own; the plan goes on when none is left.
+|Jedes wird für sich gelöst; der Plan läuft weiter, wenn keines mehr übrig ist.
+
+|`operator.actions.hold.which`
+|Several things hold {plan}. Which one?
+|{plan} wird von mehrerem aufgehalten. Was willst du lösen?
+
+|`operator.actions.hold.left_held`
+|Left what holds {plan}. It is still held.
+|Du hast verlassen, was {plan} hält. Es hält ihn noch.
 
 |`operator.actions.review.keep_as`
 |Keep {item}
@@ -290,9 +402,49 @@ the area `operator`:
 |{epic}: {done} of {total} decided, written to the ledger
 |{epic}: {done} von {total} entschieden, ins Ledger geschrieben
 
+|`operator.actions.review.finish_explain`
+|Finishing writes the decisions to the epic's ledger. What is open stays open.
+|Beim Abschließen werden die Entscheidungen ins Ledger des Epics geschrieben. Was offen ist, bleibt offen.
+
+|`operator.actions.review.finish_ask`
+|Finish the review?{open, plural, =0 {} one { # item stays open.} other { # items stay open.}}
+|Schließt du die Prüfung ab?{open, plural, =0 {} one { # Eintrag bleibt offen.} other { # Einträge bleiben offen.}}
+
 |`operator.actions.review.untrusted`
 |untrusted
 |nicht vertrauenswürdig
+
+|`operator.actions.review.not_finished`
+|Nothing was written to the ledger. epic {register} {epic} opens the review again.
+|Es wurde nichts ins Ledger geschrieben. epic {register} {epic} öffnet die Prüfung wieder.
+
+|`operator.actions.review.explain_trigger`
+|A watch is written with what makes it be checked again.
+|Eine Beobachtung wird mit dem Anlass geschrieben, zu dem sie erneut geprüft wird.
+
+|`operator.actions.review.explain_remaining`
+|Yes gives each item listed its proposal. An item marked as staying open is left as it is.
+|Ja gibt jedem gelisteten Eintrag seinen Vorschlag. Ein Eintrag, der offen bleibt, wird nicht angerührt.
+
+|`operator.actions.review.explain_keep`
+|An item kept stays in the epic's ledger, as a finding or as a watch. A watch is checked again; a finding is not.
+|Ein behaltener Eintrag bleibt im Ledger des Epics, als Finding oder als Beobachtung. Eine Beobachtung wird erneut geprüft, ein Finding nicht.
+
+|`operator.actions.review.explain_chat`
+|The planning role starts from what you choose here.
+|Die planende Rolle geht von dem aus, was du hier wählst.
+
+|`operator.actions.review.chat_register`
+|the whole register
+|das ganze Register
+
+|`operator.actions.review.chat_item`
+|this item
+|diesen Eintrag
+
+|`operator.actions.review.chat_about`
+|Chat about
+|Chatte über
 
 |`operator.actions.chat.older_command`
 |older
@@ -385,6 +537,18 @@ the area `operator`:
 |`operator.actions.chat.empty_sends`
 |(an empty line sends)
 |(eine leere Zeile sendet)
+
+|`operator.actions.next.explain`
+|The plan starts although every place is taken; it counts toward the limit, and the limit stays as it is.
+|Der Plan startet, obwohl jeder Platz belegt ist; er zählt zum Limit, und das Limit bleibt, wie es ist.
+
+|`operator.epic.unreadable`
+|The answer of the runtime about {epic} cannot be read. Nothing was changed.
+|Die Antwort der Laufzeit zu {epic} ist nicht lesbar. Nichts wurde geändert.
+
+|`operator.epic.auto_usage`
+|Give on or off, --common-files <n> with 0 or more, or --at-once <n> with 1 or more.
+|Gib on oder off an, --common-files <n> ab 0 oder --at-once <n> ab 1.
 |===
 
 Where a text's `{running}` parameter is unknown, the terminal renders `?` rather than a count:

@@ -604,7 +604,8 @@ class PmOperatorProcessIT {
     @DisplayName("epic prints without an interactive terminal (PM-SEC-3)")
     void epicPrintsWithoutTerminal() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
-        fixture.start((request, response) -> response.json(200, "{}"));
+        fixture.start((request, response) -> response.json(200, """
+                            {"epic_id":"relay-hardening","project_id":"relay","state":"running"}"""));
         try (var process = operator(environment(), "epic", "relay-hardening")) {
             assertEquals(0, process.awaitExit(WAIT), process.stderr());
             assertNotEquals(0, process.stdout().length, "epic printed nothing");

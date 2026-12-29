@@ -42,7 +42,7 @@
     scopeKnown?: boolean;
     /** Whether that read failed, so the bar says the true thing instead of "still being read". */
     resourceFailed?: boolean;
-    /** How many of the epic's plans run; `null` when the view does not know, and then the raise dialogue says the count is unknown. */
+    /** How many of the epic's plans run; `null` when the view does not know, and then the question says the count is unknown. */
     running?: number | null;
     nextPlan?: string;
     pullRequestNumber?: number | null;
@@ -141,7 +141,7 @@
   let chatSubject = $derived(subjectKind === 'epic' ? `epic:${subjectId}` : subjectId);
   let loadedSubject = $state('');
 
-  type ControlDialog = 'pause' | 'end' | 'raise' | 'overlap' | 'archive' | null;
+  type ControlDialog = 'pause' | 'end' | 'over-scope' | 'overlap' | 'archive' | null;
 
   let dialog = $state<ControlDialog>(null);
   let pausePoint = $state('task');
@@ -490,10 +490,10 @@
       // scope is known, ask and say that the count is unknown instead of showing it as none.
       // Without a scope (a row of Running Work) there is nothing to weigh, so the act starts.
       if (scope > 0 && (running === null || running >= scope)) {
-        openDialog('raise');
+        openDialog('over-scope');
         return;
       }
-      void handleAction('next', { raise_scope: false });
+      void handleAction('next', { over_scope: false });
       return;
     }
     if (id === 'common_files') {
@@ -559,9 +559,9 @@
     void handleAction(act, { reason: endReason.trim(), close_pr: closePullRequest });
   }
 
-  function confirmRaise(): void {
+  function confirmOverScope(): void {
     void closeDialog();
-    void handleAction('next', { raise_scope: true });
+    void handleAction('next', { over_scope: true });
   }
 
   function confirmOverlap(): void {
@@ -1155,12 +1155,12 @@
   </ConfirmDialog>
 
   <Dialog
-    open={dialog === 'raise'}
+    open={dialog === 'over-scope'}
     title={$t('control.epic.next_any')}
     onClose={closeDialog}
-    testid="control-dialog-raise"
+    testid="control-dialog-over-scope"
   >
-    <p class="control-body__line" data-testid="raise-scope">
+    <p class="control-body__line" data-testid="over-scope">
       {#if running === null}
         {$t('control.epic.scope_unknown', {
           epic: subjectId,
@@ -1177,17 +1177,17 @@
       {/if}
     </p>
     <svelte:fragment slot="footer">
-      <Button variant="ghost" data-testid="raise-leave" on:click={closeDialog}>
+      <Button variant="ghost" data-testid="over-scope-leave" on:click={closeDialog}>
         {$t('control.epic.next_leave')}
       </Button>
       <Button
         variant="primary"
-        data-testid="raise-confirm"
+        data-testid="over-scope-confirm"
         disabled={busy}
         loading={busy}
-        on:click={confirmRaise}
+        on:click={confirmOverScope}
       >
-        {$t('control.epic.next_raise', { count: scope + 1 })}
+        {$t('control.epic.start_over_scope', { running: running === null ? 'unknown' : running + 1, scope })}
       </Button>
     </svelte:fragment>
   </Dialog>

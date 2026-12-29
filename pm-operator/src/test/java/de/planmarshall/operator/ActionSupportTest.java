@@ -22,12 +22,12 @@ import java.io.StringWriter;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
@@ -79,15 +79,6 @@ class ActionSupportTest {
         Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid() + ",\"start_instant\":\""
                             + self.info().startInstant().orElseThrow() + "\"}");
         return fixture.start(handler);
-    }
-
-    private ActionSupport.TerminationOptions terminationOptions(String id, String reason, boolean keepPr, boolean noInput) {
-        var opts = new ActionSupport.TerminationOptions();
-        opts.id = id;
-        opts.reason = reason;
-        opts.keepPr = keepPr;
-        opts.noInput = noInput;
-        return opts;
     }
 
     @Test
@@ -231,69 +222,6 @@ class ActionSupportTest {
     }
 
     @Test
-    @DisplayName("endWork requires reason when noInput is true")
-    void endWorkRequiresReason() throws Exception {
-        var opts1 = terminationOptions("p-1", null, false, true);
-        var code = ActionSupport.endWork(context, spec, "plan", opts1, ActionSupport.CANCEL);
-        assertEquals(3, code);
-        assertTrue(out.toString().contains("Cancellation reason required (--reason)"), out.toString());
-
-        out.getBuffer().setLength(0);
-        var opts2 = terminationOptions("e-1", "", false, true);
-        var abandonCode = ActionSupport.endWork(context, spec, "epic", opts2, "abandon");
-        assertEquals(3, abandonCode);
-        assertTrue(out.toString().contains("Abandon reason required (--reason)"));
-    }
-
-    @Test
-    @DisplayName("endWork sends the operator's reason and close_pr=true on success")
-    void endWorkDefaultReasonSuccess() throws Exception {
-        runtime((request, response) -> {
-            if ("/api/v1/plans/p-1/cancel".equals(request.target()) && "POST".equals(request.method())) {
-                assertTrue(request.bodyText().contains("\"reason\":\"the approach is replaced\""));
-                assertTrue(request.bodyText().contains("\"close_pr\":true"));
-                response.send(200, null, "");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        var opts = terminationOptions("p-1", "the approach is replaced", false, false);
-        var code = ActionSupport.endWork(context, spec, "plan", opts, ActionSupport.CANCEL);
-        assertEquals(0, code);
-        assertTrue(TestText.plain(out.toString()).contains("✓ p-1 cancelled and archived"), out.toString());
-    }
-
-    @Test
-    @DisplayName("endWork sends custom reason and keepPr")
-    void endWorkCustomReasonAndKeepPr() throws Exception {
-        runtime((request, response) -> {
-            if ("/api/v1/epics/e-1/abandon".equals(request.target()) && "POST".equals(request.method())) {
-                assertTrue(request.bodyText().contains("\"close_pr\":false"));
-                assertTrue(request.bodyText().contains("\"reason\":\"no longer relevant\""));
-                response.send(202, null, "");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        var opts = terminationOptions("e-1", "no longer relevant", true, false);
-        var code = ActionSupport.endWork(context, spec, "epic", opts, "abandon");
-        assertEquals(0, code);
-        assertTrue(TestText.plain(out.toString()).contains("✓ e-1 abandoned and archived"), out.toString());
-    }
-
-    @Test
-    @DisplayName("endWork throws OperatorRefusedException on HTTP error")
-    void endWorkRefused() throws Exception {
-        runtime((request, response) -> response.json(500, "{\"code\":\"server_error\"}"));
-
-        var opts = terminationOptions("p-1", "test", false, false);
-        assertThrows(OperatorRefusedException.class, () ->
-                            ActionSupport.endWork(context, spec, "plan", opts, ActionSupport.CANCEL));
-    }
-
-    @Test
     @DisplayName("chat with --no-input refuses before contacting the runtime")
     void chatNoInputRefuses() throws Exception {
         var server = runtime((request, response) -> response.send(500, null, ""));
@@ -308,7 +236,10 @@ class ActionSupportTest {
     @DisplayName("chat runs interactive dialogue even outside the console")
     void chatRunsDialogueOutsideConsole() throws Exception {
         runtime((request, response) -> {
-            if ("/api/v1/epics/e-1/chat".equals(request.target()) && "POST".equals(request.method())) {
+            if ("/api/v1/epics/e-1/actions".equals(request.target())) {
+                response.json(200, "{\"subject_id\":\"e-1\",\"subject_kind\":\"epic\",\"state\":\"running\","
+                                    + "\"actions\":[{\"action\":\"chat\",\"available\":true}]}");
+            } else if ("/api/v1/epics/e-1/chat".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, """
                                     {"id":"C-1","subject":{"kind":"epic","id":"e-1"},
                                      "role":{"name":"decompose","model":"sonnet"},"scope":"epic",
@@ -326,7 +257,7 @@ class ActionSupportTest {
                 response.send(404, null, "");
             }
         });
-        var virtual = VirtualScreenTerminal.create(80, 24);
+        var virtual = VirtualScreenTerminal.create(80, 24).alsoWriteTo(out);
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         var shellContext = new OperatorContext(env, fixture.base().getParent(), true,
@@ -345,7 +276,10 @@ class ActionSupportTest {
         var requests = new CopyOnWriteArrayList<String>();
         runtime((request, response) -> {
             requests.add(request.method() + " " + request.target());
-            if (("/api/v1/plans/" + planId + "/chat").equals(request.target())
+            if (("/api/v1/plans/" + planId + "/actions").equals(request.target())) {
+                response.json(200, "{\"subject_id\":\"" + planId + "\",\"subject_kind\":\"plan\",\"state\":\"running\","
+                                    + "\"actions\":[{\"action\":\"chat\",\"available\":true}]}");
+            } else if (("/api/v1/plans/" + planId + "/chat").equals(request.target())
                                 && "POST".equals(request.method())) {
                 response.json(200, """
                                     {"id":"C-1","subject":{"kind":"plan","id":"%s"},
@@ -361,7 +295,7 @@ class ActionSupportTest {
                 response.send(404, null, "");
             }
         });
-        var virtual = VirtualScreenTerminal.create(80, 24);
+        var virtual = VirtualScreenTerminal.create(80, 24).alsoWriteTo(out);
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         var shellContext = new OperatorContext(env, fixture.base().getParent(), true,
@@ -390,17 +324,14 @@ class ActionSupportTest {
     @DisplayName("printWorkList prints the heading it is given and every item")
     void printWorkList() {
         var pw = new PrintWriter(out);
-        ActionSupport.printWorkList(pw, "Epics", "state", List.of(
-                            Map.of("id", "epic-1", "state", "RUNNING", "title", "Refactor Auth"),
-                            Map.of("id", "epic-2", "state", "PAUSED"),
-                            "simple-string-item"
-        ));
+        ActionSupport.printWorkList(pw, "Epics", List.of(
+                            new ActionSupport.WorkRow("epic-1", List.of("execute", "running"), "running", "Refactor Auth"),
+                            new ActionSupport.WorkRow("a-longer-epic", List.of("plan", "paused"), "paused", "")),
+                            new Style(false, false));
         pw.flush();
-        var result = out.toString();
-        assertTrue(result.contains("Epics"));
-        assertTrue(result.contains("epic-1"));
-        assertTrue(result.contains("Refactor Auth"));
-        assertTrue(result.contains("epic-2"));
-        assertTrue(result.contains("simple-string-item"));
+
+        assertEquals(List.of("Epics",
+                            "  epic-1         execute  running  Refactor Auth",
+                            "  a-longer-epic  plan     paused"), out.toString().lines().toList());
     }
 }

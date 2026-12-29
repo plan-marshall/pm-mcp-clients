@@ -504,7 +504,7 @@ class AnswerTranscriptTest {
             current = revision;
             envelopes.add(decision().revision(revision).json());
 
-            var code = run("en", "", "answer", ID, act);
+            var code = run("en", "", "answer", ID, act, "--no-input");
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
@@ -645,7 +645,7 @@ class AnswerTranscriptTest {
                                 () -> assertEquals(2, count(out.toString(), "interpret asks: "), out.toString()),
                                 () -> assertTrue(out.toString().contains("could not be read clearly enough"), out.toString()),
                                 () -> assertEquals(2, count(out.toString(), "2) " + second), "the options return: " + out),
-                                () -> assertEquals(1, count(terminalText.toString(), "Your answer (Enter sends it):"),
+                                () -> assertEquals(1, count(terminalText.toString(), "Your answer (Enter sends it)"),
                                                     terminalText.toString()),
                                 () -> assertEquals("2", answer(posts.size() - 1).get("option"), posts.toString()));
         }
@@ -823,7 +823,7 @@ class AnswerTranscriptTest {
             var note = lower(14);
             envelopes.add(decision().json());
 
-            var code = run("en", "", "answer", ID, "--action", "withdraw", "--note", note);
+            var code = run("en", "", "answer", ID, "--action", "withdraw", "--note", note, "--no-input");
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
@@ -948,8 +948,8 @@ class AnswerTranscriptTest {
             run("en", "q\n", "answer", ID);
 
             assertAll(
-                                () -> assertTrue(option(1).endsWith("2 of 3 votes \u00b7 2 models   clear majority"), option(1)),
-                                () -> assertTrue(option(2).endsWith("1 of 3 votes \u00b7 1 model"), option(2)));
+                                () -> assertEquals("       \u2190 recommended   2 of 3 votes \u00b7 2 models   clear majority", below(1)),
+                                () -> assertEquals("       1 of 3 votes \u00b7 1 model", below(2)));
         }
 
         @Test
@@ -965,16 +965,13 @@ class AnswerTranscriptTest {
         }
 
         @Test
-        @DisplayName("the arrow follows the label and the supports share one column")
-        void arrowBeforeThePadding() {
-            second = lower(31);
-            envelopes.add(decision().votes(2, 1).json());
+        @DisplayName("the arrow stands with its word in the column of the supports, never in the label (CR2-360)")
+        void arrowStandsWithItsWord() {
+            envelopes.add(decision().json());
 
             run("en", "q\n", "answer", ID);
 
-            assertAll(
-                                () -> assertTrue(option(1).startsWith("    1) " + first + " \u2190"), option(1)),
-                                () -> assertEquals(option(1).indexOf("2 of 3"), option(2).indexOf("1 of 3"), out.toString()));
+            assertEquals("    1) %-29s\u2190 recommended".formatted(first), option(1), out.toString());
         }
 
         @Test
@@ -1012,7 +1009,7 @@ class AnswerTranscriptTest {
             run("en", "q\n", "answer", ID);
 
             assertAll(
-                                () -> assertEquals("    1) " + first + " \u2190", option(1), out.toString()),
+                                () -> assertTrue(option(1).endsWith("\u2190 recommended"), out.toString()),
                                 () -> assertFalse(out.toString().contains("not voted on"), out.toString()));
         }
 
@@ -1082,19 +1079,23 @@ class AnswerTranscriptTest {
         void cannotBeUndoneCarriesAGlyph() throws Exception {
             envelopes.add(decision().reversibility("irreversible").json());
 
-            coloured("1\n\n");
+            coloured("1\n\n", 0);
 
             assertEquals(2, count(out.toString(), RED + "\u26a0" + RESET + " cannot be undone"), out.toString());
         }
 
         private String coloured(String input) throws Exception {
+            return coloured(input, 3);
+        }
+
+        private String coloured(String input, int exit) throws Exception {
             try (var terminal = VirtualScreenTerminal.create(120, 30)) {
                 var code = new AtomicReference<Integer>();
                 var runner = start(terminal, "en", code, "answer", ID);
                 assertTrue(terminal.awaitOutput("l) later", 1, 10_000), terminal.rawOutput());
                 terminal.type(input);
                 join(runner, terminal);
-                assertEquals(0, code.get(), err.toString());
+                assertEquals(exit, code.get(), err.toString());
                 return terminal.rawOutput();
             }
         }
@@ -1192,6 +1193,12 @@ class AnswerTranscriptTest {
     }
 
     /** The row of the option as the list printed it last. */
+    /** The row under an option, where its support stands when it does not fit beside the labels. */
+    private String below(int key) {
+        var rows = out.toString().lines().toList();
+        return rows.get(rows.lastIndexOf(option(key)) + 1);
+    }
+
     private String option(int key) {
         return out.toString().lines().filter(line -> line.startsWith("    " + key + ") ")).toList().getLast();
     }

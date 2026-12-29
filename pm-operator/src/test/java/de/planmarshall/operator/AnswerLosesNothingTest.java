@@ -140,7 +140,7 @@ class AnswerLosesNothingTest {
 
             var held = "de".equals(locale) ? "Antworte, sobald" : "Answer once";
             assertAll(
-                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(3, code, err.toString()),
                                 () -> assertTrue(out.toString().contains(line), out.toString()),
                                 () -> assertEquals(1, count(out.toString(), held), "asked once: " + out));
         }
@@ -771,6 +771,26 @@ class AnswerLosesNothingTest {
         }
     }
 
+    @Test
+    @DisplayName("own words stand at the prompt again after back at the confirmation")
+    void backKeepsTheWords() throws Exception {
+        var words = lower();
+        fixture.start(OpenDecisions.listing((request, response) -> {
+            if (request.target().endsWith("/interpret")) {
+                interpreted.add(member(request.bodyText(), "words"));
+                response.json(200, "{\"interpretation_type\":\"own_option\",\"read_back_text\":\"" + words + "\"}");
+            } else {
+                answer(request, response, decision(1, null).replace("\"reversible\"", "\"irreversible\""));
+            }
+        }, decisionPath(QUESTION)));
+
+        var code = run("en", "w\n" + words + "\n\nb\nw\n\n\n\n", QUESTION);
+
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertEquals(List.of(words, words), interpreted, out.toString()));
+    }
+
     @ParameterizedTest(name = "{0} {1}, the same question: {2}")
     @CsvSource({"409, conflict, true", "422, invalid_answer, true", "409, conflict, false"})
     @DisplayName("own words whose answer was refused are offered again where the same question stands")
@@ -882,7 +902,7 @@ class AnswerLosesNothingTest {
 
         var code = PmOperator.execute(context(locale, () -> new DumbTerminal(
                             new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())), new PrintWriter(out),
-                            new PrintWriter(err), new String[]{"answer", QUESTION, value});
+                            new PrintWriter(err), new String[]{"answer", QUESTION, value, "--no-input"});
 
         assertAll(
                             () -> assertEquals(1, code, out.toString()),

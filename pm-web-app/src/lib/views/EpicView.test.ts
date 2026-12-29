@@ -1950,7 +1950,7 @@ describe('EpicView component', () => {
     expect(screen.queryByTestId('epic-row-relay-docs')).not.toBeInTheDocument();
   });
 
-  it('opens the raise dialogue with the unknown count text when the epic resource omits running', async () => {
+  it('asks about the full scope with the unknown count text when the epic resource omits running', async () => {
     vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
       subject_id: 'relay-hardening',
       subject_kind: 'epic',
@@ -1971,13 +1971,13 @@ describe('EpicView component', () => {
 
     await fireEvent.click(next);
 
-    const raise = await screen.findByTestId('raise-scope');
-    expect(raise).toHaveTextContent(
+    const question = await screen.findByTestId('over-scope');
+    expect(question).toHaveTextContent(
       'How many plans run is not known; relay-hardening may run 3 at once, and the next plan, relay-reconnect-metrics, waits for a free place.',
     );
   });
 
-  it('renders the unknown count badge when running is undefined and opens the raise dialogue', async () => {
+  it('renders the unknown count badge when running is undefined and asks about the full scope', async () => {
     vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
       subject_id: 'relay-hardening',
       subject_kind: 'epic',
@@ -1998,8 +1998,8 @@ describe('EpicView component', () => {
 
     await fireEvent.click(next);
 
-    const raise = await screen.findByTestId('raise-scope');
-    expect(raise).toHaveTextContent(
+    const question = await screen.findByTestId('over-scope');
+    expect(question).toHaveTextContent(
       'How many plans run is not known; relay-hardening may run 3 at once, and the next plan, relay-reconnect-metrics, waits for a free place.',
     );
   });

@@ -100,7 +100,7 @@ class AnswerChatTest {
         serve(planEnvelope(), openChat());
         var english = run("en", "q\n", "answer", "Q-007", "-i");
         assertAll(
-                            () -> assertEquals(0, english, err.toString()),
+                            () -> assertEquals(3, english, err.toString()),
                             () -> assertTrue(terminalText.toString().contains("h) chat"), terminalText.toString()),
                             () -> assertTrue(terminalText.toString().contains("x) none fits"), terminalText.toString()),
                             () -> assertTrue(terminalText.toString().contains("l) later"), terminalText.toString()));
@@ -108,7 +108,7 @@ class AnswerChatTest {
         serve(planEnvelope(), openChat());
         var german = run("de", "v\n", "answer", "Q-007", "-i");
         assertAll(
-                            () -> assertEquals(0, german, err.toString()),
+                            () -> assertEquals(3, german, err.toString()),
                             () -> assertTrue(terminalText.toString().contains("t) Chat"), terminalText.toString()),
                             () -> assertTrue(terminalText.toString().contains("x) nichts passt"), terminalText.toString()),
                             () -> assertTrue(terminalText.toString().contains("s) sp\u00e4ter"), terminalText.toString()));
@@ -155,7 +155,7 @@ class AnswerChatTest {
         var code = run(locale, key + "\n\n" + leave + "\n", "answer", "Q-016", "-i");
 
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(3, code, err.toString()),
                             () -> assertTrue(out.toString().contains(reason), out.toString()),
                             () -> assertTrue(requests.stream().noneMatch(request -> request.endsWith("/chat")),
                                                 requests.toString()));
@@ -167,7 +167,7 @@ class AnswerChatTest {
         serve(setupEnvelope(), openChat());
         var code = run("en", "h\n\nq\n", "answer", "Q-031", "-i");
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(3, code, err.toString()),
                             () -> assertTrue(out.toString().contains(
                                                                     "This question comes from the setup itself: no planning role can chat about it."),
                                                 out.toString()));

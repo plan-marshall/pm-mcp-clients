@@ -56,6 +56,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -71,6 +72,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("control dialogues and client")
 @EnabledOnOs({OS.MAC, OS.LINUX})
 @EnableGeneratorController
+@Timeout(30)
 class ControlDialoguesTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"),
@@ -279,16 +281,25 @@ class ControlDialoguesTest {
         fixture.start(handler);
     }
 
-    private FakeRuntimeServer serveNext() throws IOException {
+    /** An epic that reads with its next plan running once the act was posted. */
+    private FakeRuntimeServer serveNext(String before) throws IOException {
+        var after = before.replace("\"status\":\"staged\"", "\"status\":\"running\"")
+                            .replace("\"running\":3", "\"running\":4");
         return fixture.start((request, response) -> {
             if (request.target().endsWith(ACTIONS_PATH)) {
                 response.json(200, EPIC_ACTIONS);
             } else if (request.target().endsWith(NEXT_PATH)) {
                 response.json(200, EPIC_ACTIONS);
+            } else if ("/api/v1/epics/e".equals(request.target())) {
+                response.json(200, after);
             } else {
                 response.send(404, null, "");
             }
         });
+    }
+
+    private FakeRuntimeServer serveNext() throws IOException {
+        return serveNext(EPIC);
     }
 
     private int dialogue(String kind, String id, String action) throws IOException {
@@ -348,8 +359,8 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("r\n\n");
-        assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
+        virtual.type("r\nq\n");
+        assertEquals(3, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
         assertTrue(out.toString().contains("Still held: the worker stopped again"), out.toString());
     }
 
@@ -388,7 +399,7 @@ class ControlDialoguesTest {
             }
         });
         script("d\nnot relevant\nq\n");
-        assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
+        assertEquals(3, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
         assertTrue(out.toString().contains("F-1 dropped"), out.toString());
     }
 
@@ -665,12 +676,6 @@ class ControlDialoguesTest {
         assertTrue(out.toString().contains("allows 2"), out.toString());
 
         out.getBuffer().setLength(0);
-        virtual.type("r\n");
-        assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
-                            new WorkActionDialogue.ActContext(epic, null)));
-        assertTrue(out.toString().contains("started"), out.toString());
-
-        out.getBuffer().setLength(0);
         virtual.type("y\n");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "archive", false,
                             new WorkActionDialogue.ActContext(epic, null)));
@@ -735,10 +740,10 @@ class ControlDialoguesTest {
         assertEquals("Q-009", client.openDecision("p"));
         assertNull(client.openDecision("quiet"));
         assertEquals("Q-011", client.openDecision("legacy"));
-        List<HoldRecord> holds = client.holds("p");
+        List<HoldRecord> holds = client.holds("plan", "p");
         assertEquals(1, holds.size());
-        assertNotNull(client.hold("p"));
-        assertTrue(client.resolveHold("p", "H-1", "retry", null).released());
+        assertNotNull(client.hold("plan", "p"));
+        assertTrue(client.resolveHold("plan", "p", "H-1", "retry", null).released());
         PlanSettingsRecord settings = client.settings("p");
         assertEquals(7, settings.revision());
         assertTrue(client.updateSettings("p", 7, "landing", "landing.main").result().applied());
@@ -762,15 +767,6 @@ class ControlDialoguesTest {
     }
 
     @Test
-    @DisplayName("a yes answer is the same in both languages")
-    void answers() {
-        assertTrue(Answers.isYes("j"));
-        assertTrue(Answers.isNo("nein"));
-        assertTrue(Answers.isYes("y"));
-        assertTrue(Answers.isNo("n"));
-    }
-
-    @Test
     @DisplayName("cancelling an epic asks for the plans and the reason")
     void workActionCancelEpic() throws Exception {
         serve((request, response) -> {
@@ -778,6 +774,8 @@ class ControlDialoguesTest {
                 response.json(200, EPIC_ACTIONS);
             } else if (request.target().endsWith("/actions/cancel")) {
                 response.json(200, EPIC_ACTIONS);
+            } else if (request.target().endsWith("/epics/e")) {
+                response.json(200, EPIC);
             } else {
                 response.send(404, null, "");
             }
@@ -785,7 +783,7 @@ class ControlDialoguesTest {
         virtual.type("1\nbecause the scope moved\ny\n");
         assertEquals(0, dialogue("epic", "e", "cancel"), out.toString());
         var text = out.toString();
-        assertTrue(text.contains("Cancel e?"), text);
+        assertTrue(text.contains("End e?"), text);
         assertTrue(text.contains("e cancelled and archived"), text);
     }
 
@@ -793,18 +791,35 @@ class ControlDialoguesTest {
     @CsvSource({"n,0", "y,1"})
     @DisplayName("cancelling the awaited run of an epic names what follows and is sent only once confirmed")
     void epicCancelRunIsConfirmedFirst(String answer, int sent) throws Exception {
-        var server = fixture.start((request, response) -> response.json(200, EPIC_ACTIONS));
+        var server = serveEpicHold("cancel_run");
         virtual.type(answer + "\n");
 
-        assertEquals(0, dialogue("epic", "e", "cancel_run"), out.toString());
+        assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "epic", "e", "H-7", "cancel_run", false),
+                            out.toString());
 
         var text = out.toString();
         assertAll(
                             () -> assertTrue(text.contains("The runs of the head are cancelled on the provider"), text),
                             () -> assertTrue(text.contains("Cancel the CI run"), text),
                             () -> assertEquals(sent, server.requests().stream()
-                                                .filter(request -> request.target().endsWith("/actions/cancel_run"))
+                                                .filter(request -> request.target().equals("/api/v1/epics/e/holds/H-7/resolve"))
                                                 .count(), text));
+    }
+
+    /** Serves an epic held by one hold that offers the given act. */
+    private FakeRuntimeServer serveEpicHold(String act) throws IOException {
+        return fixture.start((request, response) -> {
+            if (request.target().equals("/api/v1/epics/e/holds")) {
+                response.json(200, """
+                                    [{"hold_id":"H-7","subject_id":"e","subject_kind":"epic","kind":"overdue",
+                                      "cause":"the checks do not end","attempts":0,"acts":["%s"]}]
+                                    """.formatted(act));
+            } else if (request.target().equals("/api/v1/epics/e/holds/H-7/resolve")) {
+                response.json(200, new HoldResolutionResult("H-7", true, null, "e").toJson());
+            } else {
+                response.send(404, null, "");
+            }
+        });
     }
 
     @Test
@@ -817,6 +832,8 @@ class ControlDialoguesTest {
                 response.json(200, EPIC_ACTIONS);
             } else if (request.target().endsWith("/actions")) {
                 response.json(200, EPIC_ACTIONS);
+            } else if (request.target().endsWith("/epics/e")) {
+                response.json(200, EPIC);
             } else {
                 response.send(404, null, "");
             }
@@ -846,9 +863,13 @@ class ControlDialoguesTest {
     }
 
     @Test
-    @DisplayName("an archive whose completion review runs first stops there")
+    @DisplayName("an archive whose completion review runs first says so and asks, and not yet sends nothing")
     void workActionArchiveReviewFirst() throws Exception {
+        var posts = new AtomicInteger();
         serve((request, response) -> {
+            if (!"GET".equals(request.method())) {
+                posts.incrementAndGet();
+            }
             if (request.target().endsWith("/actions")) {
                 response.json(200, EPIC_ACTIONS);
             } else if (request.target().endsWith("/archive-check")) {
@@ -858,8 +879,10 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
+        virtual.type("n\n");
         assertEquals(0, dialogue("epic", "e", "archive"));
         assertTrue(out.toString().contains("completion review runs first"), out.toString());
+        assertEquals(0, posts.get());
     }
 
     @Test
@@ -870,21 +893,22 @@ class ControlDialoguesTest {
                 response.json(200, EPIC_ACTIONS);
             } else if (request.target().endsWith("/actions/next")) {
                 response.json(200, EPIC_ACTIONS);
+            } else if ("/api/v1/epics/e".equals(request.target())) {
+                response.json(200, EPIC.replace("\"wait_reason\":\"none\"", "\"wait_reason\":\"lock\""));
             } else {
                 response.send(404, null, "");
             }
         });
-        var noWork = EPIC.replace("\"status\":\"staged\",\"wait_reason\":\"none\"",
-                            "\"status\":\"shipped\"");
+        var noWork = EPIC.replace("\"wait_reason\":\"none\"", "\"wait_reason\":\"lock\"");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
                             new WorkActionDialogue.ActContext(EpicResource.fromJson(noWork), null)));
-        assertTrue(out.toString().contains("No plan can start"), out.toString());
+        assertTrue(out.toString().contains("No plan can start: next-plan waits for a lock"), out.toString());
     }
 
     @Test
-    @DisplayName("a launchable plan over an unknown running count is launched without the raise question")
+    @DisplayName("a launchable plan over an unknown running count is launched without a question")
     void workActionNextUnknownRunning() throws Exception {
-        var server = serveNext();
+        var server = serveNext(EPIC_WITHOUT_RUNNING);
         virtual.endOfInput();
         var unknown = EPIC_WITHOUT_RUNNING;
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
@@ -893,14 +917,14 @@ class ControlDialoguesTest {
         assertFalse(text.contains("How many plans run is not known"), text);
         assertTrue(text.contains("next-plan started (? of 3 at once)"), text);
         assertTrue(server.requests().stream().anyMatch(request -> request.target().endsWith("/actions/next")
-                                                && request.bodyText().contains("\"raise_scope\":false")),
+                                                && request.bodyText().contains("\"over_scope\":false")),
                             server.requests().toString());
     }
 
     @Test
-    @DisplayName("leaving a scope-blocked raise prompt with n prints the leave line")
+    @DisplayName("leaving the question over a full scope with n prints the leave line")
     void workActionNextScopeBlockedLeaveLine() throws Exception {
-        var server = serveNext();
+        var server = serveNext(EPIC_WITHOUT_RUNNING);
         virtual.type("n\n");
         var blocked = EPIC_WITHOUT_RUNNING.replace("\"wait_reason\":\"none\"", "\"wait_reason\":\"scope\"");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
@@ -915,7 +939,7 @@ class ControlDialoguesTest {
     @Test
     @DisplayName("an empty answer over an unknown running count sends nothing")
     void workActionNextUnknownRunningEmptyAnswer() throws Exception {
-        var server = serveNext();
+        var server = serveNext(EPIC_WITHOUT_RUNNING);
         virtual.type("\nn\n");
         var blocked = EPIC_WITHOUT_RUNNING.replace("\"wait_reason\":\"none\"", "\"wait_reason\":\"scope\"");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
@@ -927,31 +951,31 @@ class ControlDialoguesTest {
     }
 
     @Test
-    @DisplayName("an answered raise over an unknown running count sends raise_scope")
-    void workActionNextUnknownRunningRaise() throws Exception {
-        var server = serveNext();
-        virtual.type("r\n");
+    @DisplayName("a yes over an unknown running count sends over_scope")
+    void workActionNextUnknownRunningOverScope() throws Exception {
+        var server = serveNext(EPIC_WITHOUT_RUNNING);
+        virtual.type("s\n");
         var blocked = EPIC_WITHOUT_RUNNING.replace("\"wait_reason\":\"none\"", "\"wait_reason\":\"scope\"");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
                             new WorkActionDialogue.ActContext(EpicResource.fromJson(blocked), null)));
         assertTrue(server.requests().stream().anyMatch(request -> request.target().endsWith("/actions/next")
-                                                && request.bodyText().contains("\"raise_scope\":true")),
+                                                && request.bodyText().contains("\"over_scope\":true")),
                             server.requests().toString());
-        assertTrue(out.toString().contains("next-plan started (? of 4 at once)"), out.toString());
+        assertTrue(out.toString().contains("next-plan started (? of 3 at once)"), out.toString());
     }
 
     @Test
-    @DisplayName("a full scope over a known count raises on the raise key")
-    void workActionNextKnownFullRaise() throws Exception {
+    @DisplayName("a full scope over a known count starts the plan on its key")
+    void workActionNextKnownFullOverScope() throws Exception {
         var server = serveNext();
-        virtual.type("r\n");
+        virtual.type("s\n");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
                             new WorkActionDialogue.ActContext(EpicResource.fromJson(EPIC), null)));
         var text = out.toString();
         assertTrue(text.contains("e runs 3 of 3 at once"), text);
-        assertTrue(text.contains("next-plan started (4 of 4 at once)"), text);
+        assertTrue(text.contains("next-plan started (4 of 3 at once)"), text);
         assertTrue(server.requests().stream().anyMatch(request -> request.target().endsWith(NEXT_PATH)
-                                                && request.bodyText().contains("\"raise_scope\":true")),
+                                                && request.bodyText().contains("\"over_scope\":true")),
                             server.requests().toString());
     }
 
@@ -968,46 +992,46 @@ class ControlDialoguesTest {
     }
 
     @Test
-    @DisplayName("a scope-blocked plan is offered for a raise")
+    @DisplayName("a scope-blocked plan is offered over the scope")
     void workActionNextScopeBlocked() throws Exception {
         var server = serveNext();
-        virtual.type("r\n");
+        virtual.type("s\n");
         var blocked = EPIC.replace("\"wait_reason\":\"none\"", "\"wait_reason\":\"scope\"");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
                             new WorkActionDialogue.ActContext(EpicResource.fromJson(blocked), null)));
         var text = out.toString();
         assertTrue(text.contains("e runs 3 of 3 at once"), text);
-        assertTrue(text.contains("next-plan started (4 of 4 at once)"), text);
+        assertTrue(text.contains("next-plan started (4 of 3 at once)"), text);
         assertTrue(server.requests().stream().anyMatch(request -> request.target().endsWith(NEXT_PATH)
-                                                && request.bodyText().contains("\"raise_scope\":true")),
+                                                && request.bodyText().contains("\"over_scope\":true")),
                             server.requests().toString());
     }
 
     @Test
     @DisplayName("an unrecognised answer over an unknown running count is reported and asked again")
     void workActionNextInvalidAnswerReprompts() throws Exception {
-        var server = serveNext();
-        virtual.type("x\nr\n");
+        var server = serveNext(EPIC_WITHOUT_RUNNING);
+        virtual.type("x\ns\n");
         var blocked = EPIC_WITHOUT_RUNNING.replace("\"wait_reason\":\"none\"", "\"wait_reason\":\"scope\"");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
                             new WorkActionDialogue.ActContext(EpicResource.fromJson(blocked), null)));
         var text = out.toString();
-        assertTrue(text.contains("Type r to raise the scope or n to leave it."), text);
+        assertTrue(text.contains("x is not offered here: s, n, q, ?"), text);
         assertTrue(server.requests().stream().anyMatch(request -> request.target().endsWith(NEXT_PATH)
-                                                && request.bodyText().contains("\"raise_scope\":true")),
+                                                && request.bodyText().contains("\"over_scope\":true")),
                             server.requests().toString());
     }
 
     @Test
     @DisplayName("leaving on leave key after an unrecognised answer sends no next request")
     void workActionNextInvalidAnswerThenLeaveSendsNothing() throws Exception {
-        var server = serveNext();
+        var server = serveNext(EPIC_WITHOUT_RUNNING);
         virtual.type("x\nn\n");
         var blocked = EPIC_WITHOUT_RUNNING.replace("\"wait_reason\":\"none\"", "\"wait_reason\":\"scope\"");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "next", false,
                             new WorkActionDialogue.ActContext(EpicResource.fromJson(blocked), null)));
         var text = out.toString();
-        assertTrue(text.contains("Type r to raise the scope or n to leave it."), text);
+        assertTrue(text.contains("x is not offered here: s, n, q, ?"), text);
         assertFalse(server.requests().stream().anyMatch(request -> request.target().endsWith(NEXT_PATH)),
                             server.requests().toString());
     }
@@ -1040,8 +1064,8 @@ class ControlDialoguesTest {
                 response.send(404, null, "");
             }
         });
-        virtual.type("many\n");
-        assertEquals(1, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "common_files",
+        virtual.type("many\nq\n");
+        assertEquals(3, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "common_files",
                             false, new WorkActionDialogue.ActContext(EpicResource.fromJson(EPIC), null)));
         assertTrue(out.toString().contains("Give the number"), out.toString());
     }
@@ -1133,7 +1157,7 @@ class ControlDialoguesTest {
             }
         });
         virtual.type("r\ny\nq\n");
-        assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
+        assertEquals(3, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
         assertTrue(out.toString().contains("1 proposal taken"), out.toString());
     }
 
@@ -1176,6 +1200,24 @@ class ControlDialoguesTest {
         virtual.type("1\n0\n");
         assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
         assertTrue(out.toString().contains("the inherited value again (was Pull request)"), out.toString());
+    }
+
+    @Test
+    @DisplayName("CC-118: a control sequence in the reason and the state of a refused act does not reach the terminal")
+    void refusalWithoutSequences() throws Exception {
+        var sequence = "\\u001b]0;taken\\u0007";
+        serve((request, response) -> response.json(200, """
+                            {"subject_id":"p","subject_kind":"plan","state":"running%s",
+                             "actions":[{"action":"pause","available":false,"reason":"it ends%s"}]}
+                            """.formatted(sequence, sequence)));
+
+        WorkActionDialogue.run(context, new PrintWriter(out), "plan", "p", "pause", false,
+                            new WorkActionDialogue.ActContext(null, null));
+        WorkActionDialogue.run(context, new PrintWriter(out), "plan", "p", "start", false,
+                            new WorkActionDialogue.ActContext(null, null));
+
+        assertTrue(out.toString().contains("it ends"), out.toString());
+        assertFalse(out.toString().contains("\u001b]0;taken"), "the sequence went through");
     }
 
     @Test
@@ -1256,13 +1298,13 @@ class ControlDialoguesTest {
     @DisplayName("plan cancel asks its reason, the pull request, and confirms")
     void verbEndAsksReason() throws Exception {
         serve((request, response) -> {
-            if (request.target().endsWith("/plans/p/cancel")) {
-                response.json(200, "{}");
+            if (request.target().endsWith("/plans/p/actions") || request.target().endsWith("/plans/p/actions/cancel")) {
+                response.json(200, PLAN_ACTIONS);
             } else {
                 response.send(404, null, "");
             }
         });
-        virtual.type("the approach changed\ny\n");
+        virtual.type("the approach changed\n1\ny\n");
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(new StringWriter()),
                             "plan", "cancel", "p");
         assertEquals(0, code, out.toString());
@@ -1273,8 +1315,8 @@ class ControlDialoguesTest {
     @DisplayName("plan pause without a flag asks its point")
     void verbPauseAsksPoint() throws Exception {
         serve((request, response) -> {
-            if (request.target().endsWith("/plans/p/pause")) {
-                response.json(200, "{}");
+            if (request.target().endsWith("/plans/p/actions") || request.target().endsWith("/plans/p/actions/pause")) {
+                response.json(200, PLAN_ACTIONS);
             } else {
                 response.send(404, null, "");
             }
@@ -1339,6 +1381,8 @@ class ControlDialoguesTest {
                 response.json(200, holds[Math.min(reads.getAndIncrement(), holds.length - 1)]);
             } else if (path.endsWith("/resolve")) {
                 response.json(200, result.toJson());
+            } else if (path.endsWith("/actions") || path.contains("/actions/")) {
+                response.json(200, PLAN_ACTIONS);
             } else {
                 response.send(404, null, "");
             }
@@ -1376,9 +1420,9 @@ class ControlDialoguesTest {
             assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 
             var text = out.toString();
-            assertTrue(text.contains("x) End the plan…   ?   › "), text);
+            assertTrue(text.contains("x) End the plan…   q) leave   ?   › "), text);
             assertFalse(text.contains("›  ›"), text);
-            assertTrue(text.contains(input + " is not offered here: r, y, x, ?, q"), text);
+            assertTrue(text.contains(input + " is not offered here: r, y, x, q, ?"), text);
             assertTrue(resolveBody(server).contains("\"act\":\"retry\""), server.requests().toString());
         }
 
@@ -1388,7 +1432,7 @@ class ControlDialoguesTest {
             var server = serveHolds(released, STALLED_HOLD);
             script("recycle\nq\n");
 
-            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
+            assertEquals(3, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 
             assertTrue(out.toString().contains("recycle is not offered here"), out.toString());
             assertFalse(resolved(server), server.requests().toString());
@@ -1404,7 +1448,7 @@ class ControlDialoguesTest {
                                 virtual::terminal, null);
             script("v\n");
 
-            assertEquals(0, HoldDialogue.run(german, new PrintWriter(out), "p", null, false));
+            assertEquals(3, HoldDialogue.run(german, new PrintWriter(out), "p", null, false));
 
             assertFalse(out.toString().contains("nicht angeboten"), out.toString());
             assertFalse(resolved(server), server.requests().toString());
@@ -1416,7 +1460,7 @@ class ControlDialoguesTest {
             var server = serveHolds(released, STALLED_HOLD);
             script("q\n");
 
-            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", "H-9", "retry", false));
+            assertEquals(3, HoldDialogue.run(context, new PrintWriter(out), "plan", "p", "H-9", "retry", false));
 
             assertTrue(out.toString().contains("the worker stopped"), out.toString());
             assertFalse(resolved(server), server.requests().toString());
@@ -1428,7 +1472,7 @@ class ControlDialoguesTest {
             var server = serveHolds(released, STALLED_HOLD);
             script("q\n");
 
-            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, "accept", false));
+            assertEquals(3, HoldDialogue.run(context, new PrintWriter(out), "plan", "p", null, "accept", false));
 
             assertFalse(resolved(server), server.requests().toString());
         }
@@ -1440,7 +1484,7 @@ class ControlDialoguesTest {
                                 + "\"cause\":\"the second\",\"attempts\":0,\"acts\":[\"retry\"]}]");
             var server = serveHolds(released, two);
 
-            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", "H-2", "retry", false));
+            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "plan", "p", "H-2", "retry", false));
 
             assertTrue(server.requests().stream().anyMatch(request -> request.target().endsWith("/holds/H-2/resolve")),
                                 server.requests().toString());
@@ -1448,41 +1492,45 @@ class ControlDialoguesTest {
         }
 
         @Test
-        @DisplayName("ending the plan confirms, then sends the reason")
+        @DisplayName("ending the held plan is the plan's own end: the reason, the pull request, the consent")
         void endPlanSendsReason() throws Exception {
             var server = serveHolds(released, END_HOLD);
             var reason = Generators.letterStrings(5, 20).next();
-            script("x\ny\n" + reason + "\n");
+            script("x\n" + reason + "\n1\ny\n");
 
             assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 
-            assertTrue(resolveBody(server).contains("\"reason\":\"" + reason + "\""), resolveBody(server));
-            assertTrue(out.toString().contains("p goes on"), out.toString());
-            assertFalse(out.toString().contains("goes on with the change"), out.toString());
+            assertTrue(sent(server, "/actions/cancel").getFirst().contains("\"reason\":\"" + reason + "\""),
+                                server.requests().toString());
+            assertFalse(resolved(server), "the plan's own end was sent, and nothing beside it");
+            assertTrue(out.toString().contains("p cancelled and archived"), out.toString());
+            assertFalse(out.toString().contains("p goes on"), out.toString());
         }
 
         @Test
-        @DisplayName("ending the plan without a reason is refused and sends nothing")
+        @DisplayName("ending the plan without a reason asks for it again and sends nothing")
         void endPlanBlankReasonRefused() throws Exception {
             var server = serveHolds(released, END_HOLD);
-            script("x\ny\n\n");
+            script("x\n\nq\n");
 
-            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
+            assertEquals(3, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 
             assertTrue(out.toString().contains("A reason is required."), out.toString());
             assertFalse(resolved(server), server.requests().toString());
+            assertEquals(List.of(), sent(server, "/actions/cancel"));
         }
 
-        @ParameterizedTest(name = "{0} declined")
-        @CsvSource({"x,n", "i,n", "x,later"})
-        @DisplayName("a declined confirmation sends nothing")
-        void declinedSendsNothing(String key, String answer) throws Exception {
+        @ParameterizedTest(name = "{0} answered {1}")
+        @CsvSource({"x, given up|1|n, 0", "i, n, 0", "x, given up|1|later|q, 3"})
+        @DisplayName("a consent that is declined or left sends nothing")
+        void declinedSendsNothing(String key, String answers, int expected) throws Exception {
             var server = serveHolds(released, "x".equals(key) ? END_HOLD : INTEGRITY_HOLD);
-            script(key + "\n" + answer + "\n");
+            script(key + "\n" + answers.replace('|', '\n') + "\n");
 
-            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
+            assertEquals(expected, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 
             assertFalse(resolved(server), server.requests().toString());
+            assertEquals(List.of(), sent(server, "/actions/cancel"));
         }
 
         @Test
@@ -1550,7 +1598,7 @@ class ControlDialoguesTest {
             var server = serveHolds(released, landing);
             script("v\nq\n");
 
-            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
+            assertEquals(3, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 
             var text = out.toString();
             assertTrue(text.contains("#" + number + " https://example.org/o/r/pull/" + number + " is open"), text);
@@ -1852,14 +1900,14 @@ class ControlDialoguesTest {
     private FakeRuntimeServer serveReview(String review) throws IOException {
         return fixture.start((request, response) -> {
             var path = request.target();
-            if (path.contains("/items/")) {
+            if (path.endsWith("/chat")) {
+                response.json(200, CHAT);
+            } else if (path.contains("/items/")) {
                 response.json(200, REVIEW_KEPT);
             } else if (path.endsWith("/actions/finish")) {
                 response.json(200, REVIEW_COMMITTED);
             } else if (path.contains("/registers/")) {
                 response.json(200, review);
-            } else if (path.endsWith("/chat")) {
-                response.json(200, CHAT);
             } else {
                 response.send(404, null, "");
             }
@@ -1887,7 +1935,7 @@ class ControlDialoguesTest {
             var server = serveReview(REVIEW.replace("\"register\":\"findings\"", "\"register\":\"" + register + "\""));
             script("k\n" + answers.replace('|', '\n') + "\n");
 
-            assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", register, false));
+            assertEquals(3, ReviewDialogue.run(context, new PrintWriter(out), "e", register, false));
 
             assertEquals(List.of(body), sent(server, "/registers/" + register + "/items/F-1/actions/keep"), out.toString());
         }
@@ -1899,7 +1947,7 @@ class ControlDialoguesTest {
             var server = serveReview(REVIEW);
             script(key + "\nq\n");
 
-            assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
+            assertEquals(3, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
 
             assertEquals(List.of(), sent(server, "/items/"));
         }
@@ -1910,9 +1958,9 @@ class ControlDialoguesTest {
             var server = serveReview(REVIEW);
             script("k\n3\n1\n");
 
-            assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
+            assertEquals(3, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
 
-            assertTrue(out.toString().contains("3 is not offered here: 1-2, q"), out.toString());
+            assertTrue(out.toString().contains("3 is not offered here: Enter, 1, 2, b, q, ?"), out.toString());
             assertEquals(1, sent(server, "/items/").size(), out.toString());
         }
 
@@ -1926,7 +1974,7 @@ class ControlDialoguesTest {
             serveReview(drafted);
             script("q\n");
 
-            assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
+            assertEquals(3, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
 
             var text = out.toString();
             assertTrue(text.contains("Plan relay-fix"), text);
@@ -1943,11 +1991,11 @@ class ControlDialoguesTest {
             var server = serveReview(REVIEW);
             script("h\n\nq\n");
 
-            assertEquals(0, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
+            assertEquals(3, ReviewDialogue.run(context, new PrintWriter(out), "e", "findings", false));
 
-            assertTrue(server.requests().stream().anyMatch(request -> request.target().endsWith("/epics/e/chat")),
+            assertTrue(server.requests().stream().anyMatch(request -> request.target().endsWith("/registers/findings/items/F-1/chat")),
                                 server.requests().toString());
-            assertEquals(2, server.requests().stream().filter(request -> request.target().contains("/registers/")).count(),
+            assertEquals(2, server.requests().stream().filter(request -> request.target().endsWith("/registers/findings")).count(),
                                 server.requests().toString());
         }
 
@@ -2298,7 +2346,7 @@ class ControlDialoguesTest {
             var server = serveActions(EPIC_ACTIONS);
             script("-" + Generators.integers(1, 50).next() + "\n");
 
-            assertEquals(1, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "common_files",
+            assertEquals(3, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "common_files",
                                 false, new WorkActionDialogue.ActContext(EpicResource.fromJson(EPIC), null)));
 
             assertTrue(out.toString().contains("Give the number"), out.toString());
@@ -2360,7 +2408,7 @@ class ControlDialoguesTest {
             var server = serveActions(PLAN_ACTIONS);
             script("\n");
 
-            assertEquals(0, dialogue("plan", "p", "cancel"));
+            assertEquals(3, dialogue("plan", "p", "cancel"));
 
             assertTrue(out.toString().contains("A reason is required."), out.toString());
             assertEquals(List.of(), performed(server));
@@ -2379,14 +2427,33 @@ class ControlDialoguesTest {
         }
 
         @Test
-        @DisplayName("a hold act of an epic is sent as the epic's act")
+        @DisplayName("a hold act of an epic resolves the epic's hold")
         void epicHoldAct() throws Exception {
-            var server = serveActions(EPIC_ACTIONS);
+            var server = serveEpicHold("retry");
 
-            assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "retry", false,
-                                null));
+            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "epic", "e", "H-7", "retry", false),
+                                out.toString());
 
-            assertEquals(List.of("/api/v1/epics/e/actions/retry"), performed(server));
+            assertTrue(server.requests().stream()
+                                .anyMatch(request -> request.target().equals("/api/v1/epics/e/holds/H-7/resolve")
+                                                    && request.bodyText().contains("\"act\":\"retry\"")),
+                                server.requests().toString());
+        }
+
+        @Test
+        @DisplayName("CC-039: an end of the plan that an epic's hold offers goes with that hold")
+        void epicHoldEndsItsPlan() throws Exception {
+            var server = serveEpicHold("end_plan");
+            script("y\n");
+
+            assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "epic", "e", "H-7", "end_plan", false),
+                                out.toString());
+
+            assertTrue(server.requests().stream()
+                                .anyMatch(request -> request.target().equals("/api/v1/epics/e/holds/H-7/resolve")
+                                                    && request.bodyText().contains("\"act\":\"end_plan\"")),
+                                server.requests().toString());
+            assertEquals(List.of(), performed(server));
         }
 
         @Test
@@ -2432,10 +2499,10 @@ class ControlDialoguesTest {
         serve((request, response) -> response.json(500, "{\"error\":\"server_error\"}"));
         var client = new WorkActionsClient(context);
         assertThrows(OperatorRefusedException.class, () -> client.actions("plan", "p"));
-        assertThrows(OperatorRefusedException.class, () -> client.holds("p"));
+        assertThrows(OperatorRefusedException.class, () -> client.holds("plan", "p"));
         assertThrows(OperatorRefusedException.class, () -> client.openDecision("p"));
         assertThrows(OperatorRefusedException.class, () -> client.perform("plan", "p", "start", Map.of()));
-        assertThrows(OperatorRefusedException.class, () -> client.resolveHold("p", "h", "retry", null));
+        assertThrows(OperatorRefusedException.class, () -> client.resolveHold("plan", "p", "h", "retry", null));
         assertThrows(OperatorRefusedException.class, () -> client.settings("p"));
         assertThrows(OperatorRefusedException.class, () -> client.updateSettings("p", 1, "a", "b"));
         assertThrows(OperatorRefusedException.class, () -> client.review("e", "findings"));

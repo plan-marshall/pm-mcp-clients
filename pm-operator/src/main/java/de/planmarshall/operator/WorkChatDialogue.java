@@ -1823,7 +1823,7 @@ final class WorkChatDialogue {
 
     private List<HoldRecord> holdsQuietly() {
         try {
-            return "epic".equals(kind) ? List.of() : client.holds(ownerId());
+            return client.holds(kind, ownerId());
         } catch (IOException _) {
             return List.of();
         }

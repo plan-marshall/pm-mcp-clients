@@ -38,6 +38,7 @@ import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.process.EpicProcessPlan;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
+import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
@@ -80,7 +81,6 @@ public final class EpicCommand implements Callable<Integer> {
     private static final String EPICS_API = "/api/v1/epics/";
     private static final String KEY_PROJECT = "project";
     private static final String KEY_TOKENS = "operator.epic.tokens";
-    private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
     private static final String DOT_SEPARATOR = Glyphs.SEP;
     private static final String FMT_LABEL_ROW = "  %-14s %s%n";
 
@@ -298,18 +298,11 @@ public final class EpicCommand implements Callable<Integer> {
             response = runtime.send(HttpRequest.get(EPICS_API + OperatorUrlUtil.encodePathSegment(epicId)));
         }
         if (response.status() == 200) {
-            var body = response.bodyText();
-            if (body.contains("\"running_plans\"") || body.contains("\"epic_id\"")) {
-                try {
-                    var epic = EpicProcess.fromJson(body);
-                    printEpicProcess(out, epic);
-                    return 0;
-                } catch (IOException _) {
-                    // Not an epic process the parser can read: fall through to print bodyText
-                }
+            var process = processOf(response.bodyText());
+            if (process == null) {
+                throw WorkActionsClient.unreadableEpic(context.locale(), epicId);
             }
-            out.println(body);
-            out.flush();
+            printEpicProcess(out, process);
             return 0;
         }
         if (response.status() == 404) {
@@ -319,18 +312,29 @@ public final class EpicCommand implements Callable<Integer> {
         throw new OperatorRefusedException("epic " + epicId, response);
     }
 
+    /** @return the epic as a process, or {@code null} where the answer is none this client can read */
+    private static @Nullable EpicProcess processOf(String body) {
+        try {
+            var tree = JsonTree.asObject(JsonTree.parse(body));
+            return tree != null && (tree.containsKey("running_plans") || tree.containsKey("epic_id"))
+                                ? EpicProcess.fromJson(body) : null;
+        } catch (IOException _) {
+            return null;
+        }
+    }
+
     private int listRunning(PrintWriter out, RuntimeClient runtime) throws IOException {
         // List running epics
         var response = runtime.send(HttpRequest.get("/api/v1/epics"));
         if (response.status() == 200) {
-            var parsed = JsonTree.parse(response.body());
-            if (parsed instanceof List<?> list && !list.isEmpty()) {
-                ActionSupport.printWorkList(out, MessageCatalogue.format(context.locale(),
-                                                        "operator.epic.running_title", Map.of()), "state", list,
-                                    OperatorStyle.of(context));
+            var locale = context.locale();
+            var rows = ActionSupport.served(response.bodyText(), "epics").stream()
+                                .map(epic -> listRow(locale, epic)).toList();
+            if (rows.isEmpty()) {
+                out.println(MessageCatalogue.format(locale, "operator.epic.none_running", Map.of()));
             } else {
-                out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.epic.none_running", Map.of()));
+                ActionSupport.printWorkList(out, MessageCatalogue.format(locale, "operator.epic.running_title", Map.of()),
+                                    rows, OperatorStyle.of(context));
             }
             out.flush();
             return 0;
@@ -338,14 +342,24 @@ public final class EpicCommand implements Callable<Integer> {
         throw new OperatorRefusedException("epic list", response);
     }
 
+    /** One epic of the list: its id, how many of its plans run and are staged, and its title. */
+    private static ActionSupport.WorkRow listRow(String locale, Map<String, Object> epic) {
+        var plans = MessageCatalogue.format(locale, "overview.epic.plans", Map.of(
+                            "running", count(epic, "running_plans_count"), "staged", count(epic, "staged_plans_count")));
+        return new ActionSupport.WorkRow(
+                            OutputSafety.stripControlSequences(Objects.requireNonNullElse(JsonTree.string(epic, "id"), "")),
+                            List.of(plans), null, ActionSupport.markedTitle(epic));
+    }
+
+    private static long count(Map<String, Object> epic, String member) {
+        return Objects.requireNonNullElse(JsonTree.number(epic, member), 0).longValue();
+    }
+
     private @Nullable EpicResource fetchResource(RuntimeClient runtime, String epicId) {
         try {
             var response = runtime.send(HttpRequest.get(EPICS_API + OperatorUrlUtil.encodePathSegment(epicId)));
-            if (response.status() != 200 || !response.bodyText().contains("\"workstreams\"")) {
-                return null;
-            }
-            return EpicResource.fromJson(response.bodyText());
-        } catch (IOException | IllegalArgumentException _) {
+            return response.status() == 200 ? WorkActionsClient.epicOf(response.bodyText()) : null;
+        } catch (IOException _) {
             return null;
         }
     }
@@ -634,7 +648,7 @@ public final class EpicCommand implements Callable<Integer> {
         }
     }
 
-    private static String phaseWord(String locale, @Nullable String phase) {
+    static String phaseWord(String locale, @Nullable String phase) {
         if (phase == null || phase.isBlank()) {
             return MessageCatalogue.format(locale, STATE_UNKNOWN, Map.of());
         }
@@ -645,7 +659,7 @@ public final class EpicCommand implements Callable<Integer> {
         }
     }
 
-    private static String planStateWord(String locale, @Nullable String state) {
+    static String planStateWord(String locale, @Nullable String state) {
         if (state == null || state.isBlank()) {
             return MessageCatalogue.format(locale, STATE_UNKNOWN, Map.of());
         }
@@ -746,8 +760,8 @@ public final class EpicCommand implements Callable<Integer> {
     }
 
     /**
-     * {@code epic next}: reads the epic and starts its next plan, asking to raise the scope by one
-     * when no plan is launchable and the scope is full or the count of running plans is unknown
+     * {@code epic next}: reads the epic and starts its next plan, asking whether to start it over
+     * the scope when no plan is launchable and the scope is full or the count of running plans is unknown
      * (19-actions.adoc). It takes the one decision path of the menu's {@code next}; the flags answer
      * the question, and the option descriptions come from the catalogue.
      */
@@ -762,13 +776,13 @@ public final class EpicCommand implements Callable<Integer> {
         @Parameters(index = "0", description = "Epic ID")
         String epicId = "";
 
-        @Option(names = "--raise-scope", descriptionKey = OPTION_KEY + "raise_scope",
+        @Option(names = "--over-scope", descriptionKey = OPTION_KEY + "over_scope",
                             description = "When the scope is full, answer yes")
-        boolean raiseScope;
+        boolean overScope;
 
-        @Option(names = "--no-raise", descriptionKey = OPTION_KEY + "no_raise",
+        @Option(names = "--no-over-scope", descriptionKey = OPTION_KEY + "no_over_scope",
                             description = "When the scope is full, answer no")
-        boolean noRaise;
+        boolean noOverScope;
 
         @Option(names = "--no-input", descriptionKey = OPTION_KEY + "no_input",
                             description = "Ask nothing")
@@ -809,18 +823,11 @@ public final class EpicCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             context.gate().verify();
-            if (ActionSupport.contradicts(context, spec, raiseScope, noRaise, ActionSupport.FlagPair.RAISE)) {
+            if (ActionSupport.contradicts(context, spec, overScope, noOverScope, ActionSupport.FlagPair.OVER_SCOPE)) {
                 return ActionSupport.EXIT_USAGE;
             }
-            return WorkActionDialogue.next(context, spec.commandLine().getOut(), epicId, answer(), noInput);
-        }
-
-        /** The answer the flags give to raising the scope: yes, no, or {@code null} to ask. */
-        private @Nullable Boolean answer() {
-            if (raiseScope) {
-                return Boolean.TRUE;
-            }
-            return noRaise ? Boolean.FALSE : null;
+            return WorkActionDialogue.next(context, ActionSupport.prompt(context, spec, noInput), epicId,
+                                WorkActionDialogue.Answers.ofFlags(overScope, noOverScope));
         }
     }
 
@@ -853,9 +860,16 @@ public final class EpicCommand implements Callable<Integer> {
         }
     }
 
+    /**
+     * {@code epic auto}: sets whether the epic starts its plans by itself, how many files a plan may
+     * share with a running one, and how many plans run at once ({@code 19-actions.adoc#epic-auto}).
+     */
     @Command(name = "auto", description = "Configures epic automatic execution.")
     @OperatorVerb
     static final class AutoCommand implements Callable<Integer> {
+        private static final String ON = "on";
+        private static final String OFF = "off";
+
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -863,13 +877,20 @@ public final class EpicCommand implements Callable<Integer> {
         @Parameters(index = "0", description = "Epic ID")
         String epicId = "";
 
-        @Parameters(index = "1", arity = "0..1", description = "on|off")
+        @Parameters(index = "1", arity = "0..1", paramLabel = "on|off",
+                            description = "Whether the epic starts its plans by itself")
         @Nullable
         String mode;
 
-        @Option(names = "--common-files", description = "Max common files allowed")
+        @Option(names = "--common-files", paramLabel = "<n>",
+                            description = "How many files a plan may share with a running plan and still start")
         @Nullable
         Integer commonFiles;
+
+        @Option(names = "--at-once", paramLabel = "<n>",
+                            description = "How many of the epic's plans may run at once, at least 1")
+        @Nullable
+        Integer atOnce;
 
         AutoCommand(OperatorContext context) {
             this.context = context;
@@ -878,37 +899,40 @@ public final class EpicCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             context.gate().verify();
-            var out = spec.commandLine().getOut();
-            var payload = new LinkedHashMap<String, Object>();
+            if (!accepted()) {
+                var err = spec.commandLine().getErr();
+                err.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.epic.auto_usage", Map.of()));
+                err.flush();
+                return ActionSupport.EXIT_USAGE;
+            }
+            var prompt = ActionSupport.prompt(context, spec, true);
+            var code = 0;
             if (mode != null) {
-                payload.put("enabled", "on".equalsIgnoreCase(mode));
+                code = WorkActionDialogue.verb(context, prompt, KIND, epicId, "auto",
+                                    WorkActionDialogue.Answers.auto(ON.equals(mode)));
             }
-            if (commonFiles != null) {
-                payload.put("common_files", commonFiles);
+            if (code == 0 && commonFiles != null) {
+                code = WorkActionDialogue.verb(context, prompt, KIND, epicId, "common_files",
+                                    WorkActionDialogue.Answers.count(commonFiles));
             }
-            var path = EPICS_API + OperatorUrlUtil.encodePathSegment(epicId) + "/auto";
-            var response = context.runtime(true).send(
-                                HttpRequest.json("POST", path, JsonTree.write(payload)));
-            if (response.status() == 200 || response.status() == 202) {
-                var style = OperatorStyle.of(context);
-                if (commonFiles != null) {
-                    out.println(style.paint(Style.Role.DONE, GLYPH_CHECK + MessageCatalogue.format(
-                                        context.clientEnvironment().locale(), "operator.epic.auto_common_files",
-                                        Map.of("epic", OutputSafety.stripControlSequences(epicId),
-                                                            "count", commonFiles))));
-                } else {
-                    out.println(style.paint(Style.Role.DONE, GLYPH_CHECK + MessageCatalogue.format(
-                                        context.clientEnvironment().locale(), "operator.epic.auto_mode",
-                                        Map.of("epic", OutputSafety.stripControlSequences(epicId),
-                                                            "mode", OutputSafety.stripControlSequences(mode)))));
-                }
-                out.flush();
-                return 0;
+            return code == 0 && atOnce != null ? WorkActionDialogue.atOnce(context, prompt, epicId, atOnce) : code;
+        }
+
+        /** Whether something is set, and every value is one the epic takes. */
+        private boolean accepted() {
+            if (mode == null && commonFiles == null && atOnce == null) {
+                return false;
             }
-            throw new OperatorRefusedException("epic auto", response);
+            return (mode == null || ON.equals(mode) || OFF.equals(mode))
+                                && (commonFiles == null || commonFiles >= 0)
+                                && (atOnce == null || atOnce >= 1);
         }
     }
 
+    /**
+     * {@code epic archive}: prints the archive check and asks before the epic is archived
+     * ({@code 19-actions.adoc#epic}).
+     */
     @Command(name = "archive", description = "Archives an ended epic.")
     @OperatorVerb
     static final class ArchiveCommand implements Callable<Integer> {
@@ -919,25 +943,17 @@ public final class EpicCommand implements Callable<Integer> {
         @Parameters(index = "0", description = "Epic ID")
         String epicId = "";
 
+        @Option(names = "--no-input", description = "Ask nothing: archive when every check passes")
+        boolean noInput;
+
         ArchiveCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
         public Integer call() throws IOException {
-            context.gate().verify();
-            var out = spec.commandLine().getOut();
-            var path = EPICS_API + OperatorUrlUtil.encodePathSegment(epicId) + "/archive";
-            var response = context.runtime(true).send(HttpRequest.json("POST", path, "{}"));
-            if (response.status() == 200 || response.status() == 204) {
-                out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
-                                    GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(),
-                                                        "operator.epic.archived",
-                                                        Map.of("epic", OutputSafety.stripControlSequences(epicId)))));
-                out.flush();
-                return 0;
-            }
-            throw new OperatorRefusedException("epic archive", response);
+            return WorkActionDialogue.verb(context, ActionSupport.prompt(context, spec, noInput), KIND, epicId, "archive",
+                                WorkActionDialogue.Answers.NONE);
         }
     }
 
@@ -960,7 +976,7 @@ public final class EpicCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             var out = spec.commandLine().getOut();
             if (context.isInteractiveTerminal()) {
-                return ReviewDialogue.run(context, out, epicId, "findings", false);
+                return ReviewDialogue.run(context, ActionSupport.prompt(context, spec, false), epicId, "findings");
             }
             var endpoint = EPICS_API + OperatorUrlUtil.encodePathSegment(epicId) + "/findings";
             var response = context.runtime(true).send(HttpRequest.get(endpoint));
@@ -992,7 +1008,7 @@ public final class EpicCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             var out = spec.commandLine().getOut();
             if (context.isInteractiveTerminal()) {
-                return ReviewDialogue.run(context, out, epicId, "watches", false);
+                return ReviewDialogue.run(context, ActionSupport.prompt(context, spec, false), epicId, "watches");
             }
             var endpoint = EPICS_API + OperatorUrlUtil.encodePathSegment(epicId) + "/watches";
             var response = context.runtime(true).send(HttpRequest.get(endpoint));
@@ -1051,39 +1067,12 @@ public final class EpicCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             context.gate().verify();
-            if (ActionSupport.contradicts(context, spec, options.closePr, options.keepPr,
-                                ActionSupport.FlagPair.PULL_REQUEST)
-                                || ActionSupport.contradicts(context, spec, withPlans, withoutPlans,
-                                ActionSupport.FlagPair.PLANS)) {
+            if (ActionSupport.contradicts(context, spec, withPlans, withoutPlans, ActionSupport.FlagPair.PLANS)) {
                 return ActionSupport.EXIT_USAGE;
             }
-            var out = spec.commandLine().getOut();
-            var effectiveReason = options.reason;
-            if (effectiveReason == null || effectiveReason.isBlank()) {
-                if (options.noInput) {
-                    out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                        "operator.epic.cancel_reason_required", Map.of()));
-                    out.flush();
-                    return 3;
-                }
-                effectiveReason = "Cancelled by operator";
-            }
-            var payload = new LinkedHashMap<String, Object>();
-            payload.put("reason", effectiveReason);
-            payload.put("with_plans", !withoutPlans);
-
-            var path = EPICS_API + OperatorUrlUtil.encodePathSegment(options.id != null ? options.id : "") + "/cancel";
-            var response = context.runtime(true).send(HttpRequest.json("POST", path, JsonTree.write(payload)));
-            if (response.status() == 200 || response.status() == 202) {
-                out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
-                                    GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(),
-                                                        "operator.epic.cancelled",
-                                                        Map.of("epic", OutputSafety.stripControlSequences(
-                                                                            options.id != null ? options.id : "")))));
-                out.flush();
-                return 0;
-            }
-            throw new OperatorRefusedException("epic cancel", response);
+            return WorkActionDialogue.verb(context, ActionSupport.prompt(context, spec, options.noInput), KIND, options.id,
+                                ActionSupport.CANCEL, WorkActionDialogue.Answers.ending(options.reason, null,
+                                                    WorkActionDialogue.Answers.ofFlags(withPlans, withoutPlans)));
         }
     }
 }

@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -349,6 +350,23 @@ class OverviewActionsMenuTest {
                             .replace("\"state\":\"done\"", "\"state\":\"running\""));
         bodyOf.put("/api/v1/plans/" + plan + "/actions", "{\"subject_id\":\"" + plan
                             + "\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[]}");
+        open(OverviewFullScreenApp.InitialSelection.plan(plan));
+
+        assertTrue(keys.handle(TuiKeyAction.ACTIONS));
+
+        assertNull(app.buildScreen().menu());
+        assertEquals(MessageCatalogue.format("en", "operator.actions.none", Map.of("name", plan)), lastLine());
+    }
+
+    @Test
+    @DisplayName("a on a plan whose only action this client does not know opens no menu either")
+    void onlyUnknownActions() throws Exception {
+        var unknown = Generators.letterStrings(9, 14).next().toLowerCase(Locale.ROOT);
+        bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "running")
+                            .replace("\"state\":\"done\"", "\"state\":\"running\""));
+        bodyOf.put("/api/v1/plans/" + plan + "/actions", "{\"subject_id\":\"" + plan
+                            + "\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[{\"action\":\"" + unknown
+                            + "\",\"available\":true}]}");
         open(OverviewFullScreenApp.InitialSelection.plan(plan));
 
         assertTrue(keys.handle(TuiKeyAction.ACTIONS));
