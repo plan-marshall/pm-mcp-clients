@@ -510,6 +510,39 @@ describe('ReportsView component', () => {
     expect(screen.getByText('Unread report 1')).toBeInTheDocument();
   });
 
+  it('puts no report back that was reported read while the older page was read', async () => {
+    // Arrange: the older page is on its way, and it was written before the read.
+    const olderPage = Promise.withResolvers<ReportsPage>();
+    vi.mocked(apiClient.getReports).mockImplementation((older?: boolean) =>
+      older ? olderPage.promise : Promise.resolve(mockPage),
+    );
+    const olderReport = (id: string, subject: string): ReportItem => ({
+      id,
+      from: { project: 'pm-mcp-core' },
+      kind: 'project.onboarded',
+      subject,
+      created_at: '2026-10-10T08:00:00Z',
+      created: '10 Oct 08:00',
+    });
+    render(ReportsView);
+    await fireEvent.click(await screen.findByRole('button', { name: /Show 5 older/i }));
+
+    // Act: another client reads one of its reports, and the page answers after that.
+    eventHandler?.('report.read', { report_ids: ['rep-0100'] });
+    await act(() =>
+      olderPage.resolve({
+        items: [olderReport('rep-0100', 'Read meanwhile'), olderReport('rep-0099', 'Still unread')],
+        unread_count: 5,
+        has_older: false,
+        older_count: 0,
+      }),
+    );
+
+    // Assert: the page brings the rows that are still unread, and not the one that was read.
+    expect(await screen.findByText('Still unread')).toBeInTheDocument();
+    expect(screen.queryByText('Read meanwhile')).toBeNull();
+  });
+
   it('draws the unread count without the brand colour', () => {
     const sheet = stylesheetOf(path.resolve(__dirname, 'ReportsView.svelte'));
     const rule = ruleOf(sheet, '.unread-count');

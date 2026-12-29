@@ -870,7 +870,11 @@
       const page: ReportsPage = await apiClient.getReports(true);
       olderShown = true;
       const existingIds = new Set(items.map((i) => i.id));
-      const newItems = (page.items || []).filter((i) => !existingIds.has(i.id));
+      // The page may be older than a read that was counted while it was on its way: a report that
+      // was read meanwhile is not put back among the unread ones.
+      const newItems = (page.items || []).filter(
+        (i) => !existingIds.has(i.id) && !countedReadIds.has(i.id),
+      );
       items = [...items, ...newItems];
       hasOlder = page.has_older;
       olderCount = page.older_count;
