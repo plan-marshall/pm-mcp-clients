@@ -111,7 +111,7 @@ class PairingVerbTest {
         @ParameterizedTest(name = "pm-operator {0} sends {1}")
         @CsvSource({"web pair, pair", "web open, open", "web open --pair, open", "web enable --lan --yes, pair"})
         @DisplayName("is the one of the verb the operator typed")
-        void aTypedVerbNamesItself(String line, String verb) throws Exception {
+        void aTypedVerbNamesItself(String line, String verb) {
             var code = PmOperator.execute(context(fixture.environment(), fixture.base()), new PrintWriter(out),
                                 new PrintWriter(err), line.split(" "));
 

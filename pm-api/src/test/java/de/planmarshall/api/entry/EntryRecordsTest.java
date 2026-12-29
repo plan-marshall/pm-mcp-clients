@@ -493,7 +493,7 @@ class EntryRecordsTest {
     @ParameterizedTest(name = "{1}")
     @CsvSource({"PAIR, pair", "OPEN, open"})
     @DisplayName("PairingRequest carries its verb, and the label only where the operator named one")
-    void pairingRequestCarriesItsVerb(PairingVerb verb, String wire) throws Exception {
+    void pairingRequestCarriesItsVerb(PairingVerb verb, String wire) {
         var label = Generators.letterStrings(3, 12).next();
         var bare = new PairingRequest(verb, null);
         var labelled = new PairingRequest(verb, label);
