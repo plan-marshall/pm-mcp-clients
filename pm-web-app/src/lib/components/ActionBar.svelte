@@ -125,6 +125,7 @@
     disabledReason={act.disabledReason}
     title={act.advisory}
     data-testid={`action-${act.id}`}
+    data-act={act.id}
     on:click={(event) => chooseAct(act.id, event.currentTarget as HTMLElement)}
   >
     {act.label}{#if act.count}<CountBadge count={act.count} label={act.countLabel} />{/if}
@@ -142,6 +143,7 @@
           disabledReason={compactAct.disabledReason}
           title={compactAct.advisory}
           data-testid={`action-${compactAct.id}`}
+          data-act={compactAct.id}
           on:click={(event) => chooseAct(compactAct.id, event.currentTarget as HTMLElement)}
         >
           {compactAct.label}{#if compactAct.count}<CountBadge
@@ -174,6 +176,7 @@
               aria-expanded={open}
               disabled={busy}
               data-testid="action-bar-overflow"
+              data-menu-acts={shownOverflow.map((act) => act.id).join(' ')}
               on:click={handleTriggerClick}
             />
             <ActMenu
