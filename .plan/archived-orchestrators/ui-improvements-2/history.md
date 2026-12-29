@@ -3364,3 +3364,5 @@ that blocks emission on a corroborated HOLD), the build-server hang in the `pm-m
 **Carried forward as leads, all in `ui-improvements-3`:** the register and the watches (`ui-improvements-2-orchestrator-003`), the document changes of December (`-004` to `-007`), what PLAN-3 left (`-008`). In those messages stand questions to the contract's owners; the two of `-008` are not filed.
 
 **Why it closes:** the operator, 2026-12-29: "I want to close this orchestrator after last plan". PLAN-3 was the last. **Not archived yet:** 17 unfinished specs of `ui-improvements-3` name files below this tree.
+
+**Archived 2026-12-29**, on the operator's word: "move everything still open to there as well. after doing so, close, archive and land". What was still open went to `ui-improvements-3` as `ui-improvements-2-orchestrator-009`, which also names the paths its plans have to change. The two questions of `-008` are not filed with core: core answers them already; one gap goes to the documentation (#311).
