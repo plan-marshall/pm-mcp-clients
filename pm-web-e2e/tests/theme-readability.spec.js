@@ -956,7 +956,10 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           await auditView(page, testInfo, { view: 'PairingView', theme, viewport: vp });
         });
 
-        test(`PairingView with its reason in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
+        test(`PairingView with its reason in ${theme} (${vp.name})`, async ({
+          page,
+          request,
+        }, testInfo) => {
           await switchScenario(request, 'paired-devices');
           await pair(page, request);
           await setTheme(page, theme);
@@ -1177,12 +1180,23 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
         path.resolve(__dirname, '../../pm-web-app/src/lib/i18n/index.ts'),
         'utf8',
       );
-      const declaration = source.match(/export type Locale\s*=\s*([^;]+);/);
+      const declaration = source.match(/export const LOCALES\s*=\s*\[([^\]]+)\]/);
       expect(
         declaration,
-        'the application declares its interface locales as `export type Locale = ...`',
+        'the application declares its interface locales as `export const LOCALES = [...]`',
       ).not.toBeNull();
-      const declared = [...declaration[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+      // Every element counts, and each is a quoted name: a constant named `en` that holds another
+      // language would read as the language `en` once its quotes were assumed.
+      const elements = declaration[1]
+        .split(',')
+        .map((element) => element.trim())
+        .filter((element) => element !== '');
+      const quoted = /^(['"])([A-Za-z-]+)\1$/;
+      expect(
+        elements.filter((element) => !quoted.test(element)),
+        'every element of `LOCALES` is a quoted name of a language',
+      ).toEqual([]);
+      const declared = elements.map((element) => element.replace(quoted, '$2'));
       expect(GUARD_LOCALES.slice().sort()).toEqual(declared.sort());
     });
 
