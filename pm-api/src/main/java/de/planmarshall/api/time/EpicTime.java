@@ -33,7 +33,7 @@ import org.jspecify.annotations.Nullable;
  * @param plans     the time of each plan that still has one
  */
 public record EpicTime(Instant startedAt, @Nullable Instant endedAt, Instant asOf, Duration total, Duration operator,
-        boolean atLeast, List<EpicPlanTime> plans) {
+                       boolean atLeast, List<EpicPlanTime> plans) {
 
     /** The member of an epic's resource that carries the object. */
     public static final String MEMBER = "time";

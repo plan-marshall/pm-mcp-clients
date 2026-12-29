@@ -38,8 +38,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param phases     the time per phase
  */
 public record PlanTime(Instant startedAt, @Nullable Instant endedAt, Instant asOf, Duration total,
-        @Nullable TimeNow now, List<TimeShare> split, @Nullable Unmeasured unmeasured, List<ReasonTime> reasons,
-        List<PhaseTime> phases) {
+                       @Nullable TimeNow now, List<TimeShare> split, @Nullable Unmeasured unmeasured, List<ReasonTime> reasons,
+                       List<PhaseTime> phases) {
 
     /** The member of a plan's resource and of a completion report that carries the object. */
     public static final String MEMBER = "time";

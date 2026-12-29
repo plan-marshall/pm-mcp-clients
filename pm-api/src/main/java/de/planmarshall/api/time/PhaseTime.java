@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
  * @param unmeasured the time in a wait nobody recorded, or {@code null} where there is none
  */
 public record PhaseTime(String phase, long runs, Duration total, List<TimeShare> split,
-        @Nullable Unmeasured unmeasured) {
+                        @Nullable Unmeasured unmeasured) {
 
     private static final String TYPE = "PhaseTime";
     private static final String FIELD_PHASE = "phase";

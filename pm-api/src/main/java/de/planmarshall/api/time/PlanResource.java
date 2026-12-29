@@ -10,6 +10,8 @@
 package de.planmarshall.api.time;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -35,8 +37,8 @@ import de.planmarshall.api.json.JsonTree;
  *                       what a cleanup left of a deleted plan does
  */
 public record PlanResource(String planId, @Nullable String title, @Nullable String currentPhase,
-        @Nullable String phaseState, @Nullable Instant createdAt, @Nullable Instant phaseEnteredAt,
-        @Nullable PlanTime time) {
+                           @Nullable String phaseState, @Nullable Instant createdAt, @Nullable Instant phaseEnteredAt,
+                           @Nullable PlanTime time) {
 
     private static final String TYPE = "PlanResource";
     private static final String FIELD_PLAN_ID = "plan_id";
@@ -58,8 +60,8 @@ public record PlanResource(String planId, @Nullable String title, @Nullable Stri
      * @return the path of the plan's resource
      */
     public static String path(String planId) {
-        return "/api/v1/plans/" + java.net.URLEncoder.encode(Objects.requireNonNull(planId, "planId"),
-                java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        return "/api/v1/plans/" + URLEncoder.encode(Objects.requireNonNull(planId, "planId"),
+                StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     /**

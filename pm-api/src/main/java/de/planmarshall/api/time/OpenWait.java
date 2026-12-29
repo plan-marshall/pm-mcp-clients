@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  * @param usageLimit the usage limit that holds the role of the awaited model task, or {@code null}
  */
 public record OpenWait(String group, String reason, Instant since, @Nullable Duration expected,
-        @Nullable Instant lastChange, @Nullable WaitSubject subject, @Nullable UsageLimit usageLimit) {
+                       @Nullable Instant lastChange, @Nullable WaitSubject subject, @Nullable UsageLimit usageLimit) {
 
     private static final String TYPE = "OpenWait";
     private static final String FIELD_GROUP = "group";
