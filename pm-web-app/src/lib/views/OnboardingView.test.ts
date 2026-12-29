@@ -106,6 +106,27 @@ describe('OnboardingView component', () => {
     expect(get(runtimeStore).onboardingMoved).toBeFalsy();
   });
 
+  it('opens without the line of an earlier visit, before the opening read answers (review F6)', () => {
+    vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+    // The read does not answer: what the page shows at once is what mounting it made of the flag.
+    vi.spyOn(apiClient, 'getOnboardingState').mockReturnValue(new Promise(() => {}));
+    runtimeStore.update((s) => ({ ...s, onboardingMoved: true }));
+
+    render(OnboardingView);
+
+    expect(get(runtimeStore).onboardingMoved).toBe(false);
+    expect(screen.getByTestId('onboarding-moved').querySelector('p')).toBeNull();
+  });
+
+  it('takes the line with it when the page is left (review F6)', () => {
+    const view = render(OnboardingView);
+    runtimeStore.update((s) => ({ ...s, onboardingMoved: true }));
+
+    view.unmount();
+
+    expect(get(runtimeStore).onboardingMoved).toBe(false);
+  });
+
   it('sets the mascot beside the list of steps, and hides it on a phone (WR2-176)', () => {
     render(OnboardingView);
 
@@ -653,6 +674,28 @@ describe('OnboardingView component', () => {
       await waitFor(() =>
         expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })),
       );
+    });
+
+    it('moves the focus to the heading of a recovered step that is headed below the page (WC-277)', async () => {
+      vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+      vi.spyOn(apiClient, 'getOnboardingState')
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({
+          state: 'harness.consent',
+          summary: 'Look for harnesses on this machine?',
+          kind: 'scan_harnesses',
+          links: { yes: { href: '/yes' } },
+        } as never);
+      runtimeStore.update((s) => ({ ...s, isPaired: true }));
+      render(OnboardingView);
+      await fireEvent.click(await screen.findByRole('button', { name: 'Load it again' }));
+
+      // The heading is found as a heading, by no attribute that exists for a test.
+      await waitFor(() => {
+        const heading = screen.getByRole('heading', { level: 2 });
+        expect(heading).toHaveTextContent('Look for harnesses on this machine?');
+        expect(document.activeElement).toBe(heading);
+      });
     });
   });
 

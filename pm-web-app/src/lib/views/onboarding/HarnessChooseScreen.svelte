@@ -1,7 +1,8 @@
 <script lang="ts">
   import HarnessChoice from '../../components/HarnessChoice.svelte';
+  import { t } from '../../i18n';
   import ScreenBack from './ScreenBack.svelte';
-  import type { ScreenProps } from './screens';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -13,6 +14,9 @@
    * run's `add` action is not drawn here; it belongs behind the design's *Advanced* disclosure.
    */
   let { view }: ScreenProps = $props();
+
+  /** Why the check act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'choose', 'check'));
 </script>
 
 <div class="state-card">
@@ -22,8 +26,9 @@
   <HarnessChoice
     harnesses={view.arrayField('harnesses')}
     busy={view.busy}
+    notOffered={notOffered ? $t(notOffered) : undefined}
     onCheck={(chosen, defaultId) => {
-      const target = view.linkBy('choose', 'check') ?? view.links.find((link) => link.isPrimary);
+      const target = ownActOf(view, 'choose', 'check');
       if (target) view.onLink(target.id, { harnesses: chosen, default: defaultId });
     }}
   >

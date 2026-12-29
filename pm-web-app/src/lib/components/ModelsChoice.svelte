@@ -49,6 +49,8 @@
   export let defaultHarness: string | undefined = undefined;
   export let recommendation: string | undefined = undefined;
   export let busy = false;
+  /** Why the act cannot be sent: the state offers no link for it. The act is then disabled with this reason. */
+  export let notOffered: string | undefined = undefined;
 
   /** The way back of a later run, at the start of the act's row. */
   export let wayBack: Snippet | undefined = undefined;
@@ -459,7 +461,8 @@
     {#snippet back()}{@render wayBack?.()}{/snippet}
     <Button
       variant="primary"
-      disabled={allowed.length === 0}
+      disabled={notOffered !== undefined || allowed.length === 0}
+      disabledReason={notOffered}
       loading={busy}
       on:click={() => onRecord(allowed, modified)}
       data-testid="models-record"

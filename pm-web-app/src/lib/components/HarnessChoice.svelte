@@ -36,6 +36,8 @@
 
   export let harnesses: readonly HarnessRow[] = [];
   export let busy = false;
+  /** Why the act cannot be sent: the state offers no link for it. The act is then disabled with this reason. */
+  export let notOffered: string | undefined = undefined;
 
   /** The way back of a later run, at the start of the act's row. */
   export let wayBack: Snippet | undefined = undefined;
@@ -286,7 +288,8 @@
     {#snippet back()}{@render wayBack?.()}{/snippet}
     <Button
       variant="primary"
-      disabled={chosen.length === 0}
+      disabled={notOffered !== undefined || chosen.length === 0}
+      disabledReason={notOffered}
       loading={busy}
       on:click={() => onCheck(chosen, defaultId)}
       data-testid="harness-check"

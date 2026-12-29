@@ -186,8 +186,9 @@ class OnboardingScenarioTest {
                     assertNotNull(event);
                     assertEquals("progress.changed", event.event());
                     var data = JsonTree.asObject(JsonTree.parse(event.data()));
-                    // Step 2, the ecosystems, has no state here: the harnesses are step 3 of 8.
-                    assertEquals(2, JsonTree.integer(data, "done"));
+                    // The language, step 1 of the design's 8, is the last step done: step 2, the
+                    // ecosystems, has no state here and was asked of nobody.
+                    assertEquals(1, JsonTree.integer(data, "done"));
                     assertEquals(8, JsonTree.integer(data, "of"));
 
                     // a declined required consent stays
@@ -195,7 +196,7 @@ class OnboardingScenarioTest {
                     // accepting it moves on
                     var chosen = step(client, auth, "yes");
                     assertEquals("harness.choose", chosen.get("state"));
-                    assertEquals(2, JsonTree.integer(chosen, "completed_steps"));
+                    assertEquals(1, JsonTree.integer(chosen, "completed_steps"));
                     assertNotEquals(Boolean.TRUE, chosen.get("auto"));
                 }
             }
@@ -1002,9 +1003,34 @@ class OnboardingScenarioTest {
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "providers.consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                            linkIds(scenario, "github.consent")),
+                    () -> assertEquals("github.consent", linkNext(scenario, "providers.select", "github")),
+                    () -> assertEquals("github.check", linkNext(scenario, "github.consent", "yes")),
+                    () -> assertEquals("providers.select", linkNext(scenario, "github.consent", "no")),
+                    // The token is asked for without a consent of its own, and can be left.
+                    () -> assertEquals("sonar.key", linkNext(scenario, "providers.select", "sonar")),
+                    () -> assertEquals(List.of("back", "set"), linkIds(scenario, "sonar.key")),
+                    () -> assertEquals("providers.select", linkNext(scenario, "sonar.key", "back")),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "harness.reconfigure-consent")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "auto.consent")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "harness.add-consent")));
+        }
+
+        @Test
+        @DisplayName("asks before the GitHub CLI is checked, and lets the SonarCloud token be left")
+        void shouldAskBeforeTheGitHubCheckAndLeaveTheSonarKey() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                runtime.goToState("providers.select");
+                assertEquals("github.consent", step(client, auth, "github").get("state"));
+                assertEquals("providers.select", step(client, auth, "no").get("state"));
+
+                assertEquals("sonar.key", step(client, auth, "sonar").get("state"));
+                assertEquals("providers.select", step(client, auth, "back").get("state"));
+            }
         }
 
         @Test

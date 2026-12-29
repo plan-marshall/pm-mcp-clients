@@ -19,6 +19,8 @@
   export let languages: string[] = ['en', 'de'];
   export let current: LanguageChoice = { interface: 'en', model: 'same' };
   export let busy = false;
+  /** Why the act cannot be sent: the state offers no link for it. The act is then disabled with this reason. */
+  export let notOffered: string | undefined = undefined;
 
   /** The way back of a later run, at the start of the act's row. */
   export let wayBack: Snippet | undefined = undefined;
@@ -99,6 +101,8 @@
     <Button
       variant="primary"
       loading={busy}
+      disabled={notOffered !== undefined}
+      disabledReason={notOffered}
       on:click={() => onRecord({ interface: iface, model })}
       data-testid="language-record"
     >

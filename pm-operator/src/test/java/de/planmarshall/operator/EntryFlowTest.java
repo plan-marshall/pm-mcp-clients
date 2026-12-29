@@ -109,12 +109,12 @@ class EntryFlowTest {
         }
 
         @Test
-        @DisplayName("stepName returns the name of each aspect's step and the number where no aspect stands")
+        @DisplayName("stepName returns the name of every step of the first run and the number beyond it")
         void stepNames() {
             var flow = new EntryFlow(new OperatorContext(fixture.environment(), tempDir, true));
             assertAll(
                                 () -> assertEquals("Language", flow.stepName("en", 1)),
-                                () -> assertEquals("Step 2", flow.stepName("en", 2)),
+                                () -> assertEquals("Ecosystems", flow.stepName("en", 2)),
                                 () -> assertEquals("Harnesses", flow.stepName("en", 3)),
                                 () -> assertEquals("Models", flow.stepName("en", 4)),
                                 () -> assertEquals("Roles", flow.stepName("en", 5)),
@@ -481,6 +481,11 @@ class EntryFlowTest {
             var text = writer.toString();
             assertAll(
                                 () -> assertTrue(text.contains("8 steps.")),
+                                // One row for every step of the count, the ecosystems among them.
+                                () -> assertEquals(8,
+                                                    text.lines().filter(line -> line.trim().matches("\\d  .*")).count(), text),
+                                () -> assertTrue(text.contains(
+                                                    "    2  Ecosystems   the toolchain families this machine works in"), text),
                                 () -> assertTrue(text.contains("The web app opens at the setup of this machine.")),
                                 () -> assertEquals(List.of("setup 0/8"), result.initialBadges()),
                                 () -> assertEquals("ONB-CODE1", result.activeCode())
@@ -846,6 +851,33 @@ class EntryFlowTest {
         }
 
         @Test
+        @DisplayName("a machine that answered the language only stopped at the harnesses: the ecosystems were asked of nobody")
+        void languageOnlyStoppedAtTheHarnesses() throws Exception {
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, """
+                                        {"status":"onboarding","onboarded":false,"version":"0.9.0","onboard":{"step":1},"web":{"enabled":true,"port":7420}}
+                                        """);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            PmOperatorTest.writeLiveRecord(fixture);
+            var context = new OperatorContext(fixture.environment(), tempDir, true);
+            var writer = new StringWriter();
+
+            var result = new EntryFlow(context).run(new PrintWriter(writer), createReader("h\nq\n"));
+
+            var text = writer.toString();
+            assertAll(
+                                () -> assertTrue(text.contains("This machine is set up up to step 1 of 8; it"), text),
+                                () -> assertTrue(text.contains("stopped at [3/8] Harnesses."), text),
+                                () -> assertFalse(text.contains("Ecosystems"), text),
+                                () -> assertEquals(List.of("setup 1/8"), result.initialBadges())
+            );
+        }
+
+        @Test
         @DisplayName("a stopped dialogue does not go on to the web consent without a word")
         void dialogueStopDoesNotGoOnToWebConsent() throws Exception {
             var pairings = new AtomicInteger();
@@ -1019,7 +1051,7 @@ class EntryFlowTest {
         }
 
         @Test
-        @DisplayName("the machine badge's total is the step of the last onboarding aspect")
+        @DisplayName("an injected shorter list of aspects changes neither the count nor the overview of the first run")
         void theBadgeTotalFollowsTheAspects() throws Exception {
             var aspects = new ArrayList<>(List.of(OnboardingAspect.values()));
             aspects.remove(OnboardingAspect.PLANS);
@@ -1044,17 +1076,14 @@ class EntryFlowTest {
             var outIntro = new PrintWriter(writerIntro);
             var resultIntro = new EntryFlow(context, aspects).run(outIntro, createReader("q\n"));
             var textIntro = writerIntro.toString();
-            assertEquals(List.of("setup 0/7"), resultIntro.initialBadges());
-            assertEquals(List.of(ConsoleBadge.machineSetup("setup 0/7")), resultIntro.consoleBadges());
-            assertTrue(textIntro.contains("7 steps."),
-                                "intro line must say '7 steps.' when the last aspect stands at step 7");
-            assertFalse(textIntro.contains("8 steps."),
-                                "intro line must not count a step beyond the last aspect");
-            assertTrue(textIntro.contains("   7  Providers"),
-                                "intro line must carry row 7 with the last aspect's name");
-            assertEquals(6,
+            // The count has one source, the first run's own: the list a caller injects is not it.
+            assertEquals(List.of("setup 0/8"), resultIntro.initialBadges());
+            assertEquals(List.of(ConsoleBadge.machineSetup("setup 0/8")), resultIntro.consoleBadges());
+            assertTrue(textIntro.contains("8 steps."), "the intro counts the steps of the first run");
+            assertTrue(textIntro.contains("   8  Plans"), "the overview names every step of the first run");
+            assertEquals(8,
                                 textIntro.lines().filter(line -> line.trim().matches("\\d+  .*")).count(),
-                                "intro line must list one row per aspect");
+                                "the overview lists one row for every step of the count");
 
             fixture.close();
             fixture = RuntimeFixture.create();
@@ -1075,11 +1104,11 @@ class EntryFlowTest {
             var outResume = new PrintWriter(writerResume);
             var resultResume = new EntryFlow(contextResume, aspects).run(outResume, createReader("q\n"));
             var textResume = writerResume.toString();
-            assertEquals(List.of("setup 3/7"), resultResume.initialBadges());
-            assertEquals(List.of(ConsoleBadge.machineSetup("setup 3/7")), resultResume.consoleBadges());
+            assertEquals(List.of("setup 3/8"), resultResume.initialBadges());
+            assertEquals(List.of(ConsoleBadge.machineSetup("setup 3/8")), resultResume.consoleBadges());
             assertAll(
-                                () -> assertTrue(textResume.contains("step 3 of 7"), "stopped_at must show 3 of 7"),
-                                () -> assertTrue(textResume.contains("[4/7] Models"), "resume line must show [4/7] next step")
+                                () -> assertTrue(textResume.contains("step 3 of 8"), "stopped_at must show 3 of 8"),
+                                () -> assertTrue(textResume.contains("[4/8] Models"), "resume line must show [4/8] next step")
             );
         }
     }

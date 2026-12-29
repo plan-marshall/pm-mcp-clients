@@ -233,8 +233,20 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |Dieser Schritt lässt sich gerade nicht öffnen
 
 |`web.onboard.unopened.body`
-|The runtime does not offer it at the moment. Nothing was changed.
-|Die Runtime bietet ihn im Moment nicht an. Nichts wurde geändert.
+|It did not open. What is recorded for this machine is unchanged.
+|Er hat sich nicht geöffnet. Was für diese Maschine festgehalten ist, ist unverändert.
+
+|`web.onboard.steps.later_run`
+|Settings: {name}
+|Einstellungen: {name}
+
+|`web.onboard.step.passed`
+|done
+|erledigt
+
+|`web.onboard.act.not_offered`
+|The runtime does not offer this in the state it is in.
+|Die Runtime bietet das in ihrem jetzigen Zustand nicht an.
 
 |`web.onboard.state_moved`
 |Answered elsewhere.

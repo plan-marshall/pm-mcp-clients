@@ -2083,8 +2083,53 @@ describe('OnboardingView against the mock runtime states', () => {
     expect(screen.getByTestId('step-summary')).toHaveTextContent('Deutsch, models English');
     expect(screen.getByTestId('step-summary')).toHaveTextContent('Recorded.');
 
-    // The bar never navigates ahead: step 2 is not yet done and offers no button.
-    expect(screen.queryByTestId('step-button-2')).not.toBeInTheDocument();
+    // The bar never navigates ahead: the step the run stands on is not yet done and offers no
+    // button. (Step 2 never has one: nothing serves the ecosystems.)
+    expect(screen.queryByTestId('step-button-3')).not.toBeInTheDocument();
+  });
+
+  // Review F9: a screen's own act the state neither names nor preselects is not an enabled button
+  // without effect: it is disabled, and it says why.
+  it.each([
+    ['language.choose', 'language-record'],
+    ['harness.choose', 'harness-check'],
+    ['catalogue.select', 'models-record'],
+    ['providers.select', 'providers-record'],
+    ['defaults.review', 'defaults-record'],
+    ['roles.review', 'roles-record'],
+    ['harness.consent', 'consent-accept'],
+  ])(
+    'disables the own act of %s with its reason where the state offers no link for it',
+    async (state, act) => {
+      const step = vi.spyOn(apiClient, 'stepOnboarding');
+      arrange(onboardingState({ state, links: { later: { href: '/x' } } }));
+
+      render(OnboardingView);
+
+      const button = await screen.findByTestId(act);
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(
+        'The runtime does not offer this in the state it is in.',
+      );
+      await fireEvent.click(button);
+      expect(step).not.toHaveBeenCalled();
+    },
+  );
+
+  it('leaves the own act of a screen enabled where the state preselects a link for it (review F9)', async () => {
+    arrange(
+      onboardingState({
+        state: 'language.choose',
+        links: { later: { href: '/x' } },
+        operator: { links: [{ id: 'later', preselected: true }] },
+      }),
+    );
+
+    render(OnboardingView);
+
+    const button = await screen.findByTestId('language-record');
+    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(button).not.toHaveAccessibleDescription();
   });
 
   it('renders every string through the message catalogue, in English and in German', async () => {

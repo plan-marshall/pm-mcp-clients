@@ -83,6 +83,7 @@ public final class EntryFlow {
     private static final String VERSION = "version";
     private static final String PAIR_CODE = "/pair#code=";
     private static final String KEY_LABEL = "label";
+    private static final String STEP_NAME_PREFIX = "onboard.step.";
     private static final Pattern ENTRY_LINK = Pattern.compile("/entries/([^/?#]+)");
 
     private final OperatorContext context;
@@ -105,7 +106,7 @@ public final class EntryFlow {
     public EntryFlow(OperatorContext context, List<OnboardingAspect> aspects) {
         this.context = Objects.requireNonNull(context, "context");
         this.aspects = List.copyOf(Objects.requireNonNull(aspects, "aspects"));
-        this.totalSteps = OnboardingSource.lastStepOf(this.aspects);
+        this.totalSteps = OnboardingAspect.FIRST_RUN_STEPS;
     }
 
     /**
@@ -365,17 +366,21 @@ public final class EntryFlow {
             out.println();
             out.println(MessageCatalogue.format(locale, "operator.entry.unonboarded.intro", Map.of("total", totalSteps)));
             out.println();
-            for (var aspect : aspects) {
-                var name = MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of());
-                var whatKey = "operator.entry.step.what." + aspect.name().toLowerCase(Locale.ROOT);
+            // One row for every step of the count, also for the one whose aspect is not served yet.
+            for (int step = 1; step <= totalSteps; step++) {
+                var nameKey = Objects.requireNonNull(OnboardingAspect.stepNameKeyOf(step), "step name");
+                var name = MessageCatalogue.format(locale, nameKey, Map.of());
+                var whatKey = "operator.entry.step.what." + nameKey.substring(STEP_NAME_PREFIX.length());
                 out.println(MessageCatalogue.format(locale, "operator.entry.step_line", Map.of(
-                                    "number", aspect.step(),
+                                    "number", step,
                                     "name", name + " ".repeat(Math.max(1, 13 - name.length())),
                                     "what", MessageCatalogue.format(locale, whatKey, Map.of()))));
             }
             out.println();
         } else {
-            int nextStep = Math.min(completedStep + 1, totalSteps);
+            // The run goes on with the next step that has an aspect: a step nobody is asked is not
+            // where it stopped.
+            int nextStep = Math.min(OnboardingAspect.stepAfter(completedStep), totalSteps);
             out.println(MessageCatalogue.format(locale, "operator.entry.stopped_at", Map.of(
                                 "done", completedStep, "total", totalSteps,
                                 "step", "[" + nextStep + "/" + totalSteps + "] " + stepName(locale, nextStep))));
@@ -946,10 +951,9 @@ public final class EntryFlow {
     }
 
     String stepName(String locale, int step) {
-        for (var aspect : aspects) {
-            if (aspect.step() == step) {
-                return MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of());
-            }
+        var nameKey = OnboardingAspect.stepNameKeyOf(step);
+        if (nameKey != null) {
+            return MessageCatalogue.format(locale, nameKey, Map.of());
         }
         return MessageCatalogue.format(locale, "operator.entry.step_unknown", Map.of("step", step));
     }

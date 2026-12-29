@@ -278,7 +278,7 @@ class CatalogueEventsOverHttpTest {
                 var data = dataOf(event);
                 assertAll(
                         () -> assertEquals("progress.changed", event.event()),
-                        () -> assertEquals(2, JsonTree.integer(data, "done")),
+                        () -> assertEquals(1, JsonTree.integer(data, "done")),
                         () -> assertEquals(8, JsonTree.integer(data, "of")),
                         () -> assertEquals(Set.of("done", "of"), payloadMembers(data)),
                         () -> assertEquals("machine", JsonTree.string(JsonTree.object(data, "scope"), "kind")));

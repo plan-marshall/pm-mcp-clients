@@ -26,7 +26,7 @@
  * the route gives it, so a title is never formatted without the name it needs.
  */
 
-import { isLaterRun } from './machineSteps';
+import { isLaterRunState } from './machineSteps';
 
 export type AppRoute =
   | 'pair'
@@ -336,10 +336,11 @@ export const ROUTE_TITLES: Record<AppRoute, (state: TitleState) => RouteTitle> =
   pair: () => plainTitle('web.pair.page.title'),
   // `/entry` is the entry a browser without a pairing reaches: the pairing page stands there.
   entry: () => plainTitle('web.pair.page.title'),
-  // A later run of one aspect is opened from the settings and heads itself with their word.
+  // A later run of one aspect is opened from the settings and heads itself with their word; a
+  // state of another frame shown to a machine that is set up keeps the setup's own title.
   onboarding: (state) =>
     plainTitle(
-      isLaterRun(state.isOnboarded, state.onboarding?.state)
+      isLaterRunState(state.isOnboarded, state.onboarding?.state)
         ? 'web.settings.page.title'
         : 'onboard.entry.title',
     ),

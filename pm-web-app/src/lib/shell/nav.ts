@@ -6,7 +6,7 @@
  */
 
 import type { Kind } from '../components/KindMark.svelte';
-import { isLaterRun, stepNameKeyOf } from '../machineSteps';
+import { isLaterRunState, stepNameKeyOf } from '../machineSteps';
 import { ROUTE_TITLES, type AppRoute, type TitleState } from '../routes';
 
 /** The three groups of the rail, in the order the design draws them. */
@@ -224,12 +224,14 @@ function titleCrumb(route: AppRoute, state: TitleState): PathCrumb {
  * the aspect that runs again (`machine-settings.adoc`, The Aspects).
  *
  * @param state the store's names
- * @returns the segments; the settings alone where the state belongs to no step
+ * @returns the segments, or `null` where the state is no later run's own: a state of another frame
+ *   keeps the title of its route
  */
-function laterRunPath(state: TitleState): PathCrumb[] {
-  const aspect = stepNameKeyOf(state.onboarding?.state);
-  const settings = titleCrumb('onboarding', state);
-  return aspect === null ? [settings] : [{ ...settings, route: 'settings' }, { key: aspect }];
+function laterRunPath(state: TitleState): PathCrumb[] | null {
+  const stateId = state.onboarding?.state;
+  const aspect = isLaterRunState(state.isOnboarded, stateId) ? stepNameKeyOf(stateId) : null;
+  if (aspect === null) return null;
+  return [{ ...titleCrumb('onboarding', state), route: 'settings' }, { key: aspect }];
 }
 
 /**
@@ -249,8 +251,9 @@ export function pathOf(route: AppRoute, state: TitleState): PathCrumb[] {
   if (route === 'nowhere') {
     return [{ key: 'web.nowhere.page.trail' }];
   }
-  if (route === 'onboarding' && isLaterRun(state.isOnboarded, state.onboarding?.state)) {
-    return laterRunPath(state);
+  const laterRun = route === 'onboarding' ? laterRunPath(state) : null;
+  if (laterRun) {
+    return laterRun;
   }
   const group = navGroupOf(route);
   if (!group) {

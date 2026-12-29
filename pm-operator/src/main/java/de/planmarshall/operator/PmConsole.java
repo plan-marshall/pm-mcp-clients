@@ -50,6 +50,7 @@ import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.SseReader;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
@@ -187,7 +188,7 @@ public final class PmConsole {
         this.noticeHold = context.noticeHold();
         this.webVerbs = new ConsoleWebVerbs(context);
         this.entryFlow = Objects.requireNonNull(entryFlow, "entryFlow");
-        this.machineSteps = OnboardingSource.lastStepOf(entryFlow.aspects());
+        this.machineSteps = OnboardingAspect.FIRST_RUN_STEPS;
         this.refreshBound = Objects.requireNonNull(refreshBound, "refreshBound");
     }
 

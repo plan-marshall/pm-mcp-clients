@@ -3,7 +3,7 @@
   import { hasMessage, humanizeKey, t } from '../i18n';
   import Button from '../components/Button.svelte';
   import StepBar from '../components/StepBar.svelte';
-  import { MACHINE_STEP_COUNT, MACHINE_STEP_KEYS, isLaterRun } from '../machineSteps';
+  import { MACHINE_STEP_COUNT, MACHINE_STEP_KEYS, isLaterRun, stepOfState } from '../machineSteps';
   import WizardFooter from '../templates/WizardFooter.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
   import ProjectOnboardingView from './ProjectOnboardingView.svelte';
@@ -22,7 +22,6 @@
     stepOnboarding,
     startOnboardingAuto,
     completedStepNumbers,
-    deriveStepFromState,
     navigateTo,
     openMachineAspect,
     replaceAddress,
@@ -57,8 +56,13 @@
     stateSettled = true;
   });
 
-  // The word that a step did not open belongs to this visit of the page.
-  onDestroy(() => runtimeStore.update((s) => ({ ...s, onboardingUnopened: null })));
+  // The line *Answered elsewhere* and the word that a step did not open belong to one visit of
+  // this page: an earlier visit's line, or one a read set while the page was closed, is gone
+  // before the page draws, and both leave with it.
+  runtimeStore.update((s) => (s.onboardingMoved ? { ...s, onboardingMoved: false } : s));
+  onDestroy(() =>
+    runtimeStore.update((s) => ({ ...s, onboardingUnopened: null, onboardingMoved: false })),
+  );
 
   $: isProjectOnboarding = $runtimeStore.currentRoute === 'project-onboarding';
 
@@ -68,7 +72,7 @@
   // A state answered in the terminal or on another device replaced the one that was open here.
   $: answeredElsewhere = $runtimeStore.onboardingMoved === true;
   // The bar marks the step of the state on screen, read from the state's id alone.
-  $: activeStep = deriveStepFromState(stateId);
+  $: activeStep = stepOfState(stateId);
   $: doneSteps = completedStepNumbers($runtimeStore.completedSteps);
 
   // The one screen of the current state; `null` draws the fallback.

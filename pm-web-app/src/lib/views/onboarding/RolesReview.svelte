@@ -44,7 +44,7 @@
   import TextField from '../../components/TextField.svelte';
   import { hasMessage, t } from '../../i18n';
   import WizardFooter from '../../templates/WizardFooter.svelte';
-  import type { ScreenProps } from './screens';
+  import { ownActOf, ownActReasonKey, type ScreenProps } from './screens';
   import { speechRoleOf } from './speech';
   import SpeechLine from './SpeechLine.svelte';
   import StateHeading from './StateHeading.svelte';
@@ -400,8 +400,11 @@
 
   /** @returns the link that records the assignment: the state's accept, its set, or the preselected one */
   function recordLink() {
-    return view.linkBy('accept', 'set') ?? view.links.find((link) => link.isPrimary);
+    return ownActOf(view, 'accept', 'set');
   }
+
+  /** Why the record act cannot be sent, as a catalogue key. */
+  const notOffered = $derived(ownActReasonKey(view, 'accept', 'set'));
 
   /** The state's other links, beside the steward act and the record act, as the design draws them. */
   const otherLinks = $derived(
@@ -638,7 +641,8 @@
     <Button
       variant="primary"
       loading={view.busy}
-      disabled={openRoles.length > 0}
+      disabled={openRoles.length > 0 || notOffered !== undefined}
+      disabledReason={notOffered ? $t(notOffered) : undefined}
       onclick={record}
       data-testid="roles-record"
     >

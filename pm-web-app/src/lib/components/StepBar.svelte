@@ -48,13 +48,32 @@
   /** The steps the bar shows: all of the first run, or the one of a later run. */
   const steps = $derived(only === null ? allSteps : allSteps.filter((step) => step.num === only));
 
-  /** The steps the run has passed, by number: recorded as done, or before the active one. */
+  /** The last step the runtime recorded as done; `0` where it recorded none. */
+  const lastRecorded = $derived(Math.max(0, ...completedSteps));
+
+  /**
+   * The steps the run has passed, by number: recorded as done, or before the active one. A step
+   * nothing serves is never recorded: it is passed as soon as a later step is done, so that it
+   * does not stand unticked between ticked neighbours in a state of no step.
+   */
   const doneSteps = $derived(
     new Set(
       allSteps
-        .filter((step) => completedSteps.includes(step.num) || activeStep > step.num)
+        .filter(
+          (step) =>
+            completedSteps.includes(step.num) ||
+            activeStep > step.num ||
+            (!step.opens && lastRecorded > step.num),
+        )
         .map((step) => step.num),
     ),
+  );
+
+  /** The name of the landmark: the setup for the first run, the settings' aspect for a later one. */
+  const barName = $derived(
+    only === null || steps.length === 0
+      ? $t('onboard.frame.title')
+      : $t('web.onboard.steps.later_run', { name: $t(steps[0].key) }),
   );
 
   /** Whether every step is taken: the bar then marks *Done*. */
@@ -66,7 +85,7 @@
   }
 </script>
 
-<nav class="step-bar" aria-label={$t('onboard.frame.title')}>
+<nav class="step-bar" aria-label={barName}>
   <ol class="step-bar__list">
     {#each steps as step (step.num)}
       {@const done = doneSteps.has(step.num)}
@@ -104,6 +123,9 @@
                 />{:else}{step.num}{/if}</span
             >
             <span class="step-bar__label">{$t(step.key)}</span>
+            {#if done && only === null}
+              <span class="sr-only">{$t('web.onboard.step.passed')}</span>
+            {/if}
           </span>
         {/if}
       </li>
@@ -127,7 +149,7 @@
     <div class="step-summary" data-testid="step-summary">
       <div class="step-summary__head">
         <h2 class="step-summary__title">
-          {$t(steps[selectedStep - 1]?.key ?? 'onboard.step.done')}
+          {$t(allSteps[selectedStep - 1]?.key ?? 'onboard.step.done')}
         </h2>
         <button
           type="button"

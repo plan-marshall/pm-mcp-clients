@@ -7,6 +7,7 @@ plan-marshall is running. This machine is not set up yet.
   or the web app, continues where you stopped.
 
     1  Language     the language of plan-marshall and of the models' texts
+    2  Ecosystems   the toolchain families this machine works in
     3  Harnesses    the coding agents the server works with, one of them the default
     4  Models       the models plans may use on each coding agent
     5  Roles        a coding agent and a model for every role

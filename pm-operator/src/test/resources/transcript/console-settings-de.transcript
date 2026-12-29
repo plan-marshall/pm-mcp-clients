@@ -7,6 +7,7 @@ plan-marshall läuft. Diese Maschine ist noch nicht eingerichtet.
   die Web-App setzt dort fort, wo du aufgehört hast.
 
     1  Sprache      die Sprache von plan-marshall und der Texte der Modelle
+    2  Ökosysteme   die Toolchain-Familien, mit denen diese Maschine arbeitet
     3  Harnesses    die Coding-Agenten, mit denen der Server arbeitet, einer als Vorgabe
     4  Modelle      die Modelle, die Pläne auf jedem Coding-Agenten nutzen dürfen
     5  Rollen       ein Coding-Agent und ein Modell für jede Rolle

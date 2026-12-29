@@ -2328,7 +2328,7 @@
         "github": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/github",
-          "next": "github.check"
+          "next": "github.consent"
         },
         "sonar": {
           "method": "POST",
@@ -2339,6 +2339,63 @@
           "method": "POST",
           "href": "/api/v1/onboarding/providers/select",
           "next": "providers.credentials"
+        }
+      }
+    },
+    "github.consent": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "github.consent",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Check the GitHub CLI?",
+          "kind": "verify_providers",
+          "runs": "gh auth status",
+          "never": "changes anything at the provider",
+          "tokens": "none"
+        },
+        "links": [
+          {
+            "id": "yes",
+            "rel": "next",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/github/check",
+            "preselected": true
+          },
+          {
+            "id": "yes_remember",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/github/check"
+          },
+          {
+            "id": "no",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/github/decline"
+          }
+        ]
+      },
+      "links": {
+        "yes": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/github/check",
+          "next": "github.check"
+        },
+        "yes_remember": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/github/check",
+          "next": "github.check"
+        },
+        "no": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/github/decline",
+          "next": "providers.select"
         }
       }
     },
@@ -2396,6 +2453,12 @@
         },
         "links": [
           {
+            "id": "back",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/providers/sonar/back"
+          },
+          {
             "id": "set",
             "rel": "submit",
             "method": "POST",
@@ -2405,6 +2468,11 @@
         ]
       },
       "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/providers/sonar/back",
+          "next": "providers.select"
+        },
         "set": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/sonar/key",
@@ -4059,7 +4127,7 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "This machine is set up up to step 2 of 7; it stopped at [3/7] Models",
+          "summary": "This machine is set up up to step 1 of 8; it stopped at [3/8] Harnesses",
           "runtime": {
             "status": "onboarding",
             "version": "0.9.0",
@@ -4067,7 +4135,7 @@
             "onboarded": false,
             "onboard": {
               "state": "harness.choose",
-              "step": 2,
+              "step": 1,
               "steps": 8,
               "completed": false
             },
@@ -4128,7 +4196,7 @@
             "onboarded": false,
             "onboard": {
               "state": "harness.choose",
-              "step": 2,
+              "step": 1,
               "steps": 8,
               "completed": false
             },
@@ -4783,7 +4851,7 @@
             "onboarded": false,
             "onboard": {
               "state": "harness.choose",
-              "step": 2,
+              "step": 1,
               "steps": 8,
               "completed": false
             },
@@ -4844,7 +4912,7 @@
             "onboarded": false,
             "onboard": {
               "state": "harness.choose",
-              "step": 2,
+              "step": 1,
               "steps": 8,
               "completed": false
             },
@@ -4924,7 +4992,7 @@
             "onboarded": false,
             "onboard": {
               "state": "harness.choose",
-              "step": 2,
+              "step": 1,
               "steps": 8,
               "completed": false
             },
@@ -4972,7 +5040,7 @@
             "onboarded": false,
             "onboard": {
               "state": "harness.choose",
-              "step": 2,
+              "step": 1,
               "steps": 8,
               "completed": false
             },

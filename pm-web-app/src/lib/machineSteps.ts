@@ -81,6 +81,23 @@ export function isLaterRun(
 }
 
 /**
+ * Whether a state is one of a later run's own: the machine is set up and the state belongs to one
+ * of the steps. A state of another frame (`entry.*`, `wait.*`) or of the automatic run is not,
+ * although the page may show it to a machine that is set up.
+ *
+ * @param isOnboarded whether the machine is set up
+ * @param stateId the state the runtime reports
+ * @returns whether the state is a step running again
+ */
+export function isLaterRunState(
+  isOnboarded: boolean | null | undefined,
+  stateId?: string | null,
+): boolean {
+  const step = stepOfState(stateId);
+  return isOnboarded === true && step >= 1 && step <= MACHINE_STEP_COUNT;
+}
+
+/**
  * @param stateId the state the runtime reports
  * @returns the catalogue key of the name of the step the state belongs to, or `null` for a state
  *   of no step
@@ -90,4 +107,48 @@ export function stepNameKeyOf(stateId?: string | null): string | null {
   return step >= 1 && step <= MACHINE_STEP_COUNT
     ? `onboard.step.${MACHINE_STEP_KEYS[step - 1]}`
     : null;
+}
+
+/**
+ * The step each aspect of the machine's setup belongs to, by the name the settings record gives
+ * it (`aspects[].aspect`) and by the name its link does (`reconfigure:<name>`).
+ */
+const STEP_OF_ASPECT: Readonly<Record<string, number>> = {
+  language: 1,
+  harness: 3,
+  harnesses: 3,
+  catalogue: 4,
+  models: 4,
+  roles: 5,
+  store: 6,
+  credentials: 6,
+  providers: 7,
+  defaults: 8,
+  'plan-defaults': 8,
+};
+
+/**
+ * @param aspect an aspect of the machine's setup, as the settings record or its link names it
+ * @returns the step the aspect belongs to, or `0` for a name that is no aspect
+ */
+export function stepOfAspect(aspect: string): number {
+  return Object.hasOwn(STEP_OF_ASPECT, aspect) ? STEP_OF_ASPECT[aspect] : 0;
+}
+
+/**
+ * Whether a state is the later run of one aspect: the machine is set up and the state belongs to
+ * that aspect's step, its consent included (`harness.reconfigure-consent`).
+ *
+ * @param isOnboarded whether the machine is set up
+ * @param stateId the state the runtime reports
+ * @param aspect the aspect, as the settings record or its link names it
+ * @returns whether the state is that aspect running again
+ */
+export function isLaterRunOf(
+  isOnboarded: boolean | null | undefined,
+  stateId: string | null | undefined,
+  aspect: string,
+): boolean {
+  const step = stepOfAspect(aspect);
+  return isLaterRunState(isOnboarded, stateId) && stepOfState(stateId) === step;
 }

@@ -52,7 +52,13 @@ import {
 } from '../navigation/rememberedPlace';
 import { currentLocale, t, translate } from '../i18n';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
-import { MACHINE_STEP_COUNT, UNSERVED_STEPS, stepOfState } from '../machineSteps';
+import {
+  MACHINE_STEP_COUNT,
+  UNSERVED_STEPS,
+  isLaterRunOf,
+  isLaterRunState,
+  stepOfState,
+} from '../machineSteps';
 import { focusOpenedHeading } from '../navigation/openedHeading';
 import {
   actFailureReason,
@@ -383,16 +389,6 @@ const initialState: RuntimeState = {
 };
 
 export const runtimeStore = writable<RuntimeState>(initialState);
-
-/**
- * The step of the bar a state belongs to, from the state's id alone (`machineSteps.stepOfState`).
- *
- * @param stateId the state the runtime reports
- * @returns the step, 1-based; `DONE_STEP` once every step is taken; `0` for a state of no step
- */
-export function deriveStepFromState(stateId?: string): number {
-  return stepOfState(stateId);
-}
 
 let hashListenerRegistered = false;
 let eventsUnsubscribe: (() => void) | null = null;
@@ -1311,7 +1307,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
       machineName,
       ...route,
       currentState,
-      activeStep: deriveStepFromState(currentState?.state),
+      activeStep: stepOfState(currentState?.state),
       ...lifecycleFieldsOf(status),
       isOffline: false,
       isRevoked: false,
@@ -2760,8 +2756,7 @@ type OnboardingOrigin = 'own' | 'read' | 'opening';
  * @returns whether the state waits for the operator's answer, as its operator envelope says
  */
 function isOperatorWait(state: OnboardingState | null | undefined): boolean {
-  const operator = state?.operator as { state?: { kind?: unknown } } | undefined;
-  return operator?.state?.kind === 'operator_wait';
+  return state?.operator?.state?.kind === 'operator_wait';
 }
 
 /**
@@ -2803,7 +2798,7 @@ function applyOnboardingState(
 ): boolean {
   if (seq < onboardingAppliedSeq) return false;
   onboardingAppliedSeq = seq;
-  const activeStep = deriveStepFromState(state.state);
+  const activeStep = stepOfState(state.state);
   const completed =
     typeof state.completed_steps === 'number' ? state.completed_steps : Math.max(0, activeStep - 1);
   // A state the runtime reported supersedes the refusal of an act that led here — but only when it
@@ -2985,13 +2980,20 @@ export async function storeCredential(
   return { ok: true, cause: '', kindFailed: false, refreshFailed: refreshed === null };
 }
 
+/**
+ * Starts the automatic run of the machine's setup and applies the state it answers. The start is
+ * a step of this browser: a read asked while it is under way reports its own move.
+ */
 export async function startOnboardingAuto(): Promise<void> {
+  ownOnboardingSteps += 1;
   try {
     const seq = beginOnboardingRequest();
     const next = await apiClient.startOnboardingAuto();
     applyOnboardingState(next, seq);
   } catch {
     // A refused automatic run leaves the state as it is.
+  } finally {
+    ownOnboardingSteps -= 1;
   }
 }
 
@@ -3515,25 +3517,47 @@ async function takeSetupLink(link: string): Promise<OnboardingState | null> {
   return after && after.state !== before ? after : null;
 }
 
+/** The most links one `Change` takes: out of a consent, out of a later run, to the settings, in. */
+const MOST_SETUP_LINKS = 5;
+
 /**
- * Sends the link that runs an aspect again, going to the settings' own state first where the
- * runtime stands elsewhere (the terminal's rule, `AspectRunSource`).
+ * The link that leads from a state towards the settings' own state, where the aspect's link is
+ * offered: `settings` where the state offers it; out of another aspect's later run its `back`, and
+ * out of that run's consent, which offers no way back, its `no`
+ * (`machine-settings.adoc`, The Aspects).
+ *
+ * @param state a state of the machine's setup
+ * @returns the link's id, or `null` when the state offers no such way
+ */
+function wayToSettingsOf(state: OnboardingState): string | null {
+  const offered = state.links ?? {};
+  if (Object.hasOwn(offered, SETTINGS_LINK)) return SETTINGS_LINK;
+  if (!isLaterRunState(get(runtimeStore).isOnboarded, state.state)) return null;
+  return ['back', 'no'].find((link) => Object.hasOwn(offered, link)) ?? null;
+}
+
+/**
+ * Brings the runtime to the later run of one aspect, from wherever its setup stands: nothing is
+ * sent where it stands there already; the aspect's link is sent where the state offers it; and
+ * the way to the settings is taken first where it does not (the terminal's rule,
+ * `AspectRunSource`) — also out of a later run that was left without *Back* or *Set*.
  *
  * @param aspect the aspect
- * @returns whether the runtime answered with the aspect's later run
+ * @returns whether the runtime stands in the aspect's later run
  */
 async function runAspectAgain(aspect: string): Promise<boolean> {
   let state = await loadOnboardingState({ opening: true });
-  if (
-    state &&
-    reconfigureLinkOf(state, aspect) === null &&
-    Object.hasOwn(state.links ?? {}, SETTINGS_LINK)
-  ) {
-    state = await takeSetupLink(SETTINGS_LINK);
+  for (let taken = 0; state; taken += 1) {
+    if (isLaterRunOf(get(runtimeStore).isOnboarded, state.state, aspect)) return true;
+    const link = reconfigureLinkOf(state, aspect) ?? wayToSettingsOf(state);
+    if (link === null || taken === MOST_SETUP_LINKS) return false;
+    state = await takeSetupLink(link);
   }
-  const link = state ? reconfigureLinkOf(state, aspect) : null;
-  return link !== null && (await takeSetupLink(link)) !== null;
+  return false;
 }
+
+/** The `Change` under way, so that a second one neither sends a link twice nor crosses the first. */
+let aspectOpening: { aspect: string; opened: Promise<boolean> } | null = null;
 
 /**
  * Runs one aspect of the machine's setup again, for a `Change` of the machine settings: the link
@@ -3544,17 +3568,39 @@ async function runAspectAgain(aspect: string): Promise<boolean> {
  * Where the step cannot be opened — no state offers the link, the runtime refuses it or cannot be
  * read — the onboarding's route says so and offers to try again (`onboardingUnopened`).
  *
+ * While one `Change` is under way, a second one of the same aspect is that one, and one of
+ * another aspect is refused without a word: the first one's page says what happened. A person who
+ * left the page the `Change` started on stays where they went.
+ *
  * @param aspect the aspect, as the settings record names it (`aspects[].aspect`) or as the link
  *   does (`reconfigure:<aspect>`)
  * @returns whether the aspect's later run opened
  */
-export async function openMachineAspect(aspect: string): Promise<boolean> {
+export function openMachineAspect(aspect: string): Promise<boolean> {
+  if (aspectOpening !== null) {
+    return aspectOpening.aspect === aspect ? aspectOpening.opened : Promise.resolve(false);
+  }
+  const opened = openAspectFrom(aspect, get(runtimeStore).currentRoute).finally(() => {
+    aspectOpening = null;
+  });
+  aspectOpening = { aspect, opened };
+  return opened;
+}
+
+/**
+ * @param aspect the aspect
+ * @param startedOn the route the `Change` was asked on
+ * @returns whether the aspect's later run opened
+ */
+async function openAspectFrom(aspect: string, startedOn: AppRoute): Promise<boolean> {
   const opened = await runAspectAgain(aspect);
+  if (get(runtimeStore).currentRoute !== startedOn) return false;
   runtimeStore.update((s) => ({
     ...s,
     onboardingUnopened: opened ? null : aspect,
-    // The page says that the step did not open; the refusal's own line would say it twice.
-    onboardingRefusal: opened ? s.onboardingRefusal : null,
+    // The page says that the step did not open; the refusal's own line would say it twice. A
+    // refusal on the way to a step that did open is no longer true of what the page shows.
+    onboardingRefusal: null,
   }));
   pushRoute('onboarding');
   writeAddress({ route: 'onboarding' }, intentFor(currentAddress(), { route: 'onboarding' }));

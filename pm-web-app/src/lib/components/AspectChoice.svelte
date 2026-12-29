@@ -47,6 +47,8 @@
   export let stores: readonly StoreRow[] = [];
   export let providers: readonly ProviderRow[] = [];
   export let busy = false;
+  /** Why the act cannot be sent: the state offers no link for it. The act is then disabled with this reason. */
+  export let notOffered: string | undefined = undefined;
 
   /** The way back of a later run, at the start of the act's row. */
   export let wayBack: Snippet | undefined = undefined;
@@ -272,7 +274,8 @@
     {#snippet back()}{@render wayBack?.()}{/snippet}
     <Button
       variant="primary"
-      disabled={kind === 'store' ? selectedStore === '' : false}
+      disabled={notOffered !== undefined || (kind === 'store' && selectedStore === '')}
+      disabledReason={notOffered}
       loading={busy}
       on:click={() => onRecord(kind === 'store' ? selectedStore : selectedProviders)}
       data-testid={`${kind}-record`}

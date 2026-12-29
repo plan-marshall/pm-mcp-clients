@@ -21,7 +21,7 @@
  */
 
 import type { Component } from 'svelte';
-import type { OnboardingState } from '../../api/client';
+import type { OnboardingState, OperatorEnvelope } from '../../api/client';
 import './screens.css';
 
 /** The runtime's onboarding state, re-exported for the screens and the tests that read it. */
@@ -416,6 +416,36 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
   },
 ];
 
+/** The catalogue key of the reason a screen's own act is disabled for: the state offers no link for it. */
+const ACT_NOT_OFFERED = 'web.onboard.act.not_offered';
+
+/**
+ * The link a screen's own act sends: the first of the ids the state offers, or the one the runtime
+ * preselects where the state names its act otherwise.
+ *
+ * @param view the view's context
+ * @param ids the ids the screen's act is known by, in the order to look for them
+ * @returns the link, or `undefined` where the state offers none for the act
+ */
+export function ownActOf(view: OnboardingScreenContext, ...ids: string[]): OfferedLink | undefined {
+  return view.linkBy(...ids) ?? view.links.find((link) => link.isPrimary);
+}
+
+/**
+ * Why a screen's own act cannot be sent, for the button's `disabledReason`: an act the state
+ * offers no link for is disabled with this sentence, never an enabled button without effect.
+ *
+ * @param view the view's context
+ * @param ids the ids the screen's act is known by
+ * @returns the catalogue key of the reason, or `undefined` where the act can be sent
+ */
+export function ownActReasonKey(
+  view: OnboardingScreenContext,
+  ...ids: string[]
+): string | undefined {
+  return ownActOf(view, ...ids) ? undefined : ACT_NOT_OFFERED;
+}
+
 /**
  * The link the runtime marks as the one to take by default: the entry of the state's operator
  * envelope (`operator.links[]`) that carries `preselected`. The order of the links says nothing
@@ -424,14 +454,13 @@ export const SCREEN_RULES: readonly ScreenRule[] = [
  * @param state the state the runtime reports
  * @returns the id of the preselected link, or `null` where the state marks none
  */
-export function preselectedLinkId(state: object | null | undefined): string | null {
-  const links = (state as { operator?: { links?: unknown } | null } | null | undefined)?.operator
-    ?.links;
+export function preselectedLinkId(
+  state: { operator?: OperatorEnvelope } | null | undefined,
+): string | null {
+  const links = state?.operator?.links;
   if (!Array.isArray(links)) return null;
-  const marked = (links as Array<{ id?: unknown; preselected?: unknown }>).find(
-    (link) => link?.preselected === true && typeof link.id === 'string',
-  );
-  return typeof marked?.id === 'string' ? marked.id : null;
+  const marked = links.find((link) => link?.preselected === true && typeof link.id === 'string');
+  return marked?.id ?? null;
 }
 
 /**

@@ -60,6 +60,48 @@ class OnboardingRecordsTest {
             assertNull(OnboardingAspect.fromWire("nope"));
             assertThrows(IllegalArgumentException.class, () -> OnboardingAspect.parse("nope"));
         }
+
+        @ParameterizedTest
+        @CsvSource({
+            "1,onboard.step.language",
+            "2,onboard.step.ecosystems",
+            "3,onboard.step.harnesses",
+            "4,onboard.step.models",
+            "5,onboard.step.roles",
+            "6,onboard.step.credentials",
+            "7,onboard.step.providers",
+            "8,onboard.step.plans"
+        })
+        @DisplayName("names every step of the first run by the design's number, the ecosystems among them")
+        void shouldNameEveryStepOfTheFirstRun(int step, String key) {
+            assertEquals(key, OnboardingAspect.stepNameKeyOf(step));
+        }
+
+        @Test
+        @DisplayName("names no step outside the first run, and carries no aspect for the ecosystems")
+        void shouldNameNoStepOutsideTheRun() {
+            assertNull(OnboardingAspect.stepNameKeyOf(0));
+            assertNull(OnboardingAspect.stepNameKeyOf(OnboardingAspect.FIRST_RUN_STEPS + 1));
+            assertNull(OnboardingAspect.ofStep(2));
+            assertEquals(OnboardingAspect.HARNESSES, OnboardingAspect.ofStep(3));
+        }
+
+        @Test
+        @DisplayName("counts as done before an aspect the step of the aspect before it, never a step nobody was asked")
+        void shouldCountTheStepBeforeAnAspect() {
+            assertEquals(0, OnboardingAspect.LANGUAGE.stepBefore());
+            // Step 2, the ecosystems, was asked of nobody: the language, step 1, is the last one done.
+            assertEquals(1, OnboardingAspect.HARNESSES.stepBefore());
+            assertEquals(3, OnboardingAspect.MODELS.stepBefore());
+            assertEquals(7, OnboardingAspect.PLANS.stepBefore());
+        }
+
+        @ParameterizedTest
+        @CsvSource({"0,1", "1,3", "2,3", "3,4", "7,8", "8,8"})
+        @DisplayName("finds the step a run goes on with after the last one done: the next one that has an aspect")
+        void shouldFindTheStepARunGoesOnWith(int done, int next) {
+            assertEquals(next, OnboardingAspect.stepAfter(done));
+        }
     }
 
     @Nested
@@ -368,7 +410,9 @@ class OnboardingRecordsTest {
             var parsed = MachineOnboardingState.fromJson(state.toJson());
 
             assertEquals(state, parsed);
-            assertEquals(2, parsed.completedSteps());
+            // The design's number of the last step done: the harnesses are step 3.
+            assertEquals(3, parsed.completedSteps());
+            assertEquals(0, new MachineOnboardingState("onboard.mode", null, List.of(), false, 1).completedSteps());
             assertFalse(parsed.completed());
         }
 

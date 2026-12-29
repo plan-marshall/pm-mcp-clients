@@ -124,6 +124,63 @@ describe('StepBar', () => {
     );
   });
 
+  it('ticks the ecosystems once a later step is done, also in a state of no step (review F8)', () => {
+    // An automatic run stands on no step; the runtime counts three steps as done.
+    const { container } = render(StepBar, { props: { activeStep: 0, completedSteps: [1, 3] } });
+
+    const items = [...container.querySelectorAll('.step-bar__item')];
+    expect(
+      items.slice(0, 4).map((item) => item.classList.contains('step-bar__item--done')),
+    ).toEqual([true, true, true, false]);
+  });
+
+  it('leaves the ecosystems unticked while only the language is done (review F8)', () => {
+    const { container } = render(StepBar, { props: { activeStep: 0, completedSteps: [1] } });
+
+    const items = [...container.querySelectorAll('.step-bar__item')];
+    expect(items[1].classList.contains('step-bar__item--done')).toBe(false);
+  });
+
+  it('says in words that a passed step without a button is done (review F10)', () => {
+    render(StepBar, { props: { activeStep: 4, completedSteps: [1, 3] } });
+
+    const [, ecosystems, , models] = screen.getAllByRole('listitem');
+    // The tick is a picture kept from assistive technology: the word stands beside the name.
+    expect(ecosystems).toHaveTextContent(/^\s*Ecosystems\s*done\s*$/);
+    expect(ecosystems.querySelector('.sr-only')).toHaveTextContent('done');
+    // A step that is not passed says no such thing.
+    expect(models.querySelector('.sr-only')).toBeNull();
+  });
+
+  it('names the bar of a later run after the settings and the aspect (review F10)', () => {
+    render(StepBar, { props: { activeStep: 6, completedSteps: [1, 3, 4, 5, 6, 7, 8], only: 6 } });
+
+    expect(screen.getByRole('navigation')).toHaveAccessibleName('Settings: Credentials');
+  });
+
+  it('names the bar of the first run after the setup (review F10)', () => {
+    render(StepBar, { props: { activeStep: 1 } });
+
+    expect(screen.getByRole('navigation')).toHaveAccessibleName(
+      'Set up this machine for plan-marshall',
+    );
+  });
+
+  it('heads an opened summary with the name of its step (review F10)', () => {
+    render(StepBar, {
+      props: {
+        activeStep: 4,
+        completedSteps: [1, 3, 4],
+        selectedStep: 4,
+        summaries: { '4': 'opus for planning' },
+        // The bar of a later run holds one step: the heading reads the whole list all the same.
+        only: 4,
+      },
+    });
+
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Models');
+  });
+
   it('gives the buttons of the bar the size of a finger on a phone (WC-175)', () => {
     // jsdom applies no media query: the stylesheet is read.
     const css = stylesheetOf(path.resolve(__dirname, 'StepBar.svelte'));

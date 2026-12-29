@@ -54,6 +54,8 @@ class EntryFlowStaticsTest {
             var flow = new EntryFlow(new OperatorContext(fixture.environment(), fixture.base().getParent(), true));
             assertEquals("Harnesses", flow.stepName("en", 3));
             assertEquals("Harnesses", flow.stepName("de", 3));
+            // The ecosystems are a step of the run with a name and no aspect.
+            assertEquals("Ecosystems", flow.stepName("en", 2));
             assertEquals("Step 9", flow.stepName("en", 9));
             assertEquals("Schritt 9", flow.stepName("de", 9));
         }

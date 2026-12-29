@@ -159,6 +159,15 @@ describe('the routes of the app', () => {
     ).toEqual({ key: 'onboard.entry.title' });
   });
 
+  it.each(['entry.ready', 'wait.choose', 'showroom.active', 'auto.scan'])(
+    'keeps the setup’s own title for %s on a machine that is set up: no later run (review F12)',
+    (state) => {
+      expect(ROUTE_TITLES.onboarding({ isOnboarded: true, onboarding: { state } })).toEqual({
+        key: 'onboard.entry.title',
+      });
+    },
+  );
+
   it('names no step of the onboarding: a later run is the runtime’s state (WR2-207)', () => {
     expect(pathForRoute('onboarding')).toBe('/onboarding');
     expect(matchPath('/onboarding')).toEqual({ route: 'onboarding' });

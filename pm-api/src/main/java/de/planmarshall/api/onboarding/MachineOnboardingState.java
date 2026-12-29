@@ -43,10 +43,12 @@ public record MachineOnboardingState(
     }
 
     /**
-     * @return the completed step count, 0-based
+     * @return the number of the last step that is done, as the design numbers the steps (1 to
+     *         {@value OnboardingAspect#FIRST_RUN_STEPS}), or {@code 0} when none is; the wire's
+     *         {@code completed_steps}
      */
     public int completedSteps() {
-        return completedAspects.size();
+        return completedAspects.stream().mapToInt(OnboardingAspect::step).max().orElse(0);
     }
 
     /**

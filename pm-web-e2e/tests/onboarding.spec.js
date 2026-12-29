@@ -471,8 +471,16 @@ test.describe('The one settings view', () => {
     // The address names no step: the later run is the runtime's state, so a reload shows it again.
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByTestId('onboarding-view')).toBeVisible();
-    // The bar of a later run holds that aspect alone, or the page says that the step did not open.
-    await expect(page.getByRole('button', { name: 'Begin with step 1' })).toHaveCount(0);
+    // The bar of a later run holds that aspect alone, marked, and is named after the settings.
+    const steps = page
+      .getByRole('navigation', { name: 'Settings: Language' })
+      .getByRole('listitem');
+    await expect(steps).toHaveCount(1);
+    await expect(steps).toHaveText(/Language/);
+    await expect(steps).toHaveAttribute('aria-current', 'step');
+    // The screen is the aspect's own, with the way back to the settings beside its act.
+    await expect(page.getByTestId('language-screen')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back to the settings' })).toBeVisible();
   });
 
   test('returns from the settings to the route it was opened from', async ({ page, request }) => {

@@ -901,10 +901,25 @@ export interface FindPage {
   matches: FindMatch[];
 }
 
+/** One link of a state's operator envelope, in the order the runtime offers them. */
+export interface OperatorLink {
+  id?: string;
+  rel?: string;
+  /** Whether the runtime marks the link as the one to take by default. */
+  preselected?: boolean;
+}
+
+/** The operator envelope of a state: what kind of state it is, and the links it offers. */
+export interface OperatorEnvelope {
+  state?: { state_id?: string; kind?: string };
+  links?: OperatorLink[];
+}
+
 export interface StateRepresentation {
   scope?: string;
   state?: string;
   summary?: string;
+  operator?: OperatorEnvelope;
   links?: Record<string, HypermediaLink | string>;
   _links?: Record<string, HypermediaLink | string>;
   [key: string]: unknown;
@@ -1792,10 +1807,18 @@ export interface OnboardingState {
   scope?: string;
   state?: string;
   summary?: string;
+  /**
+   * The number of the last step that is done, counted as the design numbers the steps: 1 to 8,
+   * the ecosystems being step 2 (`onboarding.adoc`, Step bar).
+   */
   completed_steps?: number;
   auto?: boolean;
   links?: Record<string, OnboardingLink>;
-  /** The recorded summary of each done step, keyed by step number (1 to 7). */
+  operator?: OperatorEnvelope;
+  /**
+   * The recorded summary of each done step, keyed by the design's step number (1 to 8); a step
+   * nothing was recorded for has no member.
+   */
   step_summaries?: Record<string, string>;
   /** The enrolled harnesses, with the name the model screens group by. */
   harnesses?: Array<Record<string, unknown>>;
@@ -1830,6 +1853,7 @@ export interface SpeechRole {
 
 export interface MachineSettingsAspectSummary {
   aspect: string;
+  /** The design's number of the aspect's step, 1 to 8 (`onboarding.adoc`, Step bar). */
   step: number;
   summary: string;
   current?: string;

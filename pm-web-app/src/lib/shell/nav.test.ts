@@ -157,10 +157,10 @@ describe('the trail of a later run from the settings (WR2-207)', () => {
     ]);
   });
 
-  it('names the settings alone where the state belongs to no step', () => {
+  it('keeps the setup’s own title where the state belongs to no step: no later run (review F12)', () => {
     expect(
       pathOf('onboarding', { isOnboarded: true, onboarding: { state: 'running_work.active' } }),
-    ).toEqual([{ key: 'web.settings.page.title' }]);
+    ).toEqual([{ key: 'onboard.entry.title' }]);
   });
 
   it('keeps the first run’s own title', () => {

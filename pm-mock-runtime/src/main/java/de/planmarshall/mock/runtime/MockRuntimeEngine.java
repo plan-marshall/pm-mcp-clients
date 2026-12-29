@@ -2318,7 +2318,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return progressOf(stateId, ONBOARDING_STEPS, false);
         }
         var aspect = MachineOnboardingState.aspectOf(stateId);
-        return aspect == null ? null : progressOf(stateId, aspect.step() - 1, false);
+        return aspect == null ? null : progressOf(stateId, aspect.stepBefore(), false);
     }
 
     private static Map<String, Object> progressOf(String stateId, int step, boolean completed) {
@@ -10765,7 +10765,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return summaries;
         }
         var current = MachineOnboardingState.aspectOf(stateId);
-        var upTo = current != null ? current.step() - 1 : 0;
+        var upTo = current != null ? current.stepBefore() : 0;
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || STATE_ONBOARD_SUMMARY.equals(stateId)
                 || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
             upTo = ONBOARDING_STEPS;
@@ -10795,7 +10795,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return ONBOARDING_STEPS;
         }
         var aspect = MachineOnboardingState.aspectOf(stateId);
-        return aspect != null ? aspect.step() - 1 : 0;
+        return aspect != null ? aspect.stepBefore() : 0;
     }
 
     /**
