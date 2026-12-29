@@ -696,7 +696,7 @@
             "duration_seconds": 0,
             "sub_nodes": [],
             "leaf_tasks": [],
-            "prune_reason": "lane_choice"
+            "prune_reason": "other_lane"
           }
         ],
         "current_position_path": [],

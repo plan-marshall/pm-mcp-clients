@@ -825,9 +825,8 @@ public final class PlanViewLevel {
     }
 
     private RowLayout notInPlanLine(ProcessNode node, int depth, String locale) {
-        var reason = node.pruneReason() != null && !node.pruneReason().isBlank()
-                            ? " (" + PlanViewFormatting.clean(node.pruneReason()).replace('_', ' ') + ")"
-                            : "";
+        var word = PlanViewFormatting.pruneReason(locale, node.pruneReason());
+        var reason = word.isBlank() ? "" : " (" + word + ")";
         var state = Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, ascii);
         return RowLayout.builder()
                             .state(state, null)

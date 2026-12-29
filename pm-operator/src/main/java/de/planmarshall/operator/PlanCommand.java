@@ -816,7 +816,7 @@ public final class PlanCommand implements Callable<Integer> {
     }
 
     private void printNodeNotInPlan(PrintWriter out, String locale, String indent, String glyph, ProcessNode node) {
-        var reason = node.pruneReason() != null ? node.pruneReason().replace('_', ' ') : "";
+        var reason = PlanViewFormatting.pruneReason(locale, node.pruneReason());
         out.println(indent + glyph + " " + MessageCatalogue.format(
                             locale, "operator.plan.tree.not_in_plan", Map.of(
                                                 "title", OutputSafety.stripControlSequences(node.title()),

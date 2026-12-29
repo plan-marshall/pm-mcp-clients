@@ -80,7 +80,7 @@ class PlanViewLevelTest {
                              ]},
                             {"node_id": "finalize", "title": "phase finalize", "kind": "phase", "state": "planned"},
                             {"node_id": "refine", "title": "refine, outline, plan", "kind": "phase",
-                             "state": "not_in_plan", "prune_reason": "lane_choice"}
+                             "state": "not_in_plan", "prune_reason": "other_lane"}
                           ],
                           "current_position_path": ["execute", "execute.envelope", "TASK-003"]
                         }
