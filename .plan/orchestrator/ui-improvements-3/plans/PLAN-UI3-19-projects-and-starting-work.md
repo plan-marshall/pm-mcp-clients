@@ -100,6 +100,7 @@ The state of a project is one thing on every screen, a start shows what the plan
 
 ### Settle first
 
+- A package manager that is not supported (pnpm, Yarn, Bun; core #1328, `07-catalogues.adoc#other-package-managers`): the setup says which one it found and that it is not supported, instead of proposing commands. Neither the design nor a client has a word for it. Read first which member of the setup's state carries it; if none does, only the text is designed and the landing lists the question. The design and the shared text come from PLAN-UI3-11, if it lands first.
 - Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - `project.adding.abandon` differs from the design (from the document review, open at `2319826aa`): it follows it, and the web app's use of the key too.
 - `project <id>` stands in line 42 of `01-commands.adoc` and has no verb in line 187: it stays, as the read of one project (CR2-022).

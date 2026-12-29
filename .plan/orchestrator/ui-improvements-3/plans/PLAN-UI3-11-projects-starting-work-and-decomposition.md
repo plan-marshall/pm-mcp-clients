@@ -150,6 +150,7 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
 
 ### Settle first
 
+- A package manager that is not supported (pnpm, Yarn, Bun; core #1328, `07-catalogues.adoc#other-package-managers`): the setup says which one it found and that it is not supported, instead of proposing commands. Neither the design nor a client has a word for it. Read first which member of the setup's state carries it; if none does, only the text is designed and the landing lists the question. The terminal follows with PLAN-UI3-19.
 - The catalogue lacks `start.decomposition.claims` (from the document review, open at `2319826aa`): it comes with the decomposition.
 - The mark of an epic travels with its start (I-1, `#identity-marks`); `starting-work.adoc#identity-mark` still says that a second act sets it.
 - For WR2-030, look at the running app first.

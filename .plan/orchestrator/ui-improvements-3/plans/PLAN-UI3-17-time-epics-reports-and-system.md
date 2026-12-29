@@ -93,6 +93,7 @@ Plans F and G of the design review for the terminal, joined with the findings on
 
 ### Settle first
 
+- Workers in the system view are busy, idle **or waiting on a harness's usage limit, with its reset time** (UC-SYS-2, documentation #303); `system.adoc#workers` knows the first two only and gets the line in the same change, in the words of `common.time.state.usage_limit`. The record and its mock come from PLAN-UI3-4. The design comes with PLAN-UI3-12.
 - `total_seconds` of an ended item is not served: that column stays out.
 - The unit of a token figure (CR2-387) is a rule of `pm-api`, so the web app's texts are checked with it.
 

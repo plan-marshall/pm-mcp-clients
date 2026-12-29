@@ -151,7 +151,8 @@ The screens where a person answers. Today the question can change under the hand
 ### Settle first
 
 - The catalogue lacks `web.voice.recording_limit` (`chat.adoc`; from the document review, open at `2319826aa`): it comes with deliverable 11.
-- Whether a closed decision can be read is asked as D-1 in the documentation: until then the page shows the question and the answer it still knows, else the id.
+- **A closed decision can be read** (D-1, answered by documentation #303, `01-processes-and-transport.adoc`): `GET` of a decision goes on answering `200`, read only, with `status` (`answered`, `withdrawn`, `cancelled`), its parts, options, closure reason and closing `answer`. The page shows the question, the answer, who answered and when; the id alone only after `target_not_found` (deleted by cleanup) or `scope_not_found` (an entry no longer pending). The mock serves closed decisions.
+- **The machine has no decision any more** (#303): `/api/v1/machine/decisions` goes from the mock (`MockRuntimeEngine.java:3288`, `running-work.json:173,9330`) and from `client.test.ts:452` and `attention.test.ts:144`; deliverable 1 loses "the machine's". `reports.adoc:202` and `04-console.adoc:167` follow. A chat below `/machine` stays refused.
 - Which item a drafted plan belongs to is not served (L3-2 of PLAN-39): the act is off where the client does not know it.
 - The address of a decision does not name the kind of its scope, so a plan and an epic of one id share it: the web app's own address gets the kind.
 - **A chip for a task or file without its plan is plain text;** the runtime sends the subject with it, which is listed in the landing as an ask. The link to `/plans?open=task:` goes with its test (WC-049).

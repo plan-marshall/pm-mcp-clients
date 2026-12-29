@@ -172,6 +172,7 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
 
 ### Settle first
 
+- Workers in the system view are busy, idle **or waiting on a harness's usage limit, with its reset time** (UC-SYS-2, documentation #303); `system.adoc#workers` knows the first two only and gets the line in the same change, in the words of `common.time.state.usage_limit`. The record and its mock come from PLAN-UI3-4. The terminal shows it with PLAN-UI3-17.
 - The step names of `system.cleanup.residue.step` differ from the design (from the document review, open at `2319826aa`): they follow it.
 - Kept items are no longer "released" (WR2-235, WR2-254): "let go" / "loslassen", in `cleanup-texts.adoc`.
 - The upgrade stands in one place (WR2-364): the row _Update_ in `system.adoc:62`; the banner goes.

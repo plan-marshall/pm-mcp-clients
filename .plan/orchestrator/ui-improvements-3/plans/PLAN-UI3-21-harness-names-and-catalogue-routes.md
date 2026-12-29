@@ -54,6 +54,11 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
 
 ### Settle first
 
+- From the document review handed over by `ui-improvements-2` on 2026-12-29:
+  - `antigravity` and `codex` reach `["command"]` only (`01-harness-detection.adoc`, #1036); `antigravity.json:84`, `codex.json:88` and `HarnessIntegrationTableTest.java:45,47` still say `serve` too. `claude` and `opencode` keep both.
+  - Deliverable 3, `unset` of a record: at the project level, unsetting a member that decides about a host sends `expected_overrides`, and `409 conflict` shows the new value and asks again (`02-operator-channel.adoc:174`, #1036); contract, mock and terminal together.
+  - `AspectOwnedKeys.java:41` holds `harness.`, the key is `harnesses.default` (`01-commands.adoc:187`): the client does not see that an aspect owns it.
+  - CC-004: `epic-worktree`, `kit`, `harness` and `workflows validate|catalogue` are on the design's list of open verbs now (#1036); the finding keeps what stands outside it.
 - The package names `pm-relay` and `pm-web-e2e`, where no hit was found: search again.
 - `FIELD_DECISIONS` of `PlanCompletionReport` is the report's own name and stays.
 - The web app's catalogue settings wait for a design.
@@ -138,6 +143,9 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-api/src/main/resources/messages/error.de.properties`
 - HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
 - HYPOTHESIS: `pm-web-e2e/tests/entry.spec.js`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/config/AspectOwnedKeys.java`
+- HYPOTHESIS: `pm-api/src/main/resources/profiles/antigravity.json`
+- HYPOTHESIS: `pm-api/src/main/resources/profiles/codex.json`
 
 ## Dependencies and Sequencing
 
