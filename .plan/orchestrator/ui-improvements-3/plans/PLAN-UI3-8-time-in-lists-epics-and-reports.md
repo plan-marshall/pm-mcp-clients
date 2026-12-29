@@ -125,6 +125,7 @@ Plans F and G of the design review for the web app: every list says how long a p
 ### Settle first
 
 - Which wait is first and what a hold is, is answered (T-2, documentation #303, `02-local-api-resources.adoc#plan-time`; also sent to the running PLAN-UI3-4). Look first whether PLAN-UI3-4 has built it; if not, the contract, the mock and the web app's side are here and the terminal's in PLAN-UI3-17. With it go the sentences that contradict it: `time.adoc:286,293`, `time-places.adoc:281,292`.
+- A plan that waits for something nobody recorded (documentation #309, `#plan-time`; also sent to the running PLAN-UI3-4): `now`, a plan's row and `plan.wait_changed` carry `unmeasured: true`, and the unmeasured part names its states in `nodes[]`. The web app shows such a plan as waiting, never as working, and the states with the unmeasured time. Look first whether PLAN-UI3-4 has built the members, the mock and the sentence; if not, they are here and the terminal's side in PLAN-UI3-17.
 - `overview.epic.waits.held` differs from the design and `overview.epic.waits.unreadable` stands in no document any more (from the document review, open at `2319826aa`): the first follows, the second goes, in both clients.
 - The epic's row (minor 4 of PLAN-43's landing): `state_entered_at` and `wait` as in a project's answer, and nothing where they are not served.
 - `total_seconds` of an ended item is not served: that column stays out.
