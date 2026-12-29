@@ -1441,6 +1441,12 @@ export interface DecisionAnnouncer {
   pairingEnded: () => void;
 }
 
+/** The decisions of one second, and the timer that ends it: each burst has its own. */
+interface DecisionBurst {
+  decisions: AnnouncedDecision[];
+  timer: ReturnType<typeof setTimeout>;
+}
+
 /**
  * The decision announcer (`decisions.adoc#announce`): one notification for what is new.
  *
@@ -1453,8 +1459,9 @@ export interface DecisionAnnouncer {
  *
  * The burst window opens with the first arrival and does not slide: a steady stream of decisions
  * still makes one notification per second, so an announcement always arrives. A returned stream
- * replays what it missed while the prime still reads: a burst waits for that read, and loses what
- * its list holds.
+ * replays what it missed while the prime still reads: a burst that ends meanwhile waits for that
+ * read, and loses what its list holds. It stays apart from the window that opens after it, whose
+ * timer is its own and is cancelled with it.
  *
  * @param deps the clock, the browser's notification, the open-decision read and the two ways to open
  * @returns the announcer the event stream and the reconnect prime
@@ -1462,24 +1469,15 @@ export interface DecisionAnnouncer {
 export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAnnouncer {
   /** The decisions the announcer has announced, or primed silently, by scope and id. */
   const announced = new Set<string>();
-  /** The decisions of the burst that has not shown yet. */
-  let burst: AnnouncedDecision[] = [];
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  /** The burst that still collects, with the timer that ends it: the timer is cancelled with it. */
+  let collecting: DecisionBurst | null = null;
+  /** The decisions of the bursts that ended while a prime was reading: they show once it has read. */
+  let owed: AnnouncedDecision[] = [];
   /** The primes that still read the open decisions. */
   let priming = 0;
-  /** Whether a burst ended while a prime was reading, which shows it once the last one has read. */
-  let isFlushOwed = false;
 
-  /** Shows the burst and empties it. */
-  function flush(): void {
-    timer = null;
-    if (priming > 0) {
-      isFlushOwed = true;
-      return;
-    }
-    isFlushOwed = false;
-    const collected = burst;
-    burst = [];
+  /** Shows what one burst collected. */
+  function show(collected: AnnouncedDecision[]): void {
     if (collected.length === 0 || deps.permission() !== 'granted' || deps.visible()) {
       return;
     }
@@ -1499,23 +1497,62 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
     });
   }
 
+  /**
+   * Ends a burst at the end of its second: it shows, or waits for the prime that still reads. What
+   * arrives after it opens a window of its own.
+   *
+   * @param ended the burst whose timer fired
+   */
+  function end(ended: DecisionBurst): void {
+    if (collecting === ended) collecting = null;
+    if (priming > 0) {
+      owed = [...owed, ...ended.decisions];
+      return;
+    }
+    show(ended.decisions);
+  }
+
+  /** Shows what waited for the last prime to read. */
+  function showOwed(): void {
+    const waited = owed;
+    owed = [];
+    show(waited);
+  }
+
+  /**
+   * Rewrites the decisions that have not shown yet, in the burst that collects and in what is owed.
+   *
+   * @param rewrite what becomes of the decisions of one of them
+   */
+  function rewritePending(rewrite: (decisions: AnnouncedDecision[]) => AnnouncedDecision[]): void {
+    owed = rewrite(owed);
+    if (collecting !== null) collecting.decisions = rewrite(collecting.decisions);
+  }
+
+  /** @returns the decisions that have not shown yet */
+  function pending(): AnnouncedDecision[] {
+    return [...owed, ...(collecting?.decisions ?? [])];
+  }
+
   return {
     async prime(): Promise<void> {
-      const arrivedBefore = new Set(burst.map(decisionKeyOf));
+      const arrivedBefore = new Set(pending().map(decisionKeyOf));
       priming += 1;
       try {
         const open = new Set((await deps.openDecisions()).map(decisionKeyOf));
         for (const key of open) announced.add(key);
-        burst = burst.filter((decision) => {
-          const key = decisionKeyOf(decision);
-          return arrivedBefore.has(key) || !open.has(key);
-        });
+        rewritePending((decisions) =>
+          decisions.filter((decision) => {
+            const key = decisionKeyOf(decision);
+            return arrivedBefore.has(key) || !open.has(key);
+          }),
+        );
       } catch {
         // An unreadable list primes nothing: the next arrival is then announced, which is the
         // direction that tells the operator too much rather than nothing at all.
       } finally {
         priming -= 1;
-        if (isFlushOwed && priming === 0) flush();
+        if (priming === 0) showOwed();
       }
     },
 
@@ -1525,25 +1562,35 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
         return;
       }
       announced.add(key);
-      burst.push(decision);
-      timer ??= deps.setTimer(flush, DECISION_BURST_MS);
+      if (collecting !== null) {
+        collecting.decisions = [...collecting.decisions, decision];
+        return;
+      }
+      const burst: DecisionBurst = {
+        decisions: [decision],
+        timer: deps.setTimer(() => end(burst), DECISION_BURST_MS),
+      };
+      collecting = burst;
     },
 
     decisionRead(read: AnnouncedDecision): void {
       const key = decisionKeyOf(read);
-      burst = burst.map((decision) => (decisionKeyOf(decision) === key ? read : decision));
+      rewritePending((decisions) =>
+        decisions.map((decision) => (decisionKeyOf(decision) === key ? read : decision)),
+      );
     },
 
     decisionClosed(closed: AddressedDecision): void {
       const key = decisionKeyOf(closed);
-      burst = burst.filter((decision) => decisionKeyOf(decision) !== key);
+      rewritePending((decisions) =>
+        decisions.filter((decision) => decisionKeyOf(decision) !== key),
+      );
     },
 
     pairingEnded(): void {
-      burst = [];
-      isFlushOwed = false;
-      if (timer !== null) deps.clearTimer(timer);
-      timer = null;
+      owed = [];
+      if (collecting !== null) deps.clearTimer(collecting.timer);
+      collecting = null;
     },
   };
 }
@@ -1624,16 +1671,25 @@ export async function primeDecisionAnnouncer(): Promise<void> {
 /** The read each opened decision waits for before it is announced, by its key; an end drops it. */
 const openedReads = new Map<string, symbol>();
 
+/** The number of the decision that arrived last, counted before its read. */
+let latestDecisionArrival = 0;
+
+/** The arrival whose notice was written last: the read of an earlier one replaces no newer notice. */
+let noticedDecisionArrival = 0;
+
 /**
  * Announces an opened decision. The event names the decision; what it asks is read at its address.
  * The notification's burst begins with the arrival, whatever the read takes: one that is not read
  * by its end, or cannot be, is announced by what the event names and without its subject. A decision
- * that ended before the read answered is not announced.
+ * that ended before the read answered is not announced. The arrivals are counted before their reads:
+ * the notice names the decision that arrived last among those that were read, whichever read
+ * answers last.
  *
  * @param data the payload of `decision.opened`
  */
 async function announceDecision(data: unknown): Promise<void> {
   if (get(runtimeStore).isRevoked) return;
+  const arrival = ++latestDecisionArrival;
   const named = decisionOfEvent(data);
   let opened: DecisionEnvelope | null = null;
   if (named) {
@@ -1655,6 +1711,9 @@ async function announceDecision(data: unknown): Promise<void> {
     }
     if (opened) decisionAnnouncer.decisionRead(opened);
   }
+  // The notification above is each decision's own; the notice is one, and the latest arrival's.
+  if (arrival < noticedDecisionArrival) return;
+  noticedDecisionArrival = arrival;
   const notice = opened?.title || translate(get(currentLocale), 'decision.arrival.quiet');
   runtimeStore.update((s) => ({ ...s, quietDecisionNotice: notice }));
 }

@@ -849,15 +849,17 @@
       return;
     }
     const existing = decisions.find((entry) => isSame(entry, dec));
+    if (existing && dec.revision <= existing.revision) return;
     if (existing) {
-      if (dec.revision > existing.revision) applyRevision(dec);
-      return;
+      applyRevision(dec);
+    } else {
+      decisions = [dec, ...decisions];
+      remember(dec);
     }
-    decisions = [dec, ...decisions];
-    remember(dec);
-    // A list read still in flight can predate this event: read again so its answer cannot drop the
-    // decision the event just added.
-    if (isLoading) void loadDecisions();
+    // A list read still in flight can predate this event: read again so its answer can neither drop
+    // the decision the event just added nor put the revision back that the event just replaced. The
+    // banner stays as that read left it: the read that takes its place is no news about an act.
+    if (isLoading) void loadDecisions(true);
   }
 
   /**
@@ -1400,8 +1402,15 @@
     });
   }
 
+  /**
+   * @param dec a decision
+   * @returns whether an act on it is on its way: an answer to one of its parts, or its withdraw
+   */
   function isSubmittingDecision(dec: DecisionEnvelope): boolean {
-    return dec.parts.some((part, index) => Boolean(isSubmitting[keyOf(dec, part, index)]));
+    return (
+      Boolean(isSubmitting[decisionKeyOf(dec)]) ||
+      dec.parts.some((part, index) => Boolean(isSubmitting[keyOf(dec, part, index)]))
+    );
   }
 
   /**
@@ -1492,7 +1501,8 @@
   async function handleWaiver(dec: DecisionEnvelope, action: 'waive' | 'decline') {
     const key = decisionKeyOf(dec);
     const reason = waiverReasons[key]?.trim() || '';
-    if (!reason) return;
+    // One answer at a time: a second one would take the events the first one's response waits for.
+    if (!reason || answering.has(key)) return;
     const requestId = newRequestId();
     answering.set(key, { requestId, held: [] });
     isSubmitting[key] = true;
@@ -1557,6 +1567,8 @@
       interpretations[key] = null;
       return;
     }
+    // One answer at a time: a second one would take the events the first one's response waits for.
+    if (answering.has(decisionKeyOf(dec))) return;
     const requestId = newRequestId();
     answering.set(decisionKeyOf(dec), { requestId, held: [] });
     isSubmitting[key] = true;
@@ -1585,7 +1597,8 @@
   }
 
   async function submitDecision(dec: DecisionEnvelope): Promise<void> {
-    if (!allPartsAnswered(dec)) return;
+    // One answer at a time: a second one would take the events the first one's response waits for.
+    if (!allPartsAnswered(dec) || answering.has(decisionKeyOf(dec))) return;
     const submittingKey = dec.parts[0] ? keyOf(dec, dec.parts[0], 0) : decisionKeyOf(dec);
     const requestId = newRequestId();
     answering.set(decisionKeyOf(dec), { requestId, held: [] });
@@ -1634,6 +1647,8 @@
   }
 
   async function submitWithdraw(dec: DecisionEnvelope) {
+    // One act at a time: the withdraw that is on its way answers for the second one too.
+    if (isSubmittingDecision(dec)) return;
     isSubmitting[decisionKeyOf(dec)] = true;
     try {
       await apiClient.withdrawDecision(dec);
@@ -2572,7 +2587,7 @@
                           size="sm"
                           variant="primary"
                           data-advisory={$t('decision.readback.confirm.title')}
-                          disabled={answersHeld(dec)}
+                          disabled={answersHeld(dec) || isSubmittingDecision(dec)}
                           onclick={() => submitOwnWordsAnswer(dec, part, pIdx)}
                         >
                           {$t('decision.readback.confirm')}

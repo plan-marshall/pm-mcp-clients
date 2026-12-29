@@ -591,6 +591,7 @@
         // older report on another client must move the unread count too.
         const newlyRead = [...new Set(ids)].filter((id) => !countedReadIds.has(id));
         for (const id of newlyRead) countedReadIds.add(id);
+        for (const id of ids.filter((read) => arriving.has(read))) readWhileArriving.add(id);
         items = items.filter((i) => !ids.includes(i.id) || retainedReadIds[i.id]);
         unreadCount = Math.max(0, unreadCount - newlyRead.length);
         listEpoch++;
@@ -605,11 +606,20 @@
   let arrivals = 0;
   /** The arrivals whose report is being read. */
   const arriving = new Set<string>();
+  /**
+   * The arrivals a `report.read` named while their report was read. A list that is shown meanwhile
+   * takes the marker of a counted read away, and this one stays until the arrival's read answers.
+   */
+  const readWhileArriving = new Set<string>();
 
   /**
-   * Puts an arrived report into the list, the newest first. The event names the report and its
-   * origin; the report itself is read, and where it cannot be, the list is. It counts from its
-   * arrival, so a read of it that is reported meanwhile takes the count back.
+   * Puts an arrived report into the list, the newest first, and announces it. The event names the
+   * report and its origin; the report itself is read, and where it cannot be, the list is. It counts
+   * from its arrival, so a read of it that is reported meanwhile takes the count back.
+   *
+   * Whether its row is put in and whether it is announced are two questions: a list that was asked
+   * for after the arrival owns the rows, and an arrival it does not hold is still announced where
+   * that list is a first page with older reports behind it, whose silence proves no read.
    *
    * @param reportId the report the event names
    */
@@ -634,16 +644,19 @@
         void loadReports();
         return;
       }
-      if (countedReadIds.has(reportId)) return;
+      if (countedReadIds.has(reportId) || readWhileArriving.has(reportId)) return;
       // Another read may have brought the row meanwhile. Where none did, a list that was asked for
-      // after the arrival and is shown by now says itself that the report is unread no more.
+      // after the arrival and is shown by now owns the rows: the snapshot of the arrival is not put
+      // among them. Such a list says that the report is unread no more only where it is whole.
       if (!items.some((shown) => shown.id === reportId)) {
-        if (shownGeneration > generation) return;
-        insertArrival(report);
+        const isBehindLaterList = shownGeneration > generation;
+        if (isBehindLaterList && !hasOlder) return;
+        if (!isBehindLaterList) insertArrival(report);
       }
       showArrivalNotice(report);
     } finally {
       arriving.delete(reportId);
+      readWhileArriving.delete(reportId);
       rowReads -= 1;
       readOwedMarks();
     }

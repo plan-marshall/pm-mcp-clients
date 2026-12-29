@@ -2778,6 +2778,83 @@ describe('the decision announcer', () => {
     expect(shown.map((notification) => notification.title)).toEqual(['one asks a decision']);
   });
 
+  /**
+   * @returns an announcer whose prime still reads, and the act that lets it read a list that holds
+   *   none of the arrivals
+   */
+  function announcerWhilePriming() {
+    const read = Promise.withResolvers<void>();
+    const view = createDecisionAnnouncer({
+      permission: () => 'granted',
+      visible: () => false,
+      openDecisions: async () => {
+        await read.promise;
+        return [];
+      },
+      notify: (notification) => shown.push(notification),
+      openList,
+      openDecision: (id) => opened.push(id),
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (timer) => clearTimeout(timer),
+    });
+    const primed = view.prime();
+    return {
+      view,
+      finishPrime: async () => {
+        read.resolve();
+        await primed;
+      },
+    };
+  }
+
+  it('keeps a burst that ended while the prime read apart from the window that opened after it', async () => {
+    // Arrange: the first burst ends at one second, while the prime still reads.
+    const { view, finishPrime } = announcerWhilePriming();
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+    vi.advanceTimersByTime(DECISION_BURST_MS + 100);
+
+    // Act: the next decision arrives after that second, and the prime ends inside its window.
+    view.decisionOpened({ id: 'dec-2', subject: 'plan two' });
+    vi.advanceTimersByTime(400);
+    await finishPrime();
+
+    // Assert: the burst that had ended shows alone; the later window is still open.
+    expect(shown.map((notification) => notification.title)).toEqual(['one asks a decision']);
+
+    // Act: a third decision arrives within the second of the second one.
+    vi.advanceTimersByTime(500);
+    view.decisionOpened({ id: 'dec-3', subject: 'plan three' });
+    vi.advanceTimersByTime(99);
+    expect(shown).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+
+    // Assert: the two of one second make one notification, at the end of their own window.
+    expect(shown.map((notification) => notification.title)).toEqual([
+      'one asks a decision',
+      '2 decisions wait for you',
+    ]);
+  });
+
+  it('leaves no timer of a delayed burst behind when the pairing ends', async () => {
+    // Arrange: a burst ended while the prime read, and a second window opened before the prime ended.
+    const { view, finishPrime } = announcerWhilePriming();
+    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+    vi.advanceTimersByTime(DECISION_BURST_MS + 100);
+    view.decisionOpened({ id: 'dec-2', subject: 'plan two' });
+    vi.advanceTimersByTime(400);
+    await finishPrime();
+
+    // Act: the pairing ends, and the first decision after it arrives.
+    view.pairingEnded();
+    view.decisionOpened({ id: 'dec-3', subject: 'plan three' });
+    vi.advanceTimersByTime(DECISION_BURST_MS - 1);
+
+    // Assert: the window that ended with the pairing cuts nothing off the second of the new one.
+    expect(shown.map((notification) => notification.title)).not.toContain('three asks a decision');
+    vi.advanceTimersByTime(1);
+    expect(shown.map((notification) => notification.title)).toContain('three asks a decision');
+  });
+
   it('gives the first decision after an ended pairing a whole second of its own', () => {
     const view = announcer();
     view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
@@ -3781,6 +3858,66 @@ describe('the shared stream and the counts', () => {
       translate('en', 'decision.notify.title', {
         subject: 'other',
         name: 'fix-relay',
+        kind: 'decision',
+      }),
+    ]);
+  });
+
+  /**
+   * Announces decisions whose reads wait.
+   *
+   * @param ids the decisions, in the order they arrive
+   * @returns the act that answers the read of one of them with its envelope
+   */
+  function openedWithSlowReads(...ids: string[]): (id: string, title: string) => Promise<void> {
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    const reads = new Map(ids.map((id) => [id, Promise.withResolvers<DecisionEnvelope>()]));
+    vi.spyOn(apiClient, 'getDecision').mockImplementation(({ id }) => reads.get(id)!.promise);
+    for (const id of ids) handleRuntimeEvent('decision.opened', decisionEvent(id));
+    return async (id, title) => {
+      reads.get(id)?.resolve({
+        id,
+        title,
+        scope: 'plan',
+        address: `fix-relay/${id}`,
+        subject: `plan ${id}`,
+      } as DecisionEnvelope);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+  }
+
+  it('keeps the notice of the decision that arrived last, whichever read answers last', async () => {
+    // Arrange: two decisions arrive, the older one first.
+    vi.useFakeTimers();
+    const answer = openedWithSlowReads('Q-older', 'Q-newer');
+
+    // Act: the read of the newer one answers first, the read of the older one after it.
+    await answer('Q-newer', 'Newer B');
+    expect(get(runtimeStore).quietDecisionNotice).toBe('Newer B');
+    await answer('Q-older', 'Older A');
+
+    // Assert: the older answer replaces no newer notice.
+    expect(get(runtimeStore).quietDecisionNotice).toBe('Newer B');
+    await endTheBurst();
+  });
+
+  it('names an overtaken decision by its read in the notification that waits', async () => {
+    // Arrange: the newer of two decisions is read first and closes again.
+    // The app has one announcer, which announces a decision once: these two are this test's own.
+    const shown = inTheBackground();
+    const answer = openedWithSlowReads('Q-overtaken', 'Q-quicker');
+    await answer('Q-quicker', 'Newer B');
+    handleRuntimeEvent('decision.closed', decisionEvent('Q-quicker', { closure: 'withdrawn' }));
+
+    // Act: the read of the older one answers late, inside its burst.
+    await answer('Q-overtaken', 'Older A');
+    await endTheBurst();
+
+    // Assert: the notification names the subject its read brought.
+    expect(shown.map((notification) => notification.title)).toEqual([
+      translate('en', 'decision.notify.title', {
+        subject: 'other',
+        name: 'Q-overtaken',
         kind: 'decision',
       }),
     ]);

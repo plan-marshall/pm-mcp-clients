@@ -2205,6 +2205,22 @@ describe('DecisionView component', () => {
       expect(apiClient.withdrawDecision).toHaveBeenCalledWith(expect.objectContaining({ id: 'dec-101' }));
     });
 
+    it('offers no second withdraw while one is on its way', async () => {
+      const withdrawal = Promise.withResolvers<Record<string, unknown>>();
+      const withdraw = vi.mocked(apiClient.withdrawDecision).mockReturnValue(withdrawal.promise);
+      const detail = await renderOpen();
+      const noneFits = within(detail).getByRole('button', {
+        name: /None fits: let the plan think again/,
+      });
+
+      await fireEvent.click(noneFits);
+      await waitFor(() => expect(noneFits).toBeDisabled());
+      await fireEvent.click(noneFits);
+
+      expect(withdraw).toHaveBeenCalledTimes(1);
+      await act(() => withdrawal.resolve({}));
+    });
+
     it('says why none fits failed and keeps the decision', async () => {
       vi.spyOn(apiClient, 'withdrawDecision').mockRejectedValue(new ClientError('timeout'));
       const detail = await renderOpen();
@@ -2570,6 +2586,39 @@ describe('DecisionView component', () => {
       await screen.findByTestId('chat');
 
       expect(within(detail).getByRole('button', { name: 'Correct' })).not.toBeDisabled();
+    });
+
+    it('offers no second confirmation while the answer is on its way', async () => {
+      const response = Promise.withResolvers<{ status: string }>();
+      vi.spyOn(apiClient, 'answerDecision').mockReturnValue(response.promise);
+      const detail = await readBack();
+      const confirm = within(detail).getByRole('button', { name: 'Correct' });
+
+      await fireEvent.click(confirm);
+
+      expect(confirm).toBeDisabled();
+      await act(() => response.resolve({ status: 'answered' }));
+    });
+
+    it('sends one answer however often the read-back is confirmed, and keeps the event that came meanwhile', async () => {
+      // Arrange: the first confirmation is on its way when the event of the answer arrives.
+      const emit = captureEvents();
+      const response = Promise.withResolvers<{ status: string }>();
+      const answer = vi.spyOn(apiClient, 'answerDecision').mockReturnValue(response.promise);
+      const detail = await readBack();
+      const confirm = within(detail).getByRole('button', { name: 'Correct' });
+      await fireEvent.click(confirm);
+      await emit('decision.answered', eventOf(mockDecision, { channel: 'web' }));
+
+      // Act: the read-back is confirmed again, and the response to the first is lost.
+      await fireEvent.click(confirm);
+      await act(() => response.reject(new ClientError('timeout')));
+
+      // Assert: one answer was sent, and the event that waited for its response ends the decision.
+      expect(answer).toHaveBeenCalledTimes(1);
+      expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(UNCONFIRMED);
+      expect(rowOf('dec-101')).toBeNull();
+      expect(screen.queryByText(/Try again/)).toBeNull();
     });
 
     it('goes back to the words to edit them', async () => {
@@ -3451,6 +3500,26 @@ describe('DecisionView component', () => {
       expect(
         screen.getByPlaceholderText('State your decision in your own words…'),
       ).toBeInTheDocument();
+    });
+
+    it('keeps the revision an event brought when a list that was asked for before answers later', async () => {
+      // Arrange: a list read is on its way, and it holds the first revision.
+      const emit = captureEvents();
+      const revised = { ...mockDecision, revision: 2, title: 'Select the merge strategy again' };
+      const olderList = Promise.withResolvers<DecisionEnvelope[]>();
+      await renderOpen();
+      vi.mocked(apiClient.getDecisions).mockReturnValueOnce(olderList.promise);
+      await emit('decision.opened', {});
+      vi.mocked(apiClient.getDecisions).mockResolvedValue([revised, mockWaiver]);
+
+      // Act: the revision is read at its address, and the older list answers after it.
+      await emit('decision.changed', served(revised));
+      await screen.findByTestId('decision-revised-dec-101');
+      await act(() => olderList.resolve([mockDecision, mockWaiver]));
+
+      // Assert: the list that was asked for before the revision does not put the old one back.
+      for (let turn = 0; turn < 3; turn += 1) await act(() => {});
+      expect(rowOf('dec-101')).toHaveTextContent('Select the merge strategy again');
     });
 
     it('adds a changed decision the list does not hold yet', async () => {

@@ -870,6 +870,58 @@ describe('ReportsView component', () => {
       expect(shownIds()).toEqual(before);
     });
 
+    /**
+     * Lets a list that is asked for after the arrival be shown before the arrival's own read answers.
+     *
+     * @param meanwhile what happens between the arrival and that list
+     * @returns the text of the arrival notice, empty where none is shown
+     */
+    async function noticeBehindALaterList(meanwhile: () => void = () => {}): Promise<string> {
+      render(ReportsView);
+      await screen.findByText('Ended: merged (#214)');
+      const answer = await announce('rep-9001');
+      const lists = vi.mocked(apiClient.getReports).mock.calls.length;
+      meanwhile();
+
+      eventHandler?.('report.read', {});
+      await waitFor(() =>
+        expect(vi.mocked(apiClient.getReports).mock.calls.length).toBeGreaterThan(lists),
+      );
+      await act(() => {});
+      await answer('rep-9001');
+
+      return screen.queryByTestId('report-arrival-notice')?.textContent?.trim() ?? '';
+    }
+
+    it('announces an unread arrival that the first page read after it does not reach', async () => {
+      // Arrange and act: the later list is a first page with older reports behind it.
+      const notice = await noticeBehindALaterList();
+
+      // Assert: its absence from that page proves no read, so the arrival is still announced.
+      expect(notice).toContain('subject of rep-9001');
+      expect(shownIds()).not.toContain('rep-9001');
+    });
+
+    it('announces no arrival that a whole list read after it does not hold', async () => {
+      vi.mocked(apiClient.getReports).mockResolvedValue({
+        ...mockPage,
+        has_older: false,
+        older_count: 0,
+      });
+
+      const notice = await noticeBehindALaterList();
+
+      expect(notice).toBe('');
+    });
+
+    it('announces no arrival whose read was reported before the later first page', async () => {
+      const notice = await noticeBehindALaterList(() =>
+        eventHandler?.('report.read', { report_ids: ['rep-9001'] }),
+      );
+
+      expect(notice).toBe('');
+    });
+
     it('keeps the arrival when the list that was asked for later cannot be read', async () => {
       render(ReportsView);
       await screen.findByText('Ended: merged (#214)');
