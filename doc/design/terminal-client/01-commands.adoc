@@ -38,15 +38,18 @@ pm-operator config <aspect> [<choices>]                         [op]  one aspect
                    [--asking every-phase|key-points|questions-only] [--posture minimal|standard|full|unset]
     consents       the remembered consents, to withdraw one (08-transcripts-later)
     documents      [--mode copy|move|ask]   how documents are taken into a plan (UC-ONB-10)
-pm-operator projects [--list] [--filter <text>] [--json]         the explorer of the machine's projects; full screen in the console (17-projects)
+    language, harnesses, models, roles, credentials, providers and plan-defaults also take
+                   [-y|--yes] [--consent <kind>]...   the answers of <<direct-verbs>>
+pm-operator projects [--list] [-f|--filter <text>] [--json]         the explorer of the machine's projects; full screen in the console (17-projects)
 pm-operator project <project_id>                                one project and its work (17-projects)
 pm-operator project add [<path>] [--pilot]                [op]  onboard a project; the working directory is the proposed checkout;
                                                                 --pilot enrols it in pilot mode (17-projects)
 pm-operator project setup <project_id> [<step>]           [op]  a later run of a project's onboarding, or the open one continued
 pm-operator project setup --entry -- <entry_id>            [op]  the same for a run that has no project id yet (17-projects)
 pm-operator project favourite <project_id> [--off]        [op]  mark or unmark a favourite
-pm-operator project release <project_id> [--reason <text>]
-                                                          [op]  release a project: no new work starts in it (UC-PRJ-3, 17-projects)
+pm-operator project release <project_id> [--reason <text>] [--force]
+                                                          [op]  release a project: no new work starts in it; --force releases it although
+                                                                short landings are pending (UC-PRJ-3, 17-projects)
 pm-operator project unenrol <project_id>                  [op]  remove a project's enrolment; refused while its work runs (UC-PRJ-3, 17-projects)
 pm-operator plan add [--project <project_id>|.] [<source>]... [--title <title>] [--id <plan_id>] [--entry <entry_id>]
                                                           [op]  start a plan from its sources (18-starting)
@@ -76,10 +79,12 @@ pm-operator plan report <plan_id> [--time] [--tokens [--components]]
                                                                  an ended plan's completion report (24-reports)
 pm-operator epic next <epic_id> [--over-scope|--no-over-scope]
 pm-operator epic auto <epic_id> on|off | --common-files <n> | --at-once <n>
-pm-operator epic decompose <epic_id> [--instruction <text>] [--no-input]
+pm-operator epic decompose <epic_id> [--instruction <text>] [--project <project_id>] [--no-input]
 pm-operator epic archive|findings|watches|chat <epic_id>
-pm-operator epic review <epic_id> [--agree] [--no-input]  [op]  check the decomposition and agree the cut (19-actions)
+pm-operator epic review <epic_id> [--agree] [--project <project_id>] [--no-input]
+                                                          [op]  check the decomposition and agree the cut (19-actions)
 pm-operator epic instruct <epic_id> --instruction <text> [--plan <plan_id>] [--action edit|add|rewrite]
+    [--project <project_id>]                              the project, where it is not the epic's own
                                                           [op]  shape one staged plan and show the read-back (19-actions)
 pm-operator epic cancel <epic_id> [--reason <text>] [--with-plans|--without-plans]
                                                           [op]  act on an epic, or chat; `findings` and `watches` read the review without the checks (19-actions)
@@ -115,7 +120,7 @@ pm-operator runtime upgrade [<version>|--check|--withdraw|--notes] [--when-done|
 pm-operator drain                                               signal the runtime to stop by its drain
 pm-operator runtime start                                       start the runtime on demand
 pm-operator runtime install|uninstall                     [op]  write or remove its per-user service unit
-pm-operator cleanup [--delete|--remind|--ignore|--exclude <item>...|--kept|--release <item>...] [--yes]
+pm-operator cleanup [--delete|--remind|--ignore|--exclude <item>...|--kept|--release <item>...|--release --all] [-y|--yes]
                                                           [op]  the cleanup job of work history (UC-SYS-3, 26-cleanup)
 pm-operator config cleanup [--project <project_id>|.] [<duration options>]
                                                           [op]  how long ended work is kept (UC-ONB-10, UC-SYS-3, 26-cleanup)
@@ -149,7 +154,8 @@ In the console and as direct verbs:
   questions [--json]          the open decisions and waiver requests, with what they block and the recommendation
   answer <id> [<option>]      open a decision or a waiver request as a dialogue, or answer a decision with an option;
     [--words <text>] [--note <text>] [--plan <plan_id>]   own words, a note with the answer, the plan the id belongs to
-    [--action waive|decline --reason <text>]              answer a waiver request
+    [--action answer|later|withdraw]                      what to do with a decision instead of choosing an option
+    [--action waive|decline|later --reason <text>]        answer a waiver request
   needs [--page <n>|--all] [--json]
                               the list of what waits across projects, in runtime order, numbered, one page at
                               a time or with --all every page; each item names the command that opens it (UC-PLN-7),
