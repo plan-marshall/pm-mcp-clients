@@ -80,7 +80,7 @@ class ShippedProfileCallIdTest {
      */
     @Test
     @DisplayName("is held against a recorded id for every tool kind a shipped profile maps")
-    void coversEveryMappedToolKind() throws IOException {
+    void coversEveryMappedToolKind() throws Exception {
         var mapped = new TreeSet<String>();
         for (var clientId : HostDetection.clientIds()) {
             var kinds = kindsOf(clientId);
