@@ -1126,6 +1126,15 @@ class CleanupCommandTest {
                                                 out.toString()));
     }
 
+    /** The text as the writer of printed lines writes it on a terminal of 80 columns. */
+    private static String printedAtEighty(String text) {
+        var written = new StringWriter();
+        var printed = AsciiOutput.of(new PrintWriter(written), Map.of("LANG", "en_US.UTF-8", "COLUMNS", "80"));
+        printed.println(text);
+        printed.flush();
+        return written.toString();
+    }
+
     @Test
     @DisplayName("CR2-298: the delete's preview is cut nowhere by hand: the writer breaks it at the terminal's width")
     void previewIsWrappedByTheWriterOnly() {
@@ -1942,8 +1951,8 @@ class CleanupCommandTest {
         var question = text.substring(0, text.indexOf(freesMarker));
 
         assertAll(
-                            () -> assertEquals(expected, question.replace('\n', ' '), text),
-                            () -> assertTrue(question.lines().allMatch(line -> line.length() <= 80), text));
+                            () -> assertEquals(expected, question, text),
+                            () -> assertTrue(printedAtEighty(text).lines().allMatch(line -> line.length() <= 80), text));
     }
 
     @Test
@@ -1957,7 +1966,7 @@ class CleanupCommandTest {
 
         assertAll(
                             () -> assertTrue(text.startsWith(plans + " Pläne, 2 Epics, 3 Protokolle, 4 gelesene Berichte und "
-                                                + projects + " nicht mehr\nregistrierte Projekte löschen?\n"), text),
+                                                + projects + " nicht mehr registrierte Projekte löschen?\n"), text),
                             () -> assertFalse(text.contains("abgemeldete"), text)
         );
     }
@@ -2263,9 +2272,11 @@ class CleanupCommandTest {
                             new ClientEnvironment("de", false, List.of(), Map.of()));
         var writer = new StringWriter();
 
-        new CleanupCommand(context).printJob(new PrintWriter(writer), job, Set.of());
+        var printed = AsciiOutput.of(new PrintWriter(writer), Map.of("LANG", "de_DE.UTF-8", "COLUMNS", "80"));
+        new CleanupCommand(context).printJob(printed, job, Set.of());
+        printed.flush();
         var preview = new CleanupCommand.DeletePreview(plans, epics, logsTotal, reports, projects, 1997956704L);
-        var previewText = CleanupCommand.previewText("de", preview, 1);
+        var previewText = printedAtEighty(CleanupCommand.previewText("de", preview, 1));
 
         assertAll(
                             () -> assertTrue(writer.toString().lines().allMatch(line -> line.length() <= 80),
