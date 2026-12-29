@@ -42,6 +42,7 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.project.BeingAddedProject;
 import de.planmarshall.api.runtime.RuntimeClient;
@@ -1181,7 +1182,7 @@ class EntryFlowTest {
             serve(ONBOARDED, "[]", 200, "{\"code\":\"" + code + "\",\"url\":17}");
             var context = new OperatorContext(fixture.environment(), tempDir, true);
 
-            var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), 7421);
+            var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), 7421, PairingVerb.OPEN);
 
             assertAll(
                                 () -> assertEquals(code, pairing.code()),

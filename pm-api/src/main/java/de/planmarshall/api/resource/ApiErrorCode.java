@@ -43,6 +43,18 @@ public enum ApiErrorCode {
     /** A designed unit's name violates the identifier grammar. */
     UNIT_NAME_INVALID("unit_name_invalid", 400),
 
+    /** A {@code kit_allow} naming a tool outside the server's fetched list. */
+    TOOL_NOT_OFFERED("tool_not_offered", 400),
+
+    /** A {@code kit_add} of a source without a pin. */
+    PIN_MISSING("pin_missing", 400),
+
+    /** A {@code kit_add} that names neither a release URL nor that it announces none. */
+    RELEASE_URL_MISSING("release_url_missing", 400),
+
+    /** A {@code kit_add} of a list of another tool that is of another version or whose shape is broken. */
+    IMPORT_INVALID("import_invalid", 400),
+
     // 403: the listener a request arrived on does not serve the endpoint.
 
     /** A CLI-only endpoint reached on a web listener. */
@@ -61,6 +73,9 @@ public enum ApiErrorCode {
 
     /** An unknown waiver, owed item, retained capture ref, credential entry, consent, or device. */
     TARGET_NOT_FOUND("target_not_found", 404),
+
+    /** A {@code kit_allow} of an item the machine's kit registry lacks. */
+    ITEM_NOT_REGISTERED("item_not_registered", 404),
 
     // 409: the act conflicts with the addressed state.
 
@@ -160,6 +175,33 @@ public enum ApiErrorCode {
      */
     TRANSCRIPTION_NOT_ALLOWED("transcription_not_allowed", 409),
 
+    /** A transcription by the local model where its job cannot be kept from every outbound connection. */
+    LOCAL_TRANSCRIPTION_UNAVAILABLE("local_transcription_unavailable", 409),
+
+    /** The act {@code rebaseline} of an integrity hold when the git metadata differs from what was shown. */
+    REBASELINE_STALE("rebaseline_stale", 409),
+
+    /** A {@code kit_remove} while a project or an epic has the item switched on. */
+    ITEM_IN_USE("item_in_use", 409),
+
+    /** An item switched on whose {@code provides} another enabled item of the level holds. */
+    PROVIDES_CONFLICT("provides_conflict", 409),
+
+    /** A replacement switched where the replaced item is not another offered item of the same {@code provides}. */
+    REPLACEMENT_INVALID("replacement_invalid", 409),
+
+    /** An item switched where it and one it refines do not lie in layers in that order. */
+    REFINES_INVALID("refines_invalid", 409),
+
+    /** An item confirmed into an ecosystem the machine lacks. */
+    ECOSYSTEM_NOT_ON_MACHINE("ecosystem_not_on_machine", 409),
+
+    /** A skill whose name a registered item holds. */
+    NAME_TAKEN("name_taken", 409),
+
+    /** A {@code kit_update} at the recorded pin where nothing differs from what is recorded and installed. */
+    PIN_UNCHANGED("pin_unchanged", 409),
+
     // 423, 500, 502, 503: the store or the runtime is not in a state to serve the request.
 
     /** The chosen keyring is locked and unlocking it needs the operator. */
@@ -173,6 +215,9 @@ public enum ApiErrorCode {
 
     /** The local speech model or the speech provider failed a transcription; nothing is kept. */
     TRANSCRIPTION_FAILED("transcription_failed", 502),
+
+    /** A {@code kit_add} or {@code kit_update} whose fetch, connection, or tool-list fetch failed; nothing is written. */
+    SOURCE_UNREACHABLE("source_unreachable", 502),
 
     /** Retryable: the addressed project's recovery has not finished within its wait. */
     RUNTIME_RECOVERING("runtime_recovering", 503);

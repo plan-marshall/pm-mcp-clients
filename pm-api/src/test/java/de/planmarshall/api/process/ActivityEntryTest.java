@@ -365,6 +365,83 @@ class ActivityEntryTest {
     }
 
     @Nested
+    @DisplayName("the harness's own id of a call")
+    class CallId {
+
+        private static final String CALL_ID = "call_id";
+
+        private static String toolMember(String kind) {
+            return "tool_call".equals(kind) ? "\"tool\":{\"name\":\"bash\",\"target\":null}"
+                    : "\"result\":{\"bytes\":10,\"failed\":false}";
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"tool_call", "tool_result"})
+        @DisplayName("should read it on a call and on a result, and write it back")
+        void shouldReadAndWriteTheCallId(String kind) throws Exception {
+            var callId = Generators.letterStrings(1, 128).next();
+
+            var entry = read(1, 1, "harness", kind, "\"call_id\":\"" + callId + "\"," + toolMember(kind));
+
+            assertAll(
+                    () -> assertEquals(callId, entry.toMap().get(CALL_ID)),
+                    () -> assertEquals(entry, ActivityEntry.fromJson(entry.toJson())));
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {1, 128})
+        @DisplayName("should read it at both bounds of its length")
+        void shouldReadTheBoundsOfItsLength(int length) throws Exception {
+            var callId = Generators.letterStrings(length, length).next();
+
+            var entry = read(1, 1, "harness", "tool_call", "\"call_id\":\"" + callId + "\"");
+
+            assertEquals(callId, entry.toMap().get(CALL_ID));
+        }
+
+        @Test
+        @DisplayName("should count the length in characters, as the schema does, not in UTF-16 units")
+        void shouldCountCharactersOutsideTheBasicPlaneOnce() throws Exception {
+            var outsideTheBasicPlane = Character.toString(Generators.integers(0x1D400, 0x1D7FF).next());
+            var callId = outsideTheBasicPlane.repeat(128);
+
+            var entry = read(1, 1, "harness", "tool_call", "\"call_id\":\"" + callId + "\"");
+
+            assertEquals(callId, entry.toMap().get(CALL_ID));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"7", "true", "null", "{}", "[\"a\"]", "\"\"", "LONG"})
+        @DisplayName("should read a value that is no text of 1 to 128 characters as absent, and keep the entry")
+        void shouldReadAnUnusableCallIdAsAbsent(String value) throws Exception {
+            var json = "LONG".equals(value) ? "\"" + Generators.letterStrings(129, 129).next() + "\"" : value;
+
+            var entry = read(1, 1, "harness", "tool_result", "\"call_id\":" + json + "," + toolMember("tool_result"));
+
+            assertAll(
+                    () -> assertFalse(entry.toMap().containsKey(CALL_ID)),
+                    () -> assertEquals(new ActivityEntry.Result(10L, false), entry.result()));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"text", "file_changed", "turn", "link", "question", "unknown"})
+        @DisplayName("should not read it on another kind")
+        void shouldNotReadItOnAnotherKind(String kind) throws Exception {
+            var entry = read(1, 1, "harness", kind, "\"call_id\":\"" + word() + "\"");
+
+            assertFalse(entry.toMap().containsKey(CALL_ID));
+        }
+
+        @Test
+        @DisplayName("should write no member where the harness reported none")
+        void shouldWriteNoMemberWithoutAnId() throws Exception {
+            var entry = read(1, 1, "harness", "tool_call", toolMember("tool_call"));
+
+            assertFalse(entry.toMap().containsKey(CALL_ID));
+        }
+    }
+
+    @Nested
     @DisplayName("writing")
     class Writing {
 
