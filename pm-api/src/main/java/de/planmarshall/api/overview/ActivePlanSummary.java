@@ -22,6 +22,7 @@ import de.planmarshall.api.chat.QueuedRevision;
 import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.time.OpenWait;
 
 /**
  * Summary of an active plan within a project in the Running Work overview (UC-PLN-4).
@@ -46,6 +47,10 @@ import de.planmarshall.api.json.JsonTree;
  * @param queuedRevision     the revision accepted in a chat that waits for the plan's next task boundary
  *                           ({@code queued_revision}), or {@code null} when none is queued
  * @param epicMark           the parent epic's identity mark, or {@code null} when the runtime sends none
+ * @param stateEnteredAt     when the plan entered the state it is in ({@code state_entered_at}), or
+ *                           {@code null} when the runtime sends none
+ * @param openWait           the short form of the plan's first open wait ({@code wait}: its group, its reason
+ *                           and its start; PM-WF-14), or {@code null} while nothing waits
  */
 public record ActivePlanSummary(
         String planId,
@@ -66,9 +71,14 @@ public record ActivePlanSummary(
         @Nullable Integer needsOperatorCount,
         @Nullable ChangeSize change,
         @Nullable QueuedRevision queuedRevision,
-        @Nullable IdentityMark epicMark
+        @Nullable IdentityMark epicMark,
+        @Nullable Instant stateEnteredAt,
+        @Nullable OpenWait openWait
 ) {
     private static final String QUEUED_REVISION = "queued_revision";
+    private static final String STATE_ENTERED_AT = "state_entered_at";
+    private static final String WAIT = "wait";
+    private static final String TYPE = "ActivePlanSummary";
 
     public ActivePlanSummary {
         Objects.requireNonNull(planId, "planId");
@@ -127,6 +137,12 @@ public record ActivePlanSummary(
             map.put(QUEUED_REVISION, queuedRevision.toMap());
         }
         IdentityMark.write(map, IdentityMark.EPIC_MEMBER, epicMark);
+        if (stateEnteredAt != null) {
+            map.put(STATE_ENTERED_AT, stateEnteredAt.toString());
+        }
+        if (openWait != null) {
+            map.put(WAIT, openWait.shortForm().toMap());
+        }
         return map;
     }
 
@@ -176,7 +192,8 @@ public record ActivePlanSummary(
         Integer needsOperatorCount = optInt(map, "needs_operator_count");
 
         var change = ChangeSize.fromMap(JsonTree.asObject(map.get("change")));
-        var queuedRevisionMap = JsonTree.optionalObject(map, QUEUED_REVISION, "ActivePlanSummary");
+        var queuedRevisionMap = JsonTree.optionalObject(map, QUEUED_REVISION, TYPE);
+        var waitMap = JsonTree.optionalObject(map, WAIT, TYPE);
         var queuedRevision = queuedRevisionMap.isPresent() ? QueuedRevision.fromMap(queuedRevisionMap.get()) : null;
 
         return new ActivePlanSummary(
@@ -198,7 +215,9 @@ public record ActivePlanSummary(
                 needsOperatorCount,
                 change,
                 queuedRevision,
-                IdentityMark.fromValue(map.get(IdentityMark.EPIC_MEMBER))
+                IdentityMark.fromValue(map.get(IdentityMark.EPIC_MEMBER)),
+                instantOrNull(JsonTree.string(map, STATE_ENTERED_AT)),
+                waitMap.isPresent() ? OpenWait.fromMap(waitMap.get()).shortForm() : null
         );
     }
 

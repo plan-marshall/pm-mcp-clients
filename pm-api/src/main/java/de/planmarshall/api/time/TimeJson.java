@@ -1,0 +1,192 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.api.time;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.api.json.JsonFormatException;
+import de.planmarshall.api.json.JsonNumber;
+import de.planmarshall.api.json.JsonTree;
+
+/**
+ * Reading and writing of the members the records of the time share. A figure in seconds is a JSON number
+ * with up to three decimals; it is read to the millisecond and written with the decimals it has.
+ */
+final class TimeJson {
+
+    static final String STARTED_AT = "started_at";
+    static final String ENDED_AT = "ended_at";
+    static final String AS_OF = "as_of";
+    static final String TOTAL_SECONDS = "total_seconds";
+    static final String SPLIT = "split";
+
+    private static final String IN = " in ";
+    private static final BigDecimal MILLIS = BigDecimal.valueOf(1000);
+    private static final BigDecimal LARGEST = BigDecimal.valueOf(Long.MAX_VALUE / 1000);
+
+    private TimeJson() {
+    }
+
+    static String text(Map<String, Object> map, String name, String type) throws JsonFormatException {
+        var value = JsonTree.string(map, name);
+        if (value == null) {
+            throw new JsonFormatException("Missing text member " + name + IN + type);
+        }
+        return value;
+    }
+
+    static @Nullable String optionalText(Map<String, Object> map, String name) {
+        return JsonTree.string(map, name);
+    }
+
+    static Instant instant(Map<String, Object> map, String name, String type) throws JsonFormatException {
+        var value = optionalInstant(map, name, type);
+        if (value == null) {
+            throw new JsonFormatException("Missing instant member " + name + IN + type);
+        }
+        return value;
+    }
+
+    static @Nullable Instant optionalInstant(Map<String, Object> map, String name, String type)
+            throws JsonFormatException {
+        var value = map.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof String text)) {
+            throw new JsonFormatException("Member " + name + " must be an instant" + IN + type);
+        }
+        try {
+            return Instant.parse(text);
+        } catch (DateTimeParseException _) {
+            throw new JsonFormatException("Member " + name + " is no instant" + IN + type);
+        }
+    }
+
+    static Duration seconds(Map<String, Object> map, String name, String type) throws JsonFormatException {
+        var value = optionalSeconds(map, name, type);
+        if (value == null) {
+            throw new JsonFormatException("Missing figure " + name + IN + type);
+        }
+        return value;
+    }
+
+    static @Nullable Duration optionalSeconds(Map<String, Object> map, String name, String type)
+            throws JsonFormatException {
+        var value = map.get(name);
+        if (value == null) {
+            return null;
+        }
+        var figure = figure(value);
+        if (figure == null || figure.signum() < 0 || figure.compareTo(LARGEST) > 0) {
+            throw new JsonFormatException("Member " + name + " must be a number of seconds" + IN + type);
+        }
+        return Duration.ofMillis(figure.multiply(MILLIS).setScale(0, RoundingMode.HALF_UP).longValueExact());
+    }
+
+    private static @Nullable BigDecimal figure(Object value) {
+        try {
+            return switch (value) {
+                case JsonNumber(String text) -> new BigDecimal(text);
+                case Long whole -> BigDecimal.valueOf(whole);
+                case Integer whole -> BigDecimal.valueOf(whole);
+                case Double fraction when Double.isFinite(fraction) -> BigDecimal.valueOf(fraction);
+                default -> null;
+            };
+        } catch (NumberFormatException _) {
+            return null;
+        }
+    }
+
+    static long count(Map<String, Object> map, String name, String type) throws JsonFormatException {
+        var value = map.get(name);
+        if (value == null) {
+            return 0;
+        }
+        var figure = figure(value);
+        if (figure == null || figure.signum() < 0 || figure.stripTrailingZeros().scale() > 0
+                || figure.compareTo(BigDecimal.valueOf(Long.MAX_VALUE)) > 0) {
+            throw new JsonFormatException("Member " + name + " must be a count" + IN + type);
+        }
+        return figure.longValueExact();
+    }
+
+    static boolean flag(Map<String, Object> map, String name) {
+        return Boolean.TRUE.equals(map.get(name));
+    }
+
+    static @Nullable Map<String, Object> optionalObject(Map<String, Object> map, String name, String type)
+            throws JsonFormatException {
+        var value = map.get(name);
+        if (value == null) {
+            return null;
+        }
+        var object = JsonTree.asObject(value);
+        if (object == null) {
+            throw new JsonFormatException("Member " + name + " must be an object" + IN + type);
+        }
+        return object;
+    }
+
+    static List<Map<String, Object>> objects(Map<String, Object> map, String name, String type)
+            throws JsonFormatException {
+        var objects = new ArrayList<Map<String, Object>>();
+        for (var element : elements(map, name, type)) {
+            var object = JsonTree.asObject(element);
+            if (object == null) {
+                throw new JsonFormatException("Member " + name + " must hold objects" + IN + type);
+            }
+            objects.add(object);
+        }
+        return objects;
+    }
+
+    static List<String> texts(Map<String, Object> map, String name, String type) throws JsonFormatException {
+        var texts = new ArrayList<String>();
+        for (var element : elements(map, name, type)) {
+            if (!(element instanceof String text)) {
+                throw new JsonFormatException("Member " + name + " must hold texts" + IN + type);
+            }
+            texts.add(text);
+        }
+        return texts;
+    }
+
+    private static List<@Nullable Object> elements(Map<String, Object> map, String name, String type)
+            throws JsonFormatException {
+        var value = map.get(name);
+        if (value == null) {
+            return List.of();
+        }
+        var array = JsonTree.asArray(value);
+        if (array == null) {
+            throw new JsonFormatException("Member " + name + " must be an array" + IN + type);
+        }
+        return array;
+    }
+
+    /**
+     * @param seconds a duration
+     * @return the duration as a JSON number of seconds: whole where it has no fraction, else with the
+     *         decimals it has, at most three
+     */
+    static JsonNumber write(Duration seconds) {
+        var figure = BigDecimal.valueOf(seconds.toMillis(), 3).stripTrailingZeros();
+        return new JsonNumber(figure.scale() < 0 ? figure.setScale(0).toPlainString() : figure.toPlainString());
+    }
+}

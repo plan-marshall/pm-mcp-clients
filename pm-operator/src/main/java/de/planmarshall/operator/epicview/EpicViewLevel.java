@@ -160,7 +160,7 @@ public final class EpicViewLevel {
                             endedNote.end(), List.of(), List.of(), 0, new RegisterSummary(0, 0, 0),
                             new RegisterSummary(0, 0, 0),
                             new EpicTokens(TokenFigure.notMeasured(), TokenFigure.notMeasured(), List.of()),
-                            List.of(), mark, projectMark);
+                            List.of(), mark, projectMark, null);
         return new EpicViewLevel(clock, resource, endedNote);
     }
 
