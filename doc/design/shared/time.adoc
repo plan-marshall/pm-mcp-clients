@@ -89,11 +89,11 @@ _Ein anderer Plan musste erst mergen oder enden._
 |`‖` `\|\|`
 |two bars
 |paused by you +
-_von dir angehalten_
+_von dir pausiert_
 |paused +
-_angehalten_
+_pausiert_
 |The plan was paused and nothing waited for you. In older records the sleep of the machine is counted here too. +
-_Der Plan war angehalten, und nichts wartete auf dich. In älteren Aufzeichnungen zählt auch der Schlaf der Maschine hierher._
+_Der Plan war pausiert, und nichts wartete auf dich. In älteren Aufzeichnungen zählt auch der Schlaf der Maschine hierher._
 |`--color-time-paused` +
 `#5f6672 / #aeb6c4`
 
@@ -164,6 +164,7 @@ The first line of a running plan is what it does or waits for, how long that has
 * *Which wait speaks*: the one whose part counts the present second (<<rules>>), so the sentence and the parts never disagree. What is open beside it is named after it: a build or a pause in the head itself, every other wait (CI, a reviewer, another plan) where the plan is in its process, on a line of its own below the one that speaks.
 * *Several waits of one part*: the time is that of the oldest, the expected time that of the one that may take longest. One step deeper each stands on a line of its own with its time, its expected time and its last change.
 * *A row of a list* says the same sentence with its time and no more. It is drawn from what its row carries: `wait` with its `group`, its `reason` and its `since`; `state_entered_at` where nothing waits; and the plan's activity, which alone says `also paused`. So it names no expected time and nothing that runs beside a question, an external wait is always `waits for CI and reviews`, and a build is known only as a wait (`waits for a build`). The plan's own page says the rest.
+* *A held plan in a row*: a hold that stops the plan is not always the wait its row carries, because the first open wait can be another one. The row's own activity (`phase_state`) then says `held, waits for you`, and its time is that of the hold's record in what needs the operator, not that of the wait in the row. Where the row's wait is the hold itself, the time is its `since`.
 * *Whose decision*: `waits for your decision` stands on the plan's own page and in the web app's Running Work, whose rows say what kind of item waits (`needs_operator`). Every other row, in an epic, in the list beside a page and in the terminal, says `waits for you`.
 * *Nothing waits*: then the plan does something itself, `plan-marshall works`, since `state_entered_at`, on its own page since `now.entered_at`. A wait that was over within that state is part of this time.
 * *A new state* reaches a list with the event `plan.wait_changed`, which carries the same short form; the client reads nothing again for it. A time that runs needs no event, because the client computes it from its instant.
@@ -208,7 +209,7 @@ A more exact word is used where the place knows the case:
 
 |A decision, and the plan is paused as well
 |waits for your decision; beside it “also paused”
-|wartet auf deine Entscheidung; daneben „auch angehalten“
+|wartet auf deine Entscheidung; daneben „auch pausiert“
 
 |A hold that stops the plan; in the narrow list beside a page only “waits for you”
 |held, waits for you
