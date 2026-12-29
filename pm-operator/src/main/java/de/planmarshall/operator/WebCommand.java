@@ -562,7 +562,7 @@ public final class WebCommand implements Callable<Integer> {
                     // The list is the runtime's state: a number past it is no usage error, and the
                     // refusal names the number as typed and what the list holds.
                     RefusalRenderer.renderParts(failures, locale, OperatorStyle.of(context),
-                                        "operator.devices.revoke_no_position",
+                                        "operator.web.no_device_position",
                                         Map.of("position", requested, "count", listed.size(),
                                                             "program", context.program()));
                     failures.flush();

@@ -228,7 +228,9 @@ public final class RuntimeCommand implements Callable<Integer> {
                             RuntimeClient runtime) {
             var version = TerminalSanitizer.sanitizeLine(String.valueOf(status.getOrDefault(PARAM_VERSION,
                                 MessageCatalogue.format(locale, "common.unknown", Map.of()))));
-            var since = since(status.get("started_at"));
+            // The status names the moment as the system view reads it, or as the overview does.
+            var startedAt = status.get("started_at");
+            var since = since(startedAt != null ? startedAt : status.get("running_since"));
             if (since == null) {
                 return MessageCatalogue.format(locale, "operator.system.running_untimed",
                                     Map.of(PARAM_VERSION, version));

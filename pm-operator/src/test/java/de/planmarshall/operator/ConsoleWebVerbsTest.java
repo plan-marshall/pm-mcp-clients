@@ -362,6 +362,8 @@ class ConsoleWebVerbsTest {
             assertAll(
                                 () -> assertTrue(Pattern.compile("\u2713 Web app: http://127\\.0\\.0\\.1:7420   \\(paired: \\w+\\)")
                                                     .matcher(output).find(), output),
+                                () -> assertEquals(2, ConsoleSession.count(output, "Web app: "),
+                                                    "the entry and web each show the address: " + output),
                                 () -> assertTrue(ways.contains("    Code "), "the open code is named: " + ways),
                                 () -> assertTrue(ways.contains("valid until 10:22"), ways),
                                 () -> assertTrue(ways.contains("  web open            open the web app in the browser"), ways),
