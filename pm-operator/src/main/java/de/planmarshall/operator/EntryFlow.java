@@ -359,6 +359,9 @@ public final class EntryFlow {
         }
     }
 
+    /** The cells of a step's name in the list of the setup's steps, with the blank behind it. */
+    private static final int STEP_NAME_COLUMNS = 13;
+
     private void printUnonboardedHeader(PrintWriter out, String locale, int completedStep, int totalSteps) {
         out.println();
         if (completedStep == 0) {
@@ -369,10 +372,14 @@ public final class EntryFlow {
             for (int step = 1; step <= totalSteps; step++) {
                 var name = MessageCatalogue.format(locale, stepKeys.get(step - 1), Map.of());
                 var whatKey = "operator.entry.step.what." + aspects.get(step - 1).name().toLowerCase(Locale.ROOT);
-                out.println(MessageCatalogue.format(locale, "operator.entry.step_line", Map.of(
+                // The name fills its column as it is written, and what the step does continues below
+                // its own column where the terminal is narrower than the row.
+                var head = MessageCatalogue.format(locale, "operator.entry.step_line", Map.of(
                                     "number", step,
-                                    "name", name + " ".repeat(Math.max(1, 13 - name.length())),
-                                    "what", MessageCatalogue.format(locale, whatKey, Map.of()))));
+                                    "name", AsciiOutput.pad(out, name, STEP_NAME_COLUMNS - 1) + " ",
+                                    "what", ""));
+                AsciiOutput.printHanging(out, head + MessageCatalogue.format(locale, whatKey, Map.of()),
+                                    AsciiOutput.cells(out, head));
             }
             out.println();
         } else {
