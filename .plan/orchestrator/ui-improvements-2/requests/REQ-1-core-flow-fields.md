@@ -1,7 +1,7 @@
 # REQ-1: Request to `pm-mcp-core` — the transitions of a workflow unit, and the plan's process layout
 
 epic: ui-improvements-2
-status: FILED 2026-12-14 on the operator's word, through core's epic `pm-mcp-core-closure` inbox as `ui-improvements-orchestrator-003` (kind finding), landed in core as PR #922 (`412c3b39`). Waiting for core's answer (which of the three asks it serves, in which order, the wire names). Drafted 2026-12-13.
+status: FILED 2026-12-14 on the operator's word, through core's epic `pm-mcp-core-closure` inbox as `ui-improvements-orchestrator-003` (kind finding), landed in core as PR #922 (`412c3b39`). Ask 1 ANSWERED 2026-12-20 by core's ADR `workflow-verify/051` (noticed 2026-12-29); asks 2 and 3 not settled here. Handed to `ui-improvements-3`. Drafted 2026-12-13.
 origin: PLAN-12's design review of the process designer (`doc/claude_review/ux/designer-redesign-2026-12.adoc`, PR #836), inbox message `claude-designer-redesign-004` (cluster DR-4), decision OP-2 of the operator (2026-12-13): "file the request, build a first step meanwhile". The first step is PLAN-13.
 
 ## What the web client cannot do alone
