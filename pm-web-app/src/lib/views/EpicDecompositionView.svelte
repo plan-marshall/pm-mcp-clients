@@ -270,6 +270,14 @@
       // last: an earlier read can bring the newer cut. An answer for another epic is dropped.
       if (targetId !== epicId || destroyed) return;
       if (!replacesCut(cut, nextCut)) return;
+      // Two reads of one revision can differ in their checks: there the read that started last counts.
+      if (
+        cut?.epic_id === nextCut.epic_id &&
+        cut.revision === nextCut.revision &&
+        generation !== loadGeneration
+      ) {
+        return;
+      }
       cut = nextCut;
       // A committed cut has no chat: an address that still names one stops naming it.
       if (nextCut.status === 'commit' && $runtimeStore.chatOpen) setChatOpen(false);

@@ -1119,6 +1119,43 @@ describe('FindingsReviewModal component', () => {
       expect(screen.queryByTestId('review-changed-F-0005')).not.toBeInTheDocument();
     });
 
+    it('holds one stream while items are worked through, and none after the review closed', async () => {
+      let opened = 0;
+      let closed = 0;
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => {
+        opened += 1;
+        return () => {
+          closed += 1;
+        };
+      });
+      vi.spyOn(apiClient, 'request').mockImplementation(
+        (_method, path) => Promise.resolve(chatAt(String(path))) as never,
+      );
+      const { rerender } = render(FindingsReviewModal, {
+        props: { epicId: 'relay-hardening', register: 'findings', review, open: true },
+      });
+      const chatOf = (item: string) =>
+        `/api/v1/epics/relay-hardening/registers/findings/items/${item}/chat`;
+      await fireEvent.click(screen.getByTestId('review-chat'));
+      const column = await screen.findByTestId('side-column');
+      await within(column).findByTestId('chat');
+      await waitFor(() => expect(opened).toBeGreaterThan(0));
+      const perChat = opened;
+
+      await fireEvent.click(screen.getByTestId('review-item-F-0005'));
+
+      await waitFor(() =>
+        expect(apiClient.request).toHaveBeenCalledWith('GET', chatOf('F-0005')),
+      );
+      await waitFor(() => expect(opened).toBe(2 * perChat));
+      // The stream of the item shown before is closed: what is open is the shown chat's alone.
+      expect(opened - closed).toBe(perChat);
+
+      await rerender({ epicId: 'relay-hardening', register: 'findings', review, open: false });
+
+      await waitFor(() => expect(opened - closed).toBe(0));
+    });
+
     it('hides the chat, not the review, on Escape after Accept took the focused act away', async () => {
       answerWithProposal('item');
       const onClose = vi.fn();

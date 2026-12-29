@@ -65,6 +65,18 @@ describe('the watch of applied proposals', () => {
     expect(onApplied.mock.calls).toEqual([['item'], ['draft']]);
   });
 
+  it('tells of a proposal applied in the chat that replaced the first one', () => {
+    const { store, show } = storeOf('C-1', open);
+    const onApplied = vi.fn();
+    watchApplied(store, onApplied);
+
+    show('C-1', applied);
+    show('C-2', open);
+    show('C-2', applied);
+
+    expect(onApplied).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves a follow-up to the chat, which opens the start of a new plan', () => {
     const { store, show } = storeOf('C-1', { ...open, kind: 'follow_up' });
     const onApplied = vi.fn();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { t } from '../i18n';
   import { watchApplied } from '../chat/appliedWatch';
   import { chatStoreFor, releaseChatStore } from '../chat/registry';
@@ -191,6 +191,12 @@
   const heldChats = new Map<string, HeldChat>();
   /** The store of the chat that is shown. */
   let chatStore = $state.raw<ChatStore | null>(null);
+  /**
+   * The one held store whose stream is open: the chat that is shown, or was shown last. A chat of
+   * another item keeps its store and its watch, so the answer of an accept still reaches it, but
+   * not its stream: a review worked through item by item holds one stream, not one per item.
+   */
+  let connected: ChatStore | null = null;
 
   /**
    * @param target the item or the register the chat is about
@@ -205,8 +211,21 @@
     const store = chatStoreFor(target);
     const endWatch = watchApplied(store, (kind) => chatApplied(kind, target));
     heldChats.set(key, { target, store, endWatch });
-    void store.connect();
     return store;
+  }
+
+  /**
+   * Opens the stream of the chat that is shown and closes the one of the chat shown before.
+   *
+   * @param store the store of the chat that is shown
+   */
+  function connectShown(store: ChatStore): void {
+    if (connected === store) {
+      return;
+    }
+    connected?.disconnect();
+    connected = store;
+    void store.connect();
   }
 
   /** Releases every chat the review held, with its stream and its watch. */
@@ -216,8 +235,17 @@
       releaseChatStore(held.target, held.store);
     }
     heldChats.clear();
+    connected = null;
     chatStore = null;
   }
+
+  // The held chats belong to one review: another epic or register, and the end of the dialog,
+  // release them. Declared before the effect that holds a chat, so it runs first.
+  $effect(() => {
+    void epicId;
+    void register;
+    return () => untrack(releaseChats);
+  });
 
   $effect(() => {
     if (!chatShown) {
@@ -228,10 +256,12 @@
     const target: ChatTarget = selected
       ? { kind: 'item', id: selected.item_id, epicId, register }
       : { kind: 'register', id: epicId, register };
-    chatStore = untrack(() => holdChat(target));
+    chatStore = untrack(() => {
+      const store = holdChat(target);
+      connectShown(store);
+      return store;
+    });
   });
-
-  onDestroy(releaseChats);
 
   // The review opens on its first open item: a review is read by working through what is still
   // open, so the panel never opens on a decided item, or on nothing at all. A selection the person
@@ -388,7 +418,12 @@
    * @param about the subject of the chat that applied it, which may not be the one shown
    */
   function chatApplied(kind: string, about: ChatTarget): void {
-    if (kind === 'item' && about.kind === 'item') {
+    if (
+      kind === 'item' &&
+      about.kind === 'item' &&
+      about.epicId === epicId &&
+      about.register === register
+    ) {
       changedInChat = new Set([...changedInChat, about.id]);
     }
     onChatApplied();

@@ -257,6 +257,33 @@ describe('EpicDecompositionView', () => {
     expect(apiClient.getEpicResource).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the newer cut when the read that started first brings it and answers last', async () => {
+    let deliver: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      deliver = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(epicResource('plan-marshall'));
+    const answers: ((value: EpicDecomposition) => void)[] = [];
+    const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    render(EpicDecompositionView);
+    await screen.findByTestId('plan-relay-cursor-order');
+    read.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
+    deliver?.('epic.decomposition_changed', cutChangedOf('relay-hardening'));
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+
+    answers[1](cut({ revision: 4, findings: [] }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('decomposition-checks')).not.toHaveTextContent('1 check fails'),
+    );
+    answers[0](cut({ revision: 5 }));
+
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails'),
+    );
+  });
+
   it('keeps its cut when the cut of another epic changed', async () => {
     let deliver: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
