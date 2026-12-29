@@ -437,7 +437,7 @@ class PmOperatorTest {
 
             assertEquals("{\"enabled\":false,\"lan\":false,\"port\":7420}",
                                 server.awaitRequest(Duration.ofSeconds(1)).bodyText());
-            assertEquals("web       disabled", out.toString().strip());
+            assertEquals(List.of("web       disabled", "\u2713 Web access closed"), out.toString().lines().toList());
         }
 
         @Test
@@ -482,7 +482,7 @@ class PmOperatorTest {
             assertEquals(0, run("web", "pair", "--label", "my-phone"));
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertTrue(req.bodyText().contains("\"label\":\"my-phone\""));
-            assertTrue(out.toString().contains("✓ Pairing code: CODE-999"));
+            assertTrue(out.toString().contains("✓ Pairing code for my-phone: CODE-999 (valid until "), out.toString());
             assertTrue(out.toString().contains("http://127.0.0.1:7420/pair#code=CODE-999"));
         }
 
@@ -770,7 +770,9 @@ class PmOperatorTest {
             runtime((request, response) -> response.json(200, STATUS));
 
             assertEquals(0, run("runtime", "start"));
-            assertEquals("runtime   running (pid 42)", out.toString().strip());
+            // The moment is shown in the zone of this machine: the sentence is read around it.
+            assertTrue(out.toString().strip().matches("\u2713 Runtime pm-mcpd 0\\.1 already running since \\d\\d:00\\."),
+                                out.toString());
         }
 
         @Test
@@ -786,8 +788,9 @@ class PmOperatorTest {
             assertTrue(server.requests().stream()
                                                     .noneMatch(recorded -> "/api/v1/runtime/stop".equals(recorded.target())),
                                 "no stop request goes to the legacy path");
-            assertTrue(out.toString().contains("runtime   stopping"), out.toString());
-            assertTrue(out.toString().contains("runtime stop --now"), out.toString());
+            assertTrue(out.toString().contains("\u25d0 Stopping now. Start it again on this machine: pm-operator runtime start."),
+                                out.toString());
+            assertFalse(out.toString().contains("runtime stop --now"), "the act just done is no way on: " + out);
         }
 
         @Test
@@ -799,8 +802,8 @@ class PmOperatorTest {
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertEquals("/api/v1/operator/runtime/stop", req.target(), "the drain request takes the operator path");
             assertTrue(req.bodyText().contains("\"drain\":true"));
-            assertTrue(out.toString().contains("runtime   draining"), out.toString());
-            assertTrue(out.toString().contains("runtime stop --withdraw"), out.toString());
+            assertTrue(out.toString().contains("\u25d0 Stopping when what runs is done."), out.toString());
+            assertTrue(out.toString().contains("  pm-operator runtime stop --withdraw   keeps it running"), out.toString());
         }
 
         private String runtimeEndpoint(RuntimeActDialogue.Act act) {
@@ -833,7 +836,7 @@ class PmOperatorTest {
             assertTrue(req.bodyText().contains("\"now\":true"), req.bodyText());
             assertTrue(req.bodyText().contains("\"when\":\"now\""), req.bodyText());
             if (act == RuntimeActDialogue.Act.STOP) {
-                assertTrue(out.toString().contains("runtime   stopping"), out.toString());
+                assertTrue(out.toString().contains("\u25d0 Stopping now."), out.toString());
             }
         }
 
@@ -856,7 +859,7 @@ class PmOperatorTest {
             assertTrue(req.bodyText().contains("\"when\":\"drain\""), req.bodyText());
             assertFalse(req.bodyText().contains("\"now\":true"), req.bodyText());
             if (act == RuntimeActDialogue.Act.STOP) {
-                assertTrue(out.toString().contains("runtime   draining"), out.toString());
+                assertTrue(out.toString().contains("\u25d0 Stopping when what runs is done."), out.toString());
             }
         }
 
@@ -1039,7 +1042,8 @@ class PmOperatorTest {
             });
 
             assertEquals(0, run("runtime", "start"));
-            assertTrue(out.toString().contains("runtime   running"), out.toString());
+            assertTrue(out.toString().contains("\u2713 Runtime pm-mcpd "), out.toString());
+            assertTrue(out.toString().contains(" running."), out.toString());
             assertFalse(out.toString().contains("null"), out.toString());
         }
 
@@ -1099,7 +1103,7 @@ class PmOperatorTest {
             });
 
             assertEquals(0, run("runtime", "upgrade", "--withdraw"));
-            assertTrue(out.toString().contains("runtime   upgrade withdrawn"));
+            assertTrue(out.toString().contains("\u2713 The upgrade was withdrawn; "), out.toString());
         }
 
         @Test
