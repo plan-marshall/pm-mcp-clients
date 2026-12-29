@@ -74,6 +74,8 @@ Every line a verb prints is written without a width, so it breaks in the middle 
      - CR2-270 (minor): One end, two ages: "71 d ago" and "2 months ago"
      - CR2-286 (minor): The completion report names a decision and not its answer
      - CR2-276 (minor): German reports say "keine von dir angehalten" for no pause
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - Not read again, from PLAN-26: under `LANG=C` the terminal turned a character it does not know, quotation marks among them, into `?`. Look first; if it is still so, it prints a plain sign instead.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).

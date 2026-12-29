@@ -43,6 +43,11 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
      - WR2-242 (minor): /system, confirmation of Stop: The dialog names "4 tasks · 3 projects" only.
      - WR2-243 (minor): /system, confirmation of Upgrade: Title and button are danger red although an upgrade deletes nothing.
      - WR2-375 (polish): /system, confirmation of Restart: The two choices speak of a stop only: "When what runs is done – … then the runtime stops".
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - (major) The tab that asked for the stop loses the count and the items of the drain when `runtime.draining` arrives before the answer: the answer moves the epoch on and the running read of the status is dropped (`SystemView.svelte:365-375`, `runtime.ts:1953-1961`).
+     - (major) A stream that comes back reads no status (`runtime.ts:589-600`), so a drain that ended meanwhile can stay in the banner with _Stop now_, which would then stop a runtime that works.
+     - (major) The System view ignores `reset` (`SystemView.svelte:241-300`): an upgrade can stand at its progress, and the old web app stays loaded.
+     - _Withdraw the stop_ is offered for every drain, also one by a signal or the service manager, where it can only be refused (`+layout.svelte:479-490`).
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -174,6 +179,7 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
 - Holders of locks, their instants and figures per project are not served by a real runtime (WR2-239, WR2-384, WR2-235): built against the mock, listed in the landing as an ask.
 - **_Delete_ on the cleanup page stays on the page, plain,** red only in the confirmation: the operator's answer of 2026-12-27 wins over the proposal in WC-148. The width is the template's 1440.
 - Since PLAN-UI3-6 `SystemView` has no table of tones of its own.
+- Already repaired by PLAN-UI3-5 (#1032), read at `fea1e09e3`: WC-165 (`StoppedView.svelte` uses `CopyCommand`) and WC-166 (`StoppedView.svelte:17-22`). WC-149 is open and also in the hand-over: `CleanupView.svelte:58-64` follows neither `cleanup.decided` nor `cleanup.done`.
 
 ## Standing Constraints
 
@@ -264,7 +270,6 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/views/EpicDecompositionView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/RecipeReadyView.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/views/RevokedView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/SettingsView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/StartView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/UnreachableView.svelte`
