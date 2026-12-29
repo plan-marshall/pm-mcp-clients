@@ -108,6 +108,32 @@ class PlanTimeContractTest {
         }
 
         @Test
+        @DisplayName("keeps the order the runtime serves: a hold, then one wait for each awaited reviewer")
+        void keepsTheOrderServed() throws IOException {
+            var first = Generators.letterStrings(4, 12).next();
+            var second = Generators.letterStrings(4, 12).next();
+            var served = JsonTree.asObject(JsonTree.parse("{\"node_id\":\"finalize\","
+                    + "\"entered_at\":\"2026-12-01T09:40:00Z\",\"waits\":["
+                    + "{\"group\":\"operator\",\"reason\":\"condition_hold\",\"since\":\"2026-12-01T09:50:00Z\","
+                    + "\"subject\":{\"kind\":\"hold\",\"address\":null}},"
+                    + "{\"group\":\"external\",\"reason\":\"review_bot_window\",\"since\":\"2026-12-01T09:42:00Z\","
+                    + "\"subject\":{\"kind\":\"reviewer\",\"address\":null,\"label\":\"" + second + "\"}},"
+                    + "{\"group\":\"external\",\"reason\":\"review_bot_window\",\"since\":\"2026-12-01T09:41:00Z\","
+                    + "\"subject\":{\"kind\":\"reviewer\",\"address\":null,\"label\":\"" + first + "\"}}]}"));
+            assertNotNull(served);
+
+            var waits = TimeNow.fromMap(served).waits();
+
+            assertAll(() -> assertEquals(3, waits.size()),
+                    () -> assertEquals(WaitReason.CONDITION_HOLD, waits.getFirst().knownReason()),
+                    () -> assertEquals(WaitSubjectKind.HOLD, waits.getFirst().subject().knownKind()),
+                    () -> assertEquals(List.of(second, first),
+                            waits.stream().skip(1).map(wait -> wait.subject().label()).toList(),
+                            "a client reads the order and never sorts, also where a later wait is older"),
+                    () -> assertEquals(WaitSubjectKind.REVIEWER, waits.get(1).subject().knownKind()));
+        }
+
+        @Test
         @DisplayName("reads a wait without an expectation, with a subject that has no address, and its usage limit")
         void readsTheSparseWait() throws IOException {
             var second = PlanTime.fromJson(RUNNING).now().waits().get(1);
