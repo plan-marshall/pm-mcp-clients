@@ -575,16 +575,16 @@ class OverviewFormattingTest {
     }
 
     @Test
-    @DisplayName("the ASCII need row converts every field and keeps the command whole within the width")
+    @DisplayName("the ASCII need row converts every field and keeps the title and the command whole")
     void asciiNeedsRowFitsTheWidth() {
         var item = new NeedsOperatorItem(NeedsOperatorKind.CONDITION, null, null, null,
                             new WorkLocation("plan-\u00e4", "\u00dcbersicht der \u00c4nderungen", null),
                             baseInstant.minusSeconds(120), "plan");
-        var row = OverviewFormatting.printedNeedsRow(1, item, "de", clock, 70, true);
+        var row = OverviewFormatting.printedNeedsRow(1, item, "de", clock, true);
 
         assertAll(
                             () -> assertTrue(row.codePoints().noneMatch(codePoint -> codePoint > 0x7F), row),
-                            () -> assertTrue(TuiLayout.displayWidth(row) <= 70, row),
+                            () -> assertTrue(row.contains("Uebersicht der Aenderungen"), row),
                             () -> assertTrue(row.endsWith("plan plan-ae"), row)
         );
     }

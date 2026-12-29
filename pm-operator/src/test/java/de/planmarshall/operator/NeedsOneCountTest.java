@@ -136,7 +136,7 @@ class NeedsOneCountTest {
             assertEquals(0, PmOperator.execute(context, new PrintWriter(outQuestions), new PrintWriter(new StringWriter()),
                                 "questions"));
             var expectedAsks = perKind.getOrDefault("decision", 0) + perKind.getOrDefault("waiver", 0);
-            assertTrue(outQuestions.toString().contains("Open Questions · " + expectedAsks + " pending"),
+            assertTrue(outQuestions.toString().contains("Open questions · " + expectedAsks),
                                 "questions counts the decisions and waivers of the list: " + outQuestions);
 
             // Surface 5: the prompt badges

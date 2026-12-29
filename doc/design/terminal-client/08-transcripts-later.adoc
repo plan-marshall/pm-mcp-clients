@@ -230,9 +230,9 @@ Withdraw? [Enter]   k) keep it   q) leave   ?   › ⏎
 ----
 pm › config documents
 Documents · How should documents be taken into a plan?
-  1) Copy            they stay where they are; the copy is not kept in step
-  2) Move            they leave where they are
-  3) Ask each time ← the default; Copy is preselected when asked
+  1) Copy              they stay where they are; the copy is not kept in step
+  2) Move              they leave where they are
+  3) Ask each time ←   the default; Copy is preselected when asked
 
 Keep as it is? [Enter]   1-3   q) leave   ?   › 1
 Copy from now on? [Enter]   b) back   q) leave   ?   › ⏎

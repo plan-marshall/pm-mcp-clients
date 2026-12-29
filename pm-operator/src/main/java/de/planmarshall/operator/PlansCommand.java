@@ -105,9 +105,10 @@ public final class PlansCommand implements Callable<Integer> {
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
-        if (json && !ended) {
-            // A machine-readable run never opens a terminal: the document is the whole output.
-            return printOverviewJson(out);
+        if (json) {
+            // A machine-readable run never opens a terminal: the document is the whole output, the
+            // ended one included, which the status command prints.
+            return ended ? runStatus() : printOverviewJson(out);
         }
         return runPrinted(out);
     }

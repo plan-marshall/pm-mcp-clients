@@ -22,6 +22,7 @@ import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.report.ReadReportsRequest;
@@ -59,10 +60,11 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
     private static final String KEY_COUNT = "count";
     private static final String KEY_READ_DONE = "report.read.done";
-    private static final int PRINTED_WIDTH = 80;
     private static final int ID_WIDTH = 10;
     private static final int TARGET_WIDTH = 19;
     private static final String STATUS = "status";
+    private static final String VERB_PLAN = "plan";
+    private static final String VERB_EPIC = "epic";
 
     private final OperatorContext context;
 
@@ -120,8 +122,9 @@ public final class ReportsCommand implements Callable<Integer> {
                             Map.of(KEY_COUNT, page.unreadCount()))));
 
         var projectGroups = groupReportsByProject(page.items(), locale);
+        var row = new RowPrint(locale, style, clock, columnsOf(page.items(), locale));
         for (var entry : projectGroups.entrySet()) {
-            printProjectGroup(out, locale, entry.getKey(), entry.getValue(), style, clock);
+            printProjectGroup(out, entry.getKey(), entry.getValue(), row);
         }
 
         var firstId = page.items().get(0).id();
@@ -148,8 +151,53 @@ public final class ReportsCommand implements Callable<Integer> {
         return projectGroups;
     }
 
-    private static void printProjectGroup(PrintWriter out, String locale, String projectName,
-                        List<ReportItem> projectItems, Style style, Clock clock) {
+    /** The widths of the columns of the list: each as wide as its longest cell. */
+    private record Columns(int id, int target, int subject) {
+    }
+
+    /** What every row of one print shares. */
+    private record RowPrint(String locale, Style style, Clock clock, Columns columns) {
+    }
+
+    private static Columns columnsOf(List<ReportItem> items, String locale) {
+        int id = ID_WIDTH;
+        int target = TARGET_WIDTH;
+        int subject = 0;
+        for (var item : items) {
+            var name = resolveTargetName(item, locale);
+            id = Math.max(id, TuiLayout.displayWidth(ConsoleNotice.stripControlSequences(item.id())));
+            target = Math.max(target, TuiLayout.displayWidth(name));
+            subject = Math.max(subject, TuiLayout.displayWidth(subjectOf(item, name, locale)));
+        }
+        return new Columns(id, target, subject);
+    }
+
+    /**
+     * The subject of a row: the report's subject, without the name the row's own name column
+     * already shows before it and beginning with a capital ({@code reports.adoc#list}: the row's
+     * own cell names the plan).
+     *
+     * @param item   the report
+     * @param name   the name the row shows in its name column
+     * @param locale the interface locale
+     * @return the subject, the name said once
+     */
+    static String subjectOf(ReportItem item, String name, String locale) {
+        var subject = ConsoleNotice.stripControlSequences(item.localizedSubject(locale));
+        var repeated = name + " ";
+        if (!subject.startsWith(repeated) || subject.length() == repeated.length()) {
+            return subject;
+        }
+        // What is left begins the cell, so it begins with a capital as the drawn row does.
+        var rest = subject.substring(repeated.length());
+        int first = rest.codePointAt(0);
+        return new StringBuilder().appendCodePoint(Character.toUpperCase(first))
+                            .append(rest, Character.charCount(first), rest.length()).toString();
+    }
+
+    private static void printProjectGroup(PrintWriter out, String projectName, List<ReportItem> projectItems,
+                        RowPrint row) {
+        var style = row.style();
         out.println(style.paint(Style.Role.PLACE, ConsoleNotice.stripControlSequences(projectName)));
 
         var epicGroups = new LinkedHashMap<String, List<ReportItem>>();
@@ -170,14 +218,14 @@ public final class ReportsCommand implements Callable<Integer> {
             out.println(style.paint(Style.Role.PLACE,
                                 "  " + ConsoleNotice.stripControlSequences(epicEntry.getKey())));
             for (var item : epicEntry.getValue()) {
-                printReportItem(out, locale, item, "    ", style, clock);
+                printReportItem(out, item, "    ", row);
             }
         }
         for (var item : planItems) {
-            printReportItem(out, locale, item, "  ", style, clock);
+            printReportItem(out, item, "  ", row);
         }
         for (var item : projSelfItems) {
-            printReportItem(out, locale, item, "  ", style, clock);
+            printReportItem(out, item, "  ", row);
         }
     }
 
@@ -192,70 +240,51 @@ public final class ReportsCommand implements Callable<Integer> {
         return ConsoleNotice.stripControlSequences(targetName);
     }
 
-    private static void printReportItem(PrintWriter out, String locale, ReportItem item, String indent, Style style,
-                        Clock clock) {
+    /**
+     * Prints one report as a row: the id, the name, the subject and the time on one line, every
+     * cell whole; the body and the command of its detail on one indented line below it. The one
+     * writer breaks a row that is wider than the terminal.
+     */
+    private static void printReportItem(PrintWriter out, ReportItem item, String indent, RowPrint row) {
+        var locale = row.locale();
+        var style = row.style();
+        var columns = row.columns();
         var id = ConsoleNotice.stripControlSequences(item.id());
         var targetName = resolveTargetName(item, locale);
-        var subject = ConsoleNotice.stripControlSequences(item.localizedSubject(locale));
-        var created = ConsoleNotice.stripControlSequences(item.localizedCreated(locale, clock));
-        var sent = ConsoleNotice.stripControlSequences(item.localizedSent(locale, clock));
+        var subject = subjectOf(item, targetName, locale);
+        var created = ConsoleNotice.stripControlSequences(item.localizedCreated(locale, row.clock()));
+        var sent = ConsoleNotice.stripControlSequences(item.localizedSent(locale, row.clock()));
         var timeStr = item.isSentLater() && !sent.equals(created)
                             ? created + Glyphs.SEP + MessageCatalogue.format(locale, "report.list.sent_at",
                             Map.of("time", sent))
                             : created;
 
         var subjectRole = ReportRoles.subjectRole(item);
-        var prefix = String.format("%s%-" + ID_WIDTH + "s %-" + TARGET_WIDTH + "s ",
-                            indent, TuiLayout.truncate(id, ID_WIDTH),
-                            TuiLayout.truncate(targetName, TARGET_WIDTH));
-        var timeWidth = TuiLayout.displayWidth(timeStr);
-        var prefixWidth = TuiLayout.displayWidth(prefix);
-        var available = Math.max(0, PRINTED_WIDTH - prefixWidth);
-        if (TuiLayout.displayWidth(subject) + 1 + timeWidth <= available) {
-            var subjectRoom = available - timeWidth - 1;
-            var subjectCol = subject + " ".repeat(Math.max(0, subjectRoom - TuiLayout.displayWidth(subject)));
-            var styledSubject = subjectRole == null
-                                ? subjectCol
-                                : OperatorStyle.highlight(subjectCol, subject, subjectRole, style, 0);
-            out.println(prefix + styledSubject + " " + style.paint(Style.Role.MUTED, timeStr));
-        } else {
-            var shown = TuiLayout.truncate(subject, available);
-            var styledSubject = subjectRole == null
-                                ? shown
-                                : OperatorStyle.highlight(shown, shown, subjectRole, style, 0);
-            out.println(prefix + styledSubject);
-            out.println(" ".repeat(Math.max(0, PRINTED_WIDTH - timeWidth)) + style.paint(Style.Role.MUTED, timeStr));
-        }
+        var subjectCol = padded(subject, columns.subject());
+        var styledSubject = subjectRole == null
+                            ? subjectCol
+                            : OperatorStyle.highlight(subjectCol, subject, subjectRole, style, 0);
+        out.println(indent + padded(id, columns.id()) + " " + padded(targetName, columns.target()) + " "
+                            + styledSubject + "  " + style.paint(Style.Role.MUTED, timeStr));
 
         var body = item.body() != null && !item.body().isBlank() ? ConsoleNotice.stripControlSequences(item.body()) : "";
         var detailHint = item.detail() != null && !item.detail().isBlank()
                             ? MessageCatalogue.format(locale, "operator.reports.open_hint", Map.of("id", id)) : "";
-
-        printItemBodyAndDetail(out, indent, body, detailHint, style);
+        var below = new ArrayList<String>(2);
+        if (!body.isEmpty()) {
+            below.add(body);
+        }
+        if (!detailHint.isEmpty()) {
+            below.add(detailHint);
+        }
+        if (!below.isEmpty()) {
+            out.println(style.paint(Style.Role.MUTED,
+                                indent + " ".repeat(columns.id() + 1) + String.join(Glyphs.SEP, below)));
+        }
     }
 
-    private static void printItemBodyAndDetail(PrintWriter out, String indent, String body, String detailHint,
-                        Style style) {
-        if (body.isEmpty() && detailHint.isEmpty()) {
-            return;
-        }
-        var secondIndent = indent + "          ";
-        var room = Math.max(0, PRINTED_WIDTH - TuiLayout.displayWidth(secondIndent));
-        String line;
-        if (!body.isEmpty() && !detailHint.isEmpty()) {
-            var hintWidth = TuiLayout.displayWidth(detailHint);
-            var bodyRoom = Math.max(0, room - 1 - hintWidth);
-            var shownBody = TuiLayout.truncate(body, bodyRoom);
-            line = secondIndent + shownBody
-                                + " ".repeat(Math.max(1, bodyRoom + 1 - TuiLayout.displayWidth(shownBody)))
-                                + detailHint;
-        } else if (body.isEmpty()) {
-            var hint = TuiLayout.truncate(detailHint, room);
-            line = secondIndent + " ".repeat(Math.max(0, room - TuiLayout.displayWidth(hint))) + hint;
-        } else {
-            line = secondIndent + TuiLayout.truncate(body, room);
-        }
-        out.println(style.paint(Style.Role.MUTED, line));
+    private static String padded(String text, int width) {
+        return text + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(text)));
     }
 
     @Command(name = "read", description = "Marks reports read.")
@@ -312,11 +341,10 @@ public final class ReportsCommand implements Callable<Integer> {
                                 HttpRequest.json("POST", "/api/v1/reports/read",
                                                     ReadReportsRequest.of(ids).toJson()));
             if (response.status() == 200 || response.status() == 204) {
-                var parsed = ReadReportsResponse.fromJson(response.bodyText());
                 var style = OperatorStyle.of(context);
                 out.println(style.paint(Style.Role.DONE, GLYPH_CHECK + MessageCatalogue.format(
                                     context.clientEnvironment().locale(), KEY_READ_DONE,
-                                    Map.of(KEY_COUNT, parsed.markedCount()))));
+                                    Map.of(KEY_COUNT, markedCount(response, ids.size())))));
                 // The command reads only the first page it lists: say so instead of letting the
                 // operator read "marked read" as "nothing unread is left" (decision 10).
                 if (page.hasOlder() && page.olderCount() > 0) {
@@ -328,6 +356,23 @@ public final class ReportsCommand implements Callable<Integer> {
                 return 0;
             }
             throw new OperatorRefusedException("reports read --all", response);
+        }
+
+        /**
+         * @param response the answer to the mark request
+         * @param sent     the number of ids that were sent
+         * @return the count the runtime names, or the ids sent where it answers without a body
+         * @throws OperatorRefusedException when the body of a {@code 200} is no answer to read
+         */
+        private static int markedCount(HttpResponse response, int sent) throws OperatorRefusedException {
+            if (response.status() == 204 || response.bodyText().isBlank()) {
+                return sent;
+            }
+            try {
+                return ReadReportsResponse.fromJson(response.bodyText()).markedCount();
+            } catch (IOException _) {
+                throw new OperatorRefusedException("reports read --all", response);
+            }
         }
 
         private Integer readByIds(PrintWriter out) throws IOException {
@@ -435,21 +480,22 @@ public final class ReportsCommand implements Callable<Integer> {
                             throws IOException {
             var item = parseItem(bodyText);
             if (item == null) {
-                markRead(safeId);
+                // Nothing of the report was shown: it stays unread, and reports read marks it.
                 printLine(out, locale, "operator.reports.detail_unreadable");
                 return 0;
             }
             var detail = item.detail();
             if (detail == null || detail.isBlank()) {
-                markRead(safeId);
                 printLine(out, locale, "operator.reports.no_detail");
                 return 0;
             }
             var args = detailArgs(detail);
             var refused = args.isEmpty() ? ConsoleNotice.stripControlSequences(detail.trim()) : refusedDetail(args);
             if (refused != null) {
+                // Every text of a report that reaches the terminal is stripped, the refused path too.
                 err.println(MessageCatalogue.format(locale, "operator.reports.open_refused",
-                                    Map.of("id", reportId, "verb", refused)));
+                                    Map.of("id", ConsoleNotice.stripControlSequences(reportId),
+                                                        "verb", ConsoleNotice.stripControlSequences(refused))));
                 err.flush();
                 return 1;
             }
@@ -470,25 +516,52 @@ public final class ReportsCommand implements Callable<Integer> {
             }
             var raw = path.contains("?") ? path.substring(0, path.indexOf('?')) : path;
             var segments = new ArrayList<String>();
-            for (var part : raw.split("/")) {
-                if (!part.isBlank()) {
-                    segments.add(URLDecoder.decode(part, StandardCharsets.UTF_8));
+            try {
+                for (var part : raw.split("/")) {
+                    if (!part.isBlank()) {
+                        segments.add(URLDecoder.decode(part, StandardCharsets.UTF_8));
+                    }
                 }
+            } catch (IllegalArgumentException _) {
+                // A malformed escape names no view: the detail is refused as every other path.
+                return List.of(path);
             }
-            if (segments.size() == 4 && "api".equals(segments.get(0)) && "v1".equals(segments.get(1))) {
-                var id = segments.get(3);
-                return switch (segments.get(2)) {
-                    case "plans" -> List.of("plan", id);
-                    case "epics" -> List.of("epic", id);
+            if (segments.size() < 4 || !"api".equals(segments.get(0)) || !"v1".equals(segments.get(1))) {
+                return List.of(path);
+            }
+            var verb = viewVerb(segments.subList(2, segments.size()));
+            return verb.isEmpty() ? List.of(path) : verb;
+        }
+
+        /**
+         * @param segments the path below {@code /api/v1}
+         * @return the read verb of the view the path names, or nothing where no verb shows it
+         */
+        private static List<String> viewVerb(List<String> segments) {
+            var kind = segments.get(0);
+            var id = segments.get(1);
+            var plan = "plans".equals(kind);
+            var epic = "epics".equals(kind);
+            int size = segments.size();
+            if (size == 2) {
+                return switch (kind) {
+                    case "plans" -> List.of(VERB_PLAN, id);
+                    case "epics" -> List.of(VERB_EPIC, id);
                     case "projects" -> List.of("project", id);
-                    default -> List.of(path);
+                    default -> List.of();
                 };
             }
-            if (segments.size() == 5 && "api".equals(segments.get(0)) && "v1".equals(segments.get(1))
-                                && "plans".equals(segments.get(2)) && "completion".equals(segments.get(4))) {
-                return List.of("plan", "report", segments.get(3));
+            if (size == 3 && plan && "completion".equals(segments.get(2))) {
+                return List.of(VERB_PLAN, "report", id);
             }
-            return List.of(path);
+            // A decision below a plan or an epic is shown by that plan or epic.
+            if (size == 4 && (plan || epic) && "decisions".equals(segments.get(2))) {
+                return List.of(plan ? VERB_PLAN : VERB_EPIC, id);
+            }
+            if (size == 5 && plan && "tasks".equals(segments.get(2)) && "activity".equals(segments.get(4))) {
+                return List.of(VERB_PLAN, id, "--activity", segments.get(3));
+            }
+            return List.of();
         }
 
         private static @Nullable ReportItem parseItem(String bodyText) {

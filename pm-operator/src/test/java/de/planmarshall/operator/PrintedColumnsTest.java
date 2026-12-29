@@ -157,66 +157,39 @@ class PrintedColumnsTest {
     }
 
     @Test
-    @DisplayName("needs rows keep every later column at the same cell offset at 80 columns")
-    void needsRowsAlignAt80Columns() {
+    @DisplayName("needs rows keep every later column at the same cell offset and cut nothing")
+    void needsRowsAlign() {
         int exitCode = execute("needs");
         var lines = out.toString().lines().filter(line -> !line.isBlank()).toList();
         var rows = lines.stream()
                             .filter(line -> !line.isBlank() && Character.isDigit(line.strip().charAt(0)))
                             .toList();
 
-        var actWidth = items.stream()
-                            .mapToInt(item -> TuiLayout.displayWidth(
-                                                MessageCatalogue.format("de",
-                                                                    "operator.overview.act." + item.kind().value(),
-                                                                    Map.of())))
-                            .max().orElseThrow();
-        var maxCommand = items.stream()
-                            .mapToInt(item -> TuiLayout.displayWidth(OverviewFormatting.formatNeedsItemCommand(item)))
-                            .max().orElseThrow();
-        int subjectWidth = 80 - (28 + actWidth + maxCommand);
-        int actStart = 3;
-        int idStart = actStart + actWidth + 1;
-        int scopeStart = idStart + 6 + 1;
-        int subjectStart = scopeStart + 8 + 1;
-        int ageStart = subjectStart + subjectWidth + 1;
-        int commandStart = ageStart + 6 + 1;
-
         assertAll(
                             () -> assertEquals(0, exitCode, err.toString()),
                             () -> assertEquals(items.size(), rows.size(), String.join("\n", lines)),
-                            () -> assertTrue(subjectWidth > 0, "the subject keeps room"),
-                            () -> assertTrue(items.stream().allMatch(item -> rows.stream().anyMatch(line ->
-                                                                    line.indexOf(OverviewFormatting.formatNeedsItemCommand(item)) > 0)),
-                                                String.join("\n", lines)));
+                            () -> assertTrue(rows.stream().noneMatch(row -> row.contains("\u2026")), rows.toString()));
+        var commandStarts = new ArrayList<Integer>();
         for (int index = 0; index < items.size(); index++) {
-            final int rowIndex = index;
             var item = items.get(index);
             var line = rows.get(index);
             var act = MessageCatalogue.format("de", "operator.overview.act." + item.kind().value(), Map.of());
-            var expectedId = item.kind() == NeedsOperatorKind.DECISION ? decisionId : "";
-            var scope = MessageCatalogue.format("de", "common.kind.plan", Map.of());
             var age = Display.duration("de", item.since(), CLOCK);
             var command = OverviewFormatting.formatNeedsItemCommand(item);
+            commandStarts.add(TuiLayout.displayWidth(line.substring(0, line.lastIndexOf(command))));
             assertAll(
-                                () -> assertTrue(TuiLayout.displayWidth(line) <= 80, line),
-                                () -> assertEquals(String.valueOf(rowIndex + 1),
-                                                    line.substring(0, actStart).strip()),
-                                () -> assertEquals(act, line.substring(actStart, actStart + actWidth).strip()),
-                                () -> assertEquals(expectedId, line.substring(idStart, idStart + 6).strip()),
-                                () -> assertEquals(scope, line.substring(scopeStart, scopeStart + 8).strip()),
-                                () -> assertFalse(line.substring(subjectStart, ageStart).isBlank(), line),
-                                () -> assertEquals(age, line.substring(ageStart, commandStart - 1).strip()),
-                                () -> assertEquals(80 - maxCommand,
-                                                    TuiLayout.displayWidth(line.substring(0, line.indexOf(command))),
-                                                    "the rendered line places the command at the 80-column budget: " + line),
+                                () -> assertTrue(line.strip().startsWith((items.indexOf(item) + 1) + " " + act), line),
+                                () -> assertTrue(line.contains(item.plan().title()), line),
+                                () -> assertTrue(line.contains(" " + age + " "), line),
                                 () -> assertTrue(line.endsWith(command), line));
         }
+        assertEquals(1, commandStarts.stream().distinct().count(),
+                            "the commands start in one column: " + String.join("\n", rows));
     }
 
     @Test
-    @DisplayName("status plan rows keep every later column at the same cell offset at 80 columns")
-    void statusRowsAlignAt80Columns() {
+    @DisplayName("status plan rows keep every later column at the same cell offset, the title column as wide as the longest title")
+    void statusRowsAlign() {
         int exitCode = execute("status");
         var lines = out.toString().lines().toList();
 
@@ -234,9 +207,7 @@ class PrintedColumnsTest {
         int stateWidth = states.stream().mapToInt(TuiLayout::displayWidth).max().orElseThrow();
         int indentWidth = 5;
         int wordWidth = TuiLayout.displayWidth(MessageCatalogue.format("de", "common.kind.plan", Map.of()));
-        int titleWidth = Math.max(1, 80 - (indentWidth + markerWidth + wordWidth + 2 + 3 + phaseWidth + 3
-                            + stateWidth));
-        int fieldWidth = Math.min(30, titleWidth);
+        int fieldWidth = Math.min(30, titles.stream().mapToInt(TuiLayout::displayWidth).max().orElseThrow());
         int wordStart = indentWidth + markerWidth;
         int titleStart = wordStart + wordWidth + 2;
         int phaseStart = titleStart + fieldWidth + 3;
@@ -257,67 +228,6 @@ class PrintedColumnsTest {
             var plan = detail.plans().get(rowIndex);
             var marker = "! " + ConsolePrompt.kindWord("de", plan.needsOperatorKind());
             assertAll(
-                                () -> assertTrue(TuiLayout.displayWidth(line) <= 80, line),
-                                () -> assertTrue(line.startsWith("     " + marker), line),
-                                () -> assertEquals(MessageCatalogue.format("de", "common.kind.plan", Map.of()),
-                                                    line.substring(wordStart, wordStart + wordWidth), line),
-                                () -> assertEquals(title, line.substring(titleStart, titleStart + title.length()),
-                                                    line),
-                                () -> assertEquals(plan.currentPhase(),
-                                                    line.substring(phaseStart, phaseStart + phaseWidth).strip(),
-                                                    line),
-                                () -> assertTrue(line.substring(stateStart)
-                                                                        .startsWith(OverviewFormatting.formatPhaseState("de",
-                                                                                            plan.phaseState(), plan.pausingPoint())),
-                                                    line));
-        }
-    }
-
-    @Test
-    @DisplayName("status plan rows keep every later column at the same cell offset at 120 columns")
-    void statusRowsAlignAt120Columns() {
-        var text = new StatusCommand(context()).renderPlanRows(detail, "de", false, 120);
-        var lines = text.lines().toList();
-
-        var labels = new ArrayList<String>();
-        var phases = new ArrayList<String>();
-        var states = new ArrayList<String>();
-        for (var plan : detail.plans()) {
-            labels.add(ConsolePrompt.kindWord("de", plan.needsOperatorKind()));
-            phases.add(plan.currentPhase());
-            states.add(OverviewFormatting.formatPhaseState("de", plan.phaseState(), plan.pausingPoint()));
-        }
-        int labelWidth = Math.max(8, labels.stream().mapToInt(TuiLayout::displayWidth).max().orElseThrow());
-        int markerWidth = 2 + labelWidth + 1;
-        int phaseWidth = phases.stream().mapToInt(TuiLayout::displayWidth).max().orElseThrow();
-        int stateWidth = states.stream().mapToInt(TuiLayout::displayWidth).max().orElseThrow();
-        int indentWidth = 5;
-        int wordWidth = TuiLayout.displayWidth(MessageCatalogue.format("de", "common.kind.plan", Map.of()));
-        int titleWidth = Math.max(1, 120 - (indentWidth + markerWidth + wordWidth + 2 + 3 + phaseWidth + 3
-                            + stateWidth));
-        int fieldWidth = Math.min(30, titleWidth);
-        int wordStart = indentWidth + markerWidth;
-        int titleStart = wordStart + wordWidth + 2;
-        int phaseStart = titleStart + fieldWidth + 3;
-        int stateStart = phaseStart + phaseWidth + 3;
-
-        assertAll(
-                            () -> assertEquals(detail.plans().size(), lines.stream()
-                                                .filter(line -> line.contains("Plan  ")).count(), text),
-                            () -> assertTrue(text.contains("braucht eine Korrektur"), text),
-                            () -> assertTrue(text.contains("! Entscheidung"), text),
-                            () -> assertTrue(text.contains(
-                                                MessageCatalogue.format("de", "overview.needs.landing_failed",
-                                                                    Map.of())), text));
-        for (int index = 0; index < detail.plans().size(); index++) {
-            final int rowIndex = index;
-            var title = titles.get(rowIndex);
-            var line = lines.stream().filter(candidate -> candidate.contains("Plan  " + title))
-                                .findFirst().orElseThrow();
-            var plan = detail.plans().get(rowIndex);
-            var marker = "! " + ConsolePrompt.kindWord("de", plan.needsOperatorKind());
-            assertAll(
-                                () -> assertTrue(TuiLayout.displayWidth(line) <= 120, line),
                                 () -> assertTrue(line.startsWith("     " + marker), line),
                                 () -> assertEquals(MessageCatalogue.format("de", "common.kind.plan", Map.of()),
                                                     line.substring(wordStart, wordStart + wordWidth), line),

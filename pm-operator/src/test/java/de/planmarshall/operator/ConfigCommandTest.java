@@ -966,6 +966,66 @@ class ConfigCommandTest {
         assertTrue(out.toString().contains("--allow was not used"), out.toString());
     }
 
+    private int executeWithLocale(String locale, String... args) {
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            new ClientEnvironment(locale, false, List.of(), Map.of()), null, null);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    private void serveSettings() throws IOException {
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                response.json(200, SETTINGS);
+            } else if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":5}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("the rows of config documents start their texts in one column (CR2-044)")
+    void documentsRowsAlign(String locale) throws Exception {
+        serveSettings();
+
+        int code = executeWithLocale(locale, "config", "documents", "--mode", "copy", "--yes");
+        var offsets = new ArrayList<Integer>();
+        for (var mode : List.of("copy", "move", "ask")) {
+            var text = MessageCatalogue.format(locale, "onboard.settings.documents." + mode + "_text", Map.of());
+            offsets.add(out.toString().lines().filter(line -> line.contains(text)).findFirst()
+                                .map(line -> line.indexOf(text)).orElse(-1));
+        }
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(offsets.getFirst() > 0, out.toString()),
+                            () -> assertEquals(1, offsets.stream().distinct().count(), out.toString()));
+    }
+
+    @Test
+    @DisplayName("the rows of config cleanup start their values in one column (CR2-044)")
+    void cleanupRowsAlign() throws Exception {
+        serveSettings();
+
+        int code = execute("config", "cleanup", "--no-input");
+        var offsets = new ArrayList<Integer>();
+        for (var kind : List.of("plans", "epics", "logs", "reports", "unenrolled", "remind")) {
+            var label = MessageCatalogue.format("en", "operator.cleanup.durations.kind." + kind, Map.of());
+            out.toString().lines().filter(line -> line.matches("\\s+\\d+\\) " + label + " .*")).findFirst()
+                                .ifPresent(line -> {
+                                    int end = line.indexOf(label) + label.length();
+                                    offsets.add(end + line.substring(end).length() - line.substring(end).stripLeading().length());
+                                });
+        }
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(offsets.size() > 2, out.toString()),
+                            () -> assertEquals(1, offsets.stream().distinct().count(), out.toString()));
+    }
+
     @Test
     @DisplayName("config documents updates documents mode")
     void configDocuments() throws Exception {
@@ -1408,7 +1468,7 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("Archived plans   after 90 days"), out.toString()),
+                            () -> assertTrue(out.toString().contains("Archived plans       after 90 days"), out.toString()),
                             () -> assertTrue(out.toString().contains("project pm"), out.toString()));
     }
 

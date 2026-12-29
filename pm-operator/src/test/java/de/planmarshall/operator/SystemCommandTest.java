@@ -236,6 +236,31 @@ class SystemCommandTest {
     }
 
     @Test
+    @DisplayName("the last line is introduced, and the calls of the models stand right-aligned in one column (CR2-047)")
+    void footerIsIntroducedAndModelRowsAlign() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var jsonText = JsonTree.write(sampleSnapshot().toMap());
+        fixture.start((request, response) -> {
+            if (request.target().startsWith("/api/v1/system")) {
+                response.json(200, jsonText);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("system");
+        var lines = out.toString().lines().map(TestText::plain).filter(line -> !line.isBlank()).toList();
+        var modelRows = lines.stream().filter(line -> line.contains(" calls   tokens")).toList();
+        var offsets = modelRows.stream().map(line -> line.indexOf(" calls   tokens")).distinct().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(lines.getLast().startsWith("\u2192 more: plans \u00b7 cleanup"), lines.getLast()),
+                            () -> assertTrue(modelRows.size() >= 2, out.toString()),
+                            () -> assertEquals(1, offsets.size(), "the calls end in one column: " + modelRows));
+    }
+
+    @Test
     @DisplayName("system passes --window and --project query parameters")
     void systemWithWindowAndProject() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);

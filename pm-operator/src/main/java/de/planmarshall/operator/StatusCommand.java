@@ -165,23 +165,35 @@ final class StatusCommand implements Callable<Integer> {
             return 0;
         }
 
-        var buffer = new StringWriter();
-        renderStatus(new PrintWriter(buffer), status);
-        printFitted(out, buffer.toString());
+        if (watch) {
+            return PrintedWatch.follow(context, out, "status --watch", PrintedWatch::changesStatus,
+                                () -> printWhole(out, null));
+        }
+        printWhole(out, status);
         return 0;
     }
 
     /**
-     * Prints the rendered status lines fitted to 80 columns, so a long title or URL never wraps
-     * inside a printed line ({@code 15-overview.adoc#status-tree}).
+     * Prints the status, every line whole: the one writer breaks a line at the terminal's width,
+     * so no title, warning or URL is cut here ({@code 03-dialogues.adoc}, Width).
      *
-     * @param out  the command's writer
-     * @param text the rendered text
+     * @param out    the command's writer
+     * @param status the status as read, or {@code null} to read it again
+     * @throws IOException when the runtime cannot be read
      */
-    private void printFitted(PrintWriter out, String text) {
-        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        for (var line : text.lines().toList()) {
-            out.println(OverviewFormatting.fitPrintedLine(line, 80, ascii));
+    private void printWhole(PrintWriter out, @Nullable Map<String, Object> status) throws IOException {
+        var shown = status;
+        if (shown == null) {
+            var read = readProjectStatus();
+            shown = JsonTree.asObject(JsonTree.parse(read.body()));
+            if (shown == null) {
+                throw new OperatorRefusedException("status", read);
+            }
+        }
+        var buffer = new StringWriter();
+        renderStatus(new PrintWriter(buffer), shown);
+        for (var line : buffer.toString().lines().toList()) {
+            out.println(line.stripTrailing());
         }
         out.flush();
     }
@@ -209,7 +221,7 @@ final class StatusCommand implements Callable<Integer> {
             out.println(MessageCatalogue.format(locale, "operator.needs.title",
                                 Map.of(TOTAL, scoped ? items.size() : load.total())));
             var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(), 80, ascii)) {
+            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(), ascii)) {
                 out.println(row);
             }
         }
@@ -542,9 +554,11 @@ final class StatusCommand implements Callable<Integer> {
         return MessageCatalogue.format(locale, "operator.status.runtime", Map.of(
                             VERSION, version,
                             "time", runningSince,
-                            "workers", workers,
-                            "slots", slots,
-                            TOTAL, total));
+                            "workers", workers))
+                            + System.lineSeparator() + "  "
+                            + MessageCatalogue.format(locale, "operator.status.build_slots", Map.of(
+                                                "slots", slots,
+                                                TOTAL, total));
     }
 
     private void renderOverviewTree(PrintWriter out, Map<String, Object> status, List<ProjectSummary> projects) {
@@ -585,26 +599,24 @@ final class StatusCommand implements Callable<Integer> {
             details.put(p.projectId(), fetchProjectDetail(p.projectId()));
         }
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        var columns = statusColumns(details, groupByEpic, locale, ascii, 80);
+        var columns = statusColumns(details, locale, ascii);
         for (var p : filteredProjects) {
             renderProjectNode(out, p, groupByEpic, locale, details.get(p.projectId()), columns, ascii);
         }
     }
 
     /**
-     * Renders the project's plan rows in German at a given width for the layout tests of the
-     * printed columns.
+     * Renders the project's plan rows for the layout tests of the printed columns.
      *
      * @param detail the project's detail
      * @param locale the interface locale
      * @param ascii  whether the output alphabet is ASCII
-     * @param width  the printed width in columns
      * @return the rendered plan rows
      */
-    String renderPlanRows(ProjectDetailResponse detail, String locale, boolean ascii, int width) {
+    String renderPlanRows(ProjectDetailResponse detail, String locale, boolean ascii) {
         var out = new StringWriter();
         var writer = new PrintWriter(out);
-        var columns = statusColumns(Map.of(detail.projectId(), detail), false, locale, ascii, width);
+        var columns = statusColumns(Map.of(detail.projectId(), detail), locale, ascii);
         for (var plan : detail.plans()) {
             renderPlanRow(writer, plan, PLAN_INDENT, locale, columns, ascii);
         }
@@ -632,21 +644,17 @@ final class StatusCommand implements Callable<Integer> {
      * The widest label and value of each column of the printed status tree, so every later column
      * starts at the same cell offset on every row whatever the German kind label's width.
      *
-     * @param details    the details by project id
-     * @param groupByEpic whether the tree is grouped by epic (child rows carry the branch indent)
-     * @param locale      the interface locale
-     * @param ascii       whether the output alphabet is ASCII
-     * @param width       the printed width in columns
+     * @param details the details by project id
+     * @param locale  the interface locale
+     * @param ascii   whether the output alphabet is ASCII
      * @return the column widths
      */
-    private StatusColumns statusColumns(Map<String, @Nullable ProjectDetailResponse> details,
-                        boolean groupByEpic, String locale, boolean ascii, int width) {
+    private StatusColumns statusColumns(Map<String, @Nullable ProjectDetailResponse> details, String locale,
+                        boolean ascii) {
         int labelWidth = 8;
         int phaseWidth = 0;
         int stateWidth = 0;
-        var planWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_PLAN, Map.of()));
-        var epicWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()));
-        int wordWidth = Math.max(TuiLayout.displayWidth(planWord), TuiLayout.displayWidth(epicWord));
+        int titleWidth = 1;
         for (var detail : details.values()) {
             if (detail == null) {
                 continue;
@@ -658,6 +666,8 @@ final class StatusCommand implements Callable<Integer> {
                 }
                 var phase = printed(ascii, OutputSafety.stripControlSequences(plan.currentPhase()));
                 phaseWidth = Math.max(phaseWidth, TuiLayout.displayWidth(phase));
+                titleWidth = Math.max(titleWidth, TuiLayout.displayWidth(
+                                    printed(ascii, OutputSafety.stripControlSequences(plan.title()))));
                 var state = printed(ascii, OverviewFormatting.formatPhaseState(locale, plan.phaseState(),
                                     plan.pausingPoint()));
                 stateWidth = Math.max(stateWidth, TuiLayout.displayWidth(state));
@@ -667,18 +677,19 @@ final class StatusCommand implements Callable<Integer> {
                     labelWidth = Math.max(labelWidth, TuiLayout.displayWidth(
                                         printed(ascii, needsLabel(locale, epic.needsOperatorKind()))));
                 }
+                var mark = epic.mark() == null ? 0 : epic.mark().bracketed().length() + 1;
+                titleWidth = Math.max(titleWidth, mark + TuiLayout.displayWidth(
+                                    printed(ascii, OutputSafety.stripControlSequences(epic.title()))));
             }
         }
         int markerWidth = 2 + labelWidth + 1;
-        int indentWidth = groupByEpic ? 11 : PLAN_INDENT.length();
-        int sepWidth = TuiLayout.displayWidth(printed(ascii, Glyphs.SEP));
-        int base = indentWidth + markerWidth + wordWidth + 2 + 3 + phaseWidth + sepWidth + stateWidth;
-        int titleWidth = Math.max(1, width - base);
-        return new StatusColumns(labelWidth, markerWidth, phaseWidth, stateWidth, titleWidth, width);
+        // The title column is as wide as its longest title, and never wider than the 30 cells the
+        // design draws: a longer title stands whole and moves only its own row.
+        return new StatusColumns(labelWidth, markerWidth, phaseWidth, stateWidth, Math.min(30, titleWidth));
     }
 
     private record StatusColumns(int labelWidth, int markerWidth, int phaseWidth, int stateWidth,
-    int titleWidth, int width) {
+    int titleWidth) {
     }
 
     private static boolean planNeeds(ActivePlanSummary plan) {
@@ -691,18 +702,20 @@ final class StatusCommand implements Callable<Integer> {
 
     private void renderProjectNode(PrintWriter out, ProjectSummary p, boolean groupByEpic, String locale,
                         @Nullable ProjectDetailResponse detail, StatusColumns columns, boolean ascii) {
-        String markerCol;
-        if (p.needsOperatorCount() > 0) {
-            markerCol = String.format("! %-2d ", p.needsOperatorCount());
-        } else if (p.setupNeedsOperator()) {
-            markerCol = "! 1  ";
-        } else {
-            markerCol = PLAN_INDENT;
+        // What the count counts is said in words, as the explorer says it; a setup that needs the
+        // operator is one need.
+        int needs = p.needsOperatorCount() > 0 ? p.needsOperatorCount() : p.setupNeedsOperator() ? 1 : 0;
+        var facts = new ArrayList<String>();
+        facts.add(OverviewFormatting.marked(p.mark(), OutputSafety.stripControlSequences(p.displayName())));
+        if (needs > 0) {
+            facts.add(MessageCatalogue.format(locale, "project.explorer.needs_you", Map.of("count", needs)));
         }
-
-        var pName = OverviewFormatting.marked(p.mark(), OutputSafety.stripControlSequences(p.displayName()));
         var counts = countsPart(p, locale);
-        out.printf("%s%s " + Glyphs.DOT + " %s%n", markerCol, pName, counts);
+        if (!counts.isEmpty()) {
+            facts.add(counts);
+        }
+        // A separator stands only before a fact that follows it.
+        out.printf("%s%s%n", needs > 0 ? "!    " : PLAN_INDENT, String.join(" " + Glyphs.DOT + " ", facts));
 
         if (detail == null) {
             return;
@@ -762,36 +775,33 @@ final class StatusCommand implements Callable<Integer> {
                             : " ".repeat(columns.markerWidth());
 
         var phase = printed(ascii, OutputSafety.stripControlSequences(plan.currentPhase()));
-        var phaseCell = padStatusCell(phase, columns.phaseWidth(), ascii);
+        var phaseCell = padStatusCell(phase, columns.phaseWidth());
         var rawState = plan.phaseState();
         var stateKey = "waiting_for_you".equals(rawState) ? "waiting" : rawState;
         var timeInPhase = Display.duration(locale, plan.phaseEnteredAt(), context.clock());
         var timePart = timeInPhase.isEmpty() ? "" : printed(ascii, Glyphs.SEP + timeInPhase);
         var state = printed(ascii, OverviewFormatting.formatPhaseState(locale, rawState, plan.pausingPoint()));
-        var stateCell = padStatusCell(state, columns.stateWidth(), ascii);
+        var stateCell = padStatusCell(state, columns.stateWidth());
         var role = stateRole(stateKey);
         var paintedState = role == null ? stateCell : style.paint(role, stateCell);
         var planWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_PLAN, Map.of()));
         var indent = printed(ascii, baseIndent);
-        int fieldWidth = Math.min(30, columns.titleWidth());
-        var title = OverviewFormatting.fitPrintedLine(
-                            OutputSafety.stripControlSequences(plan.title()), fieldWidth, ascii);
-        var titleField = title + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(title)));
+        var title = printed(ascii, OutputSafety.stripControlSequences(plan.title()));
+        var titleField = title
+                            + " ".repeat(Math.max(0, columns.titleWidth() - TuiLayout.displayWidth(title)));
         var prefix = String.format("%s%s%s  %s   %s" + Glyphs.SEP, indent, printedMarker, planWord, titleField,
                             phaseCell);
         var paintedPrefix = needs
                             ? OperatorStyle.highlight(prefix, printedMarker, Style.Role.ATTENTION, style, 0)
                             : prefix;
-        var fittedTime = TuiLayout.displayWidth(prefix) + TuiLayout.displayWidth(stateCell)
-                            + TuiLayout.displayWidth(timePart) <= columns.width() ? timePart : "";
-        out.printf("%s%s%s%n", paintedPrefix, paintedState, fittedTime);
+        // The state stands with its time in the phase on every row, whatever the row's width.
+        out.printf("%s%s%s%n", paintedPrefix, paintedState, timePart);
 
         renderPlanDetails(out, plan, baseIndent, locale);
     }
 
-    private static String padStatusCell(String value, int width, boolean ascii) {
-        var shown = OverviewFormatting.fitPrintedLine(value, width, ascii);
-        return shown + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(shown)));
+    private static String padStatusCell(String value, int width) {
+        return value + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(value)));
     }
 
     private static String printed(boolean ascii, String text) {
@@ -889,8 +899,8 @@ final class StatusCommand implements Callable<Integer> {
             ));
             var epicWord = printed(ascii, MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()));
             // The mark takes its cells from the title field, so it never widens the row.
-            int fieldWidth = Math.clamp((long) columns.titleWidth() - TuiLayout.displayWidth(mark), 1, 30);
-            var shownTitle = OverviewFormatting.fitPrintedLine(epicTitle, fieldWidth, ascii);
+            int fieldWidth = Math.max(1, columns.titleWidth() - TuiLayout.displayWidth(mark));
+            var shownTitle = printed(ascii, epicTitle);
             var titleField = shownTitle
                                 + " ".repeat(Math.max(0, fieldWidth - TuiLayout.displayWidth(shownTitle)));
             out.printf("     %s%s%s  %s   %s%n", epicMarker, mark, epicWord, titleField, printed(ascii, plansCount));
@@ -1027,13 +1037,13 @@ final class StatusCommand implements Callable<Integer> {
 
     static String render(Map<String, Object> status, String locale, Clock clock) {
         var text = new StringBuilder();
-        line(text, locale, "runtime", RUNNING);
-        line(text, locale, VERSION, status.get(VERSION));
-        line(text, locale, "pid", status.get("pid"));
-        line(text, locale, "listener", status.get("listener"));
-        line(text, locale, "socket", status.get("socket_path"));
-        line(text, locale, "started", formatMoment(locale, status.get("started_at"), clock));
-        line(text, locale, "web", WebCommand.describe(locale, JsonTree.object(status, "web")));
+        line(text, "runtime", lifecycleWord(locale, status));
+        line(text, VERSION, status.get(VERSION));
+        line(text, "pid", status.get("pid"));
+        line(text, "listener", status.get("listener"));
+        line(text, "socket", status.get("socket_path"));
+        line(text, "started", formatMoment(locale, status.get("started_at"), clock));
+        line(text, "web", WebCommand.describe(locale, JsonTree.object(status, "web")));
         return text.toString();
     }
 
@@ -1048,8 +1058,36 @@ final class StatusCommand implements Callable<Integer> {
         return Display.time(locale, instant, Display.TimeStyle.SHORT, clock);
     }
 
-    private static void line(StringBuilder text, String locale, String label, @Nullable Object value) {
-        var none = MessageCatalogue.format(locale, "common.none", Map.of());
-        text.append(String.format("%-9s %s%n", label, value == null ? none : value));
+    /**
+     * The state of the runtime as the first line of the short status names it: the lifecycle state
+     * while the runtime serves one other than running, with what is left of a drain
+     * ({@code 25-system.adoc#commands}).
+     *
+     * @param locale the interface locale
+     * @param status the status as read
+     * @return the word of the state
+     */
+    private static String lifecycleWord(String locale, Map<String, Object> status) {
+        var rawState = JsonTree.string(status, KEY_STATE);
+        if (rawState == null) {
+            rawState = JsonTree.string(status, "lifecycle_state");
+        }
+        if (rawState == null || RUNNING.equalsIgnoreCase(rawState)) {
+            return RUNNING;
+        }
+        var stateKey = "system.lifecycle." + rawState.toLowerCase(Locale.ROOT);
+        var word = MessageCatalogue.hasKey(locale, stateKey)
+                            ? MessageCatalogue.format(locale, stateKey, Map.of())
+                            : TerminalSanitizer.sanitizeLine(rawState);
+        var remaining = JsonTree.integer(status, "drain_remaining_count");
+        return MessageCatalogue.format(locale, "system.lifecycle.line",
+                            Map.of(KEY_STATE, word, "finish", remaining != null ? remaining : 0));
+    }
+
+    /** A row of the short status; a value the runtime does not serve has no row. */
+    private static void line(StringBuilder text, String label, @Nullable Object value) {
+        if (value != null) {
+            text.append(String.format("%-9s %s%n", label, value));
+        }
     }
 }

@@ -32,6 +32,12 @@ import org.junit.jupiter.api.Test;
 class GlyphsTest {
 
     @Test
+    @DisplayName("the hourglass of a catalogue text has a plain form and never turns into '?'")
+    void hourglassHasItsPlainForm() {
+        assertEquals("~ Qualification", Glyphs.ascii("\u23f3 Qualification"));
+    }
+
+    @Test
     @DisplayName("each documented glyph has its ASCII fallback")
     void documentedFallbacks() {
         assertEquals(">", Glyphs.ascii("\u25b8"));

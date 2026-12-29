@@ -225,8 +225,10 @@ public final class ProjectsCommand implements Callable<Integer> {
             return;
         }
 
-        out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "project.explorer.title", Map.of())));
-        out.println(style.paint(Style.Role.MUTED, Glyphs.RULE.repeat(77)));
+        var title = MessageCatalogue.format(locale, "project.explorer.title", Map.of());
+        out.println(style.paint(Style.Role.PLACE, title));
+        // The rule is as wide as the title it underlines: no line of a print has a fixed width.
+        out.println(style.paint(Style.Role.MUTED, Glyphs.RULE.repeat(TuiLayout.displayWidth(title))));
 
         // As soon as one row carries a mark, a row without one keeps that column empty.
         var unmarked = explorer.allProjects().stream()

@@ -256,9 +256,8 @@ class IdentityMarkTerminalTest {
         }
 
         @Test
-        @DisplayName("status by epic takes the mark's cells from a cut title, so a mark never widens the row")
+        @DisplayName("status by epic leads a marked epic's row with its mark and keeps a long title whole")
         void markedEpicLineIsNoWider() throws Exception {
-            // A long phase leaves the title less than its 30 cells, so the row has nothing to spare.
             var phase = Generators.letterStrings(20, 20).next().toLowerCase(Locale.ROOT);
             var longTitle = "Marked " + Generators.letterStrings(40, 40).next();
             var longPlainTitle = "Unmarked " + Generators.letterStrings(40, 40).next();
@@ -280,8 +279,8 @@ class IdentityMarkTerminalTest {
             var plainRow = lineWith(output, "Unmarked ");
             assertAll(
                                 () -> assertTrue(markedRow.strip().startsWith(epicBracket()), output),
-                                () -> assertEquals(plainRow.length(), markedRow.length(), output),
-                                () -> assertTrue(markedRow.length() <= 80, output));
+                                () -> assertTrue(markedRow.contains(longTitle), output),
+                                () -> assertTrue(plainRow.contains(longPlainTitle), output));
         }
 
         @Test

@@ -29,6 +29,7 @@ import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.operator.dialogue.PromptKeys;
+import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -262,12 +263,20 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                             : MessageCatalogue.format(locale, "operator.cleanup.durations.title_project",
                             Map.of("project", OutputSafety.stripControlSequences(project))));
         var kinds = project == null ? MACHINE_KINDS : PROJECT_KINDS;
+        // The label is a column as wide as its longest cell, so every value starts at one position.
+        var labels = new LinkedHashMap<String, String>();
+        int labelWidth = 0;
+        for (var kind : kinds) {
+            var label = MessageCatalogue.format(locale, "operator.cleanup.durations.kind." + kind, Map.of());
+            labels.put(kind, label);
+            labelWidth = Math.max(labelWidth, TuiLayout.displayWidth(label));
+        }
         int index = 1;
         for (var kind : kinds) {
+            var label = Objects.requireNonNull(labels.get(kind), "label");
             out.println(MessageCatalogue.format(locale, "operator.cleanup.durations.row", Map.of(
                                 "index", index++,
-                                "label", MessageCatalogue.format(locale,
-                                                    "operator.cleanup.durations.kind." + kind, Map.of()),
+                                "label", label + " ".repeat(labelWidth - TuiLayout.displayWidth(label)),
                                 VALUE, rendered(locale, Objects.requireNonNullElse(durations.get(kind),
                                 CleanupDurations.DEFAULT_DAYS)))));
         }

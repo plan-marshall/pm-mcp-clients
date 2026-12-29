@@ -75,7 +75,7 @@ public final class PlanViewFormatting {
      * @param state  the node state
      * @return the short closed word the state column carries ({@code running}, {@code done}, ...)
      */
-    static String shortState(String locale, NodeState state) {
+    public static String shortState(String locale, NodeState state) {
         return MessageCatalogue.format(locale, shortKey(state), Map.of());
     }
 
@@ -120,7 +120,7 @@ public final class PlanViewFormatting {
      * @param state  the state value the runtime reported
      * @return the localized state label
      */
-    static String phaseState(String locale, @Nullable String state) {
+    public static String phaseState(String locale, @Nullable String state) {
         var clean = state != null ? state : RUNNING;
         return switch (clean.toLowerCase(Locale.ROOT)) {
             case "done" -> MessageCatalogue.format(locale, "plan.node.state.done", Map.of());

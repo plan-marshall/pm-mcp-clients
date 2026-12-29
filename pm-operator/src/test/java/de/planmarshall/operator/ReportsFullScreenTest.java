@@ -212,6 +212,7 @@ class ReportsFullScreenTest {
     private final List<String> readIds = Collections.synchronizedList(new ArrayList<>());
     private final List<String> bulkReads = Collections.synchronizedList(new ArrayList<>());
     private final AtomicBoolean failReads = new AtomicBoolean(false);
+    private final List<String> requested = Collections.synchronizedList(new ArrayList<>());
 
     @BeforeEach
     void setUp() throws IOException {
@@ -228,6 +229,7 @@ class ReportsFullScreenTest {
 
     private void handle(FakeRuntimeServer.Request request, FakeRuntimeServer.Response response) throws IOException {
         var path = request.target();
+        requested.add(path);
         if ("/api/v1/status".equals(path)) {
             response.json(200, STATUS_JSON);
         } else if ("/api/v1/projects".equals(path)) {
@@ -435,6 +437,27 @@ class ReportsFullScreenTest {
 
             virtual.typeUntil("\u001b", () -> shows(virtual, "Reports \u00b7 3 unread"));
             await(() -> !shows(virtual, "\u25ab fix-relay"));
+
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+    @Test
+    @DisplayName("Enter on a report whose plan cannot be shown stays on the list and leaves the report unread (CR2-267)")
+    void keepsAReportWhosePlanCannotBeShown() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var context = createContext(virtual);
+            var thread = startAndOpenReports(virtual, createApp(context, virtual));
+
+            await(() -> selectedRow(virtual).contains("fix-relay"));
+            virtual.typeUntil("j", () -> selectedRow(virtual).contains("relay-token-store"));
+            virtual.type("\r");
+            await(() -> requested.stream().anyMatch(path -> path.startsWith("/api/v1/plans/relay-token-store")));
+            // The report's own details open only while the list is still the level and holds it.
+            virtual.typeUntil("?", () -> shows(virtual, "Esc close") && shows(virtual, "rep-0143"));
+
+            assertFalse(readIds.contains("rep-0143"), readIds.toString());
 
             virtual.type("q");
             join(thread);
