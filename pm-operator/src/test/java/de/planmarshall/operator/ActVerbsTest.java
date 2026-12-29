@@ -401,7 +401,8 @@ class ActVerbsTest {
         void reasonArrivesAsTyped(String pattern) throws Exception {
             var typed = pattern.formatted(reason);
             servePlan(planActions("running", "", CANCEL), false, "[]");
-            virtual.type(typed + "\ny\n");
+            // The ? is explained and asked again: it is the line before, which !! and !$ would refer to.
+            virtual.type("?\n" + typed + "\ny\n");
 
             int code = execute("plan", CANCEL, plan);
 
