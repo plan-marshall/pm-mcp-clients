@@ -521,6 +521,10 @@ final class ChatStreamFollower implements AutoCloseable {
         }
         state.awaited = settled.awaited();
         state.awaitedSinceStart = settled.sinceStart();
+        if (settled.sinceStart()) {
+            // What the queue held since that start agreed with the text: a reply begun again begins with it too.
+            state.matchedSinceStart.append(writing.text(), 0, writing.text().length() - settled.awaited().length());
+        }
         var outcome = following(session);
         if (!state.completed) {
             // The chat showed this text and the transcript left it to the follower: it is not lost with the stream.

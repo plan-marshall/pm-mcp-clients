@@ -494,6 +494,27 @@ class ChatStreamFollowerTest {
         }
 
         @Test
+        @DisplayName("begun again with a piece that agrees already in the stream: the new text keeps that piece too")
+        void begunAgainAfterAQueuedPieceThatAgrees() throws Exception {
+            var alike = first.substring(0, 4);
+            var shown = alike + Generators.letterStrings(4, 8).next() + "9";
+            serve(Arrays.asList(null, alike), true, List.of(first.substring(4) + "\n", second + "\n", third + "\n"));
+            try (var follower = open()) {
+                var writing = writing(shown);
+
+                // The start, the piece and the two foreign pieces sent with it wait; the chat is settled once.
+                awaitWaiting(follower, 4);
+                var held = follower.settleQueuedPieces("C-1", writing);
+                settled.countDown();
+                var outcome = follower.followOpenReply(reader(), "C-1", writing, held, new HashSet<>());
+
+                assertAll(
+                                    () -> assertEquals(new ChatStreamFollower.OpenReply("", shown.substring(4), true), held),
+                                    () -> assertShownOnce(outcome, 1));
+            }
+        }
+
+        @Test
         @DisplayName("ended by the stream without its completion: the begun line the chat showed is not lost")
         void streamEndsWithoutCompletion() throws Exception {
             var begun = "Begun " + Generators.letterStrings(4, 8).next();
