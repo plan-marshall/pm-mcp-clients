@@ -357,4 +357,108 @@ class ConfigSettingsTest {
                             () -> assertFalse(parsed.aspects().isEmpty()),
                             () -> assertEquals(summary, parsed.aspects().getFirst().summary()));
     }
+
+    @Test
+    @DisplayName("a consent changed meanwhile is withdrawn again with --yes (CC-068)")
+    void consentConflictAppliedAgain() throws Exception {
+        var updates = new AtomicInteger();
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method())) {
+                response.json(200, SETTINGS);
+            } else if (updates.getAndIncrement() == 0) {
+                response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"kept\"}");
+            } else {
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":6}");
+            }
+        });
+
+        var code = run(context(""), "config", "consents", "--withdraw", "scan_harnesses", "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(2, updates.get()),
+                            () -> assertTrue(out.toString().contains("1 consent withdrawn"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a consent changed meanwhile and not applied again is not reported as done (CC-068)")
+    void consentConflictWithoutAnAnswerStops() throws Exception {
+        settings(409);
+
+        var context = new OperatorContext(fixture.environment(), tempDir, true);
+        var code = run(context, "config", "consents", "--withdraw", "scan_harnesses", "--yes");
+
+        assertAll(
+                            () -> assertEquals(PmOperator.EXIT_FAILURE, code, out.toString()),
+                            () -> assertFalse(out.toString().contains("consent withdrawn"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a kind that is not remembered is named in the refusal (CC-068)")
+    void consentKindNotRemembered() throws Exception {
+        settings(200);
+
+        var code = run(context(""), "config", "consents", "--withdraw", "model_advice");
+
+        assertAll(
+                            () -> assertEquals(PmOperator.EXIT_FAILURE, code),
+                            () -> assertTrue(err.toString().contains("No consent of the kind model_advice is remembered."),
+                                                err.toString()));
+    }
+
+    @Test
+    @DisplayName("a word that is no consent kind is a usage error that names the kinds (CC-068)")
+    void consentKindUnknown() throws Exception {
+        settings(200);
+        var word = Generators.letterStrings(5, 9).next() + "_x";
+
+        var code = run(context(""), "config", "consents", "--withdraw", word);
+
+        assertAll(
+                            () -> assertEquals(2, code),
+                            () -> assertTrue(err.toString().contains(word + " is not a value for --withdraw."),
+                                                err.toString()),
+                            () -> assertTrue(err.toString().replaceAll("\\s+", " ").contains("scan_harnesses"),
+                                                err.toString()));
+    }
+
+    @Test
+    @DisplayName("the documents conflict names the current mode in words (CC-069)")
+    void documentsConflictNamesTheModeInWords() throws Exception {
+        var updates = new AtomicInteger();
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method())) {
+                response.json(200, SETTINGS);
+            } else if (updates.getAndIncrement() == 0) {
+                response.json(409, "{\"applied\":false,\"conflict\":true,\"revision\":5,\"current_value\":\"copy\"}");
+            } else {
+                response.json(200, "{\"applied\":true,\"conflict\":false,\"revision\":6}");
+            }
+        });
+
+        var code = run(context(""), "config", "documents", "--mode", "move", "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("Changed meanwhile: it is now Copy."), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a documents conflict whose body cannot be read is the runtime's refusal, not a parser's sentence (CC-069)")
+    void documentsConflictWithABrokenBody() throws Exception {
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method())) {
+                response.json(200, SETTINGS);
+            } else {
+                response.send(409, "application/json", "not json");
+            }
+        });
+
+        var code = run(context(""), "config", "documents", "--mode", "move", "--yes");
+
+        assertAll(
+                            () -> assertEquals(PmOperator.EXIT_FAILURE, code),
+                            () -> assertTrue(err.toString().contains("✗ "), err.toString()),
+                            () -> assertFalse(err.toString().contains("documents:"), err.toString()));
+    }
 }

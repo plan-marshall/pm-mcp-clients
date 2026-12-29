@@ -81,6 +81,17 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
     }
 
     /**
+     * The refusal of a read whose answer this client cannot read.
+     *
+     * @param locale the interface locale
+     * @param level  the level the refusal belongs to
+     * @return the refusal's three lines
+     */
+    public static LoadRefusal unreadable(String locale, String level) {
+        return of(locale, (String) null, level);
+    }
+
+    /**
      * @return the refusal as one line of the status line: what happened and why
      */
     public String line() {

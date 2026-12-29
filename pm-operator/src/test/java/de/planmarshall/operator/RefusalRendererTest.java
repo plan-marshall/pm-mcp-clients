@@ -275,4 +275,31 @@ class RefusalRendererTest {
             assertFalse(line.contains("Exception"), "Should not leak exception name: " + line);
         }
     }
+
+    @Test
+    @DisplayName("a known code prints the detail the runtime sent between the cause and the fix (CC-022)")
+    void knownCodeCarriesTheRuntimesDetail() {
+        var detail = Generators.letterStrings(8, 20).next();
+
+        var lines = RefusalRenderer.renderLines("en", ApiErrorCode.INVALID_ARGUMENTS, detail, Map.of());
+
+        assertEquals(List.of("✗ The request was not accepted",
+                            "A value or a field of the request does not fit what this act accepts.",
+                            detail,
+                            "→ Check the values you entered and start the act again."), lines);
+    }
+
+    @Test
+    @DisplayName("the detail of a refused request reaches stderr through the one handler (CC-022)")
+    void detailOfARefusedRequestIsPrinted() {
+        var detail = Generators.letterStrings(8, 20).next();
+        var err = new StringWriter();
+        var refusal = new OperatorRefusedException("config set", new HttpResponse(400, "application/json",
+                            ("{\"error\":\"invalid_arguments\",\"message\":\"" + detail + "\"}")
+                                                .getBytes(StandardCharsets.UTF_8)));
+
+        RefusalRenderer.render(new PrintWriter(err), "en", refusal);
+
+        assertTrue(err.toString().contains(detail), err.toString());
+    }
 }
