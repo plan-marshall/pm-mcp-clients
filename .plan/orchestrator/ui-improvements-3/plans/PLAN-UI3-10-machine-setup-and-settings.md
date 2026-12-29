@@ -195,6 +195,7 @@ Six screens ask for something they give no field for, or run through a check wit
 - For WR2-279, look at the running app first.
 - **A table on the phone is a scroll area** (`components.adoc:489`); the line `README.adoc:273` goes, and the devices table hides no column (WC-163).
 - **Forms that hold typed text** guard their leaving with `createForm` and `UnsavedChangesGuard` (`components-fields.adoc:115`); both exist and no real form uses them.
+- **Since PLAN-UI3-5** a browser is asked once for theme and language, before the setup (`lib/firstCall.ts`, `FirstCallView.svelte`); `OnboardingView` lost its phone header with both choices, and the language step no longer adopts a language. `/onboarding?step=N` is written and read in `routes.ts` and taken once by `OnboardingView.svelte:49-54`; a step that is no whole number opens none. `AppRouter` shows the pairing page for an ended pairing.
 
 ## Standing Constraints
 
@@ -303,7 +304,6 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/forms/index.ts`
 - HYPOTHESIS: `pm-web-app/src/lib/views/AppRouter.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/PairingView.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/views/RevokedView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/DefaultsScreen.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/SummaryScreen.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/TokensScreen.svelte`

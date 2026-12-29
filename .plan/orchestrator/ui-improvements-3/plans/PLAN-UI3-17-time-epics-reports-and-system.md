@@ -68,6 +68,8 @@ Plans F and G of the design review for the terminal, joined with the findings on
      - CR2-291 (minor): The lifecycle state scrolls away before it can be read
      - CR2-391 (polish): A listing warns "This acts on the whole job"
      - CR2-392 (polish): Stop asks in plain type, restart and upgrade in bold
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - An item line of the cleanup is printed in fixed columns (`CleanupCommand.java:1104-1113`), and only its mark moves to a second line. Whether a long German title still fits 80 columns was not run: look first.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).

@@ -118,7 +118,6 @@ The unit test beside each named part belongs to it.
 - HYPOTHESIS: `pm-web-app/src/lib/components/Breadcrumb.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/Button.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/Card.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/components/ChatPanel.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/Chip.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/ConfinedFilePicker.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/ConfirmDialog.svelte`
@@ -178,7 +177,6 @@ The unit test beside each named part belongs to it.
 - HYPOTHESIS: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/RecipeReadyView.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/views/RevokedView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/SettingsView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/StartView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/AutoResultScreen.svelte`

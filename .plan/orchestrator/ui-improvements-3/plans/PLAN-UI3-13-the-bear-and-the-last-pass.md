@@ -36,6 +36,10 @@ Plan B of the design review, and the pass that needs everything else in place: t
    - What: Acts at one edge in the settings. Then a look at every view this epic changed, in both languages, at 390 and 1440: what the plans broke between them is repaired here. `brand-s12-screenshots.spec.js` fails in two cases on `main`: *revoked device* looks for the tab `Access`, which is `Zugang` in German, and *rail-foot bear* expects the bear on `fully-onboarded`, where What waits draws its own figure and hides him.
    - Findings:
      - WR2-215 (minor): Settings, act of a row: The act stands left below its row in Setup, right in Credentials, and within one list at both places: Consents at 768 en has the first "Withdraw" at the right, the…
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - `pm-web-e2e/tests/visual.spec.js` (VD-V-07) does not exist: one screenshot for each view and theme at 1440 and 390 px, and more than 0.5 % of changed pixels fails. The operator decided on 2026-12-15 that it comes after the web plans, so that its first pictures show the final screens. The pictures do not count into the 90 files; say so in the pull request.
+     - Seen in pictures only, at 390 px in German: the tables _By role_ and _By model_ of the report crushed; `Erneuere` and `Ersetze` about 20 px high; the opener of the designer's units below 44 px; pages wider than the screen. Look first, then repair.
+     - Not read again: the gutter line of the designer and the rename of a device have no test; `RadioGroup` and `Button` pass a style on to older callers; `TextArea` `onkeyup` and `ThemeChoice` `legendHidden` are missing in `components.adoc`.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -143,10 +147,11 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/CompletedScreen.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/ModeScreen.svelte`
 - HYPOTHESIS: `pm-web-e2e/tests/pairing.spec.js`
+- HYPOTHESIS: `pm-web-e2e/tests/visual.spec.js`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12
+- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-24
 - It runs last among the web plans that change what a person sees; PLAN-UI3-23 follows with the syntax: words and pictures touch every view. It then hands PLAN-UI3-3 the list of changed originals.
 
 ## Hand-Off Command

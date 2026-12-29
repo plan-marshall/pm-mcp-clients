@@ -64,6 +64,8 @@ About 400 descriptions of commands and options are English on a German screen, a
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 5. **Sentences of the documents that are not true**
    - What: Point 4 of PLAN-27's landing and the seven of PLAN-39's, each compared with the code first.
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - `doc/claude_review/cross-cutting/plan.adoc:20,55` names `text-guard-baseline.json`, which does not exist.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
@@ -271,6 +273,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiLayout.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiScreenDriver.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/package-info.java`
+- OBSERVED: `doc/claude_review/cross-cutting/plan.adoc`
 
 ## Dependencies and Sequencing
 

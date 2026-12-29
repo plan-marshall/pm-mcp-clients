@@ -21,6 +21,8 @@ The screens where a person answers. Today the question can change under the hand
      - WR2-120 (minor): after "None fits": The new decision "(asked anew)" opens without a word that the old one was closed.
      - WR2-119 (minor): link to a decision that was answered: Opened after it was answered, Q-007 shows a red cross and "There is no such decision".
      - WR2-226 (minor): /reports, "Show the details" of "Q-009 was answered on the iPad": The report leads to the plain list "Decisions" with three other questions.
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - A decision that ended `cancelled`, because its scope ended, is told as answered (`DecisionView.svelte:1151-1164` knows `withdrawn` only).
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -114,16 +116,19 @@ The screens where a person answers. Today the question can change under the hand
      - WC-217 (minor): Escape hides the chat without checking for an open composition
      - WC-218 (minor): An applied snapshot drops the older pages of a chat already loaded
      - WC-219 (minor): `loadOlder` repeats `fetchOlderPage` with a different end rule
-     - WC-220 (minor): A second chat pipeline (`ChatPanel`, polling client methods) still serves a second chat on screen
      - WC-273 (polish): Small things in markup and words
      - WC-282 (polish): Leftovers
      - WC-283 (polish): Smaller deviations, one line each
      - WC-284 (polish): Two generators of the client turn id, one without the fallback the other documents
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - Nine message keys of the decisions are read by no code and go: the list is finding L2-5 in `.plan/orchestrator/ui-improvements-2/landings/PLAN-40.md` and the message it names. `decision.outcome.withdrawn` is read and stays. Search each in both clients first.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
 8. **An event stream that fell silent is replaced**
    - What: Follow-up 1 of the T3 Code comparison (#1028): `03-web-app.adoc`, _Live updates_; the bound is the event stream keep-alive of the timeouts specification of core. Built today: `client.ts` bounds the connect only, the read has no bound, and nothing listens to `visibilitychange` or `online`. The mock sends the keep-alive and gets a scenario that stops sending without closing; the console's half is in PLAN-UI3-20 and uses it.
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - Most web views ignore `reset` (the views of a plan, an epic, Running work, a decision, the reports and the settings): after it they show what they had until the next event. A replaced stream meets `reset` more often, so they read again on it.
    - Skills: pm-dev-frontend:javascript, pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: with a fixed clock a stream without a byte is replaced after the bound with its last event id, and one with comment lines only is not; a page that becomes visible, or a browser that is online again, after the bound reconnects at once, and before it does not (evidence order: `test-first`).
@@ -151,6 +156,7 @@ The screens where a person answers. Today the question can change under the hand
 - The address of a decision does not name the kind of its scope, so a plan and an epic of one id share it: the web app's own address gets the kind.
 - **A chip for a task or file without its plan is plain text;** the runtime sends the subject with it, which is listed in the landing as an ask. The link to `/plans?open=task:` goes with its test (WC-049).
 - Since PLAN-UI3-6 `SideColumn` no longer scrolls: its content needs `flex: 1 1 auto; min-block-size: 0`.
+- **The chat of a review, `ChatPanel` and WC-220 belong to PLAN-3 of `ui-improvements-2`** (the operator, 2026-12-28 and 2026-12-29), which lands first. WR2-382 is settled there: check it, build nothing twice.
 
 ## Standing Constraints
 
@@ -246,7 +252,6 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/components/BlockPalette.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/Button.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/ChatMarkdown.svelte`
-- HYPOTHESIS: `pm-web-app/src/lib/components/ChatPanel.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/ChatStatusCard.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/CodeField.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/CredentialEntry.svelte`
@@ -285,6 +290,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 
 - Depends on: PLAN-UI3-4, PLAN-UI3-6
 - It may run beside PLAN-UI3-7: they share five common files (`PlanView.svelte`, `client.ts`, `runtime.ts`, `routes.ts`, the mock engine), each in other places. Shares `DecisionView` and `runtime.ts` with PLAN-40, which has landed before PLAN-UI3-4 starts.
+- Starts after PLAN-3 of `ui-improvements-2` has landed, which changes the same views. The line above cannot name a plan of another epic.
 
 ## Hand-Off Command
 

@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-UI3-5",
-  "slug": "frame-first-call-and-lost-pages",
+  "id": "PLAN-UI3-24",
+  "slug": "designer-shows-what-leads-where",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "staged",
   "lane": "plan-marshall",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 6
+  "seq": 25
 }

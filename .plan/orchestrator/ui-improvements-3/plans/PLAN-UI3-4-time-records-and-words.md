@@ -39,6 +39,10 @@ The agreed design shows where the time of a plan goes, but neither client reads 
    - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
 6. **The mock and the test helper**
    - What: The fall-through of `handleCompletionRoute` is limited to the routes of the state, so `reports.empty` and `reports.completion-*` answer 404 (L3-5 of PLAN-43). The epic's token figures of `typical-run` are filled in the generator, and the scenario is written again by it. The overlay that served `time` beside the records goes. `scenarioMockFetch.ts` serves the routes of a state.
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - The mock loads and sends an event without a member the catalogue requires, although `05-mock-runtime.adoc:75` refuses it (`ScenarioLoader.java:1265`); three bundled events lack one (`running-work.json:5255,7288`, `reports-and-system.json:3227`). It refuses them, and the three are completed.
+     - "One `report.read` for all reports of a marking" is tested with one report only (`ReportsScenarioTest.java:128`): the test takes several.
+     - The branch coverage of `pm-api` stood at 0.72 to 0.73 against the gate of 0.80, and no workflow here names the profile `coverage`. Measure first with `./mvnw verify -Pcoverage -pl pm-api -am`. Below the gate, the records this plan changes get their missing tests; what is still missing then goes into the landing with its figure.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: each statement above has a test that fails before the change and passes after it; what no test can show is named in the landing; the documents of the design say what is built (evidence order: `test-first`).
@@ -54,11 +58,12 @@ The agreed design shows where the time of a plan goes, but neither client reads 
 - The words for unmeasured time that comes from builds and holds without a record (L3-2 of PLAN-43's landing): two more reasons in `time-texts.adoc`, in the pattern of the ones there.
 - How a row says that a plan is held when its first open wait is another one (L3-3). Asked in `ui-improvements-orchestrator-010` of core and T-2 of the documentation. Without an answer: the row's own `phase_state` says held, and the time is the one of the hold's record.
 - **Two spellings of one wire field** in `client.ts` (`state` and `lifecycle_state`, `project` and `project_id`, three shapes of the reports answer, `heap_*` and `memory_*`): where only the mock or a test writes the second one, both follow the contract and the second reading goes (question 7 of the web code audit, 2026-12-28; `reviews/2026-12-27-web-code/report.md`). What a runtime may still send stays and is named in the landing.
+- `scenarioMockFetch.ts` moved to `pm-web-app/src/lib/test/` with PLAN-UI3-5 (#1034). `RoleSummaryResource` also carries `qualificationState`.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, deliverable 7 included. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 80, deliverable 7 included. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -74,6 +79,7 @@ The agreed design shows where the time of a plan goes, but neither client reads 
 
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
+  - verdict: corroborated | checked_at: fea1e09e3 | by: ui-improvements-3/cleanup | rescoped: n/a | evidence: premises read by a read-only leaf at fea1e09e3 on 2026-12-29; scenarioMockFetch.ts has moved, the surface is corrected
 - HYPOTHESIS: the pull request stays at about 75 files — confirm by counting at the setup (verify-at-outline)
 - HYPOTHESIS: a real runtime will serve the members of the time as `02-local-api-resources.adoc#plan-time` states them; the engine's side is not built yet — confirm at `origin/main` of `plan-marshall-documentation` (verify-at-outline)
 
@@ -111,8 +117,8 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-mock-runtime/scripts/typical-run/typical_run.py`
 - HYPOTHESIS: `pm-web-app/src/lib/api/client.ts`
 - HYPOTHESIS: `pm-web-app/src/lib/api/client.test.ts`
-- HYPOTHESIS: `pm-web-app/src/lib/api/scenarioMockFetch.ts`
-- HYPOTHESIS: `pm-web-app/src/lib/api/scenarioMockFetch.test.ts`
+- OBSERVED: `pm-web-app/src/lib/test/scenarioMockFetch.ts`
+- OBSERVED: `pm-web-app/src/lib/test/scenarioMockFetch.test.ts`
 - HYPOTHESIS: `pm-web-app/src/lib/components/FindingsReviewModal.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/components/FindingsReviewModal.test.ts`
 - HYPOTHESIS: `pm-web-app/src/lib/utils/reviewProposal.ts`
@@ -142,6 +148,10 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-api/src/main/java/de/planmarshall/api/changes/PlanChangesAnswer.java`
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/changes/PlanChangesContractTest.java`
 - OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/PlanChangesScenarioTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/scenario/ScenarioLoader.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/scenario/ScenarioLoaderTest.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/ReportsScenarioTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/reports-and-system.json`
 
 ## Dependencies and Sequencing
 
