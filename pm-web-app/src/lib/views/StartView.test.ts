@@ -925,7 +925,7 @@ describe('StartView', () => {
         let answerRead: ((cut: typeof CUT) => void) | null = null;
         let accepted = false;
         const read = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
-        const request = await openDraft((_method, address) => {
+        await openDraft((_method, address) => {
           accepted = accepted || address.endsWith('/proposal/accept');
           return draftChat(accepted ? 'applied' : 'open');
         });

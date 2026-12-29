@@ -430,12 +430,13 @@ final class ChatRegistry {
         if (outcome == null) {
             return false;
         }
-        // The subject's resource changes before the event that tells of it: a client that reads the
-        // resource on the event finds the change.
+        if (outcome.first() != null) {
+            outcome.first().run();
+        }
+        publishEvents(outcome.events());
         if (outcome.then() != null) {
             outcome.then().run();
         }
-        publishEvents(outcome.events());
         response.json(outcome.status(), outcome.body());
         return true;
     }
@@ -1884,7 +1885,7 @@ final class ChatRegistry {
         if (chat.state != ChatStatus.REPLY) {
             chat.state = ChatStatus.TURN;
         }
-        return new Outcome(200, chat.toResource(chat.turns.size()).toMap(), List.of(answered),
+        return new Outcome(200, chat.toResource(chat.turns.size()).toMap(), List.of(answered), null,
                 applyHook(chat, chat.proposal));
     }
 
@@ -2073,10 +2074,13 @@ final class ChatRegistry {
         } catch (IOException | IllegalArgumentException e) {
             outcome = refused(ApiErrorCode.INVALID_ARGUMENTS, e.getMessage());
         }
+        if (outcome.first() != null) {
+            outcome.first().run();
+        }
+        outcome.events().forEach(broadcaster);
         if (outcome.then() != null) {
             outcome.then().run();
         }
-        outcome.events().forEach(broadcaster);
         response.json(outcome.status(), outcome.body());
         return true;
     }
@@ -2194,7 +2198,8 @@ final class ChatRegistry {
             var events = new ArrayList<>(outcome.events());
             events.add(revisionQueued(planId, revision));
             events.add(activityChanged(planId, facts.activity(planId), null));
-            return new Outcome(outcome.status(), outcome.body(), List.copyOf(events), outcome.then());
+            return new Outcome(outcome.status(), outcome.body(), List.copyOf(events), outcome.then(),
+                    outcome.first());
         }
         return outcome;
     }
@@ -2214,9 +2219,10 @@ final class ChatRegistry {
     }
 
     /** The answer to a broadcast chat event that was applied: the event goes on the chat's stream. */
-    private static Outcome broadcasted(Chat chat, String event, Map<String, Object> payload, @Nullable Runnable then) {
+    private static Outcome broadcasted(Chat chat, String event, Map<String, Object> payload,
+            @Nullable Runnable first) {
         return new Outcome(200, Map.of(KEY_STATUS, "broadcasted", KEY_EVENT, event),
-                List.of(new ChatEvent(event, streamOf(chat), payload)), then);
+                List.of(new ChatEvent(event, streamOf(chat), payload)), null, first);
     }
 
     /**
@@ -2585,9 +2591,16 @@ final class ChatRegistry {
      * @param status the HTTP status
      * @param body   the JSON body
      * @param events the events, in order
-     * @param then   what plays before the events are sent and the answer is written, or {@code null}
+     * @param then   what plays after the events, before the answer is written, or {@code null}
+     * @param first  what changes the subject's resource before the events are sent, or {@code null}: a
+     *               client that reads the resource on the event that tells of the change finds it
      */
-    private record Outcome(int status, Map<String, Object> body, List<ChatEvent> events, @Nullable Runnable then) {
+    private record Outcome(int status, Map<String, Object> body, List<ChatEvent> events, @Nullable Runnable then,
+            @Nullable Runnable first) {
+
+        Outcome(int status, Map<String, Object> body, List<ChatEvent> events, @Nullable Runnable then) {
+            this(status, body, events, then, null);
+        }
 
         static Outcome of(int status, Map<String, Object> body) {
             return new Outcome(status, body, List.of(), null);
