@@ -474,6 +474,8 @@
     // A read still in flight belongs to the view that is going away: advancing the generation makes
     // its continuation return before it writes a title or a resource into the store.
     epicLoadGeneration++;
+    // An act that ends later asks for the epic once more: that read is not begun at all.
+    destroyed = true;
     runtimeStore.update((s) => ({ ...s, currentEpicResource: null, currentEpicTitle: null }));
     if (unsubscribeEvents) {
       unsubscribeEvents();
@@ -519,8 +521,10 @@
   }
 
   let epicLoadGeneration = 0;
+  /** Whether the view is gone: nothing is read for it then, so no late answer leaves a page. */
+  let destroyed = false;
   async function loadEpic(initial = false) {
-    if (!epicId) return;
+    if (!epicId || destroyed) return;
     const currentId = epicId;
     const gen = ++epicLoadGeneration;
     if (initial) isLoading = true;
@@ -538,7 +542,14 @@
     if (isGone(process) && isGone(epicResource) && shownEpicProcess) {
       // An epic that is gone while its page shows it leaves the page to its project.
       const projectId = shownResource?.project_id ?? shownEpicProcess.project ?? null;
-      leaveGoneObject(stripControlSequences(shownEpicProcess.title ?? currentId), projectId);
+      leaveGoneObject(
+        {
+          kind: 'epic',
+          id: currentId,
+          name: stripControlSequences(shownEpicProcess.title ?? currentId),
+        },
+        projectId,
+      );
       return;
     }
     // The marks come from the record that answered: the process where it did, else the resource.

@@ -299,6 +299,68 @@ describe('the focus while a page covers the open view', () => {
     dialog.remove();
   });
 
+  it('takes the focus a dialog leaves behind when it closes above the page', async () => {
+    const dialog = add(document.body, 'div', '');
+    dialog.setAttribute('role', 'dialog');
+    add(dialog, 'input', '').focus();
+    const page = cover('The runtime is not reachable.');
+
+    // The dialog returns the focus to the view, which is hidden: it falls to the page.
+    dialog.remove();
+
+    await waitFor(() => expect(page.heading).toHaveFocus());
+    page.end();
+  });
+
+  it('leaves the focus to a dialog that stays open when a control in it is replaced', async () => {
+    const dialog = add(document.body, 'div', '');
+    dialog.setAttribute('role', 'dialog');
+    const send = add(dialog, 'button', 'Send');
+    send.focus();
+    const page = cover('The runtime is not reachable.');
+
+    // The dialog replaces its control: the focus is lost for a moment, and it is the dialog's.
+    send.remove();
+    add(dialog, 'button', 'Sending');
+    await tick();
+
+    expect(page.heading).not.toHaveFocus();
+    dialog.remove();
+    page.end();
+  });
+
+  it('leaves a focus that is not lost where it is while the page changes', async () => {
+    const page = cover('The runtime is not reachable.');
+    const retry = add(document.body, 'button', 'Try again');
+    retry.focus();
+
+    add(document.body, 'p', 'The runtime was asked again.');
+    await tick();
+
+    expect(retry).toHaveFocus();
+    retry.remove();
+    page.end();
+  });
+
+  it('watches the page no longer once it is gone', async () => {
+    const heading = add(document.body, 'h1', 'The runtime is stopped.');
+    const { destroy } = holdFocusOverTheView(heading);
+    row.remove();
+    destroy();
+    await tick();
+    const dialog = add(document.body, 'div', '');
+    dialog.setAttribute('role', 'dialog');
+    add(dialog, 'input', '').focus();
+
+    dialog.remove();
+    // A change the observer would have answered to, had it still watched.
+    add(document.body, 'p', 'later').remove();
+    await tick();
+
+    expect(heading).not.toHaveFocus();
+    heading.remove();
+  });
+
   it.each([
     ['comes before the first one goes', true],
     ['comes in the moment after it', false],

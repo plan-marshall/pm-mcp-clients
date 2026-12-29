@@ -3412,7 +3412,7 @@ export class ApiClient {
   private readonly eventSubscribers = new Set<(event: string, data: unknown) => void>();
   private eventStreamAbort: (() => void) | null = null;
   /** Retries the shared stream now, after it gave up; `null` while no stream is open. */
-  private eventStreamRetry: (() => void) | null = null;
+  private eventStreamRetry: (() => Promise<void>) | null = null;
   /** The last state the shared stream reported, so a late subscriber hears it at once. */
   private streamState: EventStreamState = 'connecting';
 
@@ -3508,9 +3508,12 @@ export class ApiClient {
    *
    * A stream that gave up keeps reporting `offline` until it is connected, so its notice stands
    * still while the attempt runs; a call while the stream is live does nothing.
+   *
+   * @returns settles once the attempt is over: the stream is connected, the attempt failed, which
+   *   the deadline of a connect bounds, or the stream was ended; at once where nothing is to try
    */
-  public retryEventStream(): void {
-    this.eventStreamRetry?.();
+  public retryEventStream(): Promise<void> {
+    return this.eventStreamRetry?.() ?? Promise.resolve();
   }
 
   /**
@@ -3529,7 +3532,7 @@ export class ApiClient {
     onEvent: (event: string, data: unknown) => void,
     signal?: AbortSignal,
     onState?: (state: EventStreamState) => void,
-    onRetry?: (retry: () => void) => void,
+    onRetry?: (retry: () => Promise<void>) => void,
   ): () => void {
     this.assertRequestPath(path);
     if (path === '/api/v1/events') {
@@ -5578,7 +5581,8 @@ export class ApiClient {
    * @param onEvent the callback per event
    * @param signal an optional abort signal
    * @param onState the reporter of the stream's state
-   * @param registerRetry receives the function that retries the stream now
+   * @param registerRetry receives the function that retries the stream now and settles once that
+   *   attempt is over
    * @returns the unsubscribe function
    */
   private subscribeStream(
@@ -5586,7 +5590,7 @@ export class ApiClient {
     onEvent: (event: string, data: unknown) => void,
     signal?: AbortSignal,
     onState?: (state: EventStreamState) => void,
-    registerRetry?: (retry: () => void) => void,
+    registerRetry?: (retry: () => Promise<void>) => void,
     retryLimit: number = STREAM_RETRY_LIMIT,
   ): () => void {
     let active = true;
@@ -5619,9 +5623,20 @@ export class ApiClient {
       }
     };
 
+    /** Those who wait for the attempt that runs to be over. */
+    let attemptWaiters: Array<() => void> = [];
+    /** Tells them: the stream is connected, the attempt failed, or the stream is ended. */
+    const settleAttempt = () => {
+      const waiters = attemptWaiters;
+      attemptWaiters = [];
+      waiters.forEach((settle) => settle());
+    };
+
     const abortAll = () => {
       active = false;
       clearRetry();
+      // The wait for an attempt ends with the stream, whatever its request makes of the abort.
+      settleAttempt();
       internalController.abort();
       if (currentReader) {
         void currentReader.cancel().catch(() => {});
@@ -5643,6 +5658,8 @@ export class ApiClient {
       }
       reportAttempt('reconnecting');
       clearRetry();
+      // A subscriber may end the stream on hearing its state: nothing is scheduled for it then.
+      if (!active || internalController.signal.aborted) return;
       retryTimer = setTimeout(
         () => {
           retryTimer = null;
@@ -5732,10 +5749,91 @@ export class ApiClient {
       return false;
     };
 
+    /** @returns whether the stream was ended, by its caller or by a subscriber */
+    const ended = (): boolean => !active || internalController.signal.aborted;
+
+    /**
+     * Asks the machine for the stream.
+     *
+     * @param secret the secret the attempt is sent with
+     * @param attempt the signal that ends an attempt the machine never answers
+     * @returns the body of the stream, or `null` where the pairing was left; a failure throws
+     */
+    const openBody = async (
+      secret: string,
+      attempt: AbortSignal,
+    ): Promise<ReadableStream<Uint8Array> | null> => {
+      const headers: Record<string, string> = { Authorization: `Bearer ${secret}` };
+      if (lastEventId !== null && lastEventId !== '') {
+        headers['Last-Event-ID'] = lastEventId;
+      }
+      const res = await fetch(`${this.baseUrl}${path}`, {
+        headers,
+        signal: AbortSignal.any([internalController.signal, attempt]),
+      });
+      if (res.status === 401) {
+        // The stream always carries the secret (connect returns without one), so this is a
+        // genuine auth loss.
+        leavePairing(this.endPairingOf(secret, 'unauthorized'));
+        return null;
+      }
+      if (!res.ok || !res.body) {
+        throw new Error(`SSE failed: ${res.status}`);
+      }
+      return res.body;
+    };
+
+    /**
+     * Reads a stream the machine has opened until it ends, is lost or is stopped.
+     *
+     * @param body the body of the stream
+     */
+    const readConnected = async (body: ReadableStream<Uint8Array>): Promise<void> => {
+      gaveUp = false;
+      onState?.('connected');
+      // A subscriber may end the stream on hearing that it is connected: its body is given back
+      // unread, and no reader is left behind that nothing would cancel.
+      if (ended()) {
+        void body.cancel().catch(() => {});
+        // The machine did answer, whatever became of the stream.
+        this.onOnlineCallback?.();
+        return;
+      }
+      const reader = body.getReader();
+      currentReader = reader;
+      // The attempt is over only now that the stream has its reader: a retry asked for from here
+      // on finds a live stream and waits for nothing.
+      settleAttempt();
+      this.onOnlineCallback?.();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (!ended()) {
+        const { done, value } = await reader.read();
+        if (done) {
+          resumeAfterLoss();
+          return;
+        }
+
+        // Data arrived: the connection is genuinely alive, so the failures before it are past.
+        // A stream that is accepted and ends again without data stays on its way to `offline`.
+        failures = 0;
+        buffer += decoder.decode(value, { stream: true });
+        const { frames, rest } = splitSseFrames(buffer);
+        buffer = rest;
+
+        if (dispatchMessages(frames)) return;
+      }
+    };
+
     const connect = async () => {
-      if (!active || internalController.signal.aborted || connecting || currentReader) return;
+      if (ended() || connecting || currentReader) return;
       const secret = takeSecret();
-      if (secret === null) return;
+      if (secret === null) {
+        // Nothing is asked without a secret, so nothing else would end the wait for this attempt.
+        settleAttempt();
+        return;
+      }
       connecting = true;
       reportAttempt(failures === 0 ? 'connecting' : 'reconnecting');
 
@@ -5745,64 +5843,30 @@ export class ApiClient {
       const deadline = setTimeout(() => attempt.abort(), CONNECT_TIMEOUT_MS);
 
       try {
-        const headers: Record<string, string> = { Authorization: `Bearer ${secret}` };
-        if (lastEventId !== null && lastEventId !== '') {
-          headers['Last-Event-ID'] = lastEventId;
-        }
-        const res = await fetch(`${this.baseUrl}${path}`, {
-          headers,
-          signal: AbortSignal.any([internalController.signal, attempt.signal]),
-        });
+        const body = await openBody(secret, attempt.signal);
         clearTimeout(deadline);
-
-        if (res.status === 401) {
-          // The stream always carries the secret (connect returns without one), so this is a
-          // genuine auth loss.
-          leavePairing(this.endPairingOf(secret, 'unauthorized'));
-          return;
-        }
-
-        if (!res.ok || !res.body) {
-          throw new Error(`SSE failed: ${res.status}`);
-        }
-
-        gaveUp = false;
-        onState?.('connected');
-        this.onOnlineCallback?.();
-        const reader = res.body.getReader();
-        currentReader = reader;
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        while (active && !internalController.signal.aborted) {
-          const { done, value } = await reader.read();
-          if (done) {
-            resumeAfterLoss();
-            return;
-          }
-
-          // Data arrived: the connection is genuinely alive, so the failures before it are past.
-          // A stream that is accepted and ends again without data stays on its way to `offline`.
-          failures = 0;
-          buffer += decoder.decode(value, { stream: true });
-          const { frames, rest } = splitSseFrames(buffer);
-          buffer = rest;
-
-          if (dispatchMessages(frames)) return;
-        }
+        if (body !== null) await readConnected(body);
       } catch {
         resumeAfterLoss();
       } finally {
         clearTimeout(deadline);
         connecting = false;
+        settleAttempt();
       }
     };
 
     registerRetry?.(() => {
-      if (!active || internalController.signal.aborted || currentReader || connecting) return;
-      clearRetry();
-      if (!gaveUp) failures = 0;
-      void connect();
+      if (ended() || currentReader) return Promise.resolve();
+      const over = new Promise<void>((resolve) => {
+        attemptWaiters.push(resolve);
+      });
+      // An attempt that runs already is the one a second press waits for.
+      if (!connecting) {
+        clearRetry();
+        if (!gaveUp) failures = 0;
+        void connect();
+      }
+      return over;
     });
 
     void connect();

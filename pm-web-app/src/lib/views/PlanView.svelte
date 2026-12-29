@@ -1071,6 +1071,8 @@
     // page the person went to since: the generation makes its answer stale, so it neither
     // writes, navigates nor subscribes.
     processLoadGeneration += 1;
+    // An act that ends later asks for the plan once more: that read is not begun at all.
+    destroyed = true;
     activityLoadGeneration += 1;
     activityReread = null;
     runtimeStore.update((s) => ({ ...s, currentProcessTree: null }));
@@ -1136,6 +1138,8 @@
   });
 
   let processLoadGeneration = 0;
+  /** Whether the view is gone: nothing is read for it then, so no late answer leaves a page. */
+  let destroyed = false;
   /**
    * Whether the plan's first accepted read is still to come.
    *
@@ -1145,7 +1149,7 @@
    */
   let initialReadPending = true;
   async function loadPlanProcess(initial = false) {
-    if (!planId) return;
+    if (!planId || destroyed) return;
     const currentId = planId;
     const gen = ++processLoadGeneration;
     // A revision event that arrives while this read is in flight is newer than its answer.
@@ -1233,7 +1237,10 @@
       const code = missingObjectCodeOf(err, 'plan');
       // A plan that is gone while its page shows it leaves the page to its project.
       if (code === 'plan_not_found' && shownPlan) {
-        leaveGoneObject(stripControlSequences(shownPlan.title), shownPlan.project.project_id);
+        leaveGoneObject(
+          { kind: 'plan', id: shownPlan.plan_id, name: stripControlSequences(shownPlan.title) },
+          shownPlan.project.project_id,
+        );
         return;
       }
       errorCode = code;

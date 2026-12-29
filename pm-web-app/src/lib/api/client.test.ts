@@ -1497,7 +1497,7 @@ describe('ApiClient', () => {
         expect(fetchMock).toHaveBeenCalledTimes(10);
 
         // Act: the operator's Try again
-        client.retryEventStream();
+        void client.retryEventStream();
         await vi.advanceTimersByTimeAsync(0);
 
         // Assert: one new attempt, and the notice stays until the stream is connected
@@ -1519,7 +1519,7 @@ describe('ApiClient', () => {
       await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
 
       // Act
-      client.retryEventStream();
+      void client.retryEventStream();
 
       // Assert
       expect(fetchMock).toHaveBeenCalledTimes(1);

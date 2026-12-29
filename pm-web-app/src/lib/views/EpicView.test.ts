@@ -6,7 +6,7 @@ import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type EpicProcess, type EpicResource, type ReviewResource } from '../api/client';
 import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
-import { runtimeStore } from '../stores/runtime';
+import { navigateTo, runtimeStore } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
 import { makeRuntimeState } from '../test/runtimeState';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -325,6 +325,31 @@ describe('EpicView component', () => {
     await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
     expect(get(runtimeStore).goneNotice).toBe(`${mockEpic.title} no longer exists.`);
     expect(get(runtimeStore).lensProject).toBe(mockResource.project_id);
+  });
+
+  it('reads nothing for a view that is gone, so a late act never leaves the page a person went to', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onEvent = handler;
+      return () => {};
+    });
+    const process = vi.spyOn(apiClient, 'getEpicProcess').mockResolvedValue(mockEpic);
+    const record = vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+    const { unmount } = render(EpicView);
+    await screen.findByTestId('epic-title');
+
+    navigateTo('reports');
+    unmount();
+    process.mockClear();
+    process.mockRejectedValue(missing());
+    record.mockRejectedValue(missing());
+    // What an act that ends after the view is gone does: it asks for the epic once more.
+    onEvent?.('epic.row_changed', {});
+    await tick();
+    await tick();
+
+    expect(process).not.toHaveBeenCalled();
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'reports', goneNotice: null });
   });
 
   it('shows the error of a failed epic-resource read, retries it, and stops claiming the read runs', async () => {

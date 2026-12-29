@@ -1343,6 +1343,35 @@ describe('PlanView component', () => {
     expect(window.location.pathname).toBe('/decisions');
   });
 
+  it('reads nothing for a view that is gone, so a late act never leaves the page a person went to', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onEvent = handler;
+      return () => {};
+    });
+    window.history.replaceState({}, '', `/plans/${mockPlan.plan_id}`);
+    runtimeStore.update((s) => ({
+      ...s,
+      currentRoute: 'plan',
+      selectedPlanId: mockPlan.plan_id,
+      goneNotice: null,
+    }));
+    const read = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlan);
+    const { unmount } = render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    // The address still names the plan, as while an act of the view is on its way.
+    unmount();
+    read.mockClear();
+    read.mockRejectedValue(Object.assign(new Error('scope_not_found'), { status: 404 }));
+    onEvent?.('project.work_ended', { project_id: 'pm-mcp-clients' });
+    await tick();
+    await tick();
+
+    expect(read).not.toHaveBeenCalled();
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'plan', goneNotice: null });
+  });
+
   it('keeps a nested not_in_plan node out of the tree and the narrative', async () => {
     const prunedTask = {
       task_id: 'TASK-900',

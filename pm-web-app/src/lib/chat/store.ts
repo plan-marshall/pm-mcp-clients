@@ -360,7 +360,7 @@ export function createChatStore(
   };
 
   let unsubscribeStream: (() => void) | null = null;
-  let retryStreamFn: (() => void) | null = null;
+  let retryStreamFn: (() => Promise<void>) | null = null;
   let initialTurnTarget: string | null = null;
   let settled = false;
   let bufferedEvents: Array<{ event: string; data: unknown }> = [];
@@ -1254,7 +1254,8 @@ export function createChatStore(
     },
 
     retryStream(): void {
-      retryStreamFn?.();
+      // The stream's own notice says what became of the attempt: nothing here waits for it.
+      void retryStreamFn?.();
       if (!settled && unsubscribeStream) {
         const seq = ++readSeq;
         const baseline = streamSeq;

@@ -73,6 +73,11 @@ function heldByADialog(before: Element | null): boolean {
   );
 }
 
+/** @returns whether a dialog stands open in the page, wherever the focus is */
+function aDialogStandsOpen(): boolean {
+  return document.querySelector('[role="dialog"], dialog[open]') !== null;
+}
+
 /**
  * Whether the focus is on nothing: the page body, or a control that left the page.
  *
@@ -176,7 +181,7 @@ let heldUnderCover: Element | null = null;
  * An action for the heading of a page that covers the open view for a while (a runtime that is
  * stopped or not reachable): the heading takes the focus from the view it hides, and the control
  * that had it gets it back when no such page is left. A dialog lies above the page and stays open:
- * the person who works in it keeps the focus.
+ * the person who works in it keeps the focus, and the heading takes it when the dialog closes.
  *
  * @param heading the heading of the covering page
  * @returns the end of the action, which gives the focus back
@@ -187,8 +192,16 @@ export function holdFocusOverTheView(heading: HTMLElement): { destroy: () => voi
   if (!heldByADialog(document.activeElement)) {
     focusHeading(heading);
   }
+  // A dialog that closes above the page gives the focus back to the view, which is hidden: the
+  // focus falls to the page then, and the heading takes it. A focus that is held stays, and so does
+  // one a dialog lost that still stands open: it is the dialog's to repair, in front of the page.
+  const lostFocus = new MutationObserver(() => {
+    if (focusIsLost() && heading.isConnected && !aDialogStandsOpen()) focusHeading(heading);
+  });
+  lostFocus.observe(document.body, { childList: true, subtree: true });
   return {
     destroy(): void {
+      lostFocus.disconnect();
       covers -= 1;
       // The view is shown again in the same change, so the focus waits until it is. Another
       // covering page may have come in that change: the control stays held for it then.

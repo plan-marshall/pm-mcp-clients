@@ -51,11 +51,7 @@ import {
   type PlaceFacts,
   type RememberedPlace,
 } from '../navigation/rememberedPlace';
-import {
-  currentLocale,
-  t,
-  translate,
-} from '../i18n';
+import { currentLocale, t, translate } from '../i18n';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import { focusOpenedHeading } from '../navigation/openedHeading';
 import { actFailureReason, errorCodeOf, runtimeWasMissed } from '../api/errors';
@@ -787,9 +783,26 @@ interface PlaceAtStart {
   objectEnded: boolean;
 }
 
-/** Forgets the plan or the epic of the remembered place; its project and its grouping stay. */
-function forgetRememberedObject(): void {
-  const { project, group } = readRememberedPlace();
+/** A plan or an epic the runtime no longer has. */
+export interface GoneObject {
+  kind: 'plan' | 'epic';
+  id: string;
+  /** The name the page showed. */
+  name: string;
+}
+
+/**
+ * Forgets a plan or an epic the runtime no longer has; its project and its grouping stay.
+ *
+ * Every tab of the browser shares the remembered place, so it is read again here: only the object
+ * that is gone is forgotten, never one another tab remembered since.
+ *
+ * @param kind whether a plan or an epic is gone
+ * @param id its id
+ */
+function forgetRememberedObject(kind: GoneObject['kind'], id: string): void {
+  const { project, group, planId, epicId } = readRememberedPlace();
+  if ((kind === 'plan' ? planId : epicId) !== id) return;
   writeRememberedPlace({ project, group });
 }
 
@@ -798,7 +811,8 @@ function forgetRememberedObject(): void {
  *
  * One this machine no longer has is forgotten, and the start opens its project instead of a page
  * that says it is missing. A read that fails for any other reason leaves the place as it is: the
- * view it opens says what went wrong.
+ * view it opens says what went wrong. What the read says belongs to the object that was asked
+ * about: where another tab remembered another one meanwhile, that one opens, unasked.
  *
  * @param fills whether the start opens the remembered place at all; nothing is asked otherwise
  * @returns the place to start from
@@ -813,11 +827,15 @@ async function placeAtStart(fills: boolean): Promise<PlaceAtStart> {
       objectEnded = Boolean((await apiClient.getEpicResource(epicId)).terminal_reason);
     }
   } catch (err: unknown) {
-    const now = readRememberedPlace();
-    const same = now.planId === planId && now.epicId === epicId;
-    if (same && (err as { status?: number }).status === 404) forgetRememberedObject();
+    if ((err as { status?: number }).status === 404) {
+      if (planId) forgetRememberedObject('plan', planId);
+      else if (epicId) forgetRememberedObject('epic', epicId);
+    }
   }
-  return { place: readRememberedPlace(), objectEnded };
+  const place = readRememberedPlace();
+  const same =
+    (place.planId ?? null) === (planId ?? null) && (place.epicId ?? null) === (epicId ?? null);
+  return { place, objectEnded: same && objectEnded };
 }
 
 /**
@@ -1295,15 +1313,20 @@ export async function initRuntime(keepLive = false): Promise<void> {
  * that follows settles whether the machine is reachable again. The notice stands until the stream is
  * connected, so nothing here writes the stream's state.
  *
- * @returns settles once the runtime was read again, so the act can show that it runs
+ * While a read of the runtime is in flight already, as the retry after a lost connection, nothing is
+ * asked: neither the stream nor the runtime, and the call is over at once.
+ *
+ * @returns settles once the runtime was read again and the attempt of the stream is over, so the
+ *   act can show that the attempt it started runs (`README.adoc`, The Stream Offline Notice); at
+ *   once where a read of the runtime is in flight
  */
 export async function retryEventStream(): Promise<void> {
   if (retryInFlight) return;
-  apiClient.retryEventStream();
+  const stream = apiClient.retryEventStream();
   // The stream is kept, live or not: it goes on trying by itself, it is the one Try again revives,
   // and a second stream would lose the events in between (UA-045). Through the guarded retry, never
   // the initialization directly: a click while one is in flight starts no second one.
-  await retryRuntime(true);
+  await Promise.all([stream, retryRuntime(true)]);
 }
 
 /**
@@ -1406,16 +1429,13 @@ function tellGone(text: string): void {
  * (`navigation.adoc#missing`): Running work of its project takes its place, the address is
  * replaced, so Back never returns to it, and one line says what is gone.
  *
- * @param name the name the page showed
+ * @param gone the object that is gone, with the name the page showed
  * @param projectId the project it belonged to, or `null` when the page never learned it
  */
-export function leaveGoneObject(name: string, projectId: string | null): void {
-  forgetRememberedObject();
-  show(
-    projectId ? { route: 'overview', project: projectId } : unfilledLensAddress(),
-    'replace',
-  );
-  tellGone(translate(get(currentLocale), 'web.nav.gone', { name }));
+export function leaveGoneObject(gone: GoneObject, projectId: string | null): void {
+  forgetRememberedObject(gone.kind, gone.id);
+  show(projectId ? { route: 'overview', project: projectId } : unfilledLensAddress(), 'replace');
+  tellGone(translate(get(currentLocale), 'web.nav.gone', { name: gone.name }));
 }
 
 /**
@@ -2261,9 +2281,7 @@ export async function pairBrowser(code: string): Promise<void> {
   const summary = onboarded ? await apiClient.getProjects().catch(() => null) : null;
   if (!apiClient.isPaired()) {
     // What is known of the end before does not explain this one.
-    runtimeStore.update((s) =>
-      s.revokedInfo === formerEnd ? { ...s, revokedInfo: null } : s,
-    );
+    runtimeStore.update((s) => (s.revokedInfo === formerEnd ? { ...s, revokedInfo: null } : s));
     openEnded();
     return;
   }
@@ -2286,8 +2304,9 @@ export async function pairBrowser(code: string): Promise<void> {
     deviceLabel: apiClient.getLabel() ?? res.label,
     machineName,
     isOnboarded: onboarded,
+    // An address that is none of the app's opens the page that says so, as at a reload.
     currentRoute: startRouteFor(
-      currentAddress(),
+      requestedStart(),
       onboarded || statusOwed,
       place,
       factsOf(summary, place),
