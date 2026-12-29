@@ -50,6 +50,8 @@ The input of the epic is planned. Every point below was looked up in the staged 
 | Left by PLAN-27 | 16, 18, 20, 22 | history.md:73-82 |
 | Left by PLAN-39 | 4, 9, 14, 22; its four questions to the contract's owner are not filed, see the Watch | history.md:84-92 |
 | The two code audits of 2026-12-27 (web 291, terminal 205 findings) | 494 in the last deliverable of PLAN-UI3-5, -7 to -12 and -14 to -22 and in PLAN-UI3-23, each in exactly one, checked by script; WC-009 and WC-290 were repaired by PLAN-UI3-6 | `reviews/2026-12-27-web-code/`, `reviews/2026-12-27-cli-code/` |
+| The comparison with T3 Code: seven follow-ups the operator decided on 2026-12-28 (documents #1028) | a silent stream: 9 (web app, mock) and 20 (console); what blocks is announced, and a selection kept while dictating: 9; `disk_short` and _Mark read_ taken back: 12 (contract, mock, web app) and 17; changes by commit and the usage limit: 4 (contract, mock), 7 and 16 | `doc/plans/live-view-and-changes.adoc`, `doc/plans/voice-local-limit.adoc` |
+| The recording limit of the local speech model, tasks 1 and 2 of its package (staged on the operator's word, 2026-12-28) | 9 (contract, mock, web app) and 18 | `doc/plans/voice-local-limit.adoc` |
 
 ### From the landing of PLAN-43
 
@@ -95,7 +97,7 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 | Plan | What | Files (estimate) | After |
 |---|---|---|---|
-| 4 | The foundation: the time of a plan on the wire, its words, and a mock that tells the truth | 65 | PLAN-40 |
+| 4 | The foundation: the time of a plan on the wire, its words, and a mock that tells the truth | 75 | PLAN-40 |
 | 5 | The frame, the first call, and the pages without a target | 65 | – |
 | 6 | Narrow windows and the controls every page uses | 70 | – |
 | 7 | The page of a plan: its state, its process, its holds and its acts | 75 | 4, 6 |
@@ -108,15 +110,16 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 | 14 | What is done is what the person chose: acts, answers, reviews and the chat | 70 | – |
 | 15 | Printed output holds together, and a refusal says what to do | 80 | 14 |
 | 16 | The overview, and the page of a plan: its state and its process | 75 | 4, 15 |
-| 17 | Where the time went: epics, reports, system and cleanup in the terminal | 75 | 16 |
-| 18 | Setting up the machine and a project, and changing the settings | 75 | 15 |
+| 17 | Where the time went: epics, reports, system and cleanup in the terminal | 75 | 12, 16 |
+| 18 | Setting up the machine and a project, and changing the settings | 75 | 9, 15 |
 | 19 | Projects, and starting a plan or an epic | 60 | 18 |
-| 20 | The console: Tab, history, notices and help | 55 | 17 |
+| 20 | The console: Tab, history, notices and help | 55 | 9, 17 |
 | 21 | The verb `harness`, five names, and the catalogues on their specified routes | 70 | 10, 18 |
 | 22 | One word for one thing, and the help in both languages | 85 | 13, 14, 15, 16, 17, 18, 19, 20, 21 |
 | 23 | One syntax, one set of tokens, and an audit that sees every state (the operator, 2026-12-28; beyond the ten) | 170, in three pull requests | 13 |
 
 - [2026-12-28] The files in the table are those of the cut. With the findings of the code audits 5, 7, 8, 9, 10, 11, 12, 15 and 16 come to about 90 to 115 and 22 to about 160: there the audit's deliverable is a pull request of its own. Each spec states its number.
+- [2026-12-28] The follow-ups of the T3 Code comparison add about 10 files to 4, 12 to 9, 15 to 12, 6 to 16 and 5 to 17, and one each to 7 and 20; the recording limit adds about 13 more to 9 and 2 to 18. In 9, 12, 16 and 17 they go with the audit's pull request.
 - Correction: C and D do not start at once, as noted before. No client reads the list of open waits, so PLAN-UI3-4 comes first.
 - [2026-12-28] PLAN-UI3-13 counted again after PLAN-UI3-2: the pictures are in place, the views of the 37 places were missing in its surface.
 - PLAN-UI3-10, -15 and -22 are estimated above 75 (rule 3). Each names what becomes its second part above 90.

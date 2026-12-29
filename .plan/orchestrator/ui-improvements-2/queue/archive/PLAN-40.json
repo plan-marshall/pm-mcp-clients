@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-40",
+  "slug": "event-names-and-payloads-follow-the-catalogue",
+  "workstream": "WS-06",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "40-event-names-and-payloads-follow-the-catalogue",
+  "pr": "#1024, #1027, #1031",
+  "landing": "landings/PLAN-40.md",
+  "seq": 40
+}

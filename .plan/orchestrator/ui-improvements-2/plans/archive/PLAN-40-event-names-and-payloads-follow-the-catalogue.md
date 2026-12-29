@@ -96,12 +96,15 @@ Done when: a test holds the relations and the error codes against the two docume
 - OBSERVED: core's `ReportService.Announcement` carries the list of the reports read, and `ProcessEvents.Event` has `nodeId`, `firing` and `outcome` — read at core `eff863f8b`
   - verdict: corroborated | checked_at: 1545b9b91 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: core 9e8148d17: ReportService.java:244, ProcessEvents.java:129
 - HYPOTHESIS: the resources of the system and of the cleanup name the items a drain waits for, and who decided a cleanup and when — confirm in Deliverable 3 at the route table of `01-processes-and-transport.adoc`, at `02-local-api-resources.adoc` and at `pm-api`'s `system` package
+  - verdict: contradicted | checked_at: 3742d47e18e781fcc082ec6c48be259732f1e347 | by: ui-improvements-2/analyze | rescoped: no | evidence: half true: RuntimeStatus names the items a drain waits for, no resource names who decided a cleanup or when (CleanupJob.java:26-33)
 - HYPOTHESIS: the tables of `06-event-catalogue.adoc` are regular enough to be read by a test; where a payload is prose, the test holds the members in a literal list beside the row's name — confirm in Deliverable 1
+  - verdict: unverifiable | checked_at: 3742d47e18e781fcc082ec6c48be259732f1e347 | by: ui-improvements-2/analyze | rescoped: n/a | evidence: not tried: ADR 002 forbids a test that reads documentation; the guard holds the catalogue as a literal table (the operator, 2026-12-27)
 - OBSERVED: core's `activity-entry.schema.json` has the optional `call_id` (1 to 128 characters) and `harness-profile-v1.schema.json` the pointer in both kinds; no source of this repository names it; `claude.json` and `opencode.json` map both kinds, `codex.json` and `antigravity.json` neither — read at core `caa43b80f` and clients `c6e7e5933`
   - verdict: corroborated | checked_at: 1545b9b91 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: core activity-entry.schema.json:18, harness-profile-v1.schema.json:320; no call_id in the clients
 - OBSERVED: no request for a pairing code names a verb; the four places are `WebCommand` (`web pair`, `web open`), `EntryFlow`, `LanListenerOpening` and `ConsoleWebVerbs` — read at `c6e7e5933`
   - verdict: corroborated | checked_at: 1545b9b91 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: WebCommand.java:195 and EntryFlow.java:827 send without a verb
 - HYPOTHESIS: the output of Claude Code and of OpenCode carries the id in the line of the call and in the line of the result, at a place one pointer reaches — confirm in Deliverable 5 at a recorded line
+  - verdict: corroborated | checked_at: 3742d47e18e781fcc082ec6c48be259732f1e347 | by: ui-improvements-2/analyze | rescoped: n/a | evidence: one pointer reaches the id on the recorded lines; that the line also selects the kind was not part of the claim and is false for both harnesses
 
 ## Expected Surface
 

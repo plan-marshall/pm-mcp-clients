@@ -83,6 +83,11 @@ Plans F and G of the design review for the terminal, joined with the findings on
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+8. **A disk that is almost full, and `reports unread`**
+   - What: Follow-ups 3 and 4 of the T3 Code comparison (#1028), the terminal's part: `04-console.adoc` (`disk_short`, `operator.console.badge.disk_short`), `system.adoc`, `reports.adoc#undo-read`, `24-reports.adoc`. The kind, the route, the event and the mock come from PLAN-UI3-12.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against the mock's scenario with a short disk: the notice, the badge in both numbers and the way to `system`, gone when the disk recovers; `reports read` prints the command that takes it back with the ids it read, and `reports unread` makes exactly those unread; a list open in the console follows `report.unread` (evidence order: `test-first`).
 
 ### Settle first
 
@@ -92,7 +97,7 @@ Plans F and G of the design review for the terminal, joined with the findings on
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, and about 85 with deliverable 7. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, about 85 with deliverable 7 and about 90 with deliverable 8: then 7 and 8 are a pull request of their own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -182,10 +187,13 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/SweepCommand.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanViewFormatting.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleNoticeTest.java`
+- OBSERVED: `doc/design/terminal-client/04-console.adoc`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-16
+- Depends on: PLAN-UI3-12, PLAN-UI3-16
+- PLAN-UI3-12 brings the need `disk_short`, the route `reports/unread`, the event `report.unread` and their mock (its deliverables 8 and 9).
 - The timeline (plan G, 5) is not in it: it needs a design first.
 
 ## Hand-Off Command
