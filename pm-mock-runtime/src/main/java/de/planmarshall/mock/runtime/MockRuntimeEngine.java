@@ -7160,6 +7160,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 }
                 case ACTION_CANCEL -> {
                     controlEpicStates.put(epicId, STATE_ENDED);
+                    // The end of the epic ends its own holds, with or without its plans.
+                    clearHoldsOf(epicId).forEach(cleared ->
+                            published.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
                     if (Boolean.TRUE.equals(actionRequest.withPlans())) {
                         published.addAll(cancelEpicPlans(epicId, actionRequest.reason()));
                     }

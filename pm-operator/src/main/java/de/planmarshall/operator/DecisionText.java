@@ -204,16 +204,21 @@ class DecisionText {
                 rows.add(option.label() + " ".repeat(column - TuiLayout.displayWidth(option.label())) + option.support());
             } else {
                 rows.add(option.label());
-                rows.add(BELOW_LABEL + option.support());
+                addWrapped(rows, option.support(), columns);
             }
-            var from = 0;
-            while (from < option.detail().length()) {
-                var to = rowEnd(option.detail(), from, Math.max(1, columns - BELOW_LABEL.length()));
-                rows.add(BELOW_LABEL + option.detail().substring(from, to).stripTrailing());
-                from = to;
-            }
+            addWrapped(rows, option.detail(), columns);
         }
         return rows;
+    }
+
+    /** Adds the text below a label, on as many rows as the terminal's width asks for. */
+    private static void addWrapped(List<String> rows, String text, int columns) {
+        var from = 0;
+        while (from < text.length()) {
+            var to = rowEnd(text, from, Math.max(1, columns - BELOW_LABEL.length()));
+            rows.add(BELOW_LABEL + text.substring(from, to).stripTrailing());
+            from = to;
+        }
     }
 
     private static String labelled(String locale, String key, String label) {
