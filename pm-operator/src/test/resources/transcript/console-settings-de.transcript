@@ -2,21 +2,25 @@
 
 plan-marshall läuft. Diese Maschine ist noch nicht eingerichtet.
 
-  7 Schritte. Auf dieser Maschine wird nichts angesehen, ausgeführt oder geändert, bevor
-  du es in dem Schritt erlaubst. Du kannst jederzeit aufhören; Enter am Prompt oder
-  die Web-App setzt dort fort, wo du aufgehört hast.
+  7 Schritte. Auf dieser Maschine wird nichts angesehen, ausgeführt oder
+  geändert, bevor du es in dem Schritt erlaubst. Du kannst jederzeit aufhören;
+  Enter am Prompt oder die Web-App setzt dort fort, wo du aufgehört hast.
 
     1  Sprache      die Sprache von plan-marshall und der Texte der Modelle
-    2  Harnesses    die Coding-Agenten, mit denen der Server arbeitet, einer als Vorgabe
-    3  Modelle      die Modelle, die Pläne auf jedem Coding-Agenten nutzen dürfen
+    2  Harnesses    die Coding-Agenten, mit denen der Server arbeitet, einer als
+                    Vorgabe
+    3  Modelle      die Modelle, die Pläne auf jedem Coding-Agenten nutzen
+                    dürfen
     4  Rollen       ein Coding-Agent und ein Modell für jede Rolle
     5  Zugangsdaten wo diese Maschine ihre Tokens aufbewahrt
-    6  Provider     die Git-Hosts, CI- und Analysedienste, die diese Maschine nutzt
+    6  Provider     die Git-Hosts, CI- und Analysedienste, die diese Maschine
+                    nutzt
     7  Pläne        wie Pläne laufen, solange ein Projekt nichts anderes sagt
 
 Wo möchtest du sie einrichten?   w) in der Web-App [Enter]
 h) hier, im Terminal   v) verlassen   ?   › q
-Verlassen: Die Einrichtung der Maschine. Es wurde nichts gesendet. Enter setzt die Einrichtung fort.
+Verlassen: Die Einrichtung der Maschine. Es wurde nichts gesendet. Enter setzt
+die Einrichtung fort.
 pm-mcpd unbekannt läuft · Web gekoppelt · 7 ungelesene Berichte
 ! 0 brauchen dich   ▶ 0 laufen   ‖ 0 pausiert
 pm › config
@@ -40,10 +44,14 @@ Einstellungen · Wie diese Maschine eingerichtet ist
 Verlassen: Die Einstellungen. Es wurde nichts gesendet.
 pm › web devices
 Gekoppelte Geräte · Die Browser, die auf dieser Maschine handeln können
-    1) Firefox on mbp-oliver   dev-1   gekoppelt 12. Mai von lokaler Verbindung   zuletzt benutzt vor 4 Monaten
-    2) Safari on iPad   dev-2   gekoppelt 20. Mai von einem Netzwerk   zuletzt benutzt vor 4 Monaten
-    3) Chrome on build-box   dev-3   gekoppelt 2. Juni von lokaler Verbindung   zuletzt benutzt vor 5 Monaten
-Die Konsole braucht keine Kopplung und steht nicht in der Liste. Netzwerk-Listener: an.
+    1) Firefox on mbp-oliver   dev-1   gekoppelt 12. Mai von lokaler Verbindung
+    zuletzt benutzt vor 4 Monaten
+    2) Safari on iPad   dev-2   gekoppelt 20. Mai von einem Netzwerk   zuletzt
+    benutzt vor 4 Monaten
+    3) Chrome on build-box   dev-3   gekoppelt 2. Juni von lokaler Verbindung
+    zuletzt benutzt vor 5 Monaten
+Die Konsole braucht keine Kopplung und steht nicht in der Liste.
+Netzwerk-Listener: an.
 eines wählen: web devices revoke <n>
 pm › config consents
 Die Zustimmungen, die du dir gemerkt hast
@@ -52,7 +60,8 @@ Die Zustimmungen, die du dir gemerkt hast
     2) prüfen, ob ein Harness angemeldet ist    probe_harness_login
          12. Okt., 09:12 · Firefox
 
-Eine zurückgenommene Zustimmung wird beim nächsten Lauf ihrer Aktion wieder erfragt.
+Eine zurückgenommene Zustimmung wird beim nächsten Lauf ihrer Aktion wieder
+erfragt.
 1-2) nimm zurück   v) verlassen   ?   › q
 Verlassen: Die Zustimmungen. Es wurde nichts gesendet.
 pm › exit
