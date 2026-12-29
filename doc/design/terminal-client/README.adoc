@@ -66,7 +66,7 @@ Every text of the onboarding, the entry, and the console as keys of the message 
 * xref:23-texts-settings.adoc[Machine Settings and Paired Devices]: the shared texts of the machine settings, and the terminal's own of `config`, `config consents`, `config documents`, `credentials rotate|set`, `config providers --verify`, and `web devices`.
 * The terminal's own texts of the console (the window title's badges, the notices), and of decisions in the console stand with their part: xref:04-console.adoc#texts-operator-console[The Console], xref:14-transcripts-decisions.adoc#texts-operator-decisions[Decisions].
 
-Each part stays below 500 lines; a part that grows beyond is split.
+Each part aims for a soft limit of 500 lines of prose; a part that grows far beyond is split.
 
 [#open-points]
 == Open Points

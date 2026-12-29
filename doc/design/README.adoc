@@ -15,7 +15,7 @@ Seeing what needs the operator and going to work by name are use cases link:../.
 == Conventions
 
 * *One folder per client, one folder for what they share*: `terminal-client/`, `web-app/`, `shared/`; each folder's `README.adoc` is its entry point and lists its parts.
-* *Small parts*: a document stays below 500 lines; one that grows beyond is split into parts.
+* *Small parts*: a document aims for a soft limit of 500 lines of prose; one that grows far beyond is split into parts.
 * *Traceability*: every document names the use cases it serves (`_Use cases:_` below its title) and the specification sections it relies on.
 * *Both clients, one state*: a state of a workflow is designed for both clients; where one client needs something the other does not, its design says so.
 * *Status*: `DRAFT` while it is being worked out, `AGREED` once the operator agreed to it, `FINAL` once its implementation is complete. The status is stated only in the document itself, in the line `Status:` below its title; a part without that line carries the status of its folder's `README.adoc`. The index below does not repeat it.
