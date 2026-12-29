@@ -124,7 +124,7 @@ class ConfigScreensTest {
         var terminalOut = new ByteArrayOutputStream();
 
         int back = run("b\n", "en", terminalOut, "config", "documents", "--mode", "copy");
-        var promptText = out.toString();
+        var promptText = out.toString() + terminalOut.toString(StandardCharsets.UTF_8);
         assertAll(
                             () -> assertEquals(0, back, promptText + err.toString()),
                             () -> assertTrue(writes.isEmpty(), writes.toString()),
@@ -150,7 +150,7 @@ class ConfigScreensTest {
     }
 
     @Test
-    @DisplayName("config documents keeps the current mode on Enter, offers the other numbers, and re-asks on ? and typos")
+    @DisplayName("config documents keeps the current mode on Enter, offers the numbers, and re-asks on ? and typos")
     void documentsPromptOffersOthersAndReAsks() throws Exception {
         var writes = new ArrayList<String>();
         fixture.start((request, response) -> {
@@ -167,10 +167,10 @@ class ConfigScreensTest {
 
         int code = run("?\n9\n2\n\n", "en", terminalOut, "config", "documents");
 
-        var promptText = out.toString();
+        var promptText = out.toString() + terminalOut.toString(StandardCharsets.UTF_8);
         assertAll(
                             () -> assertEquals(0, code, promptText + err.toString()),
-                            () -> assertTrue(promptText.contains("other: 1-2"), promptText),
+                            () -> assertTrue(promptText.contains("1-3"), promptText),
                             () -> assertTrue(promptText.contains("is not offered here"), promptText),
                             () -> assertTrue(writes.stream().anyMatch(body -> body.contains("\"value\":\"move\"")),
                                                 writes.toString()));
@@ -194,9 +194,9 @@ class ConfigScreensTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(0, code, text + err.toString()),
+                            () -> assertEquals(3, code, text + err.toString()),
                             () -> assertTrue(text.contains("is not offered here"), text),
-                            () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                            () -> assertTrue(text.contains("A number opens"), text),
                             () -> assertTrue(text.contains("The consents you said not to ask again"), text),
                             () -> assertTrue(text.split("How this machine is set up", -1).length >= 2, text));
     }
@@ -242,7 +242,7 @@ class ConfigScreensTest {
 
         run("v\n", "de", terminalOut, "config");
 
-        var promptText = out.toString();
+        var promptText = terminalOut.toString(StandardCharsets.UTF_8);
         assertAll(
                             () -> assertTrue(promptText.contains("v) "), promptText),
                             () -> assertFalse(promptText.contains("q) verlasse"), promptText));
@@ -295,7 +295,7 @@ class ConfigScreensTest {
     }
 
     @Test
-    @DisplayName("the documents confirmation re-asks on ? and typos and accepts the German back word")
+    @DisplayName("the documents confirmation re-asks on ? and typos and takes the German back key")
     void documentsConfirmReAsksAndGermanBackKeeps() throws Exception {
         var writes = new ArrayList<String>();
         fixture.start((request, response) -> {
@@ -310,12 +310,12 @@ class ConfigScreensTest {
         });
         var terminalOut = new ByteArrayOutputStream();
 
-        int code = run("?\nzz\nzur\u00fcck\n", "de", terminalOut, "config", "documents", "--mode", "copy");
+        int code = run("?\nzz\nz\n", "de", terminalOut, "config", "documents", "--mode", "copy");
 
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err.toString()),
-                            () -> assertTrue(text.contains("b oder zur\u00fcck"), text),
+                            () -> assertTrue(text.contains("z beh\u00e4lt den aktuellen Modus"), text),
                             () -> assertTrue(text.contains("wird hier nicht angeboten"), text),
                             () -> assertTrue(writes.isEmpty(), writes.toString()));
     }

@@ -223,8 +223,6 @@ final class ConfigAspectRun {
             var dialogue = new StateDialogue(source, out, locale,
                                 (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId).style(style)).style(style);
             dialogue.run();
-        } catch (StartPrompt.InterruptException _) {
-            return outcome(source, StartPrompt.EXIT_INTERRUPTED);
         } catch (StartPrompt.MissingInputException missing) {
             reportUnused(source);
             out.println(MessageCatalogue.format(locale, "operator.config.aspect_stopped", Map.of()));
@@ -234,10 +232,10 @@ final class ConfigAspectRun {
                                 Map.of("option", missing.need())));
             out.flush();
             return outcome(source, EXIT_MISSING_INPUT);
-        } catch (StartPrompt.StartLeftException _) {
+        } catch (StartPrompt.StartLeftException left) {
             reportUnused(source);
             out.flush();
-            return outcome(source, 0, true);
+            return outcome(source, left.exitCode(), true);
         } catch (OperatorRefusedException e) {
             RefusalRenderer.render(err, locale, e);
             err.flush();

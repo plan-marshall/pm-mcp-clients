@@ -119,11 +119,11 @@ Reach plan-marshall from a phone or another computer?
   undo        pm-operator web devices listener-off; this machine keeps its
               loopback access
 
-Open to the network? y) yes   n) no, keep it on this machine [Enter]   › ⏎
+Open to the network? y) yes   n) no, keep it on this machine [Enter]   q) leave   ?   › ⏎
   Nothing was opened.
 pm › web enable --lan
 …
-Open to the network? y) yes   n) no, keep it on this machine [Enter]   › y
+Open to the network? y) yes   n) no, keep it on this machine [Enter]   q) leave   ?   › y
 web       enabled (lan), port 7420, open
 ✓ Web access on https://mbp-oliver.local:7421 and every interface; http://127.0.0.1:7420 unchanged
 
@@ -150,7 +150,7 @@ pm ›
 
 [source,text]
 ----
-Open to the network? y) yes   n) no, keep it on this machine [Enter]   › y
+Open to the network? y) yes   n) no, keep it on this machine [Enter]   q) leave   ?   › y
 ✗ The network listener did not open
 Port 7421 is in use on 192.168.1.20
 → Free the port or choose another: pm-operator config set web.lan_port <port>
@@ -184,7 +184,7 @@ plan-marshall is running. This machine is not set up yet.
     7  Providers    the git hosts, CI and analysis services this machine uses
     8  Plans        how plans run unless a project says otherwise
 
-Where do you want to set it up?   h) here, in the terminal [Enter]   w) in the web app   ?   › ⏎
+Where do you want to set it up?   h) here, in the terminal [Enter]   w) in the web app   q) leave   ?   › ⏎
 
 Set up this machine for plan-marshall
   8 steps. Nothing on this machine is looked at, run, or changed until you say
@@ -204,7 +204,7 @@ Set up this machine for plan-marshall
 
 [source,text]
 ----
-Where do you want to set it up?   h) here, in the terminal [Enter]   w) in the web app   ?   › w
+Where do you want to set it up?   h) here, in the terminal [Enter]   w) in the web app   q) leave   ?   › w
 ✓ Web access on http://127.0.0.1:7420
 – SSH session: no browser opened here
   Ways in, from your own computer
@@ -223,10 +223,8 @@ pm ›
 ----
 Set up this machine for plan-marshall
   … the intro and the eight steps, then:
-  1) Decide everything for me…
-  2) Begin with step 1 ←
-  › q
-Left Set up this machine for plan-marshall. Nothing was sent.
+Begin with step 1? [Enter]   a) Decide everything for me…   q) leave   ?   › q
+Left Set up this machine for plan-marshall. Nothing was sent. Enter continues the setup.
 pm › status
 …
 pm › ⏎
@@ -238,7 +236,7 @@ $ pm-operator
 plan-marshall is running. This machine is set up up to step 3 of 8; it
 stopped at [4/8] Models.
 
-Where do you want to go on?   h) here, in the terminal [Enter]   w) in the web app   ?   › ⏎
+Where do you want to go on?   h) here, in the terminal [Enter]   w) in the web app   q) leave   ?   › ⏎
 [4/8] Models · Choose the models plans may use
 …
 ----
@@ -457,7 +455,7 @@ y) yes   n) not now   ? lists every action   › y
   model or a log.
 
 Token (not shown while you type): ›
-Store and check it? [Enter]   ?   › ⏎
+Store and check it? [Enter]   q) leave   ?   › ⏎
 [7/8] Providers    ✓ GitHub via gh 2.71            you were asked
                      ✓ reachable   ✓ oliver-wolff   ✓ permissions   ✓ gh same account
 [8/8] Plans        ✓ Pull Request · Test first · key points   the default
@@ -466,7 +464,7 @@ Everything is decided.
   No model was asked; ask the steward to refine the roles: pm-operator config roles
   Change any of it: pm-operator config <language|ecosystems|harnesses|models|roles|credentials|providers|plan-defaults>
 
-Finish? [Enter]   1-8) change that step   ?   › ⏎
+Finish? [Enter]   1-8) change that step   q) leave   ?   › ⏎
 ✓ This machine is ready. Next: add a project: pm-operator project add, in its checkout.
 …
 pm ›
@@ -518,9 +516,7 @@ Set up this machine for plan-marshall
   1  Language: the language of plan-marshall and of the models' texts
   …
   8  Plans: how plans run unless a project says otherwise
-  1) Decide everything for me…
-  2) Begin with step 1 ←
-  › ⏎
+Begin with step 1? [Enter]   a) Decide everything for me…   q) leave   ?   › ⏎
 ----
 
 * The intro of `onboard.mode` is the shared `onboard.entry.intro`; the entry says the same before its question (`operator.entry.unonboarded.intro`).

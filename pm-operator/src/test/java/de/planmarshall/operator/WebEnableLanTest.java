@@ -66,7 +66,7 @@ class WebEnableLanTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-14T10:20:00Z"), ZoneOffset.UTC);
     private static final String QUESTION = "Reach plan-marshall from a phone or another computer?";
-    private static final String PROMPT = "Open to the network? y) yes   n) no, keep it on this machine [Enter]";
+    private static final String PROMPT = "Open to the network?   y) yes   n) no, keep it on this machine [Enter]   q) leave";
     private static final String NOTHING_OPENED = "Nothing was opened.";
     private static final AtomicInteger DEVICES = new AtomicInteger();
     private static final String OPEN_LISTENER = "PUT /api/v1/web";
@@ -79,6 +79,7 @@ class WebEnableLanTest {
     private String lanUrl;
     private String fingerprint;
     private String language = "en_US.UTF-8";
+    private int columns = 120;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -108,7 +109,7 @@ class WebEnableLanTest {
     class TheQuestion {
 
         @ParameterizedTest(name = "{0}")
-        @CsvSource({"Enter, 0", "n, 0", "Ctrl+D, 0", "Ctrl+C, 130"})
+        @CsvSource({"Enter, 0", "n, 0", "q, 3", "Ctrl+D, 3", "Ctrl+C, 130"})
         @DisplayName("says what is opened and opens nothing on any answer but yes")
         void anyAnswerButYesOpensNothing(String answer, int exitCode) throws Exception {
             serve(200, 201);
@@ -140,6 +141,7 @@ class WebEnableLanTest {
         void theQuestionFitsEightyColumns(String lang, String prompt) throws Exception {
             serve(200, 201);
             language = lang;
+            columns = 80;
             var config = new OperatorContext(fixture.environment(), fixture.base().getParent()).directFiles()
                                 .machineConfigPath();
             Files.createDirectories(config.getParent());
@@ -169,8 +171,8 @@ class WebEnableLanTest {
             assertAll(
                                 () -> assertEquals(0, result.code(), result.err()),
                                 () -> assertEquals(List.of(), requests()),
-                                () -> assertTrue(result.screen().contains(other + " is not offered here: y, n"),
-                                                    result.screen()),
+                                () -> assertTrue(result.out().contains(other + " is not offered here: Enter, y, n, q, ?"),
+                                                    result.out()),
                                 () -> assertTrue(result.out().contains(NOTHING_OPENED), result.out())
             );
         }
@@ -507,7 +509,7 @@ class WebEnableLanTest {
      * before a reader waits is no answer, and a {@code Ctrl+C} typed then interrupts nobody.
      */
     private Result run(String keys, String... args) throws IOException {
-        var terminal = VirtualScreenTerminal.create(120, 40);
+        var terminal = VirtualScreenTerminal.create(columns, 40);
         virtual = terminal;
         if (!keys.isEmpty()) {
             Thread.ofVirtual().start(() -> typeAtTheQuestion(terminal, keys));
@@ -524,7 +526,7 @@ class WebEnableLanTest {
 
     private static void typeAtTheQuestion(VirtualScreenTerminal terminal, String keys) {
         try {
-            if (terminal.awaitOutput("[Enter]", 1, 20_000L)) {
+            if (terminal.awaitOutput("?   \u203a ", 1, 20_000L)) {
                 terminal.type(keys);
             }
         } catch (InterruptedException _) {

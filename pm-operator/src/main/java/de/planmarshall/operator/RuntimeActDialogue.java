@@ -163,10 +163,8 @@ final class RuntimeActDialogue {
             return new Answer(null, refused.refusal.exitCode(), null);
         } catch (ChoicePrompt.KeepException _) {
             return new Answer(null, 0, null);
-        } catch (StartPrompt.InterruptException _) {
-            return new Answer(null, StartPrompt.EXIT_INTERRUPTED, null);
-        } catch (StartPrompt.StartLeftException _) {
-            return new Answer(null, StartDialogue.EXIT_MISSING_INPUT, null);
+        } catch (StartPrompt.StartLeftException left) {
+            return new Answer(null, left.exitCode(), null);
         } catch (StartPrompt.MissingInputException _) {
             var locale = context.clientEnvironment().locale();
             out.println(OperatorStyle.of(context).paint(Style.Role.ATTENTION,

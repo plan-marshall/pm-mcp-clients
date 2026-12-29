@@ -4,8 +4,8 @@ relay-hardening · epic · running · automatic · 1 of 3 at once
    2 Retry          plan     Drop the lega… 64 d … epic relay-hardening
    3 Release        plan     Fix Relay Tra… 64 d … epic relay-hardening
    4 Accept         plan     Relay metrics  64 d … plan relay-metrics
-   5 Waive          plan     Fix Relay Tra… 64 d … questions
-   6 Decide         plan     Drop the lega… 64 d … questions
+   5 Waive          plan     Fix Relay Tra… 64 d … plan fix-relay
+   6 Decide         plan     Drop the lega… 64 d … plan drop-legacy-api
    7 Decide  Q-009  plan     Drop the lega… 64 d … answer Q-009
    8 Decide  Q-015  epic     Relay Hardeni… 64 d … answer Q-015
   WS-1 Reconnect   1 shipped · 1 running · 1 paused · 1 staged

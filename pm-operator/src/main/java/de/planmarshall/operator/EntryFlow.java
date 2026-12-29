@@ -54,6 +54,8 @@ import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.OnboardingSource;
+import de.planmarshall.operator.dialogue.PromptKeys;
+import de.planmarshall.operator.dialogue.PromptWrap;
 import de.planmarshall.operator.dialogue.StateDialogue;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TerminalCapability;
@@ -267,6 +269,9 @@ public final class EntryFlow {
 
         var choice = readWhere(reader, context, out, locale, prompt, isSsh);
         if (choice == null) {
+            out.println(MessageCatalogue.format(locale, "operator.dialogue.left_onboarding", Map.of("state",
+                                MessageCatalogue.format(locale, "operator.dialogue.label.machine_setup", Map.of()))));
+            out.flush();
             // Leaving the entry prompt keeps the block list and takes every badge the runtime
             // offers, the open project setups included.
             var cBadges = consoleBadges(locale, status,
@@ -327,28 +332,6 @@ public final class EntryFlow {
     }
 
     /**
-     * The keys the entry's web-app consent accepts in one locale: the catalogue's answer keys and
-     * the locale's leave key, used both for dispatch and for the offered-keys line.
-     *
-     * @param yes   the yes key
-     * @param no    the no key
-     * @param leave the leave key
-     */
-    private record WebConsentKeys(String yes, String no, String leave) {
-
-        static WebConsentKeys forLocale(String locale) {
-            return new WebConsentKeys(
-                                MessageCatalogue.format(locale, "operator.key.yes", Map.of()),
-                                MessageCatalogue.format(locale, "operator.key.no", Map.of()),
-                                ChoicePrompt.leaveKey(locale));
-        }
-
-        String offered() {
-            return yes + ", " + no + ", " + leave;
-        }
-    }
-
-    /**
      * Asks one {@code y}/{@code n} consent before the entry connects the web app after the last
      * onboarding step. {@code Enter} never grants; only {@code y} (German {@code j}) does.
      *
@@ -356,31 +339,18 @@ public final class EntryFlow {
      */
     private boolean askConnectWebApp(LineReader reader, OperatorContext context, PrintWriter out,
                         String locale) {
-        var prompt = MessageCatalogue.format(locale, "operator.entry.web_consent", Map.of());
-        var keys = WebConsentKeys.forLocale(locale);
-        while (true) {
-            String line;
-            try {
-                line = reader.readLine(AsciiOutput.text(context, prompt));
-            } catch (EndOfFileException | UserInterruptException _) {
-                return false;
-            }
-            var answer = line == null ? "" : line.trim().toLowerCase(Locale.ROOT);
-            if (answer.isEmpty()) {
-                out.println(MessageCatalogue.format(locale, "operator.dialogue.consent.type_yn", Map.of()));
-                out.flush();
-                continue;
-            }
-            if (keys.yes().equals(answer)) {
-                return true;
-            }
-            if (keys.no().equals(answer) || keys.leave().equals(answer)) {
-                return false;
-            }
-            out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                Map.of("input", TerminalSanitizer.sanitizeLine(line),
-                                                    "offered", keys.offered())));
-            out.flush();
+        var yes = MessageCatalogue.format(locale, "operator.key.yes", Map.of());
+        var keys = PromptKeys.of(locale).lead(MessageCatalogue.format(locale, "operator.entry.web_consent", Map.of()))
+                            .key(yes, MessageCatalogue.format(locale, "operator.dialogue.yes", Map.of()))
+                            .key(MessageCatalogue.format(locale, "operator.key.no", Map.of()),
+                                                MessageCatalogue.format(locale, "operator.dialogue.no", Map.of()));
+        try {
+            return yes.equals(StartPrompt.sharing(context, out, reader, locale).askOnce(keys,
+                                "operator.dialogue.label.web_app",
+                                MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of())));
+        } catch (StartPrompt.StartLeftException _) {
+            // The console opens either way; the question's own line says that it was left.
+            return false;
         }
     }
 
@@ -476,7 +446,8 @@ public final class EntryFlow {
             return readDumbLine(reader, context, out, prompt);
         }
         try {
-            return reader.readLine(AsciiOutput.text(context, prompt));
+            return reader.readLine(PromptKeys.drawn(AsciiOutput.text(context,
+                                PromptWrap.betweenKeys(prompt, reader.getTerminal().getColumns()))));
         } catch (EndOfFileException | UserInterruptException _) {
             return null;
         }
@@ -550,8 +521,7 @@ public final class EntryFlow {
         if ("?".equals(answer)) {
             return MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of());
         }
-        var leave = locale.toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
-        var offered = (isSsh ? "h, w, " : "w, h, ") + leave + ", ?";
+        var offered = (isSsh ? "Enter, h, w, " : "Enter, w, h, ") + ChoicePrompt.leaveKey(locale) + ", ?";
         return MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
                             "input", TerminalSanitizer.sanitizeLine(line), "offered", offered));
     }

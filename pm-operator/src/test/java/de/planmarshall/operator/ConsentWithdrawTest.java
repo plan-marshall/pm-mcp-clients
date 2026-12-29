@@ -167,8 +167,8 @@ class ConsentWithdrawTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(0, code, text + err),
-                            () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                            () -> assertEquals(3, code, text + err),
+                            () -> assertTrue(text.contains("The next question confirms it."), text),
                             () -> assertTrue(text.contains("is not offered here"), text),
                             () -> assertTrue(text.contains("Enter withdraws the consent"), text),
                             () -> assertTrue(text.contains("Enter, k"), text),
@@ -190,9 +190,9 @@ class ConsentWithdrawTest {
         int code = PmOperator.execute(context, new PrintWriter(screen, false, StandardCharsets.UTF_8),
                             new PrintWriter(err), "config", "consents");
 
-        var beforePrompts = screen.toString(StandardCharsets.UTF_8).split("Withdraw: 1-", -1);
+        var beforePrompts = screen.toString(StandardCharsets.UTF_8).split("1\\) withdraw", -1);
         assertAll(
-                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(3, code, err.toString()),
                             () -> assertEquals(3, beforePrompts.length, String.join("|", beforePrompts)),
                             () -> assertTrue(beforePrompts[0].contains("1) look for harnesses"), beforePrompts[0]),
                             () -> assertTrue(beforePrompts[1].contains("1) look for harnesses"), beforePrompts[1]));

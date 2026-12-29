@@ -18,12 +18,11 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.PlanSettingsRecord;
-import de.planmarshall.api.control.PlanSettingsUpdateResult;
 import de.planmarshall.api.control.PlanSettingsValue;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.operator.actions.WorkActionsClient;
-import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Style;
 
 /**
@@ -43,6 +42,8 @@ import de.planmarshall.operator.tui.Style;
 final class PlanSettingsDialogue {
 
     private static final String STATE_ID = "control.settings";
+    private static final String VALUE_PARAM = "value";
+    private static final String EXPLAIN_KEY = "operator.actions.settings.explain";
     private static final String GROUP_PLAN_DEFAULTS = "plan-defaults";
     private static final String GROUP_ROLES = "roles";
     static final String GROUP_INTEGRATIONS = "integrations";
@@ -51,187 +52,171 @@ final class PlanSettingsDialogue {
                         GROUP_INTEGRATIONS, GROUP_PROVIDERS);
     static final String PREFIX = "operator.actions.settings.aspect.";
     private static final String ASPECT_FIELD = "aspect";
+    private static final String PLAN = "plan";
+    private static final String INHERITED = "0";
 
     private final StartPrompt prompt;
     private final WorkActionsClient client;
     private final String planId;
 
-    private PlanSettingsDialogue(OperatorContext context, PrintWriter out, String planId, boolean noInput) {
+    private PlanSettingsDialogue(OperatorContext context, StartPrompt prompt, String planId) {
         this.planId = planId;
-        this.prompt = new StartPrompt(context, out, context.clientEnvironment().locale(), noInput);
+        this.prompt = prompt;
         this.client = new WorkActionsClient(context);
+    }
+
+    /**
+     * Runs a plan's settings dialogue with one output, as a view does.
+     *
+     * @param context the operator context
+     * @param out     the output
+     * @param planId  the plan
+     * @param group   the aspect group, or {@code null} to ask it
+     * @param noInput whether the dialogue may ask nothing
+     * @return the exit code
+     * @throws IOException on transport failure
+     */
+    static int run(OperatorContext context, PrintWriter out, String planId, @Nullable String group,
+                        boolean noInput) throws IOException {
+        return run(context, new StartPrompt(context, out, context.clientEnvironment().locale(), noInput), planId, group);
     }
 
     /**
      * Runs a plan's settings dialogue.
      *
      * @param context the operator context
-     * @param out     the verb's output
+     * @param prompt  the verb's prompt
      * @param planId  the plan
      * @param group   the aspect group, or {@code null} to ask it
-     * @param noInput whether the verb may ask nothing
      * @return the exit code
      * @throws IOException on transport failure
      */
-    static int run(OperatorContext context, PrintWriter out, String planId, @Nullable String group,
-                        boolean noInput) throws IOException {
-        var dialogue = new PlanSettingsDialogue(context, out, planId, noInput);
+    static int run(OperatorContext context, StartPrompt prompt, String planId, @Nullable String group)
+                        throws IOException {
+        var dialogue = new PlanSettingsDialogue(context, prompt, planId);
         try {
             return dialogue.execute(group);
-        } catch (StartPrompt.MissingInputException missing) {
-            out.println(MessageCatalogue.format(dialogue.prompt.locale(), "operator.actions.settings.stopped",
-                                Map.of("state", missing.state())));
-            out.flush();
+        } catch (StartPrompt.MissingInputException _) {
+            prompt.line("operator.actions.settings.stopped", Map.of(PLAN, OutputSafety.stripControlSequences(planId)));
             return StartDialogue.EXIT_MISSING_INPUT;
-        } catch (StartPrompt.InterruptException interrupt) {
-            return interrupt.leave(out, dialogue.prompt.locale(), MessageCatalogue.format(dialogue.prompt.locale(),
-                                "operator.dialogue.label.settings", Map.of("plan", OutputSafety.stripControlSequences(planId))));
-        } catch (StartPrompt.StartLeftException _) {
-            return 0;
+        } catch (StartPrompt.StartLeftException left) {
+            return left.leave(prompt.out(), prompt.locale(), MessageCatalogue.format(prompt.locale(),
+                                "operator.dialogue.label.settings", Map.of(PLAN, OutputSafety.stripControlSequences(planId))));
         }
     }
 
     private int execute(@Nullable String group) throws IOException {
         var settings = client.settings(planId);
-        @Nullable String chosenGroup = group != null && !group.isBlank() ? normalizeGroup(group) : askGroup();
-        if (chosenGroup == null) {
-            return 0;
-        }
+        var chosenGroup = group != null && !group.isBlank() ? normalizeGroup(group) : askGroup();
         var values = valuesOf(settings, chosenGroup);
         if (values.isEmpty()) {
-            return 0;
+            prompt.refusalLine("operator.actions.settings.no_group", Map.of(PLAN, clean(planId), "group",
+                                GROUPS.contains(chosenGroup) ? groupLabel(chosenGroup) : clean(chosenGroup),
+                                "groups", String.join(", ", GROUPS)));
+            return PmOperator.EXIT_FAILURE;
         }
         showGroup(chosenGroup, values);
-        var aspect = askAspect(values);
-        if (aspect == null) {
-            return 0;
-        }
-        return change(settings, aspect);
+        return change(settings, askAspect(values));
     }
 
-    private @Nullable String askGroup() {
-        var options = new StringBuilder(MessageCatalogue.format(prompt.locale(),
-                            "operator.actions.settings.which", Map.of("plan", planId)));
+    private String askGroup() {
+        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.settings.which",
+                            Map.of(PLAN, clean(planId))));
         for (int index = 0; index < GROUPS.size(); index++) {
-            options.append("  ").append(index + 1).append(") ").append(groupLabel(GROUPS.get(index)));
+            option(index + 1, groupLabel(GROUPS.get(index)));
         }
-        while (true) {
-            var answer = prompt.askRaw(options.toString(), STATE_ID,
-                                MessageCatalogue.format(prompt.locale(), "control.settings.title",
-                                                    Map.of("plan", planId)), planId);
-            if (leaves(answer)) {
-                return null;
-            }
-            int index = parseIndex(answer, GROUPS.size());
-            if (index > 0) {
-                return GROUPS.get(index - 1);
-            }
-            notOffered(answer, range(1, GROUPS.size()));
-        }
+        var answer = ask(PromptKeys.of(prompt.locale()).numbers(GROUPS.size(), text("operator.actions.settings.pick_group")),
+                            text(EXPLAIN_KEY));
+        return GROUPS.get(Integer.parseInt(answer) - 1);
+    }
+
+    private void option(int number, String label) {
+        prompt.raw("  " + number + ") " + label);
+    }
+
+    private String ask(PromptKeys keys, String explanation) {
+        return prompt.askKeys(keys, STATE_ID, MessageCatalogue.format(prompt.locale(), "control.settings.title",
+                            Map.of(PLAN, planId)), planId, explanation);
     }
 
     private void showGroup(String group, List<PlanSettingsValue> values) {
         prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.settings.header",
                             Map.of(ASPECT_FIELD, groupLabel(group), "plan", planId)));
+        var number = 0;
         for (var value : values) {
-            var set = value.value();
-            var renderedValue = set == null
-                                ? MessageCatalogue.format(prompt.locale(), "common.none", Map.of())
-                                : SettingNames.value(prompt.locale(), value.aspect(), set);
-            prompt.raw("  " + SettingNames.aspect(prompt.locale(), value.aspect()) + "  "
-                                + renderedValue
+            number++;
+            option(number, SettingNames.aspect(prompt.locale(), value.aspect()) + "  " + shown(value.aspect(), value.value())
                                 + "   " + MessageCatalogue.format(prompt.locale(), "control.settings.origin",
-                                Map.of("origin", value.origin())));
+                                Map.of("origin", clean(value.origin()))));
         }
     }
 
-    private @Nullable String askAspect(List<PlanSettingsValue> values) {
-        var options = new StringBuilder();
-        for (int index = 0; index < values.size(); index++) {
-            options.append(index + 1).append(") ").append(SettingNames.aspect(prompt.locale(),
-                                values.get(index).aspect())).append("  ");
-        }
-        options.append(leaveKey()).append(") ").append(MessageCatalogue.format(prompt.locale(),
-                            "control.settings.close", Map.of()));
-        while (true) {
-            var answer = prompt.askRaw(options.toString(), STATE_ID,
-                                MessageCatalogue.format(prompt.locale(), "operator.actions.settings.value",
-                                                    Map.of(ASPECT_FIELD, "", "plan", planId)), planId);
-            if (leaves(answer)) {
-                return null;
-            }
-            int index = parseIndex(answer, values.size());
-            if (index > 0) {
-                return values.get(index - 1).aspect();
-            }
-            notOffered(answer, range(1, values.size()));
-        }
+    private String shown(String aspect, @Nullable String value) {
+        return value == null ? text("common.none") : clean(SettingNames.value(prompt.locale(), aspect, value));
+    }
+
+    private String askAspect(List<PlanSettingsValue> values) {
+        var answer = ask(PromptKeys.of(prompt.locale()).numbers(values.size(), text("operator.actions.settings.pick_value")),
+                            text(EXPLAIN_KEY));
+        return values.get(Integer.parseInt(answer) - 1).aspect();
     }
 
     private int change(PlanSettingsRecord settings, String aspect) throws IOException {
         var value = settings.value(aspect);
         var choices = value != null ? value.choices() : List.<String>of();
+        // What the plan has now: a conflict tells what another client made of it.
+        var before = value != null ? value.value() : null;
+        var revision = settings.revision();
         while (true) {
             var chosen = askValue(aspect, choices);
-            if (chosen == null) {
-                return 0;
+            var answer = client.updateSettings(planId, revision, aspect, chosen.value());
+            while (answer.result().conflict()) {
+                before = answer.result().currentValue();
+                prompt.line(Style.Role.ATTENTION, "common.conflict.changed", Map.of(VALUE_PARAM, shown(aspect, before)));
+                if (!applyAgain()) {
+                    prompt.line("operator.actions.settings.kept", Map.of(ASPECT_FIELD,
+                                        SettingNames.aspect(prompt.locale(), aspect), PLAN, clean(planId),
+                                        VALUE_PARAM, shown(aspect, before)));
+                    return 0;
+                }
+                revision = answer.result().revision();
+                answer = client.updateSettings(planId, revision, aspect, chosen.value());
             }
-            var answer = client.updateSettings(planId, settings.revision(), aspect, chosen.value());
             var result = answer.result();
             if (result.applied()) {
-                return applied(chosen, aspect, result);
+                prompt.raw(changed(prompt.locale(), planId, aspect, before, chosen.value(), result.revision()));
+                return 0;
             }
             var restoreState = result.restoreState();
             if (restoreState != null) {
-                return tooLate(restoreState);
-            }
-            if (result.conflict()) {
-                var next = conflict(aspect, settings, chosen, result);
-                if (next == null) {
-                    return 0;
-                }
-                settings = next;
-                continue;
+                prompt.line(Style.Role.ATTENTION, "control.settings.too_late",
+                                    Map.of(PLAN, clean(planId), "position", clean(restoreState)));
+                return PmOperator.EXIT_FAILURE;
             }
             refused(chosen, aspect, answer);
         }
     }
 
-    private int applied(ChosenValue chosen, String aspect, PlanSettingsUpdateResult result) {
-        if (chosen.value() == null) {
-            prompt.line("operator.actions.settings.removed", Map.of("plan", planId, ASPECT_FIELD,
-                                SettingNames.aspect(prompt.locale(), aspect)));
-        } else {
-            prompt.line("operator.actions.settings.applied",
-                                Map.of("plan", planId, "version", result.revision()));
-        }
-        return 0;
-    }
-
-    private int tooLate(String state) {
-        prompt.line("control.settings.too_late", Map.of("plan", planId, "position", state));
-        return 0;
-    }
-
-    private @Nullable PlanSettingsRecord conflict(String aspect, PlanSettingsRecord settings, ChosenValue chosen,
-                        PlanSettingsUpdateResult result) throws IOException {
-        var current = result.currentValue();
-        prompt.line("common.conflict.changed", Map.of("value",
-                            current == null ? "" : SettingNames.value(prompt.locale(), aspect, current)));
-        if (!applyAgain()) {
-            return null;
-        }
-        var again = client.updateSettings(planId, result.revision(), aspect, chosen.value());
-        if (again.result().applied()) {
-            prompt.line("operator.actions.settings.applied",
-                                Map.of("plan", planId, "version", again.result().revision()));
-            return null;
-        }
-        if (!again.result().conflict() && again.result().restoreState() == null) {
-            // The retry is refused again: it names its cause before the value is asked once more.
-            refused(chosen, aspect, again);
-        }
-        return new PlanSettingsRecord(planId, again.result().revision(), settings.values());
+    /**
+     * The line of a change that was taken: the setting, its new and its old value, and from when it holds.
+     *
+     * @param locale   the interface locale
+     * @param planId   the plan
+     * @param aspect   the aspect
+     * @param before   the value before, or {@code null} where none was set
+     * @param after    the value set, or {@code null} where the plan's own was removed
+     * @param revision the plan's version with the change
+     * @return the line
+     */
+    static String changed(String locale, String planId, String aspect, @Nullable String before,
+                        @Nullable String after, int revision) {
+        var none = MessageCatalogue.format(locale, "common.none", Map.of());
+        var plan = clean(planId);
+        return MessageCatalogue.format(locale, after == null ? "operator.actions.settings.removed"
+                            : "operator.actions.settings.applied", Map.of(PLAN, plan, "version", revision,
+                            ASPECT_FIELD, clean(SettingNames.aspect(locale, aspect)),
+                            VALUE_PARAM, after == null ? none : clean(SettingNames.value(locale, aspect, after)),
+                            "before", before == null ? none : clean(SettingNames.value(locale, aspect, before))));
     }
 
     private void refused(ChosenValue chosen, String aspect, WorkActionsClient.SettingsAnswer answer) {
@@ -239,7 +224,7 @@ final class PlanSettingsDialogue {
         // are asked first, so a refused value is asked again.
         var value = chosen.value();
         prompt.line("control.settings.refused",
-                            Map.of("value", value == null ? SettingNames.aspect(prompt.locale(), aspect)
+                            Map.of(VALUE_PARAM, value == null ? SettingNames.aspect(prompt.locale(), aspect)
                                                                     : SettingNames.value(prompt.locale(), aspect, value),
                                                 "reason", refusalReason(answer)));
     }
@@ -258,39 +243,28 @@ final class PlanSettingsDialogue {
             return ErrorTexts.title(prompt.locale(), code);
         }
         var reason = answer.refusalReason();
-        return reason != null ? reason : "";
+        return reason != null ? clean(reason) : "";
     }
 
-    private @Nullable ChosenValue askValue(String aspect, List<String> choices) {
-        var options = new StringBuilder();
+    private ChosenValue askValue(String aspect, List<String> choices) {
+        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.settings.value",
+                            Map.of(ASPECT_FIELD, SettingNames.aspect(prompt.locale(), aspect), PLAN, clean(planId))));
         for (int index = 0; index < choices.size(); index++) {
-            options.append(index + 1).append(") ").append(SettingNames.value(prompt.locale(), aspect, choices.get(index)))
-                                .append("  ");
+            option(index + 1, clean(SettingNames.value(prompt.locale(), aspect, choices.get(index))));
         }
-        options.append("0) ").append(MessageCatalogue.format(prompt.locale(),
-                            "operator.actions.settings.use_inherited", Map.of()));
-        while (true) {
-            var answer = prompt.askRaw(options.toString(), STATE_ID,
-                                MessageCatalogue.format(prompt.locale(), "operator.actions.settings.value",
-                                                    Map.of(ASPECT_FIELD, SettingNames.aspect(prompt.locale(), aspect),
-                                                                        "plan", planId)), planId);
-            if (leaves(answer)) {
-                return null;
-            }
-            if ("0".equals(answer)) {
-                return new ChosenValue(null);
-            }
-            int index = parseIndex(answer, choices.size());
-            if (index > 0) {
-                return new ChosenValue(choices.get(index - 1));
-            }
-            // A value is typed only where the runtime names no choices; where it names them, a value
-            // outside them is not offered and is never sent.
-            if (choices.isEmpty()) {
-                return new ChosenValue(answer);
-            }
-            notOffered(answer, range(0, choices.size()));
+        var keys = PromptKeys.of(prompt.locale());
+        if (choices.isEmpty()) {
+            // A value is typed only where the runtime names no choices; a value outside them is never sent.
+            keys.lead(text("operator.actions.settings.type_value")).accepting(line -> true);
+        } else {
+            keys.numbers(choices.size(), text("operator.actions.settings.pick_choice"));
         }
+        keys.key(INHERITED, text("operator.actions.settings.use_inherited"));
+        var answer = ask(keys, text(EXPLAIN_KEY));
+        if (INHERITED.equals(answer)) {
+            return new ChosenValue(null);
+        }
+        return new ChosenValue(choices.isEmpty() ? answer : choices.get(Integer.parseInt(answer) - 1));
     }
 
     /**
@@ -300,44 +274,17 @@ final class PlanSettingsDialogue {
      * @return whether the value is applied again
      */
     private boolean applyAgain() {
-        var keep = MessageCatalogue.format(prompt.locale(), "operator.actions.key.keep_current", Map.of());
-        while (true) {
-            var decision = prompt.askRaw(conflictPrompt(), STATE_ID,
-                                MessageCatalogue.format(prompt.locale(), "common.conflict.keep", Map.of()),
-                                planId);
-            if (decision.isEmpty()) {
-                return true;
-            }
-            if (keep.equalsIgnoreCase(decision) || ChoicePrompt.isLeave(prompt.locale(), decision)) {
-                return false;
-            }
-            notOffered(decision, keep + ", " + leaveKey());
-        }
+        return PromptKeys.BY_ENTER.equals(ask(PromptKeys.of(prompt.locale()).enter(text("common.conflict.apply_again"))
+                                .key(text("operator.actions.key.keep_current"), text("common.conflict.keep")),
+                            text("operator.actions.settings.explain_conflict")));
     }
 
-    private boolean leaves(String answer) {
-        return answer.isEmpty() || ChoicePrompt.isLeave(prompt.locale(), answer);
+    private String text(String key) {
+        return MessageCatalogue.format(prompt.locale(), key, Map.of());
     }
 
-    private String leaveKey() {
-        return prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
-    }
-
-    private String range(int first, int last) {
-        return (first == last ? String.valueOf(first) : first + "-" + last) + ", " + leaveKey();
-    }
-
-    private void notOffered(String answer, String offered) {
-        prompt.line("operator.dialogue.not_offered",
-                            Map.of("input", OutputSafety.stripControlSequences(answer), "offered", offered));
-    }
-
-    private String conflictPrompt() {
-        return MessageCatalogue.format(prompt.locale(), "common.conflict.apply_again", Map.of())
-                            + " [Enter]   "
-                            + MessageCatalogue.format(prompt.locale(), "operator.actions.key.keep_current",
-                            Map.of())
-                            + ") " + MessageCatalogue.format(prompt.locale(), "common.conflict.keep", Map.of());
+    private static String clean(String value) {
+        return OutputSafety.stripControlSequences(value);
     }
 
     private String groupLabel(String group) {
@@ -379,15 +326,6 @@ final class PlanSettingsDialogue {
             return GROUP_PROVIDERS;
         }
         return GROUP_PLAN_DEFAULTS;
-    }
-
-    private static int parseIndex(String answer, int size) {
-        try {
-            int index = Integer.parseInt(answer.trim());
-            return index >= 1 && index <= size ? index : -1;
-        } catch (NumberFormatException _) {
-            return -1;
-        }
     }
 
     private record ChosenValue(@Nullable String value) {

@@ -388,7 +388,7 @@ class CredentialsCommandTest {
     void back() throws Exception {
         present();
         var code = run(context("s3cret\nb\n"), "credentials", "rotate", "github");
-        assertEquals(0, code);
+        assertEquals(3, code);
         assertTrue(out.toString().contains("Token (not shown while you type)"), out.toString());
     }
 

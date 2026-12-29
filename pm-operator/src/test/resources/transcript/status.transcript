@@ -8,8 +8,8 @@ Needs you · 18
  5 Restart         plan     Profile loader  64 d … plan profile-loader
  6 Accept          plan     Relay metrics   64 d … plan relay-metrics
  7 Answer          plan     Session log an… 64 d … plan session-log
- 8 Waive           plan     Fix Relay Tran… 64 d … questions
- 9 Decide          plan     Drop the legac… 64 d … questions
+ 8 Waive           plan     Fix Relay Tran… 64 d … plan fix-relay
+ 9 Decide          plan     Drop the legac… 64 d … plan drop-legacy-api
 10 Decide   Q-009  plan     Drop the legac… 64 d … answer Q-009
 11 Decide   Q-012  plan     Storage v2      64 d … answer Q-012
 12 Decide   Q-031  project  pm-mcp-clients  64 d … answer Q-031

@@ -73,7 +73,7 @@ Delete 11 plans, 2 epics, 29 logs, 5 read reports, and 1 unenrolled project?
   Branches, pull requests, the remote, the checkout, and an epic's ledger in the
   repository stay.
   1 unchecked item is kept for good.
-Delete? y) yes   n) no, back   ?   › y
+Delete? y) yes   n) no, back   q) leave   ?   › y
 ◐ Deleting … 18 of 20
 ✓ Deleted 11 plans, 2 epics, 29 logs, 5 read reports, and 1 unenrolled project; 1.7 GB freed.
 pm ›
@@ -185,19 +185,21 @@ Cleanup · How long should ended work be kept?
   5) Unenrolled projects   after 30 days
   6) Ask me again after    3 days
   1 project has its own: pm-mcp-core (plans 90 days)
-  An item is offered when its end is older than its duration. Nothing is deleted without you.
+An item is offered when its end is older than its duration. Nothing is deleted without you.
 
-Keep as it is? [Enter]   change: 1-6   ?   › 1
-  Archived plans · days, at least 7, or never   › 60
-  1) Archived plans        after 60 days ✎
-Keep these durations? [Enter]   change: 1-6   ?   › ⏎
-✓ Durations recorded: archived plans after 60 days.
+Keep them? [Enter]   1-6) change a duration   q) leave   ?   › 1
+days, at least 7, or never   q) leave   ?   › 60
+Cleanup · How long should ended work be kept?
+  1) Archived plans        after 60 days
+  …
+Record them? [Enter]   1-6) change a duration   q) leave   ?   › ⏎
+Durations recorded: Archived plans after 60 days.
 pm › config cleanup --project pm-mcp-core
 Cleanup · project pm-mcp-core · How long should its ended work be kept?
   1) Archived plans        after 90 days   own
   2) Archived epics        after 30 days   ← from machine
   3) Logs of ended work    after 30 days   ← from machine
-Keep as it is? [Enter]   change: 1-3   d) remove its own values   ?   ›
+Keep them? [Enter]   1-3) change a duration   d) drop the project's own durations   q) leave   ?   ›
 ----
 
 * The list is the operator wait `settings.cleanup-durations` of the machine settings (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]), one duration per kind and the postponement; `settings.record` records them. The values of the machine are kept in `machine-config.json` (`cleanup`); a project's own in its operator file. A value below the minimum is refused on its line (`At least 7 days, or never.`), and the line asks again.
@@ -299,6 +301,10 @@ The texts of the job, the kept list, the durations, and the residue are those of
 |Only a plan and an epic open; {item} has no view.
 |Nur ein Plan und ein Epic lassen sich öffnen; {item} hat keine Ansicht.
 
+|`operator.cleanup.choose.open_explain`
+|Type the number or the id of a plan or an epic; it opens to read. An empty line opens nothing.
+|Tippe die Nummer oder die ID eines Plans oder eines Epics; es öffnet sich zum Lesen. Eine leere Zeile öffnet nichts.
+
 |`operator.cleanup.choose.whole_job`
 |The delete removes the whole job, not only the project shown.
 |Das Löschen entfernt das ganze Aufräumen, nicht nur das gezeigte Projekt.
@@ -325,11 +331,15 @@ The texts of the job, the kept list, the durations, and the residue are those of
 
 |`operator.dialogue.label.cleanup`
 |the cleanup
-|das Aufräumen
+|Das Aufräumen
 
 |`operator.cleanup.leave_out`
 |Leave out
 |Lass aus
+
+|`operator.cleanup.leave_out_explain`
+|Type numbers, ids or kind:id, with blanks between them. An item that is marked already is put back. An empty line changes nothing.
+|Tippe Nummern, IDs oder Art:ID, mit Leerzeichen dazwischen. Was schon markiert ist, kommt zurück. Eine leere Zeile ändert nichts.
 
 |`operator.cleanup.left_out`
 |kept for good
@@ -378,5 +388,21 @@ The texts of the job, the kept list, the durations, and the residue are those of
 |`operator.cleanup.sweep_done`
 |Removed {what}; {size} freed.
 |{what} entfernt; {size} freigegeben.
+
+|`operator.cleanup.durations.record`
+|Record them
+|Speichere sie
+
+|`operator.cleanup.durations.pick`
+|change a duration
+|ändere eine Frist
+
+|`operator.cleanup.durations.keep_all`
+|Keep them
+|Behalte sie
+
+|`operator.cleanup.durations.drop_project`
+|drop the project's own durations
+|entferne die eigenen Fristen des Projekts
 |===
 

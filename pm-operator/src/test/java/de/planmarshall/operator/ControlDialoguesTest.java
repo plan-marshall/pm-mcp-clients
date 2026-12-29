@@ -547,7 +547,7 @@ class ControlDialoguesTest {
         var text = out.toString();
         assertTrue(text.contains("Landing  Pull request"), text);
         assertTrue(text.contains("it is now Pull request"), text);
-        assertTrue(text.contains("1) Pull request  2) Main branch"), text);
+        assertTrue(text.contains("  1) Pull request") && text.contains("  2) Main branch"), text);
         assertFalse(text.contains("landing."), text);
         assertTrue(text.contains("Changed meanwhile"), text);
     }
@@ -575,7 +575,7 @@ class ControlDialoguesTest {
         assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
         var text = out.toString();
         assertTrue(text.contains("the base branch is protected"), text);
-        assertTrue(text.contains("version becomes 8"), text);
+        assertTrue(text.contains("as version 8"), text);
     }
 
     @Test
@@ -1063,7 +1063,7 @@ class ControlDialoguesTest {
         });
         virtual.type("1\n1\n2\n");
         assertEquals(0, dialogue("plan", "p", "settings"));
-        assertTrue(out.toString().contains("version becomes 8"), out.toString());
+        assertTrue(out.toString().contains("as version 8"), out.toString());
     }
 
     @Test
@@ -1175,7 +1175,7 @@ class ControlDialoguesTest {
         });
         virtual.type("1\n0\n");
         assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
-        assertTrue(out.toString().contains("uses the inherited value"), out.toString());
+        assertTrue(out.toString().contains("the inherited value again (was Pull request)"), out.toString());
     }
 
     @Test
@@ -1192,7 +1192,7 @@ class ControlDialoguesTest {
             }
         });
         virtual.type("1\n2\n");
-        assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
+        assertEquals(1, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
         assertTrue(out.toString().contains("Too late"), out.toString());
     }
 
@@ -1303,11 +1303,11 @@ class ControlDialoguesTest {
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(new StringWriter()),
                             "config", "plan-defaults", "--plan", "p");
         assertEquals(0, code, out.toString());
-        assertTrue(out.toString().contains("version becomes 8"), out.toString());
+        assertTrue(out.toString().contains("as version 8"), out.toString());
     }
 
     @Test
-    @DisplayName("config roles --plan asks that group and finds nothing to change")
+    @DisplayName("config roles --plan refuses a group the plan has no value of")
     void verbConfigPlanEmptyGroup() throws Exception {
         serve((request, response) -> {
             if (request.target().endsWith("/settings")) {
@@ -1318,7 +1318,7 @@ class ControlDialoguesTest {
         });
         var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(new StringWriter()),
                             "config", "roles", "--plan", "p");
-        assertEquals(0, code, out.toString());
+        assertEquals(1, code, out.toString());
     }
 
     /**
@@ -1599,9 +1599,9 @@ class ControlDialoguesTest {
             var input = Generators.letterStrings(8, 12).next();
             script("1\n" + input + "\nq\n");
 
-            assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
+            assertEquals(3, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
 
-            assertTrue(out.toString().contains(input + " is not offered here: 0-2, q"), out.toString());
+            assertTrue(out.toString().contains(input + " is not offered here: 1-2, 0, q, ?"), out.toString());
             assertEquals(List.of(), settingsWrites(server));
         }
 
@@ -1619,7 +1619,7 @@ class ControlDialoguesTest {
 
             assertEquals(1, settingsWrites(server).size(), server.requests().toString());
             assertTrue(settingsWrites(server).getFirst().contains("\"" + budget + "\""), settingsWrites(server).toString());
-            assertTrue(out.toString().contains("version becomes 8"), out.toString());
+            assertTrue(out.toString().contains("as version 8"), out.toString());
         }
 
         @Test
@@ -1642,10 +1642,11 @@ class ControlDialoguesTest {
                                 PlanSettingsUpdateResult.applied(9));
             script("1\n2\n" + answer + "\nq\n");
 
-            assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
+            // To keep the other value is an answer; leaving the question is not.
+            assertEquals("k".equals(answer) ? 0 : 3, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
 
             assertEquals(1, settingsWrites(server).size(), out.toString());
-            assertEquals("zz".equals(answer), out.toString().contains("zz is not offered here: k, q"), out.toString());
+            assertEquals("zz".equals(answer), out.toString().contains("zz is not offered here: Enter, k, q, ?"), out.toString());
         }
 
         @Test
@@ -1654,11 +1655,11 @@ class ControlDialoguesTest {
             var server = serveSettings(SETTINGS, PlanSettingsUpdateResult.applied(8));
             script("landing\n9\nq\n");
 
-            assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
+            assertEquals(3, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
 
             var text = out.toString();
-            assertTrue(text.contains("landing is not offered here: 1, q"), text);
-            assertTrue(text.contains("9 is not offered here: 1, q"), text);
+            assertTrue(text.contains("landing is not offered here: 1, q, ?"), text);
+            assertTrue(text.contains("9 is not offered here: 1, q, ?"), text);
             assertEquals(List.of(), settingsWrites(server));
         }
 
@@ -1668,9 +1669,9 @@ class ControlDialoguesTest {
             var server = serveSettings(SETTINGS, PlanSettingsUpdateResult.applied(8));
             script("5\nv\n");
 
-            assertEquals(0, PlanSettingsDialogue.run(german(), new PrintWriter(out), "p", null, false));
+            assertEquals(3, PlanSettingsDialogue.run(german(), new PrintWriter(out), "p", null, false));
 
-            assertTrue(out.toString().contains("5 wird hier nicht angeboten: 1-4, v"), out.toString());
+            assertTrue(out.toString().contains("5 wird hier nicht angeboten: 1-4, v, ?"), out.toString());
             assertEquals(List.of(), settingsWrites(server));
         }
 
@@ -1697,7 +1698,7 @@ class ControlDialoguesTest {
                                 """, PlanSettingsUpdateResult.applied(8));
             script("2\nq\n");
 
-            assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", null, false));
+            assertEquals(3, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", null, false));
 
             var text = out.toString();
             assertTrue(text.contains("Role planning"), text);
@@ -1812,7 +1813,7 @@ class ControlDialoguesTest {
             });
             virtual.type("1\n2\n\n");
             assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), planId, "plan-defaults", false));
-            assertTrue(out.toString().contains("version becomes 9"), out.toString());
+            assertTrue(out.toString().contains("as version 9"), out.toString());
         }
 
         @Test
@@ -1843,7 +1844,7 @@ class ControlDialoguesTest {
             assertAll(
                                 () -> assertTrue(text.contains("Die Anfrage wurde nicht angenommen"), text),
                                 () -> assertFalse(text.contains(reason), text),
-                                () -> assertTrue(text.contains("die Version des Plans wird 9"), text));
+                                () -> assertTrue(text.contains("als Version 9"), text));
         }
     }
 

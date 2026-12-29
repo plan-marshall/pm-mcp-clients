@@ -107,8 +107,12 @@ The terminal's lines of `web devices`, `config`, `config consents`, `config docu
 |{count, plural, one {# Gerät} other {# Geräte}} widerrufen. Kein Browser ist gekoppelt; web pair gibt einen neuen Code aus.
 
 |`operator.settings.open_prompt`
-|Open: {range}
-|Öffne: {range}
+|open
+|öffne
+
+|`operator.settings.explain_open`
+|A number opens that part of the settings. Nothing changes before you confirm it there.
+|Eine Nummer öffnet diesen Teil der Einstellungen. Nichts ändert sich, bevor du es dort bestätigst.
 
 |`operator.consents.title`
 |The consents you said not to ask again
@@ -119,8 +123,8 @@ The terminal's lines of `web devices`, `config`, `config consents`, `config docu
 |Eine zurückgenommene Zustimmung wird beim nächsten Lauf ihrer Aktion wieder erfragt.
 
 |`operator.consents.withdraw_prompt`
-|Withdraw: {range}
-|Nimm zurück: {range}
+|withdraw
+|nimm zurück
 
 |`operator.consents.channel_terminal`
 |terminal
@@ -133,4 +137,8 @@ The terminal's lines of `web devices`, `config`, `config consents`, `config docu
 |`operator.consents.none`
 |No consent is remembered.
 |Es ist keine Zustimmung gemerkt.
+
+|`operator.consents.explain_withdraw`
+|A withdrawn consent is asked again the next time its step runs. The next question confirms it.
+|Eine zurückgenommene Zustimmung wird wieder erfragt, wenn ihr Schritt läuft. Die nächste Frage bestätigt es.
 |===

@@ -80,6 +80,7 @@ import picocli.CommandLine;
 public final class PmConsole {
 
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    private static final String NUMBER_PARAM = "number";
 
     private static final String PLANS = "plans";
     private static final String NEEDS = "needs";
@@ -724,25 +725,36 @@ public final class PmConsole {
         }
         var entry = snapshot.entry(number);
         if (entry == null) {
-            return OverviewFormatting.commandLine(args);
+            return refuseNumber("operator.needs.no_line", Map.of(NUMBER_PARAM, number, PARAM_COUNT,
+                                snapshot.entries().size()),
+                                out, terminal);
         }
         var item = entry.item();
         if (ANSWER.equals(args.getFirst())) {
             var derived = OverviewFormatting.needsItemCommand(item);
             if (derived.size() < 2 || !ANSWER.equals(derived.getFirst())) {
-                return OverviewFormatting.commandLine(args);
+                return refuseNumber("operator.needs.other_command", Map.of(NUMBER_PARAM, number, "command",
+                                    OverviewFormatting.commandLine(derived)), out, terminal);
             }
             args.set(index, derived.get(1));
         } else {
-            var planId = item.plan() != null && !item.plan().id().isBlank()
-                                ? item.plan().id()
-                                : NeedsListSession.idOf(item);
+            // Only a line that names a plan is one: the id of a decision or of an epic is no plan's.
+            var planId = item.plan() != null ? item.plan().id() : "";
             if (planId.isBlank()) {
-                return OverviewFormatting.commandLine(args);
+                return refuseNumber("operator.needs.other_command", Map.of(NUMBER_PARAM, number, "command",
+                                    OverviewFormatting.commandLine(OverviewFormatting.needsItemCommand(item))), out, terminal);
             }
             args.set(index, planId);
         }
         return OverviewFormatting.commandLine(args);
+    }
+
+    /** A number whose line the verb does not act on is answered with what is true of it; nothing is sent. */
+    private @Nullable String refuseNumber(String key, Map<String, ?> args, PrintWriter out, Terminal terminal) {
+        out.println(OperatorStyle.of(context, terminal).paint(Style.Role.ATTENTION,
+                            Glyphs.CROSS + " " + MessageCatalogue.format(locale(), key, args)));
+        out.flush();
+        return null;
     }
 
     private static int numberedArgumentIndex(List<String> args) {
@@ -800,28 +812,28 @@ public final class PmConsole {
                         PrintWriter out, Terminal terminal) {
         var locale = locale();
         var style = OperatorStyle.of(context, terminal);
-        int changed = snapshot == null || live == null ? 0 : context.needsListSession().changedCount(live);
-        out.println(style.paint(Style.Role.DANGER,
-                            Glyphs.CROSS + " " + MessageCatalogue.format(locale, "operator.needs.stale.title", Map.of())));
+        // The reprint remembers the list it prints, so what changed is counted before it.
+        int changed = live == null ? 0 : context.needsListSession().changedCount(live);
+        // The list comes first, so that the refusal and what to do stand at the prompt and are not scrolled away.
+        var reprint = reprintNeeds(snapshot);
+        if (reprint != null) {
+            out.print(reprint);
+        }
+        out.println(style.paint(Style.Role.DANGER, Glyphs.CROSS + " " + MessageCatalogue.format(locale,
+                            snapshot == null ? "operator.needs.stale.none_title" : "operator.needs.stale.title", Map.of())));
         if (snapshot == null) {
             out.println("  " + MessageCatalogue.format(locale, "operator.needs.stale.none", Map.of()));
         } else {
             out.println("  " + MessageCatalogue.format(locale, "operator.needs.stale.cause",
                                 Map.of(PARAM_COUNT, changed, "time", snapshot.printedAt().format(TIME_FORMATTER))));
         }
-        var entry = snapshot == null ? null : snapshot.entry(number);
-        var id = entry != null ? NeedsListSession.idOf(entry.item()) : "";
-        if (id.isBlank()) {
-            id = MessageCatalogue.format(locale, UNKNOWN, Map.of());
-        }
-        var reprint = reprintNeeds(snapshot);
         if (reprint == null) {
             out.println("  " + MessageCatalogue.format(locale, STALE_UNREADABLE, Map.of()));
         } else {
-            out.println("  " + style.paint(Style.Role.RUNNING,
-                                Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.needs.stale.fix",
-                                                    Map.of("id", id))));
-            out.print(reprint);
+            var entry = snapshot == null ? null : snapshot.entry(number);
+            var id = entry != null ? NeedsListSession.idOf(entry.item()) : "";
+            out.println("  " + style.paint(Style.Role.RUNNING, Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale,
+                                id.isBlank() ? "operator.needs.stale.fix" : "operator.needs.stale.fix_id", Map.of("id", id))));
         }
         out.flush();
         return null;

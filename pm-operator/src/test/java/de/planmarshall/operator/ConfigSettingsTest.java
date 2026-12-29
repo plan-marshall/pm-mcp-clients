@@ -134,7 +134,7 @@ class ConfigSettingsTest {
         settings(200);
         var code = run(context("q\n"), "config");
         var text = out.toString();
-        assertEquals(0, code);
+        assertEquals(3, code);
         assertTrue(text.contains("How this machine is set up"), text);
         assertTrue(text.contains("Language"), text);
         assertTrue(text.contains("github"), text);
@@ -145,7 +145,7 @@ class ConfigSettingsTest {
     }
 
     @Test
-    @DisplayName("the settings screen carries weight: header, groups and question bold, a token that expires soon yellow")
+    @DisplayName("the settings screen carries weight: header and groups bold, a token that expires soon yellow")
     void settingsScreenCarriesWeight() throws Exception {
         settings(200);
         var environment = new HashMap<>(fixture.environment());
@@ -157,14 +157,14 @@ class ConfigSettingsTest {
             var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
                                 virtual::terminal, null);
             var writer = new PrintWriter(virtual.terminal().writer(), true);
-            assertEquals(0, PmOperator.execute(context, writer, writer, "config"));
+            assertEquals(3, PmOperator.execute(context, writer, writer, "config"));
             var text = virtual.rawOutput();
             assertAll(
                                 () -> assertTrue(text.lines().anyMatch(line -> line.startsWith("\u001b[1m")
                                                     && line.contains("How this machine is set up")
                                                     && line.stripTrailing().endsWith("\u001b[0m")), text),
                                 () -> assertTrue(text.contains("\u001b[33m\u26a0\u001b[0m expires in 9 days"), text),
-                                () -> assertTrue(text.contains("\u001b[1mOpen: "), text));
+                                () -> assertTrue(text.contains("1-6) open   q) leave   ?   \u203a "), text));
         }
     }
 
@@ -190,7 +190,7 @@ class ConfigSettingsTest {
             }
         });
         var code = run(context("1\n\n"), "config");
-        assertEquals(0, code, out.toString());
+        assertEquals(3, code, out.toString());
         assertAll(
                             () -> assertEquals(3, steps.size(), steps.toString()),
                             () -> assertTrue(steps.get(0).contains("\"link\":\"settings\""), steps.toString()),
@@ -310,10 +310,10 @@ class ConfigSettingsTest {
         var code = run(context("\n"), "config", "documents", "--mode", "move");
         var text = out.toString();
         assertAll(
-                            () -> assertEquals(0, code, text),
+                            () -> assertEquals(3, code, text),
                             () -> assertEquals(1, puts.get(), "the mode is never sent again without an answer"),
                             () -> assertTrue(text.contains("Changed meanwhile: it is now copy"), text),
-                            () -> assertTrue(text.contains("No setting changed"), text));
+                            () -> assertTrue(text.contains("Left the settings. Nothing was sent."), text));
     }
 
     @Test

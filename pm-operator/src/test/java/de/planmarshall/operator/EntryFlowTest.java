@@ -735,9 +735,10 @@ class EntryFlowTest {
 
             var text = writer.toString();
             assertAll(
-                                () -> assertTrue(text.contains(input + " is not offered here: w, h, q, ?"), text),
-                                () -> assertTrue(text.contains("here is not offered here: w, h, q, ?"), text),
+                                () -> assertTrue(text.contains(input + " is not offered here: Enter, w, h, q, ?"), text),
+                                () -> assertTrue(text.contains("here is not offered here: Enter, w, h, q, ?"), text),
                                 () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                                () -> assertTrue(text.contains("Left the machine setup. Nothing was sent. Enter continues the setup."), text),
                                 () -> assertEquals(0, onboardingRead.get(), "nothing is set up and no web access opened"),
                                 () -> assertEquals(List.of("setup 0/7"), result.initialBadges())
             );
@@ -770,8 +771,9 @@ class EntryFlowTest {
 
             var text = writer.toString();
             assertAll(
-                                () -> assertTrue(text.contains(input + " is not offered here: w, h, q, ?"), text),
+                                () -> assertTrue(text.contains(input + " is not offered here: Enter, w, h, q, ?"), text),
                                 () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                                () -> assertTrue(text.contains("Left the machine setup. Nothing was sent. Enter continues the setup."), text),
                                 () -> assertEquals(0, onboardingRead.get(), "nothing is set up and no web access opened"),
                                 () -> assertEquals(List.of("setup 0/7"), result.initialBadges())
             );
@@ -805,7 +807,7 @@ class EntryFlowTest {
 
             var text = writer.toString();
             assertAll(
-                                () -> assertTrue(text.contains(input + " is not offered here: h, w, q, ?"), text),
+                                () -> assertTrue(text.contains(input + " is not offered here: Enter, h, w, q, ?"), text),
                                 () -> assertTrue(text.contains("ssh -L 7420:127.0.0.1:7420 " + user + "@" + host), text),
                                 () -> assertTrue(text.contains("The web app opens at the setup of this machine."), text),
                                 () -> assertEquals("SSH-CODE2", result.activeCode())

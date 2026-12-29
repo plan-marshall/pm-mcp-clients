@@ -30,7 +30,7 @@ The conventions of the transcripts are those of xref:05-transcripts-entry.adoc#t
     3) OpenCode · qwen-coder       6 roles   screening and checks
     4) ⚠ not assignable             2 roles   no fast model allowed
 
-Assign the 2 open roles first: 4) or e) adjust roles   s) ask the steward to refine   b) back   ?   ›
+Assign the 2 open roles first: 4) or e) adjust roles   s) ask the steward to refine   b) back   q) leave   ?   ›
 ----
 
 * While a `⚠` line remains, `Enter` is not the primary link and the prompt names what to do first; with none, the prompt is `Use the defaults? [Enter]`.
@@ -55,7 +55,7 @@ Select roles to assign: numbers or ranges, a) all shown   ?n advisory   b) back 
     12) screener    zero_tool   OpenCode     qwen-coder  —        ✎ changed
     27) judge       zero_tool   OpenCode     qwen-coder  —        ✎ changed
 
-Save 31 roles? [Enter]   e) adjust more   r) reset to default   b) back   ?   › ⏎
+Save 31 roles? [Enter]   e) adjust more   r) reset to default   b) back   q) leave   ?   › ⏎
   ✓  31 roles valid
 ✓ 31 roles assigned
 ----
@@ -89,7 +89,7 @@ Save 31 roles? [Enter]   e) adjust more   r) reset to default   b) back   ?   �
   never       changes a role: you accept or reject each proposal
   tokens      about 60 k tokens (from 2 earlier runs)
 
-y) yes   r) yes, and don't ask again   n) not now   ?   › y
+y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › y
   ⠦  steward is working on Claude Code · sonnet-5.5      1:04   about 60 k tokens
 
 [5/8] Roles · The steward proposes 2 departures
@@ -99,13 +99,13 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › y
     2) refine      read_only   Claude Code · opus-5.5  ← Claude Code · sonnet-5.5
        Reason: refine loops back twice as often on sonnet-5.5.
 
-Accept both? [Enter]   toggle: 1-2 to reject   b) back   ?   › 2
+Accept both? [Enter]   toggle: 1-2 to reject   b) back   q) leave   ?   › 2
     2) refine      … rejected
-Accept 1, reject 1? [Enter]   toggle: 1-2   b) back   ?   › ⏎
+Accept 1, reject 1? [Enter]   toggle: 1-2   b) back   q) leave   ?   › ⏎
 [5/8] Roles · Give every role a harness and a model
     …
     1 role ✎ steward
-Use these roles? [Enter]   e) adjust roles   r) reset to default   ?   ›
+Use these roles? [Enter]   e) adjust roles   r) reset to default   q) leave   ?   ›
 ----
 
 * The steward runs on the default harness of step 3 with the model its profile maps to the tier `standard`, outside the model catalogue and exempt from qualification; it is not among the 31 roles this step assigns (link:../../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#steward-role[Steward Role]); `config harnesses --default` changes where it runs. The consent is `model_advice` (link:../shared/consents.adoc#kinds[Consents, The Kinds]).
@@ -133,8 +133,8 @@ Roles · Dictation · the speech role
   3) A speech provider
   To the provider you choose, with its token.
 Allow? [Enter]   b) Back   q) leave   ?  › ⏎
-Allow methods for dictation:  1) [ ] The browser's recognition  2) [ ] A local model on this machine  3) [ ] A speech provider: › 1 2
-Model file: › ~/models/ggml-small.bin
+Allow methods for dictation   Take none? [Enter]   1) [ ] The browser's recognition   2) [ ] A local model on this machine   3) [ ] A speech provider   q) leave   ?   › 1 2
+Model file   q) leave   ?   › ~/models/ggml-small.bin
 Roles · Allow these methods for dictation?
   1/2 let the browser turn dictation into text
   Sends: To the speech service of the browser you use: Chrome and Edge their
@@ -183,13 +183,13 @@ Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?  ›
   The choice holds until you change it; a change moves the tokens and never
   leaves a copy behind.
 
-Use the macOS Keychain? [Enter]   other: 2   b) back   ?   › ⏎
+Use the macOS Keychain? [Enter]   other: 2   b) back   q) leave   ?   › ⏎
 [6/8] Credentials · Check the macOS Keychain with a test entry?
   runs        one test entry written to the Keychain, read back, and deleted
   never       reads or changes any other entry
   tokens      none
 
-y) yes   r) yes, and don't ask again   n) not now   ?   › y
+y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › y
     ✓  write a test entry
     ✓  read it back
     ✓  delete it
@@ -213,7 +213,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › y
      Readable by every program you run (mode 0600). Works everywhere, also
      without a desktop session.
 
-Use the files? [Enter]   l) check again   b) back   ?   ›
+Use the files? [Enter]   l) check again   b) back   q) leave   ?   ›
 ----
 
 * Chosen while unavailable, or failing `store.check`, the state is `store.unavailable` with its cause and the two links `l) check again` and `o) choose another store`:
@@ -223,7 +223,7 @@ Use the files? [Enter]   l) check again   b) back   ?   ›
 [6/8] Credentials · Where should this machine keep its tokens?
   1) Linux Secret Service                              ★ recommended ←
   …
-Use the Secret Service? [Enter]   other: 2   b) back   ?   › ⏎
+Use the Secret Service? [Enter]   other: 2   b) back   q) leave   ?   › ⏎
     ✓  write a test entry
     ✗  read it back: the collection was locked while the entry was written
        → unlock it (for example by logging in at the desktop), then check again
@@ -233,7 +233,7 @@ Use the Secret Service? [Enter]   other: 2   b) back   ?   › ⏎
   ✗ the collection is locked
   → unlock it (for example by logging in at the desktop), then check again
 
-Check again? [Enter]   o) choose another store   ?   › ⏎
+Check again? [Enter]   o) choose another store   q) leave   ?   › ⏎
     ✓  write a test entry
     ✓  read it back
     ✓  delete it
@@ -255,7 +255,7 @@ Credentials · Move the tokens to the macOS Keychain?
               every token is in the Keychain
   if stopped  the next run continues the move; no token is lost or doubled
 
-Move 7 tokens? [Enter]   b) back   ?   › ⏎
+Move 7 tokens? [Enter]   b) back   q) leave   ?   › ⏎
     ✓  github                   read back
     ✓  sonar                    read back
     …
@@ -281,7 +281,7 @@ Move 7 tokens? [Enter]   b) back   ?   › ⏎
   never       reads a token's value, uses the network
   tokens      none
 
-y) yes   r) yes, and don't ask again   n) not now   ?   › r
+y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › r
   ✓  git 2.47   ✓  gh 2.71   –  glab not found   ✓  1 token stored
 
 [7/8] Providers · Choose what this machine works with
@@ -293,7 +293,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › r
   These are the defaults for every project; a project's setup and a single
   plan can override them.
 
-Continue with 2 providers? [Enter]   toggle: 1-8   b) back   ?   › ⏎
+Continue with 2 providers? [Enter]   toggle: 1-8   b) back   q) leave   ?   › ⏎
 ----
 
 [#t-providers-credentials]
@@ -306,7 +306,7 @@ Continue with 2 providers? [Enter]   toggle: 1-8   b) back   ?   › ⏎
   model or a log.
 
 Token (not shown while you type): ›
-Store and check it? [Enter]   b) back   ?   › ⏎
+Store and check it? [Enter]   b) back   q) leave   ?   › ⏎
 ✓ Token stored in the macOS Keychain
 [7/8] Providers · Check the providers with their tokens?
   runs        a call of github.com and of sonarcloud.io with each token;
@@ -314,7 +314,7 @@ Store and check it? [Enter]   b) back   ?   › ⏎
   never       changes anything at the provider; sends the token anywhere else
   tokens      none
 
-y) yes   r) yes, and don't ask again   n) not now   ?   › r
+y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › r
 ----
 
 * Storing the typed token is the operator's own act and needs no consent; calling the providers with it is `providers.verify-consent` (`verify_providers`), asked once for every selected provider before `providers.verify`. `n` stays (`Nothing was done.`); with every token stored already, the consent follows `providers.select` directly.
@@ -338,7 +338,7 @@ y) yes   r) yes, and don't ask again   n) not now   ?   › r
     ✗  token refused: 401 "Invalid token"
        → enter the token again
 
-Enter the token again? [Enter]   l) check again   w) continue without SonarCloud   ?   › w
+Enter the token again? [Enter]   l) check again   w) continue without SonarCloud   q) leave   ?   › w
   SonarCloud will be recorded as not available. Projects can still set it up
   on their own.
 Continue without SonarCloud? [Enter]   b) back   › ⏎
@@ -367,7 +367,7 @@ Continue without SonarCloud? [Enter]   b) back   › ⏎
 
 Use these defaults? [Enter]   change: e.g. 2 5   ?n explains a line   b) back   › 2
   Landing   2) Commit on the base branch ✎
-Save these choices? [Enter]   change: 1-8   b) back   ?   › ⏎
+Save these choices? [Enter]   change: 1-8   b) back   q) leave   ?   › ⏎
     ✓  Commit on the base branch: checked for each project, where its base
        branch is known
     ✓  Test first

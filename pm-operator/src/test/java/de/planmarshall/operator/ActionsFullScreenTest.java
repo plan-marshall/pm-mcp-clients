@@ -80,6 +80,7 @@ class ActionsFullScreenTest {
             var context = control.context(virtual);
             var out = new StringWriter();
             virtual.alsoWriteTo(out);
+            virtual.alsoWriteTo(out);
             var thread = openProject(context, virtual, out);
             select(virtual, "Fix Relay Transport");
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
@@ -103,6 +104,7 @@ class ActionsFullScreenTest {
             var context = control.context(virtual);
             var out = new StringWriter();
             virtual.alsoWriteTo(out);
+            virtual.alsoWriteTo(out);
             var thread = openProject(context, virtual, out);
             select(virtual, "Relay Metrics");
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Start"));
@@ -122,6 +124,7 @@ class ActionsFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 45)) {
             var context = control.context(virtual);
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.alsoWriteTo(out);
             var thread = openProject(context, virtual, out);
             select(virtual, "Relay Cursor Order");
@@ -233,6 +236,7 @@ class ActionsFullScreenTest {
             var context = control.context(virtual);
             var out = new StringWriter();
             virtual.alsoWriteTo(out);
+            virtual.alsoWriteTo(out);
             var thread = openProject(context, virtual, out);
             select(virtual, "Relay Metrics");
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Start"));
@@ -274,6 +278,7 @@ class ActionsFullScreenTest {
             var context = control.context(virtual);
             var out = new StringWriter();
             virtual.alsoWriteTo(out);
+            virtual.alsoWriteTo(out);
             var thread = openProject(context, virtual, out);
             select(virtual, "Fix Relay Transport");
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Chat\u2026"));
@@ -292,6 +297,7 @@ class ActionsFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 45)) {
             var context = control.context(virtual);
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.alsoWriteTo(out);
             var app = control.app(context, virtual,
                                 new OverviewFullScreenApp.InitialSelection("pm-mcp-clients", null, false));
@@ -326,6 +332,7 @@ class ActionsFullScreenTest {
             var context = control.context(virtual);
             var out = new StringWriter();
             virtual.alsoWriteTo(out);
+            virtual.alsoWriteTo(out);
             var code = new AtomicInteger(-1);
             var thread = Thread.ofPlatform().start(() -> code.set(PmOperator.execute(context,
                                 new PrintWriter(out), new PrintWriter(new StringWriter()),
@@ -358,6 +365,7 @@ class ActionsFullScreenTest {
             var context = control.context(virtual);
             var out = new StringWriter();
             virtual.alsoWriteTo(out);
+            virtual.alsoWriteTo(out);
             var code = new AtomicInteger(-1);
             var thread = Thread.ofPlatform().start(() -> code.set(PmOperator.execute(context,
                                 new PrintWriter(out), new PrintWriter(new StringWriter()),
@@ -387,6 +395,7 @@ class ActionsFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 45)) {
             var context = control.context(virtual);
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             virtual.alsoWriteTo(out);
             var code = new AtomicInteger(-1);
             var thread = Thread.ofPlatform().start(() -> code.set(PmOperator.execute(context,

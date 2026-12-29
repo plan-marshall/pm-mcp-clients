@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -271,6 +272,13 @@ class RefusalStreamTest {
 
     private static final String INTERNAL_FAULT_BODY = "{\"error\":\"internal_fault\"}";
 
+    private void assertAnswered(int code, String expected) {
+        assertAll(
+                            () -> assertEquals(0, code, out.toString() + err),
+                            () -> assertTrue(out.toString().contains(expected), out.toString()),
+                            () -> assertEquals("", err.toString()));
+    }
+
     private void assertRefusedWithCause(int code, String cause) {
         assertEquals(1, code, out + "\n" + err);
         var refusal = TestText.plain(err.toString());
@@ -395,8 +403,8 @@ class RefusalStreamTest {
     @CsvSource(delimiter = '|', value = {
                         "en | The harness was not enrolled",
                         "de | Der Harness wurde nicht eingetragen"})
-    @DisplayName("enrol-harness declined confirmation prints its refusal on stderr in English and German")
-    void enrolHarnessDeclinedIsOnStderr(String locale, String expected) throws Exception {
+    @DisplayName("enrol-harness declined at its confirmation is an answer: 0, and on stdout, in English and German")
+    void enrolHarnessDeclinedIsAnAnswer(String locale, String expected) throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         var bin = Files.createDirectories(tempDir.resolve("bin"));
         var claude = bin.resolve("claude");
@@ -406,7 +414,7 @@ class RefusalStreamTest {
 
         int code = executeWithInput(locale, Map.of("PATH", bin.toString()), "n\n", "enrol-harness", "claude");
 
-        assertRefusedWithCause(code, expected);
+        assertAnswered(code, expected);
     }
 
     @ParameterizedTest(name = "in {0}: {1}")
@@ -447,8 +455,8 @@ class RefusalStreamTest {
     @CsvSource(delimiter = '|', value = {
                         "en | Qualification was not run.",
                         "de | Die Qualifizierung wurde nicht ausgeführt."})
-    @DisplayName("roles qualify declined confirmation prints its refusal on stderr in English and German")
-    void rolesQualifyDeclinedIsOnStderr(String locale, String expected) throws Exception {
+    @DisplayName("roles qualify declined at its confirmation is an answer: 0, and on stdout, in English and German")
+    void rolesQualifyDeclinedIsAnAnswer(String locale, String expected) throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         var role = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
         var detail = new RoleDetailResource(role, role, role, List.of("edit"), null,
@@ -458,7 +466,7 @@ class RefusalStreamTest {
 
         int code = executeWithInput(locale, Map.of(), "n\n", "roles", "qualify", role);
 
-        assertRefusedWithCause(code, expected);
+        assertAnswered(code, expected);
     }
 
     static Stream<Arguments> bodyWorded404Sites() {

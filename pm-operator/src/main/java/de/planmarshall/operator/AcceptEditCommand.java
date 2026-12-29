@@ -9,16 +9,13 @@
  */
 package de.planmarshall.operator;
 
-import java.io.IOError;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -26,7 +23,7 @@ import de.planmarshall.api.resource.AcceptEditRequest;
 import de.planmarshall.api.resource.AcceptEditResult;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.StoreDigestComparison;
-import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -61,6 +58,7 @@ import picocli.CommandLine.Spec;
                                         AcceptEditCommand.EpicForm.class,
                                         AcceptEditCommand.WorkspaceForm.class,
                                         AcceptEditCommand.LessonForm.class,
+                                        AcceptEditCommand.EntryForm.class,
                                         AcceptEditCommand.EnrolmentForm.class
                     })
 @OperatorVerb
@@ -201,7 +199,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
 
     /**
      * {@code accept-edit workspace <store>}: a store of the workspace, relative to the project store
-     * root ({@code pending/<entry_id>/entry.json} for a pending entry record).
+     * root.
      */
     @Command(name = "workspace", description = "Accepts the manual edit of a workspace store.")
     @OperatorVerb
@@ -253,6 +251,34 @@ public final class AcceptEditCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             var store = "lessons/" + lessonId + ".md";
+            return accept(spec, context, Target.store(project, store, store), noInput);
+        }
+    }
+
+    /** {@code accept-edit entry <entry_id>}: the record of a pending entry of the project. */
+    @Command(name = "entry", description = "Accepts the manual edit of a pending entry's record.")
+    @OperatorVerb
+    static final class EntryForm implements Callable<Integer> {
+        @Spec
+        CommandSpec spec = CommandSpec.create();
+        private final OperatorContext context;
+
+        @Parameters(index = "0", paramLabel = "<entry_id>", description = "The pending entry")
+        String entryId = "";
+
+        @Option(names = PROJECT_OPTION, required = true, paramLabel = "<project_id>", description = PROJECT_DESCRIPTION)
+        String project = "";
+
+        @Option(names = NO_INPUT_OPTION, description = NO_INPUT_DESCRIPTION)
+        boolean noInput;
+
+        EntryForm(OperatorContext context) {
+            this.context = Objects.requireNonNull(context, CONTEXT);
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            var store = "pending/" + entryId + "/entry.json";
             return accept(spec, context, Target.store(project, store, store), noInput);
         }
     }
@@ -328,10 +354,10 @@ public final class AcceptEditCommand implements Callable<Integer> {
             return EXIT_NEEDS_INPUT;
         }
         if (!confirm(context, out, locale)) {
-            // The decline is a refusal of the act: its line goes to stderr (03-dialogues.adoc#refusals).
-            err.println(MessageCatalogue.format(locale, "enrolment.accept.declined", Map.of()));
-            err.flush();
-            return PmOperator.EXIT_FAILURE;
+            // No is an answer: the file stays as it is (01-commands.adoc#exit-codes).
+            out.println(MessageCatalogue.format(locale, "enrolment.accept.declined", Map.of()));
+            out.flush();
+            return 0;
         }
 
         var request = new AcceptEditRequest(comparison.storePath(), comparison.currentSha256());
@@ -373,8 +399,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
         out.printf(Locale.ROOT, ROW_FORMAT,
                             MessageCatalogue.format(locale, "enrolment.accept.sha256", Map.of()), recordedSha, currentSha);
         if (comparison.mismatchDetails() != null) {
-            out.println(MessageCatalogue.format(locale, "enrolment.accept.mismatch",
-                                Map.of("details", OutputSafety.stripControlSequences(comparison.mismatchDetails()))));
+            out.println(MessageCatalogue.format(locale, "enrolment.accept.mismatch", Map.of()));
         }
         out.flush();
     }
@@ -384,27 +409,18 @@ public final class AcceptEditCommand implements Callable<Integer> {
     }
 
     /**
-     * @return {@code true} only for a typed yes; an end of input and a failed read never confirm
-     * @throws StartPrompt.InterruptException on {@code Ctrl+C}, the exit code table's {@code 130}
+     * @return {@code true} only for the yes of the interface language
+     * @throws StartPrompt.StartLeftException when the confirmation is left unanswered
      */
     private static boolean confirm(OperatorContext context, PrintWriter out, String locale) throws IOException {
         try (var lease = context.openTerminal()) {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-            final String line;
-            try {
-                line = reader.readLine(AsciiOutput.text(context,
-                                    MessageCatalogue.format(locale, "enrolment.accept.confirm", Map.of())
-                                                        + " " + Glyphs.CHEVRON + " "));
-            } catch (UserInterruptException _) {
-                throw StartPrompt.InterruptException.announcedAt(out, locale, "operator.dialogue.label.accept_edit");
-            } catch (EndOfFileException | IOError _) {
-                return false;
-            }
-            if (line == null) {
-                return false;
-            }
-            var answer = line.trim().toLowerCase(Locale.ROOT);
-            return answer.startsWith("y") || answer.startsWith("j");
+            return new ChoicePrompt(reader, out, locale, "accept-edit")
+                                .title(MessageCatalogue.format(locale, "enrolment.accept.what_follows", Map.of()) + "\n"
+                                                    + MessageCatalogue.format(locale, "enrolment.accept.confirm", Map.of()))
+                                .leaveLabel(MessageCatalogue.format(locale, "operator.dialogue.label.accept_edit",
+                                                    Map.of()))
+                                .askConsent();
         }
     }
 

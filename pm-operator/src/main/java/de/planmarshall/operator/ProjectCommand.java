@@ -10,7 +10,6 @@
 package de.planmarshall.operator;
 
 import java.io.BufferedReader;
-import java.io.IOError;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringReader;
@@ -19,15 +18,12 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -39,8 +35,8 @@ import de.planmarshall.api.project.ProjectReleaseRequest;
 import de.planmarshall.api.resource.UnenrolRequest;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.ProjectOnboardingSource;
+import de.planmarshall.operator.dialogue.PromptWrap;
 import de.planmarshall.operator.dialogue.StateDialogue;
-import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -65,6 +61,7 @@ import picocli.CommandLine.Spec;
 public final class ProjectCommand implements Callable<Integer> {
 
     private static final String PROJECTS_API = "/api/v1/projects/";
+    private static final String RELEASE_LABEL_KEY = "operator.dialogue.label.release";
     private static final String KEY_PROJECT_NOT_FOUND = "operator.project.not_found";
     private static final String PARAM_PROJECT = "project";
     private static final String TITLE = "title";
@@ -290,10 +287,8 @@ public final class ProjectCommand implements Callable<Integer> {
                                         Map.of("argument", "--pilot")));
                 }
                 return stopAtMissingInput(out, locale, missing, started);
-            } catch (StartPrompt.InterruptException _) {
-                return StartPrompt.EXIT_INTERRUPTED;
-            } catch (StartPrompt.StartLeftException _) {
-                return EXIT_NEEDS_INPUT;
+            } catch (StartPrompt.StartLeftException left) {
+                return left.exitCode();
             } catch (IOException _) {
                 err.println(MessageCatalogue.format(locale, "project.setup.unreadable",
                                     Map.of(PARAM_PROJECT, safePath)));
@@ -488,10 +483,8 @@ public final class ProjectCommand implements Callable<Integer> {
                                     Map.of(TITLE, stateTitle(locale, missing.state()), NEED, missing.need())));
                 out.flush();
                 return EXIT_NEEDS_INPUT;
-            } catch (StartPrompt.InterruptException _) {
-                return StartPrompt.EXIT_INTERRUPTED;
-            } catch (StartPrompt.StartLeftException _) {
-                return 0;
+            } catch (StartPrompt.StartLeftException left) {
+                return left.exitCode();
             } catch (IOException _) {
                 err.println(MessageCatalogue.format(locale, "project.setup.unreadable",
                                     Map.of(PARAM_PROJECT, sanitizedId)));
@@ -637,15 +630,22 @@ public final class ProjectCommand implements Callable<Integer> {
                 if (project != null) {
                     printReleaseBlock(out, locale, project);
                 }
-                var prompt = text(locale, "project.release.reason") + "  " + Glyphs.CHEVRON + " ";
-                var line = readLineSafe(reader, context, prompt);
-                return line != null && !line.isBlank() ? line.trim() : defaultReason;
-            } catch (StartPrompt.InterruptException interrupt) {
-                interrupt.leave(out, locale, text(locale, "operator.dialogue.label.release"));
-                throw interrupt;
+                return releaseReason(out, reader, locale);
+            } catch (StartPrompt.StartLeftException left) {
+                left.leave(out, locale, text(locale, RELEASE_LABEL_KEY));
+                throw left;
             } catch (IOException _) {
                 return defaultReason;
             }
+        }
+
+        private String releaseReason(PrintWriter out, LineReader reader, String locale) {
+            var label = text(locale, "project.release.reason");
+            var defaultReason = text(locale, DEFAULT_RELEASE_REASON);
+            var typed = StartPrompt.sharing(context, out, reader, locale).askField(label, "project.release", label, null,
+                                MessageCatalogue.format(locale, "project.release.reason_explain",
+                                                    Map.of("default", defaultReason)));
+            return typed.isBlank() ? defaultReason : typed;
         }
 
         private @Nullable Integer promptReleaseConfirmation(PrintWriter out, PrintWriter err, String locale)
@@ -662,22 +662,19 @@ public final class ProjectCommand implements Callable<Integer> {
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                 printReleaseBlock(out, locale, project);
                 if (reason == null || reason.isBlank()) {
-                    var prompt = text(locale, "project.release.reason") + "  " + Glyphs.CHEVRON + " ";
-                    var line = readLineSafe(reader, context, prompt);
-                    reason = line != null && !line.isBlank() ? line.trim()
-                                        : text(locale, DEFAULT_RELEASE_REASON);
+                    reason = releaseReason(out, reader, locale);
                 }
                 printRow(out, locale, "project.release.afterwards",
                                     MessageCatalogue.format(locale, "project.release.afterwards_release",
                                                         Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId))));
                 out.flush();
-                if (!confirm(context, out, reader, locale, text(locale, "project.release.action_release"),
-                                    text(locale, "project.release.explain"))) {
+                if (!confirm(out, reader, locale, text(locale, "project.release.action_release"),
+                                    RELEASE_LABEL_KEY, text(locale, "project.release.explain"))) {
                     return 0;
                 }
                 return null;
-            } catch (StartPrompt.InterruptException interrupt) {
-                return interrupt.leave(out, locale, text(locale, "operator.dialogue.label.release"));
+            } catch (StartPrompt.StartLeftException left) {
+                return left.leave(out, locale, text(locale, RELEASE_LABEL_KEY));
             }
         }
 
@@ -764,12 +761,13 @@ public final class ProjectCommand implements Callable<Integer> {
                     var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                     printUnenrolBlock(out, locale);
                     out.flush();
-                    if (!confirm(context, out, reader, locale, text(locale, "project.release.action_unenrol"),
+                    if (!confirm(out, reader, locale, text(locale, "project.release.action_unenrol"),
+                                        "operator.dialogue.label.unenrol",
                                         text(locale, "project.release.unenrol_explain"))) {
                         return 0;
                     }
-                } catch (StartPrompt.InterruptException interrupt) {
-                    return interrupt.leave(out, locale, text(locale, "operator.dialogue.label.unenrol"));
+                } catch (StartPrompt.StartLeftException left) {
+                    return left.leave(out, locale, text(locale, "operator.dialogue.label.unenrol"));
                 }
             }
 
@@ -837,16 +835,6 @@ public final class ProjectCommand implements Callable<Integer> {
         }
     }
 
-    private static @Nullable String readLineSafe(LineReader reader, OperatorContext context, String prompt) {
-        try {
-            return reader.readLine(AsciiOutput.text(context, prompt));
-        } catch (UserInterruptException _) {
-            throw new StartPrompt.InterruptException();
-        } catch (EndOfFileException | IOError _) {
-            return null;
-        }
-    }
-
     /**
      * Prints one row of a confirmation block: the label in its column and the value wrapped at the
      * dialogue width, so a long value never runs past it ({@code 17-projects.adoc#release}).
@@ -896,49 +884,27 @@ public final class ProjectCommand implements Callable<Integer> {
     }
 
     /**
-     * Asks the confirmation of a release or an unenrolment: {@code y} yes, {@code n} keeps the
-     * project, {@code ?} explains, and anything else asks again with {@code Type y or n.} rather than
-     * declining.
+     * Asks the confirmation of a release or an unenrolment as every consent is asked; no keeps the
+     * project.
      *
      * @param out         the verb's writer
      * @param reader      the open line reader
      * @param locale      the interface locale
      * @param question    the rendered question, without its question mark
+     * @param leaveLabel  the key of the text that names the dialogue where it is left
      * @param explanation what {@code ?} prints
      * @return {@code true} when the act may run
      */
-    private static boolean confirm(OperatorContext context, PrintWriter out, LineReader reader, String locale,
-                        String question, String explanation) {
-        var yesText = MessageCatalogue.format(locale, "operator.project.detail.yes", Map.of());
-        var keepItText = MessageCatalogue.format(locale, "operator.projects.keep_it", Map.of());
-        var prompt = question + "? " + yesKey(locale) + ") " + yesText + "   n) " + keepItText + "   ?   " + Glyphs.CHEVRON + " ";
-        while (true) {
-            var line = readLineSafe(reader, context, prompt);
-            if (line == null) {
-                return false;
-            }
-            var answer = line.trim();
-            if ("?".equals(answer)) {
-                out.println("  " + explanation);
-                out.flush();
-                continue;
-            }
-            if (Answers.isYes(answer)) {
-                return true;
-            }
-            if (Answers.isNo(answer)) {
-                return false;
-            }
-            out.println(MessageCatalogue.format(locale, "operator.dialogue.consent.type_yn", Map.of()));
-            out.flush();
-        }
-    }
-
-    /**
-     * @param locale the interface locale
-     * @return the mnemonic of yes in that language: {@code j} where the locale starts with {@code de}
-     */
-    private static String yesKey(String locale) {
-        return locale.toLowerCase(Locale.ROOT).startsWith("de") ? "j" : "y";
+    private static boolean confirm(PrintWriter out, LineReader reader, String locale, String question,
+                        String leaveLabel, String explanation) {
+        return new ChoicePrompt(reader, out, locale, leaveLabel)
+                            .leaveLabel(text(locale, leaveLabel))
+                            .explanation(explanation)
+                            .consentPromptLabel(question + "? "
+                                                + text(locale, "operator.key.yes") + ") "
+                                                + text(locale, "operator.project.detail.yes") + PromptWrap.SEPARATOR
+                                                + text(locale, "operator.key.no") + ") "
+                                                + text(locale, "operator.projects.keep_it"))
+                            .askConsent();
     }
 }

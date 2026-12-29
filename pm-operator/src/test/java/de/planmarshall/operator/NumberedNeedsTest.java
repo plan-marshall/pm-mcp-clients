@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import de.cuioss.test.generator.Generators;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
@@ -40,6 +41,8 @@ import de.planmarshall.api.testsupport.RuntimeFixture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
 @DisplayName("numbered needs in the console")
@@ -118,6 +121,61 @@ class NumberedNeedsTest {
         }
     }
 
+    /** A page whose first item asks for the setup of a project, the second for an act on an epic. */
+    private static String pageWithoutPlans(String project, String epic) {
+        return """
+                            {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":2,"items":[
+                              {"kind":"decision","link":"/api/v1/projects/%s/workspace/decisions/Q-031","project":{"id":"%s","title":"%s"},"blocks":"setup"},
+                              {"kind":"held","link":"/api/v1/epics/%s","epic":{"id":"%s","title":"%s"},"blocks":"epic"}]}
+                            """.formatted(project, project, project, epic, epic, epic);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"plan", "plan resolve"})
+    @DisplayName("CR2-293: a line that names no plan is no plan: the refusal names the line's own command")
+    void lineWithoutAPlan(String verb) throws Exception {
+        var project = Generators.letterStrings(5, 9).next();
+        var epic = Generators.letterStrings(10, 14).next();
+        var runtime = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(runtime);
+        runtime.start((request, response) -> {
+            if ("/api/v1/machine/needs-operator".equals(request.target())) {
+                response.json(200, pageWithoutPlans(project, epic));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (runtime) {
+            var rendered = new ByteArrayOutputStream();
+            var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
+                                rendered, StandardCharsets.UTF_8);
+            var context = new OperatorContext(runtime.environment(), tempDir, true,
+                                ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
+            var items = List.of(
+                                new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/projects/" + project + "/workspace/decisions/Q-031",
+                                                    new WorkLocation(project, project, null), null, null, null, "setup"),
+                                new NeedsOperatorItem(NeedsOperatorKind.HELD, "/api/v1/epics/" + epic, null,
+                                                    new WorkLocation(epic, epic, null), null, null, "epic"));
+            context.needsListSession().remember(items, LocalTime.of(14, 3), 1, false);
+            var console = new PmConsole(context);
+            var out = new PrintWriter(rendered, true);
+
+            var decision = console.resolveNumberedArgument(verb + " 1", out, terminal);
+            var held = console.resolveNumberedArgument(verb + " 2", out, terminal);
+            var beyond = console.resolveNumberedArgument(verb + " 3", out, terminal);
+
+            var text = TestText.plain(rendered.toString(StandardCharsets.UTF_8));
+            assertAll(
+                                () -> assertNull(decision, "a decision's id is no plan"),
+                                () -> assertNull(held, "an epic is no plan"),
+                                () -> assertNull(beyond, "the list has two lines"),
+                                () -> assertTrue(text.contains("Line 1 asks for something else. Its command is: answer "
+                                                    + project + "/Q-031"), text),
+                                () -> assertTrue(text.contains("Line 2 asks for something else. Its command is: epic " + epic), text),
+                                () -> assertTrue(text.contains("The list has no line 3; it ends at 2. Nothing was sent."), text));
+        }
+    }
+
     @Test
     @DisplayName("a changed list is refused with the three texts and printed again")
     void changedListIsRefusedAndReprinted() throws Exception {
@@ -137,7 +195,7 @@ class NumberedNeedsTest {
             assertNull(rewritten, "the stale number is refused");
             assertTrue(text.contains("The numbers of the list are out of date"), text);
             assertTrue(text.contains("1 item changed since the list was printed at 14:03"), text);
-            assertTrue(text.contains("Here is the list again: use its number, or the id (Q-007)."), text);
+            assertTrue(text.contains("The list above is current: use its number, or the id Q-007."), text);
             assertTrue(text.contains("Needs you \u00b7 7"), "the fresh list is printed: " + text);
             assertNotNull(fx.context.needsListSession().snapshot());
             assertEquals(7, fx.context.needsListSession().snapshot().entries().size());
@@ -244,8 +302,8 @@ class NumberedNeedsTest {
 
             var text = TestText.plain(fx.rendered.toString(StandardCharsets.UTF_8));
             assertNull(rewritten);
-            assertTrue(text.contains("The numbers of the list are out of date"), text);
-            assertTrue(text.contains("No numbered list was printed in this session"), text);
+            assertTrue(text.contains("No numbered list was printed yet"), text);
+            assertTrue(text.contains("A number refers to the list printed last. Nothing was sent."), text);
             assertTrue(text.contains("Needs you \u00b7 6"), text);
         }
     }
@@ -307,7 +365,7 @@ class NumberedNeedsTest {
             var text = TestText.plain(rendered.toString(StandardCharsets.UTF_8));
             assertAll(
                                 () -> assertNull(rewritten),
-                                () -> assertTrue(text.contains("No numbered list was printed in this session"), text),
+                                () -> assertTrue(text.contains("No numbered list was printed yet"), text),
                                 () -> assertTrue(text.contains("could not be read now"), text),
                                 () -> assertTrue(elapsed.compareTo(Duration.ofSeconds(2)) < 0, elapsed.toString())
             );

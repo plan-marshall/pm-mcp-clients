@@ -87,9 +87,9 @@ class NeedsItemCommandsTest {
     static Stream<Case> designTable() {
         return Stream.of(
                             new Case(NeedsOperatorKind.DECISION, Place.PLAN, true, "answer {decision}"),
-                            new Case(NeedsOperatorKind.DECISION, Place.PLAN, false, "questions"),
+                            new Case(NeedsOperatorKind.DECISION, Place.PLAN, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.WAIVER, Place.PLAN, true, "answer {decision}"),
-                            new Case(NeedsOperatorKind.WAIVER, Place.EPIC, false, "questions"),
+                            new Case(NeedsOperatorKind.WAIVER, Place.EPIC, false, "epic {epic}"),
                             new Case(NeedsOperatorKind.WAITS_FOR_YOU, Place.PLAN, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.WAITS_FOR_YOU, Place.EPIC, false, "epic {epic}"),
                             new Case(NeedsOperatorKind.STALLED, Place.PLAN_AND_EPIC, false, "plan {plan}"),

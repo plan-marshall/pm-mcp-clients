@@ -131,13 +131,14 @@ public final class CleanupCommand implements Callable<Integer> {
     interface LineAsker {
 
         /**
-         * @param question the rendered question
-         * @param stateId  the state identifier
-         * @param out      the verb's writer
-         * @return the trimmed answer
+         * @param question    the rendered question
+         * @param explanation what {@code ?} prints
+         * @param stateId     the state identifier
+         * @param out         the verb's writer
+         * @return the trimmed answer, empty where nothing was named
+         * @throws StartPrompt.StartLeftException when the operator left the cleanup
          */
-        @Nullable
-        String ask(String question, String stateId, PrintWriter out);
+        String ask(String question, String explanation, String stateId, PrintWriter out);
     }
 
     @Spec
@@ -185,9 +186,9 @@ public final class CleanupCommand implements Callable<Integer> {
                             (stateId, leaveLabel, out) -> new ChoicePrompt(
                                                 new StartPrompt(context, out, context.clientEnvironment().locale(), false),
                                                 stateId).leaveLabel(leaveLabel),
-                            (question, stateId, out) -> new StartPrompt(context, out,
+                            (question, explanation, stateId, out) -> new StartPrompt(context, out,
                                                 context.clientEnvironment().locale(), false)
-                                                .askRaw(question, stateId, question, null));
+                                                .askField(question, stateId, question, null, explanation));
     }
 
     /**
@@ -234,11 +235,10 @@ public final class CleanupCommand implements Callable<Integer> {
                 return executeDelete(out);
             }
             return showCleanup(out);
-        } catch (StartPrompt.InterruptException _) {
-            return StartPrompt.EXIT_INTERRUPTED;
-        } catch (StartPrompt.StartLeftException _) {
-            // q left the dialogue: what it printed says that nothing was sent
-            return 0;
+        } catch (StartPrompt.StartLeftException left) {
+            // A prompt that named the cleanup itself is not repeated; one that takes text names nothing.
+            var locale = context.clientEnvironment().locale();
+            return left.leave(out, locale, cleanupLabel(locale));
         }
     }
 
@@ -1389,9 +1389,10 @@ public final class CleanupCommand implements Callable<Integer> {
      */
     private void leaveOut(PrintWriter out, List<CleanupItemEntry> items, Set<String> leftOut) {
         var locale = context.clientEnvironment().locale();
-        var question = MessageCatalogue.format(locale, "operator.cleanup.leave_out", Map.of("items", ""));
-        var answer = asker.ask(question, DECISION_STATE, out);
-        if (answer == null || answer.isEmpty() || ChoicePrompt.isLeave(locale, answer)) {
+        var question = MessageCatalogue.format(locale, "operator.cleanup.leave_out", Map.of());
+        var answer = asker.ask(question, MessageCatalogue.format(locale, "operator.cleanup.leave_out_explain", Map.of()),
+                            DECISION_STATE, out);
+        if (answer.isEmpty()) {
             return;
         }
         for (var unknown : toggleLeftOut(items, leftOut, answer)) {
@@ -1436,8 +1437,9 @@ public final class CleanupCommand implements Callable<Integer> {
     void openItem(PrintWriter out, PrintWriter err, List<CleanupItemEntry> items) {
         var locale = context.clientEnvironment().locale();
         var question = MessageCatalogue.format(locale, "operator.cleanup.choose.open_prompt", Map.of());
-        var answer = asker.ask(question, DECISION_STATE, out);
-        if (answer == null || answer.isEmpty() || ChoicePrompt.isLeave(locale, answer)) {
+        var answer = asker.ask(question, MessageCatalogue.format(locale, "operator.cleanup.choose.open_explain", Map.of()),
+                            DECISION_STATE, out);
+        if (answer.isEmpty()) {
             return;
         }
         var item = findItem(items, answer);

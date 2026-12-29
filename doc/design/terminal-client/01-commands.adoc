@@ -69,16 +69,18 @@ pm-operator plan chat <plan_id>
                                                           [op]  act on a plan by its state (19-actions)
 pm-operator plan findings|watches <plan_id>                       the plan's review findings, and what listens on it (19-actions)
 pm-operator plan timeline <plan_id>                               what happened in the plan, in order (UC-PLN-1, 19-actions)
-pm-operator plan resolve <plan_id> ...                    [op]  resolve what holds a plan (UC-CTL-4)
+pm-operator plan resolve <plan_id> [<hold_id>] [--act <act>] [--reason <text>] [--no-input]
+                                                          [op]  resolve what holds a plan (UC-CTL-4)
 pm-operator plan settings <plan_id>                             a plan's own settings (UC-CTL-5)
 pm-operator plan settings <plan_id> ...                   [op]  change them
 pm-operator plan report <plan_id> [--time] [--tokens [--components]]
                                                                  an ended plan's completion report (24-reports)
 pm-operator epic next <epic_id> [--over-scope|--no-over-scope]
 pm-operator epic auto <epic_id> on|off | --common-files <n> | --at-once <n>
-pm-operator epic decompose <epic_id> [--instruction <text>]
-pm-operator epic archive|findings|watches|chat <epic_id>
-pm-operator epic review <epic_id>                         [op]  check the decomposition and agree the cut (19-actions)
+pm-operator epic decompose <epic_id> [--instruction <text>] [--no-input]
+pm-operator epic archive <epic_id> [--no-input]
+pm-operator epic findings|watches|chat <epic_id>
+pm-operator epic review <epic_id> [--agree] [--no-input]  [op]  check the decomposition and agree the cut (19-actions)
 pm-operator epic instruct <epic_id> --instruction <text> [--plan <plan_id>] [--action edit|add|rewrite]
                                                           [op]  shape one staged plan and show the read-back (19-actions)
 pm-operator epic cancel <epic_id> [--reason <text>] [--with-plans|--without-plans]
@@ -242,7 +244,7 @@ A listing verb prints one JSON document on stdout when it is given `--json`, and
 
 |`plan <plan_id> --json`
 |The plan's process tree; without a plan id, the running plans' list.
-|`GET /api/v1/plans/<plan_id>/process`, or the active plans across `GET /api/v1/projects` and `GET /api/v1/projects/<project_id>`
+|`GET /api/v1/plans/<plan_id>/process`, or `GET /api/v1/plans`
 
 |`plan <plan_id> --time --json`
 |Where the plan's time went: the object `time` as the runtime serves it, nothing computed by the client.
@@ -299,11 +301,11 @@ The exit codes are those of a verb run as one shell command; the console itself 
 |usage: an unknown verb, option, or option value (picocli).
 
 |`3`
-|not finished: the run stopped at a choice it was not given (`--no-input`), or the operator left the verb (`q`) before its done state where something is owed (the choice of `find`; the provider check of `credentials verify`; `credentials migrate`; the confirmation of `credentials remove`, at every answer but `y` and at the end of the input; the confirmation of `runtime stop`, `runtime restart`, `runtime upgrade` and `roles qualify`; the questions of `project add`); the state stays where it is. `credentials set` and `credentials rotate` end here too when the input ends at the kind, the secret or the confirmation, or after the third answer that names no kind; `q` leaves neither prompt: it names no kind, and at the secret it is read as part of the secret. `q` exits `0` at the confirmation before a secret is stored, in an aspect of `config`, in the start of `plan add` and `epic add`, at the confirmation of `plan cancel` and `plan pause`, in `cleanup` and in `project setup`, where leaving is an answer and nothing is owed, and `1` in `accept-edit`, where the edit stays unaccepted.
+|not finished: the run stopped at a choice it was not given (`--no-input`), or the operator left it before it was done, with the leave key (`q`, German `v`) or the end of the input. This holds for every prompt and every dialogue: the state stays where it is, and the line that says what was left says that nothing was sent, or what stays. What is an answer is none of these and exits `0`: `n` at a confirmation, _later_ at a decision, and the leave key of a chat, which stays with its subject. At the secret of `credentials set` and `credentials rotate`, `q` is read as part of the secret.
 
 |`4`
 |operator checks: no interactive terminal, or a coding-agent environment (link:../../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation], item 2).
 
 |`130`
-|interrupted with `Ctrl+C` at any prompt the verb asks, or in a dialogue of the full-screen view that ends with it (xref:03-dialogues.adoc#keys[Links as Keys and Numbers]); the state stays where it is, as with `q`.
+|interrupted with `Ctrl+C` at any prompt the verb asks, a chat's among them, or in a dialogue of the full-screen view that ends with it (xref:03-dialogues.adoc#keys[Links as Keys and Numbers]); the state stays where it is, as with `q`. A dialogue opened from a view goes back to the view.
 |===

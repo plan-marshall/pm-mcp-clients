@@ -15,15 +15,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import org.jline.reader.EndOfFileException;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.UserInterruptException;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Model.CommandSpec;
@@ -88,7 +86,7 @@ final class LanListenerOpening {
      * @return the exit code of the verb
      * @throws IOException            on a transport failure, or when the runtime refuses the listener for
      *                                another reason than its port
-     * @throws UserInterruptException when the operator left the question with {@code Ctrl+C}
+     * @throws StartPrompt.StartLeftException when the operator left the question
      */
     int run(boolean yes) throws IOException {
         var out = spec.commandLine().getOut();
@@ -118,29 +116,12 @@ final class LanListenerOpening {
     private boolean confirmed(PrintWriter out) throws IOException {
         printQuestion(out);
         try (var lease = context.openTerminal()) {
-            var terminal = lease.terminal();
-            var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var yesKey = text("operator.key.yes");
-            var noKey = text("operator.key.no");
-            var prompt = AsciiOutput.text(context, text(KEY + "prompt"));
-            while (true) {
-                var answer = reader.readLine(prompt).trim();
-                if (answer.isEmpty() || noKey.equalsIgnoreCase(answer)) {
-                    return false;
-                }
-                if (yesKey.equalsIgnoreCase(answer)) {
-                    return true;
-                }
-                terminal.writer().println(AsciiOutput.text(context, MessageCatalogue.format(locale,
-                                    "operator.dialogue.not_offered",
-                                    Map.of("input", TerminalSanitizer.sanitizeLine(answer),
-                                                        "offered", yesKey + ", " + noKey))));
-                terminal.writer().flush();
-            }
-        } catch (EndOfFileException _) {
-            // Ctrl+D leaves the question as its safe answer does
-            return false;
-        } catch (UserInterruptException | IOException failure) {
+            var keys = PromptKeys.of(locale).lead(text(KEY + "prompt")).key(yesKey, text("operator.dialogue.yes"))
+                                .onEnter(text("operator.key.no"), text(KEY + "keep"));
+            return yesKey.equals(StartPrompt.on(context, out, lease.terminal(), locale).askOnce(keys,
+                                "operator.dialogue.label.network", text("operator.dialogue.no_explanation")));
+        } catch (StartPrompt.StartLeftException | IOException failure) {
             nothingOpened(out);
             throw failure;
         }

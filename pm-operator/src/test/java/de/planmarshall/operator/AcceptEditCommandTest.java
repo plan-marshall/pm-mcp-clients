@@ -187,11 +187,11 @@ class AcceptEditCommandTest {
         void declinedSendsNothing() throws Exception {
             var server = enrolmentRuntime(200, accepted());
 
-            assertEquals(1, executeInteractive("n\n", "accept-edit", "enrolment", project));
+            assertEquals(0, executeInteractive("n\n", "accept-edit", "enrolment", project));
 
             assertAll(
-                                () -> assertTrue(err.toString().contains("nothing was sent"), err.toString()),
-                                () -> assertFalse(out.toString().contains("nothing was sent"), out.toString()),
+                                () -> assertTrue(out.toString().contains("nothing was sent"), out.toString()),
+                                () -> assertEquals("", err.toString()),
                                 () -> assertEquals(0, posts(server), "requests: " + server.requests()));
         }
 
@@ -200,11 +200,11 @@ class AcceptEditCommandTest {
         void endOfInputSendsNothing() throws Exception {
             var server = enrolmentRuntime(200, accepted());
 
-            assertEquals(1, executeInteractive("", "accept-edit", "enrolment", project));
+            assertEquals(3, executeInteractive("", "accept-edit", "enrolment", project));
 
             assertAll(
-                                () -> assertTrue(err.toString().contains("nothing was sent"), err.toString()),
-                                () -> assertFalse(out.toString().contains("nothing was sent"), out.toString()),
+                                () -> assertTrue(out.toString().contains("Left the acceptance of the edit. Nothing was sent."),
+                                                    out.toString()),
                                 () -> assertEquals(0, posts(server), "requests: " + server.requests()));
         }
 
