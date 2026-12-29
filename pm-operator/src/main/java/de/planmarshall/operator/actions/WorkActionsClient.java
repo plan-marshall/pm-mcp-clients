@@ -206,7 +206,11 @@ public record WorkActionsClient(OperatorContext context) {
         var response = context.runtime(true).send(HttpRequest.json("POST",
                             prefix(kind) + path(id) + HOLDS + path(holdId) + "/resolve", JsonTree.write(payload)));
         if (response.status() != 200) {
-            throw new OperatorRefusedException(kind + " hold " + act, response);
+            var refusal = new OperatorRefusedException(kind + " hold " + act, response);
+            // A hold the runtime does not find under the subject is named, with the command that
+            // shows what holds it; an unknown subject keeps the refusal of its own code.
+            throw refusal.code() == ApiErrorCode.TARGET_NOT_FOUND
+                                ? refusal.about("operator.hold.not_found", Map.of("id", holdId, "plan", id)) : refusal;
         }
         return HoldResolutionResult.fromJson(response.bodyText());
     }

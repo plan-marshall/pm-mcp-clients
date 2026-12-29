@@ -28,6 +28,7 @@ import de.planmarshall.api.control.PlanOutcome;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.actions.HoldActs;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
@@ -308,7 +309,24 @@ final class WorkActionDialogue {
                 throw left;
             }
             return left.leave(out, prompt.locale(), dialogueLabel(action));
+        } catch (OperatorRefusedException refusal) {
+            return refused(refusal);
         }
+    }
+
+    /**
+     * A refusal of the runtime is said with what the request was about. An act the state stopped
+     * offering between the read and the act is answered as an act that was never offered: the state
+     * and the acts it allows, read again. A subject the runtime does not know is named with the
+     * command that lists its kind ({@code 19-actions.adoc#plan}). Every other refusal is thrown as
+     * it is.
+     */
+    private int refused(OperatorRefusedException refusal) throws IOException {
+        var subject = PLAN.equals(kind) || EPIC.equals(kind);
+        if (subject && refusal.code() == ApiErrorCode.ACT_NOT_AVAILABLE) {
+            return notAllowed(client.actions(kind, id));
+        }
+        throw subject ? refusal.about("operator." + kind + ".not_found", Map.of("id", id)) : refusal;
     }
 
     private int execute(String action, @Nullable EpicResource epic) throws IOException {

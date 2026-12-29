@@ -24,6 +24,7 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.resource.RoleDetailResource;
 import de.planmarshall.api.resource.RoleDetailResource.NarrowedEffort;
 import de.planmarshall.api.resource.RoleSummaryResource;
@@ -71,6 +72,21 @@ public final class RolesCommand implements Callable<Integer> {
 
     /** The verb label a refusal of {@code roles qualify} names. */
     private static final String VERB_QUALIFY = "roles qualify";
+
+    /**
+     * The refusal of a role's read that answered 404. Only a body that names a not-found code is a
+     * role missing from the roles that were read, and is named with the command that lists them; a
+     * 404 without a code is a request this runtime does not know and keeps that refusal's own texts,
+     * so the person does not look for a typing error.
+     *
+     * @param verb     the verb that asked
+     * @param role     the role as typed
+     * @param response the runtime's answer
+     * @return the refusal to throw
+     */
+    private static OperatorRefusedException roleNotFound(String verb, String role, HttpResponse response) {
+        return new OperatorRefusedException(verb, response).about("operator.roles.not_found", Map.of("role", role));
+    }
     private static final Map<String, String> MEASUREMENT_LABELS = measurementLabels();
     private static final int LABEL_WIDTH = 16;
     private static final int[] LIST_WIDTHS = {18, 8, 10, 6, 16, 22, 14, 20, 6};
@@ -224,10 +240,7 @@ public final class RolesCommand implements Callable<Integer> {
                 return 0;
             }
             if (response.status() == 404) {
-                err.println(MessageCatalogue.format(locale, "operator.roles.show.not_found",
-                                    Map.of("role", OutputSafety.stripControlSequences(role))));
-                err.flush();
-                return 1;
+                throw roleNotFound(VERB_SHOW, role, response);
             }
             if (response.status() >= 400 && response.status() < 500) {
                 err.println(MessageCatalogue.format(locale, "operator.roles.show.failed",
@@ -325,10 +338,7 @@ public final class RolesCommand implements Callable<Integer> {
             var detailResponse = context.runtime(true).send(HttpRequest.get(roleTarget(role, project)));
 
             if (detailResponse.status() == 404) {
-                err.println(MessageCatalogue.format(locale, "operator.roles.qualify.not_found",
-                                    Map.of("role", safeRole)));
-                err.flush();
-                return 1;
+                throw roleNotFound(VERB_QUALIFY, role, detailResponse);
             }
             if (detailResponse.status() != 200) {
                 err.println(MessageCatalogue.format(locale, "operator.roles.qualify.failed",

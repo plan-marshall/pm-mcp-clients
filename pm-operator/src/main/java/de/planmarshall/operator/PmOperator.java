@@ -11,7 +11,6 @@ package de.planmarshall.operator;
 
 import java.io.FileDescriptor;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.Writer;
@@ -27,10 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.PmVersion;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.tui.TerminalCapability;
-import de.planmarshall.operator.tui.TuiLayout;
-import de.planmarshall.operator.tui.TuiScreenDriver;
 
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -86,6 +82,9 @@ public final class PmOperator implements Callable<Integer> {
 
     private final @Nullable OperatorContext context;
 
+    @CommandLine.Spec
+    CommandLine.Model.CommandSpec spec = CommandLine.Model.CommandSpec.create();
+
     /** Launches the full-screen overview instead of the console. */
     @Option(names = {"--tui"}, descriptionKey = "pm-operator.option.tui")
     boolean tui;
@@ -116,53 +115,20 @@ public final class PmOperator implements Callable<Integer> {
             return 0;
         }
         if (tui) {
-            var code = runFullScreen();
-            if (code != null) {
-                return code;
-            }
+            // --tui is the overview at once, as `plans`: where the view cannot open, the same line
+            // says why and the same tree follows (01-commands.adoc, the console).
+            return PmOperator.execute(context, spec.commandLine().getOut(), spec.commandLine().getErr(), "plans");
+        }
+        if (!context.isInteractiveTerminal()) {
+            // Without a terminal nothing can be typed: the console says so instead of ending as if
+            // it had done something (01-commands.adoc#exit-codes, the operator checks).
+            var err = spec.commandLine().getErr();
+            err.println(MessageCatalogue.format(context.locale(), "operator.console.needs_terminal", Map.of()));
+            err.flush();
+            return OperatorGate.EXIT_OPERATOR_CHECKS;
         }
         var entryFlow = new EntryFlow(context);
         return new PmConsole(context, entryFlow).run();
-    }
-
-    /**
-     * Opens the overview directly on the terminal when the machine and the terminal allow it.
-     *
-     * @return the exit code the view ended with, or {@code null} when the view did not open
-     * @throws IOException if the terminal cannot be opened or the view cannot be drawn
-     */
-    @SuppressWarnings("java:S2093") // the terminal is closed only when this context owns it
-    private @Nullable Integer runFullScreen() throws IOException {
-        var terminal = context.createTerminal();
-        var ownsTerminal = context.ownsTerminal(terminal);
-        context.useTerminal(terminal);
-        try {
-            if (!TuiScreenDriver.availability(context, terminal,
-                                TuiLayout.needed(TuiLayout.View.OVERVIEW)).available()) {
-                return null;
-            }
-            var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
-                                context.clientEnvironment().buildEnvironment(), context::printedColumns);
-            var app = new OverviewFullScreenApp(context, terminal, null, null, false);
-            var result = app.run(out);
-            if (result == TuiScreenDriver.Result.TOO_NARROW || result == TuiScreenDriver.Result.TOO_SMALL) {
-                return null;
-            }
-            return app.interrupted() ? StartPrompt.EXIT_INTERRUPTED : 0;
-        } finally {
-            try {
-                context.clearTerminal(terminal);
-            } catch (IllegalStateException _) {
-                // Scope already cleared
-            }
-            if (ownsTerminal) {
-                try {
-                    terminal.close();
-                } catch (IOException _) {
-                    // Terminal close failure ignored
-                }
-            }
-        }
     }
 
     /**
@@ -250,7 +216,7 @@ public final class PmOperator implements Callable<Integer> {
             context.gate().verify();
             return ConfigCommand.refuseTwoLevels(context, err, parsed, args);
         } catch (OperatorSecurityException refusal) {
-            return renderOperatorChecks(refusal, parsed.asCommandLineList().getLast().getCommandName(), context, err,
+            return renderOperatorChecks(refusal, commandPath(parsed.asCommandLineList().getLast()), context, err,
                                 machineReadable(args));
         }
     }
@@ -473,11 +439,8 @@ public final class PmOperator implements Callable<Integer> {
 
     private static int handleParameterException(CommandLine.ParameterException ex, OperatorContext context) {
         var writer = ex.getCommandLine().getErr();
-        var text = ex instanceof CommandLine.UnmatchedArgumentException uae && !uae.getUnmatched().isEmpty()
-                            ? formatUnmatchedMessage(ex.getCommandLine(),
-                            TerminalSanitizer.sanitizeLine(uae.getUnmatched().get(0)).strip(),
-                            context.locale(), context)
-                            : TerminalSanitizer.sanitizeLine(ex.getMessage());
+        var usage = UsageErrors.text(ex, context);
+        var text = usage != null ? usage : unmatchedOrOwnText(ex, context);
         // A usage error is human text, and a run that printed no document is not a machine-readable
         // run: it gets the ASCII table even when its argv says --json. A refusal or a verb's own
         // error stays on the machine-readable stream untouched.
@@ -485,6 +448,14 @@ public final class PmOperator implements Callable<Integer> {
         writer.println(AsciiOutput.text(context.clientEnvironment().buildEnvironment(), painted));
         writer.flush();
         return CommandLine.ExitCode.USAGE;
+    }
+
+    private static String unmatchedOrOwnText(CommandLine.ParameterException ex, OperatorContext context) {
+        return ex instanceof CommandLine.UnmatchedArgumentException uae && !uae.getUnmatched().isEmpty()
+                            ? formatUnmatchedMessage(ex.getCommandLine(),
+                            TerminalSanitizer.sanitizeLine(uae.getUnmatched().get(0)).strip(),
+                            context.locale(), context)
+                            : TerminalSanitizer.sanitizeLine(ex.getMessage());
     }
 
     private static String formatUnmatchedMessage(CommandLine cmd, String first, String locale,
@@ -507,7 +478,7 @@ public final class PmOperator implements Callable<Integer> {
                             Map.of("argument", first, "verb", verb, "hint", PROGRAM_NAME + " " + verb));
     }
 
-    private static String commandPath(CommandLine command) {
+    static String commandPath(CommandLine command) {
         var parts = new ArrayDeque<String>();
         for (var current = command; current != null && current.getParent() != null;
              current = current.getParent()) {
@@ -550,7 +521,7 @@ public final class PmOperator implements Callable<Integer> {
             return StartPrompt.EXIT_INTERRUPTED;
         }
         if (exception instanceof OperatorSecurityException ose) {
-            return renderOperatorChecks(ose, command.getCommandName(), context, err, machineReadable);
+            return renderOperatorChecks(ose, commandPath(command), context, err, machineReadable);
         }
         if (exception instanceof OperatorRefusedException ore) {
             if (machineReadable) {
@@ -558,7 +529,7 @@ public final class PmOperator implements Callable<Integer> {
                 // stream carries no human sentence the caller would have to parse away.
                 RefusalRenderer.renderJson(err, context.locale(), ore);
             } else {
-                RefusalRenderer.render(err, context.locale(), ore, OperatorStyle.of(context));
+                RefusalRenderer.render(err, context, ore);
             }
             err.flush();
             return ore.exitCode();

@@ -85,6 +85,8 @@ import picocli.CommandLine.Spec;
 public final class ConfigCommand implements Callable<Integer> {
 
     static final String CONFIG_PATH = "/api/v1/config";
+    /** The mark every refusal line begins with ({@code 03-dialogues.adoc#refusals}). */
+    static final String REFUSED_MARK = Glyphs.CROSS + " ";
     static final String MACHINE_SETTINGS_PATH = "/api/v1/machine/settings";
     private static final String LANGUAGE = "language";
     private static final String CONSENTS_LABEL = "operator.dialogue.label.consents";
@@ -165,6 +167,10 @@ public final class ConfigCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
+    /** With it the list of settings is printed and no entry is asked for. */
+    @Option(names = "--no-input", description = "Never ask; print the settings and end")
+    boolean noInput;
+
     ConfigCommand(OperatorContext context) {
         this.context = Objects.requireNonNull(context, "context");
     }
@@ -177,7 +183,7 @@ public final class ConfigCommand implements Callable<Integer> {
         // cause on stderr.
         var settings = readSettingsQuiet();
         var items = settings != null ? itemsOf(locale, settings, devicesItem(locale)) : itemsOfValues(locale);
-        if (!context.isInteractiveTerminal() || items.isEmpty()) {
+        if (noInput || !context.isInteractiveTerminal() || items.isEmpty()) {
             printSettings(out, locale, items);
             out.flush();
             return 0;
@@ -902,7 +908,7 @@ public final class ConfigCommand implements Callable<Integer> {
      * @return the exit code of a refusal
      */
     static int refuse(PrintWriter err, String line) {
-        err.println(line);
+        err.println(line.startsWith(REFUSED_MARK) ? line : REFUSED_MARK + line);
         err.flush();
         return PmOperator.EXIT_FAILURE;
     }
@@ -1485,6 +1491,9 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
+
         @Option(names = "--interface", description = "Language of the interface: en or de")
         @Nullable
         String interfaceLocale;
@@ -1508,7 +1517,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (interfaceLocale != null) facts.put("interface", interfaceLocale);
             if (modelLocale != null) facts.put("model", modelLocale);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), LANGUAGE,
-                                project, ConfigAspectRun.Answers.of(facts));
+                                project, ConfigAspectRun.Answers.of(facts, noInput));
         }
     }
 
@@ -1581,6 +1590,9 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
+
         @Option(names = "--allow", description = "Model to allow, as <harness>:<model>, as `config models` lists them")
         @Nullable
         List<String> allow;
@@ -1603,7 +1615,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (allow != null && !allow.isEmpty()) {
                 facts.put("allow", String.join(",", allow));
             }
-            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, noAdvice, false, false);
+            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, noAdvice, false, noInput);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), MODELS,
                                 project, answers);
         }
@@ -1615,6 +1627,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
+
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
 
         @Option(names = "--defaults", description = "Reset to default role assignments")
         boolean defaults;
@@ -1661,7 +1676,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (reset != null) facts.put("reset", reset);
             if (resetAll) facts.put("reset_all", "true");
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), ROLES, project,
-                                ConfigAspectRun.Answers.of(facts));
+                                ConfigAspectRun.Answers.of(facts, noInput));
         }
     }
 
@@ -1671,6 +1686,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
+
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
 
         @Option(names = "--store", description = "Credential store type: os or file")
         @Nullable
@@ -1694,7 +1712,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var facts = new LinkedHashMap<String, String>();
             if (store != null) facts.put("current", store);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), CREDENTIALS,
-                                ConfigAspectRun.Answers.of(facts));
+                                ConfigAspectRun.Answers.of(facts, noInput));
         }
     }
 
@@ -1704,6 +1722,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
+
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
 
         @Option(names = "--plan", description = "The plan whose own settings are shown and changed")
         @Nullable
@@ -1746,7 +1767,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (without != null && !without.isEmpty()) facts.put("without", String.join(",", without));
             if (verify) facts.put("verify", "true");
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PROVIDERS, project,
-                                ConfigAspectRun.Answers.of(facts));
+                                ConfigAspectRun.Answers.of(facts, noInput));
         }
     }
 
@@ -1756,6 +1777,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
+
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
 
         @Option(names = "--plan", description = "The plan whose own settings are shown and changed")
         @Nullable
@@ -1806,7 +1830,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (method != null) facts.put("method", method);
             if (asking != null) facts.put("asking", asking);
             if (posture != null) facts.put("posture", posture);
-            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, yes, false);
+            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, yes, noInput);
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PLAN_DEFAULTS, project,
                                 answers);
         }
@@ -1833,6 +1857,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
+
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
 
         @Option(names = "--withdraw", description = "Withdraw the remembered consent of this kind, as `config consents` lists it")
         @Nullable
@@ -1863,7 +1890,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (withdraw != null && !withdraw.isBlank()) {
                 return withdrawByKind(out, locale, settings, withdraw);
             }
-            if (context.isInteractiveTerminal()) {
+            if (context.isInteractiveTerminal() && !noInput) {
                 interact(out, locale, settings);
             }
             out.flush();
@@ -2032,6 +2059,9 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
+
         @Option(names = "--mode", description = "Mode: copy, move, ask")
         @Nullable
         String mode;
@@ -2061,6 +2091,13 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             var chosen = mode;
             printChoice(out, locale, settings.documentsMode());
+            if ((chosen == null || chosen.isBlank()) && noInput) {
+                // Nothing may be asked: the option that answers the choice is named (03-dialogues.adoc#no-input).
+                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice",
+                                    Map.of("option", "--mode copy|move|ask")));
+                out.flush();
+                return StartPrompt.EXIT_NOT_FINISHED;
+            }
             if (chosen == null || chosen.isBlank()) {
                 chosen = readChoice(out, locale, settings.documentsMode());
                 if (chosen == null) {
@@ -2069,7 +2106,7 @@ public final class ConfigCommand implements Callable<Integer> {
                     return 0;
                 }
             }
-            if (!yes && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
+            if (!yes && !noInput && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
                 out.println(MessageCatalogue.format(locale, "operator.config.documents_unchanged", Map.of()));
                 out.flush();
                 return 0;

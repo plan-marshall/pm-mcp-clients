@@ -384,8 +384,7 @@ public final class AnswerCommand implements Callable<Integer> {
 
     /** Says that no open decision has the address, so that nothing was sent. */
     private void notFound(String address, String locale) {
-        RefusalRenderer.renderParts(spec.commandLine().getErr(), locale, OperatorStyle.of(context),
-                            "operator.answer.not_found",
+        RefusalRenderer.renderParts(spec.commandLine().getErr(), context, "operator.answer.not_found",
                             Map.of(ID_KEY, TerminalSanitizer.sanitizeLine(address)));
     }
 
@@ -947,7 +946,8 @@ public final class AnswerCommand implements Callable<Integer> {
             return null;
         }
         if (response.status() == 404) {
-            throw new OperatorRefusedException("answer " + questionId, response);
+            throw new OperatorRefusedException("answer " + questionId, response).about("operator.answer.not_found",
+                                Map.of(ID_KEY, questionId));
         }
         return response.status() == 200 ? identified(response) : null;
     }

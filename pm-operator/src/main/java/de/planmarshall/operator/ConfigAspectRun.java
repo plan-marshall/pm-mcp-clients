@@ -70,7 +70,16 @@ final class ConfigAspectRun {
          * @return the answers of a verb that carries only facts
          */
         static Answers of(Map<String, String> facts) {
-            return new Answers(facts, List.of(), false, false, false, false);
+            return of(facts, false);
+        }
+
+        /**
+         * @param facts   the facts the verb answers a state with
+         * @param noInput whether the run stops at a state it may not be asked about
+         * @return the answers of a verb that carries only facts and may be told never to ask
+         */
+        static Answers of(Map<String, String> facts, boolean noInput) {
+            return new Answers(facts, List.of(), false, false, false, noInput);
         }
     }
 

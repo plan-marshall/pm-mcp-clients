@@ -125,7 +125,11 @@ class RefusalCauseAndCommandTest {
         var context = new OperatorContext(environment, tempDir, interactive,
                             ClientEnvironment.capture(environment), () -> terminal, null);
         var code = PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true), args);
-        terminal.writer().flush();
+        try {
+            terminal.writer().flush();
+        } catch (IllegalStateException _) {
+            // the verb closed the terminal it owned; what it wrote is in the buffer
+        }
         out.append(rendered.toString(StandardCharsets.UTF_8));
         return code;
     }

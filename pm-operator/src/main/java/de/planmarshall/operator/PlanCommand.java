@@ -243,9 +243,7 @@ public final class PlanCommand implements Callable<Integer> {
      * @return the exit code of a refusal
      */
     private static int refuse(PrintWriter err, String line) {
-        err.println(line);
-        err.flush();
-        return PmOperator.EXIT_FAILURE;
+        return ConfigCommand.refuse(err, line);
     }
 
     @Override
@@ -333,8 +331,7 @@ public final class PlanCommand implements Callable<Integer> {
             var refusal = new OperatorRefusedException("plan", response);
             if (refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
                                 || "scope_not_found".equals(refusal.rawCode())) {
-                RefusalRenderer.renderParts(err, context.locale(), OperatorStyle.of(context),
-                                    "operator.plan.not_found",
+                RefusalRenderer.renderParts(err, context, "operator.plan.not_found",
                                     Map.of("id", TerminalSanitizer.sanitizeLine(planId == null ? "" : planId)));
                 return 1;
             }
@@ -421,8 +418,14 @@ public final class PlanCommand implements Callable<Integer> {
      */
     private @Nullable Integer runFullScreen(PrintWriter out) throws IOException {
         if (planId == null || planId.isBlank() || print || all || depth != null || activity != null
-                            || tokens || components || watch || changes || changesFile != null
-                            || !context.isInteractiveTerminal()) {
+                            || tokens || components || watch || changes || changesFile != null) {
+            return null;
+        }
+        if (!context.isInteractiveTerminal()) {
+            // The view was asked for and cannot open: the reason is said once the plan was read, as
+            // `plans` and `projects` say it (15-overview.adoc, a view that cannot open).
+            pendingUnavailable = FullScreenAvailability.refused(FullScreenAvailability.Reason.NON_INTERACTIVE);
+            pendingUnavailableColumns = 0;
             return null;
         }
         Terminal terminal = null;

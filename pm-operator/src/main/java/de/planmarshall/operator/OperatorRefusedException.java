@@ -66,7 +66,7 @@ public class OperatorRefusedException extends IOException {
         /** A refusal of the API, with a code this client knows or a message beside an unknown one. */
         RUNTIME(null, List.of()),
         /** A condition found on this machine, or in the runtime's own answer, carrying no code. */
-        LOCAL("local", List.of(PART_CAUSE, PART_FIX)),
+        LOCAL("local", List.of()),
         /** A 404 that names no code on a route the runtime does not know. */
         ROUTE_MISSING("route_missing", List.of(PART_TITLE, PART_CAUSE, PART_FIX)),
         /** A body that is no refusal this client can read: a page or a trace of another service. */
@@ -120,6 +120,8 @@ public class OperatorRefusedException extends IOException {
     private final @Nullable String reason;
     private final Kind kind;
     private final transient Map<String, String> arguments;
+    private final @Nullable String subjectKey;
+    private final transient Map<String, String> subjectParams;
 
     /**
      * @param verb     the verb
@@ -138,6 +140,22 @@ public class OperatorRefusedException extends IOException {
         this.reason = parsed.reason();
         this.kind = parsed.kind();
         this.arguments = parsed.arguments();
+        this.subjectKey = null;
+        this.subjectParams = Map.of();
+    }
+
+    private OperatorRefusedException(OperatorRefusedException refusal, String subjectKey,
+                        Map<String, String> subjectParams) {
+        this.verb = refusal.verb;
+        this.status = refusal.status;
+        this.code = refusal.code;
+        this.rawCode = refusal.rawCode;
+        this.serverMessage = refusal.serverMessage;
+        this.reason = refusal.reason;
+        this.kind = refusal.kind;
+        this.arguments = refusal.arguments();
+        this.subjectKey = subjectKey;
+        this.subjectParams = subjectParams;
     }
 
     /**
@@ -153,6 +171,8 @@ public class OperatorRefusedException extends IOException {
         this.reason = null;
         this.kind = Kind.LOCAL;
         this.arguments = Map.of();
+        this.subjectKey = null;
+        this.subjectParams = Map.of();
     }
 
     /**
@@ -184,6 +204,44 @@ public class OperatorRefusedException extends IOException {
         this.reason = null;
         this.kind = Kind.RUNTIME;
         this.arguments = Map.of();
+        this.subjectKey = null;
+        this.subjectParams = Map.of();
+    }
+
+    /**
+     * Names what the request was about, so that a refusal which says "there is no such thing" names
+     * the thing, its kind and the command that lists its kind
+     * ({@code 03-dialogues.adoc#refusals}). Every other refusal keeps the texts of its own code.
+     *
+     * @param key    the catalogue key prefix of the subject's three texts ({@code .title},
+     *               {@code .cause}, {@code .fix})
+     * @param params the placeholder values of the three texts
+     * @return this refusal when it is no "not found" of the API, otherwise the same refusal with its
+     *         subject
+     */
+    public OperatorRefusedException about(String key, Map<String, String> params) {
+        if (code != ApiErrorCode.SCOPE_NOT_FOUND && code != ApiErrorCode.TARGET_NOT_FOUND) {
+            return this;
+        }
+        var clean = new LinkedHashMap<String, String>();
+        params.forEach((name, value) -> clean.put(name, TerminalSanitizer.sanitizeLine(value).strip()));
+        return new OperatorRefusedException(this, key, Map.copyOf(clean));
+    }
+
+    /**
+     * @return the catalogue key prefix of the subject's three texts, or {@code null} when the
+     *         refusal names no subject
+     */
+    @Nullable
+    String subjectKey() {
+        return subjectKey;
+    }
+
+    /**
+     * @return the placeholder values of the subject's texts, never {@code null}
+     */
+    Map<String, String> subjectParams() {
+        return subjectParams != null ? subjectParams : Map.of();
     }
 
     /**
@@ -198,6 +256,9 @@ public class OperatorRefusedException extends IOException {
     public String message(@Nullable String locale) {
         if (kind == Kind.LOCAL) {
             return serverMessage != null ? serverMessage : "";
+        }
+        if (subjectKey != null) {
+            return MessageCatalogue.format(locale, subjectKey + PART_TITLE, subjectParams());
         }
         if (code != null) {
             return ErrorTexts.title(locale, code);

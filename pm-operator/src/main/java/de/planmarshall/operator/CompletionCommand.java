@@ -18,6 +18,7 @@ import java.util.concurrent.Callable;
 import de.planmarshall.api.message.MessageCatalogue;
 
 import picocli.AutoComplete;
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Parameters;
@@ -50,7 +51,8 @@ public final class CompletionCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var normalized = shell == null ? "" : shell.trim().toLowerCase(Locale.ROOT);
         if (!"bash".equals(normalized) && !"zsh".equals(normalized)) {
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
+            // A shell without a script is a wrong value on the line: the usage exit code, 2.
+            throw new CommandLine.ParameterException(spec.commandLine(), MessageCatalogue.format(locale,
                                 "operator.completion.usage.unsupported",
                                 Map.of("shell", TerminalSanitizer.sanitizeLine(shell == null ? "" : shell))));
         }

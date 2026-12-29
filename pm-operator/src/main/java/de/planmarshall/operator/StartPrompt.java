@@ -233,7 +233,8 @@ public final class StartPrompt {
      * @param text the line
      */
     void refusalRaw(String text) {
-        err.println(style.paint(Style.Role.DANGER, text));
+        var mark = Glyphs.CROSS + " ";
+        err.println(style.paint(Style.Role.DANGER, text.startsWith(mark) ? text : mark + text));
         err.flush();
     }
 
