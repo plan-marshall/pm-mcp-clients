@@ -392,7 +392,7 @@ class ActivityEntryTest {
         @ValueSource(ints = {1, 128})
         @DisplayName("should read it at both bounds of its length")
         void shouldReadTheBoundsOfItsLength(int length) throws Exception {
-            var callId = "a".repeat(length);
+            var callId = Generators.letterStrings(length, length).next();
 
             var entry = read(1, 1, "harness", "tool_call", "\"call_id\":\"" + callId + "\"");
 
@@ -402,7 +402,8 @@ class ActivityEntryTest {
         @Test
         @DisplayName("should count the length in characters, as the schema does, not in UTF-16 units")
         void shouldCountCharactersOutsideTheBasicPlaneOnce() throws Exception {
-            var callId = "\uD835\uDD52".repeat(128);
+            var outsideTheBasicPlane = Character.toString(Generators.integers(0x1D400, 0x1D7FF).next());
+            var callId = outsideTheBasicPlane.repeat(128);
 
             var entry = read(1, 1, "harness", "tool_call", "\"call_id\":\"" + callId + "\"");
 
@@ -413,7 +414,7 @@ class ActivityEntryTest {
         @ValueSource(strings = {"7", "true", "null", "{}", "[\"a\"]", "\"\"", "LONG"})
         @DisplayName("should read a value that is no text of 1 to 128 characters as absent, and keep the entry")
         void shouldReadAnUnusableCallIdAsAbsent(String value) throws Exception {
-            var json = "LONG".equals(value) ? "\"" + "a".repeat(129) + "\"" : value;
+            var json = "LONG".equals(value) ? "\"" + Generators.letterStrings(129, 129).next() + "\"" : value;
 
             var entry = read(1, 1, "harness", "tool_result", "\"call_id\":" + json + "," + toolMember("tool_result"));
 

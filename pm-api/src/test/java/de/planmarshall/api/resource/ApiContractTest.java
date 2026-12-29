@@ -27,8 +27,12 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -85,15 +89,20 @@ class ApiContractTest {
     private static final List<String> LINK_RELATIONS = List.of("self", "project", "epic", "plan", "process",
             "activity", "detail", "next", "prev", "status", "web", "credentials", "events");
 
-    @Test
+    @ParameterizedTest(name = "{0} is answered with {1}")
+    @MethodSource("statusOfNewCodes")
     @DisplayName("each code of the kits, the rebaseline and the local transcription has its status")
-    void codesOfTheLocalApiListCarryTheirStatus() {
-        assertEquals(15, STATUS_OF_NEW_CODES.size());
-        assertAll(STATUS_OF_NEW_CODES.entrySet().stream().map(entry -> () -> {
-            var code = ApiErrorCode.fromWireOrNull(entry.getKey());
-            assertNotNull(code, "the catalogue lacks " + entry.getKey());
-            assertEquals(entry.getValue(), code.status(), entry.getKey());
-        }));
+    void codesOfTheLocalApiListCarryTheirStatus(String wire, int status) {
+        var code = ApiErrorCode.fromWireOrNull(wire);
+
+        assertNotNull(code, "the catalogue lacks " + wire);
+        assertEquals(status, code.status());
+    }
+
+    private static Stream<Arguments> statusOfNewCodes() {
+        return STATUS_OF_NEW_CODES.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> Arguments.of(entry.getKey(), entry.getValue()));
     }
 
     @Test

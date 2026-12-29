@@ -21,8 +21,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 
 import org.junit.jupiter.api.BeforeEach;
@@ -31,9 +34,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -239,31 +242,54 @@ class EntryScenarioTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"", "{}", "{\"label\":\"iPad\"}", "{\"verb\":null}", "{\"verb\":\"\"}",
-            "{\"verb\":\"entry\"}", "{\"verb\":\"Pair\"}", "{\"verb\":7}", "[]", "no json"})
+    @MethodSource("bodiesWithoutAVerb")
     @DisplayName("refuses a request for a pairing code without the verb pair or open, and issues none")
-    void shouldRefuseAPairingWithoutItsVerb(String body) throws Exception {
+    void shouldRefuseAPairingWithoutItsVerb(String shape, String body) throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ENTRY_FRESH_CODE)) {
             var before = redeemableCode(runtime);
 
             var refused = issue(runtime, body);
 
             assertAll(
-                    () -> assertEquals(400, refused.status()),
+                    () -> assertEquals(400, refused.status(), shape),
                     () -> assertEquals("invalid_arguments", JsonTree.string(
                             JsonTree.asObject(JsonTree.parse(refused.body())), "error")),
                     () -> assertEquals(before, redeemableCode(runtime), "the open code is as it was"));
         }
     }
 
+    /**
+     * The bodies that name no verb of the closed list, each with the name of its shape. The text of
+     * the label, of the unknown verb and of the number is input and is generated.
+     */
+    private static Stream<Arguments> bodiesWithoutAVerb() {
+        var label = Generators.letterStrings(3, 12).next();
+        var unknown = Generators.letterStrings(5, 12).next().toLowerCase(Locale.ROOT);
+        var upperCase = Generators.enumValues(PairingVerb.class).next().wireValue().toUpperCase(Locale.ROOT);
+        var verb = "verb";
+        var withNull = new LinkedHashMap<String, Object>();
+        withNull.put(verb, null);
+        return Stream.of(
+                Arguments.of("no body", ""),
+                Arguments.of("an empty object", "{}"),
+                Arguments.of("a label only", JsonTree.write(Map.of("label", label))),
+                Arguments.of("a verb of null", JsonTree.write(withNull)),
+                Arguments.of("an empty verb", JsonTree.write(Map.of(verb, ""))),
+                Arguments.of("an unknown verb", JsonTree.write(Map.of(verb, unknown))),
+                Arguments.of("a verb in upper case", JsonTree.write(Map.of(verb, upperCase))),
+                Arguments.of("a number as the verb", JsonTree.write(Map.of(verb, Generators.integers().next()))),
+                Arguments.of("an array", "[]"),
+                Arguments.of("no JSON", Generators.letterStrings(3, 12).next()));
+    }
+
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"pair", "open"})
+    @EnumSource(PairingVerb.class)
     @DisplayName("records the device a redemption creates with the verb its code was issued for")
-    void shouldRecordTheVerbOfTheCode(String verb) throws Exception {
+    void shouldRecordTheVerbOfTheCode(PairingVerb verb) throws Exception {
         try (var runtime = webRuntime(StandardScenarios.ENTRY_FRESH_CODE, runtimeToken, deviceSecret)) {
             pairWith(runtime, verb);
 
-            assertEquals(List.of(verb), pairedBy(runtime));
+            assertEquals(List.of(verb.wireValue()), pairedBy(runtime));
         }
     }
 
@@ -271,9 +297,9 @@ class EntryScenarioTest {
     @DisplayName("keeps the browser of this machine when a code of pair is redeemed after one of open")
     void shouldKeepTheBrowserOfThisMachine() throws Exception {
         try (var runtime = webRuntime(StandardScenarios.ENTRY_FRESH_CODE, runtimeToken, deviceSecret)) {
-            pairWith(runtime, "pair");
-            pairWith(runtime, "open");
-            pairWith(runtime, "pair");
+            pairWith(runtime, PairingVerb.PAIR);
+            pairWith(runtime, PairingVerb.OPEN);
+            pairWith(runtime, PairingVerb.PAIR);
 
             assertEquals(List.of("open"), pairedBy(runtime));
         }
@@ -321,12 +347,10 @@ class EntryScenarioTest {
         return JsonTree.write(Map.of("code", code));
     }
 
-    private void pairWith(MockRuntime runtime, String verb) throws Exception {
-        var issued = issue(runtime, "{\"verb\":\"" + verb + "\"}");
-        assertEquals(201, issued.status());
-        var code = PairingResource.fromJson(new String(issued.body(), StandardCharsets.UTF_8)).code().display();
-        assertEquals(200, post("http://127.0.0.1:" + runtime.webPort() + "/api/v1/pair",
-                "{\"code\":\"" + code + "\"}").statusCode());
+    private void pairWith(MockRuntime runtime, PairingVerb verb) throws Exception {
+        var code = issueCode(runtime, verb);
+        var redeemed = post("http://127.0.0.1:" + runtime.webPort() + "/api/v1/pair", codeBody(code));
+        assertEquals(200, redeemed.statusCode());
     }
 
     private static de.planmarshall.api.http.HttpResponse issue(MockRuntime runtime, String body) throws Exception {
@@ -354,8 +378,9 @@ class EntryScenarioTest {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
             var baseUrl = "http://127.0.0.1:" + runtime.webPort();
+            var request = new PairingRequest(Generators.enumValues(PairingVerb.class).next(), null).toJson();
 
-            var first = client.send(HttpRequest.json("POST", "/api/v1/web/pairings", "{\"verb\":\"pair\"}")
+            var first = client.send(HttpRequest.json("POST", "/api/v1/web/pairings", request)
                     .withHeader("Authorization", auth));
             assertEquals(201, first.status());
             var firstCode = PairingResource.fromJson(new String(first.body(), StandardCharsets.UTF_8));
@@ -368,7 +393,7 @@ class EntryScenarioTest {
                     new String(client.send(HttpRequest.get("/mock/state")).body(), StandardCharsets.UTF_8)));
             assertEquals("", JsonTree.string(consumedState, "pairing_code"));
 
-            var second = client.send(HttpRequest.json("POST", "/api/v1/web/pairings", "{\"verb\":\"pair\"}")
+            var second = client.send(HttpRequest.json("POST", "/api/v1/web/pairings", request)
                     .withHeader("Authorization", auth));
             var fresh = PairingResource.fromJson(new String(second.body(), StandardCharsets.UTF_8));
             assertNotEquals(firstCode.code(), fresh.code());

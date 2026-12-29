@@ -12,23 +12,23 @@ package de.planmarshall.api.host;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.json.JsonTree;
 
 /**
@@ -39,6 +39,7 @@ import de.planmarshall.api.json.JsonTree;
  * <p>
  * The pointers and the recorded ids are the expectations of the contract and stay literal.
  */
+@EnableGeneratorController
 @DisplayName("The shipped profiles' pointer to the harness's id of a call")
 class ShippedProfileCallIdTest {
 
@@ -46,51 +47,51 @@ class ShippedProfileCallIdTest {
     private static final String TOOL_RESULT = "tool_result";
     private static final String CALL_ID = "call_id";
 
-    private static final Set<String> WITH_A_POINTER = Set.of("claude", "opencode");
-    private static final Set<String> WITHOUT_TOOL_KINDS = Set.of("codex", "antigravity");
+    /**
+     * What the harness recorded for each tool kind a shipped profile maps: the line of the capture,
+     * the pointer the profile is expected to declare, and the id that line carries.
+     */
+    private static final List<Recorded> RECORDED = List.of(
+            new Recorded("claude", TOOL_CALL, 0, "/message/content/0/id", "toolu_01ScLSGZnbQo8RBjZVS4m4Pe"),
+            new Recorded("claude", TOOL_RESULT, 1, "/message/content/0/tool_use_id",
+                    "toolu_01ScLSGZnbQo8RBjZVS4m4Pe"),
+            new Recorded("opencode", TOOL_CALL, 0, "/part/id", "call_5cca8a54cfb242248ebcb5ff"),
+            new Recorded("opencode", TOOL_RESULT, 0, "/part/id", "call_5cca8a54cfb242248ebcb5ff"));
 
     /** The longest pointer the schema accepts. */
     private static final int MAX_POINTER_LENGTH = 256;
 
     @ParameterizedTest(name = "{0} {1}")
-    @CsvSource({
-            "claude, tool_call, 0, /message/content/0/id, toolu_01ScLSGZnbQo8RBjZVS4m4Pe",
-            "claude, tool_result, 1, /message/content/0/tool_use_id, toolu_01ScLSGZnbQo8RBjZVS4m4Pe",
-            "opencode, tool_call, 0, /part/id, call_5cca8a54cfb242248ebcb5ff",
-            "opencode, tool_result, 0, /part/id, call_5cca8a54cfb242248ebcb5ff"})
+    @MethodSource("recorded")
     @DisplayName("finds the recorded id in the harness's own line")
-    void findsTheRecordedId(String clientId, String kind, int line, String expectedPointer, String recordedId)
-            throws Exception {
+    void findsTheRecordedId(String clientId, String kind, Recorded expected) throws Exception {
         var pointer = kindsOf(clientId).get(kind) instanceof Map<?, ?> mapping ? mapping.get(CALL_ID) : null;
-        var recorded = JsonTree.parse(recordedLines(clientId).get(line));
+        var recorded = JsonTree.parse(recordedLines(clientId).get(expected.line()));
 
-        assertEquals(expectedPointer, pointer, clientId + " " + kind + "." + CALL_ID);
+        assertEquals(expected.pointer(), pointer, clientId + " " + kind + "." + CALL_ID);
         assertAll(
                 () -> assertTrue(isPointerOfTheSchema(pointer), "a pointer of the schema"),
-                () -> assertEquals(recordedId, resolve(recorded, expectedPointer)));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"codex", "antigravity"})
-    @DisplayName("is declared nowhere where the profile maps no tool kind")
-    void isAbsentWhereNoToolKindIsMapped(String clientId) throws Exception {
-        var kinds = kindsOf(clientId);
-
-        assertAll(
-                () -> assertNull(kinds.get(TOOL_CALL), clientId + " " + TOOL_CALL),
-                () -> assertNull(kinds.get(TOOL_RESULT), clientId + " " + TOOL_RESULT));
+                () -> assertEquals(expected.id(), resolve(recorded, expected.pointer())));
     }
 
     /**
-     * Pins the two sets to the shipped catalog, so a profile added to it is held here as well.
+     * Reads the tool kinds from the shipped profiles themselves, so a profile added to the catalog,
+     * or a tool kind added to a profile, fails here until its recorded id is stated.
      */
     @Test
-    @DisplayName("is decided for every shipped profile")
-    void coversEveryShippedProfile() {
-        var decided = new HashSet<>(WITH_A_POINTER);
-        decided.addAll(WITHOUT_TOOL_KINDS);
+    @DisplayName("is held against a recorded id for every tool kind a shipped profile maps")
+    void coversEveryMappedToolKind() throws IOException {
+        var mapped = new TreeSet<String>();
+        for (var clientId : HostDetection.clientIds()) {
+            var kinds = kindsOf(clientId);
+            for (var kind : List.of(TOOL_CALL, TOOL_RESULT)) {
+                if (kinds.containsKey(kind)) {
+                    mapped.add(clientId + " " + kind);
+                }
+            }
+        }
 
-        assertEquals(Set.copyOf(HostDetection.clientIds()), decided);
+        assertEquals(mapped, new TreeSet<>(RECORDED.stream().map(Recorded::name).toList()));
     }
 
     /**
@@ -100,12 +101,28 @@ class ShippedProfileCallIdTest {
     @Test
     @DisplayName("is a text of at most 256 characters")
     void holdsTheTypeAndTheLengthOfThePointer() {
-        var longest = "/" + "a".repeat(MAX_POINTER_LENGTH - 1);
+        var longest = "/" + Generators.letterStrings(MAX_POINTER_LENGTH - 1, MAX_POINTER_LENGTH - 1).next();
+        var tooLong = longest + Generators.letterStrings(1, 1).next();
+        var withoutASlash = Generators.letterStrings(1, MAX_POINTER_LENGTH).next();
+        var number = Generators.integers().next();
+        var flag = Generators.booleans().next();
 
         assertAll(
                 () -> assertTrue(isPointerOfTheSchema(longest)),
-                () -> assertEquals(List.of(), Stream.of(longest + "a", "part/id", 7, true, List.of("/part/id"))
+                () -> assertEquals(List.of(), Stream.of(tooLong, withoutASlash, number, flag, List.of(longest))
                         .filter(ShippedProfileCallIdTest::isPointerOfTheSchema).toList()));
+    }
+
+    private static Stream<Arguments> recorded() {
+        return RECORDED.stream().map(expected -> Arguments.of(expected.clientId(), expected.kind(), expected));
+    }
+
+    /** One tool kind of one profile, with what the capture of its harness holds for it. */
+    private record Recorded(String clientId, String kind, int line, String pointer, String id) {
+
+        String name() {
+            return clientId + " " + kind;
+        }
     }
 
     private static boolean isPointerOfTheSchema(@Nullable Object value) {

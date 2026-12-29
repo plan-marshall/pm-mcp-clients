@@ -64,6 +64,8 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.control.WorkActions;
+import de.planmarshall.api.entry.PairingRequest;
+import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.entry.RuntimeEntryResource;
 import de.planmarshall.api.event.EventName;
 import de.planmarshall.api.event.EventScopeKind;
@@ -542,7 +544,7 @@ class MockRuntimeEngineTest {
         // 2. A fresh code in the query parameter (case and dash insensitive); the redeemed code is single use
         var pairings = send("POST", "/api/v1/web/pairings",
                 Map.of("Authorization", "Bearer " + runtimeToken),
-                "{\"verb\":\"pair\"}".getBytes(StandardCharsets.UTF_8), false);
+                anyPairingRequest(), false);
         assertEquals(201, pairings.status());
         var freshCode = String.valueOf(pairings.json().get("code"));
         var res2 = send("POST", "/pair?code=" + freshCode.toLowerCase().replace("-", ""),
@@ -901,7 +903,7 @@ class MockRuntimeEngineTest {
 
         // 1. POST /api/v1/web/pairings
         var pairRes = send("POST", "/api/v1/web/pairings", auth,
-                "{\"verb\":\"pair\"}".getBytes(StandardCharsets.UTF_8), false);
+                anyPairingRequest(), false);
         assertEquals(201, pairRes.status());
         assertNotNull(pairRes.json().get("code"));
         assertTrue(pairRes.json().get("url").toString().contains("code="));
@@ -3469,5 +3471,11 @@ class MockRuntimeEngineTest {
             assertEquals("/api/v1/plans/p-1/decisions/q-1/answer", answerAct.get("path"));
             assertTrue(answerAct.containsKey("body"), "decision answer body must be recorded in acts");
         }
+    }
+
+    /** @return the body of a request for a pairing code, for a test that needs no specific verb */
+    private static byte[] anyPairingRequest() {
+        var verb = Generators.enumValues(PairingVerb.class).next();
+        return new PairingRequest(verb, null).toJson().getBytes(StandardCharsets.UTF_8);
     }
 }

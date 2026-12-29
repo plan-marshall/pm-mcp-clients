@@ -56,6 +56,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The verb each request for a pairing code names ({@code 03-web-server.adoc}, <em>Pairing Protocol</em>):
@@ -87,6 +88,9 @@ class PairingVerbTest {
             fixture = RuntimeFixture.create();
             PmOperatorTest.writeLiveRecord(fixture);
             var code = Generators.letterStrings(8, 8).next().toUpperCase(Locale.ROOT);
+            var lanHost = Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT) + ".local";
+            var fingerprint = "%02X:%02X".formatted(Generators.integers(0, 255).next(),
+                                Generators.integers(0, 255).next());
             server = fixture.start((request, response) -> {
                 switch (request.target()) {
                     case "/api/v1/status" -> response.json(200,
@@ -95,7 +99,8 @@ class PairingVerbTest {
                     case "/api/v1/web/devices" -> response.json(200, "[]");
                     case "/api/v1/web" -> response.json(200, "{\"enabled\":true,\"lan\":true,\"port\":7420,\"open\":true}");
                     case "/api/v1/status/connection" -> response.json(200,
-                                        "{\"lan_url\":\"https://build-box.local:7421\",\"lan_fingerprint\":\"AB:CD\"}");
+                                        "{\"lan_url\":\"https://%s:7421\",\"lan_fingerprint\":\"%s\"}"
+                                                            .formatted(lanHost, fingerprint));
                     case PAIRINGS -> response.json(201, "{\"code\":\"%s\",\"url\":\"http://127.0.0.1:7420/pair#code=%s\"}"
                                         .formatted(code, code));
                     default -> response.send(404, null, "");
@@ -131,11 +136,11 @@ class PairingVerbTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @CsvSource({"SSH_CONNECTION, 192.168.1.1 50000 192.168.1.2 22", "SSH_TTY, /dev/ttys001"})
+        @ValueSource(strings = {"SSH_CONNECTION", "SSH_TTY"})
         @DisplayName("is pair when the entry runs in an SSH session")
-        void theEntryInAnSshSessionSendsPair(String variable, String value) throws Exception {
+        void theEntryInAnSshSessionSendsPair(String variable) throws Exception {
             var environment = new HashMap<>(fixture.environment());
-            environment.put(variable, value);
+            environment.put(variable, Generators.letterStrings(4, 16).next());
 
             enter(context(environment, fixture.base()));
 
@@ -151,7 +156,7 @@ class PairingVerbTest {
             onboarded = false;
             var environment = new HashMap<>(fixture.environment());
             if (ssh) {
-                environment.put("SSH_TTY", "/dev/ttys001");
+                environment.put("SSH_TTY", Generators.letterStrings(4, 16).next());
             }
 
             enter(context(environment, fixture.base()), "w\n");

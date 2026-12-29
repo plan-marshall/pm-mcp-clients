@@ -34,7 +34,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -484,16 +484,20 @@ class EntryRecordsTest {
     @ValueSource(strings = {"entry", "Open", "web open"})
     @DisplayName("PairedDeviceResource refuses a paired_by that is neither pair nor open")
     void pairedDeviceResourceRefusesAnUnknownVerb(String pairedBy) {
-        var json = JsonTree.write(Map.of("device_id", "dev-2", "label", Generators.letterStrings(3, 12).next(),
-                "paired_by", pairedBy));
+        var json = JsonTree.write(Map.of("device_id", Generators.letterStrings(3, 12).next(),
+                "label", Generators.letterStrings(3, 12).next(), "paired_by", pairedBy));
 
         assertThrows(JsonFormatException.class, () -> PairedDeviceResource.fromJson(json));
     }
 
-    @ParameterizedTest(name = "{1}")
-    @CsvSource({"PAIR, pair", "OPEN, open"})
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(PairingVerb.class)
     @DisplayName("PairingRequest carries its verb, and the label only where the operator named one")
-    void pairingRequestCarriesItsVerb(PairingVerb verb, String wire) {
+    void pairingRequestCarriesItsVerb(PairingVerb verb) {
+        var wire = switch (verb) {
+            case PAIR -> "pair";
+            case OPEN -> "open";
+        };
         var label = Generators.letterStrings(3, 12).next();
         var bare = new PairingRequest(verb, null);
         var labelled = new PairingRequest(verb, label);
@@ -509,8 +513,8 @@ class EntryRecordsTest {
     @DisplayName("PairingRequest refuses a request without a verb of the closed list")
     void pairingRequestRefusesAnUnknownVerb() {
         var withoutVerb = Map.<String, Object>of("label", Generators.letterStrings(3, 12).next());
-        var otherVerb = Map.<String, Object>of("verb", "entry");
-        var noText = Map.<String, Object>of("verb", 7);
+        var otherVerb = Map.<String, Object>of("verb", Generators.letterStrings(5, 12).next());
+        var noText = Map.<String, Object>of("verb", Generators.integers().next());
 
         assertAll(
                 () -> assertThrows(JsonFormatException.class, () -> PairingRequest.fromMap(withoutVerb)),

@@ -41,71 +41,89 @@ class ActivityLinesTest {
 
     private static final Clock UTC = Clock.fixed(Instant.parse("2026-12-23T15:00:00Z"), ZoneOffset.UTC);
 
+    /** The name of the tool every call of these tests uses, as the line shows it before the command. */
+    private static final String BASH = "bash ";
+    private static final String KB = " KB";
+
     private String first;
     private String second;
+    private String test;
+    private String lint;
+    private String other;
+    private int small;
+    private int medium;
+    private int large;
 
     @BeforeEach
-    void generateTheIds() {
+    void generateTheInput() {
         first = "toolu_1" + Generators.letterStrings(8, 24).next();
         second = "toolu_2" + Generators.letterStrings(8, 24).next();
+        // Three commands of different lengths, so no two of them are the same text.
+        test = Generators.letterStrings(3, 3).next();
+        lint = Generators.letterStrings(4, 4).next();
+        other = Generators.letterStrings(5, 5).next();
+        small = Generators.integers(1, 9).next();
+        medium = Generators.integers(10, 99).next();
+        large = Generators.integers(100, 999).next();
     }
 
     @Test
     @DisplayName("finds each result at its call when two overlapping calls end in the other order")
     void overlappingCallsKeepTheirResults() throws Exception {
-        var lines = lines(call(1, first, "test"), call(1, second, "lint"),
-                            result(1, second, 2, false), result(1, first, 9, true));
+        var lines = lines(call(1, first, test), call(1, second, lint),
+                            result(1, second, small, false), result(1, first, medium, true));
 
-        assertEquals(List.of("bash test  failed \u00b7 9 KB", "bash lint  2 KB"), lines);
+        assertEquals(List.of(BASH + test + "  failed \u00b7 " + medium + KB, BASH + lint + "  " + small + KB), lines);
     }
 
     @Test
     @DisplayName("pairs the entries without an id by their order, also between entries with one")
     void entriesWithoutAnIdArePairedByOrder() throws Exception {
-        var lines = lines(call(1, null, "one"), call(1, first, "test"), call(1, null, "two"),
-                            result(1, null, 1, false), result(1, first, 9, false), result(1, null, 2, false));
+        var lines = lines(call(1, null, lint), call(1, first, test), call(1, null, other),
+                            result(1, null, small, false), result(1, first, medium, false), result(1, null, large, false));
 
-        assertEquals(List.of("bash one  1 KB", "bash test  9 KB", "bash two  2 KB"), lines);
+        assertEquals(List.of(BASH + lint + "  " + small + KB, BASH + test + "  " + medium + KB,
+                            BASH + other + "  " + large + KB), lines);
     }
 
     @Test
     @DisplayName("draws a result whose id no call has at no call, also where a call waits for one")
     void aResultWithAnUnknownIdIsDrawnAtNoCall() throws Exception {
-        var lines = lines(call(1, first, "test"), call(1, null, "one"), result(1, second, 3, true));
+        var lines = lines(call(1, first, test), call(1, null, lint), result(1, second, small, true));
 
-        assertEquals(List.of("bash test", "bash one"), lines);
+        assertEquals(List.of(BASH + test, BASH + lint), lines);
     }
 
     @Test
     @DisplayName("draws a result without an id at no call that has one")
     void aResultWithoutAnIdLeavesACallWithOne() throws Exception {
-        var lines = lines(call(1, first, "test"), result(1, null, 3, false));
+        var lines = lines(call(1, first, test), result(1, null, small, false));
 
-        assertEquals(List.of("bash test"), lines);
+        assertEquals(List.of(BASH + test), lines);
     }
 
     @Test
     @DisplayName("pairs an id that two attempts share within its attempt only")
     void theSameIdPairsWithinItsAttempt() throws Exception {
-        var lines = lines(call(1, first, "test"), call(2, first, "test again"), result(2, first, 4, false));
+        var lines = lines(call(1, first, test), call(2, first, lint), result(2, first, small, false));
 
-        assertEquals(List.of("bash test", "bash test again  4 KB"), lines);
+        assertEquals(List.of(BASH + test, BASH + lint + "  " + small + KB), lines);
     }
 
     @Test
     @DisplayName("gives two calls of one attempt that share an id their results in order")
     void aRepeatedIdPairsInOrder() throws Exception {
-        var lines = lines(call(1, first, "test"), result(1, first, 1, false),
-                            call(1, first, "test again"), result(1, first, 2, false), result(1, first, 3, false));
+        var lines = lines(call(1, first, test), result(1, first, small, false),
+                            call(1, first, lint), result(1, first, medium, false), result(1, first, large, false));
 
-        assertEquals(List.of("bash test  1 KB", "bash test again  2 KB"), lines);
+        assertEquals(List.of(BASH + test + "  " + small + KB, BASH + lint + "  " + medium + KB), lines);
     }
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"en", "de"})
     @DisplayName("never prints the id")
     void theIdIsNeverPrinted(String locale) throws Exception {
-        var entries = List.of(call(1, first, "test"), result(1, first, 1, false), result(1, second, 1, false));
+        var entries = List.of(call(1, first, test), result(1, first, small, false), result(1, second, small, false));
 
         var text = String.join("\n", ActivityLines.of(locale, UTC, entries).stream().map(ActivityLines.Line::text).toList());
 
