@@ -532,7 +532,12 @@ describe('WorkListColumn component', () => {
       props: { currentPlanId?: string; currentEpicId?: string },
       name: RegExp,
     ): Promise<HTMLElement> {
-      window.history.replaceState(null, '', address);
+      window.history.pushState(null, '', address);
+      // The store names the route the address opened, as the router leaves it.
+      const route = address.includes('/tasks/') ? 'task' : address.split('/')[1].slice(0, -1);
+      runtime.runtimeStore.set(
+        makeRuntimeState({ currentRoute: route as 'plan' | 'epic' | 'task' }),
+      );
       vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
       const heading = document.createElement('h1');
       heading.textContent = 'The open object';
@@ -591,6 +596,19 @@ describe('WorkListColumn component', () => {
         expect(row).toHaveFocus();
       },
     );
+
+    it('pushes while a task is open: the rows stand above the task, and Back returns to it', async () => {
+      const task = '/plans/fix-relay/tasks/TASK-1';
+      const row = await columnWithFocusOn(task, { currentPlanId: 'fix-relay' }, /Staged Plan/i);
+      const entries = window.history.length;
+
+      await fireEvent.click(row);
+
+      expect(window.location.pathname).toBe('/plans/staged-plan');
+      expect(window.history).toHaveLength(entries + 1);
+      window.history.back();
+      await waitFor(() => expect(window.location.pathname).toBe(task));
+    });
   });
 
   it('renders error state and retries on failure (D4)', async () => {

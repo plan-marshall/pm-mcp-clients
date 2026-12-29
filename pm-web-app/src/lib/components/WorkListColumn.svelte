@@ -275,13 +275,17 @@
     const anchor = target?.closest('a');
     if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
     event.preventDefault();
-    // Every row of this column stands beside the open one, also a plan of no epic beside an epic,
-    // which the address cannot tell from that epic's child: the column says that it is a sibling,
-    // so the address is replaced and the focus stays on the row (`navigation.adoc#url`).
+    // While a plan or an epic is the open object, every row of this column stands beside it, also
+    // a plan of no epic beside an epic, which the address cannot tell from that epic's child: the
+    // column says that it is a sibling, so the address is replaced and the focus stays on the row
+    // (`navigation.adoc#url`). While a task is open the column stands above the open object: a row
+    // then changes the depth, and the addresses decide, so Back returns to the task.
+    const route = $runtimeStore.currentRoute;
+    const how = route === 'plan' || route === 'epic' ? 'replace' : undefined;
     if (item.kind === 'plan') {
-      openPlanView(item.id, null, 'replace');
+      openPlanView(item.id, null, how);
     } else {
-      openEpicView(item.id, 'replace');
+      openEpicView(item.id, how);
     }
   }
 </script>

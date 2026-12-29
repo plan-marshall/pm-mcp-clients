@@ -186,6 +186,12 @@ export interface RuntimeState {
    * pairing, while `pairingNoSiteData` stands: that code is used up, and the page asks for a fresh one.
    */
   pairingCodeSpent?: boolean;
+  /**
+   * Whether the answer to the code of the address held no pairing record the client can read, while
+   * `pairingFailed` stands: the page says that, and nothing of the code, which the answer did not
+   * speak of.
+   */
+  pairingUnreadable?: boolean;
   /** The one line above the page that says what is gone; the next navigation takes it away. */
   goneNotice?: string | null;
   projectEventNotice?: string | null;
@@ -712,12 +718,15 @@ async function redeemCodeOfAddress(): Promise<boolean> {
     // reload must not offer it again.
     const noSiteData = isStorageUnavailable(err);
     if (noSiteData && err.codeSpent) dropCodeFragment();
+    // An answer the client cannot read says nothing of the code, as little as no answer does.
+    const unreadable = errorCodeOf(err) === 'invalid_response';
     runtimeStore.update((s) => ({
       ...s,
       pairingFailed: true,
       pairingNoSiteData: noSiteData,
       pairingCodeSpent: noSiteData && err.codeSpent,
-      refusedCode: runtimeWasMissed(err) ? undefined : extracted,
+      pairingUnreadable: unreadable,
+      refusedCode: unreadable || runtimeWasMissed(err) ? undefined : extracted,
     }));
     return false;
   }
@@ -731,6 +740,7 @@ export const NO_PAIRING_FAILURE = {
   pairingFailed: false,
   pairingNoSiteData: false,
   pairingCodeSpent: false,
+  pairingUnreadable: false,
 } as const;
 
 /** @param written the code as the address carries it @returns the code; as written where it is no valid encoding */

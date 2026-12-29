@@ -417,7 +417,7 @@ describe('the event stream state', () => {
       const fetchMock = vi.fn().mockResolvedValue({ ok: false, status });
       globalThis.fetch = fetchMock as never;
       const ended = vi.fn();
-      const unsubscribe = client.subscribeEntryEvents('ent-gone', () => {}, undefined, ended);
+      const unsubscribe = client.subscribeEntryEvents('ent-gone', () => {}, { onEnd: ended });
 
       await vi.advanceTimersByTimeAsync(10 * 60_000);
 
@@ -433,7 +433,7 @@ describe('the event stream state', () => {
       const fetchMock = vi.fn().mockResolvedValue({ ok: false, status });
       globalThis.fetch = fetchMock as never;
       const ended = vi.fn();
-      const unsubscribe = client.subscribeEntryEvents('ent-1', () => {}, undefined, ended);
+      const unsubscribe = client.subscribeEntryEvents('ent-1', () => {}, { onEnd: ended });
 
       await vi.advanceTimersByTimeAsync(4_000);
 
@@ -446,7 +446,7 @@ describe('the event stream state', () => {
   it('says nothing of an end to the one that ended an entry stream itself', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, body: hangingBody() });
     const ended = vi.fn();
-    const unsubscribe = client.subscribeEntryEvents('ent-1', () => {}, undefined, ended);
+    const unsubscribe = client.subscribeEntryEvents('ent-1', () => {}, { onEnd: ended });
     await vi.advanceTimersByTimeAsync(0);
 
     unsubscribe();

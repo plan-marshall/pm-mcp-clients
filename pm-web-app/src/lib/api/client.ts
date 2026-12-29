@@ -5331,24 +5331,23 @@ export class ApiClient {
    *
    * @param entryId the entry's id
    * @param onEvent the callback per event
-   * @param signal an optional abort signal
-   * @param onEnd told once when the runtime refused the stream and it ended itself (the entry is
-   *   gone, or not for this browser); never when the subscriber ended it
+   * @param options `signal` ends the stream when it is aborted; `onEnd` is told once when the
+   *   runtime refused the stream and it ended itself (the entry is gone, or not for this browser),
+   *   never when the subscriber ended it
    * @returns the unsubscribe function
    */
   public subscribeEntryEvents(
     entryId: string,
     onEvent: (event: string, data: unknown) => void,
-    signal?: AbortSignal,
-    onEnd?: () => void,
+    options: { signal?: AbortSignal; onEnd?: () => void } = {},
   ): () => void {
     // An entry's stream has no offline notice and no Try again: it keeps retrying, so a long outage
     // does not leave an open entry without its progress and chat events until the view remounts.
     // Only a refusal ends it: an entry the runtime no longer has is not asked for again, and the
     // subscriber is told, so it can read what became of the entry.
     return this.subscribeStream(`/api/v1/entries/${encodeURIComponent(entryId)}/events`, onEvent, {
-      signal,
-      onEnd,
+      signal: options.signal,
+      onEnd: options.onEnd,
       retryLimit: Number.POSITIVE_INFINITY,
     });
   }

@@ -471,6 +471,22 @@ describe('PairingView component', () => {
     });
   });
 
+  it('says that the answer was not readable for a code the address brought, and the code may be typed again', async () => {
+    runtimeStore.update((s) => ({ ...s, pairingFailed: true, pairingUnreadable: true }));
+
+    render(PairingView);
+
+    const unreadable = loadMessages('en')['common.error.invalid_response.title'];
+    expect(screen.getByText(unreadable)).toBeInTheDocument();
+    expect(screen.queryByText(/A code works once/)).toBeNull();
+    expect(screen.queryByText(/cannot be reached/)).toBeNull();
+
+    // The code is not a refused one: typed again, the line goes and the code is offered.
+    await fireEvent.input(screen.getByLabelText(/code/i), { target: { value: 'KXQB-MRTN' } });
+    expect(screen.queryByText(unreadable)).toBeNull();
+    expect(get(runtimeStore).pairingUnreadable).toBe(false);
+  });
+
   describe('the focus after a refused code (WC-154)', () => {
     it('stands in the code field once the form is back', async () => {
       vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));

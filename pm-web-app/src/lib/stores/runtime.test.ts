@@ -1916,14 +1916,40 @@ describe('the pairing state the store keeps', () => {
     },
   );
 
+  it('says that the answer was not readable for a code of the address, and nothing of the code (WC-032)', async () => {
+    window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
+    vi.spyOn(apiClient, 'pair').mockRejectedValue(new ClientError('invalid_response'));
+
+    await checkUrlHashForCode();
+
+    expect(get(runtimeStore)).toMatchObject({
+      pairingFailed: true,
+      pairingUnreadable: true,
+      pairingNoSiteData: false,
+    });
+    // The answer said nothing of the code: it is not the refused one.
+    expect(get(runtimeStore).refusedCode).toBeUndefined();
+    expect(window.location.hash).toBe('#code=KXQB-MRTN');
+  });
+
   describe('what a failed pairing left, once the failure is over', () => {
     /** Nothing of the failure stands. */
-    const OVER = { pairingFailed: false, pairingNoSiteData: false, pairingCodeSpent: false };
+    const OVER = {
+      pairingFailed: false,
+      pairingNoSiteData: false,
+      pairingCodeSpent: false,
+      pairingUnreadable: false,
+    };
 
     beforeEach(() => {
       window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
       runtimeStore.set(
-        makeRuntimeState({ pairingFailed: true, pairingNoSiteData: true, pairingCodeSpent: true }),
+        makeRuntimeState({
+          pairingFailed: true,
+          pairingNoSiteData: true,
+          pairingCodeSpent: true,
+          pairingUnreadable: true,
+        }),
       );
     });
 

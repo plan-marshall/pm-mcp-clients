@@ -43,6 +43,9 @@
   /** The sentence of a code that does not work: it works once, and a fresh one is needed. */
   const CODE_USED_UP = 'web.pair.page.invalid';
 
+  /** The sentence of an answer that held no pairing record: it says nothing of the code. */
+  const UNREADABLE_ANSWER = 'common.error.invalid_response.title';
+
   /** The id of the code field, which takes the focus after a refusal. */
   const CODE_FIELD_ID = 'pairing-code';
 
@@ -57,10 +60,16 @@
   const code = $derived(plainCode(codeInput));
   /** Whether the code of the address did not pair; the page then stands with its refusal. */
   const addressRefused = $derived($runtimeStore.pairingFailed === true);
-  /** Why the code of the address did not pair: no site data, a refused code, or no answer. */
+  /**
+   * Why the code of the address did not pair: no site data, an answer the client cannot read, a
+   * refused code, or no answer.
+   */
   const addressRefusalText = $derived.by(() => {
     if ($runtimeStore.pairingNoSiteData) {
       return noSiteDataText($runtimeStore.pairingCodeSpent === true);
+    }
+    if ($runtimeStore.pairingUnreadable) {
+      return $t(UNREADABLE_ANSWER);
     }
     return $t($runtimeStore.refusedCode ? CODE_USED_UP : 'web.pair.page.offline');
   });
@@ -172,7 +181,7 @@
     }
     if (errorCodeOf(err) === 'invalid_response') {
       // An answer that held no pairing record says nothing about the code.
-      return $t('common.error.invalid_response.title');
+      return $t(UNREADABLE_ANSWER);
     }
     return $t(CODE_USED_UP);
   }

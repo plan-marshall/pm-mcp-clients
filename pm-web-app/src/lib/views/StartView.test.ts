@@ -1016,59 +1016,97 @@ describe('StartView', () => {
   });
 
   describe('an entry whose stream the runtime ended (WC-070)', () => {
+    const NO_LIVE = 'No live connection. What you see may be out of date.';
+
     /**
-     * Opens an entry and hands out what its stream was subscribed with.
+     * Opens an entry and hands out what its streams were subscribed with.
      *
-     * @returns the subscription spy and the function that ends the stream as the client does
+     * @returns the subscription spy, the read spy counted from here on, and the function that ends
+     *   the stream subscribed last, as the client does
      */
     async function openWithStream(): Promise<{
       subscribe: ReturnType<typeof vi.spyOn>;
+      read: ReturnType<typeof vi.spyOn>;
       endStream: () => void;
     }> {
       arrangeOpen();
       let endStream: () => void = () => {};
       const subscribe = vi
         .spyOn(apiClient, 'subscribeEntryEvents')
-        .mockImplementation((_id, _onEvent, _signal, onEnd) => {
-          endStream = () => onEnd?.();
+        .mockImplementation((_id, _onEvent, options) => {
+          endStream = () => options?.onEnd?.();
           return () => {};
         });
       render(StartView, { entryId: 'ent-3f9a2c41' });
       await screen.findByTestId('start-sources-step');
-      return { subscribe, endStream: () => endStream() };
+      const read = vi.mocked(apiClient.getEntry);
+      // The read that opened the page is not one counted in a case.
+      read.mockClear();
+      return { subscribe, read, endStream: () => endStream() };
     }
 
     it('reads the entry once more and says what that read answers', async () => {
-      const { subscribe, endStream } = await openWithStream();
-      const read = vi.spyOn(apiClient, 'getEntry').mockRejectedValue(new Error('entry_not_found'));
-      // The read that opened the page is not the one counted here.
-      read.mockClear();
+      const { subscribe, read, endStream } = await openWithStream();
+      read.mockRejectedValue(new Error('entry_not_found'));
 
       endStream();
 
       expect(await screen.findByTestId('start-error')).toBeInTheDocument();
       expect(read).toHaveBeenCalledOnce();
-      // The page asks for no second stream by itself: the error block's act is the way back.
+      // An entry that cannot be read has no stream to ask for.
       expect(subscribe).toHaveBeenCalledOnce();
+      expect(screen.queryByText(NO_LIVE)).toBeNull();
     });
 
-    it('shows the entry the read answers, and subscribes to nothing again', async () => {
-      const { subscribe, endStream } = await openWithStream();
-      const answered = Promise.withResolvers<void>();
-      const read = vi.spyOn(apiClient, 'getEntry').mockImplementation(async () => {
-        answered.resolve();
-        return sources();
-      });
-      read.mockClear();
+    it('asks for the stream of an entry that still stands once more, and says nothing yet', async () => {
+      const { subscribe, read, endStream } = await openWithStream();
 
       endStream();
-      await answered.promise;
-      await tick();
 
+      await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(2));
       expect(read).toHaveBeenCalledOnce();
-      expect(subscribe).toHaveBeenCalledOnce();
       expect(screen.getByTestId('start-sources-step')).toBeInTheDocument();
-      expect(screen.queryByTestId('start-error')).toBeNull();
+      expect(screen.queryByText(NO_LIVE)).toBeNull();
+    });
+
+    it('says that the page has no live connection when the second stream is refused too, and asks for no third', async () => {
+      const { subscribe, endStream } = await openWithStream();
+      endStream();
+      await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(2));
+
+      endStream();
+
+      expect(await screen.findByText(NO_LIVE)).toBeInTheDocument();
+      expect(subscribe).toHaveBeenCalledTimes(2);
+      // The entry stays on the page under the notice.
+      expect(screen.getByTestId('start-sources-step')).toBeInTheDocument();
+    });
+
+    it('asks for the stream again when the person presses Try again, and takes the notice away', async () => {
+      const { subscribe, endStream } = await openWithStream();
+      endStream();
+      await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(2));
+      endStream();
+      const notice = (await screen.findByText(NO_LIVE)).closest('.error-state') as HTMLElement;
+
+      await fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+
+      await vi.waitFor(() => expect(subscribe).toHaveBeenCalledTimes(3));
+      expect(screen.queryByText(NO_LIVE)).toBeNull();
+    });
+
+    it('asks for no stream of an entry whose work is started', async () => {
+      const { subscribe, read, endStream } = await openWithStream();
+      const started = sources({ state: 'start.committed', plan_id: 'fix-relay' });
+      read.mockResolvedValue(started);
+
+      endStream();
+
+      await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+      await tick();
+      await tick();
+      expect(subscribe).toHaveBeenCalledOnce();
+      expect(screen.queryByText(NO_LIVE)).toBeNull();
     });
   });
 

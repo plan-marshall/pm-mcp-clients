@@ -105,6 +105,10 @@
   let completedReads = 0;
   /** Whether the operator asked for the read again, whose own failure is announced in turn. */
   let retried = false;
+  /** Whether the entry's stream was asked for again after a refusal; once per opened entry. */
+  let streamReopened = false;
+  /** Whether the entry's stream was refused twice: the page then has no live connection. */
+  let streamLost = false;
   let actionError = '';
 
   let projectRemote: RemoteInfo | null = null;
@@ -572,6 +576,9 @@
     loading = true;
     loadError = null;
     gateTimedOut = false;
+    // Another entry, or the same one opened again on the person's word: its stream starts anew.
+    streamReopened = false;
+    streamLost = false;
     try {
       if (requestedEntryId) {
         const resource = await apiClient.getEntry(requestedEntryId);
@@ -660,13 +667,47 @@
           void refresh();
         }
       },
-      undefined,
-      // The runtime refused the stream and it ended itself: the entry is read once more, and the
-      // page shows what that read answers. Nothing is subscribed again here, so a runtime that
-      // refuses the stream and still serves the entry is not asked in a loop; the error block's
-      // act opens the entry, and its stream, again.
-      () => void refresh(true),
+      { onEnd: () => void entryStreamEnded(id) },
     );
+  }
+
+  /**
+   * The runtime refused the entry's stream and it ended itself: the entry is read once more, and the
+   * page shows what that read answers. An entry that still stands and is not started gets its
+   * stream asked for one more time; an entry whose work is started needs none. When that second
+   * stream is refused too, nothing is asked by itself any more, so a runtime that refuses the
+   * stream and still serves the entry is not asked in a loop: the page says that it has no live
+   * connection, and the notice's act asks again.
+   *
+   * @param id the entry whose stream ended
+   */
+  async function entryStreamEnded(id: string): Promise<void> {
+    unsubscribeEntry = null;
+    if (streamReopened) {
+      streamLost = true;
+      return;
+    }
+    const generation = entryGeneration;
+    await refresh(true);
+    const stands =
+      !destroyed &&
+      generation === entryGeneration &&
+      loadError === null &&
+      entry?.entry_id === id &&
+      committedWork(state) === null;
+    if (stands) {
+      streamReopened = true;
+      subscribeEntry(id);
+    }
+  }
+
+  /** Asks for the entry's stream again on the person's word, with one more try of its own. */
+  function retryEntryStream(): void {
+    const id = entry?.entry_id;
+    if (!id) return;
+    streamLost = false;
+    streamReopened = false;
+    subscribeEntry(id);
   }
 
   /**
@@ -1314,6 +1355,15 @@
   data-testid="start-view"
   bind:this={pageRoot}
 >
+  {#if streamLost && step !== 'error'}
+    <ErrorState
+      code="stream_offline"
+      actionLabel={$t('web.stream.retry')}
+      onAct={retryEntryStream}
+      compact
+      titleLevel={2}
+    />
+  {/if}
   <WizardPage
     sideOpen={chatDocked}
     onHideSide={hideStartChat}
