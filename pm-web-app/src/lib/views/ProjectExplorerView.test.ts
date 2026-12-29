@@ -333,6 +333,39 @@ describe('ProjectExplorerView component', () => {
     expect(screen.queryByTestId('reorder-error')).not.toBeInTheDocument();
   });
 
+  it('shows the order another client gave the favourites, without a reload', async () => {
+    // Arrange
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string, data: unknown) => void;
+      return () => {};
+    });
+    const shownOrder = () =>
+      [
+        ...screen
+          .getByTestId('favourite-rows')
+          .querySelectorAll<HTMLElement>('[data-testid^="project-row-"]'),
+      ].map((row) => row.dataset.testid);
+    render(ProjectExplorerView);
+    await screen.findByTestId('favourite-rows');
+    expect(shownOrder()).toEqual(['project-row-pm-mcp-clients', 'project-row-pm-mcp-core']);
+
+    // Act: the runtime records the order another client gave them, and announces it
+    vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
+      ...mockExplorer,
+      favourites: [...mockExplorer.favourites].reverse(),
+    });
+    onEvent?.('favourites.changed', {
+      project_ids: ['pm-mcp-core', 'pm-mcp-clients'],
+      channel: 'cli',
+    });
+
+    // Assert
+    await waitFor(() =>
+      expect(shownOrder()).toEqual(['project-row-pm-mcp-core', 'project-row-pm-mcp-clients']),
+    );
+  });
+
   it('reorders the favourites by dragging one onto another', async () => {
     render(ProjectExplorerView);
 

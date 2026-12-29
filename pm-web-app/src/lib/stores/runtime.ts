@@ -14,6 +14,7 @@ import {
   type ProcessTree,
   type EpicResource,
   type IdentityMarkRecord,
+  type DecisionEnvelope,
 } from '../api/client';
 import {
   decisionKeyOf,
@@ -54,10 +55,9 @@ import {
   t,
   translate,
 } from '../i18n';
-import { formatTime } from '../display/format';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import { focusOpenedHeading } from '../navigation/openedHeading';
-import { actFailureReason, errorCodeOf } from '../api/errors';
+import { actFailureReason, errorCodeOf, runtimeWasMissed } from '../api/errors';
 import { isLoopbackSession } from '../utils/loopback';
 import { changesIdentityMark, refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { handleNeedsOperatorChanged, loadAttention, resetAttention } from './attention';
@@ -76,7 +76,10 @@ export type StreamState = EventStreamState;
 
 export interface RevokedInfo {
   reason?: string;
-  revoked_by?: string;
+  /** The channel the browser was revoked over, `cli` for the terminal. */
+  channel?: string;
+  /** The label of the device it was revoked from, where the runtime names one. */
+  device?: string;
   revoked_at?: string;
 }
 
@@ -88,6 +91,12 @@ export interface EpicTitle {
   epicId: string;
   title: string;
 }
+
+/** Who can ask for a drain, the values `asked_by` of `runtime.draining` has in the event catalogue. */
+const DRAIN_ASKERS = ['operator', 'signal', 'service_manager'] as const;
+
+/** Who asked for a drain. */
+export type DrainAsker = (typeof DRAIN_ASKERS)[number];
 
 export interface RuntimeState {
   isInitialized: boolean;
@@ -133,14 +142,12 @@ export interface RuntimeState {
   isDraining: boolean;
   drainInfo?: {
     count?: number;
-    what?: string;
-    who?: string;
-    since?: string;
+    /** Who asked for the drain, from `runtime.draining` alone: the status names it in free words. */
+    askedBy?: DrainAsker;
     /** What still runs, where the runtime names the items; the count is then its length. */
     items?: string[];
   } | null;
   isStopped: boolean;
-  stoppedInfo?: { command?: string; who?: string; time?: string } | null;
   activeStep: number;
   /** The steps the runtime reports as done, 1-based. */
   completedSteps: number;
@@ -282,7 +289,6 @@ const initialState: RuntimeState = {
   isDraining: false,
   drainInfo: null,
   isStopped: false,
-  stoppedInfo: null,
   activeStep: 1,
   completedSteps: 0,
   unreadReportsCount: 0,
@@ -699,15 +705,6 @@ function decodedCode(written: string): string {
   }
 }
 
-/**
- * @param err the failure of a pairing
- * @returns whether the runtime gave no answer, which says nothing about the code
- */
-export function runtimeWasMissed(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : '';
-  return message === 'network_offline' || message === 'timeout';
-}
-
 /** Reads whether the machine is onboarded, and its name, from a status response. */
 function onboardedOf(status: StatusResponse): boolean {
   if (typeof status.onboarded === 'boolean') {
@@ -946,7 +943,7 @@ export function lifecycleFieldsOf(
   return {
     isDraining: draining,
     drainInfo: draining
-      ? drainInfoOf(status.drain_remaining_items, status.drain_remaining_count, status.draining_by)
+      ? drainInfoOf(status.drain_remaining_items, status.drain_remaining_count)
       : null,
     isStopped: lifecycle === 'stopped',
   };
@@ -955,17 +952,14 @@ export function lifecycleFieldsOf(
 /**
  * @param items the names of what still runs, where the runtime sends them
  * @param count the count the runtime reports beside them
- * @param who who asked for the drain
  * @returns what the drain still holds; a named list is its own count, and an empty list says
  *   nothing about the count the runtime reported beside it
  */
 function drainInfoOf(
   items: string[] | undefined,
   count: number | undefined,
-  who: string | undefined,
 ): NonNullable<RuntimeState['drainInfo']> {
   return {
-    who,
     items,
     count: items && items.length > 0 ? items.length : count,
   };
@@ -974,7 +968,8 @@ function drainInfoOf(
 /** @returns how much a report says of an ended pairing: its reason, its actor and its moment */
 function factsOfEnd(info: RevokedInfo): number {
   const known = info.reason === 'device_revoked' || info.reason === 'device_expired';
-  return [known, info.revoked_by, info.revoked_at].filter(Boolean).length;
+  const actor = info.channel === 'cli' || info.device;
+  return [known, actor, info.revoked_at].filter(Boolean).length;
 }
 
 /**
@@ -1010,6 +1005,7 @@ export function endPairing(info: RevokedInfo, assumed = false): void {
   // The page of an ended pairing keeps no list of what a lost pairing waits for.
   resetAttention();
   forgetMachineSpeech();
+  forgetArrivals();
 }
 
 /** Opens the page of a browser without a pairing: the first visit's, or the ended pairing's. */
@@ -1359,17 +1355,31 @@ function scheduleDecisionsCountRead(): void {
   });
 }
 
+/** The number of the report that arrived last: the read of an earlier one replaces no newer notice. */
+let latestArrival = 0;
+
+/**
+ * Says quietly which report arrived. The event names the report; its subject is read. A report that
+ * cannot be read is still an arrival, without its subject.
+ *
+ * @param data the payload of `report.sent`
+ */
+async function announceReport(data: unknown): Promise<void> {
+  // A stream of the pairing that just ended may still deliver: its page names nothing.
+  if (get(runtimeStore).isRevoked) return;
+  const arrival = ++latestArrival;
+  const reportId = (data as { report_id?: string } | null)?.report_id;
+  const report = reportId ? await apiClient.getReport(reportId).catch(() => null) : null;
+  if (arrival !== latestArrival) return;
+  runtimeStore.update((s) => ({
+    ...s,
+    quietReportNotice: report?.subject || translate(get(currentLocale), 'report.arrival.quiet'),
+  }));
+}
+
 /** A new or read report: the quiet notice of an arrival and one re-read of the unread count. */
 function handleReportEvent(event: string, data: unknown): void {
-  if (event === 'report.sent') {
-    const payload = (data || {}) as { report?: { subject?: string }; subject?: string };
-    const reportData = payload.report ?? payload;
-    runtimeStore.update((s) => ({
-      ...s,
-      quietReportNotice:
-        reportData.subject || translate(get(currentLocale), 'report.arrival.quiet'),
-    }));
-  }
+  if (event === 'report.sent') void announceReport(data);
   scheduleReportsCountRead();
 }
 
@@ -1414,6 +1424,7 @@ export interface DecisionAnnouncerDeps {
   /** Opens one decision. */
   openDecision: (id: string) => void;
   setTimer: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  clearTimer: (timer: ReturnType<typeof setTimeout>) => void;
 }
 
 /** What the store and the views call. */
@@ -1422,8 +1433,18 @@ export interface DecisionAnnouncer {
   prime: () => Promise<void>;
   /** A decision arrived; it is announced once, inside its burst. */
   decisionOpened: (decision: AnnouncedDecision) => void;
+  /** An arrived decision was read: a burst that has not shown yet names its subject by the read. */
+  decisionRead: (decision: AnnouncedDecision) => void;
   /** A decision closed; it is dropped from a burst that has not shown yet. */
   decisionClosed: (closed: AddressedDecision) => void;
+  /** The pairing that may read the decisions ended: the burst that has not shown yet is dropped. */
+  pairingEnded: () => void;
+}
+
+/** The decisions of one second, and the timer that ends it: each burst has its own. */
+interface DecisionBurst {
+  decisions: AnnouncedDecision[];
+  timer: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -1434,10 +1455,13 @@ export interface DecisionAnnouncer {
  * never announced. Decisions that arrive within one second make one notification, which opens the
  * list of open decisions; a single one opens that decision. A decision answered before the
  * notification shows is dropped from it, and nothing of a decision's content is ever carried: the
- * title names its subject and its kind alone.
+ * title names its subject and its kind alone, and neither where the decision could not be read.
  *
  * The burst window opens with the first arrival and does not slide: a steady stream of decisions
- * still makes one notification per second, so an announcement always arrives.
+ * still makes one notification per second, so an announcement always arrives. A returned stream
+ * replays what it missed while the prime still reads: a burst that ends meanwhile waits for that
+ * read, and loses what its list holds. It stays apart from the window that opens after it, whose
+ * timer is its own and is cancelled with it.
  *
  * @param deps the clock, the browser's notification, the open-decision read and the two ways to open
  * @returns the announcer the event stream and the reconnect prime
@@ -1445,22 +1469,24 @@ export interface DecisionAnnouncer {
 export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAnnouncer {
   /** The decisions the announcer has announced, or primed silently, by scope and id. */
   const announced = new Set<string>();
-  /** The decisions of the burst that has not shown yet. */
-  let burst: AnnouncedDecision[] = [];
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  /** The burst that still collects, with the timer that ends it: the timer is cancelled with it. */
+  let collecting: DecisionBurst | null = null;
+  /** The decisions of the bursts that ended while a prime was reading: they show once it has read. */
+  let owed: AnnouncedDecision[] = [];
+  /** The primes that still read the open decisions. */
+  let priming = 0;
 
-  /** Shows the burst and empties it. */
-  function flush(): void {
-    timer = null;
-    const collected = burst;
-    burst = [];
+  /** Shows what one burst collected. */
+  function show(collected: AnnouncedDecision[]): void {
     if (collected.length === 0 || deps.permission() !== 'granted' || deps.visible()) {
       return;
     }
     if (collected.length === 1) {
       const decision = collected[0];
       deps.notify({
-        title: translate(get(currentLocale), 'decision.notify.title', notificationParams(decision)),
+        title: decision.subject
+          ? translate(get(currentLocale), 'decision.notify.title', notificationParams(decision))
+          : translate(get(currentLocale), 'decision.arrival.quiet'),
         onclick: () => deps.openDecision(scopedDecisionId(decision)),
       });
       return;
@@ -1471,16 +1497,62 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
     });
   }
 
+  /**
+   * Ends a burst at the end of its second: it shows, or waits for the prime that still reads. What
+   * arrives after it opens a window of its own.
+   *
+   * @param ended the burst whose timer fired
+   */
+  function end(ended: DecisionBurst): void {
+    if (collecting === ended) collecting = null;
+    if (priming > 0) {
+      owed = [...owed, ...ended.decisions];
+      return;
+    }
+    show(ended.decisions);
+  }
+
+  /** Shows what waited for the last prime to read. */
+  function showOwed(): void {
+    const waited = owed;
+    owed = [];
+    show(waited);
+  }
+
+  /**
+   * Rewrites the decisions that have not shown yet, in the burst that collects and in what is owed.
+   *
+   * @param rewrite what becomes of the decisions of one of them
+   */
+  function rewritePending(rewrite: (decisions: AnnouncedDecision[]) => AnnouncedDecision[]): void {
+    owed = rewrite(owed);
+    if (collecting !== null) collecting.decisions = rewrite(collecting.decisions);
+  }
+
+  /** @returns the decisions that have not shown yet */
+  function pending(): AnnouncedDecision[] {
+    return [...owed, ...(collecting?.decisions ?? [])];
+  }
+
   return {
     async prime(): Promise<void> {
+      const arrivedBefore = new Set(pending().map(decisionKeyOf));
+      priming += 1;
       try {
-        const open = await deps.openDecisions();
-        for (const decision of open) {
-          announced.add(decisionKeyOf(decision));
-        }
+        const open = new Set((await deps.openDecisions()).map(decisionKeyOf));
+        for (const key of open) announced.add(key);
+        rewritePending((decisions) =>
+          decisions.filter((decision) => {
+            const key = decisionKeyOf(decision);
+            return arrivedBefore.has(key) || !open.has(key);
+          }),
+        );
       } catch {
         // An unreadable list primes nothing: the next arrival is then announced, which is the
         // direction that tells the operator too much rather than nothing at all.
+      } finally {
+        priming -= 1;
+        if (priming === 0) showOwed();
       }
     },
 
@@ -1490,13 +1562,35 @@ export function createDecisionAnnouncer(deps: DecisionAnnouncerDeps): DecisionAn
         return;
       }
       announced.add(key);
-      burst.push(decision);
-      timer ??= deps.setTimer(flush, DECISION_BURST_MS);
+      if (collecting !== null) {
+        collecting.decisions = [...collecting.decisions, decision];
+        return;
+      }
+      const burst: DecisionBurst = {
+        decisions: [decision],
+        timer: deps.setTimer(() => end(burst), DECISION_BURST_MS),
+      };
+      collecting = burst;
+    },
+
+    decisionRead(read: AnnouncedDecision): void {
+      const key = decisionKeyOf(read);
+      rewritePending((decisions) =>
+        decisions.map((decision) => (decisionKeyOf(decision) === key ? read : decision)),
+      );
     },
 
     decisionClosed(closed: AddressedDecision): void {
       const key = decisionKeyOf(closed);
-      burst = burst.filter((decision) => decisionKeyOf(decision) !== key);
+      rewritePending((decisions) =>
+        decisions.filter((decision) => decisionKeyOf(decision) !== key),
+      );
+    },
+
+    pairingEnded(): void {
+      owed = [];
+      if (collecting !== null) deps.clearTimer(collecting.timer);
+      collecting = null;
     },
   };
 }
@@ -1562,6 +1656,7 @@ const decisionAnnouncer = createDecisionAnnouncer({
   openList: () => pushRoute('decisions', {}),
   openDecision: (id) => pushRoute('decision', { decisionId: id }),
   setTimer: (callback, ms) => setTimeout(callback, ms),
+  clearTimer: (timer) => clearTimeout(timer),
 });
 
 /**
@@ -1573,42 +1668,77 @@ export async function primeDecisionAnnouncer(): Promise<void> {
   await decisionAnnouncer.prime();
 }
 
+/** The read each opened decision waits for before it is announced, by its key; an end drops it. */
+const openedReads = new Map<string, symbol>();
+
+/** The number of the decision that arrived last, counted before its read. */
+let latestDecisionArrival = 0;
+
+/** The arrival whose notice was written last: the read of an earlier one replaces no newer notice. */
+let noticedDecisionArrival = 0;
+
 /**
- * @param data the payload of a decision event
- * @returns the decision it names, or `null` when it names none
+ * Announces an opened decision. The event names the decision; what it asks is read at its address.
+ * The notification's burst begins with the arrival, whatever the read takes: one that is not read
+ * by its end, or cannot be, is announced by what the event names and without its subject. A decision
+ * that ended before the read answered is not announced. The arrivals are counted before their reads:
+ * the notice is one, and it follows the decision that arrived last, whichever read answers last. An
+ * earlier decision whose read answers after that writes no notice, also where the later one named
+ * no subject or has ended since.
+ *
+ * @param data the payload of `decision.opened`
  */
-function announcedDecisionOf(data: unknown): AnnouncedDecision | null {
-  const payload = (data ?? {}) as { decision?: AnnouncedDecision } & Partial<AnnouncedDecision>;
-  const decision = (payload.decision ?? payload) as Partial<AnnouncedDecision>;
-  return decision.id
-    ? {
-        id: decision.id,
-        subject: decision.subject,
-        is_waiver: decision.is_waiver,
-        scope: decision.scope,
-        address: decision.address,
-        plan: decision.plan,
-      }
-    : null;
+async function announceDecision(data: unknown): Promise<void> {
+  if (get(runtimeStore).isRevoked) return;
+  const arrival = ++latestDecisionArrival;
+  const named = decisionOfEvent(data);
+  let opened: DecisionEnvelope | null = null;
+  if (named) {
+    const key = decisionKeyOf(named);
+    const read = Symbol(key);
+    let isGone = false;
+    openedReads.set(key, read);
+    decisionAnnouncer.decisionOpened(named);
+    try {
+      opened = await apiClient.getDecision(named);
+    } catch (err: unknown) {
+      isGone = (err as { status?: number }).status === 404;
+    }
+    if (openedReads.get(key) !== read) return;
+    openedReads.delete(key);
+    if (isGone) {
+      decisionAnnouncer.decisionClosed(named);
+      return;
+    }
+    if (opened) decisionAnnouncer.decisionRead(opened);
+  }
+  // The notification above is each decision's own; the notice is one, and the latest arrival's.
+  if (arrival < noticedDecisionArrival) return;
+  noticedDecisionArrival = arrival;
+  const notice = opened?.title || translate(get(currentLocale), 'decision.arrival.quiet');
+  runtimeStore.update((s) => ({ ...s, quietDecisionNotice: notice }));
+}
+
+/**
+ * Takes back what the ended pairing let this page say: the notices on screen, the notification that
+ * waits for its burst, and the reads on their way, whose answers would name a report or a decision
+ * on the page of a browser that may no longer read them.
+ */
+function forgetArrivals(): void {
+  latestArrival += 1;
+  openedReads.clear();
+  decisionAnnouncer.pairingEnded();
+  runtimeStore.update((s) => ({ ...s, quietReportNotice: null, quietDecisionNotice: null }));
 }
 
 /** A new or closed decision: one re-read of the open count, the announcement and the arrival notice. */
 function handleDecisionEvent(event: string, data: unknown): void {
   if (event === 'decision.opened') {
-    const dec = (data || {}) as { title?: string; question?: string };
-    const notice =
-      dec.title || dec.question || translate(get(currentLocale), 'decision.arrival.quiet');
-    const announced = announcedDecisionOf(data);
-    if (announced) {
-      decisionAnnouncer.decisionOpened(announced);
-    }
-    runtimeStore.update((s) => ({
-      ...s,
-      quietDecisionNotice: notice,
-    }));
+    void announceDecision(data);
   } else {
     const closed = decisionOfEvent(data);
     if (closed) {
+      openedReads.delete(decisionKeyOf(closed));
       decisionAnnouncer.decisionClosed(closed);
     }
   }
@@ -1636,40 +1766,43 @@ export function advanceLifecycleEpoch(): number {
 }
 
 /**
- * @param data the payload of a `runtime.stopping` event, `{lifecycle_state, then}`
- * @returns whether the stop is a restart: its `then` is `restart`, or the runtime already reports
- *   itself running again
+ * @param data the payload of a `runtime.stopping` event
+ * @returns whether the stop is a restart
  */
 function isRestart(data: unknown): boolean {
-  const payload = (data || {}) as { then?: string; lifecycle_state?: string };
-  return payload.then === 'restart' || payload.lifecycle_state === 'running';
+  return (data as { then?: string } | null)?.then === 'restart';
+}
+
+/**
+ * Reads what a drain still waits for: the event says who asked for the drain, and only the status
+ * names the items. A lifecycle event that arrives during the read is newer than its answer, and a
+ * read that fails leaves what the store holds.
+ *
+ * @param epoch the lifecycle epoch of the event that asked for the read
+ */
+async function readWhatTheDrainWaitsFor(epoch: number): Promise<void> {
+  const status = await apiClient.getStatus().catch(() => null);
+  const remaining = status && lifecycleFieldsOf(status).drainInfo;
+  if (!remaining || epoch !== lifecycleEpoch) return;
+  runtimeStore.update((s) => ({
+    ...s,
+    drainInfo: { ...s.drainInfo, count: remaining.count, items: remaining.items },
+  }));
 }
 
 /** The runtime's lifecycle: a drain, a withdrawn drain, a restart, or a stop. */
 function handleLifecycleEvent(event: string, data: unknown): void {
-  advanceLifecycleEpoch();
+  const epoch = advanceLifecycleEpoch();
   if (event === 'runtime.draining') {
-    const payload = (data || {}) as {
-      who?: string;
-      count?: number;
-      draining_by?: string;
-      remaining_count?: number;
-      remaining_work_count?: number;
-      remaining_items?: string[];
-      items?: string[];
-    };
-    const items = payload.remaining_items ?? payload.items;
+    const { asked_by } = (data ?? {}) as { asked_by?: string };
+    const askedBy = DRAIN_ASKERS.find((asker) => asker === asked_by);
     runtimeStore.update((s) => ({
       ...s,
       isDraining: true,
       isStopped: false,
-      stoppedInfo: null,
-      drainInfo: drainInfoOf(
-        items,
-        payload.count ?? payload.remaining_count ?? payload.remaining_work_count,
-        payload.who ?? payload.draining_by,
-      ),
+      drainInfo: { ...s.drainInfo, askedBy },
     }));
+    void readWhatTheDrainWaitsFor(epoch);
   } else if (event === 'runtime.drain_withdrawn') {
     runtimeStore.update((s) => ({ ...s, isDraining: false, drainInfo: null }));
   } else if (isRestart(data)) {
@@ -1680,14 +1813,12 @@ function handleLifecycleEvent(event: string, data: unknown): void {
       isDraining: false,
       drainInfo: null,
       isStopped: false,
-      stoppedInfo: null,
     }));
   } else {
     runtimeStore.update((s) => ({
       ...s,
       isDraining: false,
       isStopped: true,
-      stoppedInfo: (data || {}) as RuntimeState['stoppedInfo'],
     }));
   }
 }
@@ -1705,59 +1836,37 @@ const LIFECYCLE_EVENTS: ReadonlySet<string> = new Set([
 ]);
 /** The stream-control events the store follows: a listener change, and the stream's own end. */
 const STREAM_EVENTS: ReadonlySet<string> = new Set(['stream.closed', 'listener.changed']);
-/** The onboarding and settings notices the store re-reads on. */
+/**
+ * The events the store reads the machine's onboarding and settings again on: a step of the machine's
+ * onboarding moves its progress or enters a state, and a setting is written at one level.
+ */
 const RECORD_EVENTS: ReadonlySet<string> = new Set([
-  'onboarding.step_completed',
-  'machine.settings_changed',
+  'progress.changed',
+  'state.entered',
   'settings.changed',
 ]);
-
-/** The cleanup events the store follows: who decided the deletion, and when it is done. */
-const CLEANUP_EVENTS: ReadonlySet<string> = new Set(['cleanup.decided', 'cleanup.done']);
 
 /**
  * The one checked set of every event name this store follows (watch W-12).
  *
- * A name the store matches but `pm-api`'s closed `EventName` catalogue does not hold is a stale
- * member: a rename in the catalogue would silently stop the store from following it.
- * `runtime.test.ts` checks every member against `EventName.java`, the way the refresh sets of
- * `refreshEvents.test.ts` are checked.
+ * Every name is a member of `pm-api`'s closed `EventName` catalogue, without an exception: the
+ * runtime sends no other, and a rename in the catalogue would silently stop the store from
+ * following it. `runtime.test.ts` checks every member, the way `refreshEvents.test.ts` checks the
+ * refresh sets.
  */
 export const RUNTIME_EVENT_NAMES: readonly string[] = Object.freeze([
   ...STREAM_EVENTS,
   ...REPORT_EVENTS,
   ...DECISION_EVENTS,
   ...LIFECYCLE_EVENTS,
-  ...CLEANUP_EVENTS,
   ...PROJECT_REFRESH_EVENTS,
   ...RECORD_EVENTS,
+  // The end of a cleanup, which may have deleted the object on screen.
+  'cleanup.done',
   'needs_operator.changed',
   // The stream-control event that says the client's position is gone: the store reads again.
   'reset',
 ]);
-
-/**
- * The names the runtime sends that `EventName` does not hold, pinned so the carve-out retires.
- *
- * `onboarding.step_completed` and `machine.settings_changed` are the `EVENT_NAME` constants of
- * `pm-api`'s `OnboardingStepCompletedEvent` and `MachineSettingsChangedEvent`, and the mock runtime
- * broadcasts both (`MockRuntimeEngine.java`). They are not members of the closed `EventName`
- * catalogue, so they cannot pass its check; this list makes that gap explicit, and the test fails
- * as soon as the catalogue gains one of them, so the carve-out is removed rather than forgotten.
- */
-export const RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE: readonly string[] = Object.freeze([
-  'onboarding.step_completed',
-  'machine.settings_changed',
-]);
-
-/**
- * The deletion a cleanup announced: its job, who decided it and when.
- *
- * It is bound to the job, so a `cleanup.done` whose decision this client did not see is not
- * attributed to an earlier cleanup, and a decision that deletes nothing (`remind`, `ignore`) is
- * not kept at all.
- */
-let cleanupDeletion: { jobId: string; who: string; at: string } | null = null;
 
 /** The object the address shows, as a re-probe after a cleanup names it. */
 interface ShownObject {
@@ -1874,16 +1983,16 @@ async function deletionTargetOf(shown: ShownObject): Promise<DeletionTarget | nu
 /**
  * Follows a cleanup that may have deleted the object on screen: the store re-probes it and, when
  * the runtime no longer serves it, falls back to the target the specification names
- * (`cleanup.adoc#deleting`), with the cleanup's own sentence.
+ * (`cleanup.adoc#deleting`). The notice says that the object no longer exists; who decided the
+ * cleanup and when is in no event and in no resource, so it names neither.
  */
-async function fallBackFromCleanup(jobId: string | null): Promise<void> {
+async function fallBackFromCleanup(): Promise<void> {
   const state = get(runtimeStore);
   const intent = navigationIntent;
   const epoch = navigationEpochOf();
   const route = state.currentRoute;
   const shown = shownObjectOf(state, currentAddress());
   if (!shown) return;
-  const deletion = cleanupDeletion?.jobId === jobId ? cleanupDeletion : null;
   const target = await deletionTargetOf(shown);
   if (!target) return;
   // A navigation that began while the read ran wins, and so does a route the runtime changed on
@@ -1893,17 +2002,7 @@ async function fallBackFromCleanup(jobId: string | null): Promise<void> {
   // The address may have moved while the read ran: a stale probe never navigates.
   const stillShown = shownObjectOf(get(runtimeStore), currentAddress());
   if (stillShown?.kind !== shown.kind || stillShown.id !== shown.id) return;
-  const locale = get(currentLocale);
-  // The cleanup's sentence names who deleted and when; the event catalogue names neither field,
-  // the record spells the decider `who`, and the mock runtime does not send a time. Without both
-  // facts the generic notice stands, rather than a sentence with an invented time.
-  const notice = deletion
-    ? translate(locale, 'system.cleanup.item_deleted', {
-        item: shown.name,
-        who: deletion.who,
-        time: formatTime(deletion.at, 'short', locale),
-      })
-    : translate(locale, 'web.nav.gone', { name: shown.name });
+  const notice = translate(get(currentLocale), 'web.nav.gone', { name: shown.name });
   if (target.kind === 'ended-work') {
     const endedWork: Address = {
       route: 'overview',
@@ -1923,28 +2022,6 @@ async function fallBackFromCleanup(jobId: string | null): Promise<void> {
   }
   writeAddress(addressOfState(get(runtimeStore)), 'replace');
   announceNavigation(notice);
-}
-
-/** A decision for the cleanup: remembers a deletion, then follows it once the job is done. */
-function handleCleanupEvent(event: string, data: unknown): void {
-  if (event === 'cleanup.decided') {
-    const payload = (data || {}) as {
-      job_id?: string;
-      decision?: string;
-      /** The decider's name. The event record spells it `who`; the mock runtime spells it `by`. */
-      who?: string;
-      by?: string;
-      decided_at?: string;
-    };
-    const who = payload.who ?? payload.by;
-    cleanupDeletion =
-      payload.job_id && payload.decision === 'delete' && who && payload.decided_at
-        ? { jobId: payload.job_id, who, at: payload.decided_at }
-        : null;
-    return;
-  }
-  const payload = (data || {}) as { job_id?: string };
-  void fallBackFromCleanup(payload.job_id ?? null);
 }
 
 /** Counts the reads of the held epic that mark events started. */
@@ -2014,18 +2091,23 @@ function handleProjectViewEvent(event: string): void {
  * methods come with each of them, since a value can be written at any level of the configuration.
  *
  * @param event the name of the event
+ * @param data its payload
  */
-function handleRecordEvent(event: string): void {
-  readProjectMethodsAgain();
-  if (event === 'onboarding.step_completed') {
-    void loadOnboardingState();
-    // The roles step records the methods of the speech role, also where no consent changed: a
-    // settings view that holds the role reads it again.
-    // A first read still under way counts too: its answer may be from before the step.
-    if (speechRoleIsAsked()) void loadMachineSpeech();
-  } else if (event === 'machine.settings_changed') {
-    void readChangedMachineSettings();
+function handleRecordEvent(event: string, data: unknown): void {
+  const { level, scope } = (data ?? {}) as { level?: string; scope?: { kind?: string } };
+  if (event === 'settings.changed') {
+    readProjectMethodsAgain();
+    if (level === 'machine') void readChangedMachineSettings();
+    return;
   }
+  // The progress and the states of a plan, an entry or a project's setup are no step of the machine.
+  if (scope?.kind !== 'machine') return;
+  readProjectMethodsAgain();
+  void loadOnboardingState();
+  // The roles step records the methods of the speech role, also where no consent changed: a
+  // settings view that holds the role reads it again.
+  // A first read still under way counts too: its answer may be from before the step.
+  if (speechRoleIsAsked()) void loadMachineSpeech();
 }
 
 export function handleRuntimeEvent(event: string, data: unknown): void {
@@ -2041,12 +2123,12 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     handleDecisionEvent(event, data);
   } else if (LIFECYCLE_EVENTS.has(event)) {
     handleLifecycleEvent(event, data);
-  } else if (CLEANUP_EVENTS.has(event)) {
-    handleCleanupEvent(event, data);
+  } else if (event === 'cleanup.done') {
+    void fallBackFromCleanup();
   } else if (refreshesProjectView(event)) {
     handleProjectViewEvent(event);
   } else if (RECORD_EVENTS.has(event)) {
-    handleRecordEvent(event);
+    handleRecordEvent(event, data);
   } else if (event === 'needs_operator.changed') {
     // The list of what waits is the shell's count and the start page's rows: it follows every
     // change the runtime announces, whoever resolved the item.

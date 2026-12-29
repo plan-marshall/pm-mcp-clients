@@ -3829,6 +3829,33 @@ describe('PlanView head on the object page (PLAN-55 D1)', () => {
     expect(line).not.toHaveTextContent('TASK-003');
   });
 
+  it('reads its decisions for a decision of the plan, and not for one of another scope', async () => {
+    const getDecisions = vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(headPlan({}));
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+    getDecisions.mockClear();
+
+    for (const scope of [
+      { kind: 'plan', id: 'another-plan' },
+      { kind: 'epic', id: 'fix-relay' },
+    ]) {
+      onEvent?.('decision.opened', { address: `${scope.id}/Q-1`, scope });
+    }
+    expect(getDecisions).not.toHaveBeenCalled();
+
+    onEvent?.('decision.opened', {
+      address: 'fix-relay/Q-1',
+      scope: { kind: 'plan', id: 'fix-relay' },
+    });
+    expect(getDecisions).toHaveBeenCalledExactlyOnceWith({ plan: 'fix-relay' });
+  });
+
   it('reads the waiting plan’s decision once across two process refreshes', async () => {
     const getDecisions = vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([decision]);
     const getPlanProcess = vi
@@ -6142,6 +6169,45 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
     await waitFor(() =>
       expect(activityRowTexts()).toEqual([['14:02:20', 'tool', 'bash ./mvnw test failed · 4 KB']]),
     );
+  });
+
+  it('draws each result at its call when they arrive in the other order, and never the id of a call', async () => {
+    const tool = (name: string) => ({ tool: { name, target: null } });
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+      ...task,
+      entries: [
+        journal(1, at(14, 2, 20), 'tool_call', { ...tool('read'), call_id: 'call-of-read' }),
+        journal(2, at(14, 2, 21), 'tool_call', { ...tool('bash'), call_id: 'call-of-bash' }),
+        journal(3, at(14, 2, 22), 'tool_result', {
+          result: { bytes: 4096, failed: true },
+          call_id: 'call-of-bash',
+        }),
+      ],
+    });
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+    await waitFor(() =>
+      expect(activityRowTexts()).toEqual([
+        ['14:02:20', 'tool', 'read'],
+        ['14:02:21', 'tool', 'bash failed · 4 KB'],
+      ]),
+    );
+    emit!(
+      'activity',
+      journal(4, at(14, 2, 58), 'tool_result', {
+        result: { bytes: 2048, failed: false },
+        call_id: 'call-of-read',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(activityRowTexts()).toEqual([
+        ['14:02:20', 'tool', 'read 2 KB'],
+        ['14:02:21', 'tool', 'bash failed · 4 KB'],
+      ]),
+    );
+    expect(document.documentElement.outerHTML).not.toContain('call-of-');
   });
 
   it('never draws a kind it does not know as what the model wrote', async () => {

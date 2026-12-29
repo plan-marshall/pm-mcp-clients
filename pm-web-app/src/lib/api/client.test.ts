@@ -342,11 +342,13 @@ describe('ApiClient', () => {
       const sent = serve();
       const decision = { id: 'Q-7', revision: 4, scope: 'plan', ...scope };
 
+      await client.getDecision(decision);
       await client.answerDecision(decision, { option: '2' });
       await client.interpretDecision(decision, 'rebase');
       await client.withdrawDecision(decision);
 
       expect(sent).toEqual([
+        ['GET', path, null],
         ['POST', `${path}/answer`, { option: '2', revision: 4 }],
         ['POST', `${path}/interpret`, { words: 'rebase' }],
         ['POST', `${path}/withdraw`, { revision: 4 }],
@@ -361,6 +363,7 @@ describe('ApiClient', () => {
       const decision = { id: 'Q-7', revision: 4, ...scope };
 
       for (const act of [
+        () => client.getDecision(decision),
         () => client.answerDecision(decision, { option: '2' }),
         () => client.interpretDecision(decision, 'rebase'),
         () => client.withdrawDecision(decision),

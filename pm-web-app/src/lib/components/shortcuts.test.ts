@@ -125,6 +125,60 @@ describe('shortcut registry', () => {
       expect(globalHandler).not.toHaveBeenCalled();
     });
 
+    describe('a dialog binding that takes only its own key (`modal: false`)', () => {
+      const dialog = (id: string, isOpen: () => boolean) => {
+        const close = vi.fn();
+        registerShortcut({
+          id,
+          scope: 'dialog',
+          keys: 'Escape',
+          labelKey: 'shortcuts.action.close',
+          when: isOpen,
+          handler: close,
+        });
+        return close;
+      };
+      const recording = () => {
+        const cancel = vi.fn();
+        registerShortcut({
+          id: 'voice.escape',
+          scope: 'dialog',
+          modal: false,
+          keys: 'Escape',
+          labelKey: 'common.action.cancel',
+          handler: cancel,
+        });
+        return cancel;
+      };
+
+      it('wins over the dialog that was open when it was registered', () => {
+        const closeAround = dialog('around', () => true);
+        const cancel = recording();
+
+        dispatchKey(window, { key: 'Escape' });
+
+        expect(cancel).toHaveBeenCalledOnce();
+        expect(closeAround).not.toHaveBeenCalled();
+      });
+
+      it('yields to a dialog opened since, however early that one was registered', () => {
+        let isOpen = false;
+        const closeAround = dialog('around', () => !isOpen);
+        const closeOnTop = dialog('on-top', () => isOpen);
+        const cancel = recording();
+
+        isOpen = true;
+        dispatchKey(window, { key: 'Escape' });
+        expect(closeOnTop).toHaveBeenCalledOnce();
+        expect(cancel).not.toHaveBeenCalled();
+
+        isOpen = false;
+        dispatchKey(window, { key: 'Escape' });
+        expect(cancel).toHaveBeenCalledOnce();
+        expect(closeAround).not.toHaveBeenCalled();
+      });
+    });
+
     it('lists registered bindings filtered by scope and removes them on unregister', () => {
       const unregister = registerShortcut({
         id: 'sheet.save',

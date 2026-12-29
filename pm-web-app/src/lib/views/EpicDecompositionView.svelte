@@ -62,10 +62,11 @@
   let titleResolvedFor = '';
 
   onMount(() => {
-    unsubscribeEvents = apiClient.subscribeEvents((event) => {
-      if (event === 'epic.decomposition_updated' || event === 'epic.launchable') {
-        void load(false);
-      }
+    unsubscribeEvents = apiClient.subscribeEvents((event, data) => {
+      if (event !== 'epic.decomposition_changed') return;
+      // The epic is the envelope's scope; the cut of another epic leaves this one as it is.
+      const { scope } = (data ?? {}) as { scope?: { id?: string | null } };
+      if (scope?.id === epicId) void load(false);
     });
   });
 

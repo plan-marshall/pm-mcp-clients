@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { MOCK_RUNTIME_URL } from './helpers/ports.js';
+import { openDecisionOnMock } from './helpers/mockRuntime.js';
 import { pair, switchScenario } from './helpers/pairing.js';
 
 const BASE = MOCK_RUNTIME_URL;
@@ -152,25 +153,21 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
     await expect(page).toHaveURL(new RegExp(`/decisions/[^/]+%2F${successor}$`));
   });
 
-  test('a decision answered from the console says where it was answered', async ({ page, request }) => {
+  test('a decision answered from the console says it was answered elsewhere', async ({ page, request }) => {
     await openDecisions(page);
     await openDecision(page, 'Q-009');
 
     const answered = await request.post(`${BASE}/mock/broadcast`, {
       data: {
         event: 'decision.answered',
-        data: {
-          id: 'Q-009',
-          answer: '2',
-          channel: 'cli',
-          device: 'terminal-01',
-        },
+        data: { channel: 'cli' },
+        mock: { id: 'Q-009' },
       },
     });
     expect(answered.ok()).toBeTruthy();
 
     await expect(page.getByTestId('decision-outcome')).toContainText(
-      'answered in the console, terminal-01: Deprecate them, delete in 0.11',
+      'The question was already answered elsewhere.',
     );
     await expect(page.locator('.decisions-row')).toHaveCount(7);
   });
@@ -297,22 +294,17 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
     // Two decisions arrive inside one second: the posts go together, so they share the window.
     const opened = await Promise.all(
       ['Q-098', 'Q-099'].map((id) =>
-        page.request.post(`${BASE}/mock/broadcast`, {
-          data: {
-            event: 'decision.opened',
-            data: {
-              id,
-              revision: 1,
-              title: `A decision that arrived (${id})`,
-              subject: 'plan fix-relay',
-              scope: 'plan',
-              asking_phase: 'execute',
-              asking_role: 'implement',
-              blocks: 'plan',
-              reversibility: 'reversible',
-              parts: [],
-            },
-          },
+        openDecisionOnMock(page.request, {
+          id,
+          revision: 1,
+          title: `A decision that arrived (${id})`,
+          subject: 'plan fix-relay',
+          scope: 'plan',
+          asking_phase: 'execute',
+          asking_role: 'implement',
+          blocks: 'plan',
+          reversibility: 'reversible',
+          parts: [],
         }),
       ),
     );
@@ -334,31 +326,25 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
     await openDecisions(page);
 
     // A decision the reload already read is not news, however it is named again.
-    const opened = await page.request.post(`${BASE}/mock/broadcast`, {
-      data: {
-        event: 'decision.opened',
-        data: { id: 'Q-007', revision: 1, subject: 'plan fix-relay' },
-      },
+    const opened = await openDecisionOnMock(page.request, {
+      id: 'Q-007',
+      revision: 1,
+      subject: 'plan fix-relay',
     });
     expect(opened.ok()).toBeTruthy();
 
     // A single decision that really is new makes its own notification; the primed one adds none.
-    const fresh = await page.request.post(`${BASE}/mock/broadcast`, {
-      data: {
-        event: 'decision.opened',
-        data: {
-          id: 'Q-097',
-          revision: 1,
-          title: 'A decision after the reload',
-          subject: 'plan storage-v2',
-          scope: 'plan',
-          asking_phase: 'execute',
-          asking_role: 'implement',
-          blocks: 'plan',
-          reversibility: 'reversible',
-          parts: [],
-        },
-      },
+    const fresh = await openDecisionOnMock(page.request, {
+      id: 'Q-097',
+      revision: 1,
+      title: 'A decision after the reload',
+      subject: 'plan storage-v2',
+      scope: 'plan',
+      asking_phase: 'execute',
+      asking_role: 'implement',
+      blocks: 'plan',
+      reversibility: 'reversible',
+      parts: [],
     });
     expect(fresh.ok()).toBeTruthy();
 
@@ -398,22 +384,17 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
       await page.setViewportSize({ width, height: 900 });
 
       // The banner waits for the first decision that arrives.
-      const opened = await page.request.post(`${BASE}/mock/broadcast`, {
-        data: {
-          event: 'decision.opened',
-          data: {
-            id: 'Q-098',
-            revision: 1,
-            title: 'A decision that arrived (Q-098)',
-            subject: 'plan fix-relay',
-            scope: 'plan',
-            asking_phase: 'execute',
-            asking_role: 'implement',
-            blocks: 'plan',
-            reversibility: 'reversible',
-            parts: [],
-          },
-        },
+      const opened = await openDecisionOnMock(page.request, {
+        id: 'Q-098',
+        revision: 1,
+        title: 'A decision that arrived (Q-098)',
+        subject: 'plan fix-relay',
+        scope: 'plan',
+        asking_phase: 'execute',
+        asking_role: 'implement',
+        blocks: 'plan',
+        reversibility: 'reversible',
+        parts: [],
       });
       expect(opened.ok()).toBeTruthy();
       const banner = page.getByTestId('notify-banner');

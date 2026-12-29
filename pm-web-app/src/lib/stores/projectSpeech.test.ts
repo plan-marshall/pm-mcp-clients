@@ -68,18 +68,17 @@ describe('the methods a project allows', () => {
   });
 
   it.each([
-    'settings.changed',
-    'project.changed',
-    'machine.settings_changed',
-    'onboarding.step_completed',
-    'reset',
-  ])('are read again on %s', async (event) => {
+    ['settings.changed', { level: 'project', keys: ['speech.record'] }],
+    ['project.changed', {}],
+    ['progress.changed', { done: 1, of: 6, scope: { kind: 'machine' } }],
+    ['reset', {}],
+  ])('are read again on %s', async (event, data) => {
     vi.spyOn(apiClient, 'request').mockRejectedValue(new Error('network_offline'));
     vi.spyOn(apiClient, 'getProjectSpeechMethods')
       .mockResolvedValueOnce(['local', 'browser'])
       .mockResolvedValue(['local']);
     await ensureProjectMethods('docs');
-    handleRuntimeEvent(event, {});
+    handleRuntimeEvent(event, data);
     await vi.waitFor(() => expect(known()).toEqual(['local']));
   });
 
