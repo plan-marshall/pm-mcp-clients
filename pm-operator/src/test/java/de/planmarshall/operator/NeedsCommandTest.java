@@ -394,7 +394,7 @@ class NeedsCommandTest {
     }
 
     @Test
-    @DisplayName("each printed needs row fits 80 columns without wrapping, carries a reserved number and names its command")
+    @DisplayName("each printed needs row is whole, carries a reserved number and names its command")
     void needsRowsFit80Columns() throws Exception {
         var context = new OperatorContext(
                             Map.of(),
@@ -418,9 +418,8 @@ class NeedsCommandTest {
 
         var lines = output.toString().lines().toList();
         assertAll(
-                            () -> assertEquals(0, lines.stream().filter(line ->
-                                                                    TuiLayout.displayWidth(line) > 80).count(),
-                                                "a line passed 80 columns: " + output),
+                            () -> assertTrue(output.toString().contains("Ein langer Titel des Plans"), output.toString()),
+                            () -> assertFalse(output.toString().contains("\u2026"), "nothing is cut: " + output),
                             () -> assertTrue(output.toString().contains("plan " + longPlan), output.toString()),
                             () -> assertTrue(output.toString().contains("cleanup"), output.toString()),
                             () -> assertTrue(output.toString().contains("credentials"), output.toString()),

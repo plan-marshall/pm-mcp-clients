@@ -23,12 +23,16 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -143,6 +147,88 @@ class QuestionsCommandTest {
                             () -> assertTrue(output.contains("fix-relay")),
                             () -> assertTrue(output.contains("Resolve rebase conflict"))
         );
+    }
+
+    @Test
+    @DisplayName("the title is in sentence case with the count alone, and the list ends with the command that answers one (CR2-344, CR2-087)")
+    void questionsTitleAndAnswerHint() throws Exception {
+        var id = "Q-" + Generators.integers(100, 999).next();
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        serveDecisions("[{\"id\":\"" + id + "\",\"scope\":\"plan\",\"plan\":\"" + plan
+                            + "\",\"subject\":\"plan " + plan + "\",\"title\":\"Pick one\"}]");
+
+        int code = execute("questions");
+        var lines = out.toString().lines().toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals("Open questions \u00b7 1", lines.getFirst(), out.toString()),
+                            () -> assertEquals("Answer one: pm-operator answer <id>", lines.getLast(), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a waiver and a question stand in the same columns, and the phase in a column of its own (CR2-087, CR2-089)")
+    void questionsAlignTheirColumns() throws Exception {
+        var plan = "plan-" + Generators.letterStrings(14, 18).next();
+        var waiverTitle = "Waive " + Generators.letterStrings(5, 9).next();
+        var questionTitle = "Decide " + Generators.letterStrings(5, 9).next();
+        serveDecisions("[{\"id\":\"WR-3\",\"is_waiver\":true,\"scope\":\"plan\",\"plan\":\"p\",\"subject\":\"plan p\","
+                            + "\"waiver_gate\":\"coverage\",\"title\":\"" + waiverTitle + "\"},"
+                            + "{\"id\":\"Q-00912\",\"scope\":\"plan\",\"plan\":\"" + plan + "\",\"subject\":\"plan " + plan
+                            + "\",\"asking_phase\":\"finalize\",\"blocks\":\"plan\",\"reversibility\":\"costly\","
+                            + "\"title\":\"" + questionTitle + "\"}]");
+
+        int code = execute("questions");
+        var lines = out.toString().lines().toList();
+        var waiver = lines.stream().filter(line -> line.contains(waiverTitle)).findFirst().orElse("");
+        var question = lines.stream().filter(line -> line.contains(questionTitle)).findFirst().orElse("");
+        var row = lines.stream().filter(line -> line.contains(plan)).findFirst().orElse("");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals(waiver.indexOf('"'), question.indexOf('"'), out.toString()),
+                            () -> assertTrue(row.contains("plan " + plan + "  finalize"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("the scope is said in the interface language, not in the runtime's English subject (CR2-089)")
+    void questionsScopeInGerman() throws Exception {
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        var project = "prj-" + Generators.letterStrings(4, 8).next();
+        serveDecisions("[{\"id\":\"Q-1\",\"scope\":\"plan\",\"plan\":\"" + plan + "\",\"subject\":\"plan " + plan
+                            + "\",\"title\":\"a\"},"
+                            + "{\"id\":\"Q-2\",\"scope\":\"setup\",\"project\":\"" + project + "\",\"subject\":\"setup of "
+                            + project + "\",\"title\":\"b\"},"
+                            + "{\"id\":\"Q-3\",\"scope\":\"machine\",\"subject\":\"machine mbp\",\"title\":\"c\"}]");
+
+        int code = executeWithLocale("de", "questions");
+        var text = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(text.contains("Plan " + plan), text),
+                            () -> assertTrue(text.contains("Einrichtung von " + project), text),
+                            () -> assertTrue(text.contains("Maschine mbp"), text),
+                            () -> assertFalse(text.contains("setup of"), text),
+                            () -> assertTrue(text.lines().toList().getLast().startsWith("Beantworte eine: "), text));
+    }
+
+    @Test
+    @DisplayName("a question that waits since another day says the day, never a bare clock time (CR2-071)")
+    void questionsWaitingSinceNamesTheDay() throws Exception {
+        var delivered = Instant.now().minus(Duration.ofDays(20 + Generators.integers(0, 40).next()));
+        serveDecisions("[{\"id\":\"Q-1\",\"scope\":\"plan\",\"plan\":\"p\",\"subject\":\"plan p\",\"title\":\"a\","
+                            + "\"delivered_at\":\"" + delivered + "\"}]");
+
+        int code = execute("questions");
+        var waiting = out.toString().lines().filter(line -> line.contains("waiting since ")).findFirst().orElse("");
+        var since = waiting.substring(waiting.indexOf("waiting since ") + "waiting since ".length());
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertFalse(since.matches("\\d\\d:\\d\\d"), "a bare clock time reads as today: " + waiting),
+                            () -> assertEquals(Display.time("en", delivered, Display.TimeStyle.SHORT,
+                                                Clock.systemDefaultZone()), since, waiting));
     }
 
     private void serveDecisions(String decisions) throws IOException {
