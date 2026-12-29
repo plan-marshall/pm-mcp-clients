@@ -26,7 +26,8 @@ import de.planmarshall.operator.tui.Glyphs;
  *     {@link Glyphs#ascii(String)}, so no byte above {@code 0x7F} reaches the stream.</li>
  * <li>It then breaks each complete line between its words at the terminal's width
  *     ({@link PrintedLines}): the ASCII signs are longer than the glyphs they replace, so the line is
- *     measured as it is written.</li>
+ *     measured as it is written. Where no width is known — the output is piped or logged and
+ *     {@code COLUMNS} names none — a line stays whole.</li>
  * </ul>
  *
  * <p>Left alone are a machine-readable run ({@code --json}), whose document and error stream are
@@ -52,7 +53,7 @@ public class AsciiOutput {
     /**
      * @param out         the writer the verb prints on
      * @param environment the process environment, whose locale decides the conversion and whose
-     *                    {@code COLUMNS} names the width; without it the width is 80
+     *                    {@code COLUMNS} names the width; without it no line is wrapped
      * @return the writer of printed lines; {@code out} itself when it already is one
      */
     public static PrintWriter of(PrintWriter out, Map<String, String> environment) {
@@ -65,7 +66,7 @@ public class AsciiOutput {
      * @param out         the writer the verb prints on
      * @param environment the process environment, whose locale decides the conversion
      * @param columns     the terminal's width in cells, asked for every line; a value below one means
-     *                    80
+     *                    that none is known, and no line is wrapped
      * @return the writer of printed lines; {@code out} itself when it already is one
      */
     public static PrintWriter of(PrintWriter out, Map<String, String> environment, IntSupplier columns) {

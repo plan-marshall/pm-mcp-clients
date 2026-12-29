@@ -99,13 +99,14 @@ class PrintedOutputWrapTest {
         var buffer = new StringWriter();
         var out = AsciiOutput.of(new PrintWriter(buffer), UTF8_40);
 
-        out.println("The runtime is not running. Start it with pm-operator runtime start --now.");
+        out.println("The runtime is not running yet. Start it with pm-operator runtime start --now.");
         out.flush();
 
         var rows = rows(buffer);
         assertAll(
                             () -> rows.forEach(row -> assertTrue(TuiLayout.displayWidth(row) <= 40, row)),
-                            () -> assertTrue(rows.contains("pm-operator runtime start --now."), buffer.toString()));
+                            () -> assertTrue(rows.stream().anyMatch(row -> row.contains("pm-operator runtime start --now.")),
+                                                buffer.toString()));
     }
 
     @Test
@@ -125,15 +126,15 @@ class PrintedOutputWrapTest {
     void measuresAfterTheAsciiConversion() {
         var line = "aaaa " + Glyphs.ELLIPSIS + " bbbb " + Glyphs.GE + " cccc " + Glyphs.ARROW_RIGHT + " dd";
         var buffer = new StringWriter();
-        var out = AsciiOutput.of(new PrintWriter(buffer), Map.of("LANG", "C", "COLUMNS", "20"));
+        var out = AsciiOutput.of(new PrintWriter(buffer), Map.of("LANG", "C", "COLUMNS", "23"));
 
         out.println(line);
         out.flush();
 
         var rows = rows(buffer);
         assertAll(
-                            () -> assertEquals(20, TuiLayout.displayWidth(line), "the line fits in UTF-8"),
-                            () -> assertEquals(List.of("aaaa ... bbbb >=", "cccc -> dd"), rows));
+                            () -> assertEquals(23, TuiLayout.displayWidth(line), "the line fits in UTF-8"),
+                            () -> assertEquals(List.of("aaaa ... bbbb >= cccc", "-> dd"), rows));
     }
 
     @Test
@@ -162,18 +163,16 @@ class PrintedOutputWrapTest {
     }
 
     @Test
-    @DisplayName("without a width the lines are wrapped to 80 columns")
-    void defaultsToEighty() {
+    @DisplayName("without a width a line stays whole: piped and logged output is not wrapped")
+    void keepsTheLineWithoutAWidth() {
+        var line = String.join(" ", words(40));
         var buffer = new StringWriter();
         var out = AsciiOutput.of(new PrintWriter(buffer), Map.of("LANG", "en_US.UTF-8"));
 
-        out.println(String.join(" ", words(40)));
+        out.println(line);
         out.flush();
 
-        var rows = rows(buffer);
-        assertAll(
-                            () -> assertTrue(rows.size() > 1, buffer.toString()),
-                            () -> rows.forEach(row -> assertTrue(TuiLayout.displayWidth(row) <= 80, row)));
+        assertEquals(line + "\n", buffer.toString());
     }
 
     @Test

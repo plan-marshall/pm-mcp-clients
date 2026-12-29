@@ -22,7 +22,8 @@ import org.jline.utils.WCWidth;
  * figure or a command ({@code doc/design/terminal-client/03-dialogues.adoc#terminal}).
  *
  * <ul>
- * <li>A line that fits is returned as it is, with its columns.</li>
+ * <li>A line that fits is returned as it is, with its columns, and so is every line where no width
+ *     is known: output that is piped or logged keeps its lines whole.</li>
  * <li>Every further row stands behind the indentation of the line; a line that starts with a mark
  *     ({@code → fix}, {@code ✗ title}, {@code - item}) continues below its text.</li>
  * <li>A command ({@code pm-operator …} up to the end of its sentence, or a run between backticks)
@@ -34,7 +35,7 @@ import org.jline.utils.WCWidth;
 @UtilityClass
 class PrintedLines {
 
-    /** The width printed output is wrapped to where the terminal reports none. */
+    /** The width a caller takes that needs a number where the terminal reports none. */
     static final int DEFAULT_COLUMNS = 80;
 
     /** The fewest columns a row keeps for its text behind the indentation. */
@@ -71,13 +72,14 @@ class PrintedLines {
 
     /**
      * @param line    one line without its line end
-     * @param columns the terminal's width in cells; a value below one means {@link #DEFAULT_COLUMNS}
+     * @param columns the terminal's width in cells; a value below one means that no width is known,
+     *                and the line stays whole
      * @return the rows the line is printed as, one or more
      */
     static List<String> wrap(String line, int columns) {
         Objects.requireNonNull(line, "line");
-        var width = columns < 1 ? DEFAULT_COLUMNS : columns;
-        if (cells(line) <= width) {
+        var width = columns;
+        if (width < 1 || cells(line) <= width) {
             return List.of(line);
         }
         var body = line.stripLeading();

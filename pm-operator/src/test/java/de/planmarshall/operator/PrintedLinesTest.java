@@ -33,16 +33,14 @@ class PrintedLinesTest {
     }
 
     @Test
-    @DisplayName("a width below one means 80 columns")
-    void defaultWidth() {
+    @DisplayName("a width below one means that none is known, and the line stays whole")
+    void noWidth() {
         var word = Generators.letterStrings(8, 8).next();
         var line = (word + " ").repeat(12).strip();
 
-        var rows = PrintedLines.wrap(line, 0);
-
         assertAll(
-                            () -> assertEquals(2, rows.size(), rows.toString()),
-                            () -> rows.forEach(row -> assertTrue(PrintedLines.cells(row) <= 80, row)));
+                            () -> assertEquals(List.of(line), PrintedLines.wrap(line, 0)),
+                            () -> assertEquals(2, PrintedLines.wrap(line, 80).size()));
     }
 
     @Test
