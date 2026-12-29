@@ -26,15 +26,15 @@ import org.jspecify.annotations.Nullable;
 public record WaitSubject(String kind, @Nullable String address, @Nullable String label) {
 
     private static final String TYPE = "WaitSubject";
-    private static final String KIND = "kind";
-    private static final String ADDRESS = "address";
-    private static final String LABEL = "label";
+    private static final String FIELD_KIND = "kind";
+    private static final String FIELD_ADDRESS = "address";
+    private static final String FIELD_LABEL = "label";
 
     /**
      * @throws NullPointerException if the kind is {@code null}
      */
     public WaitSubject {
-        Objects.requireNonNull(kind, KIND);
+        Objects.requireNonNull(kind, FIELD_KIND);
     }
 
     /**
@@ -49,10 +49,10 @@ public record WaitSubject(String kind, @Nullable String address, @Nullable Strin
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(KIND, kind);
-        map.put(ADDRESS, address);
+        map.put(FIELD_KIND, kind);
+        map.put(FIELD_ADDRESS, address);
         if (label != null) {
-            map.put(LABEL, label);
+            map.put(FIELD_LABEL, label);
         }
         return map;
     }
@@ -64,7 +64,7 @@ public record WaitSubject(String kind, @Nullable String address, @Nullable Strin
      */
     public static WaitSubject fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        return new WaitSubject(TimeJson.text(map, KIND, TYPE), TimeJson.optionalText(map, ADDRESS),
-                TimeJson.optionalText(map, LABEL));
+        return new WaitSubject(TimeJson.text(map, FIELD_KIND, TYPE),
+                TimeJson.optionalText(map, FIELD_ADDRESS, TYPE), TimeJson.optionalText(map, FIELD_LABEL, TYPE));
     }
 }

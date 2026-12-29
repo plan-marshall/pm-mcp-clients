@@ -32,6 +32,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 
@@ -41,6 +43,7 @@ import de.planmarshall.api.message.MessageCatalogue;
  * cases {@code time/state-sentence-cases.json} holds to the result the web client derives from it too.
  */
 @DisplayName("TimeWordsTest")
+@EnableGeneratorController
 class TimeWordsTest {
 
     @Nested
@@ -179,23 +182,30 @@ class TimeWordsTest {
         @Test
         @DisplayName("fills the parameters of a text in both languages")
         void fillsTheParameters() {
+            var harness = Generators.letterStrings(3, 12).next();
+            var time = Generators.letterStrings(3, 8).next();
+            var duration = Generators.letterStrings(3, 8).next();
+            var budget = Generators.letterStrings(3, 8).next();
+            var number = String.valueOf(Generators.integers(1, 9999).next());
+            int total = Generators.integers(3, 99).next();
+            int count = Generators.integers(2, total).next();
+
             assertAll(
-                    () -> assertEquals("waits for the usage limit of Claude Code, until 18:00", MessageCatalogue
-                            .format("en", "common.time.state.usage_limit", Map.of("harness", "Claude Code", "time",
-                                    "18:00"))),
-                    () -> assertEquals("a build runs beside it, 2 h 31 min of at most 3 h", MessageCatalogue.format(
-                            "en", "common.time.beside.build", Map.of("duration", "2 h 31 min", "bounded", "yes",
-                                    "budget", "3 h"))),
-                    () -> assertEquals("daneben läuft ein Build, 2 min", MessageCatalogue.format("de",
-                            "common.time.beside.build", Map.of("duration", "2 min", "bounded", "no", "budget", ""))),
-                    () -> assertEquals("CI of #214", MessageCatalogue.format("en", "common.time.wait.ci",
-                            Map.of("number", "214"))),
+                    () -> assertEquals("waits for the usage limit of " + harness + ", until " + time, MessageCatalogue
+                            .format("en", "common.time.state.usage_limit", Map.of("harness", harness, "time", time))),
+                    () -> assertEquals("a build runs beside it, " + duration + " of at most " + budget,
+                            MessageCatalogue.format("en", "common.time.beside.build",
+                                    Map.of("duration", duration, "bounded", "yes", "budget", budget))),
+                    () -> assertEquals("daneben läuft ein Build, " + duration, MessageCatalogue.format("de",
+                            "common.time.beside.build", Map.of("duration", duration, "bounded", "no", "budget", ""))),
+                    () -> assertEquals("CI of #" + number, MessageCatalogue.format("en", "common.time.wait.ci",
+                            Map.of("number", number))),
                     () -> assertEquals("CI", MessageCatalogue.format("de", "common.time.wait.ci",
                             Map.of("number", "none"))),
-                    () -> assertEquals("2 von 5 Plänen warten auf dich", MessageCatalogue.format("de",
-                            "common.time.epic.waiting", Map.of("count", 2, "total", 5))),
-                    () -> assertEquals("in at least 1 h of it a plan waited for you", MessageCatalogue.format("en",
-                            "common.time.epic.waited", Map.of("least", "yes", "duration", "1 h"))));
+                    () -> assertEquals(count + " von " + total + " Plänen warten auf dich", MessageCatalogue.format(
+                            "de", "common.time.epic.waiting", Map.of("count", count, "total", total))),
+                    () -> assertEquals("in at least " + duration + " of it a plan waited for you", MessageCatalogue
+                            .format("en", "common.time.epic.waited", Map.of("least", "yes", "duration", duration))));
         }
     }
 

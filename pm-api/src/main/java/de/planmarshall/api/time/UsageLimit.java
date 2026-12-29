@@ -30,17 +30,17 @@ public record UsageLimit(String harness, Instant resetsAt, String text) {
     public static final String MEMBER = "usage_limit";
 
     private static final String TYPE = "UsageLimit";
-    private static final String HARNESS = "harness";
-    private static final String RESETS_AT = "resets_at";
-    private static final String TEXT = "text";
+    private static final String FIELD_HARNESS = "harness";
+    private static final String FIELD_RESETS_AT = "resets_at";
+    private static final String FIELD_TEXT = "text";
 
     /**
      * @throws NullPointerException if a member is {@code null}
      */
     public UsageLimit {
-        Objects.requireNonNull(harness, HARNESS);
+        Objects.requireNonNull(harness, FIELD_HARNESS);
         Objects.requireNonNull(resetsAt, "resetsAt");
-        Objects.requireNonNull(text, TEXT);
+        Objects.requireNonNull(text, FIELD_TEXT);
     }
 
     /**
@@ -48,9 +48,9 @@ public record UsageLimit(String harness, Instant resetsAt, String text) {
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(HARNESS, harness);
-        map.put(RESETS_AT, resetsAt.toString());
-        map.put(TEXT, text);
+        map.put(FIELD_HARNESS, harness);
+        map.put(FIELD_RESETS_AT, resetsAt.toString());
+        map.put(FIELD_TEXT, text);
         return map;
     }
 
@@ -61,8 +61,8 @@ public record UsageLimit(String harness, Instant resetsAt, String text) {
      */
     public static UsageLimit fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        var text = TimeJson.optionalText(map, TEXT);
-        return new UsageLimit(TimeJson.text(map, HARNESS, TYPE), TimeJson.instant(map, RESETS_AT, TYPE),
+        var text = TimeJson.optionalText(map, FIELD_TEXT, TYPE);
+        return new UsageLimit(TimeJson.text(map, FIELD_HARNESS, TYPE), TimeJson.instant(map, FIELD_RESETS_AT, TYPE),
                 text != null ? text : "");
     }
 }

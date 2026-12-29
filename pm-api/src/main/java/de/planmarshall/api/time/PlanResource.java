@@ -39,12 +39,12 @@ public record PlanResource(String planId, @Nullable String title, @Nullable Stri
         @Nullable PlanTime time) {
 
     private static final String TYPE = "PlanResource";
-    private static final String PLAN_ID = "plan_id";
-    private static final String TITLE = "title";
-    private static final String CURRENT_PHASE = "current_phase";
-    private static final String PHASE_STATE = "phase_state";
-    private static final String CREATED_AT = "created_at";
-    private static final String PHASE_ENTERED_AT = "phase_entered_at";
+    private static final String FIELD_PLAN_ID = "plan_id";
+    private static final String FIELD_TITLE = "title";
+    private static final String FIELD_CURRENT_PHASE = "current_phase";
+    private static final String FIELD_PHASE_STATE = "phase_state";
+    private static final String FIELD_CREATED_AT = "created_at";
+    private static final String FIELD_PHASE_ENTERED_AT = "phase_entered_at";
 
     /**
      * @throws NullPointerException if the plan is {@code null}
@@ -67,12 +67,12 @@ public record PlanResource(String planId, @Nullable String title, @Nullable Stri
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(PLAN_ID, planId);
-        putText(map, TITLE, title);
-        putText(map, CURRENT_PHASE, currentPhase);
-        putText(map, PHASE_STATE, phaseState);
-        putText(map, CREATED_AT, createdAt != null ? createdAt.toString() : null);
-        putText(map, PHASE_ENTERED_AT, phaseEnteredAt != null ? phaseEnteredAt.toString() : null);
+        map.put(FIELD_PLAN_ID, planId);
+        putText(map, FIELD_TITLE, title);
+        putText(map, FIELD_CURRENT_PHASE, currentPhase);
+        putText(map, FIELD_PHASE_STATE, phaseState);
+        putText(map, FIELD_CREATED_AT, createdAt != null ? createdAt.toString() : null);
+        putText(map, FIELD_PHASE_ENTERED_AT, phaseEnteredAt != null ? phaseEnteredAt.toString() : null);
         if (time != null) {
             map.put(PlanTime.MEMBER, time.toMap());
         }
@@ -92,10 +92,11 @@ public record PlanResource(String planId, @Nullable String title, @Nullable Stri
      */
     public static PlanResource fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        return new PlanResource(TimeJson.text(map, PLAN_ID, TYPE), TimeJson.optionalText(map, TITLE),
-                TimeJson.optionalText(map, CURRENT_PHASE), TimeJson.optionalText(map, PHASE_STATE),
-                TimeJson.optionalInstant(map, CREATED_AT, TYPE), TimeJson.optionalInstant(map, PHASE_ENTERED_AT, TYPE),
-                PlanTime.of(map, TYPE));
+        return new PlanResource(TimeJson.text(map, FIELD_PLAN_ID, TYPE),
+                TimeJson.optionalText(map, FIELD_TITLE, TYPE), TimeJson.optionalText(map, FIELD_CURRENT_PHASE, TYPE),
+                TimeJson.optionalText(map, FIELD_PHASE_STATE, TYPE),
+                TimeJson.optionalInstant(map, FIELD_CREATED_AT, TYPE),
+                TimeJson.optionalInstant(map, FIELD_PHASE_ENTERED_AT, TYPE), PlanTime.of(map, TYPE));
     }
 
     /**

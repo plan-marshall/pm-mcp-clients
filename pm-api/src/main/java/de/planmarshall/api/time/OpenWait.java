@@ -33,20 +33,20 @@ public record OpenWait(String group, String reason, Instant since, @Nullable Dur
         @Nullable Instant lastChange, @Nullable WaitSubject subject, @Nullable UsageLimit usageLimit) {
 
     private static final String TYPE = "OpenWait";
-    private static final String GROUP = "group";
-    private static final String REASON = "reason";
-    private static final String SINCE = "since";
-    private static final String EXPECTED_SECONDS = "expected_seconds";
-    private static final String LAST_CHANGE = "last_change";
-    private static final String SUBJECT = "subject";
+    private static final String FIELD_GROUP = "group";
+    private static final String FIELD_REASON = "reason";
+    private static final String FIELD_SINCE = "since";
+    private static final String FIELD_EXPECTED_SECONDS = "expected_seconds";
+    private static final String FIELD_LAST_CHANGE = "last_change";
+    private static final String FIELD_SUBJECT = "subject";
 
     /**
      * @throws NullPointerException if the group, the reason or the start is {@code null}
      */
     public OpenWait {
-        Objects.requireNonNull(group, GROUP);
-        Objects.requireNonNull(reason, REASON);
-        Objects.requireNonNull(since, SINCE);
+        Objects.requireNonNull(group, FIELD_GROUP);
+        Objects.requireNonNull(reason, FIELD_REASON);
+        Objects.requireNonNull(since, FIELD_SINCE);
     }
 
     /**
@@ -86,17 +86,17 @@ public record OpenWait(String group, String reason, Instant since, @Nullable Dur
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(GROUP, group);
-        map.put(REASON, reason);
-        map.put(SINCE, since.toString());
+        map.put(FIELD_GROUP, group);
+        map.put(FIELD_REASON, reason);
+        map.put(FIELD_SINCE, since.toString());
         if (expected != null) {
-            map.put(EXPECTED_SECONDS, TimeJson.write(expected));
+            map.put(FIELD_EXPECTED_SECONDS, TimeJson.write(expected));
         }
         if (lastChange != null) {
-            map.put(LAST_CHANGE, lastChange.toString());
+            map.put(FIELD_LAST_CHANGE, lastChange.toString());
         }
         if (subject != null) {
-            map.put(SUBJECT, subject.toMap());
+            map.put(FIELD_SUBJECT, subject.toMap());
         }
         if (usageLimit != null) {
             map.put(UsageLimit.MEMBER, usageLimit.toMap());
@@ -113,11 +113,11 @@ public record OpenWait(String group, String reason, Instant since, @Nullable Dur
      */
     public static OpenWait fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        var subject = TimeJson.optionalObject(map, SUBJECT, TYPE);
+        var subject = TimeJson.optionalObject(map, FIELD_SUBJECT, TYPE);
         var limit = TimeJson.optionalObject(map, UsageLimit.MEMBER, TYPE);
-        return new OpenWait(TimeJson.text(map, GROUP, TYPE), TimeJson.text(map, REASON, TYPE),
-                TimeJson.instant(map, SINCE, TYPE), TimeJson.optionalSeconds(map, EXPECTED_SECONDS, TYPE),
-                TimeJson.optionalInstant(map, LAST_CHANGE, TYPE),
+        return new OpenWait(TimeJson.text(map, FIELD_GROUP, TYPE), TimeJson.text(map, FIELD_REASON, TYPE),
+                TimeJson.instant(map, FIELD_SINCE, TYPE), TimeJson.optionalSeconds(map, FIELD_EXPECTED_SECONDS, TYPE),
+                TimeJson.optionalInstant(map, FIELD_LAST_CHANGE, TYPE),
                 subject != null ? WaitSubject.fromMap(subject) : null,
                 limit != null ? UsageLimit.fromMap(limit) : null);
     }

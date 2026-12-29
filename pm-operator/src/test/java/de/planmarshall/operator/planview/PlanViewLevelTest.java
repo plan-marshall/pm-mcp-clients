@@ -421,6 +421,9 @@ class PlanViewLevelTest {
     void notInPlanToggle() throws Exception {
         var view = view();
         assertTrue(ids(view).contains("node:refine"));
+        assertTrue(view.rows("en").stream().map(TuiRow::line)
+                            .anyMatch(line -> line.contains("(the planning lane this plan did not take)")),
+                            "the row names the reason in the words of the catalogue");
         view.toggleNonLane();
         assertFalse(ids(view).contains("node:refine"));
         view.toggleNonLane();

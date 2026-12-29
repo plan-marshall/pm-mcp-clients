@@ -30,14 +30,14 @@ public record PhaseTime(String phase, long runs, Duration total, List<TimeShare>
         @Nullable Unmeasured unmeasured) {
 
     private static final String TYPE = "PhaseTime";
-    private static final String PHASE = "phase";
-    private static final String RUNS = "runs";
+    private static final String FIELD_PHASE = "phase";
+    private static final String FIELD_RUNS = "runs";
 
     /**
      * @throws NullPointerException if the phase, its time or the split is {@code null}
      */
     public PhaseTime {
-        Objects.requireNonNull(phase, PHASE);
+        Objects.requireNonNull(phase, FIELD_PHASE);
         Objects.requireNonNull(total, "total");
         split = List.copyOf(split);
     }
@@ -47,8 +47,8 @@ public record PhaseTime(String phase, long runs, Duration total, List<TimeShare>
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(PHASE, phase);
-        map.put(RUNS, runs);
+        map.put(FIELD_PHASE, phase);
+        map.put(FIELD_RUNS, runs);
         map.put(TimeJson.TOTAL_SECONDS, TimeJson.write(total));
         map.put(TimeJson.SPLIT, TimeShare.write(split));
         if (unmeasured != null) {
@@ -64,7 +64,7 @@ public record PhaseTime(String phase, long runs, Duration total, List<TimeShare>
      */
     public static PhaseTime fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        return new PhaseTime(TimeJson.text(map, PHASE, TYPE), TimeJson.count(map, RUNS, TYPE),
+        return new PhaseTime(TimeJson.text(map, FIELD_PHASE, TYPE), TimeJson.count(map, FIELD_RUNS, TYPE),
                 TimeJson.seconds(map, TimeJson.TOTAL_SECONDS, TYPE), TimeShare.splitOf(map, TYPE),
                 Unmeasured.of(map, TYPE));
     }

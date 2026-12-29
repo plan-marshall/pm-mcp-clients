@@ -381,6 +381,84 @@
       "pausing": false,
       "also_paused": false,
       "time_from": "wait"
+    },
+    {
+      "name": "a group this client does not know and no activity: plan-marshall works",
+      "phase_state": null,
+      "wait": {
+        "group": "telepathy",
+        "reason": "mind"
+      },
+      "decision_known": false,
+      "key": "common.time.now.runtime",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a group this client does not know while the plan is pausing",
+      "phase_state": "pausing",
+      "wait": {
+        "group": "telepathy",
+        "reason": "mind"
+      },
+      "decision_known": false,
+      "key": "state.plan.pausing",
+      "pausing": true,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a group this client does not know while the plan is paused",
+      "phase_state": "paused",
+      "wait": {
+        "group": "telepathy",
+        "reason": "mind"
+      },
+      "decision_known": false,
+      "key": "state.plan.paused",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "a paused plan whose build still runs",
+      "phase_state": "paused",
+      "wait": {
+        "group": "build",
+        "reason": "build"
+      },
+      "decision_known": false,
+      "key": "common.time.state.build",
+      "pausing": false,
+      "also_paused": true,
+      "time_from": "wait"
+    },
+    {
+      "name": "a paused plan that is also held",
+      "phase_state": "paused",
+      "wait": {
+        "group": "operator",
+        "reason": "integrity_hold"
+      },
+      "decision_known": false,
+      "key": "common.time.state.held",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
+    },
+    {
+      "name": "an activity this client does not know with a group it knows",
+      "phase_state": "finalizing",
+      "wait": {
+        "group": "models",
+        "reason": "model_call"
+      },
+      "decision_known": false,
+      "key": "common.time.now.models",
+      "pausing": false,
+      "also_paused": false,
+      "time_from": "wait"
     }
   ]
 }

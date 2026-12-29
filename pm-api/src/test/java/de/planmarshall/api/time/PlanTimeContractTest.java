@@ -21,11 +21,13 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -316,12 +318,82 @@ class PlanTimeContractTest {
                     () -> PlanTime.fromJson(ENDED.replace("[{\"group\":\"models\",\"seconds\":3600}]", "[7]")));
         }
 
-        @Test
-        @DisplayName("is refused when a wait lacks its group, its reason or its start")
-        void refusesABrokenWait() throws IOException {
-            var wait = JsonTree.asObject(JsonTree.parse("{\"group\":\"build\",\"reason\":\"build\"}"));
+        @ParameterizedTest(name = "{0}: {1}")
+        @CsvSource(delimiter = '|', textBlock = """
+                wait | {"reason":"build","since":"2026-12-01T09:45:00Z"}
+                wait | {"group":"build","since":"2026-12-01T09:45:00Z"}
+                wait | {"group":"build","reason":"build"}
+                wait | {"group":"build","reason":"build","since":5}
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z","subject":7}
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z","usage_limit":"soon"}
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z","subject":{"kind":"task","label":7}}
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z","subject":{"kind":"task","address":7}}
+                reason | {"reason":"ci","seconds":5}
+                reason | {"reason":"ci","seconds":5,"count":1.5}
+                reason | {"reason":"ci","seconds":5,"count":"two"}
+                phase | {"phase":"execute","total_seconds":1,"split":[]}
+                unmeasured | {"seconds":5,"reasons":[7]}
+                unmeasured | {"seconds":5,"reasons":"ci"}
+                now | {"entered_at":"2026-12-01T09:40:00Z","waits":[]}
+                now | {"node_id":"execute","waits":[]}
+                now | {"node_id":"execute","entered_at":"2026-12-01T09:40:00Z","waits":{}}
+                plan of an epic | {"total_seconds":5,"split":[]}
+                usage limit | {"resets_at":"2026-12-01T12:00:00Z"}
+                usage limit | {"harness":"claude"}
+                epic | {"started_at":"2026-12-01T09:00:00Z","as_of":"2026-12-01T10:00:00Z","total_seconds":5,"operator_seconds":1,"at_least":"yes","plans":[]}
+                plan | {"plan_id":"p","title":7}
+                """)
+        @DisplayName("is refused when a part lacks a member the contract names, or holds one of another kind")
+        void refusesABrokenPart(String part, String json) throws IOException {
+            var map = JsonTree.asObject(JsonTree.parse(json));
 
-            assertThrows(JsonFormatException.class, () -> OpenWait.fromMap(wait));
+            assertNotNull(map, json);
+            assertThrows(JsonFormatException.class, () -> readPart(part, map));
+        }
+
+        @ParameterizedTest(name = "{0}: {1}")
+        @CsvSource(delimiter = '|', textBlock = """
+                wait | {"group":"build","reason":"build","since":"2026-12-01T09:45:00Z"}
+                reason | {"reason":"ci","seconds":5,"count":2}
+                phase | {"phase":"execute","runs":1,"total_seconds":1,"split":[]}
+                unmeasured | {"seconds":5,"reasons":["ci"]}
+                now | {"node_id":"execute","entered_at":"2026-12-01T09:40:00Z","waits":[]}
+                plan of an epic | {"plan_id":"p","total_seconds":5,"split":[]}
+                usage limit | {"harness":"claude","resets_at":"2026-12-01T12:00:00Z","text":"Limit reached"}
+                epic | {"started_at":"2026-12-01T09:00:00Z","as_of":"2026-12-01T10:00:00Z","total_seconds":5,"operator_seconds":1,"at_least":true,"plans":[]}
+                plan | {"plan_id":"p","title":"Fix"}
+                """)
+        @DisplayName("is read when each of those parts is whole, so a refusal above is the one of its member")
+        void readsEachWholePart(String part, String json) throws IOException {
+            var map = JsonTree.asObject(JsonTree.parse(json));
+
+            assertNotNull(map, json);
+            assertNotNull(readPart(part, map));
+        }
+
+        private static Object readPart(String part, Map<String, Object> map) throws IOException {
+            return switch (part) {
+                case "wait" -> OpenWait.fromMap(map);
+                case "reason" -> ReasonTime.fromMap(map);
+                case "phase" -> PhaseTime.fromMap(map);
+                case "unmeasured" -> Unmeasured.fromMap(map);
+                case "now" -> TimeNow.fromMap(map);
+                case "plan of an epic" -> EpicPlanTime.fromMap(map);
+                case "usage limit" -> UsageLimit.fromMap(map);
+                case "epic" -> EpicTime.fromMap(map);
+                case "plan" -> PlanResource.fromMap(map);
+                default -> throw new IllegalArgumentException(part);
+            };
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"\"yesterday\"", "5", "true"})
+        @DisplayName("refuses a row whose state_entered_at is no instant")
+        void refusesARowWithABrokenInstant(String value) {
+            var planId = Generators.letterStrings(4, 12).next();
+
+            assertThrows(JsonFormatException.class, () -> ActivePlanSummary
+                    .fromJson("{\"plan_id\":\"" + planId + "\",\"state_entered_at\":" + value + "}"));
         }
 
         @Test
@@ -386,7 +458,8 @@ class PlanTimeContractTest {
         @Test
         @DisplayName("carries when the plan entered its state and the short form of its first wait")
         void carriesTheShortForm() throws IOException {
-            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"fix-relay\",\"phase_state\":\"waiting_for_you\","
+            var planId = Generators.letterStrings(4, 12).next();
+            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"" + planId + "\",\"phase_state\":\"waiting_for_you\","
                     + "\"state_entered_at\":\"2026-12-01T09:40:00Z\",\"wait\":{\"group\":\"operator\","
                     + "\"reason\":\"operator_wait\",\"since\":\"2026-12-01T09:45:00Z\"}}");
 
@@ -399,7 +472,8 @@ class PlanTimeContractTest {
         @Test
         @DisplayName("has no wait while nothing waits")
         void hasNoWait() throws IOException {
-            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"fix-relay\",\"phase_state\":\"running\"}");
+            var planId = Generators.letterStrings(4, 12).next();
+            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"" + planId + "\",\"phase_state\":\"running\"}");
 
             assertNull(row.openWait());
             assertNull(row.stateEnteredAt());
@@ -410,10 +484,11 @@ class PlanTimeContractTest {
         @Test
         @DisplayName("keeps a group and a reason this client does not know")
         void keepsWhatItDoesNotKnow() throws IOException {
+            var planId = Generators.letterStrings(4, 12).next();
             var group = Generators.letterStrings(13, 20).next();
             var reason = Generators.letterStrings(13, 20).next();
 
-            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"fix-relay\",\"wait\":{\"group\":\"" + group
+            var row = ActivePlanSummary.fromJson("{\"plan_id\":\"" + planId + "\",\"wait\":{\"group\":\"" + group
                     + "\",\"reason\":\"" + reason + "\",\"since\":\"2026-12-01T09:45:00Z\"}}");
 
             assertEquals(group, row.openWait().group());
@@ -496,7 +571,8 @@ class PlanTimeContractTest {
         @Test
         @DisplayName("carries the time of its plan")
         void carriesTheTime() throws IOException {
-            var report = PlanCompletionReport.fromJson("{\"plan_id\":\"fix-relay\",\"time\":" + ENDED + "}");
+            var planId = Generators.letterStrings(4, 12).next();
+            var report = PlanCompletionReport.fromJson("{\"plan_id\":\"" + planId + "\",\"time\":" + ENDED + "}");
 
             assertEquals(PlanTime.fromJson(ENDED), report.time());
             assertEquals(JsonTree.parse(ENDED), JsonTree.parse(JsonTree.write(report.toMap().get("time"))));
@@ -505,7 +581,8 @@ class PlanTimeContractTest {
         @Test
         @DisplayName("is read without a time")
         void isReadWithoutATime() throws IOException {
-            var report = PlanCompletionReport.fromJson("{\"plan_id\":\"fix-relay\"}");
+            var planId = Generators.letterStrings(4, 12).next();
+            var report = PlanCompletionReport.fromJson("{\"plan_id\":\"" + planId + "\"}");
 
             assertNull(report.time());
             assertFalse(report.toMap().containsKey("time"));

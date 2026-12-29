@@ -28,9 +28,9 @@ import java.util.Objects;
 public record TimeNow(String nodeId, Instant enteredAt, List<OpenWait> waits) {
 
     private static final String TYPE = "TimeNow";
-    private static final String NODE_ID = "node_id";
-    private static final String ENTERED_AT = "entered_at";
-    private static final String WAITS = "waits";
+    private static final String FIELD_NODE_ID = "node_id";
+    private static final String FIELD_ENTERED_AT = "entered_at";
+    private static final String FIELD_WAITS = "waits";
 
     /**
      * @throws NullPointerException if a member is {@code null}
@@ -46,9 +46,9 @@ public record TimeNow(String nodeId, Instant enteredAt, List<OpenWait> waits) {
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(NODE_ID, nodeId);
-        map.put(ENTERED_AT, enteredAt.toString());
-        map.put(WAITS, waits.stream().map(OpenWait::toMap).toList());
+        map.put(FIELD_NODE_ID, nodeId);
+        map.put(FIELD_ENTERED_AT, enteredAt.toString());
+        map.put(FIELD_WAITS, waits.stream().map(OpenWait::toMap).toList());
         return map;
     }
 
@@ -60,9 +60,10 @@ public record TimeNow(String nodeId, Instant enteredAt, List<OpenWait> waits) {
     public static TimeNow fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
         var waits = new ArrayList<OpenWait>();
-        for (var wait : TimeJson.objects(map, WAITS, TYPE)) {
+        for (var wait : TimeJson.objects(map, FIELD_WAITS, TYPE)) {
             waits.add(OpenWait.fromMap(wait));
         }
-        return new TimeNow(TimeJson.text(map, NODE_ID, TYPE), TimeJson.instant(map, ENTERED_AT, TYPE), waits);
+        return new TimeNow(TimeJson.text(map, FIELD_NODE_ID, TYPE), TimeJson.instant(map, FIELD_ENTERED_AT, TYPE),
+                waits);
     }
 }

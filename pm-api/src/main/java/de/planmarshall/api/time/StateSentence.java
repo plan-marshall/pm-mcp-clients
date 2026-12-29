@@ -27,10 +27,10 @@ import org.jspecify.annotations.Nullable;
  */
 public record StateSentence(String key, boolean pausing, boolean alsoPaused, TimeFrom timeFrom) {
 
-    private static final String HELD = "held";
-    private static final String PAUSING = "pausing";
-    private static final String PAUSED = "paused";
-    private static final String WAITING_FOR_YOU = "waiting_for_you";
+    private static final String STATE_HELD = "held";
+    private static final String STATE_PAUSING = "pausing";
+    private static final String STATE_PAUSED = "paused";
+    private static final String STATE_WAITING_FOR_YOU = "waiting_for_you";
     private static final String STATE_PREFIX = "state.plan.";
     private static final String NOW_PREFIX = "common.time.now.";
     private static final String KEY_HELD = "common.time.state.held";
@@ -75,13 +75,13 @@ public record StateSentence(String key, boolean pausing, boolean alsoPaused, Tim
     public static StateSentence of(@Nullable String phaseState, @Nullable OpenWait wait, boolean decisionKnown) {
         var group = wait != null ? TimeGroup.of(wait.group()) : null;
         var hold = wait != null && group == TimeGroup.OPERATOR && HOLD_REASONS.contains(wait.reason());
-        if (HELD.equals(phaseState)) {
+        if (STATE_HELD.equals(phaseState)) {
             return new StateSentence(KEY_HELD, false, false, hold ? TimeFrom.WAIT : TimeFrom.HOLD);
         }
         if (hold) {
             return new StateSentence(KEY_HELD, false, false, TimeFrom.WAIT);
         }
-        var pausing = PAUSING.equals(phaseState);
+        var pausing = STATE_PAUSING.equals(phaseState);
         if (wait == null) {
             return new StateSentence(keyWithoutWait(phaseState, decisionKnown), pausing, false, TimeFrom.STATE);
         }
@@ -89,7 +89,7 @@ public record StateSentence(String key, boolean pausing, boolean alsoPaused, Tim
             var key = phaseState != null ? STATE_PREFIX + phaseState : nowOf(TimeGroup.RUNTIME);
             return new StateSentence(key, pausing, false, TimeFrom.WAIT);
         }
-        var alsoPaused = PAUSED.equals(phaseState) && group != TimeGroup.PAUSED;
+        var alsoPaused = STATE_PAUSED.equals(phaseState) && group != TimeGroup.PAUSED;
         return new StateSentence(keyOf(group, decisionKnown), pausing, alsoPaused, TimeFrom.WAIT);
     }
 
@@ -99,10 +99,10 @@ public record StateSentence(String key, boolean pausing, boolean alsoPaused, Tim
      * @return the sentence of a row that carries no wait
      */
     private static String keyWithoutWait(@Nullable String phaseState, boolean decisionKnown) {
-        if (PAUSED.equals(phaseState)) {
+        if (STATE_PAUSED.equals(phaseState)) {
             return nowOf(TimeGroup.PAUSED);
         }
-        if (WAITING_FOR_YOU.equals(phaseState)) {
+        if (STATE_WAITING_FOR_YOU.equals(phaseState)) {
             return keyOf(TimeGroup.OPERATOR, decisionKnown);
         }
         return nowOf(TimeGroup.RUNTIME);

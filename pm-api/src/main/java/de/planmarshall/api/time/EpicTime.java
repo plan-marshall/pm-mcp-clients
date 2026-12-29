@@ -39,9 +39,9 @@ public record EpicTime(Instant startedAt, @Nullable Instant endedAt, Instant asO
     public static final String MEMBER = "time";
 
     private static final String TYPE = "EpicTime";
-    private static final String OPERATOR_SECONDS = "operator_seconds";
-    private static final String AT_LEAST = "at_least";
-    private static final String PLANS = "plans";
+    private static final String FIELD_OPERATOR_SECONDS = "operator_seconds";
+    private static final String FIELD_AT_LEAST = "at_least";
+    private static final String FIELD_PLANS = "plans";
 
     /**
      * @throws NullPointerException if a required member is {@code null}
@@ -65,9 +65,9 @@ public record EpicTime(Instant startedAt, @Nullable Instant endedAt, Instant asO
         }
         map.put(TimeJson.AS_OF, asOf.toString());
         map.put(TimeJson.TOTAL_SECONDS, TimeJson.write(total));
-        map.put(OPERATOR_SECONDS, TimeJson.write(operator));
-        map.put(AT_LEAST, atLeast);
-        map.put(PLANS, plans.stream().map(EpicPlanTime::toMap).toList());
+        map.put(FIELD_OPERATOR_SECONDS, TimeJson.write(operator));
+        map.put(FIELD_AT_LEAST, atLeast);
+        map.put(FIELD_PLANS, plans.stream().map(EpicPlanTime::toMap).toList());
         return map;
     }
 
@@ -80,13 +80,13 @@ public record EpicTime(Instant startedAt, @Nullable Instant endedAt, Instant asO
     public static EpicTime fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
         var plans = new ArrayList<EpicPlanTime>();
-        for (var plan : TimeJson.objects(map, PLANS, TYPE)) {
+        for (var plan : TimeJson.objects(map, FIELD_PLANS, TYPE)) {
             plans.add(EpicPlanTime.fromMap(plan));
         }
         return new EpicTime(TimeJson.instant(map, TimeJson.STARTED_AT, TYPE),
                 TimeJson.optionalInstant(map, TimeJson.ENDED_AT, TYPE), TimeJson.instant(map, TimeJson.AS_OF, TYPE),
-                TimeJson.seconds(map, TimeJson.TOTAL_SECONDS, TYPE), TimeJson.seconds(map, OPERATOR_SECONDS, TYPE),
-                TimeJson.flag(map, AT_LEAST), plans);
+                TimeJson.seconds(map, TimeJson.TOTAL_SECONDS, TYPE),
+                TimeJson.seconds(map, FIELD_OPERATOR_SECONDS, TYPE), TimeJson.flag(map, FIELD_AT_LEAST, TYPE), plans);
     }
 
     /**

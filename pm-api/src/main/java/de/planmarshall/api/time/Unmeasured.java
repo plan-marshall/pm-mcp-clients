@@ -36,14 +36,14 @@ public record Unmeasured(Duration seconds, List<String> reasons) {
     static final String MEMBER = "unmeasured";
 
     private static final String TYPE = "Unmeasured";
-    private static final String SECONDS = "seconds";
-    private static final String REASONS = "reasons";
+    private static final String FIELD_SECONDS = "seconds";
+    private static final String FIELD_REASONS = "reasons";
 
     /**
      * @throws NullPointerException if a member is {@code null}
      */
     public Unmeasured {
-        Objects.requireNonNull(seconds, SECONDS);
+        Objects.requireNonNull(seconds, FIELD_SECONDS);
         reasons = List.copyOf(reasons);
     }
 
@@ -52,8 +52,8 @@ public record Unmeasured(Duration seconds, List<String> reasons) {
      */
     public Map<String, Object> toMap() {
         var map = new LinkedHashMap<String, Object>();
-        map.put(SECONDS, TimeJson.write(seconds));
-        map.put(REASONS, reasons);
+        map.put(FIELD_SECONDS, TimeJson.write(seconds));
+        map.put(FIELD_REASONS, reasons);
         return map;
     }
 
@@ -64,7 +64,7 @@ public record Unmeasured(Duration seconds, List<String> reasons) {
      */
     public static Unmeasured fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        return new Unmeasured(TimeJson.seconds(map, SECONDS, TYPE), TimeJson.texts(map, REASONS, TYPE));
+        return new Unmeasured(TimeJson.seconds(map, FIELD_SECONDS, TYPE), TimeJson.texts(map, FIELD_REASONS, TYPE));
     }
 
     /**

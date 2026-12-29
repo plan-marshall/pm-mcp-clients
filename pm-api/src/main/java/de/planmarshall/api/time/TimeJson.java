@@ -50,8 +50,16 @@ final class TimeJson {
         return value;
     }
 
-    static @Nullable String optionalText(Map<String, Object> map, String name) {
-        return JsonTree.string(map, name);
+    static @Nullable String optionalText(Map<String, Object> map, String name, String type)
+            throws JsonFormatException {
+        var value = map.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof String text)) {
+            throw new JsonFormatException("Member " + name + " must be a text" + IN + type);
+        }
+        return text;
     }
 
     static Instant instant(Map<String, Object> map, String name, String type) throws JsonFormatException {
@@ -116,7 +124,7 @@ final class TimeJson {
     static long count(Map<String, Object> map, String name, String type) throws JsonFormatException {
         var value = map.get(name);
         if (value == null) {
-            return 0;
+            throw new JsonFormatException("Missing count " + name + IN + type);
         }
         var figure = figure(value);
         if (figure == null || figure.signum() < 0 || figure.stripTrailingZeros().scale() > 0
@@ -126,8 +134,15 @@ final class TimeJson {
         return figure.longValueExact();
     }
 
-    static boolean flag(Map<String, Object> map, String name) {
-        return Boolean.TRUE.equals(map.get(name));
+    static boolean flag(Map<String, Object> map, String name, String type) throws JsonFormatException {
+        var value = map.get(name);
+        if (value == null) {
+            return false;
+        }
+        if (!(value instanceof Boolean flag)) {
+            throw new JsonFormatException("Member " + name + " must be true or false" + IN + type);
+        }
+        return flag;
     }
 
     static @Nullable Map<String, Object> optionalObject(Map<String, Object> map, String name, String type)
