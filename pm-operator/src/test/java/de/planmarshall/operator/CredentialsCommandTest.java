@@ -475,7 +475,7 @@ class CredentialsCommandTest {
     void usage() {
         var code = run(context(""), "credentials");
         assertEquals(2, code);
-        assertTrue(err.toString().contains("Usage: pm-operator credentials"), err.toString());
+        assertTrue(TestText.plain(err.toString()).contains("Usage: pm-operator credentials"), err.toString());
         assertEquals("", out.toString());
     }
 }

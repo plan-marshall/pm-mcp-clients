@@ -349,7 +349,7 @@ class ExitCodesTest {
                                                 .success(ExitCodesTest::serveReads)
                                                 .refusal(),
                             new Cases("enrol-harness")
-                                                .usage(CLIENT, UNKNOWN_OPTION_TOKEN)
+                                                .usage("claude", UNKNOWN_OPTION_TOKEN)
                                                 .success(ExitCodesTest::serveReadsWithHarness, CLIENT, "--yes")
                                                 .refusal(ExitCodesTest::refuseEverythingWithHarness, null, CLIENT),
                             new Cases("roles")
@@ -702,7 +702,8 @@ class ExitCodesTest {
         assertAll(REGISTRY.entrySet().stream().map(entry -> (Executable) () -> {
             var cases = entry.getValue();
             assertFalse(cases.success().isEmpty(), entry.getKey() + " has no success case");
-            assertFalse(cases.refusal().isEmpty(), entry.getKey() + " has no refusal case");
+            assertEquals(NO_REFUSAL_ROWS.containsKey(entry.getKey()), cases.refusal().isEmpty(),
+                                entry.getKey() + ": a refusal case, or the reason it has none");
             assertFalse(cases.usage().isEmpty(), entry.getKey() + " has no usage case");
         }));
     }
