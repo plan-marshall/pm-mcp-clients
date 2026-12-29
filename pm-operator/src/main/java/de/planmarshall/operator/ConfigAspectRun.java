@@ -247,7 +247,7 @@ final class ConfigAspectRun {
         }
         reportUnused(source);
         reportChanges(source, aspect);
-        out.println(MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect)));
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect)), OperatorStyle.of(context)));
         out.flush();
         return outcome(source, 0);
     }
@@ -264,8 +264,7 @@ final class ConfigAspectRun {
             var labelKey = "onboard.field." + entry.getKey();
             if (entry.getValue() instanceof String text && !text.isBlank()
                                 && MessageCatalogue.hasKey(locale, labelKey)) {
-                out.println("  " + Glyphs.CHECK + " "
-                                    + MessageCatalogue.format(locale, labelKey, Map.of()) + "   " + text);
+                out.println(OperatorStyle.done("  " + MessageCatalogue.format(locale, labelKey, Map.of()) + "   " + text, OperatorStyle.of(context)));
             }
         }
         try {

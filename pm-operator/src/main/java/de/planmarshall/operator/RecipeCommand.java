@@ -56,7 +56,7 @@ public final class RecipeCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", arity = "0..1", description = "Recipe key")
+        @Parameters(index = "0", arity = "0..1", description = "Key of the recipe; without it the recipes of the project are listed")
         @Nullable
         String recipeKey;
 
@@ -71,14 +71,14 @@ public final class RecipeCommand implements Callable<Integer> {
         @Nullable
         String title;
 
-        @Option(names = "--source", description = "Source input")
+        @Option(names = "--source", description = "A source the recipe reads: a path or a URL; may be given several times")
         List<String> sources = new ArrayList<>();
 
         @Option(names = "--description", description = "The request the recipe starts from")
         @Nullable
         String description;
 
-        @Option(names = "--document", description = "Input documents")
+        @Option(names = "--document", description = "A document the recipe starts from, by its path; may be given several times")
         List<String> documents = new ArrayList<>();
 
         @Option(names = "--by-others", description = "The documents are written by others")
@@ -93,7 +93,7 @@ public final class RecipeCommand implements Callable<Integer> {
         @Option(names = "--move", description = "Move input documents")
         boolean move;
 
-        @Option(names = "--no-input", description = "Stop on missing required input")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         @Option(names = "--entry", description = "Continue starting an open entry")

@@ -47,7 +47,7 @@ final class ActionSupport {
         @Nullable
         String reason;
 
-        @Option(names = "--no-input", description = "Ask nothing: stop at the first choice not given")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
     }
 

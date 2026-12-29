@@ -163,7 +163,7 @@ public final class ClientCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var out = spec.commandLine().getOut();
         if (response.status() == 200 || response.status() == 201 || response.status() == 204) {
-            out.println(MessageCatalogue.format(locale, successKey, Map.of()));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, successKey, Map.of()), OperatorStyle.of(context)));
             out.flush();
             return 0;
         }

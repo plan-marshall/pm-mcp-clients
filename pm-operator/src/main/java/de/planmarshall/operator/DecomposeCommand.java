@@ -58,7 +58,7 @@ public final class DecomposeCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = "Epic ID")
+    @Parameters(index = "0", description = HelpTexts.EPIC_ID)
     String epicId = "";
 
     @Option(names = "--project", description = "Target project ID (default: the epic's own)")
@@ -69,7 +69,7 @@ public final class DecomposeCommand implements Callable<Integer> {
     @Nullable
     String instruction;
 
-    @Option(names = "--no-input", description = "Ask nothing: print the draft and the commands that change it")
+    @Option(names = "--no-input", description = HelpTexts.NO_INPUT_DRAFT)
     boolean noInput;
 
     private final OperatorContext context;
@@ -112,7 +112,7 @@ final class ReviewCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = "Epic ID")
+    @Parameters(index = "0", description = HelpTexts.EPIC_ID)
     String epicId = "";
 
     @Option(names = "--project", description = "Target project ID (default: the epic's own)")
@@ -122,7 +122,7 @@ final class ReviewCommand implements Callable<Integer> {
     @Option(names = "--agree", description = "Agree and commit the cut once every check passes")
     boolean agree;
 
-    @Option(names = "--no-input", description = "Ask nothing: print the draft and the commands that change it")
+    @Option(names = "--no-input", description = HelpTexts.NO_INPUT_DRAFT)
     boolean noInput;
 
     private final OperatorContext context;
@@ -156,10 +156,10 @@ final class ReviewCommand implements Callable<Integer> {
         }
         // a commit the runtime refuses is its refusal, with the reason it gives
         DecompositionSupport.commit(context, projectId, epicId);
-        out.println(Glyphs.CHECK + " " + MessageCatalogue.format(locale, "decomposition.committed",
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "decomposition.committed",
                             Map.of("epic", OutputSafety.stripControlSequences(cut.epicId()),
                                                 "workstreams", cut.workstreams().size(),
-                                                DecompositionSupport.PLANS_PARAM, cut.stagedPlanCount())));
+                                                DecompositionSupport.PLANS_PARAM, cut.stagedPlanCount())), OperatorStyle.of(context)));
         out.flush();
         return 0;
     }
@@ -176,7 +176,7 @@ final class InstructCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = "Epic ID")
+    @Parameters(index = "0", description = HelpTexts.EPIC_ID)
     String epicId = "";
 
     @Option(names = "--project", description = "Target project ID (default: the epic's own)")

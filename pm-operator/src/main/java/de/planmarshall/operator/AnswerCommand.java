@@ -198,7 +198,7 @@ public final class AnswerCommand implements Callable<Integer> {
     @Parameters(index = "0", description = "Question ID (e.g. Q-007 or WR-2)")
     String questionId = "";
 
-    @Parameters(index = "1", arity = "0..1", description = "Option chosen")
+    @Parameters(index = "1", arity = "0..1", description = "The option to choose, by its letter or number in the question")
     @Nullable
     String option;
 
@@ -214,7 +214,7 @@ public final class AnswerCommand implements Callable<Integer> {
     @Nullable
     String reason;
 
-    @Option(names = "--action", description = "Action (answer, waive, decline, withdraw)")
+    @Option(names = "--action", description = "What to do with the question: answer, waive, decline or withdraw")
     @Nullable
     String action;
 
@@ -225,7 +225,7 @@ public final class AnswerCommand implements Callable<Integer> {
     @Option(names = {"-i", "--interactive"}, description = "Interactive prompt mode")
     boolean interactive;
 
-    @Option(names = "--no-input", description = "Non-interactive mode")
+    @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
     boolean noInput;
 
     AnswerCommand(OperatorContext context) {
@@ -3127,12 +3127,12 @@ public final class AnswerCommand implements Callable<Integer> {
                             : Map.of(REVISION_KEY, envelope.revision(), NOTE_KEY, note));
     }
 
-    private static void printNoneFitsDone(PrintWriter out, DecisionEnvelope envelope, String locale) {
-        out.println(MessageCatalogue.format(locale, "operator.decision.none_fits_done", Map.of(
+    private void printNoneFitsDone(PrintWriter out, DecisionEnvelope envelope, String locale) {
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.decision.none_fits_done", Map.of(
                             ID_KEY, envelope.id(),
                             SCOPE_KEY, scopeSelector(envelope),
                             PROJECT_KEY, projectNoun(envelope, locale)
-        )));
+        )), OperatorStyle.of(context)));
         out.flush();
     }
 

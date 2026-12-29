@@ -69,7 +69,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
                         description = "Record the displayed enrolment without the interactive confirmation")
     boolean yes;
 
-    @Option(names = "--no-input", description = "Non-interactive mode")
+    @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
     boolean noInput;
 
     EnrolHarnessCommand(OperatorContext context) {
@@ -160,15 +160,15 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
         throw new OperatorRefusedException("enrol-harness " + safeClient, response);
     }
 
-    private static void printEnrolmentResult(PrintWriter out, String locale, String safeClient,
+    private void printEnrolmentResult(PrintWriter out, String locale, String safeClient,
                         HarnessDiscovery.Harness harness, boolean updated) {
         var key = updated ? "enrolment.harness.updated" : "enrolment.harness.done";
-        out.println(MessageCatalogue.format(locale, key, Map.of(
+        out.println(OperatorStyle.done(MessageCatalogue.format(locale, key, Map.of(
                             HarnessEnrolmentResource.FIELD_CLIENT, safeClient,
                             HarnessEnrolmentResource.FIELD_EXECUTABLE_PATH,
                             OutputSafety.stripControlSequences(harness.executable().toString()),
                             HarnessEnrolmentResource.FIELD_VERSION,
-                            OutputSafety.stripControlSequences(harness.version()))));
+                            OutputSafety.stripControlSequences(harness.version()))), OperatorStyle.of(context)));
         out.flush();
     }
 

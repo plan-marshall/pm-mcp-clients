@@ -26,6 +26,12 @@ import de.planmarshall.operator.tui.Style;
 @UtilityClass
 public class OperatorStyle {
 
+    /** The character every escape sequence begins with: a line that holds one is painted already. */
+    private static final int ESCAPE = 0x1B;
+
+    /** The mark a line of success begins with. */
+    private static final String DONE_MARK = Glyphs.CHECK + " ";
+
     /**
      * @param context the operator context
      * @return the style the terminal and its environment allow
@@ -114,7 +120,13 @@ public class OperatorStyle {
      * @return the line with its mark painted
      */
     public static String done(String line, Style style) {
-        return line;
+        if (line.indexOf(ESCAPE) >= 0) {
+            return line;
+        }
+        var text = line.stripLeading();
+        var indentation = line.substring(0, line.length() - text.length());
+        var marked = text.startsWith(DONE_MARK) ? text : DONE_MARK + text;
+        return indentation + style.paint(Style.Role.DONE, marked);
     }
 
     /**
@@ -126,10 +138,10 @@ public class OperatorStyle {
      * @return the painted line, or {@code text} unchanged
      */
     public static String paintByLeadingGlyph(String text, Style style) {
-        if (text.indexOf(0x1B) >= 0) {
+        if (text.indexOf(ESCAPE) >= 0) {
             return text;
         }
-        if (text.startsWith(Glyphs.CHECK + " ")) {
+        if (text.startsWith(DONE_MARK)) {
             return style.paint(Style.Role.DONE, text);
         }
         if (text.startsWith(Glyphs.CROSS + " ")) {

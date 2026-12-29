@@ -240,9 +240,9 @@ public final class EntryFlow {
         boolean onboarded = isMachineOnboarded(status);
         if (!onboarded) {
             if (wasAlive) {
-                out.println(MessageCatalogue.format(locale, "operator.entry.runtime_running", Map.of(VERSION, version)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.entry.runtime_running", Map.of(VERSION, version)), OperatorStyle.of(context)));
             } else {
-                out.println(MessageCatalogue.format(locale, "operator.entry.runtime_started", Map.of(VERSION, version)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.entry.runtime_started", Map.of(VERSION, version)), OperatorStyle.of(context)));
             }
             out.flush();
         }
@@ -650,8 +650,8 @@ public final class EntryFlow {
 
         EntryResult result;
         if (web.ssh()) {
-            out.println(MessageCatalogue.format(locale, "operator.entry.web_access",
-                                Map.of("url", LOOPBACK_URL_PREFIX + webPort)));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.entry.web_access",
+                                Map.of("url", LOOPBACK_URL_PREFIX + webPort)), OperatorStyle.of(context)));
             var pairing = issueOrReport(runtime, webPort, PairingVerb.PAIR, out, locale);
             if (pairing == null) {
                 return new EntryResult(status, badges, null, null, consoleBadges);
@@ -661,13 +661,13 @@ public final class EntryFlow {
         } else {
             var pairedDevice = findPairedBrowser(runtime, locale);
             if (pairedDevice != null) {
-                out.println(MessageCatalogue.format(locale, "operator.entry.web_app_paired",
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.entry.web_app_paired",
                                     Map.of("url", LOOPBACK_URL_PREFIX + webPort,
-                                                        KEY_LABEL, TerminalSanitizer.sanitizeLine(pairedDevice))));
+                                                        KEY_LABEL, TerminalSanitizer.sanitizeLine(pairedDevice))), OperatorStyle.of(context)));
                 result = new EntryResult(status, badges, null, LOOPBACK_URL_PREFIX + webPort, consoleBadges);
             } else {
-                out.println(MessageCatalogue.format(locale, "operator.entry.web_access",
-                                    Map.of("url", LOOPBACK_URL_PREFIX + webPort)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.entry.web_access",
+                                    Map.of("url", LOOPBACK_URL_PREFIX + webPort)), OperatorStyle.of(context)));
                 var pairing = issueOrReport(runtime, webPort, PairingVerb.OPEN, out, locale);
                 if (pairing == null) {
                     return new EntryResult(status, badges, null, null, consoleBadges);
@@ -713,8 +713,8 @@ public final class EntryFlow {
         var url = pairing.url();
         try {
             context.openBrowser(URI.create(url));
-            out.println(MessageCatalogue.format(locale, "operator.entry.browser_opened",
-                                Map.of("minutes", pairing.validMinutes(context.clock()))));
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.entry.browser_opened",
+                                Map.of("minutes", pairing.validMinutes(context.clock()))), OperatorStyle.of(context)));
             out.println(MessageCatalogue.format(locale, "operator.entry.browser_url", Map.of("url", url)));
             out.println(MessageCatalogue.format(locale, "operator.entry.browser_code",
                                 Map.of("code", pairing.code(), "time", pairing.validUntil(context.clock()))));

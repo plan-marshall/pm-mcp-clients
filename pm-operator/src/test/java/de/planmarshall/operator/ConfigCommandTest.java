@@ -381,6 +381,8 @@ class ConfigCommandTest {
                             () -> assertFalse(text.contains("credentials.store"), text));
     }
 
+    @Test
+    @DisplayName("config show selects one key and leaves with 1 when it is not set")
     void configShowSelectsOneKey() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/config".equals(request.target())) {
@@ -1591,7 +1593,7 @@ class ConfigCommandTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
-                            () -> assertTrue(text.contains("plan_defaults.landing"), text),
+                            () -> assertTrue(text.contains("  Landing   Pull request   team   overrides machine"), text),
                             () -> assertFalse(text.contains("web.port"), text));
 
         out.getBuffer().setLength(0);

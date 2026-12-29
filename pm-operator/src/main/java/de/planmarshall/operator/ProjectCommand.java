@@ -221,7 +221,7 @@ public final class ProjectCommand implements Callable<Integer> {
         @Option(names = "--pilot", description = "Enrol the project in pilot mode (the lifecycle gate)")
         boolean pilot;
 
-        @Option(names = "--no-input", description = "Non-interactive mode")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         AddCommand(OperatorContext context) {
@@ -464,9 +464,9 @@ public final class ProjectCommand implements Callable<Integer> {
             try {
                 if (step != null && !step.isBlank()) {
                     var frame = source.choose(step);
-                    out.println(MessageCatalogue.format(locale, "project.setup.step_line",
+                    out.println(OperatorStyle.done(MessageCatalogue.format(locale, "project.setup.step_line",
                                         Map.of("step", OutputSafety.stripControlSequences(step),
-                                                            TITLE, dialogue.title(frame))));
+                                                            TITLE, dialogue.title(frame))), OperatorStyle.of(context)));
                     out.flush();
                     return 0;
                 }
@@ -496,7 +496,7 @@ public final class ProjectCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Project ID")
+        @Parameters(index = "0", description = HelpTexts.PROJECT_ID)
         String projectId = "";
 
         @Option(names = "--off", description = "Remove favourite mark")
@@ -519,8 +519,8 @@ public final class ProjectCommand implements Callable<Integer> {
             if (response.status() == 200 || response.status() == 204) {
                 var locale = context.clientEnvironment().locale();
                 var state = text(locale, off ? "operator.project.favourite.off" : "operator.project.favourite.on");
-                out.println(MessageCatalogue.format(locale, "operator.project.favourite.done",
-                                    Map.of(PARAM_PROJECT, sanitizedId, "state", state)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.project.favourite.done",
+                                    Map.of(PARAM_PROJECT, sanitizedId, "state", state)), OperatorStyle.of(context)));
                 out.flush();
                 return 0;
             }
@@ -537,7 +537,7 @@ public final class ProjectCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Project ID")
+        @Parameters(index = "0", description = HelpTexts.PROJECT_ID)
         String projectId = "";
 
         @Option(names = "--reason", description = "Reason for releasing project")
@@ -550,7 +550,7 @@ public final class ProjectCommand implements Callable<Integer> {
         @Option(names = "--force", description = "Force release even if short landings are pending")
         boolean force;
 
-        @Option(names = "--no-input", description = "Non-interactive mode")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         ReleaseCommand(OperatorContext context) {
@@ -591,8 +591,8 @@ public final class ProjectCommand implements Callable<Integer> {
             var path = PROJECTS_API + safeId + "/release";
             var response = context.runtime(true).send(HttpRequest.json("POST", path, req.toJson()));
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "operator.project.release.done",
-                                    Map.of(PARAM_PROJECT, sanitizedId)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.project.release.done",
+                                    Map.of(PARAM_PROJECT, sanitizedId)), OperatorStyle.of(context)));
                 out.flush();
                 return 0;
             }
@@ -724,13 +724,13 @@ public final class ProjectCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Project ID")
+        @Parameters(index = "0", description = HelpTexts.PROJECT_ID)
         String projectId = "";
 
         @Option(names = {"-y", "--yes"}, description = "Confirm unenrolment without interactive prompt")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Non-interactive mode")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         UnenrolCommand(OperatorContext context) {
@@ -771,7 +771,7 @@ public final class ProjectCommand implements Callable<Integer> {
             var path = PROJECTS_API + safeId + "/unenrol";
             var response = context.runtime(true).send(HttpRequest.json("POST", path, request.toJson()));
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "enrolment.unenrol.done", Map.of("id", sanitizedId)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "enrolment.unenrol.done", Map.of("id", sanitizedId)), OperatorStyle.of(context)));
                 out.flush();
                 return 0;
             }
