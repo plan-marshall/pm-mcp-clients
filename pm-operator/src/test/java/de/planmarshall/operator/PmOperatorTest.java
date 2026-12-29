@@ -597,7 +597,7 @@ class PmOperatorTest {
                 }
             });
 
-            assertEquals(0, run("web", "open", "--pair"));
+            assertEquals(0, run("web", "open", "--pair", "--yes"));
             assertEquals(1, openedUris.size());
             assertEquals("http://127.0.0.1:7420/pair#code=FORCE-1", openedUris.get(0).toString());
             assertTrue(out.toString().contains("✓ Browser opened: http://127.0.0.1:7420/pair#code=FORCE-1"));
@@ -619,7 +619,7 @@ class PmOperatorTest {
                 }
             });
 
-            assertEquals(0, run("web", "open"));
+            assertEquals(0, run("web", "open", "--yes"));
             assertTrue(out.toString().contains("– No browser opened: simulated browser failure"));
             assertTrue(out.toString().contains("Open manually: http://127.0.0.1:7420/pair#code=MANUAL-1"), out.toString());
         }
@@ -637,7 +637,7 @@ class PmOperatorTest {
                 }
             });
 
-            var code = run("web", "open");
+            var code = run("web", "open", "--yes");
 
             assertAll(
                                 () -> assertNotEquals(0, code, "a refused code fails the verb: " + out),
