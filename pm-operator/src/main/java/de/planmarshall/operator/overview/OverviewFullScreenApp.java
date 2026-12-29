@@ -1943,7 +1943,7 @@ public final class OverviewFullScreenApp {
                             : line;
     }
 
-    static boolean isStructuralChange(String name) {
+    public static boolean isStructuralChange(String name) {
         return name.startsWith("project.") || name.startsWith("phase.") || name.startsWith("scope.")
                             || name.startsWith("hold.") || name.startsWith("condition.") || name.startsWith("task.")
                             || STRUCTURAL_EVENTS.contains(name);

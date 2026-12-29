@@ -688,7 +688,7 @@ Needs you · 2
  2 Decide  Q-042 Where does the list of unsent bookings stand?       1 h 28 min
            See what is not sent yet                                answer Q-042
 
-! 2  ferry-booking · 3 plans · 1 epic
+!    ferry-booking · needs you: 2 · 3 plans · 1 epic
      See what is not sent yet                  ! waits for you      1 h 28 min
        outline · 1 h 45 min in all
      Bookings survive a lost connection        ! waits for you      2 h 30 min
@@ -700,10 +700,12 @@ Needs you · 2
 
 * The list of what needs the operator stands first, every item as a numbered row of `needs` with its command (xref:04-console.adoc#pushed[What the Runtime Pushes]); the running work follows as a tree.
 * The same rows, in the same order, as words: the state is its sentence with its time (link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence]), and no meaning is in a colour or a glyph alone.
+* A project's row is its name and its facts, each behind a separator: what needs the operator as a worded count (`needs you: 2`, German `braucht dich: 2`, as the explorer writes it), then its plans and epics; a project without a fact is its name alone, without a separator. A setup that needs the operator counts as one need.
+* Until the runtime serves the time record of a plan, a plan's row is the word `plan`, its title, its phase, and its state with the time in that phase (`execute · waiting for you · 1 h 28 min`), whole at every width; the title column is as wide as the longest title, at most 30 cells, and a longer title stands whole and moves only its own row.
 * A project's and an epic's mark stands first in its row as its letters in brackets (`[CL]`, `[RH]`); colour is optional and never needed to tell two apart.
 * A plan's own pull request is printed by its number and its URL, the URL on a line of its own, so that it can be opened from the scrollback.
 * By default the tree is the view by plan: plans flat, each naming its epic. `status --by epic` prints the view by epic: the epics with their running and staged plans, and their plans below them; `status --project <id>` prints one project; `status --ended` prints the ended work (<<ended>>).
-* The tree is printed once; it is the view of a screen reader, of a terminal without cursor control, and of a narrow one.
+* The tree is printed once; it is the view of a screen reader, of a terminal without cursor control, and of a narrow one. `status --watch` prints it again whenever the work or the runtime's line changes (the events that redraw the full-screen view, and those of `system --watch`), says after the first print that it watches and how it ends (`operator.watch.following`), and goes on until the runtime ends the stream (exit `0`) or `Ctrl+C` (exit `130`); a stream that cannot be opened is a refusal on stderr with exit `1`.
 
 [#ended]
 == Ended Work

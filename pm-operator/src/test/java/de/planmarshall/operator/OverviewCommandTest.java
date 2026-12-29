@@ -516,9 +516,9 @@ class OverviewCommandTest {
         assertTrue(output.contains("Runtime pm-mcpd 0.9.1, running since 08:14 · 2 workers"));
 
         // Attention markers
-        assertTrue(output.contains("! 2  pm-mcp-clients · 3 plans · 1 epic"));
+        assertTrue(output.contains("!    pm-mcp-clients · needs you: 2 · 3 plans · 1 epic"), output);
         assertTrue(output.contains("pm-mcp-core · 2 plans"));
-        assertTrue(output.contains("! 1  plan-marshall · setup needs you"));
+        assertTrue(output.contains("!    plan-marshall · needs you: 1 · setup needs you"), output);
 
         // Plans in pm-mcp-clients
         assertTrue(output.lines().anyMatch(line -> line.contains("! decision plan  ")

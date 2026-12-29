@@ -472,7 +472,7 @@ class StatusCommandTest {
                             List.of(), null));
 
         int exitCode = executeAt(now, "status");
-        var lines = out.toString().lines().toList();
+        var lines = out.toString().lines().map(TestText::plain).toList();
         var row = lines.stream().filter(line -> line.contains(title)).findFirst().orElse("");
         var details = lines.stream().filter(line -> line.contains(epicTitle)).findFirst().orElse("");
 

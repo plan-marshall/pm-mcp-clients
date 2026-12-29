@@ -34,6 +34,7 @@ import de.planmarshall.api.system.WorkerMetric;
 import de.planmarshall.api.system.WorkerState;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 
@@ -56,6 +57,8 @@ public final class SystemView {
     public static final String DOT = Glyphs.SEP;
 
     /** The column of a figure's label in the printed view. */
+    /** The least width of the label column of the model rows. */
+    private static final int MODEL_LABEL_WIDTH = 22;
     private static final String LABEL_FORMAT = "%-9s ";
 
     /** The indent of a detail line in the printed view. */
@@ -512,9 +515,18 @@ public final class SystemView {
      * @return one line per model or per role
      */
     public static List<String> modelLines(String locale, List<ModelMetric> models, @Nullable String groupBy) {
+        var groups = grouped(models, groupBy);
+        // Each column is as wide as its longest cell, and the count of calls stands right-aligned,
+        // so that the models can be compared downwards.
+        int labelWidth = MODEL_LABEL_WIDTH;
+        int callsWidth = 0;
+        for (var entry : groups.entrySet()) {
+            labelWidth = Math.max(labelWidth, TuiLayout.displayWidth(entry.getKey()));
+            callsWidth = Math.max(callsWidth, TuiLayout.displayWidth(callsCell(locale, entry.getValue())));
+        }
         var lines = new ArrayList<String>();
-        for (var entry : grouped(models, groupBy).entrySet()) {
-            lines.add(modelLine(locale, entry.getKey(), entry.getValue()));
+        for (var entry : groups.entrySet()) {
+            lines.add(modelLine(locale, entry.getKey(), entry.getValue(), labelWidth, callsWidth));
         }
         return lines;
     }
@@ -547,10 +559,21 @@ public final class SystemView {
      * @return the models' line
      */
     public static String modelLine(String locale, String label, List<ModelMetric> models) {
+        return modelLine(locale, label, models, MODEL_LABEL_WIDTH, 0);
+    }
+
+    private static String callsCell(String locale, List<ModelMetric> models) {
         var totals = totals(models.stream().map(ModelTotals::of).toList());
-        var calls = MessageCatalogue.format(locale, "system.models.line",
-                            Map.of(PARAM_CALLS, totals.calls(), PARAM_TOKENS, modelTokensText(locale, totals, models)));
-        var line = String.format(Locale.ROOT, "%-22s %s", label, calls);
+        return MessageCatalogue.format(locale, "system.models.calls", Map.of(PARAM_CALLS, totals.calls()));
+    }
+
+    private static String modelLine(String locale, String label, List<ModelMetric> models, int labelWidth,
+                        int callsWidth) {
+        var totals = totals(models.stream().map(ModelTotals::of).toList());
+        var calls = callsCell(locale, models);
+        var line = label + " ".repeat(Math.max(0, labelWidth - TuiLayout.displayWidth(label))) + " "
+                            + " ".repeat(Math.max(0, callsWidth - TuiLayout.displayWidth(calls))) + calls
+                            + "   " + modelTokensText(locale, totals, models);
         var extras = new ArrayList<String>(2);
         if (totals.errors() > 0) {
             extras.add(MessageCatalogue.format(locale, "system.models.error", Map.of(PARAM_COUNT, totals.errors())));

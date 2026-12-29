@@ -33,7 +33,7 @@ What the system view shows and what the acts on the runtime do is link:../shared
   runtime upgrade --notes                         the release notes of the newest version known
 ----
 
-* *`system`* is a read, like `status`, and no operator verb: in the console it opens the full-screen view (<<full-screen>>), as a shell command, or where the full-screen view is not available, it prints the view once (<<print>>); `--watch` prints it again as figures change, as `status --watch` does. `--window` and `--by` choose the models' window and grouping (default `hour` and `model`), `--project` one project.
+* *`system`* is a read, like `status`, and no operator verb: in the console it opens the full-screen view (<<full-screen>>), as a shell command, or where the full-screen view is not available, it prints the view once (<<print>>); `--watch` prints it again as figures change, as `status --watch` does: on the events `system.metrics`, `runtime.draining` and `runtime.drain_withdrawn` of the runtime's stream. After the first print it says that it watches and how it ends (`operator.watch.following`); it goes on until the runtime ends the stream (exit `0`) or `Ctrl+C` (exit `130`). A stream that cannot be opened is a refusal on stderr with exit `1`, never a silent end. `--window` and `--by` choose the models' window and grouping (default `hour` and `model`), `--project` one project.
 * *`runtime stop|restart|upgrade`* are operator verbs: privileged requests of the operator's channel, refused without the operator checks (exit code `4`; xref:04-console.adoc#console-security[The Operator Checks]). Each shows its confirmation (`runtime.confirm-stop`, `runtime.confirm-upgrade`) as a dialogue; `--when-done` or `--now` answer its choice of when. With `--no-input` and no `--when-done` or `--now`, the verb stops at the choice with exit code `3`, as every direct verb (xref:01-commands.adoc#direct-verbs[A Direct Verb Runs a Sub-Workflow]). The confirmation asks nothing else, so there is no `--yes`: accepting it means answering its choice of when.
 * *`runtime upgrade --check`* asks the consent `check_updates` where it is not remembered (`runtime.update-consent`; `--consent check_updates` answers it for this run) and prints the answer (`runtime.check-update`); `runtime upgrade` without a version upgrades to the newest version known and checks first where none is.
 * *`drain`* is the signal of the specification: it signals the process recorded in `state/runtime.json` and sends no request to the runtime's API, so it works when the runtime does not answer; it asks nothing, runs without the operator checks, has no options, and cannot be withdrawn (`drain --withdraw` is a usage error, exit `2`). Without a record, or with one whose process is gone, it signals nothing, prints `operator.drain.not_running`, and exits `0`. A process is signalled only when the record carries a start instant and the process reports an equal one, to the second: otherwise — no start instant recorded, none reported by the process, or a different one — it signals nothing, prints `operator.drain.not_identifiable`, and exits `1`. Otherwise it prints `operator.drain.signalled` and waits for the exit, at most the drain timeout of `machine-config.json` plus the grace period plus `10` seconds (link:../../../../pm-mcp-core/doc/specification/timeouts/02-runtime-leases-operator-web.adoc#drain-timeout[Timeouts & Budgets, Drain Timeout]): the exit prints `operator.drain.ended`, the bound prints `operator.system.still_draining`, both with exit `0`. A drain ends with the last of what it waits for: its last step leaves draining for what follows it, which for the signal is the stop and the exit (link:../shared/system.adoc#draining[System, While It Stops]). A refusal of `runtime stop` because the runtime does not answer names it (`operator.system.not_answering`).
@@ -63,19 +63,20 @@ Jobs      locks  3 held
           build  1 of 2 slots · 1 queued
           test  0 of 1 slot
 Models    Last hour · per model · 172 calls · tokens ≥ 5.63 M (≥ 5.10 M in · ≥ 0.53 M out)
-          claude:opus-4.5        42 calls   tokens 2.02 M (1.90 M in · 0.12 M out)   1 retry
+          claude:opus-4.5         42 calls   tokens 2.02 M (1.90 M in · 0.12 M out)   1 retry
           claude:sonnet-4.5      118 calls   tokens 3.61 M (3.20 M in · 0.41 M out)
-          codex:gpt-5            12 calls   tokens not measured: not reported by codex   1 error
+          codex:gpt-5             12 calls   tokens not measured: not reported by codex   1 error
 Cleanup   due: 12 plans · 2 epics · 40 logs · frees 1.9 GB
           4 kept for good · last sweep today 03:00
-plans · cleanup · system --window today · system --by role
+→ more: plans · cleanup · system --window today · system --by role
 pm ›
 ----
 
 * The same parts in the same order as link:../shared/system.adoc#view[System, The System View], as words: no meaning is in a colour or a glyph alone, a figure not available says so with its reason.
 * *The first line states the lifecycle* while there is one, in the words of link:../shared/system.adoc#state-line[System, The State of the Runtime]: `draining · 2 left`, `stopping`, `upgrading`, `stopped`. While the runtime runs, the line is left out.
+* *Columns*: the rows of the models stand in columns as wide as their longest cell, the count of calls right-aligned, so that the models can be compared downwards.
 * *One line per fact*: each job kind states its slots on its own line and the locks theirs; a model whose calls reported no usage says `tokens not measured` once, with the harness that left them out (`system.models.not_measured`).
-* *One step* is a command: the last line names the commands of the figures that lead somewhere (link:../shared/system.adoc#one-step[System, One Step to What a Figure Counts]); `plans` opens the overview of running work, `plan <plan_id>` a plan at its task or job, `cleanup` the cleanup job (xref:26-cleanup.adoc[Cleanup]).
+* *One step* is a command: the last line, introduced as `→ more:` (German `→ mehr:`), names the commands of the figures that lead somewhere (link:../shared/system.adoc#one-step[System, One Step to What a Figure Counts]); `plans` opens the overview of running work, `plan <plan_id>` a plan at its task or job, `cleanup` the cleanup job (xref:26-cleanup.adoc[Cleanup]).
 * *Models* print tokens and never money: the total with its split, in the number format of link:../shared/texts-and-languages.adoc#numbers[Texts and Languages, Numbers]; a total over calls not measured is a floor with `≥` and the count of those calls (link:../shared/system.adoc#models[System, The Models]). The line names the window and the grouping (`Last hour · per model`, `Today · per role`). `?` on a line prints its raw components as the harness reported them: input, cache read, cache write, output, reasoning, each `not reported` where the harness does not report it.
 * `--project <project_id>` prints the work of that project; without it, every project's together, and a project still recovering says `recovering`.
 
@@ -105,9 +106,9 @@ plan-marshall  System · pm-mcpd 0.9.1                                          
           build  1 of 2 slots · 1 queued
           test  0 of 1 slot
   Models    Last hour · per model · 172 calls · tokens ≥ 5.63 M (≥ 5.10 M in · ≥ 0.53 M out)
-          claude:opus-4.5        42 calls   tokens 2.02 M (1.90 M in · 0.12 M out)   1 retry
+          claude:opus-4.5         42 calls   tokens 2.02 M (1.90 M in · 0.12 M out)   1 retry
           claude:sonnet-4.5      118 calls   tokens 3.61 M (3.20 M in · 0.41 M out)
-          codex:gpt-5            12 calls   tokens not measured: not reported by codex   1 error
+          codex:gpt-5             12 calls   tokens not measured: not reported by codex   1 error
   Cleanup   due: 12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project · frees 1.9 GB
           4 kept for good · last sweep today 03:00
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
