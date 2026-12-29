@@ -99,6 +99,24 @@ class AnswerMultipartTest {
     }
 
     @Test
+    @DisplayName("an option with a trade-off and a consequence shows both, the trade-off first")
+    void optionShowsTradeOffAndConsequence() throws Exception {
+        var tradeOff = words();
+        var consequence = words();
+        serve("Q-001", costlyEnvelope().replace("\"consequences\": \"Old clients break\"",
+                            "\"tradeoff_description\": \"" + tradeOff + "\", \"consequences\": \"" + consequence + "\""),
+                            false);
+
+        run("2\n\n", "answer", "Q-001", "-i");
+
+        var rendered = out.toString();
+        var traded = rendered.indexOf(tradeOff);
+        var follows = rendered.indexOf("Follows: " + consequence);
+        assertTrue(traded >= 0, rendered);
+        assertTrue(follows > traded, rendered);
+    }
+
+    @Test
     @DisplayName("back keeps the earlier answer and Enter re-confirms it")
     void backKeepsEarlierAnswer() throws Exception {
         serve("Q-012", threePartEnvelope(), true);

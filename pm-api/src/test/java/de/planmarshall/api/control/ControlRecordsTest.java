@@ -343,6 +343,27 @@ class ControlRecordsTest {
     }
 
     @Test
+    @DisplayName("an epic's hold carries the plan its end_plan ends, and a hold without one writes none")
+    void holdNamesThePlanItsEndEnds() throws Exception {
+        var plan = somePlanId();
+        var epic = "e-" + somePlanId();
+        var document = JsonTree.write(Map.of("hold_id", someHoldId(), "subject_id", epic, "subject_kind", "epic",
+                "kind", "held", "cause", "plan_held", "attempts", 0, "acts", List.of("retry", "end_plan"),
+                "plan_id", plan));
+        var without = JsonTree.write(Map.of("hold_id", someHoldId(), "subject_id", epic, "subject_kind", "epic",
+                "kind", "held", "cause", "plan_held", "attempts", 0, "acts", List.of("retry")));
+
+        var parsed = HoldRecord.fromJson(document);
+
+        assertAll(
+                () -> assertEquals(epic, parsed.subjectId()),
+                () -> assertEquals(plan, parsed.toMap().get("plan_id")),
+                () -> assertEquals(parsed, HoldRecord.fromJson(parsed.toJson())),
+                () -> assertFalse(HoldRecord.fromJson(without).toMap().containsKey("plan_id"))
+        );
+    }
+
+    @Test
     @DisplayName("a hold written without since and awaited still reads, and writes neither")
     void holdWithoutSinceAndAwaited() throws Exception {
         var cause = Generators.nonBlankStrings().next();

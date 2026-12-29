@@ -405,6 +405,43 @@ class WorkChatDialogueTest {
                                 () -> assertEquals(List.of(line1 + "\n" + line2), turnTexts, turnTexts.toString()));
         }
 
+        @ParameterizedTest(name = "[{0}]")
+        @ValueSource(strings = {"fix C:\\temp\\%s", "%s !!", "%s !$"})
+        @DisplayName("a message with a backslash or an exclamation mark is sent as it was typed")
+        void messageArrivesAsTyped(String pattern) throws Exception {
+            var subject = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+            var message = pattern.formatted(Generators.letterStrings(5, 9).next());
+            var turnTexts = new CopyOnWriteArrayList<String>();
+            var base = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},";
+            var initial = base + "\"turns\":[]}";
+            var replied = base + "\"turns\":["
+                                + chatTurnJson("T-1", "operator", "sent", "2026-10-16T10:01:00Z") + ","
+                                + chatTurnJson("T-2", "replan", "received", "2026-10-16T10:01:01Z") + "]}";
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/chat")) {
+                    response.json(200, turnTexts.isEmpty() ? initial : replied);
+                } else if (path.endsWith("/chat/turns")) {
+                    if (JsonTree.parse(request.bodyText()) instanceof Map<?, ?> map && map.get("text") instanceof String txt) {
+                        turnTexts.add(txt);
+                    }
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            virtual.type(message + "\n\nq\n");
+            virtual.endOfInput();
+            var out = new StringWriter();
+            virtual.alsoWriteTo(out);
+
+            WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
+
+            assertEquals(List.of(message), turnTexts, out.toString());
+        }
+
         @Test
         @DisplayName("new followed by y ends the current chat, opens a fresh one, and prints control.chat.ended")
         void newConfirmed() throws Exception {

@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -44,6 +45,7 @@ import de.planmarshall.api.control.ReviewItemAction;
 import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.json.JsonFormatException;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -804,6 +806,66 @@ class ControlDialoguesTest {
                             () -> assertEquals(sent, server.requests().stream()
                                                 .filter(request -> "/api/v1/epics/e/holds/H-7/resolve".equals(request.target()))
                                                 .count(), text));
+    }
+
+    @ParameterizedTest(name = "plan named: {0}")
+    @CsvSource({"true, 'Ends plan %s; it cannot be continued. The epic stays held until you unblock it.'",
+        "false, 'Ends the plan; it cannot be continued. The epic stays held until you unblock it.'"})
+    @DisplayName("ending a plan through an epic's hold names the plan and what the epic does, before it asks")
+    void epicHoldNamesWhatFollowsTheEndOfItsPlan(boolean named, String sentence) throws Exception {
+        var plan = "p-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var server = fixture.start((request, response) -> {
+            if ("/api/v1/epics/e/holds".equals(request.target())) {
+                response.json(200, """
+                                    [{"hold_id":"H-7","subject_id":"e","subject_kind":"epic","kind":"held"%s,
+                                      "cause":"its plan is held","attempts":0,"acts":["retry","end_plan"]}]
+                                    """.formatted(named ? ",\"plan_id\":\"" + plan + "\"" : ""));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        virtual.type("n\n");
+
+        assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "epic", "e", "H-7", "end_plan", false),
+                            out.toString());
+
+        var text = TestText.plain(out.toString()).replaceAll("\\s+", " ");
+        assertAll(
+                            () -> assertTrue(text.contains(sentence.formatted(plan)), text),
+                            () -> assertFalse(resolved(server), server.requests().toString()));
+    }
+
+    @Test
+    @DisplayName("ending the epic through a plan's hold names what follows before it asks")
+    void planHoldNamesWhatFollowsTheEndOfTheEpic() throws Exception {
+        var server = serveHolds(new HoldResolutionResult("H-4", true, null, "p"), """
+                            [{"hold_id":"H-4","subject_id":"p","kind":"held","cause":"its epic is held",
+                              "attempts":0,"acts":["retry","cancel_epic"]}]
+                            """);
+        virtual.type("n\n");
+
+        assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "plan", "p", "H-4", "cancel_epic", false),
+                            out.toString());
+
+        var text = TestText.plain(out.toString()).replaceAll("\\s+", " ");
+        assertAll(
+                            () -> assertTrue(text.contains("End the epic?"), text),
+                            () -> assertTrue(text.contains("the epic is archived as cancelled"), text),
+                            () -> assertFalse(resolved(server), server.requests().toString()));
+    }
+
+    @ParameterizedTest(name = "{0} / {1}")
+    @CsvSource({"en, operator.actions.hold.confirm_accept, the epic goes on with it, the plan",
+        "en, operator.actions.hold.confirm_cancel_run, the epic takes the cancelled run, the plan",
+        "de, operator.actions.hold.consent_explain, das Epic bleibt aufgehalten, der Plan",
+        "de, operator.actions.hold.left_held, Es wird noch aufgehalten., ihn"})
+    @DisplayName("the texts of a hold speak of the epic where an epic is held")
+    void holdTextsSpeakOfTheEpic(String locale, String key, String expected, String absent) {
+        var text = MessageCatalogue.format(locale, key, Map.of("kind", "epic", "plan", "e"));
+
+        assertAll(
+                            () -> assertTrue(text.contains(expected), text),
+                            () -> assertFalse(text.contains(absent), text));
     }
 
     /** Serves an epic held by one hold that offers the given act. */

@@ -44,6 +44,7 @@ import org.jline.reader.impl.LineReaderImpl;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.http.SseEvent;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -994,6 +995,25 @@ class PmConsoleTest {
                             () -> assertEquals(1, renamed.size(), server.requests().toString()),
                             () -> assertTrue(renamed.getFirst().bodyText().contains("\"label\":\"" + label + "\""),
                                                 renamed.getFirst().bodyText()));
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"C:\\temp\\%s", "%s!!", "%s!$"})
+    @DisplayName("a line with a backslash or an exclamation mark reaches the verb as it was typed")
+    void typedLineReachesTheVerbUnchanged(String pattern) throws Exception {
+        var server = serveOnboarded();
+        var label = pattern.formatted(Generators.letterStrings(3, 8).next());
+        var outStream = new ByteArrayOutputStream();
+
+        new PmConsole(consoleContext("status\nweb devices rename dev-1 " + label + "\nexit\n", outStream)).run();
+
+        var renamed = server.requests().stream()
+                            .filter(recorded -> "PUT".equals(recorded.method())
+                                                && "/api/v1/web/devices/dev-1".equals(recorded.target()))
+                            .map(recorded -> JsonTree.parse(recorded.bodyText()) instanceof Map<?, ?> body
+                                                ? body.get("label") : null)
+                            .toList();
+        assertEquals(List.of(label), renamed, outStream.toString(StandardCharsets.UTF_8));
     }
 
     @Test
