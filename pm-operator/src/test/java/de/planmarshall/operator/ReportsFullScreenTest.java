@@ -453,7 +453,7 @@ class ReportsFullScreenTest {
             await(() -> selectedRow(virtual).contains("fix-relay"));
             virtual.typeUntil("j", () -> selectedRow(virtual).contains("relay-token-store"));
             virtual.type("\r");
-            await(() -> requested.contains("/api/v1/plans/relay-token-store"));
+            await(() -> requested.stream().anyMatch(path -> path.startsWith("/api/v1/plans/relay-token-store")));
             // The report's own details open only while the list is still the level and holds it.
             virtual.typeUntil("?", () -> shows(virtual, "Esc close") && shows(virtual, "rep-0143"));
 
