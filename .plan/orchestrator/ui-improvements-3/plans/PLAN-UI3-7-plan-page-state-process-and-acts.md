@@ -133,6 +133,9 @@ Plan C of the design review: a person sees at once what a plan does, how long, a
      - While an epic is still being read, the reason beside _Next plan_ appears and goes again (`WorkControlPanel.svelte:253-263`).
      - While a decision is open in place, its one-column window takes the bracket keys and does nothing.
      - `components.adoc:154` names two callers of `showReason={false}`, the compact `ActionBar` is a third; the table of tones in `components-tags.adoc` lacks `landing` and `shipped`.
+   - From the landing of PLAN-UI3-14 and the open points decided on 2026-12-29:
+     - (major) The epic's settings show _Plans at once_ read-only and send the person to the project's settings, which count for later epics only. The design has it as a number field of at least 1, saved with `PUT /api/v1/epics/{epic_id}/settings` (`work-actions.adoc#epic-settings`; the mock serves it). Build the field; `control.epic.settings.scope_ways` goes.
+     - With a plan that can start and an unknown count of running plans the design starts it and asks nothing; the web app always asks (`WorkControlPanel.chooseEpic`), the terminal does it right.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
@@ -266,6 +269,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-web-app/src/lib/templates/WizardPage.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/PlanChanges.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/components/EpicSettingsDialog.test.ts`
 
 ## Dependencies and Sequencing
 
