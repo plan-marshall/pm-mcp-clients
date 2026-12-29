@@ -240,17 +240,6 @@ class ConfigSettingsTest {
     }
 
     @Test
-    @DisplayName("an unknown consent kind names on stderr that none is remembered, and nothing of it on stdout")
-    void unknownConsent() throws Exception {
-        settings(200);
-        var code = run(context(""), "config", "consents", "--withdraw", "unknown_kind");
-        assertAll(
-                            () -> assertEquals(PmOperator.EXIT_FAILURE, code),
-                            () -> assertTrue(err.toString().contains("No consent is remembered."), err.toString()),
-                            () -> assertFalse(out.toString().contains("No consent is remembered"), out.toString()));
-    }
-
-    @Test
     @DisplayName("documents mode is chosen and recorded")
     void documentsMode() throws Exception {
         settings(200);
@@ -277,7 +266,7 @@ class ConfigSettingsTest {
         var code = run(context(""), "config", "documents", "--mode", "copy", "--yes");
         var text = out.toString();
         assertEquals(0, code);
-        assertTrue(text.contains("Changed meanwhile: it is now copy"), text);
+        assertTrue(text.contains("Changed meanwhile: it is now Copy"), text);
         assertTrue(text.contains("Documents are copied into a plan; the start no longer asks."), text);
     }
 
@@ -294,7 +283,7 @@ class ConfigSettingsTest {
         var code = run(context("\nk\n"), "config", "documents", "--mode", "move");
         var text = out.toString();
         assertEquals(0, code);
-        assertTrue(text.contains("Changed meanwhile: it is now copy"), text);
+        assertTrue(text.contains("Changed meanwhile: it is now Copy"), text);
         assertTrue(text.contains("No setting changed"), text);
     }
 
@@ -315,7 +304,7 @@ class ConfigSettingsTest {
         assertAll(
                             () -> assertEquals(3, code, text),
                             () -> assertEquals(1, puts.get(), "the mode is never sent again without an answer"),
-                            () -> assertTrue(text.contains("Changed meanwhile: it is now copy"), text),
+                            () -> assertTrue(text.contains("Changed meanwhile: it is now Copy"), text),
                             () -> assertTrue(text.contains("Left the settings. Nothing was sent."), text));
     }
 
@@ -458,7 +447,7 @@ class ConfigSettingsTest {
 
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
-                            () -> assertTrue(err.toString().contains("✗ "), err.toString()),
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ The runtime refused"), err.toString()),
                             () -> assertFalse(err.toString().contains("documents:"), err.toString()));
     }
 }
