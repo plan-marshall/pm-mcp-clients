@@ -187,7 +187,7 @@ public final class PmConsole {
         this.noticeHold = context.noticeHold();
         this.webVerbs = new ConsoleWebVerbs(context);
         this.entryFlow = Objects.requireNonNull(entryFlow, "entryFlow");
-        this.machineSteps = entryFlow.aspects().size();
+        this.machineSteps = OnboardingSource.lastStepOf(entryFlow.aspects());
         this.refreshBound = Objects.requireNonNull(refreshBound, "refreshBound");
     }
 

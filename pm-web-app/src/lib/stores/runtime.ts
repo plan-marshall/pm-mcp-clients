@@ -52,6 +52,7 @@ import {
 } from '../navigation/rememberedPlace';
 import { currentLocale, t, translate } from '../i18n';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
+import { DONE_STEP, MACHINE_STEP_COUNT, UNSERVED_STEPS } from '../machineSteps';
 import { focusOpenedHeading } from '../navigation/openedHeading';
 import {
   actFailureReason,
@@ -379,13 +380,13 @@ export function deriveStepFromState(stateId?: string): number {
   // The mode screen stands before step 1: the bar marks no step there (onboarding.adoc, Frame).
   if (stateId.startsWith('onboard.mode') || stateId.startsWith('onboard.entry')) return 0;
   if (stateId.startsWith('language.')) return 1;
-  if (stateId.startsWith('harness.')) return 2;
-  if (stateId.startsWith('models.') || stateId.startsWith('catalogue.')) return 3;
-  if (stateId.startsWith('roles.')) return 4;
-  if (stateId.startsWith('store.')) return 5;
-  if (stateId.startsWith('providers.')) return 6;
-  if (stateId.startsWith('defaults.') || stateId.startsWith('plans.')) return 7;
-  if (stateId.startsWith('onboard.completed')) return 8;
+  if (stateId.startsWith('harness.')) return 3;
+  if (stateId.startsWith('models.') || stateId.startsWith('catalogue.')) return 4;
+  if (stateId.startsWith('roles.')) return 5;
+  if (stateId.startsWith('store.')) return 6;
+  if (stateId.startsWith('providers.')) return 7;
+  if (stateId.startsWith('defaults.') || stateId.startsWith('plans.')) return 8;
+  if (stateId.startsWith('onboard.completed')) return DONE_STEP;
   return 1;
 }
 
@@ -2795,8 +2796,9 @@ function applyOnboardingState(state: OnboardingState, seq: number): boolean {
  */
 export function completedStepNumbers(completedSteps: number): number[] {
   const numbers: number[] = [];
-  for (let step = 1; step <= Math.min(completedSteps, 7); step++) {
-    numbers.push(step);
+  for (let step = 1; step <= Math.min(completedSteps, MACHINE_STEP_COUNT); step++) {
+    // A step nothing serves was passed, never recorded: it has no summary to list or to open.
+    if (!UNSERVED_STEPS.has(step)) numbers.push(step);
   }
   return numbers;
 }

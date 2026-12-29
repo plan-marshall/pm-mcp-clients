@@ -310,7 +310,7 @@ describe('OnboardingView against the mock runtime states', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders the seven steps of the start screen in the message catalogue', () => {
+  it('renders the steps of the start screen in the message catalogue', () => {
     arrange(
       onboardingState({
         state: 'onboard.mode',
@@ -1942,15 +1942,15 @@ describe('OnboardingView against the mock runtime states', () => {
       onboardingState({
         state: 'onboard.completed',
         summary: 'This machine is ready',
-        completed_steps: 7,
+        completed_steps: 8,
         step_summaries: {
           '1': 'Deutsch, models English',
-          '2': 'Claude Code 2.4.1 (default), OpenCode 1.9.0',
-          '3': '3 models on 2 harnesses',
+          '3': 'Claude Code 2.4.1 (default), OpenCode 1.9.0',
+          '4': '3 models on 2 harnesses',
         },
         links: { settings: { href: '/api/v1/onboarding/settings', next: 'settings.choose' } },
       }),
-      7,
+      8,
     );
 
     render(OnboardingView);
@@ -1959,6 +1959,8 @@ describe('OnboardingView against the mock runtime states', () => {
     const completed = screen.getByTestId('completed-steps');
     expect(completed).toHaveTextContent('Deutsch, models English');
     expect(completed).toHaveTextContent('Claude Code 2.4.1 (default), OpenCode 1.9.0');
+    // The ecosystems were passed, never recorded: the list of what is recorded leaves them out.
+    expect(completed).not.toHaveTextContent('Ecosystems');
 
     // A runtime that sends the card's own title as the summary does not print it twice.
     expect(screen.getByTestId('completed-summary')).toHaveTextContent('Machine setup is complete.');

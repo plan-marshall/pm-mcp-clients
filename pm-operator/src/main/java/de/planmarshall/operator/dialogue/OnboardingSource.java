@@ -56,7 +56,7 @@ public final class OnboardingSource implements StateDialogue.Source {
      * @param aspects the machine onboarding aspects
      */
     public OnboardingSource(RuntimeClient runtime, OperatorGate gate, List<OnboardingAspect> aspects) {
-        this(runtime, gate, aspects, Objects.requireNonNull(aspects, "aspects").size());
+        this(runtime, gate, aspects, lastStepOf(Objects.requireNonNull(aspects, "aspects")));
     }
 
     /**
@@ -73,6 +73,17 @@ public final class OnboardingSource implements StateDialogue.Source {
         this.gate = Objects.requireNonNull(gate, "gate");
         this.aspects = List.copyOf(Objects.requireNonNull(aspects, "aspects"));
         this.totalSteps = totalSteps;
+    }
+
+    /**
+     * The number of steps of a run over the given aspects: the step of its last aspect. A step of the
+     * first run whose aspect the list does not carry (step 2, the ecosystems) counts all the same.
+     *
+     * @param aspects the machine onboarding aspects
+     * @return the run's number of steps
+     */
+    public static int lastStepOf(List<OnboardingAspect> aspects) {
+        return aspects.stream().mapToInt(OnboardingAspect::step).max().orElse(0);
     }
 
     /**

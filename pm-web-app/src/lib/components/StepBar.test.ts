@@ -10,13 +10,33 @@ import StepBar from './StepBar.svelte';
  */
 
 describe('StepBar', () => {
-  it('renders all 7 onboarding steps with navigation aria-label', () => {
+  it('renders the eight steps of the design in their order, and Done', () => {
     render(StepBar, { props: { activeStep: 1 } });
     const nav = screen.getByRole('navigation');
     expect(nav).toBeInTheDocument();
 
-    const items = screen.getAllByRole('listitem');
-    expect(items).toHaveLength(8);
+    const labels = screen
+      .getAllByRole('listitem')
+      .map((item) => item.querySelector('.step-bar__label')?.textContent);
+    expect(labels).toEqual([
+      'Language',
+      'Ecosystems',
+      'Harnesses',
+      'Models',
+      'Roles',
+      'Credentials',
+      'Providers',
+      'Plans',
+      'Done',
+    ]);
+  });
+
+  it('shows the ecosystems as a passed step that nothing opens', () => {
+    render(StepBar, { props: { activeStep: 4, completedSteps: [1, 3] } });
+
+    // No state of the ecosystems is served here, so the step has no summary to open.
+    expect(screen.queryByTestId('step-button-2')).toBeNull();
+    expect(screen.getByTestId('step-button-3')).toBeInTheDocument();
   });
 
   it('marks active step and done steps correctly', () => {

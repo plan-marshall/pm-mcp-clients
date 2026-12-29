@@ -20,6 +20,7 @@ import {
   checkUrlHashForCode,
   createDecisionAnnouncer,
   DECISION_BURST_MS,
+  completedStepNumbers,
   deriveStepFromState,
   handleRuntimeEvent,
   initRuntime,
@@ -2560,18 +2561,23 @@ describe('the onboarding step of a state', () => {
     ['onboard.mode', 0],
     ['onboard.entry', 0],
     ['language.choose', 1],
-    ['harness.choose', 2],
-    ['models.choose', 3],
-    ['catalogue.review', 3],
-    ['roles.assign', 4],
-    ['store.choose', 5],
-    ['providers.verify', 6],
-    ['defaults.review', 7],
-    ['plans.defaults', 7],
-    ['onboard.completed', 8],
+    ['harness.choose', 3],
+    ['models.choose', 4],
+    ['catalogue.review', 4],
+    ['roles.assign', 5],
+    ['store.choose', 6],
+    ['providers.verify', 7],
+    ['defaults.review', 8],
+    ['plans.defaults', 8],
+    ['onboard.completed', 9],
     ['onboard.summary', 1],
   ] as [string | undefined, number][])('places %s on step %i', (state, step) => {
     expect(deriveStepFromState(state)).toBe(step);
+  });
+
+  it('numbers the done steps to the eighth and leaves out the ecosystems, which nothing serves', () => {
+    expect(completedStepNumbers(2)).toEqual([1]);
+    expect(completedStepNumbers(12)).toEqual([1, 3, 4, 5, 6, 7, 8]);
   });
 
   it('applies the state the automatic run reports, and keeps it when the run is refused', async () => {
@@ -2586,15 +2592,15 @@ describe('the onboarding step of a state', () => {
     await startOnboardingAuto();
 
     // Assert
-    expect(get(runtimeStore).activeStep).toBe(4);
-    expect(get(runtimeStore).completedSteps).toBe(3);
+    expect(get(runtimeStore).activeStep).toBe(5);
+    expect(get(runtimeStore).completedSteps).toBe(4);
 
     // Act: a refused run changes nothing
     await startOnboardingAuto();
 
     // Assert
     expect(auto).toHaveBeenCalledTimes(2);
-    expect(get(runtimeStore).activeStep).toBe(4);
+    expect(get(runtimeStore).activeStep).toBe(5);
   });
   it('keeps a step’s newer answer over a load that started before it and lands after it', async () => {
     // Arrange

@@ -227,7 +227,7 @@ class DialogueSourceTest {
     }
 
     @Test
-    @DisplayName("an onboarding source constructed with an aspect list follows that size")
+    @DisplayName("an onboarding source constructed with an aspect list ends at its last aspect's step")
     void onboardingSourceFollowsInjectedAspectList() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/onboarding/state".equals(request.target())) {
@@ -242,7 +242,7 @@ class DialogueSourceTest {
         var source = new OnboardingSource(context.runtime(true), context.gate(), aspects);
         var frame = source.fetch();
 
-        assertEquals(2, frame.totalSteps());
+        assertEquals(OnboardingAspect.HARNESSES.step(), frame.totalSteps());
     }
 
     @ParameterizedTest(name = "a project setup reporting total_steps {0} reports {1}")

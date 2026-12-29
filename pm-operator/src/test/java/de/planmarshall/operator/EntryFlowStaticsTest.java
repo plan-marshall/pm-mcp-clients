@@ -52,10 +52,10 @@ class EntryFlowStaticsTest {
     void stepNames() throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             var flow = new EntryFlow(new OperatorContext(fixture.environment(), fixture.base().getParent(), true));
-            assertEquals("Harnesses", flow.stepName("en", 2));
-            assertEquals("Harnesses", flow.stepName("de", 2));
-            assertEquals("Step 8", flow.stepName("en", 8));
-            assertEquals("Schritt 8", flow.stepName("de", 8));
+            assertEquals("Harnesses", flow.stepName("en", 3));
+            assertEquals("Harnesses", flow.stepName("de", 3));
+            assertEquals("Step 9", flow.stepName("en", 9));
+            assertEquals("Schritt 9", flow.stepName("de", 9));
         }
     }
 

@@ -3,6 +3,7 @@
   import { hasMessage, humanizeKey, t } from '../i18n';
   import Button from '../components/Button.svelte';
   import StepBar from '../components/StepBar.svelte';
+  import { MACHINE_STEP_COUNT, MACHINE_STEP_KEYS } from '../machineSteps';
   import WizardFooter from '../templates/WizardFooter.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
   import ProjectOnboardingView from './ProjectOnboardingView.svelte';
@@ -47,7 +48,7 @@
     if (seq === readSeq) loadFailed = state === null && $runtimeStore.isPaired;
     // A `Change` on the machine settings names the aspect's step; a reload repeats it from the
     // address bar, so both open the onboarding at the same aspect.
-    const requested = requestedOnboardingStep(STEP_KEYS.length);
+    const requested = requestedOnboardingStep(MACHINE_STEP_COUNT);
     if (requested !== null) {
       selectedStep = requested;
       // The step is consumed once, so a later visit opens the onboarding where it stands.
@@ -321,25 +322,15 @@
     return primary ? linkLabel(primary.id) : $t('common.consent.yes');
   }
 
-  const STEP_KEYS = [
-    'language',
-    'harnesses',
-    'models',
-    'roles',
-    'credentials',
-    'providers',
-    'plans',
-  ];
-
   /** The step numbers the overview lists: the one list the intro's count comes from. */
-  const MACHINE_STEPS = STEP_KEYS.map((_, index) => index + 1);
+  const MACHINE_STEPS = MACHINE_STEP_KEYS.map((_, index) => index + 1);
 
   /**
    * @param step the step number, 1-based
    * @returns the catalogue key suffix of the step's name
    */
   function stepKey(step: number): string {
-    return STEP_KEYS[step - 1] ?? 'done';
+    return MACHINE_STEP_KEYS[step - 1] ?? 'done';
   }
 
   // Everything a screen reads and reports: the runtime conversation stays with this view.

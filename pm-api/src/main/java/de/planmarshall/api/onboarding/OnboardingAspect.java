@@ -26,22 +26,29 @@ public enum OnboardingAspect {
     LANGUAGE("language", 1, "onboard.step.language"),
 
     /** The enrolled harnesses and their default ({@code harness}). */
-    HARNESSES("harness", 2, "onboard.step.harnesses"),
+    HARNESSES("harness", 3, "onboard.step.harnesses"),
 
     /** The models plans may use ({@code catalogue}). */
-    MODELS("catalogue", 3, "onboard.step.models"),
+    MODELS("catalogue", 4, "onboard.step.models"),
 
     /** The model assigned to every role ({@code roles}). */
-    ROLES("roles", 4, "onboard.step.roles"),
+    ROLES("roles", 5, "onboard.step.roles"),
 
     /** The credential store ({@code store}). */
-    CREDENTIALS("store", 5, "onboard.step.credentials"),
+    CREDENTIALS("store", 6, "onboard.step.credentials"),
 
     /** The machine's providers ({@code providers}). */
-    PROVIDERS("providers", 6, "onboard.step.providers"),
+    PROVIDERS("providers", 7, "onboard.step.providers"),
 
     /** How plans run by default ({@code defaults}). */
-    PLANS("defaults", 7, "onboard.step.plans");
+    PLANS("defaults", 8, "onboard.step.plans");
+
+    /**
+     * The number of steps of the first run. Step 2, the ecosystems ({@code onboard.step.ecosystems}),
+     * is a step of the run whose aspect this catalogue does not carry yet, so the count is one more
+     * than the aspects listed here.
+     */
+    public static final int FIRST_RUN_STEPS = 8;
 
     private final String wireValue;
     private final int step;

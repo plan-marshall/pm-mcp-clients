@@ -971,7 +971,7 @@ class StateDialogueTest {
         assertEquals("de", dialogue.locale());
 
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
-                            Map.of("step_summaries", Map.of("1", "Deutsch, models English", "7", "Pull Request",
+                            Map.of("step_summaries", Map.of("1", "Deutsch, models English", "8", "Pull Request",
                                                 "x", "Odd", "2", "unknown.value", "99", "Other")),
                             List.of());
         var content = String.join("\n", dialogue(new FakeSource(done), "", new StringWriter()).content(done));
@@ -1008,7 +1008,7 @@ class StateDialogueTest {
     @DisplayName("state step labels name Plans without the plans aspect, keep unknown numbers, and refuse no prompts")
     void stepLabelsAndConstructorGuards() {
         var done = new StateDialogue.Frame("onboard.completed", "completed", 7, 7, null,
-                            Map.of("step_summaries", Map.of("7", "Summary", "42", "Other")), List.of());
+                            Map.of("step_summaries", Map.of("8", "Summary", "42", "Other")), List.of());
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
         var aspects = List.of(OnboardingAspect.LANGUAGE);

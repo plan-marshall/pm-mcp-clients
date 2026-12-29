@@ -5,7 +5,7 @@
   import type { ScreenProps } from './screens';
 
   /**
-   * The mode screen (`onboard.mode`, `onboard.entry`, `onboard.summary`): the seven steps the
+   * The mode screen (`onboard.mode`, `onboard.entry`, `onboard.summary`): the eight steps the
    * machine goes through, and the two ways to begin.
    */
   let { view }: ScreenProps = $props();

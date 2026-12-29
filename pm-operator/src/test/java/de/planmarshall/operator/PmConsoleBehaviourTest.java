@@ -242,7 +242,7 @@ class PmConsoleBehaviourTest {
                                 () -> terminal, null);
             new PmConsole(context).refreshSetupBadge("en", terminal);
         }
-        assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("pm-operator [setup 3/7]"),
+        assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("pm-operator [setup 3/8]"),
                             rendered.toString(StandardCharsets.UTF_8));
     }
 

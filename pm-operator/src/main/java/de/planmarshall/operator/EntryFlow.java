@@ -89,7 +89,7 @@ public final class EntryFlow {
     private final List<OnboardingAspect> aspects;
     private boolean dialogueStopped;
     private boolean dialogueRan;
-    private final List<String> stepKeys;
+    private final int totalSteps;
 
     /**
      * @param context the operator context
@@ -105,7 +105,7 @@ public final class EntryFlow {
     public EntryFlow(OperatorContext context, List<OnboardingAspect> aspects) {
         this.context = Objects.requireNonNull(context, "context");
         this.aspects = List.copyOf(Objects.requireNonNull(aspects, "aspects"));
-        this.stepKeys = this.aspects.stream().map(OnboardingAspect::stepNameKey).toList();
+        this.totalSteps = OnboardingSource.lastStepOf(this.aspects);
     }
 
     /**
@@ -261,8 +261,7 @@ public final class EntryFlow {
                         PrintWriter out, LineReader reader, boolean isSsh, int webPort) throws IOException {
         int completedStep = getCompletedOnboardStep(status);
         var locale = context.clientEnvironment().locale();
-        int totalSteps = aspects.size();
-        printUnonboardedHeader(out, locale, completedStep, totalSteps);
+        printUnonboardedHeader(out, locale, completedStep);
 
         String promptKey;
         if (completedStep == 0) {
@@ -359,18 +358,18 @@ public final class EntryFlow {
         }
     }
 
-    private void printUnonboardedHeader(PrintWriter out, String locale, int completedStep, int totalSteps) {
+    private void printUnonboardedHeader(PrintWriter out, String locale, int completedStep) {
         out.println();
         if (completedStep == 0) {
             out.println(MessageCatalogue.format(locale, "operator.entry.unonboarded.title", Map.of()));
             out.println();
             out.println(MessageCatalogue.format(locale, "operator.entry.unonboarded.intro", Map.of("total", totalSteps)));
             out.println();
-            for (int step = 1; step <= totalSteps; step++) {
-                var name = MessageCatalogue.format(locale, stepKeys.get(step - 1), Map.of());
-                var whatKey = "operator.entry.step.what." + aspects.get(step - 1).name().toLowerCase(Locale.ROOT);
+            for (var aspect : aspects) {
+                var name = MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of());
+                var whatKey = "operator.entry.step.what." + aspect.name().toLowerCase(Locale.ROOT);
                 out.println(MessageCatalogue.format(locale, "operator.entry.step_line", Map.of(
-                                    "number", step,
+                                    "number", aspect.step(),
                                     "name", name + " ".repeat(Math.max(1, 13 - name.length())),
                                     "what", MessageCatalogue.format(locale, whatKey, Map.of()))));
             }
@@ -554,7 +553,7 @@ public final class EntryFlow {
             var refreshed = StatusCommand.fetch(runtime);
             var loc = context.clientEnvironment().locale();
             var projectBadges = readProjectBadgesOrFallback(loc, runtime, consoleBadges);
-            var cBadges = consoleBadges(loc, refreshed, projectBadges, aspects.size());
+            var cBadges = consoleBadges(loc, refreshed, projectBadges, totalSteps);
             return new EntryResult(refreshed, cBadges.stream().map(ConsoleBadge::text).toList(),
                                 null, null, cBadges);
         } catch (IOException _) {
@@ -609,7 +608,7 @@ public final class EntryFlow {
                         PrintWriter out, boolean isSsh, int webPort) throws IOException {
         var loc = context.clientEnvironment().locale();
         var cBadges = consoleBadges(loc, status,
-                            readProjectSetupConsoleBadgesQuiet(loc, runtime), aspects.size());
+                            readProjectSetupConsoleBadgesQuiet(loc, runtime), totalSteps);
         var badges = cBadges.stream().map(ConsoleBadge::text).toList();
         var result = context.gate().permits()
                             ? openWebAccess(runtime, status, out, loc, new WebTarget(isSsh, webPort),
@@ -947,8 +946,10 @@ public final class EntryFlow {
     }
 
     String stepName(String locale, int step) {
-        if (step >= 1 && step <= stepKeys.size()) {
-            return MessageCatalogue.format(locale, stepKeys.get(step - 1), Map.of());
+        for (var aspect : aspects) {
+            if (aspect.step() == step) {
+                return MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of());
+            }
         }
         return MessageCatalogue.format(locale, "operator.entry.step_unknown", Map.of("step", step));
     }

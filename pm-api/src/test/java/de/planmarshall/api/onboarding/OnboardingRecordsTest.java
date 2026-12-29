@@ -43,14 +43,18 @@ class OnboardingRecordsTest {
     class AspectTests {
 
         @Test
-        @DisplayName("carries the seven aspects in the fixed order of the first run")
+        @DisplayName("carries the seven aspects at their steps of the eight-step first run")
         void shouldCarrySevenAspectsInOrder() {
             var aspects = OnboardingAspect.values();
             assertEquals(7, aspects.length);
-            for (int i = 0; i < aspects.length; i++) {
-                assertEquals(i + 1, aspects[i].step(), "aspect " + aspects[i] + " must keep its step");
+            assertEquals(8, OnboardingAspect.FIRST_RUN_STEPS);
+            assertEquals(1, OnboardingAspect.LANGUAGE.step());
+            for (int i = 1; i < aspects.length; i++) {
+                // Step 2 is the ecosystems, which this catalogue does not carry yet.
+                assertEquals(i + 2, aspects[i].step(), "aspect " + aspects[i] + " must keep its step");
                 assertTrue(aspects[i].stepNameKey().startsWith("onboard.step."));
             }
+            assertEquals(OnboardingAspect.FIRST_RUN_STEPS, OnboardingAspect.PLANS.step());
             assertEquals(OnboardingAspect.HARNESSES, OnboardingAspect.parse("harness"));
             assertEquals(OnboardingAspect.PLANS, OnboardingAspect.parse("PLANS"));
             assertNull(OnboardingAspect.fromWire("nope"));

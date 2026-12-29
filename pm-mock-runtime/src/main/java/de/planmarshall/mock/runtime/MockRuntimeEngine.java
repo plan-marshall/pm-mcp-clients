@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -605,7 +606,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** When the mock reminds of a postponed cleanup again. */
     private static final String CLEANUP_REMIND_AT = "2026-10-19T03:00:00Z";
     /** The steps of the machine's onboarding, the {@code of} of its {@code progress.changed}. */
-    private static final int ONBOARDING_STEPS = 7;
+    private static final int ONBOARDING_STEPS = OnboardingAspect.FIRST_RUN_STEPS;
     private static final Map<String, Object> MACHINE_SCOPE = new EventScope(EventScopeKind.MACHINE, null, null).toMap();
     /** The status of a project onboarding the operator abandoned. */
     private static final String STATUS_ABANDONED = "abandoned";
@@ -2311,17 +2312,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return null;
         }
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
-            return progressOf(STATE_ONBOARD_COMPLETED, 7, true);
+            return progressOf(STATE_ONBOARD_COMPLETED, ONBOARDING_STEPS, true);
         }
         if (STATE_ONBOARD_SUMMARY.equals(stateId)) {
-            return progressOf(stateId, 7, false);
+            return progressOf(stateId, ONBOARDING_STEPS, false);
         }
         var aspect = MachineOnboardingState.aspectOf(stateId);
         return aspect == null ? null : progressOf(stateId, aspect.step() - 1, false);
     }
 
     private static Map<String, Object> progressOf(String stateId, int step, boolean completed) {
-        return Map.of(KEY_STATE, stateId, "step", step, FIELD_STEPS, 7, FIELD_COMPLETED, completed);
+        return Map.of(KEY_STATE, stateId, "step", step, FIELD_STEPS, ONBOARDING_STEPS, FIELD_COMPLETED, completed);
     }
 
     /**
@@ -10752,7 +10753,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * The summary the runtime reports for each done step: the recorded value of an aspect the
-     * onboarding has already passed, keyed by the step number (1 to 7).
+     * onboarding has already passed, keyed by the step number (1 to 8; step 2, the
+     * ecosystems, has no summary: no state of it is served here).
      *
      * @param stateId the current state
      * @return the summaries of the done steps
@@ -10766,28 +10768,20 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var upTo = current != null ? current.step() - 1 : 0;
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || STATE_ONBOARD_SUMMARY.equals(stateId)
                 || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
-            upTo = 7;
+            upTo = ONBOARDING_STEPS;
         }
-        if (upTo >= 1) {
-            summaries.put("1", languageSummary());
-        }
-        if (upTo >= 2) {
-            summaries.put("2", "Claude Code 2.4.1 (default), OpenCode 1.9.0");
-        }
-        if (upTo >= 3) {
-            summaries.put("3", "4 models on 2 harnesses");
-        }
-        if (upTo >= 4) {
-            summaries.put("4", "31 roles assigned");
-        }
-        if (upTo >= 5) {
-            summaries.put("5", "macOS Keychain");
-        }
-        if (upTo >= 6) {
-            summaries.put("6", "GitHub (gh)");
-        }
-        if (upTo >= 7) {
-            summaries.put("7", "Pull Request \u00b7 Test first \u00b7 key points");
+        var recorded = new EnumMap<OnboardingAspect, String>(OnboardingAspect.class);
+        recorded.put(OnboardingAspect.LANGUAGE, languageSummary());
+        recorded.put(OnboardingAspect.HARNESSES, "Claude Code 2.4.1 (default), OpenCode 1.9.0");
+        recorded.put(OnboardingAspect.MODELS, "4 models on 2 harnesses");
+        recorded.put(OnboardingAspect.ROLES, "31 roles assigned");
+        recorded.put(OnboardingAspect.CREDENTIALS, "macOS Keychain");
+        recorded.put(OnboardingAspect.PROVIDERS, "GitHub (gh)");
+        recorded.put(OnboardingAspect.PLANS, "Pull Request \u00b7 Test first \u00b7 key points");
+        for (var entry : recorded.entrySet()) {
+            if (entry.getKey().step() <= upTo) {
+                summaries.put(String.valueOf(entry.getKey().step()), entry.getValue());
+            }
         }
         return summaries;
     }
@@ -10798,7 +10792,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (STATE_ONBOARD_COMPLETED.equals(stateId) || STATE_ONBOARD_SUMMARY.equals(stateId)
                 || stateId.startsWith(STATE_SETTINGS_PREFIX)) {
-            return 7;
+            return ONBOARDING_STEPS;
         }
         var aspect = MachineOnboardingState.aspectOf(stateId);
         return aspect != null ? aspect.step() - 1 : 0;

@@ -29,8 +29,13 @@ describe('OnboardingView component', () => {
     );
   });
 
-  it('renders onboarding mode with 7 step overview', () => {
+  it('renders onboarding mode with the overview of the eight steps', () => {
     render(OnboardingView);
+
+    const overview = screen.getByTestId('steps-overview');
+    expect(within(overview).getAllByRole('listitem')).toHaveLength(8);
+    expect(within(overview).getByText(/Ecosystems/)).toBeInTheDocument();
+    expect(screen.getByText(/^8 steps\./)).toBeInTheDocument();
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Set up this machine for plan-marshall',
@@ -207,16 +212,16 @@ describe('OnboardingView component', () => {
         },
         onboarding: {
           state: 'onboard.completed',
-          completed_steps: 7,
-          step_summaries: { '2': 'Claude Code 2.4.1 (default)' },
+          completed_steps: 8,
+          step_summaries: { '3': 'Claude Code 2.4.1 (default)' },
         },
-        onboardingStep: 2,
+        onboardingStep: 3,
         isRevoked: false,
         revokedReason: '',
         isOffline: false,
         isListenerClosed: false,
-        completedSteps: 7,
-        activeStep: 8,
+        completedSteps: 8,
+        activeStep: 9,
       }),
     );
 
@@ -311,14 +316,14 @@ describe('OnboardingView component', () => {
     it('lists every done step with the summary the runtime reported, or says it reported none', async () => {
       arrange({
         state: 'onboard.completed',
-        completed_steps: 3,
+        completed_steps: 4,
         aspects: [
           { step: 1, summary: 'English' },
-          { number: 2, value: 'Claude Code 2.4.1' },
-          { step: 3 },
+          { number: 3, value: 'Claude Code 2.4.1' },
+          { step: 4 },
         ],
       });
-      runtimeStore.update((s) => ({ ...s, completedSteps: 3 }));
+      runtimeStore.update((s) => ({ ...s, completedSteps: 4 }));
       render(OnboardingView);
 
       const done = await screen.findByTestId('completed-steps');

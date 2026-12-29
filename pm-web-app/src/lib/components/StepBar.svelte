@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
+  import { MACHINE_STEP_COUNT, MACHINE_STEP_KEYS, UNSERVED_STEPS } from '../machineSteps';
 
   /**
    * The step bar of the onboarding.
@@ -8,22 +9,19 @@
    * It shows where the run is and lets a done step be opened read-only: the bar never navigates
    * ahead, and a done step is shown beside the current one, never re-run from here.
    */
-  export let activeStep = 1; // 1 to 7, or 8 for done
+  export let activeStep = 1; // 1 to 8, or 9 for done
   export let completedSteps: number[] = [];
   export let selectedStep: number | null = null;
   export let summaries: Record<string, string> = {};
 
   export let onSelectStep: (step: number) => void = () => {};
 
-  const steps = [
-    { num: 1, key: 'onboard.step.language' },
-    { num: 2, key: 'onboard.step.harnesses' },
-    { num: 3, key: 'onboard.step.models' },
-    { num: 4, key: 'onboard.step.roles' },
-    { num: 5, key: 'onboard.step.credentials' },
-    { num: 6, key: 'onboard.step.providers' },
-    { num: 7, key: 'onboard.step.plans' },
-  ];
+  /** The steps of the first run; one nothing serves is shown and never opened. */
+  const steps = MACHINE_STEP_KEYS.map((key, index) => ({
+    num: index + 1,
+    key: `onboard.step.${key}`,
+    opens: !UNSERVED_STEPS.has(index + 1),
+  }));
 
   function isDone(step: number): boolean {
     return completedSteps.includes(step) || activeStep > step;
@@ -45,7 +43,7 @@
         class:step-bar__item--done={done}
         class:step-bar__item--selected={selectedStep === step.num}
       >
-        {#if done}
+        {#if done && step.opens}
           <button
             type="button"
             class="step-bar__button"
@@ -61,16 +59,18 @@
           </button>
         {:else}
           <span class="step-bar__static">
-            <span class="step-bar__indicator" aria-hidden="true">{step.num}</span>
+            <span class="step-bar__indicator" aria-hidden="true"
+              >{#if done}<Icon name="state.check" size={16} />{:else}{step.num}{/if}</span
+            >
             <span class="step-bar__label">{$t(step.key)}</span>
           </span>
         {/if}
       </li>
     {/each}
-    <li class="step-bar__item" class:step-bar__item--done={activeStep > 7}>
+    <li class="step-bar__item" class:step-bar__item--done={activeStep > MACHINE_STEP_COUNT}>
       <span class="step-bar__static">
         <span class="step-bar__indicator" aria-hidden="true">
-          {#if activeStep > 7}<Icon name="state.check" size={16} />{:else}<Icon
+          {#if activeStep > MACHINE_STEP_COUNT}<Icon name="state.check" size={16} />{:else}<Icon
               name="state.dot"
               size={16}
             />{/if}

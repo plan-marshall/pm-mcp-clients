@@ -13,7 +13,7 @@
         "onboard": {
           "state": "onboard.mode",
           "step": 0,
-          "steps": 7,
+          "steps": 8,
           "completed_steps": 0,
           "completed": false
         },
@@ -2328,74 +2328,17 @@
         "github": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/github",
-          "next": "github.consent"
+          "next": "github.check"
         },
         "sonar": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/sonar",
-          "next": "sonar.consent"
+          "next": "sonar.key"
         },
         "set": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/select",
           "next": "providers.credentials"
-        }
-      }
-    },
-    "github.consent": {
-      "representation": {
-        "scope": {
-          "kind": "machine"
-        },
-        "state": {
-          "state_id": "github.consent",
-          "kind": "operator_wait",
-          "level": "machine"
-        },
-        "facts": {
-          "summary": "Check the GitHub CLI?",
-          "kind": "verify_providers",
-          "runs": "gh auth status",
-          "never": "changes anything at the provider",
-          "tokens": "none"
-        },
-        "links": [
-          {
-            "id": "yes",
-            "rel": "next",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/github/check",
-            "preselected": true
-          },
-          {
-            "id": "yes_remember",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/github/check"
-          },
-          {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/github/decline"
-          }
-        ]
-      },
-      "links": {
-        "yes": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/github/check",
-          "next": "github.check"
-        },
-        "yes_remember": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/github/check",
-          "next": "github.check"
-        },
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/github/decline",
-          "next": "providers.select"
         }
       }
     },
@@ -2434,62 +2377,6 @@
       "auto": {
         "after_ms": 250,
         "next": "providers.select"
-      }
-    },
-    "sonar.consent": {
-      "representation": {
-        "scope": {
-          "kind": "machine"
-        },
-        "state": {
-          "state_id": "sonar.consent",
-          "kind": "operator_wait",
-          "level": "machine"
-        },
-        "facts": {
-          "summary": "Enter the SonarCloud token?",
-          "kind": "verify_providers",
-          "provider": "SonarCloud",
-          "tokens": "none"
-        },
-        "links": [
-          {
-            "id": "yes",
-            "rel": "next",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/sonar/token",
-            "preselected": true
-          },
-          {
-            "id": "yes_remember",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/sonar/token"
-          },
-          {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/sonar/decline"
-          }
-        ]
-      },
-      "links": {
-        "yes": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/sonar/token",
-          "next": "sonar.key"
-        },
-        "yes_remember": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/sonar/token",
-          "next": "sonar.key"
-        },
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/sonar/decline",
-          "next": "providers.select"
-        }
       }
     },
     "sonar.key": {
@@ -2819,32 +2706,32 @@
             },
             {
               "aspect": "harness",
-              "step": 2,
+              "step": 3,
               "summary": "Claude Code 2.4.1 (default), OpenCode 1.9.0"
             },
             {
               "aspect": "catalogue",
-              "step": 3,
+              "step": 4,
               "summary": "4 models on 2 harnesses"
             },
             {
               "aspect": "roles",
-              "step": 4,
+              "step": 5,
               "summary": "31 roles assigned"
             },
             {
               "aspect": "store",
-              "step": 5,
+              "step": 6,
               "summary": "macOS Keychain"
             },
             {
               "aspect": "providers",
-              "step": 6,
+              "step": 7,
               "summary": "GitHub (gh)"
             },
             {
               "aspect": "defaults",
-              "step": 7,
+              "step": 8,
               "summary": "Pull Request · Test first · key points"
             }
           ]
@@ -2890,14 +2777,14 @@
         },
         "facts": {
           "summary": "This machine is ready",
-          "completed_steps": 7,
+          "completed_steps": 8,
           "runtime": {
             "status": "ready",
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             }
           }
@@ -2937,8 +2824,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             }
           }
@@ -3666,8 +3553,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             }
           }
@@ -3718,8 +3605,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             }
           }
@@ -3770,8 +3657,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             }
           }
@@ -3815,8 +3702,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             }
           }
@@ -3858,8 +3745,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             }
           }
@@ -3899,8 +3786,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             }
           }
@@ -3932,7 +3819,7 @@
             "onboard": {
               "state": "onboard.mode",
               "step": 0,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -4008,7 +3895,7 @@
             "onboard": {
               "state": "onboard.mode",
               "step": 0,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -4070,7 +3957,7 @@
             "onboard": {
               "state": "onboard.mode",
               "step": 0,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -4145,7 +4032,7 @@
             "onboard": {
               "state": "onboard.none",
               "step": 0,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -4181,7 +4068,7 @@
             "onboard": {
               "state": "harness.choose",
               "step": 2,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -4242,7 +4129,7 @@
             "onboard": {
               "state": "harness.choose",
               "step": 2,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -4277,8 +4164,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             },
             "web": {
@@ -4332,8 +4219,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             },
             "web": {
@@ -4395,8 +4282,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             },
             "web": {
@@ -4447,8 +4334,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             },
             "web": {
@@ -4489,8 +4376,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             },
             "web": {
@@ -4536,8 +4423,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             },
             "web": {
@@ -4646,8 +4533,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             },
             "web": {
@@ -4726,7 +4613,7 @@
             "onboard": {
               "state": "onboard.mode",
               "step": 0,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -4802,7 +4689,7 @@
             "onboard": {
               "state": "onboard.mode",
               "step": 0,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -4867,8 +4754,8 @@
             "onboarded": true,
             "onboard": {
               "state": "onboard.completed",
-              "step": 7,
-              "steps": 7,
+              "step": 8,
+              "steps": 8,
               "completed": true
             },
             "web": null
@@ -4897,7 +4784,7 @@
             "onboard": {
               "state": "harness.choose",
               "step": 2,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -4958,7 +4845,7 @@
             "onboard": {
               "state": "harness.choose",
               "step": 2,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -5038,7 +4925,7 @@
             "onboard": {
               "state": "harness.choose",
               "step": 2,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {
@@ -5086,7 +4973,7 @@
             "onboard": {
               "state": "harness.choose",
               "step": 2,
-              "steps": 7,
+              "steps": 8,
               "completed": false
             },
             "web": {

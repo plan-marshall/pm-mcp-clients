@@ -186,15 +186,16 @@ class OnboardingScenarioTest {
                     assertNotNull(event);
                     assertEquals("progress.changed", event.event());
                     var data = JsonTree.asObject(JsonTree.parse(event.data()));
-                    assertEquals(1, JsonTree.integer(data, "done"));
-                    assertEquals(7, JsonTree.integer(data, "of"));
+                    // Step 2, the ecosystems, has no state here: the harnesses are step 3 of 8.
+                    assertEquals(2, JsonTree.integer(data, "done"));
+                    assertEquals(8, JsonTree.integer(data, "of"));
 
                     // a declined required consent stays
                     assertEquals("harness.consent", step(client, auth, "no").get("state"));
                     // accepting it moves on
                     var chosen = step(client, auth, "yes");
                     assertEquals("harness.choose", chosen.get("state"));
-                    assertEquals(1, JsonTree.integer(chosen, "completed_steps"));
+                    assertEquals(2, JsonTree.integer(chosen, "completed_steps"));
                     assertNotEquals(Boolean.TRUE, chosen.get("auto"));
                 }
             }
@@ -252,6 +253,7 @@ class OnboardingScenarioTest {
                 assertEquals(1, summaries.size());
                 assertEquals("English, models English", JsonTree.string(summaries, "1"));
                 assertFalse(summaries.containsKey("2"));
+                assertFalse(summaries.containsKey("3"));
             }
         }
 
@@ -505,7 +507,7 @@ class OnboardingScenarioTest {
                 var stateRes = client.send(HttpRequest.get("/api/v1/onboarding/state")
                         .withHeader("Authorization", auth));
                 var state = JsonTree.asObject(JsonTree.parse(new String(stateRes.body(), StandardCharsets.UTF_8)));
-                assertEquals(7, JsonTree.integer(state, "completed_steps"));
+                assertEquals(8, JsonTree.integer(state, "completed_steps"));
                 assertEquals(7, JsonTree.asObject(state.get("step_summaries")).size());
 
                 var statusRes = client.send(HttpRequest.get("/api/v1/status")
@@ -513,7 +515,7 @@ class OnboardingScenarioTest {
                 var status = JsonTree.asObject(JsonTree.parse(new String(statusRes.body(), StandardCharsets.UTF_8)));
                 var onboard = JsonTree.asObject(status.get("onboard"));
                 assertEquals("onboard.summary", JsonTree.string(onboard, "state"));
-                assertEquals(7, JsonTree.integer(onboard, "step"));
+                assertEquals(8, JsonTree.integer(onboard, "step"));
                 assertEquals(Boolean.FALSE, onboard.get("completed"));
                 assertEquals(Boolean.FALSE, status.get("onboarded"));
             }
@@ -850,7 +852,7 @@ class OnboardingScenarioTest {
                 runtime.goToState("settings.choose");
                 var state = client.send(HttpRequest.get("/api/v1/onboarding/state").withHeader("Authorization", auth));
                 var stateMap = JsonTree.asObject(JsonTree.parse(new String(state.body(), StandardCharsets.UTF_8)));
-                assertEquals(7, JsonTree.integer(stateMap, "completed_steps"));
+                assertEquals(8, JsonTree.integer(stateMap, "completed_steps"));
             }
         }
 
@@ -999,10 +1001,6 @@ class OnboardingScenarioTest {
                             linkIds(scenario, "store.consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "providers.consent")),
-                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
-                            linkIds(scenario, "github.consent")),
-                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
-                            linkIds(scenario, "sonar.consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "harness.reconfigure-consent")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "auto.consent")),

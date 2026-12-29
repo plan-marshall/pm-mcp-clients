@@ -137,7 +137,7 @@ class EntryScenarioTest {
             assertFalse(entry.onboarded());
             assertEquals("harness.choose", entry.onboarding().state());
             assertEquals(2, entry.onboarding().step());
-            assertEquals(7, entry.onboarding().steps());
+            assertEquals(8, entry.onboarding().steps());
             assertEquals("mock-machine", entry.host());
             assertEquals(ListenerKind.LOOPBACK, entry.listeners().getFirst().listener());
             assertEquals(ListenerState.OPEN, entry.listeners().getFirst().state());
