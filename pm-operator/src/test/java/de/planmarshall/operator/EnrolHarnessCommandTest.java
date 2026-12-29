@@ -126,7 +126,7 @@ class EnrolHarnessCommandTest {
         assertTrue(output.contains(executable.toString()), output);
         assertTrue(output.contains(digest), output);
         assertTrue(output.contains("2.4.1"), output);
-        assertTrue(output.contains("✓ Harness claude enrolled"), output);
+        assertTrue(TestText.plain(output).contains("✓ Harness claude enrolled"), output);
 
         var get = server.awaitRequest(Duration.ofSeconds(1));
         assertEquals("GET", get.method());
@@ -162,7 +162,7 @@ class EnrolHarnessCommandTest {
         assertTrue(output.contains("/old/claude"), output);
         assertTrue(output.contains(recordedSha), output);
         assertTrue(output.contains(digest), output);
-        assertTrue(output.contains("✓ Harness claude re-baselined"), output);
+        assertTrue(TestText.plain(output).contains("✓ Harness claude re-baselined"), output);
     }
 
     @Test

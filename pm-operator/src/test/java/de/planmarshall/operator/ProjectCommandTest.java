@@ -415,7 +415,7 @@ class ProjectCommandTest {
         int code = executeGerman("project", "favourite", projectId);
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(out.toString().contains("✓ Projekt " + projectId + " Favorit: an (★)"),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Projekt " + projectId + " Favorit: an (★)"),
                                                 out.toString())
         );
     }
@@ -949,14 +949,14 @@ class ProjectCommandTest {
         int code = execute("project", "favourite", "my-app");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ Project my-app favourite: on (★)"))
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Project my-app favourite: on (★)"))
         );
 
         out.getBuffer().setLength(0);
         int code2 = execute("project", "favourite", "my-app", "--off");
         assertAll(
                             () -> assertEquals(0, code2),
-                            () -> assertTrue(out.toString().contains("✓ Project my-app favourite: off"))
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Project my-app favourite: off"))
         );
     }
 
@@ -976,7 +976,7 @@ class ProjectCommandTest {
         int code = execute("project", "release", "old-app", "--reason", "archived", "--yes");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ old-app released"))
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ old-app released"))
         );
     }
 
@@ -1052,7 +1052,7 @@ class ProjectCommandTest {
                             () -> assertEquals(1, releases.size(), server.requests().toString()),
                             () -> assertTrue(releases.getFirst().bodyText().contains(reason),
                                                 releases.getFirst().bodyText()),
-                            () -> assertTrue(out.toString().contains("✓ old-app released"), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ old-app released"), out.toString())
         );
     }
 
@@ -1083,7 +1083,7 @@ class ProjectCommandTest {
         int code = execute("project", "unenrol", "old-app", "--yes");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ old-app unenrolled"))
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ old-app unenrolled"))
         );
     }
 

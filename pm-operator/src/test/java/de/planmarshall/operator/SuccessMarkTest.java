@@ -80,13 +80,13 @@ class SuccessMarkTest {
         fixture.close();
     }
 
-    private int execute(boolean interactive, String... args) throws IOException {
+    private int execute(String term, String... args) throws IOException {
         var environment = new HashMap<>(fixture.environment());
         environment.put("LANG", "en_US.UTF-8");
-        environment.put("TERM", "xterm-256color");
+        environment.put("TERM", term);
         var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
                             new ByteArrayOutputStream(), StandardCharsets.UTF_8);
-        var context = new OperatorContext(environment, tempDir, interactive, ClientEnvironment.capture(environment),
+        var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
                             () -> terminal, null);
         return PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true), args);
     }
@@ -115,17 +115,17 @@ class SuccessMarkTest {
     @Test
     @DisplayName("project favourite prints its success with the mark in the done role")
     void projectFavourite() throws IOException {
-        int code = execute(true, "project", "favourite", project);
+        int code = execute("xterm-256color", "project", "favourite", project);
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(out.toString().startsWith(DONE_MARK + project), out.toString()));
+                            () -> assertTrue(out.toString().startsWith(DONE_MARK + "Project " + project + " favourite: on"), out.toString()));
     }
 
     @Test
     @DisplayName("config set prints its success with the mark in the done role")
     void configSet() throws IOException {
-        int code = execute(true, "config", "set", "custom.timeout", "60");
+        int code = execute("xterm-256color", "config", "set", "custom.timeout", "60");
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
@@ -133,13 +133,14 @@ class SuccessMarkTest {
     }
 
     @Test
-    @DisplayName("a pipe gets the mark without a sequence")
-    void pipedOutputIsPlain() throws IOException {
-        int code = execute(false, "project", "favourite", project);
+    @DisplayName("a terminal without attributes gets the mark without a sequence")
+    void dumbTerminalIsPlain() throws IOException {
+        int code = execute("dumb", "project", "favourite", project);
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(out.toString().startsWith("\u2713 " + project), out.toString()),
+                            () -> assertTrue(out.toString().startsWith("\u2713 Project " + project + " favourite: on"),
+                                                out.toString()),
                             () -> assertFalse(out.toString().contains("\u001b["), out.toString()));
     }
 }

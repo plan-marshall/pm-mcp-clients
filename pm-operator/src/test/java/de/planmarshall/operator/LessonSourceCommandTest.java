@@ -114,7 +114,7 @@ class LessonSourceCommandTest {
     @DisplayName("lesson without subcommands prints usage")
     void lessonUsage() {
         assertEquals(0, run("lesson"));
-        assertTrue(out.toString().contains("Usage: pm-operator lesson"), out.toString());
+        assertTrue(TestText.plain(out.toString()).contains("Usage: pm-operator lesson"), out.toString());
     }
 
     @Test

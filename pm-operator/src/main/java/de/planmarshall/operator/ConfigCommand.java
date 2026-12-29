@@ -730,10 +730,6 @@ public final class ConfigCommand implements Callable<Integer> {
         if (aspect == null) {
             return safe;
         }
-        var own = "operator.config.show.label." + key;
-        if (MessageCatalogue.hasKey(locale, own)) {
-            return MessageCatalogue.format(locale, own, Map.of());
-        }
         var field = "onboard.field." + key.substring(key.lastIndexOf('.') + 1);
         return MessageCatalogue.hasKey(locale, field) ? MessageCatalogue.format(locale, field, Map.of()) : safe;
     }

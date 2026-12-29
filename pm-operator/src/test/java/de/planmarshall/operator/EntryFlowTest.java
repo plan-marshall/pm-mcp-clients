@@ -199,7 +199,7 @@ class EntryFlowTest {
 
             var text = writer.toString();
             assertAll(
-                                () -> assertTrue(text.contains("✓ Web app: http://127.0.0.1:7420   (paired: Firefox on mbp-oliver)")),
+                                () -> assertTrue(TestText.plain(text).contains("✓ Web app: http://127.0.0.1:7420   (paired: Firefox on mbp-oliver)")),
                                 () -> assertEquals("http://127.0.0.1:7420", result.activeUrl())
             );
         }
@@ -337,7 +337,7 @@ class EntryFlowTest {
 
             var text = writer.toString();
             assertAll(
-                                () -> assertTrue(text.contains("✓ Browser opened with a pairing code, valid for 10 minutes")),
+                                () -> assertTrue(TestText.plain(text).contains("✓ Browser opened with a pairing code, valid for 10 minutes")),
                                 () -> assertTrue(text.contains("URL    http://127.0.0.1:7420/pair#code=KXQB-MRTN")),
                                 () -> assertTrue(text.contains("Code   KXQB-MRTN")),
                                 () -> assertEquals(URI.create("http://127.0.0.1:7420/pair#code=KXQB-MRTN"), openedUri.get()),
@@ -567,7 +567,7 @@ class EntryFlowTest {
 
             var text = writer.toString();
             var completedAt = text.indexOf("This machine is ready");
-            var lineAt = text.indexOf("\u2713 Web access on");
+            var lineAt = TestText.plain(text).indexOf("\u2713 Web access on");
             assertAll(
                                 () -> assertTrue(completedAt >= 0, "the Done frame was drawn: " + text),
                                 () -> assertTrue(terminalOut.toString(StandardCharsets.UTF_8)
@@ -614,7 +614,7 @@ class EntryFlowTest {
             var noWriter = new StringWriter();
             new EntryFlow(noContext).run(new PrintWriter(noWriter), createReader("h\n\nn\n"));
             assertEquals(0, noPairings.get(), "n never connects the web app");
-            assertFalse(noWriter.toString().contains("\u2713 Web access on"), noWriter.toString());
+            assertFalse(TestText.plain(noWriter.toString()).contains("\u2713 Web access on"), noWriter.toString());
         }
 
         @Test
@@ -1125,7 +1125,7 @@ class EntryFlowTest {
 
             var text = writer.toString();
             assertAll(
-                                () -> assertTrue(text.contains("✓ Web access on http://127.0.0.1:7420"), text),
+                                () -> assertTrue(TestText.plain(text).contains("✓ Web access on http://127.0.0.1:7420"), text),
                                 () -> assertTrue(text.contains(
                                                     "✗ Failed to issue a new pairing code: the runtime issued no code"), text),
                                 () -> assertFalse(text.contains("HTTP "), text),

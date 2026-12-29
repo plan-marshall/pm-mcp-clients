@@ -420,7 +420,7 @@ class ConfigCommandTest {
         int code = execute("config", "set", "custom.timeout", "60");
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("✓ Config custom.timeout set to 60"),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Config custom.timeout set to 60"),
                                                 out.toString()),
                             () -> assertTrue(requests.contains("PUT /api/v1/config/machine/custom.timeout"),
                                                 requests.toString()));
@@ -664,7 +664,7 @@ class ConfigCommandTest {
         int code = execute("config", "unset", "custom.flag");
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("✓ Config custom.flag unset"), out.toString()),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Config custom.flag unset"), out.toString()),
                             () -> assertTrue(requests.contains("DELETE /api/v1/config/machine/custom.flag"),
                                                 requests.toString()));
     }
@@ -849,7 +849,7 @@ class ConfigCommandTest {
                                                 steps.toString()),
                             () -> assertTrue(steps.get(2).contains("\"link\":\"set\""), steps.toString()),
                             () -> assertTrue(steps.get(2).contains("\"interface\":\"de\""), steps.toString()),
-                            () -> assertTrue(text.contains("✓ language run again"), text));
+                            () -> assertTrue(TestText.plain(text).contains("✓ language run again"), text));
     }
 
     @Test
@@ -922,7 +922,7 @@ class ConfigCommandTest {
                             () -> assertTrue(steps.get(1).contains("\"link\":\"reconfigure:harnesses\""),
                                                 steps.toString()),
                             () -> assertTrue(steps.get(2).contains("\"link\":\"yes\""), steps.toString()),
-                            () -> assertTrue(text.contains("✓ harnesses run again"), text));
+                            () -> assertTrue(TestText.plain(text).contains("✓ harnesses run again"), text));
     }
 
     @Test
