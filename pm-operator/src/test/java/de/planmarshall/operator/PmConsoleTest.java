@@ -1007,12 +1007,13 @@ class PmConsoleTest {
 
         new PmConsole(consoleContext("status\nweb devices rename dev-1 " + label + "\nexit\n", outStream)).run();
 
-        var renamed = server.requests().stream()
-                            .filter(recorded -> "PUT".equals(recorded.method())
-                                                && "/api/v1/web/devices/dev-1".equals(recorded.target()))
-                            .map(recorded -> JsonTree.parse(recorded.bodyText()) instanceof Map<?, ?> body
-                                                ? body.get("label") : null)
-                            .toList();
+        var renamed = new ArrayList<Object>();
+        for (var recorded : server.requests()) {
+            if ("PUT".equals(recorded.method()) && "/api/v1/web/devices/dev-1".equals(recorded.target())
+                                && JsonTree.parse(recorded.bodyText()) instanceof Map<?, ?> body) {
+                renamed.add(body.get("label"));
+            }
+        }
         assertEquals(List.of(label), renamed, outStream.toString(StandardCharsets.UTF_8));
     }
 
