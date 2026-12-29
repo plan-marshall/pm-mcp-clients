@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.IntSupplier;
 import lombok.experimental.UtilityClass;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.operator.tui.Glyphs;
 
@@ -170,15 +171,24 @@ public class AsciiOutput {
      * @return {@code true} when text written through it is converted to the ASCII table
      */
     public static boolean isConverting(PrintWriter out) {
+        var printed = printedBelow(out);
+        return printed != null && printed.ascii;
+    }
+
+    /**
+     * @param out a writer, possibly a sanitizing one over the writer of printed lines
+     * @return the writer of printed lines the text reaches, or {@code null} where there is none
+     */
+    private static @Nullable PrintedWriter printedBelow(PrintWriter out) {
         Objects.requireNonNull(out, OUT);
         PrintWriter current = out;
         while (current != null) {
             if (current instanceof PrintedWriter printed) {
-                return printed.ascii;
+                return printed;
             }
             current = current instanceof SanitizingPrintWriter sanitizing ? sanitizing.delegate() : null;
         }
-        return false;
+        return null;
     }
 
     /**
@@ -186,8 +196,8 @@ public class AsciiOutput {
      * @return the cells a line printed through it may take
      */
     public static int columns(PrintWriter out) {
-        Objects.requireNonNull(out, OUT);
-        if (out instanceof PrintedWriter printed) {
+        var printed = printedBelow(out);
+        if (printed != null) {
             var columns = printed.columns.getAsInt();
             return columns < 1 ? PrintedLines.DEFAULT_COLUMNS : columns;
         }
@@ -200,8 +210,18 @@ public class AsciiOutput {
      * @return the cells the text takes as this writer writes it
      */
     public static int cells(PrintWriter out, String text) {
-        Objects.requireNonNull(out, OUT);
-        return PrintedLines.cells(text);
+        return PrintedLines.cells(written(out, text));
+    }
+
+    /**
+     * @param out  the writer a verb prints on
+     * @param text a text of a printed line
+     * @return the text as this writer writes it: through the ASCII table where the locale is not
+     *         UTF-8. A column is measured, padded and cut on this text, never on the one before it
+     */
+    public static String written(PrintWriter out, String text) {
+        Objects.requireNonNull(text, "text");
+        return isConverting(out) ? Glyphs.ascii(text) : text;
     }
 
     /**
@@ -225,15 +245,26 @@ public class AsciiOutput {
     }
 
     /**
-     * Prints a row of two columns, whose further rows stand below the second column.
+     * Prints a row of two columns, whose further rows stand below the second column: a line of the
+     * console's help, a row of a confirmation block. The one writer continues a line behind its
+     * indentation; only the caller knows where the second column starts. Where no width is known
+     * the row stays whole, as every printed line does.
      *
      * @param out  the writer a verb prints on
-     * @param line the row
+     * @param line the row, its first column padded with {@link #pad(PrintWriter, String, int)}
      * @param hang the cells the second column starts at
      */
     public static void printHanging(PrintWriter out, String line, int hang) {
-        Objects.requireNonNull(out, OUT);
-        out.println(line);
+        Objects.requireNonNull(line, "line");
+        var printed = printedBelow(out);
+        var columns = printed != null && printed.wraps ? printed.columns.getAsInt() : 0;
+        if (columns < 1) {
+            out.println(line);
+            return;
+        }
+        for (var row : PrintedLines.wrap(written(out, line), columns, hang)) {
+            out.println(row);
+        }
     }
 
     /**

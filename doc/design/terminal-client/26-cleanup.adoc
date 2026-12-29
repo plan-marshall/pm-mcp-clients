@@ -50,13 +50,13 @@ Cleanup cln-0007 · due since today 03:00
 Summary   12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project
           frees 1.9 GB
 pm-mcp-clients
-   1) ▸ fix-relay           merged (#214)     ended 12 Sep    84 MB    6 logs
-   2) ▸ docs-typo           no change         ended 11 Sep     2 MB    1 log
+   1) ▫ fix-relay           merged (#214)     ended 12 Sep    84 MB    6 logs
+   2) ▫ docs-typo           no change         ended 11 Sep     2 MB    1 log
    3) ◇ relay-hardening     completed         ended 10 Sep    12 MB
    4)   logs of relay-docs  plan kept until 24 Oct            31 MB   14 logs
    5)   3 read reports      read before 13 Sep
 pm-mcp-core
-   6) ▸ token-usage         merged (#88)      ended 9 Sep    120 MB   11 logs
+   6) ▫ token-usage         merged (#88)      ended 9 Sep    120 MB   11 logs
    …  8 more: cleanup --project pm-mcp-core
 Unenrolled projects
   14) ▪ legacy-portal       unenrolled 2 Sep · 7 plans, 1 epic    1.1 GB
@@ -65,7 +65,7 @@ Kept for good 4 (cleanup --kept) · durations 30 days, reminder 3 days · last s
 d) delete…   r) ask me again in 3 days   i) ignore
 x) leave items out   o) open   q) leave   › x
 Leave out: 6
-  6) ▸ token-usage  ✎ kept for good
+  6) ▫ token-usage  ✎ kept for good
 d) delete…   r) ask me again in 3 days   i) ignore
 x) leave items out   o) open   q) leave   › d
 Delete 11 plans, 2 epics, 29 logs, 5 read reports, and 1 unenrolled project?
@@ -125,7 +125,7 @@ pm ›
 ----
 pm › cleanup --kept
 Kept for good · 4
-  1) ▸ pm-mcp-core › token-usage          left out of a delete 13 Oct · the console
+  1) ▫ pm-mcp-core › token-usage          left out of a delete 13 Oct · the console
   2) ◇ pm-mcp-clients › relay-auth        ignored 2 Oct · the web app (iPad)
   3)   pm-mcp-clients › 3 read reports    ignored 2 Oct · the web app (iPad)
   4) ▪ old-sandbox                        ignored 2 Oct · the web app (iPad)

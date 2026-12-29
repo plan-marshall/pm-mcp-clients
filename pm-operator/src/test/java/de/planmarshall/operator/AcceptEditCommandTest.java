@@ -378,7 +378,7 @@ class AcceptEditCommandTest {
             environment.remove("LC_ALL");
             environment.remove("LC_CTYPE");
             var context = new OperatorContext(environment, tempDir, true,
-                                new ClientEnvironment(locale, false, List.of(), Map.of()), null, null);
+                                new ClientEnvironment(locale, false, List.of(), environment), null, null);
             return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
         }
 

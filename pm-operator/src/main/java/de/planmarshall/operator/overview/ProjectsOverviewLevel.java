@@ -41,7 +41,6 @@ import de.planmarshall.operator.planview.PlanViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
@@ -99,6 +98,9 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     private static final String PAUSING = "pausing";
     private static final String PAUSED = "paused";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
+
+    /** The cells of the age at the end of a row of what waits. */
+    private static final int GROUP_AGE_COLUMNS = 6;
 
     /**
      * Compact constructor guaranteeing immutable non-null lists.
@@ -822,11 +824,10 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             var target = Math.max(20, columns - 3);
             var labelWidth = "de".equalsIgnoreCase(locale.substring(0, Math.min(2, locale.length()))) ? 14 : 12;
             var numberPart = String.format("%3d ", number);
-            var labelPart = TuiLayout.pad(label, labelWidth) + " ";
             var countPart = String.format("%2d ", count);
             var age = oldest.since() == null ? "" : Display.duration(locale, oldest.since(), clock);
-            var agePart = age.isBlank() ? "" : " " + String.format("%6s", TuiLayout.truncate(age, 6));
-            var fixed = TuiLayout.displayWidth(numberPart + labelPart + countPart + agePart);
+            var ageWidth = age.isBlank() ? 0 : 1 + GROUP_AGE_COLUMNS;
+            var fixed = numberPart.length() + labelWidth + 1 + countPart.length() + ageWidth;
             var textWidth = Math.max(0, target - fixed);
             var act = MessageCatalogue.format(locale, "operator.overview.act." + oldest.kind().value(), Map.of());
             var parts = new ArrayList<String>();
@@ -841,11 +842,18 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             if (!subject.isBlank()) {
                 parts.add(subject);
             }
-            var text = TuiLayout.truncate(String.join(" ", parts), textWidth);
-            var line = numberPart + labelPart + countPart + text
-                                + " ".repeat(Math.max(0, textWidth - TuiLayout.displayWidth(text))) + agePart;
-            return new TuiRow(groupRowId(group),
-                                List.of(TuiSegment.plain(line)), null, true, true);
+            // Each column is a cell the layout cuts and pads as it is written: under LANG=C an umlaut
+            // and the mark of a cut are wider, and a column padded here would shift the ones behind it.
+            var segments = new ArrayList<TuiSegment>();
+            segments.add(TuiSegment.plain(numberPart));
+            segments.add(TuiSegment.cell(label, labelWidth));
+            segments.add(TuiSegment.plain(" " + countPart));
+            segments.add(TuiSegment.cell(String.join(" ", parts), textWidth));
+            if (!age.isBlank()) {
+                segments.add(TuiSegment.plain(" "));
+                segments.add(TuiSegment.cellRight(age, GROUP_AGE_COLUMNS));
+            }
+            return new TuiRow(groupRowId(group), segments, null, true, true);
         }
     }
 }

@@ -70,6 +70,9 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static final String KIND = "kind";
     private static final String PROJECT = "project";
     private static final String STATUS = "status";
+
+    /** The cells of the label column of the header block. */
+    private static final int LABEL_COLUMNS = 12;
     private static final String MODE = "mode";
     private static final String ROTATE = "rotate";
     private static final String CREDENTIALS = "credentials";
@@ -167,15 +170,15 @@ public final class CredentialsCommand implements Callable<Integer> {
         var title = MessageCatalogue.format(locale, "onboard.settings.credential.title",
                             Map.of("mode", mode, "key", key));
         out.println(MessageCatalogue.format(locale, "operator.credentials.header", Map.of("title", title)));
-        out.println("  " + pad(MessageCatalogue.format(locale, "operator.credentials.entry", Map.of()))
+        out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.entry", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.entry_value",
                             Map.of(KEY, key, "providers", providerHint(status, locale))));
-        out.println("  " + pad(MessageCatalogue.format(locale, ROTATE.equals(mode)
+        out.println("  " + pad(out, MessageCatalogue.format(locale, ROTATE.equals(mode)
                             ? "operator.credentials.rotate" : "operator.credentials.replace", Map.of()))
                             + MessageCatalogue.format(locale, ROTATE.equals(mode)
                                                 ? "operator.credentials.rotate_value" : "operator.credentials.replace_value",
                             Map.of()));
-        out.println("  " + pad(MessageCatalogue.format(locale, "operator.credentials.now", Map.of()))
+        out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.now", Map.of()))
                             + MessageCatalogue.format(locale, "operator.credentials.now_value",
                             Map.of("kind", kindOf(status, locale),
                                                 "expiry", OperatorStyle.paintWarning(expiryOf(status, locale),
@@ -185,8 +188,8 @@ public final class CredentialsCommand implements Callable<Integer> {
         out.flush();
     }
 
-    private static String pad(String label) {
-        return String.format("%-12s", label);
+    private static String pad(PrintWriter out, String label) {
+        return AsciiOutput.pad(out, label, LABEL_COLUMNS);
     }
 
     private static String kindOf(@Nullable Map<String, Object> status, String locale) {

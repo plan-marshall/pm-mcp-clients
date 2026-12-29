@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -208,9 +207,10 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
                             MessageCatalogue.get(locale, "enrolment.harness.sha256"));
         // One width from the localized labels, so a language with a longer word keeps the columns
         // apart; Java's format width is only a minimum, never a separator.
-        var labelWidth = Math.max(LABEL_WIDTH, labels.stream().mapToInt(String::length).max().orElse(LABEL_WIDTH) + 2);
-        var rowFormat = "%-" + labelWidth + "s%-" + VALUE_WIDTH + "s%s%n";
-        out.printf(Locale.ROOT, rowFormat,
+        // The labels are measured as they are written: under LANG=C an umlaut is two letters.
+        var labelWidth = Math.max(LABEL_WIDTH,
+                            labels.stream().mapToInt(label -> AsciiOutput.cells(out, label)).max().orElse(LABEL_WIDTH) + 2);
+        printRow(out, labelWidth,
                             MessageCatalogue.get(locale, "enrolment.harness.metric"),
                             MessageCatalogue.get(locale, "enrolment.harness.recorded"),
                             MessageCatalogue.get(locale, "enrolment.harness.detected"));
@@ -221,16 +221,21 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
         var recordedVersion = recorded != null ? recorded.version() : notRecorded;
         var recordedDigest = recorded != null ? recorded.sha256Digest() : notRecorded;
 
-        out.printf(Locale.ROOT, rowFormat,
+        printRow(out, labelWidth,
                             MessageCatalogue.get(locale, "enrolment.harness.path"),
                             fit(recordedPath), fit(harness.executable().toString()));
-        out.printf(Locale.ROOT, rowFormat,
+        printRow(out, labelWidth,
                             MessageCatalogue.get(locale, "enrolment.harness.version"),
                             fit(recordedVersion), fit(harness.version()));
-        out.printf(Locale.ROOT, rowFormat,
+        printRow(out, labelWidth,
                             MessageCatalogue.get(locale, "enrolment.harness.sha256"),
                             fit(recordedDigest), fit(harness.sha256Digest()));
         out.flush();
+    }
+
+    /** One row of the comparison: the label and the recorded value fill their columns as they are written. */
+    private static void printRow(PrintWriter out, int labelWidth, String label, String recorded, String detected) {
+        out.println(AsciiOutput.pad(out, label, labelWidth) + AsciiOutput.pad(out, recorded, VALUE_WIDTH) + detected);
     }
 
     private static String fit(@Nullable String value) {

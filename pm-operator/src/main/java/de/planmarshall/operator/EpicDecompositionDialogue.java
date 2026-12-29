@@ -324,8 +324,8 @@ final class EpicDecompositionDialogue {
     }
 
     private void field(String labelKey, @Nullable String value) {
-        prompt.raw(String.format("    %-13s %s", text(labelKey, Map.of()),
-                            value == null || value.isBlank() ? text("decomposition.none", Map.of()) : clean(value)));
+        prompt.raw("    " + AsciiOutput.pad(prompt.out(), text(labelKey, Map.of()), 13) + " "
+                            + (value == null || value.isBlank() ? text("decomposition.none", Map.of()) : clean(value)));
     }
 
     private String readBack(EpicDecomposition before, EpicDecomposition after, @Nullable String planId) {

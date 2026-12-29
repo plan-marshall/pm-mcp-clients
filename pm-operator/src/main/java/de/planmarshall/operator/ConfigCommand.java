@@ -482,8 +482,7 @@ public final class ConfigCommand implements Callable<Integer> {
         int indexWidth = String.valueOf(Math.max(items.size(), 1)).length();
         int labelWidth = 0;
         for (var item : items) {
-            var length = item.label().length();
-            labelWidth = Math.max(labelWidth, length > LABEL_COLUMN ? LABEL_COLUMN : length);
+            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, shortened(item.label())));
         }
         int number = 1;
         @Nullable String group = null;
@@ -495,7 +494,7 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             out.println(MessageCatalogue.format(locale, "operator.settings.row", Map.of(
                                 INDEX, rightAligned(String.valueOf(number++), indexWidth),
-                                "name", pad(shortened(item.label()), labelWidth),
+                                "name", AsciiOutput.pad(out, shortened(item.label()), labelWidth),
                                 VALUE, OperatorStyle.paintWarning(item.value(), style))));
         }
     }
@@ -518,14 +517,6 @@ public final class ConfigCommand implements Callable<Integer> {
             padded.append(' ');
         }
         return padded + text;
-    }
-
-    private static String pad(String text, int width) {
-        var padded = new StringBuilder(text);
-        for (int index = text.length(); index < width; index++) {
-            padded.append(' ');
-        }
-        return padded.toString();
     }
 
     /**
@@ -601,13 +592,13 @@ public final class ConfigCommand implements Callable<Integer> {
         int keyWidth = 0;
         int valueWidth = 0;
         for (var value : values) {
-            keyWidth = Math.max(keyWidth, TerminalSanitizer.sanitizeLine(value.key()).length());
-            valueWidth = Math.max(valueWidth, renderedValue(locale, value).length());
+            keyWidth = Math.max(keyWidth, AsciiOutput.cells(out, TerminalSanitizer.sanitizeLine(value.key())));
+            valueWidth = Math.max(valueWidth, AsciiOutput.cells(out, renderedValue(locale, value)));
         }
         for (var value : values) {
             var line = MessageCatalogue.format(locale, "operator.config.show.row", Map.of(
-                                "key", pad(TerminalSanitizer.sanitizeLine(value.key()), keyWidth),
-                                VALUE, pad(renderedValue(locale, value), valueWidth),
+                                "key", AsciiOutput.pad(out, TerminalSanitizer.sanitizeLine(value.key()), keyWidth),
+                                VALUE, AsciiOutput.pad(out, renderedValue(locale, value), valueWidth),
                                 "origin", levelText(locale, value.origin())));
             if (value.overrides() != null) {
                 line += "   " + MessageCatalogue.format(locale, "operator.config.show.overrides",

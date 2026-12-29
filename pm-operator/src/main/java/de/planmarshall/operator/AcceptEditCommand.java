@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -37,8 +38,8 @@ import picocli.CommandLine.Spec;
  * enrolment file, re-baselining its digest or HMAC (02-operator-channel.adoc#operator-accept-edit;
  * PM-IMPL-7).
  * <p>
- * Every form is one act: it reads the digest, renders the file's path and, side by side, the recorded
- * and the current size and SHA-256, and sends the acceptance only after the operator confirms it
+ * Every form is one act: it reads the digest, renders the file's path and, below each other, the
+ * recorded and the current size and SHA-256, and sends the acceptance only after the operator confirms it
  * (PM-SEC-3). It restores nothing and shows no diff, because the prior content is not kept; the
  * confirmation names the SHA-256 the operator saw, and the runtime refuses the acceptance of any other
  * digest. {@code Ctrl+C} at the confirmation leaves with {@code 130}, and an end of input or a failed
@@ -84,11 +85,8 @@ public final class AcceptEditCommand implements Callable<Integer> {
     private static final String NO_INPUT_DESCRIPTION = "Non-interactive mode: stop at the confirmation";
     private static final String CONTEXT = "context";
 
-    private static final int LABEL_WIDTH = 12;
-    private static final int RECORDED_WIDTH = 68;
-    private static final int CURRENT_WIDTH = 64;
-    private static final String SEPARATOR = "-".repeat(LABEL_WIDTH + RECORDED_WIDTH + CURRENT_WIDTH);
-    private static final String ROW_FORMAT = "%-" + LABEL_WIDTH + "s%-" + RECORDED_WIDTH + "s%s%n";
+    /** The indentation of the recorded and the current value below the name of what is compared. */
+    private static final String VALUE_INDENT = "  ";
 
     @Spec
     CommandSpec spec = CommandSpec.create();
@@ -383,29 +381,34 @@ public final class AcceptEditCommand implements Callable<Integer> {
         out.println(MessageCatalogue.format(locale, "enrolment.accept.title", Map.of("path", path)));
 
         var recordedSize = MessageCatalogue.format(locale, "enrolment.accept.bytes",
-                            Map.of("size", formatSize(comparison.recordedSize())));
+                            Map.of("size", formatSize(locale, comparison.recordedSize())));
         var currentSize = MessageCatalogue.format(locale, "enrolment.accept.bytes",
-                            Map.of("size", formatSize(comparison.currentSize())));
+                            Map.of("size", formatSize(locale, comparison.currentSize())));
         var recordedSha = OutputSafety.stripControlSequences(comparison.recordedSha256());
         var currentSha = OutputSafety.stripControlSequences(comparison.currentSha256());
 
-        out.printf(Locale.ROOT, ROW_FORMAT,
-                            MessageCatalogue.format(locale, "enrolment.accept.metric", Map.of()),
-                            MessageCatalogue.format(locale, "enrolment.accept.recorded", Map.of()),
-                            MessageCatalogue.format(locale, "enrolment.accept.current", Map.of()));
-        out.println(SEPARATOR);
-        out.printf(Locale.ROOT, ROW_FORMAT,
-                            MessageCatalogue.format(locale, "enrolment.accept.size", Map.of()), recordedSize, currentSize);
-        out.printf(Locale.ROOT, ROW_FORMAT,
-                            MessageCatalogue.format(locale, "enrolment.accept.sha256", Map.of()), recordedSha, currentSha);
+        // Recorded above current, for the size and for the SHA-256: beside each other the two digests
+        // alone take 128 columns. One blank behind the longer label keeps a digest whole at 80 columns.
+        var recorded = MessageCatalogue.format(locale, "enrolment.accept.recorded", Map.of());
+        var current = MessageCatalogue.format(locale, "enrolment.accept.current", Map.of());
+        var labelColumns = Math.max(AsciiOutput.cells(out, recorded), AsciiOutput.cells(out, current)) + 1;
+        var recordedLabel = VALUE_INDENT + AsciiOutput.pad(out, recorded, labelColumns);
+        var currentLabel = VALUE_INDENT + AsciiOutput.pad(out, current, labelColumns);
+        out.println(MessageCatalogue.format(locale, "enrolment.accept.size", Map.of()));
+        out.println(recordedLabel + recordedSize);
+        out.println(currentLabel + currentSize);
+        out.println(MessageCatalogue.format(locale, "enrolment.accept.sha256", Map.of()));
+        out.println(recordedLabel + recordedSha);
+        out.println(currentLabel + currentSha);
         if (comparison.mismatchDetails() != null) {
             out.println(MessageCatalogue.format(locale, "enrolment.accept.mismatch", Map.of()));
         }
         out.flush();
     }
 
-    private static String formatSize(long size) {
-        return String.format(Locale.ROOT, "%,d", size);
+    /** The number of bytes with the grouping of the interface language ({@code 1,248}, {@code 1.248}). */
+    private static String formatSize(String locale, long size) {
+        return NumberFormat.getIntegerInstance(Locale.forLanguageTag(locale.replace('_', '-'))).format(size);
     }
 
     /**

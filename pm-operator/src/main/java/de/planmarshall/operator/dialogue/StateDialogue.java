@@ -37,6 +37,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechProvider;
+import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TerminalSanitizer;
@@ -1256,7 +1257,7 @@ public final class StateDialogue {
         }
         renderHeader(stepLine(frame), frame);
         for (var line : content(frame)) {
-            for (var wrapped : wrap(line, CONTENT_WIDTH)) {
+            for (var wrapped : wrap(AsciiOutput.written(out, line), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
@@ -1266,11 +1267,19 @@ public final class StateDialogue {
     private void renderCompleted(Frame frame) {
         out.println(style.paint(Style.Role.DONE, Glyphs.CHECK + " " + title(frame)));
         for (var line : content(frame)) {
-            for (var wrapped : wrap(line, CONTENT_WIDTH)) {
+            for (var wrapped : wrap(AsciiOutput.written(out, line), contentWidth())) {
                 out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
         out.flush();
+    }
+
+    /**
+     * @return the cells of the content column: the dialogue's measure, and less where the terminal
+     *         is narrower, so that the writer of printed lines never breaks a row a second time
+     */
+    private int contentWidth() {
+        return Math.clamp(AsciiOutput.columns(out) - 2L, 1, CONTENT_WIDTH);
     }
 
     private void renderHeader(String header, Frame frame) {

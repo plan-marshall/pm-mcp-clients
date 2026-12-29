@@ -77,6 +77,19 @@ class PrintedLines {
      * @return the rows the line is printed as, one or more
      */
     static List<String> wrap(String line, int columns) {
+        return wrap(line, columns, -1);
+    }
+
+    /**
+     * @param line    one line without its line end
+     * @param columns the terminal's width in cells; a value below one means that no width is known,
+     *                and the line stays whole
+     * @param column  the cells every further row starts at, for a row of two columns that continues
+     *                below its second one; a negative value means the line's own indentation, and
+     *                behind a mark the start of its text
+     * @return the rows the line is printed as, one or more
+     */
+    static List<String> wrap(String line, int columns, int column) {
         Objects.requireNonNull(line, "line");
         var width = columns;
         if (width < 1 || cells(line) <= width) {
@@ -84,7 +97,7 @@ class PrintedLines {
         }
         var body = line.stripLeading();
         var lead = line.substring(0, line.length() - body.length());
-        var indent = lead + " ".repeat(hang(body));
+        var indent = column >= 0 ? " ".repeat(column) : lead + " ".repeat(hang(body));
         if (width - cells(indent) < LEAST_TEXT_COLUMNS) {
             indent = cells(lead) + LEAST_TEXT_COLUMNS <= width ? lead : "";
         }
