@@ -100,6 +100,8 @@
     chatOpener = null;
   }
 
+  /** Whether the page was left: a late answer then reads nothing. */
+  let destroyed = false;
   let unsubscribeEvents: (() => void) | null = null;
   let loadedFor = '';
   /** The epic whose title this view has read, so a failed or superseded read is retried. */
@@ -154,6 +156,7 @@
   }
 
   onDestroy(() => {
+    destroyed = true;
     // A read still in flight belongs to the view that is going away: advancing the generation makes
     // its continuation return before it writes a title, then the tab's name is dropped.
     loadGeneration += 1;
@@ -475,7 +478,10 @@
     project={projectId || null}
     turnId={$runtimeStore.chatTurn}
     hideAct={false}
-    onapplied={() => void load(false)}
+    onapplied={() => {
+      // An accept answered after the page was left changes nothing here.
+      if (!destroyed) void load(false);
+    }}
     onhide={hideChat}
   />
 {/snippet}

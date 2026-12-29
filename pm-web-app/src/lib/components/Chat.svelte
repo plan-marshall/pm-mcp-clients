@@ -39,10 +39,10 @@
     onfollowupopened?: () => void;
     /**
      * Told once when a proposal of the chat is applied to its subject (a draft, an item of a
-     * register), so the view reads what the chat changed; it is handed the proposal's kind. A
-     * follow-up is `onfollowupopened`'s.
+     * register), so the view reads what the chat changed; it is handed the proposal's kind and the
+     * subject the chat was about. A follow-up is `onfollowupopened`'s.
      */
-    onapplied?: (kind: string) => void;
+    onapplied?: (kind: string, about: ChatTarget) => void;
     onhide?: () => void;
     onnew?: () => void;
     /** The project of the subject, which a dictation into the composer names. */
@@ -628,7 +628,7 @@
     if (proposal.kind === 'follow_up') {
       onfollowupopened?.();
     } else {
-      onapplied?.(proposal.kind);
+      onapplied?.(proposal.kind, subject);
     }
   }
 
@@ -640,8 +640,25 @@
    */
   async function acceptProposal(proposalTurnId: string): Promise<void> {
     const store = activeStore;
+    const about = subject;
+    const applied = onapplied;
+    const followUpOpened = onfollowupopened;
     await store.acceptProposal(proposalTurnId);
-    tellApplied(get(store).chat);
+    if (store === activeStore) {
+      tellApplied(get(store).chat);
+      return;
+    }
+    // The chat is another subject's by now: the view is told about the subject the accept was
+    // for, and the guard of the chat that is shown stays as it is.
+    const proposal = get(store).chat?.proposal;
+    if (proposal?.state !== 'applied') {
+      return;
+    }
+    if (proposal.kind === 'follow_up') {
+      followUpOpened?.();
+    } else {
+      applied?.(proposal.kind, about);
+    }
   }
 
   $effect(() => {

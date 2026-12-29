@@ -324,10 +324,11 @@
    * proposal about the item marks it: another kind changed something else.
    *
    * @param kind the kind of the applied proposal
+   * @param about the subject of the chat that applied it, which another item may have replaced
    */
-  function chatApplied(kind: string): void {
-    if (kind === 'item' && chatTarget.kind === 'item') {
-      changedInChat = new Set([...changedInChat, chatTarget.id]);
+  function chatApplied(kind: string, about: ChatTarget): void {
+    if (kind === 'item' && about.kind === 'item') {
+      changedInChat = new Set([...changedInChat, about.id]);
     }
     onChatApplied();
   }

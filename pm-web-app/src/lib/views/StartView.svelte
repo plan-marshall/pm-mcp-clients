@@ -319,6 +319,14 @@
   // The target is an argument, not only a dependency of the statement: a subject change while the
   // chat stays docked must acquire the new entry's store.
   $: if (mounted && chatDocked) ensureChatStore(chatTarget);
+  // A cut that was read as committed is no draft: the store of its chat, and its stream, go.
+  $: if (
+    decomposition?.status === 'commit' &&
+    createdId !== '' &&
+    chatStoreKey === subjectKeyFor({ kind: 'decomposition', id: createdId })
+  ) {
+    dropChatStore();
+  }
   $: if (mounted) chatStore?.setVisible(chatDocked);
 
   /** The forge and repository the typed issue reference names, for the field's hint. */

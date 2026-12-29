@@ -1027,6 +1027,73 @@ describe('FindingsReviewModal component', () => {
       expect(screen.queryByTestId('review-changed-F-0004')).not.toBeInTheDocument();
     });
 
+    it('marks the item the accept was for when another item is shown before the answer', async () => {
+      const proposal = {
+        turn_id: 'T-0002',
+        reply_turn_id: 'T-0001',
+        kind: 'item' as const,
+        summary: 'Watch it instead of fixing it now.',
+        before: 'open',
+        after: 'watch',
+      };
+      let answerAccept: (() => void) | null = null;
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+        const address = String(path);
+        const about = address.includes('/items/F-0005/') ? 'F-0005' : 'F-0004';
+        const chat = (state: 'open' | 'applied' | null) =>
+          chatAt(`/api/v1/epics/relay-hardening/registers/findings/items/${about}/chat`, {
+            id: `C-${about}`,
+            state: state === 'open' ? 'chat.read-back' : 'chat.turn',
+            turns:
+              state === null
+                ? []
+                : [
+                    {
+                      turn_id: 'T-0002',
+                      kind: 'proposal',
+                      author: 'decompose',
+                      status: 'complete',
+                      format: 'markdown',
+                      untrusted: false,
+                      text: proposal.summary,
+                      steps: [],
+                      refs: [],
+                      at: '2026-12-29T10:00:00Z',
+                    },
+                  ],
+            proposal: state === null ? null : { ...proposal, state },
+          });
+        if (!address.endsWith('/proposal/accept')) {
+          return Promise.resolve(chat(about === 'F-0004' ? 'open' : null)) as never;
+        }
+        return new Promise((resolve) => {
+          answerAccept = () => resolve(chat('applied'));
+        }) as never;
+      });
+      const onChatApplied = vi.fn();
+      render(FindingsReviewModal, {
+        props: { epicId: 'relay-hardening', register: 'findings', review, open: true, onChatApplied },
+      });
+      await fireEvent.click(screen.getByTestId('review-chat'));
+      const column = await screen.findByTestId('side-column');
+      await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
+      await waitFor(() => expect(answerAccept).not.toBeNull());
+
+      await fireEvent.click(screen.getByTestId('review-item-F-0005'));
+      await waitFor(() =>
+        expect(apiClient.request).toHaveBeenCalledWith(
+          'GET',
+          '/api/v1/epics/relay-hardening/registers/findings/items/F-0005/chat',
+        ),
+      );
+      answerAccept!();
+
+      await waitFor(() => expect(onChatApplied).toHaveBeenCalledTimes(1));
+      expect(screen.getByTestId('review-changed-F-0004')).toBeInTheDocument();
+      expect(screen.queryByTestId('review-changed-F-0005')).not.toBeInTheDocument();
+    });
+
     it('hides the chat, not the review, on Escape after Accept took the focused act away', async () => {
       answerWithProposal('item');
       const onClose = vi.fn();

@@ -7,7 +7,7 @@ import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type ConfinedFileList, type EpicDecomposition } from '../api/client';
 import { tick } from 'svelte';
 import { ClientError } from '../api/errors';
-import { runtimeStore } from '../stores/runtime';
+import { runtimeStore, setChatOpen } from '../stores/runtime';
 import { resetChatStores } from '../chat/registry';
 import { ENTRY_REFRESH_EVENTS } from '../stores/refreshEvents';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -907,12 +907,13 @@ describe('StartView', () => {
         return request;
       }
 
-      it('keeps the chat the entry\'s for a cut that was committed before it was read', async () => {
+      it('offers no chat about a cut that was committed before it was read', async () => {
         vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue({ ...CUT, status: 'commit' });
         const request = await openDraft(() => draftChat(null));
 
-        await fireEvent.click(screen.getByTestId('decomposition-chat'));
-
+        expect(screen.queryByTestId('decomposition-chat')).toBeNull();
+        // An address that names a chat opens the entry's, never the draft's.
+        setChatOpen(true);
         await vi.waitFor(() =>
           expect(
             request.mock.calls.some(([, address]) => String(address).includes('/entries/')),
@@ -963,9 +964,8 @@ describe('StartView', () => {
         );
 
         answerRead!({ ...CUT, revision: CUT.revision + 1 });
-        // The dropped read changes nothing: the accept's own answer is the signal that it was
-        // handled, and the checks still are those of the newer cut.
-        await vi.waitFor(() => expect(read.mock.results.at(-1)?.type).toBe('return'));
+        // The read's own promise is the signal that its answer was handled; the checks then still
+        // are those of the newer cut.
         await read.mock.results.at(-1)?.value;
         await tick();
 
