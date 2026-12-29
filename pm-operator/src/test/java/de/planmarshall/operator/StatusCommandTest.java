@@ -285,7 +285,7 @@ class StatusCommandTest {
         });
 
         int exitCode = execute("status", "--project", "prj-1");
-        var output = out.toString();
+        var output = TestText.unlinked(out.toString());
         var lines = output.lines().toList();
 
         assertAll(

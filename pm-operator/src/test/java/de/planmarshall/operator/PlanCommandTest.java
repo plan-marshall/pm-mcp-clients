@@ -1117,7 +1117,8 @@ class PlanCommandTest {
         startCompletionReportFixture();
 
         int code = execute("plan", "report", "fix-relay");
-        var output = out.toString();
+        // The number is a hyperlink on this terminal; the head is read by its labels.
+        var output = TestText.unlinked(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("fix-relay · completion report · merged · #214 · today 11:20")),

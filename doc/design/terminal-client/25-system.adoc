@@ -174,13 +174,15 @@ Stop the runtime?
                               goes on from its last committed state at the next start.
   k) keep it running
 ◐ Stopping when what runs is done · 2 left: execute task of fix-relay, build of fix-relay
-  runtime stop --now · runtime stop --withdraw
+  runtime stop --now        stops the running work now
+  runtime stop --withdraw   keeps it running
 pm [stopping] ›
 ----
 
 * `Enter` takes `1`, the drain, the preselection of link:../shared/system.adoc#stop[System, Stopping]; `k` (German `b`) sends nothing.
 * *In the console* the prompt returns at once with the state word `stopping`; the progress is a quiet line above the prompt each time what is left changes, and the line of the stop itself when it stops. *As a shell command* the verb returns when the runtime accepted the stop, exits `0`, and leaves the drain running in the runtime.
 * *Nothing runs*: the line says `Nothing runs.` and both choices are offered, because neither ends anything; `k` keeps it running.
+* *The ways on* stand one to a line with what each does, and only those that apply: `runtime stop --now` while the runtime drains, `runtime stop --withdraw` while the runtime says that the drain can be withdrawn (it is not offered for the drain of a signal). Where the runtime names no count yet, the line is the sentence `◐ Stopping when what runs is done.` After a stop now neither applies, and one line says how to go on: `◐ Stopping now. Start it again on this machine: pm-operator runtime start.` A restart now names no way either. As a shell command the ways are named as they are typed there (`pm-operator runtime stop --now`).
 
 [source,text]
 ----
@@ -248,9 +250,10 @@ Upgrade to 0.10.0?
   2) Upgrade now              Running tasks are withdrawn and jobs stopped. Everything
                               goes on from its last committed state at the next start.
   k) keep it running
-Upgrading to 0.10.0
+◐ Upgrading to 0.10.0
   ✓ fetched   ✓ verified   ✓ installed beside 0.9.1, links switched
-  ◐ waiting for what runs · 1 left: build of fix-relay              runtime upgrade --now
+  ◐ waiting for what runs · 1 left: build of fix-relay
+  runtime upgrade --now     shortens the wait
 pm [upgrading] ›
 ✓ Reconnected: pm-mcpd 0.10.0, restarted at 15:02.
 ▪ The runtime runs 0.10.0, this console 0.9.1. Leave it and open pm-operator again.
@@ -259,7 +262,7 @@ pm ›
 
 * The consent is the dialogue of every consent (xref:03-dialogues.adoc#consent[Dialogues, Consent]); remembered, it is not asked again, and the line `Consent remembered: check for a newer version` stands in its place.
 * `runtime upgrade --notes` prints the release notes of the version known, as plain text.
-* `runtime upgrade --withdraw` is accepted while the release is fetched and verified; once the links are switched it is refused with the reason, and `runtime upgrade --now` shortens the wait.
+* `runtime upgrade --withdraw` is accepted while the release is fetched and verified; once the links are switched it is refused with the reason, and `runtime upgrade --now` shortens the wait. The verb offers the one that applies: `runtime upgrade --withdraw   keeps 0.9.1 running` before the links are switched, `runtime upgrade --now   shortens the wait` once the upgrade waits for what runs, and not after an upgrade now. The check list and the line of the wait stand where the runtime's status names the step of the upgrade (`upgrade_step`, `upgrade_withdrawable`); without it the title stands alone with both ways. A withdrawal ends with `✓ The upgrade was withdrawn; 0.9.1 keeps running.`
 * *An installation the runtime cannot upgrade*: `runtime upgrade` is refused with `system.upgrade.disabled` and prints the steps by hand of the specification.
 
 [source,text]

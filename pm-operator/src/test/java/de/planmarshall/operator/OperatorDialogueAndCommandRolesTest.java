@@ -755,7 +755,7 @@ class OperatorDialogueAndCommandRolesTest {
                             () -> assertFalse(coloured.contains("\u001b[36m"),
                                                 "running text without a leading glyph stays default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
-                            () -> assertTrue(TestText.plain(coloured).contains("running (pid 12345)"),
+                            () -> assertTrue(TestText.plain(coloured).contains("\u2713 Runtime pm-mcpd unknown running."),
                                                 "visible runtime line stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }

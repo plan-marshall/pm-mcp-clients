@@ -30,12 +30,20 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.params.provider.CsvSource;
+import java.util.Objects;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import de.cuioss.test.generator.Generators;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.io.TempDir;
 
 import picocli.CommandLine;
@@ -49,6 +57,7 @@ class WebDevicesD5Test {
 
     private RuntimeFixture fixture;
     private final List<String> deletes = new CopyOnWriteArrayList<>();
+    private @Nullable FakeRuntimeServer server;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -73,7 +82,7 @@ class WebDevicesD5Test {
 
     private void seed() throws IOException {
         var now = Instant.now();
-        fixture.start((request, response) -> {
+        server = fixture.start((request, response) -> {
             var path = request.target();
             var method = request.method();
             if ("/api/v1/status".equals(path)) {
@@ -183,33 +192,51 @@ class WebDevicesD5Test {
                             () -> assertTrue(writer.toString().contains("Revoked: Chrome on build-box"), writer.toString()));
     }
 
-    @Test
-    @DisplayName("a bare number matching no listed position is refused with the usage text")
-    void revokeByUnknownPositionRefusedWithUsage() throws Exception {
+    @ParameterizedTest(name = "revoke {0}")
+    @MethodSource("positionsPastTheList")
+    @DisplayName("a number past the list is refused with the size of the list, as a state and not as usage")
+    void revokeByUnknownPositionNamesTheList(String position) throws Exception {
         seed();
-        for (var position : List.of("9", "4294967297", "999999999999999999999")) {
-            var writer = new StringWriter();
-            var failures = new StringWriter();
-            var cmd = new CommandLine(new WebCommand.DevicesCommand(context("\n", "en", null)));
-            cmd.setOut(new PrintWriter(writer));
-            cmd.setErr(new PrintWriter(failures));
+        var writer = new StringWriter();
+        var failures = new StringWriter();
 
-            int code;
-            try {
-                code = cmd.execute("revoke", position);
-            } catch (CommandLine.ParameterException failure) {
-                code = failure.getCommandLine().getCommandSpec().exitCodeOnInvalidInput();
-                failures.write(failure.getMessage());
-            }
+        int code = PmOperator.execute(context("\n", "en", null), new PrintWriter(writer), new PrintWriter(failures),
+                            "web", "devices", "revoke", position);
 
-            var errText = failures.toString();
-            final int exitCode = code;
-            assertAll(
-                                () -> assertEquals(2, exitCode, errText),
-                                () -> assertTrue(errText.contains("revoke requires a device id or a list position <n>, --others, or --all"),
-                                                    errText),
-                                () -> assertTrue(deletes.isEmpty(), deletes.toString()));
-        }
+        var errText = failures.toString();
+        assertAll(
+                            () -> assertEquals(1, code, errText),
+                            () -> assertTrue(errText.contains("No paired device " + position), errText),
+                            () -> assertTrue(errText.contains("The list has 3 devices."), errText),
+                            () -> assertTrue(errText.contains("pm-operator web devices shows the list."), errText),
+                            () -> assertFalse(errText.contains("revoke requires a device id"), errText),
+                            () -> assertTrue(deletes.isEmpty(), deletes.toString()));
+    }
+
+    static Stream<String> positionsPastTheList() {
+        return Stream.of(String.valueOf(Generators.integers(4, 999).next()), "4294967297", "999999999999999999999");
+    }
+
+    @ParameterizedTest(name = "web devices {0}")
+    @CsvSource(delimiter = '|', value = {
+        "revok 3 | revok is no action of web devices; it takes list, rename, revoke or listener-off.",
+        "list --all --yes | --others and --all go with revoke only.",
+        "rename dev-2 phone --others | --others and --all go with revoke only.",
+        "revoke --others --all --yes | --others and --all are mutually exclusive."})
+    @DisplayName("an action outside the four, and a scope without revoke or twice, is a usage error that sends nothing")
+    void theActionIsAClosedSet(String line, String refusal) throws Exception {
+        seed();
+        var writer = new StringWriter();
+        var failures = new StringWriter();
+        var args = Stream.concat(Stream.of("web", "devices"), Stream.of(line.split(" "))).toArray(String[]::new);
+
+        int code = PmOperator.execute(context("\n", "en", null), new PrintWriter(writer), new PrintWriter(failures),
+                            args);
+
+        assertAll(
+                            () -> assertEquals(2, code, writer + failures.toString()),
+                            () -> assertTrue(failures.toString().contains(refusal), failures.toString()),
+                            () -> assertEquals(List.of(), Objects.requireNonNull(server).requests(), "nothing is sent"));
     }
 
     @Test

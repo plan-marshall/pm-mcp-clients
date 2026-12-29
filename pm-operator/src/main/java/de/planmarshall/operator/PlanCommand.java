@@ -678,7 +678,7 @@ public final class PlanCommand implements Callable<Integer> {
      * @param locale the interface locale
      * @return the pull request part of the tree's head line, empty when the plan has none
      */
-    private static String pullRequestSuffix(ProcessTree tree, String locale) {
+    private static String pullRequestSuffix(OperatorContext context, ProcessTree tree, String locale) {
         var number = tree.pullRequestNumber();
         if (number == null) {
             return "";
@@ -686,7 +686,7 @@ public final class PlanCommand implements Callable<Integer> {
         var url = tree.pullRequestUrl();
         var urlPart = url != null ? " " + OutputSafety.stripControlSequences(url) : "";
         return Glyphs.SEP + MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
-                            Map.of("number", number)) + urlPart;
+                            Map.of("number", OperatorStyle.link(context, url, String.valueOf(number)))) + urlPart;
     }
 
     private void printProcessTree(PrintWriter out, ProcessTree tree) {
@@ -705,7 +705,7 @@ public final class PlanCommand implements Callable<Integer> {
 
         var locale = context.clientEnvironment().locale();
         var durationStr = tree.durationSeconds() > 0 ? Glyphs.SEP + Display.duration(locale, tree.durationSeconds()) : "";
-        var prStr = pullRequestSuffix(tree, locale);
+        var prStr = pullRequestSuffix(context, tree, locale);
         out.printf("%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s%s%s%n",
                             planStr,
                             OutputSafety.stripControlSequences(tree.currentPhase()),
@@ -1383,8 +1383,7 @@ public final class PlanCommand implements Callable<Integer> {
             out.flush();
         }
 
-        private static void printReportHeader(PrintWriter out, PlanCompletionReport report, String locale,
-                            Clock clock) {
+        private void printReportHeader(PrintWriter out, PlanCompletionReport report, String locale, Clock clock) {
             var headParts = new ArrayList<String>();
             headParts.add(ConsoleNotice.stripControlSequences(report.planId()));
             var reportTitle = MessageCatalogue.get(locale, "report.completion.open");
@@ -1394,7 +1393,7 @@ public final class PlanCommand implements Callable<Integer> {
             headParts.add(reportTitle);
             headParts.add(ConsoleNotice.stripControlSequences(PlanCompletionLevel.formatOutcome(locale, report.outcome())));
             if (report.pullRequestNumber() != null) {
-                headParts.add("#" + report.pullRequestNumber());
+                headParts.add(OperatorStyle.link(context, report.pullRequestUrl(), "#" + report.pullRequestNumber()));
             }
             var ended = PlanCompletionLevel.endedText(report, locale, clock);
             headParts.add(ended != null && !ended.isBlank()

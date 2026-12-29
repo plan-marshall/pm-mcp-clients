@@ -75,6 +75,7 @@ public final class OperatorContext {
     private final DirectFileAccess directFiles;
     private final TerminalProvider terminalProvider;
     private final AtomicInteger measuredColumns = new AtomicInteger();
+    private final AtomicInteger measuredRows = new AtomicInteger();
     private final BrowserOpener browserOpener;
     private final Clock clock;
     private final Path workingDirectory;
@@ -208,6 +209,7 @@ public final class OperatorContext {
     private void measureTerminal() {
         try (var terminal = terminalProvider.createTerminal()) {
             measuredColumns.set(Math.max(0, terminal.getColumns()));
+            measuredRows.set(Math.max(0, terminal.getRows()));
         } catch (IOException _) {
             // No width is known: the printed lines are wrapped to COLUMNS or to 80.
         }
@@ -227,6 +229,30 @@ public final class OperatorContext {
         }
         var measured = measuredColumns.get();
         return measured > 0 ? measured : AsciiOutput.columns(environment);
+    }
+
+    /**
+     * The height of the terminal a printed block must fit, as {@link #printedColumns()} gives its
+     * width: that of the terminal lent to this context, else the one measured at the start of the
+     * process, else what {@code LINES} names.
+     *
+     * @return the height in rows, or {@code 0} when none is known: a pipe has no screen
+     */
+    public int printedRows() {
+        var scoped = scopedTerminal();
+        if (scoped != null && scoped.getRows() > 0) {
+            return scoped.getRows();
+        }
+        var measured = measuredRows.get();
+        return measured > 0 ? measured : AsciiOutput.named(environment, "LINES");
+    }
+
+    /**
+     * @return what stands before a command a line names, so that it can be typed where the operator
+     *         is: nothing in the console, the program's name and a blank in the shell
+     */
+    public String program() {
+        return consoleActive.get() ? "" : PmOperator.PROGRAM_NAME + " ";
     }
 
     /** @return the process environment */

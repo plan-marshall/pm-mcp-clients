@@ -10,133 +10,78 @@
 package de.planmarshall.operator;
 
 import io.nayuki.qrcodegen.QrCode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 
 /**
- * Renders a QR code to the terminal using Unicode half-block characters ({@code ▀}, {@code ▄}, {@code █}, {@code  }).
- * Each terminal line renders two vertical modules, matching the normative terminal transcripts (05-transcripts-entry.adoc).
+ * Draws a QR code for the terminal with a quiet zone of four modules on every side, as the
+ * standard asks and a camera needs ({@code 01-cli-and-installer.adoc}, <em>QR code</em>): two
+ * modules to a row with the Unicode half-block characters ({@code ▀}, {@code ▄}, {@code █} and the
+ * blank), or, where the locale is not UTF-8, one module to a row and two characters to a module,
+ * {@code ##} for a dark one.
+ *
+ * <p>It draws the rows only. Where they stand, whether they fit the terminal, their colour and the
+ * lines beside or below them are the caller's ({@link QrCodePrinter}).
  */
 public final class QrCodeRenderer {
 
-    private static final int BORDER_MODULES = 2;
+    /** The light modules around the code on every side. */
+    static final int QUIET_ZONE = 4;
 
     private QrCodeRenderer() {
     }
 
     /**
-     * Renders a QR code for the given text with optional side information lines.
+     * The rows of a code.
      *
-     * @param text      the URL or text to encode
-     * @param sideLines lines to print to the right of the QR code, or {@code null}
-     * @return the rendered multi-line string
+     * @param rows    the rows from top to bottom, the quiet zone included, each {@code columns} wide
+     * @param columns the cells a row takes
      */
-    public static String render(String text, @Nullable List<String> sideLines) {
-        return render(text, sideLines, false);
+    record Drawing(List<String> rows, int columns) {
+
+        Drawing {
+            rows = List.copyOf(rows);
+        }
     }
 
     /**
-     * Renders a QR code for the given text: two modules per line with the Unicode half-block
-     * characters, or, when the locale is not UTF-8, one module per character with {@code ##} for a
-     * dark module and two blanks for a light one, so the code is readable with ASCII alone.
-     *
-     * @param text      the URL or text to encode
-     * @param sideLines lines to print to the right of the QR code, or {@code null}
-     * @param ascii     whether the locale is not UTF-8, so the code is drawn in ASCII
-     * @return the rendered multi-line string
+     * @param text  the URL or text to encode
+     * @param ascii whether the locale is not UTF-8, so the code is drawn in ASCII
+     * @return the rows of the code
      */
-    public static String render(String text, @Nullable List<String> sideLines, boolean ascii) {
+    static Drawing draw(String text, boolean ascii) {
         Objects.requireNonNull(text, "text");
         var qr = QrCode.encodeText(text, QrCode.Ecc.MEDIUM);
-        var sb = new StringBuilder();
         var step = ascii ? 1 : 2;
-        var sideIndex = appendCodeRows(sb, qr, sideLines, ascii, step);
-        appendRemainingSideLines(sb, sideLines, sideIndex, qr.size, ascii);
-        return sb.toString();
-    }
-
-    /**
-     * @param sb        the output
-     * @param qr        the code
-     * @param sideLines the side lines, or {@code null}
-     * @param ascii     whether the code is drawn in ASCII
-     * @param step      the modules one line carries
-     * @return how many side lines were written beside the code
-     */
-    private static int appendCodeRows(StringBuilder sb, QrCode qr, @Nullable List<String> sideLines,
-                        boolean ascii, int step) {
-        int totalTerminalRows = (qr.size + BORDER_MODULES * 2 + step - 1) / step;
-        int sideLinesCount = sideLines != null ? sideLines.size() : 0;
-        int startSideRow = Math.max(1, (totalTerminalRows - sideLinesCount) / 2);
-        int sideIndex = 0;
-        int currentRow = 0;
-        for (int y = -BORDER_MODULES; y < qr.size + BORDER_MODULES; y += step) {
-            appendCodeRow(sb, qr, y, ascii);
-            if (!ascii && sideLines != null && sideIndex < sideLines.size() && currentRow >= startSideRow) {
-                sb.append("      ").append(sideLines.get(sideIndex));
-                sideIndex++;
-            }
-            sb.append('\n');
-            currentRow++;
+        var rows = new ArrayList<String>();
+        for (int y = -QUIET_ZONE; y < qr.size + QUIET_ZONE; y += step) {
+            rows.add(row(qr, y, ascii));
         }
-        return sideIndex;
+        return new Drawing(rows, (qr.size + QUIET_ZONE * 2) * (ascii ? 2 : 1));
     }
 
     /**
-     * @param sb    the output
      * @param qr    the code
-     * @param y     the line's first module row
+     * @param y     the row's first module row
      * @param ascii whether the code is drawn in ASCII
+     * @return the row, the quiet zone left and right included
      */
-    private static void appendCodeRow(StringBuilder sb, QrCode qr, int y, boolean ascii) {
-        sb.append("  ");
-        for (int x = -BORDER_MODULES; x < qr.size + BORDER_MODULES; x++) {
-            sb.append(ascii ? asciiModule(qr, x, y) : String.valueOf(moduleCharacter(qr, x, y, qr.size)));
+    private static String row(QrCode qr, int y, boolean ascii) {
+        var row = new StringBuilder();
+        for (int x = -QUIET_ZONE; x < qr.size + QUIET_ZONE; x++) {
+            if (ascii) {
+                row.append(isModuleDark(qr, x, y) ? "##" : "  ");
+            } else {
+                row.append(moduleCharacter(qr, x, y));
+            }
         }
+        return row.toString();
     }
 
-    /**
-     * @param qr the code
-     * @param x  the module column
-     * @param y  the module row
-     * @return the module as two ASCII characters
-     */
-    private static String asciiModule(QrCode qr, int x, int y) {
-        return isModuleDark(qr, x, y, qr.size) ? "##" : "  ";
-    }
-
-    /**
-     * Writes the side lines the code's rows did not take. An ASCII code is two characters wide for
-     * each module and leaves no room beside it in 80 columns, so all of its side lines stand below
-     * it, at the left edge of its dark modules; lines left over from a half-block code keep the
-     * column of the ones beside it.
-     *
-     * @param sb        the output
-     * @param sideLines the side lines, or {@code null}
-     * @param sideIndex the first side line not yet written
-     * @param size      the code's module count
-     * @param ascii     whether the code is drawn in ASCII
-     */
-    private static void appendRemainingSideLines(StringBuilder sb, @Nullable List<String> sideLines, int sideIndex,
-                        int size, boolean ascii) {
-        if (sideLines == null) {
-            return;
-        }
-        var indent = ascii
-                            ? "  " + " ".repeat(BORDER_MODULES * 2)
-                            : "  " + " ".repeat(size + BORDER_MODULES * 2) + "      ";
-        var index = sideIndex;
-        while (index < sideLines.size()) {
-            sb.append(indent).append(sideLines.get(index));
-            sb.append('\n');
-            index++;
-        }
-    }
-
-    private static char moduleCharacter(QrCode qr, int x, int y, int size) {
-        boolean top = isModuleDark(qr, x, y, size);
-        boolean bottom = isModuleDark(qr, x, y + 1, size);
+    private static char moduleCharacter(QrCode qr, int x, int y) {
+        boolean top = isModuleDark(qr, x, y);
+        boolean bottom = isModuleDark(qr, x, y + 1);
         if (top && bottom) {
             return '█';
         }
@@ -149,8 +94,8 @@ public final class QrCodeRenderer {
         return ' ';
     }
 
-    private static boolean isModuleDark(QrCode qr, int x, int y, int size) {
-        if (x < 0 || x >= size || y < 0 || y >= size) {
+    private static boolean isModuleDark(QrCode qr, int x, int y) {
+        if (x < 0 || x >= qr.size || y < 0 || y >= qr.size) {
             return false;
         }
         return qr.getModule(x, y);

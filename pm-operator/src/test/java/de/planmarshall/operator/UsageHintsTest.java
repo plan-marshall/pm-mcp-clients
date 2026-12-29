@@ -155,7 +155,11 @@ class UsageHintsTest {
         var result = run("web\nexit\n");
         var text = TestText.plain(result.out());
 
-        assertTrue(text.contains(MessageCatalogue.format("en", "operator.web.ways_in", Map.of())), text);
+        assertAll(
+                            () -> assertTrue(text.contains("Web access on http://127.0.0.1:") || text.contains("Web app: http://127.0.0.1:"),
+                                                text),
+                            () -> assertTrue(text.contains("  web open            open the web app in the browser"), text),
+                            () -> assertTrue(text.contains("  web copy [ssh]      copy the URL, or the ssh command"), text));
     }
 
     @Test
