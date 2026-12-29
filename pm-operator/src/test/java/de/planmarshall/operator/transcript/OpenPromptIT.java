@@ -48,8 +48,8 @@ class OpenPromptIT {
             assertTrue(session.awaitText("Accept?", DialogueHarness.TIMEOUT), session.rawOutput());
 
             var broadcast = harness.send(HttpRequest.json("POST", "/mock/broadcast",
-                                "{\"event\":\"instance.changed\",\"data\":{\"plan_id\":\"" + PLAN
-                                                    + "\",\"instance_version\":9,\"cause\":\"replan\"}}"));
+                                "{\"event\":\"instance.changed\",\"data\":{\"instance_version\":9},\"mock\":{\"plan_id\":\""
+                                                    + PLAN + "\",\"cause\":\"replan\"}}"));
             assertEquals(200, broadcast.status(), broadcast.bodyText());
 
             var drawn = session.awaitScreen(screen -> {

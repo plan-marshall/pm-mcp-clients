@@ -428,6 +428,21 @@ class OverviewActionsMenuTest {
         }
 
         @Test
+        @DisplayName("giving up a removal asks first: with no answer nothing is sent")
+        void givingUpAsksFirst() throws IOException {
+            bodyOf.put("/api/v1/projects/" + project, "{\"project_id\":\"" + project + "\",\"display_name\":\""
+                                + project + "\",\"plans\":[],\"epics\":[],\"alongside_landings\":[{\"kind\":\"removal\","
+                                + "\"unit\":\"" + UNIT + "\",\"state\":\"failed\",\"hold_kind\":\"landing_failed\"}]}");
+            open(OverviewFullScreenApp.InitialSelection.DEFAULT);
+            assertTrue(app.openProject(context.runtime(false), project, false, null));
+            app.stack().select("landing:" + UNIT);
+
+            run(entryFor(openMenu(), "give_up_removal"));
+
+            assertEquals(List.of(), callsContaining("POST"));
+        }
+
+        @Test
         @DisplayName("retry sends the landing's act to its project")
         void retry() {
             run(entryFor(openMenu(), "retry"));

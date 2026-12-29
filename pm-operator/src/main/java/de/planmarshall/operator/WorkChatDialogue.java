@@ -187,6 +187,8 @@ final class WorkChatDialogue {
     private @Nullable OpenTarget openRequest;
     private @Nullable String proposedAnswer;
     private boolean decisionClosed;
+    /** Whether a message of the operator was sent in this chat. */
+    private boolean sent;
     private @Nullable String subjectRole;
     private @Nullable String lastKnowsItems;
     private @Nullable ChatLoopState activeLoop;
@@ -260,9 +262,10 @@ final class WorkChatDialogue {
      * @param openTarget        the target {@code o} opens, or {@code null}
      * @param proposedAnswer    the answer the operator accepted in the chat, or {@code null}
      * @param decisionClosed whether the decision was answered elsewhere or withdrawn and the chat ended with it
+     * @param sent           whether a message of the operator was sent in this chat
      */
     record Outcome(int exitCode, @Nullable OpenTarget openTarget, @Nullable String proposedAnswer,
-    boolean decisionClosed) {
+    boolean decisionClosed, boolean sent) {
     }
 
     /**
@@ -384,22 +387,23 @@ final class WorkChatDialogue {
         var dialogue = new WorkChatDialogue(context, prompt, kind, subjectId, displaySubject, carrierSubject, ended);
         try {
             return new Outcome(dialogue.execute(), dialogue.openRequest, dialogue.proposedAnswer,
-                                dialogue.decisionClosed);
+                                dialogue.decisionClosed, dialogue.sent);
         } catch (StartPrompt.MissingInputException _) {
             prompt.out().println(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.no_input",
                                 Map.of()));
             prompt.out().flush();
-            return new Outcome(StartDialogue.EXIT_MISSING_INPUT, null, null, false);
+            return new Outcome(StartDialogue.EXIT_MISSING_INPUT, null, null, false, false);
         } catch (StartPrompt.InterruptException interrupt) {
             // Whoever opened the chat reads on, so the key of that Ctrl+C must not reach it as a second one.
             InterruptKey.takeAfterInterrupt(prompt.reader().getTerminal());
             dialogue.sayLeft();
             return new Outcome(interrupt.exitCode(), dialogue.openRequest, dialogue.proposedAnswer,
-                                dialogue.decisionClosed);
+                                dialogue.decisionClosed, dialogue.sent);
         } catch (StartPrompt.StartLeftException _) {
             // A chat owes nothing: leaving it is how it is done.
             dialogue.sayLeft();
-            return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer, dialogue.decisionClosed);
+            return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer, dialogue.decisionClosed,
+                                dialogue.sent);
         }
     }
 
@@ -626,6 +630,7 @@ final class WorkChatDialogue {
             return new TurnSubmission(currentChat, endedMeanwhile, List.of(), null);
         }
         var accepted = client.postTurn(kind, subjectId, message, clientTurnId);
+        sent = true;
         loop.printedTurnIds.add(accepted.turnId());
         var outcome = follower.followReply(prompt.reader(), currentChat.id(), accepted.turnId(),
                             currentChat.role().name(), loop.printedTurnIds);

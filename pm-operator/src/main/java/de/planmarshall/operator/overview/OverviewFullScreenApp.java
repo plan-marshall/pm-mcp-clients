@@ -2915,10 +2915,8 @@ public final class OverviewFullScreenApp {
                 }
                 var project = currentProjectId();
                 if (project != null && menuLandingUnit != null) {
-                    runDialogue(() -> {
-                        actionsClient().performLanding(project, menuLandingUnit, entry.action());
-                        return 0;
-                    });
+                    var unit = menuLandingUnit;
+                    runDialogue(() -> OperatorActions.landing(context, dialogueOut(), project, unit, entry.action()));
                 }
                 return;
             }

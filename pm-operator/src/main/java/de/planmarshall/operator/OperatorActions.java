@@ -78,6 +78,22 @@ public final class OperatorActions {
     }
 
     /**
+     * Sends one act of an alongside landing; an act that cannot be taken back asks first.
+     *
+     * @param context   the operator context
+     * @param out       the console's output
+     * @param projectId the landing's project
+     * @param unit      the landing's unit
+     * @param action    the act the menu offered
+     * @return the exit code
+     * @throws IOException on transport failure
+     */
+    public static int landing(OperatorContext context, PrintWriter out, String projectId, String unit, String action)
+                        throws IOException {
+        return WorkActionDialogue.landing(context, out, projectId, unit, action);
+    }
+
+    /**
      * @param epic the epic
      * @return the plan the epic's next-work action starts: its first staged plan that waits for
      *         nothing, or {@code null}

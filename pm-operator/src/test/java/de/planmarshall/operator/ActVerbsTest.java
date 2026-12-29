@@ -233,9 +233,10 @@ class ActVerbsTest {
             servePlan(planActions("running", "", CANCEL), true, "[]");
             virtual.type(answer + "\n");
 
-            execute("plan", CANCEL, plan, REASON, reason, KEEP_PR);
+            int code = execute("plan", CANCEL, plan, REASON, reason, KEEP_PR);
 
             assertAll(
+                                () -> assertEquals("q".equals(answer) ? 3 : 0, code, err.toString()),
                                 () -> assertEquals(List.of(), posted()),
                                 () -> assertFalse(shown().contains("cancelled and archived"), shown())
             );
@@ -529,9 +530,11 @@ class ActVerbsTest {
             serveHeld();
             virtual.type("n\n");
 
-            execute("plan", "resolve", plan, hold, "--act", act, REASON, reason);
+            int code = execute("plan", "resolve", plan, hold, "--act", act, REASON, reason);
 
-            assertEquals(List.of(), posted());
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(List.of(), posted()));
         }
 
         @Test
@@ -637,9 +640,11 @@ class ActVerbsTest {
             serve();
             virtual.type("n\n");
 
-            execute("epic", CANCEL, epic, REASON, reason, "--with-plans");
+            int code = execute("epic", CANCEL, epic, REASON, reason, "--with-plans");
 
-            assertEquals(List.of(), posted());
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(List.of(), posted()));
         }
 
         @Test
@@ -746,9 +751,11 @@ class ActVerbsTest {
             serveEpic(epicBody(false, 0), epicBody(false, 0), check(true));
             virtual.type("n\n");
 
-            execute("epic", "archive", epic);
+            int code = execute("epic", "archive", epic);
 
-            assertEquals(List.of(), posted());
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(List.of(), posted()));
         }
 
         @ParameterizedTest(name = "answer {0}")

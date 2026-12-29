@@ -456,7 +456,7 @@ k) keep   d) drop   p) promote   e) edit   h) chat   r) accept the remaining 4
 f) finish   q) leave   ?   › k
 Keep F-0005   1) as a finding [Enter]   2) to the watches   b) back   q) leave
 ?   › 2
-When is it checked again?   1) At the next landing of the epic ←
+When is it checked again?   1) At the next landing of the epic [Enter]
 2) When the default branch moves on   b) back   q) leave   ?   › 1
     ✓  F-0005 moved to the watches
 F-0006  Relay ignores the proxy settings                          open · untrusted

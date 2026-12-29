@@ -183,6 +183,8 @@ public final class AnswerCommand implements Callable<Integer> {
      * ({@code 14-transcripts-decisions.adoc#t-decision-chat}).
      */
     private @Nullable String chatHold;
+    /** Whether a message was sent in the decision's chat in this run: leaving then does not say that nothing was. */
+    private boolean chatSent;
 
     /** What stood at the held prompt when it ended without a key: it stands at the next prompt. */
     private String halfTyped = "";
@@ -1243,6 +1245,7 @@ public final class AnswerCommand implements Callable<Integer> {
             TypedAhead.discard(opened);
             terminal = opened;
             openDecision = envelope;
+            chatSent = false;
             var reader = LineReaderBuilder.builder().terminal(opened).build();
             var session = new DialogueSession(runtime, out, reader, locale, context.environment());
             if (envelope.isWaiver()) {
@@ -1251,11 +1254,11 @@ public final class AnswerCommand implements Callable<Integer> {
             return runInteractiveDecision(session, envelope);
         } catch (StartPrompt.InterruptException interrupt) {
             // Ctrl+C leaves with the exit-code table's 130, and says that nothing was sent.
-            printLeftDialogue(out, envelope.id(), locale);
+            printLeftDialogue(out, envelope.id(), locale, chatSent);
             throw interrupt;
         } catch (StartPrompt.StartLeftException _) {
             // The input ended at a prompt: nothing more was sent, the decision stays open.
-            printLeftDialogue(out, envelope.id(), locale);
+            printLeftDialogue(out, envelope.id(), locale, chatSent);
             return StartPrompt.EXIT_NOT_FINISHED;
         } catch (ClosedElsewhereException closed) {
             if (isDirectAnswer()) {
@@ -1386,8 +1389,13 @@ public final class AnswerCommand implements Callable<Integer> {
         return Keys.of(locale).leave().equalsIgnoreCase(choice);
     }
 
-    private static void printLeftDialogue(PrintWriter out, String id, String locale) {
-        out.println(MessageCatalogue.format(locale, "operator.dialogue.left", Map.of("state", id)));
+    /**
+     * @param chatted whether a message went to the role in the decision's chat in this run: the line then
+     *                says only that the decision was left
+     */
+    private static void printLeftDialogue(PrintWriter out, String id, String locale, boolean chatted) {
+        out.println(MessageCatalogue.format(locale, chatted ? "operator.dialogue.left_done" : "operator.dialogue.left",
+                            Map.of("state", id)));
         out.flush();
     }
 
@@ -2163,6 +2171,7 @@ public final class AnswerCommand implements Callable<Integer> {
         try {
             var outcome = WorkChatDialogue.runOutcome(context, prompt, target.kind(), target.subjectId(),
                                 target.scopeId(), envelope.id());
+            chatSent |= outcome.sent();
             var openTarget = outcome.openTarget();
             if (openTarget != null) {
                 ActionSupport.open(context, session.out(), session.reader().getTerminal(), openTarget);

@@ -26,6 +26,7 @@ import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.WorkActionsClient;
+import de.planmarshall.operator.actions.HoldActs;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
@@ -181,6 +182,44 @@ final class WorkActionDialogue {
         // a Ctrl+C in them leads back to the view as q does, and never ends it with 130.
         var back = "chat".equals(action) || "settings".equals(action);
         return back ? ActionSupport.leaveBack(code) : code;
+    }
+
+    /**
+     * Sends one act of an alongside landing from the full-screen menu. Retrying can be repeated and is sent
+     * at once; every other act asks first, because it cannot be taken back or this version does not know
+     * what it does ({@code 19-actions.adoc#holds}).
+     *
+     * @param context   the operator context
+     * @param out       the console's output
+     * @param projectId the landing's project
+     * @param unit      the landing's unit
+     * @param action    the act the menu offered
+     * @return the exit code
+     * @throws IOException on transport failure, or when the runtime refuses the act
+     */
+    static int landing(OperatorContext context, PrintWriter out, String projectId, String unit, String action)
+                        throws IOException {
+        var prompt = new StartPrompt(context, out, context.clientEnvironment().locale(), false);
+        var dialogue = new WorkActionDialogue(context, prompt, PLAN, unit, Answers.NONE);
+        return dialogue.guarded(action, () -> dialogue.sendLanding(projectId, unit, action));
+    }
+
+    private int sendLanding(String projectId, String unit, String action) throws IOException {
+        if (!"retry".equals(action) && prompt.asks()) {
+            var consent = new ChoicePrompt(prompt, STATE_ID).leaveLabel(dialogueLabel(action));
+            consent.title(HoldActs.GIVE_UP_REMOVAL.equals(action)
+                                ? text("operator.actions.hold.confirm",
+                                                    Map.of(KEY_ACTION, HoldActs.question(prompt.locale(), action))) + GAP
+                                                    + text("control.hold.give_up_removal.explain", Map.of())
+                                : text("operator.actions.hold.confirm_unknown", Map.of(KEY_ACTION, clean(action))));
+            consent.explanation(text("operator.actions.hold.consent_explain", Map.of()));
+            if (!consent.askConsent()) {
+                prompt.line(Style.Role.MUTED, "common.consent.nothing_done", Map.of());
+                return 0;
+            }
+        }
+        client.performLanding(projectId, unit, action);
+        return 0;
     }
 
     /**

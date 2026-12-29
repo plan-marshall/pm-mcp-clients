@@ -414,6 +414,7 @@ class AnswerChatTest {
         var text = out + "\n" + drawn;
         assertAll(
                             () -> assertEquals(0, code == null ? -1 : code.exitCode(), requests + " / " + err),
+                            () -> assertTrue(code != null && code.sent(), "the message was sent, and the outcome says so"),
                             () -> assertTrue(text.contains("hold cleared: the branch is free"), text));
     }
 
