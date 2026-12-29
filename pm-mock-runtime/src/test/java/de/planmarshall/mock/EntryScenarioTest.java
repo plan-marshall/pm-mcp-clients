@@ -336,7 +336,7 @@ class EntryScenarioTest {
         var scenario = new Scenario(base.formatVersion(), base.name(), base.description(), base.start(),
                 FIRST_GENERATED_CODE, base.routes(), base.states());
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
+                     .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
             var first = issueCode(runtime, PairingVerb.OPEN);
 
             var second = issueCode(runtime, PairingVerb.PAIR);
