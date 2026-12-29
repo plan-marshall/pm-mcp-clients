@@ -11,9 +11,9 @@
   import WorkListColumn from '../components/WorkListColumn.svelte';
   import UpLink from '../components/UpLink.svelte';
   import FindingsReviewModal from '../components/FindingsReviewModal.svelte';
-  import ChatPanel from '../components/ChatPanel.svelte';
   import Chat from '../components/Chat.svelte';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
+  import { chatActIn, focusedControl, returnFocusAfterChat } from '../chat/focus';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chip from '../components/Chip.svelte';
@@ -28,7 +28,6 @@
   import { stripControlSequences } from '../utils/outputSafety';
   import {
     apiClient,
-    type ChatReadBack,
     type EpicProcess,
     type EpicResource,
     type EpicWorkRow,
@@ -71,8 +70,6 @@
       review = null;
       reviewOpen = false;
       reviewNotice = '';
-      reviewChat = null;
-      reviewChatOpen = false;
       void loadEpic(true);
     } else if (current && lastLoadedEpicId === null) {
       lastLoadedEpicId = current;
@@ -162,9 +159,10 @@
 
   $effect(() => {
     chatStore?.setVisible(chatShown);
-    // An epic that ends releases the live chat the page held: the control panel's ended chat
-    // replaces the live panel, and the stream the running epic opened no longer serves a visible
-    // purpose (`chat.adoc#placement`). A running epic keeps its store while its chat is hidden.
+    // An epic that ends releases the live chat the page held: the chat about the ended work takes
+    // its place in the side column, and the stream the running epic opened no longer serves a
+    // visible purpose (`chat.adoc#placement`). A running epic keeps its store while its chat is
+    // hidden.
     if (!chatShown && ended && chatStore !== null) {
       // The registry's release disconnects the store itself, so a second disconnect here would
       // close the same stream twice.
@@ -222,9 +220,6 @@
       .join(' '),
   );
 
-  let reviewChat = $state<ChatReadBack | null>(null);
-  let reviewChatOpen = $state(false);
-  let reviewChatBusy = $state(false);
 
   /** Whether the tokens line shows its plan-by-plan disclosure. */
   let tokensOpen = $state(false);
@@ -255,12 +250,16 @@
   );
 
   /**
-   * Whether the epic's live chat docks beside the page. The page owns the chat only where its side
-   * column is drawn: in a list column `ObjectPage` draws none, so no store connects there, and an
-   * ended epic docks no live chat either — the control panel draws the ended work's chat
-   * (`chat.adoc#placement`).
+   * Whether the epic's chat docks beside the page: the live chat of a running epic, and the chat
+   * about the archived record of an ended one (`chat.adoc#placement`). The page owns the chat only
+   * where its side column is drawn: in a list column `ObjectPage` draws none.
    */
-  const chatShown = $derived(chatOpen && !listColumn && !ended);
+  const chatColumnShown = $derived(chatOpen && !listColumn);
+  /**
+   * Whether the docked chat is the live one, whose store the page holds. An ended epic has none:
+   * no store connects for it, and an epic that ends while its chat is open releases its stream.
+   */
+  const chatShown = $derived(chatColumnShown && !ended);
 
   /**
    * The levels the column window shows (`navigation.adoc#window`): the work list of the epic's
@@ -334,8 +333,6 @@
       return;
     }
     reviewOpen = false;
-    reviewChatOpen = false;
-    reviewChat = null;
   });
 
   /** The five tabs of the epic's object column, the `! n` badge while findings are new. */
@@ -487,14 +484,22 @@
     }
   });
 
+  /** The act that opened the chat, which takes the focus back when the chat is hidden. */
+  let chatOpener: HTMLElement | null = null;
+  /** The acts of the epic on its own page, among which the chat act is found when the address opened the chat. */
+  let ownActs = $state<HTMLElement | null>(null);
+
   /** Opens the epic's chat in the page's side column. */
   function openEpicChat(): void {
+    chatOpener = focusedControl();
     setChatOpen(true);
   }
 
-  /** Hides the epic's chat, replacing the address without `chat`. */
+  /** Hides the epic's chat, replacing the address without `chat`; the focus returns to its act. */
   function hideEpicChat(): void {
     setChatOpen(false);
+    void returnFocusAfterChat(chatOpener, () => chatActIn(ownActs));
+    chatOpener = null;
   }
 
   /**
@@ -975,52 +980,33 @@
     if (taken && isShown(opened)) reviewOpen = false;
   }
 
-  async function openReviewChat() {
-    reviewChatBusy = true;
-    try {
-      reviewChat = await apiClient.getChat(`epic:${epicId}`);
-      reviewChatOpen = true;
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewChatBusy = false;
-    }
-  }
-
-  async function sendReviewChat(text: string) {
-    reviewChatBusy = true;
-    try {
-      reviewChat = await apiClient.chatWithSubject(`epic:${epicId}`, text);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewChatBusy = false;
-    }
-  }
-
-  async function answerReviewProposal(accept: boolean) {
-    const turnId = reviewChat?.proposal?.turn_id;
-    if (!turnId) {
-      return;
-    }
-    reviewChatBusy = true;
-    try {
-      reviewChat = await apiClient.answerSubjectChatProposal(`epic:${epicId}`, turnId, accept);
-    } catch (err: unknown) {
-      reviewNotice = $t('control.review.failed', { reason: reasonOf(err) });
-    } finally {
-      reviewChatBusy = false;
-    }
-  }
-
-  async function endReviewChat() {
-    reviewChatOpen = false;
-    reviewChat = null;
+  /**
+   * Reads the review again after a proposal accepted in its chat changed an item, so the item shows
+   * its new disposition or text at once.
+   */
+  async function reviewChangedInChat() {
+    await readReviewAgain(openedReview());
+    await loadEpic(false).catch(() => {});
   }
 </script>
 
 {#snippet epicChatSide()}
-  {#if chatStore}
+  {#if ended}
+    <!-- Ended work's chat stands beside it like any other: the archived record is read-only, the
+         chat acts, and its one proposal is the follow-up plan (`chat.adoc#everywhere`,
+         `#proposals`). -->
+    <Chat
+      subject={{ kind: 'epic' as const, id: epicId, title: epic?.title ?? epicId }}
+      project={epicProjectId || null}
+      followUpProject={epicProjectId || null}
+      scope="archive"
+      archive={true}
+      turnId={$runtimeStore.chatTurn}
+      hideAct={false}
+      onfollowupopened={() => void loadEpic(false)}
+      onhide={hideEpicChat}
+    />
+  {:else if chatStore}
     <Chat
       subject={{ kind: 'epic' as const, id: epicId, title: epic?.title ?? epicId }}
       project={epicProjectId || null}
@@ -1124,14 +1110,12 @@
         {/if}
       </div>
 
-      <div slot="primary" class="epic-acts">
+      <div slot="primary" class="epic-acts" bind:this={ownActs}>
         <WorkControlPanel
           subjectId={epic.epic_id}
           subjectKind="epic"
           projectId={resource?.project_id ?? epic.project}
           ended={ended}
-          endedChatOpen={chatOpen && ended}
-          onChatClosed={hideEpicChat}
           scope={resource?.scope ?? 0}
           scopeKnown={resource !== null && resourceErrorCode === null}
           resourceFailed={resourceErrorCode !== null}
@@ -1143,7 +1127,7 @@
           overlapMaxFiles={resource?.overlap_max_files ?? null}
           onReview={(register) => void openReview(register)}
           onDecompose={decompose}
-          onChat={ended || listColumn ? null : openEpicChat}
+          onChat={listColumn ? null : openEpicChat}
           chatCount={listColumn ? 0 : chatHiddenReplies}
           onChanged={() => void loadEpic(false)}
         />
@@ -1391,7 +1375,7 @@
       object={epicObject}
       up={epicUp}
       side={epicChatSide}
-      sideOpen={chatShown && epic !== null && errorCode === null}
+      sideOpen={chatColumnShown && epic !== null && errorCode === null}
       onHideSide={hideEpicChat}
     />
   </div>
@@ -1526,27 +1510,9 @@
   onBack={leaveDraft}
   onAcceptRemaining={acceptRemaining}
   onCommit={commitReview}
-  onChat={openReviewChat}
+  onChatApplied={() => void reviewChangedInChat()}
   onClose={() => (reviewOpen = false)}
 />
-
-{#if reviewChatOpen}
-  <ChatPanel
-    open={true}
-    role={reviewChat?.role ?? ''}
-    subject={reviewChat?.subject_id ?? epicId}
-    turns={reviewChat?.turns ?? []}
-    proposal={reviewChat?.proposal ?? null}
-    available={reviewChat !== null}
-    busy={reviewChatBusy}
-    onSend={sendReviewChat}
-    onEnd={endReviewChat}
-    onAccept={() => answerReviewProposal(true)}
-    onReject={() => answerReviewProposal(false)}
-    onToggle={openReviewChat}
-    onClose={() => (reviewChatOpen = false)}
-  />
-{/if}
 
 <style>
   /*
