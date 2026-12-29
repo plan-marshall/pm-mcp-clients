@@ -7,14 +7,30 @@
    * The step bar of the onboarding.
    *
    * It shows where the run is and lets a done step be opened read-only: the bar never navigates
-   * ahead, and a done step is shown beside the current one, never re-run from here.
+   * ahead, and a done step is shown beside the current one, never re-run from here. One step is
+   * marked at most, the one the state belongs to; before the first step none is, and after the
+   * last one *Done* is.
    */
-  export let activeStep = 1; // 1 to 8, or 9 for done
-  export let completedSteps: number[] = [];
-  export let selectedStep: number | null = null;
-  export let summaries: Record<string, string> = {};
+  interface Props {
+    /** The step the state belongs to: 1 to 8, 9 for done, 0 before the first step. */
+    activeStep?: number;
+    /** The steps the runtime recorded as done. */
+    completedSteps?: number[];
+    /** The done step opened to read, or `null`. */
+    selectedStep?: number | null;
+    /** The recorded summary of each done step, keyed by step number. */
+    summaries?: Record<string, string>;
+    /** Opens a done step to read; `0` closes the open one. */
+    onSelectStep?: (step: number) => void;
+  }
 
-  export let onSelectStep: (step: number) => void = () => {};
+  let {
+    activeStep = 1,
+    completedSteps = [],
+    selectedStep = null,
+    summaries = {},
+    onSelectStep = () => {},
+  }: Props = $props();
 
   /** The steps of the first run; one nothing serves is shown and never opened. */
   const steps = MACHINE_STEP_KEYS.map((key, index) => ({
@@ -23,25 +39,38 @@
     opens: !UNSERVED_STEPS.has(index + 1),
   }));
 
-  function isDone(step: number): boolean {
-    return completedSteps.includes(step) || activeStep > step;
-  }
+  /** The steps the run has passed, by number: recorded as done, or before the active one. */
+  const doneSteps = $derived(
+    new Set(
+      steps
+        .filter((step) => completedSteps.includes(step.num) || activeStep > step.num)
+        .map((step) => step.num),
+    ),
+  );
+
+  /** Whether every step is taken: the bar then marks *Done*. */
+  const allDone = $derived(activeStep > MACHINE_STEP_COUNT);
 
   function select(step: number): void {
-    if (!isDone(step)) return;
+    if (!doneSteps.has(step)) return;
     onSelectStep(selectedStep === step ? 0 : step);
   }
 </script>
 
 <nav class="step-bar" aria-label={$t('onboard.frame.title')}>
   <ol class="step-bar__list">
-    {#each steps as step}
-      {@const done = isDone(step.num)}
+    {#each steps as step (step.num)}
+      {@const done = doneSteps.has(step.num)}
       <li
-        class="step-bar__item"
-        class:step-bar__item--active={activeStep === step.num}
-        class:step-bar__item--done={done}
-        class:step-bar__item--selected={selectedStep === step.num}
+        class={[
+          'step-bar__item',
+          {
+            'step-bar__item--active': activeStep === step.num,
+            'step-bar__item--done': done,
+            'step-bar__item--selected': selectedStep === step.num,
+          },
+        ]}
+        aria-current={activeStep === step.num ? 'step' : undefined}
       >
         {#if done && step.opens}
           <button
@@ -67,13 +96,13 @@
         {/if}
       </li>
     {/each}
-    <li class="step-bar__item" class:step-bar__item--done={activeStep > MACHINE_STEP_COUNT}>
+    <li
+      class={['step-bar__item', { 'step-bar__item--active': allDone }]}
+      aria-current={allDone ? 'step' : undefined}
+    >
       <span class="step-bar__static">
         <span class="step-bar__indicator" aria-hidden="true">
-          {#if activeStep > MACHINE_STEP_COUNT}<Icon name="state.check" size={16} />{:else}<Icon
-              name="state.dot"
-              size={16}
-            />{/if}
+          <Icon name={allDone ? 'state.check' : 'state.dot'} size={16} />
         </span>
         <span class="step-bar__label">{$t('onboard.step.done')}</span>
       </span>

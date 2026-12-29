@@ -61,4 +61,43 @@ describe('StepBar', () => {
 
     expect(onSelectStep).toHaveBeenCalledWith(1);
   });
+
+  it('ticks a step and lets it be opened as soon as the run has passed it (WR2-274)', async () => {
+    const { rerender } = render(StepBar, { props: { activeStep: 1, completedSteps: [] } });
+    expect(screen.queryByTestId('step-button-1')).toBeNull();
+
+    // The state moved on while the bar stayed mounted: the bar follows what it is given.
+    await rerender({ activeStep: 3, completedSteps: [1] });
+
+    const done = screen.getByTestId('step-button-1');
+    expect(done.closest('.step-bar__item')).toHaveClass('step-bar__item--done');
+    // The number gives way to the tick.
+    expect(done.querySelector('.step-bar__indicator')).not.toHaveTextContent('1');
+  });
+
+  it('marks no step before the first one (WR2-181)', () => {
+    const { container } = render(StepBar, { props: { activeStep: 0 } });
+
+    expect(container.querySelector('.step-bar__item--active')).toBeNull();
+    expect(container.querySelector('[aria-current]')).toBeNull();
+  });
+
+  it('marks one step only, the one the state belongs to (WR2-181)', () => {
+    const { container } = render(StepBar, { props: { activeStep: 7, completedSteps: [1, 3] } });
+
+    const marked = container.querySelectorAll('[aria-current="step"]');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toHaveTextContent('Providers');
+    expect(container.querySelectorAll('.step-bar__item--active')).toHaveLength(1);
+  });
+
+  it('marks Done once every step is taken (WR2-181)', () => {
+    const { container } = render(StepBar, {
+      props: { activeStep: 9, completedSteps: [1, 3, 4, 5, 6, 7, 8] },
+    });
+
+    const marked = container.querySelectorAll('[aria-current="step"]');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toHaveTextContent('Done');
+  });
 });

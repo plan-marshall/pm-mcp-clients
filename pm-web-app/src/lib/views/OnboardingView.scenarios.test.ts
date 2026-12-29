@@ -1733,6 +1733,32 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(stepSpy).not.toHaveBeenCalled();
     });
 
+    it.each([
+      'language.reconfigure',
+      'harness.reconfigure',
+      'catalogue.reconfigure',
+      'roles.reconfigure',
+      'store.reconfigure',
+      'providers.reconfigure',
+      'defaults.reconfigure',
+    ])('sets the way back and the act of %s on one row (WR2-350)', async (stateId) => {
+      arrange(scenarioState(stateId));
+
+      render(OnboardingView);
+
+      const back = await screen.findByRole('button', { name: 'Back to the settings' });
+      const row = back.closest('[data-testid="wizard-page-footer"]');
+      // Way back at the start of the row, the act at its end: one row holds both.
+      expect(back.closest('.wizard-page__back')).not.toBeNull();
+      expect(row?.querySelector('.wizard-page__acts .btn--primary')).not.toBeNull();
+      // No act stands on a row of its own beside it.
+      const card = screen.getByTestId('wizard-page-card');
+      expect(card.querySelectorAll('.btn--primary')).toHaveLength(1);
+      expect(
+        card.querySelectorAll('[data-testid="wizard-page-footer"]:not([hidden])'),
+      ).toHaveLength(1);
+    });
+
     it('draws the Back of a catalogue Change, and it returns to the settings', async () => {
       arrange(scenarioState('catalogue.reconfigure'));
       const stepSpy = vi
@@ -1759,6 +1785,26 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('back', {}));
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
+    });
+
+    it('sets the way back of a store Change into the row of its act (WR2-350)', async () => {
+      arrange(
+        onboardingState({
+          state: 'store.reconfigure',
+          stores: [{ kind: 'file', name: 'File store', available: true, recommended: true }],
+          links: {
+            set: { href: '/api/v1/onboarding/store/set', next: 'settings.choose' },
+            back: { href: '/api/v1/onboarding/store/back', next: 'settings.choose' },
+          },
+        } as Partial<OnboardingState>),
+      );
+
+      render(OnboardingView);
+
+      const back = await screen.findByRole('button', { name: 'Back to the settings' });
+      const row = back.closest('[data-testid="wizard-page-footer"]');
+      expect(row).toContainElement(screen.getByTestId('store-record'));
+      expect(screen.getAllByTestId('wizard-page-footer')).toHaveLength(1);
     });
 
     it('records the store a Change picks through its set, and draws its Back', async () => {

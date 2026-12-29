@@ -114,6 +114,12 @@ export interface RuntimeState {
    * step leaves the state where it is, so the view shows this instead of failing silently.
    */
   onboardingRefusal?: string | null;
+  /**
+   * Whether the state on screen replaced a wait this browser did not answer: it was answered in the
+   * terminal or on another device while the setup was open here (`onboarding.adoc`, Answered
+   * elsewhere). The next step of this browser, and the read that opens the setup, drop it.
+   */
+  onboardingMoved?: boolean;
   machineSettings?: MachineSettingsRecord | null;
   /** The speech role of the machine's answer, read with the settings; `null` before the first read. */
   machineSpeech?: SpeechRole | null;
@@ -375,19 +381,41 @@ const initialState: RuntimeState = {
 
 export const runtimeStore = writable<RuntimeState>(initialState);
 
+/**
+ * The step each family of states belongs to, by the start of the state's id. A later run's state
+ * (`<aspect>.reconfigure`) is of its aspect's family, the provider checks (`github.*`, `sonar.*`)
+ * are of the providers, and the summary, the completed setup and the settings frame stand after
+ * the last step.
+ */
+const STEP_OF_FAMILY: ReadonlyArray<readonly [prefix: string, step: number]> = [
+  ['language.', 1],
+  ['ecosystems.', 2],
+  ['harness.', 3],
+  ['models.', 4],
+  ['catalogue.', 4],
+  ['roles.', 5],
+  ['store.', 6],
+  ['providers.', 7],
+  ['github.', 7],
+  ['sonar.', 7],
+  ['defaults.', 8],
+  ['plans.', 8],
+  ['onboard.summary', DONE_STEP],
+  ['onboard.completed', DONE_STEP],
+  ['settings.', DONE_STEP],
+];
+
+/**
+ * The step of the bar a state belongs to, from the state's id alone.
+ *
+ * @param stateId the state the runtime reports
+ * @returns the step, 1-based; `DONE_STEP` once every step is taken; `0` for a state of no step —
+ *   the mode screen, the automatic run, which goes through all of them, and a state of another
+ *   frame — so the bar marks none (`onboarding.adoc`, Frame)
+ */
 export function deriveStepFromState(stateId?: string): number {
-  if (!stateId) return 1;
-  // The mode screen stands before step 1: the bar marks no step there (onboarding.adoc, Frame).
-  if (stateId.startsWith('onboard.mode') || stateId.startsWith('onboard.entry')) return 0;
-  if (stateId.startsWith('language.')) return 1;
-  if (stateId.startsWith('harness.')) return 3;
-  if (stateId.startsWith('models.') || stateId.startsWith('catalogue.')) return 4;
-  if (stateId.startsWith('roles.')) return 5;
-  if (stateId.startsWith('store.')) return 6;
-  if (stateId.startsWith('providers.')) return 7;
-  if (stateId.startsWith('defaults.') || stateId.startsWith('plans.')) return 8;
-  if (stateId.startsWith('onboard.completed')) return DONE_STEP;
-  return 1;
+  if (!stateId) return 0;
+  return STEP_OF_FAMILY.find(([prefix]) => stateId.startsWith(prefix))?.[1] ?? 0;
 }
 
 let hashListenerRegistered = false;
@@ -2750,6 +2778,44 @@ let onboardingAppliedSeq = 0;
 /** The request whose refusal is on screen, so an older answer never clears it. */
 let onboardingRefusalSeq = 0;
 
+/** How many steps of this browser are under way: a read asked meanwhile reports their own move. */
+let ownOnboardingSteps = 0;
+
+/**
+ * Where a reported state comes from: this browser's own step (`own`), a read while the setup is
+ * open (`read`), or the read that opens the setup (`opening`).
+ */
+type OnboardingOrigin = 'own' | 'read' | 'opening';
+
+/**
+ * @param state a state the runtime reported
+ * @returns whether the state waits for the operator's answer, as its operator envelope says
+ */
+function isOperatorWait(state: OnboardingState | null | undefined): boolean {
+  const operator = state?.operator as { state?: { kind?: unknown } } | undefined;
+  return operator?.state?.kind === 'operator_wait';
+}
+
+/**
+ * Whether the line *Answered elsewhere* stands beside a reported state.
+ *
+ * @param previous the state on screen until now
+ * @param next the state the runtime reported
+ * @param origin where the report comes from
+ * @param shown whether the line stands already
+ * @returns whether the line stands from now on
+ */
+function movedElsewhere(
+  previous: OnboardingState | null | undefined,
+  next: OnboardingState,
+  origin: OnboardingOrigin,
+  shown: boolean,
+): boolean {
+  if (origin !== 'read') return false;
+  // The same state read again changes nothing; a new one replaced a wait nobody answered here.
+  return previous?.state === next.state ? shown : isOperatorWait(previous);
+}
+
 /** @returns the sequence number of the request that is starting now */
 function beginOnboardingRequest(): number {
   onboardingRequestSeq += 1;
@@ -2759,9 +2825,14 @@ function beginOnboardingRequest(): number {
 /**
  * @param state the state the runtime reported
  * @param seq the sequence number the request that carried it was asked under
+ * @param origin where the report comes from
  * @returns whether the state was applied: a request older than one already applied is dropped
  */
-function applyOnboardingState(state: OnboardingState, seq: number): boolean {
+function applyOnboardingState(
+  state: OnboardingState,
+  seq: number,
+  origin: OnboardingOrigin = 'own',
+): boolean {
   if (seq < onboardingAppliedSeq) return false;
   onboardingAppliedSeq = seq;
   const activeStep = deriveStepFromState(state.state);
@@ -2778,6 +2849,7 @@ function applyOnboardingState(state: OnboardingState, seq: number): boolean {
     activeStep,
     completedSteps: completed,
     onboardingRefusal: clearsRefusal ? null : s.onboardingRefusal,
+    onboardingMoved: movedElsewhere(s.onboarding, state, origin, s.onboardingMoved ?? false),
     // The runtime serves the settings frame only to an onboarded machine: its own status says so
     // for a `settings.*` state, so the settings view may draw as soon as the state arrives.
     isOnboarded:
@@ -2803,16 +2875,37 @@ export function completedStepNumbers(completedSteps: number): number[] {
   return numbers;
 }
 
-export async function loadOnboardingState(): Promise<OnboardingState | null> {
+/**
+ * Reads the state of the machine's setup.
+ *
+ * @param options `opening` for the read that opens the setup: what moved while it was not open is
+ *   no answer given elsewhere
+ * @returns the state, or `null` when it could not be read
+ */
+export async function loadOnboardingState(
+  options: { opening?: boolean } = {},
+): Promise<OnboardingState | null> {
   if (!apiClient.isPaired()) return null;
   const seq = beginOnboardingRequest();
+  // A read asked while this browser's own step is under way reports that step's move.
+  const duringOwnStep = ownOnboardingSteps > 0;
   try {
     const state = await apiClient.getOnboardingState();
-    applyOnboardingState(state, seq);
+    applyOnboardingState(state, seq, readOrigin(options.opening === true, duringOwnStep));
     return state;
   } catch {
     return null;
   }
+}
+
+/**
+ * @param opening whether the read opens the setup
+ * @param duringOwnStep whether a step of this browser was under way when the read was asked
+ * @returns where the read's report comes from
+ */
+function readOrigin(opening: boolean, duringOwnStep: boolean): OnboardingOrigin {
+  if (opening) return 'opening';
+  return duringOwnStep ? 'own' : 'read';
 }
 
 /**
@@ -2829,6 +2922,7 @@ export async function stepOnboarding(
   body: Record<string, unknown> = {},
 ): Promise<void> {
   const seq = beginOnboardingRequest();
+  ownOnboardingSteps += 1;
   try {
     const next = await apiClient.stepOnboarding(link, body);
     applyOnboardingState(next, seq);
@@ -2846,6 +2940,8 @@ export async function stepOnboarding(
         onboardingRefusal: actFailureReason(err, fallback),
       }));
     }
+  } finally {
+    ownOnboardingSteps -= 1;
   }
 }
 
@@ -2859,7 +2955,8 @@ export async function stepOnboarding(
 async function rereadOnboardingState(): Promise<number> {
   const seq = beginOnboardingRequest();
   try {
-    applyOnboardingState(await apiClient.getOnboardingState(), seq);
+    // The step was made against a state that had moved: somebody else answered it.
+    applyOnboardingState(await apiClient.getOnboardingState(), seq, 'read');
   } catch {
     // The refusal the caller shows says what to do.
   }

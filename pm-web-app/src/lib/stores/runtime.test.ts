@@ -2554,10 +2554,117 @@ describe('the pairing state the store keeps', () => {
   });
 });
 
+/** A state answered in the terminal or on another device is replaced with a word (WR2-273). */
+describe('a setup step answered elsewhere', () => {
+  /**
+   * @param state the state's id
+   * @param kind the kind of the state: a wait for the operator, or the server at work
+   * @returns the state as the runtime reports it
+   */
+  function reported(state: string, kind = 'operator_wait'): never {
+    return { state, operator: { state: { state_id: state, kind } } } as never;
+  }
+
+  beforeEach(() => {
+    runtimeStore.set(makeRuntimeState());
+    vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+  });
+
+  it('says so when a read finds the wait answered without a step of this browser', async () => {
+    vi.spyOn(apiClient, 'getOnboardingState')
+      .mockResolvedValueOnce(reported('language.choose'))
+      .mockResolvedValueOnce(reported('harness.consent'))
+      .mockResolvedValue(reported('harness.consent'));
+
+    await loadOnboardingState();
+    expect(get(runtimeStore).onboardingMoved).toBeFalsy();
+
+    await loadOnboardingState();
+    expect(get(runtimeStore).onboarding?.state).toBe('harness.consent');
+    expect(get(runtimeStore).onboardingMoved).toBe(true);
+
+    // The same state read again keeps the line: nothing new was answered.
+    await loadOnboardingState();
+    expect(get(runtimeStore).onboardingMoved).toBe(true);
+  });
+
+  it('says nothing after this browser’s own step, nor for a read asked while it was under way', async () => {
+    vi.spyOn(apiClient, 'getOnboardingState')
+      .mockResolvedValueOnce(reported('language.choose'))
+      .mockResolvedValue(reported('harness.consent'));
+    let answer: ((state: never) => void) | undefined;
+    vi.spyOn(apiClient, 'stepOnboarding').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await loadOnboardingState();
+
+    // The stream announces the step this browser took before the step's own answer lands.
+    const step = stepOnboarding('set', {});
+    await loadOnboardingState();
+    answer?.(reported('harness.consent'));
+    await step;
+
+    expect(get(runtimeStore).onboarding?.state).toBe('harness.consent');
+    expect(get(runtimeStore).onboardingMoved).toBeFalsy();
+  });
+
+  it('says nothing when the server moved on from its own work', async () => {
+    vi.spyOn(apiClient, 'getOnboardingState')
+      .mockResolvedValueOnce(reported('harness.scan', 'working'))
+      .mockResolvedValue(reported('harness.choose'));
+
+    await loadOnboardingState();
+    await loadOnboardingState();
+
+    expect(get(runtimeStore).onboarding?.state).toBe('harness.choose');
+    expect(get(runtimeStore).onboardingMoved).toBeFalsy();
+  });
+
+  it('says nothing for the read that opens the setup, and drops the line at the next own step', async () => {
+    vi.spyOn(apiClient, 'getOnboardingState')
+      .mockResolvedValueOnce(reported('language.choose'))
+      .mockResolvedValueOnce(reported('harness.consent'))
+      .mockResolvedValueOnce(reported('harness.choose'))
+      .mockResolvedValueOnce(reported('catalogue.consent'))
+      .mockResolvedValue(reported('roles.review'));
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(reported('store.choose'));
+
+    await loadOnboardingState();
+    // The setup is opened again after a visit elsewhere: what moved meanwhile was not open here.
+    await loadOnboardingState({ opening: true });
+    expect(get(runtimeStore).onboardingMoved).toBeFalsy();
+
+    await loadOnboardingState();
+    expect(get(runtimeStore).onboardingMoved).toBe(true);
+    await loadOnboardingState({ opening: true });
+    expect(get(runtimeStore).onboardingMoved).toBeFalsy();
+
+    await loadOnboardingState();
+    expect(get(runtimeStore).onboardingMoved).toBe(true);
+    await stepOnboarding('yes', {});
+    expect(get(runtimeStore).onboardingMoved).toBeFalsy();
+  });
+
+  it('says so when this browser’s step was refused because the state had moved', async () => {
+    vi.spyOn(apiClient, 'getOnboardingState')
+      .mockResolvedValueOnce(reported('language.choose'))
+      .mockResolvedValue(reported('harness.consent'));
+    vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('conflict'));
+    await loadOnboardingState();
+
+    await stepOnboarding('set', {});
+
+    expect(get(runtimeStore).onboarding?.state).toBe('harness.consent');
+    expect(get(runtimeStore).onboardingMoved).toBe(true);
+  });
+});
+
 /** The onboarding's step bar follows the state the runtime reports. */
 describe('the onboarding step of a state', () => {
   it.each([
-    [undefined, 1],
+    [undefined, 0],
     ['onboard.mode', 0],
     ['onboard.entry', 0],
     ['language.choose', 1],
@@ -2570,7 +2677,16 @@ describe('the onboarding step of a state', () => {
     ['defaults.review', 8],
     ['plans.defaults', 8],
     ['onboard.completed', 9],
-    ['onboard.summary', 1],
+    // WR2-181: every family stands on its own step, and a state of none marks none.
+    ['onboard.summary', 9],
+    ['github.check', 7],
+    ['sonar.key', 7],
+    ['auto.consent', 0],
+    ['auto.scan', 0],
+    ['auto.result', 0],
+    ['settings.choose', 9],
+    ['entry.ready', 0],
+    ['wait.choose', 0],
   ] as [string | undefined, number][])('places %s on step %i', (state, step) => {
     expect(deriveStepFromState(state)).toBe(step);
   });

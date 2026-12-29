@@ -1,6 +1,6 @@
 <script lang="ts">
   import HarnessChoice from '../../components/HarnessChoice.svelte';
-  import ScreenActs from './ScreenActs.svelte';
+  import ScreenBack from './ScreenBack.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
@@ -13,9 +13,6 @@
    * run's `add` action is not drawn here; it belongs behind the design's *Advanced* disclosure.
    */
   let { view }: ScreenProps = $props();
-
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
 </script>
 
 <div class="state-card">
@@ -29,6 +26,7 @@
       const target = view.linkBy('choose', 'check') ?? view.links[view.links.length - 1];
       if (target) view.onLink(target.id, { harnesses: chosen, default: defaultId });
     }}
-  />
-  <ScreenActs {view} links={backLinks} />
+  >
+    {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+  </HarnessChoice>
 </div>

@@ -28,9 +28,11 @@
 </script>
 
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t } from '../i18n';
   import { proposalDelta } from './choiceProposal';
   import Button from './Button.svelte';
+  import WizardFooter from '../templates/WizardFooter.svelte';
   import Marker from './Marker.svelte';
 
   /**
@@ -46,6 +48,8 @@
   export let providers: readonly ProviderRow[] = [];
   export let busy = false;
 
+  /** The way back of a later run, at the start of the act's row. */
+  export let wayBack: Snippet | undefined = undefined;
   export let onRecord: (choice: unknown) => void = () => {};
 
   /**
@@ -95,9 +99,7 @@
         selectedStore = pickDefaultStore(stores);
         droppedStores = [];
       } else if (!selectableNow) {
-        droppedStores = previous
-          .filter((s) => s.kind === selectedStore)
-          .map((s) => s.name);
+        droppedStores = previous.filter((s) => s.kind === selectedStore).map((s) => s.name);
         selectedStore = pickDefaultStore(stores);
       } else if (droppedStores.length > 0) {
         droppedStores = [];
@@ -123,7 +125,10 @@
       const previous = prevProviders;
       prevProviders = providers;
       const untickedGone = previous.filter(
-        (p) => delta.removed.includes(p.provider) && p.available && !selectedProviders.includes(p.provider),
+        (p) =>
+          delta.removed.includes(p.provider) &&
+          p.available &&
+          !selectedProviders.includes(p.provider),
       );
       droppedProviders = untickedGone.map((p) => p.name);
       const present = new Set(providers.filter((p) => p.available).map((p) => p.provider));
@@ -263,13 +268,13 @@
     </p>
   {/if}
 
-  <div class="choice-screen__actions">
+  <WizardFooter class="choice-screen__actions">
+    {#snippet back()}{@render wayBack?.()}{/snippet}
     <Button
       variant="primary"
       disabled={kind === 'store' ? selectedStore === '' : false}
       loading={busy}
-      on:click={() =>
-        onRecord(kind === 'store' ? selectedStore : selectedProviders)}
+      on:click={() => onRecord(kind === 'store' ? selectedStore : selectedProviders)}
       data-testid={`${kind}-record`}
     >
       {#if kind === 'store'}
@@ -282,5 +287,5 @@
         {$t('onboard.providers.select.action', { count: selectedProviders.length })}
       {/if}
     </Button>
-  </div>
+  </WizardFooter>
 </section>

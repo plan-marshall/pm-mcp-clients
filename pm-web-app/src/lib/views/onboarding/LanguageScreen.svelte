@@ -1,15 +1,12 @@
 <script lang="ts">
   import LanguageChoice from '../../components/LanguageChoice.svelte';
   import { t } from '../../i18n';
-  import ScreenActs from './ScreenActs.svelte';
+  import ScreenBack from './ScreenBack.svelte';
   import type { ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /** The language choice (`language.choose`, `language.reconfigure`). */
   let { view }: ScreenProps = $props();
-
-  /** The later run's step out, when the state offers one. */
-  const backLinks = $derived(view.links.filter((link) => link.id === 'back'));
 
   /** Records both languages: the model language follows the interface one when it is "same". */
   function record(choice: { interface: string; model: string }): void {
@@ -34,6 +31,7 @@
     }}
     busy={view.busy}
     onRecord={record}
-  />
-  <ScreenActs {view} links={backLinks} />
+  >
+    {#snippet wayBack()}<ScreenBack {view} />{/snippet}
+  </LanguageChoice>
 </div>

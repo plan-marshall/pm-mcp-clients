@@ -21,6 +21,7 @@
     stepOnboarding,
     startOnboardingAuto,
     completedStepNumbers,
+    deriveStepFromState,
     requestedOnboardingStep,
     replaceAddress,
   } from '../stores/runtime';
@@ -43,7 +44,8 @@
   onMount(async () => {
     // Pull the state the runtime reports; a machine that is not paired keeps the local one.
     const seq = ++readSeq;
-    const state = await loadOnboardingState();
+    // The read that opens the setup: what moved while it was not open was not answered elsewhere.
+    const state = await loadOnboardingState({ opening: true });
     // A Back or Retry that answered first owns the screen: this older mount read must not hide it.
     if (seq === readSeq) loadFailed = state === null && $runtimeStore.isPaired;
     // A `Change` on the machine settings names the aspect's step; a reload repeats it from the
@@ -64,7 +66,10 @@
   $: onboardingState = $runtimeStore.onboarding;
   $: currentState = onboardingState ?? $runtimeStore.currentState;
   $: stateId = currentState?.state || 'onboard.mode';
-  $: activeStep = $runtimeStore.activeStep;
+  // A state answered in the terminal or on another device replaced the one that was open here.
+  $: answeredElsewhere = $runtimeStore.onboardingMoved === true;
+  // The bar marks the step of the state on screen, read from the state's id alone.
+  $: activeStep = deriveStepFromState(stateId);
   $: doneSteps = completedStepNumbers($runtimeStore.completedSteps);
 
   // The one screen of the current state; `null` draws the fallback.
@@ -394,6 +399,12 @@
                 {$runtimeStore.onboardingRefusal}
               </p>
             {/if}
+            <!-- The place stands before its line does, so the line's arrival is announced. -->
+            <div class="onboarding__moved" role="status" data-testid="onboarding-moved">
+              {#if answeredElsewhere}
+                <p>{$t('web.onboard.state_moved')}</p>
+              {/if}
+            </div>
             <ScreenHost {screen} {view} />
           {/if}
         </WizardPage>
@@ -412,6 +423,13 @@
 
   .onboarding__main {
     flex: 1;
+  }
+
+  /* Answered elsewhere: one quiet line above the state the server moved to. */
+  .onboarding__moved > p {
+    margin-bottom: var(--space-4);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
   }
 
   .onboarding__refusal {

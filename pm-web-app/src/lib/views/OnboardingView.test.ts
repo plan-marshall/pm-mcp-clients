@@ -3,7 +3,11 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/sve
 import OnboardingView from './OnboardingView.svelte';
 import { apiClient, type OnboardingState } from '../api/client';
 import { runtimeStore } from '../stores/runtime';
+import { get } from 'svelte/store';
+import fs from 'node:fs';
+import path from 'node:path';
 import { makeRuntimeState } from '../test/runtimeState';
+import { blockOf } from '../test/stylesheet';
 
 describe('OnboardingView component', () => {
   beforeEach(() => {
@@ -45,6 +49,102 @@ describe('OnboardingView component', () => {
     expect(screen.getByRole('button', { name: /decide everything for me/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /begin with step 1/i })).toBeInTheDocument();
   });
+
+  it('says how many steps there are and where the next visit continues (WR2-177)', () => {
+    render(OnboardingView);
+
+    const intro = screen.getByTestId('wizard-page-card').querySelector('.state-card__summary');
+    expect(intro).toHaveTextContent(
+      '8 steps. Nothing on this machine is looked at, run, or changed until you say so in that step. ' +
+        'You can stop at any point; the next visit, here or in pm-operator, continues where you stopped.',
+    );
+    // The terminal's way on is not offered to a browser.
+    expect(intro).not.toHaveTextContent('Enter at the prompt');
+  });
+
+  it('says that a state was answered elsewhere, and invents no answer (WR2-273)', async () => {
+    vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+    const read = vi
+      .spyOn(apiClient, 'getOnboardingState')
+      .mockResolvedValue({ state: 'onboard.mode', summary: 'Choose onboarding mode' } as never);
+    render(OnboardingView);
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    await waitFor(() => expect(get(runtimeStore).onboarding?.state).toBe('onboard.mode'));
+    // The place of the line is on the page before the line is, so its arrival is announced.
+    const region = screen.getByTestId('onboarding-moved');
+    expect(region).toHaveAttribute('role', 'status');
+    expect(region.querySelector('p')).toBeNull();
+
+    runtimeStore.update((s) => ({ ...s, onboardingMoved: true }));
+
+    await waitFor(() => expect(region).toHaveTextContent(/^Answered elsewhere\.$/));
+    expect(screen.getByTestId('onboarding-moved')).toBe(region);
+
+    runtimeStore.update((s) => ({ ...s, onboardingMoved: false }));
+    await waitFor(() => expect(region.querySelector('p')).toBeNull());
+  });
+
+  it('opens the setup with a read that reports no answer given elsewhere (WR2-273)', async () => {
+    vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
+    const read = vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue({
+      state: 'harness.consent',
+      operator: { state: { state_id: 'harness.consent', kind: 'operator_wait' } },
+    } as never);
+    runtimeStore.update((s) => ({
+      ...s,
+      onboarding: {
+        state: 'language.choose',
+        operator: { state: { state_id: 'language.choose', kind: 'operator_wait' } },
+      } as never,
+    }));
+
+    render(OnboardingView);
+
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    await waitFor(() => expect(get(runtimeStore).onboarding?.state).toBe('harness.consent'));
+    expect(get(runtimeStore).onboardingMoved).toBeFalsy();
+  });
+
+  it('sets the mascot beside the list of steps, and hides it on a phone (WR2-176)', () => {
+    render(OnboardingView);
+
+    // The whole figure in the pose of the start, about 240 px, beside the list in one row.
+    const figure = screen.getByTestId('mascot-figure');
+    expect(figure).toHaveAttribute('data-pose', 'welcome');
+    expect(figure).toHaveAttribute('data-crop', 'full');
+    expect(figure).toHaveAttribute('height', '240');
+    const row = figure.closest('.steps-start');
+    expect(row).toContainElement(screen.getByTestId('steps-overview'));
+
+    // jsdom applies no media query: the stylesheet is read. Below 768 px the figure has no box.
+    const css = fs.readFileSync(path.resolve(__dirname, 'onboarding/screens.css'), 'utf-8');
+    const phone = blockOf(css, '@media (max-width: 767px)');
+    expect(blockOf(phone, '.steps-start__figure')).toMatch(/display:\s*none/);
+    expect(blockOf(css, '.steps-start')).toMatch(/display:\s*flex/);
+  });
+
+  it('marks no step on the mode screen (WR2-181)', () => {
+    const { container } = render(OnboardingView);
+
+    expect(container.querySelector('[aria-current="step"]')).toBeNull();
+  });
+
+  it.each([
+    ['github.check', 'Providers'],
+    ['auto.result', null],
+    ['onboard.summary', 'Done'],
+  ] as [string, string | null][])(
+    'marks the step the state %s belongs to, and one only (WR2-181)',
+    (state, label) => {
+      runtimeStore.update((s) => ({ ...s, currentState: { state, summary: 'A state' } }));
+      const { container } = render(OnboardingView);
+
+      const marked = Array.from(container.querySelectorAll('[aria-current="step"]'));
+      expect(marked.map((item) => item.querySelector('.step-bar__label')?.textContent)).toEqual(
+        label ? [label] : [],
+      );
+    },
+  );
 
   it('renders consent box when in consent state', () => {
     runtimeStore.set(

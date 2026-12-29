@@ -1,6 +1,8 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t } from '../i18n';
   import Button from './Button.svelte';
+  import WizardFooter from '../templates/WizardFooter.svelte';
 
   /**
    * ① Language: the interface language and the model language, one choice each.
@@ -18,6 +20,8 @@
   export let current: LanguageChoice = { interface: 'en', model: 'same' };
   export let busy = false;
 
+  /** The way back of a later run, at the start of the act's row. */
+  export let wayBack: Snippet | undefined = undefined;
   export let onRecord: (choice: LanguageChoice) => void = () => {};
 
   let iface = current.interface || 'en';
@@ -90,7 +94,8 @@
 
   <p class="choice-screen__note">{$t('onboard.language.stay')}</p>
 
-  <div class="choice-screen__actions">
+  <WizardFooter class="choice-screen__actions">
+    {#snippet back()}{@render wayBack?.()}{/snippet}
     <Button
       variant="primary"
       loading={busy}
@@ -99,5 +104,5 @@
     >
       {primary}
     </Button>
-  </div>
+  </WizardFooter>
 </section>
