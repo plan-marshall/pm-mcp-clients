@@ -902,6 +902,12 @@ class ConfigCommandTest {
         assertTrue(out.toString().contains("--allow was not used"), out.toString());
     }
 
+    private int executeWithLocale(String locale, String... args) {
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            new ClientEnvironment(locale, false, List.of(), Map.of()), null, null);
+        return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
     private void serveSettings() throws IOException {
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
