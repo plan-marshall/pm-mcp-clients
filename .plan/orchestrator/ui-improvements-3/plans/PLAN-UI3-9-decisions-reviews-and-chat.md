@@ -4,7 +4,7 @@ epic: ui-improvements-3
 workstream: WS-05
 
 > Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
-> Sources: the two reviews in `.plan/orchestrator/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
+> Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
 
@@ -131,7 +131,7 @@ The screens where a person answers. Today the question can change under the hand
      - WC-283 (polish): Smaller deviations, one line each
      - WC-284 (polish): Two generators of the client turn id, one without the fallback the other documents
    - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
-     - Nine message keys of the decisions are read by no code and go: the list is finding L2-5 in `.plan/orchestrator/ui-improvements-2/landings/PLAN-40.md` and the message it names. `decision.outcome.withdrawn` is read and stays. Search each in both clients first.
+     - Nine message keys of the decisions are read by no code and go: the list is finding L2-5 in `.plan/archived-orchestrators/ui-improvements-2/landings/PLAN-40.md` and the message it names. `decision.outcome.withdrawn` is read and stays. Search each in both clients first.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
