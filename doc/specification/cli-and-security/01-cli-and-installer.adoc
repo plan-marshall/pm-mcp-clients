@@ -119,7 +119,7 @@ pm-operator (terminal)
   pm-operator epic-worktree teardown|adopt ...  [op]  recover or adopt the shared epic worktree (Operator Channel Isolation)
   pm-operator recipe run ...                     [op]  start a recipe of a project
   pm-operator lesson check <lesson_id> ...             a lesson's premise against the repository (State Catalogue, Starting from the Clients, `source-lesson`)
-  pm-operator lesson release --lesson <lesson_id>
+  pm-operator lesson release --lesson <lesson_id> [--project <project_id>]
                                                  [op]  the content-reviewed upstream release of a lesson (Store Schemas, Lesson Record)
   pm-operator questions                                the open decisions and waiver requests (Model Work, The Decision Structure)
   pm-operator answer <id> [<option>]             [op]  answer a decision or a waiver request (Store Schemas, Answers from the Terminal Client)

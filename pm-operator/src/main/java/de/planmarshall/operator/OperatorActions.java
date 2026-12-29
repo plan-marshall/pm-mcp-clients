@@ -42,10 +42,8 @@ public final class OperatorActions {
      */
     public static int run(OperatorContext context, PrintWriter out, String kind, String id, String action,
                         @Nullable EpicResource epic, @Nullable String holdId) throws IOException {
-        var code = WorkActionDialogue.run(context, out, kind, id, action, false,
+        return WorkActionDialogue.run(context, out, kind, id, action, false,
                             new WorkActionDialogue.ActContext(epic, holdId));
-        // The chat is another dialogue of the view: a Ctrl+C in it leads back to the view, as its leave key does.
-        return "chat".equals(action) ? ActionSupport.leaveBack(code) : code;
     }
 
     /**
@@ -64,18 +62,35 @@ public final class OperatorActions {
     }
 
     /**
-     * Runs the dialogue of what holds a plan.
+     * Runs the dialogue of what holds a plan or an epic.
      *
      * @param context the operator context
      * @param out     the console's output
-     * @param planId  the plan
+     * @param kind    {@code plan} or {@code epic}
+     * @param id      the subject
      * @param holdId  the hold, or {@code null} for the first
      * @return the exit code
      * @throws IOException on transport failure
      */
-    public static int runHold(OperatorContext context, PrintWriter out, String planId, @Nullable String holdId)
+    public static int runHold(OperatorContext context, PrintWriter out, String kind, String id,
+                        @Nullable String holdId) throws IOException {
+        return HoldDialogue.run(context, out, kind, id, holdId, null, false);
+    }
+
+    /**
+     * Sends one act of an alongside landing; an act that cannot be taken back asks first.
+     *
+     * @param context   the operator context
+     * @param out       the console's output
+     * @param projectId the landing's project
+     * @param unit      the landing's unit
+     * @param action    the act the menu offered
+     * @return the exit code
+     * @throws IOException on transport failure
+     */
+    public static int landing(OperatorContext context, PrintWriter out, String projectId, String unit, String action)
                         throws IOException {
-        return HoldDialogue.run(context, out, planId, holdId, false);
+        return WorkActionDialogue.landing(context, out, projectId, unit, action);
     }
 
     /**

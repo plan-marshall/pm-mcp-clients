@@ -122,9 +122,9 @@ class AnswerKeysTest {
         void keyNotOffered(String locale, String key) {
             var code = run(locale, key + "\n", "answer", "WR-7");
 
-            var expected = "de".equals(locale) ? "Gib w, a oder s ein." : "Type y, d or l.";
+            var expected = "de".equals(locale) ? key + " wird hier nicht angeboten: w, a, s, ?, v" : key + " is not offered here: y, d, l, ?, q";
             assertAll(
-                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(3, code, err.toString()),
                                 () -> assertTrue(out.toString().contains(expected), out.toString()),
                                 () -> assertTrue(acts.isEmpty(), acts.toString()),
                                 () -> assertFalse(out.toString().contains("Waived"), out.toString()),
@@ -149,7 +149,7 @@ class AnswerKeysTest {
         void leaveKeyOfTheLanguage(String locale, String key, String expected) {
             var code = run(locale, key + "\n", "answer", "WR-7");
 
-            assertEquals(0, code, err.toString());
+            assertEquals(3, code, err.toString());
             assertTrue(out.toString().contains(expected), out.toString());
             assertTrue(acts.isEmpty(), acts.toString());
         }
@@ -212,7 +212,7 @@ class AnswerKeysTest {
             var code = run(locale, input + "\n", "answer", "Q-21");
 
             assertAll(
-                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals(3, code, err.toString()),
                                 () -> assertTrue(out.toString().contains("de".equals(locale) ? NOT_OFFERED_DE : NOT_OFFERED),
                                                     out.toString()),
                                 () -> assertFalse(out.toString().contains("stays open"), out.toString()),
@@ -223,13 +223,13 @@ class AnswerKeysTest {
         }
 
         @ParameterizedTest(name = "{0}: {1}")
-        @CsvSource({"en, l, Q-21 stays open", "de, s, Q-21 bleibt offen", "en, q, Left Q-21",
-                            "de, v, Verlassen: Q-21"})
-        @DisplayName("later and leave take the key of the language and send nothing")
-        void laterAndLeaveKeys(String locale, String key, String expected) {
+        @CsvSource({"en, l, 0, Q-21 stays open", "de, s, 0, Q-21 bleibt offen", "en, q, 3, Left Q-21",
+                            "de, v, 3, Verlassen: Q-21"})
+        @DisplayName("later is an answer and leave is none: each takes the key of the language and sends nothing")
+        void laterAndLeaveKeys(String locale, String key, int exit, String expected) {
             var code = run(locale, key + "\n", "answer", "Q-21");
 
-            assertEquals(0, code, err.toString());
+            assertEquals(exit, code, err.toString());
             assertTrue(out.toString().contains(expected), out.toString());
             assertTrue(acts.isEmpty(), acts.toString());
         }
@@ -272,7 +272,7 @@ class AnswerKeysTest {
 
             var code = run("de", "1\nv\n", "answer", "Q-22");
 
-            assertEquals(0, code, err.toString());
+            assertEquals(3, code, err.toString());
             assertTrue(out.toString().contains("Verlassen: Q-22"), out.toString());
             assertTrue(acts.isEmpty(), acts.toString());
         }

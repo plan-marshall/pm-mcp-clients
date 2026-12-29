@@ -24,10 +24,12 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -171,7 +173,10 @@ class AnswerSanitizationTest {
         fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
             if ("/api/v1/plans/fix-relay/decisions/Q-001".equals(target) && "GET".equals(request.method())) {
-                response.json(200, envelope("plan fix-relay", "plan", null, null, "Rebase"));
+                response.json(200, hostileEnvelope(anchor));
+            } else if ("/api/v1/plans/fix-relay/decisions/Q-001/interpret".equals(target)) {
+                response.json(200, JsonTree.write(Map.of("interpretation_type", "own_option", "read_back_text", words,
+                                    "understood", true)));
             } else if ("/api/v1/plans/fix-relay/decisions/Q-001/answer".equals(target)) {
                 response.json(200, "{\"ok\":true}");
             } else {
@@ -179,7 +184,7 @@ class AnswerSanitizationTest {
             }
         }, "/api/v1/plans/fix-relay/decisions/Q-001"));
 
-        var code = execute("answer", "Q-001", "--words", words);
+        var code = executeInteractive("\n", new StringWriter(), "answer", "Q-001", "--words", words);
 
         assertEquals(0, code);
         assertNoControlSequences(out.toString());

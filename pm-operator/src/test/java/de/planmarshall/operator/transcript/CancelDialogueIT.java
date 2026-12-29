@@ -45,7 +45,7 @@ class CancelDialogueIT {
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("Nothing was sent."), session.screenText());
-            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertEquals(3, session.exitCode(), session.rawOutput());
             harness.assertNoAct();
         }
     }
@@ -58,7 +58,7 @@ class CancelDialogueIT {
              var session = harness.open("plan", "cancel", "fix-relay")) {
             assertTrue(session.awaitText(PROMPT, DialogueHarness.TIMEOUT), session.rawOutput());
 
-            DialogueHarness.type(session, reason + "\n9\nq\n");
+            DialogueHarness.type(session, reason + "\n2\n9\nq\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("9 is not offered here: y, n, q"),
@@ -76,7 +76,7 @@ class CancelDialogueIT {
              var session = harness.open("plan", "cancel", "fix-relay")) {
             assertTrue(session.awaitText(PROMPT, DialogueHarness.TIMEOUT), session.rawOutput());
 
-            DialogueHarness.type(session, reason + "\n\nq\n");
+            DialogueHarness.type(session, reason + "\n2\n\nq\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("Type y or n."), session.screenText());
@@ -87,20 +87,20 @@ class CancelDialogueIT {
     }
 
     @Test
-    @DisplayName("the main path: the reason and the confirmation send the cancel")
+    @DisplayName("the main path: the reason, the pull request's end and the confirmation send the cancel")
     void mainPathCancels() throws Exception {
         var reason = Generators.letterStrings(5, 12).next();
         try (var harness = DialogueHarness.start(StandardScenarios.FULLY_ONBOARDED);
              var session = harness.open("plan", "cancel", "fix-relay")) {
             assertTrue(session.awaitText(PROMPT, DialogueHarness.TIMEOUT), session.rawOutput());
 
-            DialogueHarness.type(session, reason + "\ny\n");
+            DialogueHarness.type(session, reason + "\n2\ny\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("fix-relay cancelled and archived"),
                                 session.screenText());
             assertEquals(0, session.exitCode(), session.rawOutput());
-            harness.assertAct("POST", "/api/v1/plans/fix-relay/cancel");
+            harness.assertAct("POST", "/api/v1/plans/fix-relay/actions/cancel");
         }
     }
 }

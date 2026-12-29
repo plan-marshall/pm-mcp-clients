@@ -10,16 +10,17 @@
 package de.planmarshall.operator.actions;
 
 import java.util.Map;
+import java.util.Set;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
- * The closed set of acts a hold offers, and their one label and mnemonic mapping.
+ * The label and the mnemonic of the acts a hold offers.
  *
- * <p>A hold's acts are exactly these five kinds' acts
- * ({@code doc/design/shared/work-actions.adoc#holds}); the runtime names them in
- * {@code HoldRecord.acts()}, and the menu, the hold dialogue, and the dispatcher read the same
- * mapping from here, so they cannot drift apart.
+ * <p>Which acts a hold has is the runtime's word ({@code HoldRecord.acts()},
+ * {@code doc/design/shared/work-actions.adoc#holds}); the menu and the hold dialogue read their labels and
+ * keys from here, so they cannot drift apart.
  */
 public final class HoldActs {
 
@@ -47,7 +48,30 @@ public final class HoldActs {
     /** The act that cancels the CI runs an overdue wait awaits. */
     public static final String CANCEL_RUN = "cancel_run";
 
+    private static final String KEY_PREFIX = "operator.actions.key.";
+
+    private static final Set<String> WITHOUT_CONSENT = Set.of("retry", "recycle", OBSERVE_NOW, SHOW_PR, "grant",
+                        "add_credential", "raise_budget");
+
     private HoldActs() {
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param act    the runtime's act
+     * @return whether the catalogue names the act and its key, so that a menu or a prompt can offer it
+     */
+    public static boolean isKnown(String locale, String act) {
+        return MessageCatalogue.hasKey(locale, labelKey(act)) && MessageCatalogue.hasKey(locale, KEY_PREFIX + keyName(act));
+    }
+
+    /**
+     * @param act the runtime's act
+     * @return whether the act is sent without a question because it can be undone or changes nothing; every
+     *         other act, one this version does not know included, confirms first
+     */
+    public static boolean needsNoConsent(String act) {
+        return WITHOUT_CONSENT.contains(act);
     }
 
     /**
@@ -56,7 +80,11 @@ public final class HoldActs {
      * @return the localized label of the act
      */
     public static String label(String locale, String act) {
-        var key = switch (act) {
+        return MessageCatalogue.format(locale, labelKey(act), Map.of());
+    }
+
+    private static String labelKey(String act) {
+        return switch (act) {
             case ACCEPT -> "control.hold.act.accept_change";
             case ABORT -> "control.hold.act.abort_plan";
             case END_PLAN -> "control.hold.act.end_plan";
@@ -70,9 +98,18 @@ public final class HoldActs {
             case "grant" -> "operator.actions.hold.act.grant";
             case "add_credential" -> "operator.actions.hold.act.add_credential";
             case "raise_budget" -> "operator.actions.hold.act.raise_budget";
-            default -> null;
+            default -> "control.hold.act." + act;
         };
-        return key != null ? MessageCatalogue.format(locale, key, Map.of()) : act;
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param act    the runtime's act
+     * @return the label of the act without the dots that promise a dialogue, for the dialogue itself
+     */
+    public static String question(String locale, String act) {
+        var label = label(locale, act);
+        return label.endsWith(Glyphs.ELLIPSIS) ? label.substring(0, label.length() - Glyphs.ELLIPSIS.length()) : label;
     }
 
     /**
@@ -85,13 +122,5 @@ public final class HoldActs {
             case ABORT -> "abort_plan";
             default -> act;
         };
-    }
-
-    /**
-     * @param act the act
-     * @return {@code true} when the subject is a landing and not a plan or an epic
-     */
-    public static boolean isLandingAct(String act) {
-        return SHOW_PR.equals(act) || GIVE_UP_REMOVAL.equals(act);
     }
 }

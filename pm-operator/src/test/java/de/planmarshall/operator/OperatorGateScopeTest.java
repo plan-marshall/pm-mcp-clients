@@ -750,7 +750,7 @@ class OperatorGateScopeTest {
         assertAll(
                             () -> assertEquals(refusalText("en"), refusal.getMessage()),
                             () -> assertThrows(OperatorRefusedException.class,
-                                                () -> client.resolveHold("fix-relay", "HLD-0001", "resume", null)),
+                                                () -> client.resolveHold("plan", "fix-relay", "HLD-0001", "resume", null)),
                             () -> assertThrows(OperatorRefusedException.class,
                                                 () -> client.updateSettings("fix-relay", 1L, "a", "b")),
                             () -> assertThrows(OperatorRefusedException.class,

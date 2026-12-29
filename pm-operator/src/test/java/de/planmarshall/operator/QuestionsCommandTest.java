@@ -383,11 +383,14 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer <id> <option> answers a decision")
     void answerWithOption() throws Exception {
+        var first = "first-" + Generators.letterStrings(6, 10).next();
+        var second = "second-" + Generators.letterStrings(6, 10).next();
         fixture.start(OpenDecisions.listing((request, response) -> {
             if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
-                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\",\"parts\":[{\"part_id\":\"part-1\",\"options\":[{\"key\":\"1\",\"label\":\"" + first + "\"},"
+                                    + "{\"key\":\"2\",\"label\":\"" + second + "\"}]}]}");
             } else {
                 response.send(404, null, "");
             }
@@ -396,27 +399,7 @@ class QuestionsCommandTest {
         int code = execute("answer", "Q-007", "2");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ Q-007 answered: 2."))
-        );
-    }
-
-    @Test
-    @DisplayName("answer <id> --words answers in own words")
-    void answerWithWords() throws Exception {
-        fixture.start(OpenDecisions.listing((request, response) -> {
-            if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
-                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\"}");
-            } else {
-                response.send(404, null, "");
-            }
-        }, "/api/v1/plans/fix-relay/decisions/Q-007"));
-
-        int code = execute("answer", "Q-007", "--words", "rebase onto origin/main");
-        assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ Q-007 answered: rebase onto origin/main."))
+                            () -> assertTrue(out.toString().contains("✓ Q-007 answered: " + second + "."), out.toString())
         );
     }
 
@@ -432,7 +415,7 @@ class QuestionsCommandTest {
         }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
         int code = execute("answer", "Q-007");
-        assertEquals(0, code);
+        assertEquals(3, code, "the question is shown and stays unanswered");
         assertTrue(out.toString().contains("Choose strategy"));
     }
 
@@ -460,7 +443,7 @@ class QuestionsCommandTest {
 
         int code = execute("answer", "Q-007", "--no-input");
         assertEquals(3, code);
-        assertTrue(out.toString().contains("Choice or option required (--no-input specified)."));
+        assertTrue(out.toString().contains("Needs a choice: "));
     }
 
     @Test
@@ -554,13 +537,13 @@ class QuestionsCommandTest {
             if ("/api/v1/plans/fix-relay/decisions/Q-007/withdraw".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
-                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\",\"asking_role\":\"implement\"}");
             } else {
                 response.send(404, null, "");
             }
         }, "/api/v1/plans/fix-relay/decisions/Q-007"));
 
-        int code = execute("answer", "Q-007", "withdraw");
+        int code = execute("answer", "Q-007", "withdraw", "--no-input");
         assertEquals(0, code);
         assertTrue(out.toString().contains("you asked the plan to think again"), out.toString());
     }
@@ -1028,7 +1011,7 @@ class QuestionsCommandTest {
         // 2. Quit
         out = new StringWriter();
         int codeQuit = executeInteractive("q\n", "answer", "Q-001", "-i");
-        assertEquals(0, codeQuit);
+        assertEquals(3, codeQuit);
         assertTrue(out.toString().contains("Q-001"));
     }
 
@@ -1156,7 +1139,7 @@ class QuestionsCommandTest {
 
         int code = execute("answer", "Q-001", "--no-input");
         assertEquals(3, code);
-        assertTrue(out.toString().contains("Choice or option required"), out.toString());
+        assertTrue(out.toString().contains("Needs a choice: "), out.toString());
     }
 
     @Test
@@ -1200,13 +1183,13 @@ class QuestionsCommandTest {
 
         // 1. Own words with blank input -> cancels (exits 0)
         int codeOwnWordsBlank = executeInteractive("w\n\n", "answer", "Q-001", "-i");
-        assertEquals(0, codeOwnWordsBlank);
+        assertEquals(3, codeOwnWordsBlank);
         assertTrue(answerPosts.isEmpty(), "a cancelled own-words answer sent " + answerPosts);
 
         // 2. Own words with rejected confirm -> cancels (exits 0)
         out = new StringWriter();
         int codeOwnWordsReject = executeInteractive("w\nmy words\nn\n", "answer", "Q-001", "-i");
-        assertEquals(0, codeOwnWordsReject);
+        assertEquals(3, codeOwnWordsReject);
         assertTrue(answerPosts.isEmpty(), "a rejected read-back sent " + answerPosts);
 
         // 3. None-fits reject confirm -> then later
@@ -1293,7 +1276,7 @@ class QuestionsCommandTest {
         }, "/api/v1/plans/fix-relay/decisions/WR-1"));
 
         int code = execute("answer", "WR-1");
-        assertEquals(0, code);
+        assertEquals(3, code, "the request is shown and stays unanswered");
         var output = out.toString();
         assertTrue(output.contains("Waiver request WR-1"));
         assertTrue(output.contains("coverage >= 80%"));
@@ -1352,8 +1335,10 @@ class QuestionsCommandTest {
                 response.json(200, "{\"ok\":true}");
             } else if ("/api/v1/plans/fix-relay/decisions/Q-001/withdraw".equals(target) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
-            } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/WR-1") || isGet(request, "/api/v1/plans/fix-relay/decisions/Q-001")) {
-                response.json(200, "{\"scope\":\"plan\",\"id\":\"" + target.substring(target.lastIndexOf('/') + 1) + "\"}");
+            } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/WR-1")) {
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"WR-1\",\"is_waiver\":true}");
+            } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-001")) {
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-001\",\"asking_role\":\"implement\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -1364,7 +1349,7 @@ class QuestionsCommandTest {
         assertTrue(out.toString().contains("Declined WR-1"), out.toString());
 
         out = new StringWriter();
-        int codeWithdraw = execute("answer", "Q-001", "--action", "withdraw");
+        int codeWithdraw = execute("answer", "Q-001", "--action", "withdraw", "--no-input");
         assertEquals(0, codeWithdraw);
         assertTrue(out.toString().contains("you asked the plan to think again"), out.toString());
     }
@@ -1514,11 +1499,14 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("direct answer with plan flag routes to plan endpoint")
     void answerDirectWithPlanFlag() throws Exception {
+        var first = "first-" + Generators.letterStrings(6, 10).next();
+        var second = "second-" + Generators.letterStrings(6, 10).next();
         fixture.start((request, response) -> {
             if ("/api/v1/plans/plan-99/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/plan-99/decisions/Q-007")) {
-                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\"}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\",\"parts\":[{\"part_id\":\"part-1\",\"options\":[{\"key\":\"1\",\"label\":\"" + first + "\"},"
+                                    + "{\"key\":\"2\",\"label\":\"" + second + "\"}]}]}");
             } else {
                 response.send(404, null, "");
             }
@@ -1526,7 +1514,7 @@ class QuestionsCommandTest {
 
         int code = execute("answer", "Q-007", "2", "--plan", "plan-99");
         assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ Q-007 answered: 2."));
+        assertTrue(out.toString().contains("✓ Q-007 answered: " + second + "."), out.toString());
     }
 
     @Test

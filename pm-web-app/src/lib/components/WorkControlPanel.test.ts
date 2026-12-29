@@ -382,9 +382,10 @@ describe('WorkControlPanel component', () => {
 
     await fireEvent.click(await screen.findByTestId('action-next'));
 
-    const line = await screen.findByTestId('raise-scope');
+    const line = await screen.findByTestId('over-scope');
     expect(line).toHaveTextContent('How many plans run is not known');
     expect(line).not.toHaveTextContent('runs 0 of 3');
+    expect(screen.getByTestId('over-scope-confirm').textContent?.trim()).toBe('Start it anyway');
     expect(apply).not.toHaveBeenCalled();
   });
 
@@ -403,9 +404,9 @@ describe('WorkControlPanel component', () => {
     // A row of Running Work knows neither the scope nor the count: nothing is weighed, so the act
     // starts the plan instead of asking about a scope it cannot name.
     await waitFor(() => {
-      expect(apply).toHaveBeenCalledWith('relay-hardening', 'next', { raise_scope: false });
+      expect(apply).toHaveBeenCalledWith('relay-hardening', 'next', { over_scope: false });
     });
-    expect(screen.queryByTestId('raise-confirm')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('over-scope-confirm')).not.toBeInTheDocument();
   });
 
   it('waits with the next plan while the epic itself is not read', async () => {
@@ -1094,7 +1095,7 @@ describe('WorkControlPanel component', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('offers to raise the scope when the epic runs its full scope', async () => {
+  it('offers to start one plan over the full scope, which stays as it is (CC-032)', async () => {
     vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
       subject_id: 'relay-hardening',
       subject_kind: 'epic',
@@ -1112,14 +1113,14 @@ describe('WorkControlPanel component', () => {
     });
 
     await fireEvent.click(await screen.findByTestId('action-next'));
-    expect(screen.getByTestId('raise-confirm')).toHaveTextContent(
-      'Raise to 4 at once and start it',
+    expect(screen.getByTestId('over-scope-confirm')).toHaveTextContent(
+      'Start it anyway (4 of 3 at once)',
     );
-    await fireEvent.click(screen.getByTestId('raise-confirm'));
+    await fireEvent.click(screen.getByTestId('over-scope-confirm'));
 
     await waitFor(() => {
       expect(apiClient.applyEpicAction).toHaveBeenCalledWith('relay-hardening', 'next', {
-        raise_scope: true,
+        over_scope: true,
       });
     });
   });
