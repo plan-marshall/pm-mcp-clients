@@ -226,7 +226,13 @@ class InterruptExitCodeTest {
     @Test
     @DisplayName("plan pause: the point prompt interrupted leaves with 130")
     void planPauseInterrupt() throws Exception {
-        var server = fixture.start((request, response) -> response.send(404, null, ""));
+        var server = fixture.start((request, response) -> {
+            if (request.target().endsWith("/actions")) {
+                response.json(200, planActions());
+            } else {
+                response.send(404, null, "");
+            }
+        });
 
         var code = interruptedAt(pausePrompt(), () -> PmOperator.execute(context, new PrintWriter(out),
                             new PrintWriter(new StringWriter()), "plan", "pause", subject));
@@ -258,7 +264,13 @@ class InterruptExitCodeTest {
     @Test
     @DisplayName("plan cancel: the end reason interrupted leaves with 130")
     void planCancelReasonInterrupt() throws Exception {
-        var server = fixture.start((request, response) -> response.send(404, null, ""));
+        var server = fixture.start((request, response) -> {
+            if (request.target().endsWith("/actions")) {
+                response.json(200, planActions());
+            } else {
+                response.send(404, null, "");
+            }
+        });
 
         var code = interruptedAt("Reason", () -> PmOperator.execute(context, new PrintWriter(out),
                             new PrintWriter(new StringWriter()), "plan", "cancel", subject));

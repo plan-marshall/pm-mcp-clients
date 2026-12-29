@@ -41,6 +41,7 @@ import de.planmarshall.api.http.HttpExchange;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.project.ProjectExplorer;
@@ -50,6 +51,7 @@ import de.planmarshall.operator.DecisionAddress;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorUrlUtil;
+import de.planmarshall.operator.OutputSafety;
 
 /**
  * The control contract as the full-screen views and the action dialogues read and write it
@@ -67,6 +69,8 @@ import de.planmarshall.operator.OperatorUrlUtil;
 public record WorkActionsClient(OperatorContext context) {
 
     private static final String PLANS = "/api/v1/plans/";
+    private static final String PROCESS_SUFFIX = "/process";
+    private static final String SETTINGS_SUFFIX = "/settings";
     private static final String EPICS = "/api/v1/epics/";
     private static final String REGISTERS = "/registers/";
     private static final String ENTRIES = "/api/v1/entries/";
@@ -127,14 +131,15 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * @param planId the plan
-     * @return every hold that holds the plan, in the runtime's order
+     * @param kind the kind of the subject: {@code plan} or {@code epic}
+     * @param id   the subject
+     * @return every hold that holds the subject, in the runtime's order
      * @throws IOException when the runtime refuses or cannot be reached
      */
-    public List<HoldRecord> holds(String planId) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(PLANS + path(planId) + "/holds"));
+    public List<HoldRecord> holds(String kind, String id) throws IOException {
+        var response = context.runtime(true).send(HttpRequest.get(prefix(kind) + path(id) + "/holds"));
         if (response.status() != 200) {
-            throw new OperatorRefusedException("plan holds", response);
+            throw new OperatorRefusedException(kind + " holds", response);
         }
         var parsed = JsonTree.parse(response.bodyText());
         var holds = new ArrayList<HoldRecord>();
@@ -150,12 +155,13 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * @param planId the plan
-     * @return the plan's first hold, or {@code null} when it has none
+     * @param kind the kind of the subject: {@code plan} or {@code epic}
+     * @param id   the subject
+     * @return the subject's first hold, or {@code null} when it has none
      * @throws IOException when the runtime refuses or cannot be reached
      */
-    public @Nullable HoldRecord hold(String planId) throws IOException {
-        var holds = holds(planId);
+    public @Nullable HoldRecord hold(String kind, String id) throws IOException {
+        var holds = holds(kind, id);
         return holds.isEmpty() ? null : holds.getFirst();
     }
 
@@ -181,15 +187,16 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * @param planId the plan
+     * @param kind   the kind of the subject: {@code plan} or {@code epic}
+     * @param id     the subject
      * @param holdId the hold
      * @param act    the act the hold offers
      * @param reason the reason of an act that cannot be undone, or {@code null}
      * @return the runtime's answer: released, or still held with the cause
      * @throws IOException when the runtime refuses or cannot be reached
      */
-    public HoldResolutionResult resolveHold(String planId, String holdId, String act, @Nullable String reason)
-                        throws IOException {
+    public HoldResolutionResult resolveHold(String kind, String id, String holdId, String act,
+                        @Nullable String reason) throws IOException {
         context.gate().verifyAct();
         var payload = new LinkedHashMap<String, Object>();
         payload.put("act", act);
@@ -197,9 +204,9 @@ public record WorkActionsClient(OperatorContext context) {
             payload.put(REASON, reason);
         }
         var response = context.runtime(true).send(HttpRequest.json("POST",
-                            PLANS + path(planId) + HOLDS + path(holdId) + "/resolve", JsonTree.write(payload)));
+                            prefix(kind) + path(id) + HOLDS + path(holdId) + "/resolve", JsonTree.write(payload)));
         if (response.status() != 200) {
-            throw new OperatorRefusedException("plan hold " + act, response);
+            throw new OperatorRefusedException(kind + " hold " + act, response);
         }
         return HoldResolutionResult.fromJson(response.bodyText());
     }
@@ -210,7 +217,7 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException when the runtime refuses or cannot be reached
      */
     public PlanSettingsRecord settings(String planId) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(PLANS + path(planId) + "/settings"));
+        var response = context.runtime(true).send(HttpRequest.get(PLANS + path(planId) + SETTINGS_SUFFIX));
         if (response.status() != 200) {
             throw new OperatorRefusedException("plan settings", response);
         }
@@ -249,7 +256,7 @@ public record WorkActionsClient(OperatorContext context) {
             payload.put("value", value);
         }
         var response = context.runtime(true).send(HttpRequest.json("PUT",
-                            PLANS + path(planId) + "/settings", JsonTree.write(payload)));
+                            PLANS + path(planId) + SETTINGS_SUFFIX, JsonTree.write(payload)));
         if (response.status() == 200) {
             return new SettingsAnswer(PlanSettingsUpdateResult.fromJson(response.bodyText()), null, null);
         }
@@ -416,6 +423,8 @@ public record WorkActionsClient(OperatorContext context) {
     private static String eventSubjectPath(String kind, String id) {
         return switch (kind) {
             case "epic-draft" -> EPICS + path(id) + EVENTS;
+            case "epic-register" -> EPICS + path(scopeOf(id)) + EVENTS;
+            case "epic-item" -> EPICS + path(scopeOf(scopeOf(id))) + EVENTS;
             case "plan-decision" -> PLANS + path(scopeOf(id)) + EVENTS;
             case "epic-decision" -> EPICS + path(scopeOf(id)) + EVENTS;
             case "entry-decision" -> ENTRIES + path(scopeOf(id)) + EVENTS;
@@ -714,14 +723,18 @@ public record WorkActionsClient(OperatorContext context) {
     /**
      * @param kind the subject kind: {@code plan}, {@code epic}, {@code entry}, or a decision below its
      *             scope ({@code plan-decision}, {@code epic-decision}, {@code entry-decision},
-     *             {@code workspace-decision}), or {@code epic-draft} for an epic's decomposition
-     * @param id   the subject id; a decision's is {@code <scope id>/<question id>}
+     *             {@code workspace-decision}), or what an epic's own state talks over: {@code epic-draft},
+     *             {@code epic-register} and {@code epic-item}
+     * @param id   the subject id; a decision's is {@code <scope id>/<question id>}, a register's
+     *             {@code <epic id>/<register>}, and an item's {@code <epic id>/<register>/<item id>}
      * @return the chat's routes
      */
     private static ChatRoutes chatRoutes(String kind, String id) {
         return switch (kind) {
             case "epic" -> ChatRoutes.epic(id);
             case "epic-draft" -> ChatRoutes.decomposition(id);
+            case "epic-register" -> ChatRoutes.register(scopeOf(id), questionOf(id));
+            case "epic-item" -> ChatRoutes.registerItem(scopeOf(scopeOf(id)), questionOf(scopeOf(id)), questionOf(id));
             case "entry" -> ChatRoutes.entry(id);
             case "plan-decision" -> ChatRoutes.planDecision(scopeOf(id), questionOf(id));
             case "epic-decision" -> ChatRoutes.epicDecision(scopeOf(id), questionOf(id));
@@ -738,7 +751,7 @@ public record WorkActionsClient(OperatorContext context) {
     private static String scopeOf(String subjectId) {
         var slash = subjectId.lastIndexOf('/');
         if (slash <= 0) {
-            throw new IllegalArgumentException("a decision's subject id names its scope and question: " + subjectId);
+            throw new IllegalArgumentException("the subject id names no scope and part: " + subjectId);
         }
         return subjectId.substring(0, slash);
     }
@@ -750,9 +763,55 @@ public record WorkActionsClient(OperatorContext context) {
     private static String questionOf(String subjectId) {
         var slash = subjectId.lastIndexOf('/');
         if (slash <= 0 || slash == subjectId.length() - 1) {
-            throw new IllegalArgumentException("a decision's subject id names its scope and question: " + subjectId);
+            throw new IllegalArgumentException("the subject id names no scope and part: " + subjectId);
         }
         return subjectId.substring(slash + 1);
+    }
+
+    /**
+     * Reads a plan's head for a dialogue about the plan: its phase and its pull request.
+     *
+     * @param planId the plan id
+     * @return the head, or {@code null} when the plan read does not answer with one
+     */
+    public @Nullable ProcessTree head(String planId) {
+        try {
+            var response = context.runtime(true).send(HttpRequest.get(PLANS + path(planId) + PROCESS_SUFFIX));
+            return response.status() == 200 ? ProcessTree.fromJson(response.bodyText()) : null;
+        } catch (IOException _) {
+            return null;
+        }
+    }
+
+    /**
+     * Reads an epic again after an act on it was taken, so the client says what the act changed. The act
+     * stands whether or not this read is answered.
+     *
+     * @param epicId the epic
+     * @return the epic, or {@code null} when it could not be read
+     */
+    public @Nullable EpicResource epicAfterAct(String epicId) {
+        try {
+            return epic(epicId);
+        } catch (IOException _) {
+            return null;
+        }
+    }
+
+    /**
+     * Writes how many of an epic's plans run at once.
+     *
+     * @param epicId the epic
+     * @param count  the count, at least 1
+     * @throws IOException when the runtime refuses or cannot be reached
+     */
+    public void atOnce(String epicId, int count) throws IOException {
+        context.gate().verifyAct();
+        var response = context.runtime(true).send(HttpRequest.json("PUT", EPICS + path(epicId) + SETTINGS_SUFFIX,
+                            JsonTree.write(Map.of("parallelization_scope", count))));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("epic settings", response);
+        }
     }
 
     /**
@@ -763,7 +822,7 @@ public record WorkActionsClient(OperatorContext context) {
      */
     public @Nullable Integer planVersion(String planId) {
         try {
-            var response = context.runtime(true).send(HttpRequest.get(PLANS + path(planId) + "/process"));
+            var response = context.runtime(true).send(HttpRequest.get(PLANS + path(planId) + PROCESS_SUFFIX));
             if (response.status() == 200) {
                 var map = JsonTree.asObject(JsonTree.parse(response.bodyText()));
                 if (map == null || map.get("instance_version") == null) {
@@ -798,7 +857,7 @@ public record WorkActionsClient(OperatorContext context) {
             if ("epic".equals(kind)) {
                 return epic(subjectId).projectId();
             }
-            var planResp = context.runtime(true).send(HttpRequest.get(PLANS + path(subjectId) + "/process"));
+            var planResp = context.runtime(true).send(HttpRequest.get(PLANS + path(subjectId) + PROCESS_SUFFIX));
             if (planResp.status() == 200) {
                 var map = JsonTree.asObject(JsonTree.parse(planResp.bodyText()));
                 if (map != null && map.get("project") instanceof Map<?, ?> projectMap
@@ -856,10 +915,39 @@ public record WorkActionsClient(OperatorContext context) {
      */
     public EpicResource epic(String epicId) throws IOException {
         var response = context.runtime(true).send(HttpRequest.get(EPICS + path(epicId)));
-        if (response.status() != 200 || !response.bodyText().contains("\"workstreams\"")) {
+        if (response.status() != 200) {
             throw new OperatorRefusedException("epic", response);
         }
-        return EpicResource.fromJson(response.bodyText());
+        // An answer this client cannot read is its own text, never a refusal of the runtime
+        // (03-dialogues.adoc#refusals).
+        var epic = epicOf(response.bodyText());
+        if (epic == null) {
+            throw unreadableEpic(context.clientEnvironment().locale(), epicId);
+        }
+        return epic;
+    }
+
+    /**
+     * @param body an answer about an epic
+     * @return the epic, or {@code null} where the answer is no epic with its workstreams
+     */
+    public static @Nullable EpicResource epicOf(String body) {
+        try {
+            var tree = JsonTree.asObject(JsonTree.parse(body));
+            return tree != null && tree.get("workstreams") instanceof List<?> ? EpicResource.fromJson(body) : null;
+        } catch (IOException | IllegalArgumentException _) {
+            return null;
+        }
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param epicId the epic
+     * @return what an answer about the epic that cannot be read ends with
+     */
+    public static OperatorRefusedException unreadableEpic(String locale, String epicId) {
+        return new OperatorRefusedException(MessageCatalogue.format(locale, "operator.epic.unreadable",
+                            Map.of("epic", OutputSafety.stripControlSequences(epicId))));
     }
 
     /**

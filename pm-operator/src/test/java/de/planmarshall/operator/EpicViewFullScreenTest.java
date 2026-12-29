@@ -108,7 +108,7 @@ class EpicViewFullScreenTest {
             assertTrue(screen.contains("Decompose again"), screen);
             assertTrue(screen.contains("Common files allowed: 0"), screen);
             assertTrue(screen.contains("Archive"), screen);
-            assertTrue(screen.contains("Cancel"), screen);
+            assertTrue(screen.contains("End the epic"), screen);
 
             virtual.typeUntil("a", () -> !ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Next plan: relay-reconnect-metrics"));
@@ -125,6 +125,7 @@ class EpicViewFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 45)) {
             var context = control.context(virtual);
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var thread = openEpic(context, virtual, out);
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Automatic: on"));
             virtual.typeUntil("u", () -> out.toString().contains("starts no plan by itself any more"));
@@ -222,6 +223,7 @@ class EpicViewFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 45)) {
             var context = control.context(virtual);
             var out = new StringWriter();
+            virtual.alsoWriteTo(out);
             var thread = openEpic(context, virtual, out);
             for (int step = 0; step < 3; step++) {
                 virtual.type("j");
@@ -230,7 +232,7 @@ class EpicViewFullScreenTest {
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("relay-cursor-order")));
             virtual.typeUntil("!", () -> out.toString().contains("holds: an integrity hold"));
             assertTrue(out.toString().contains("references.json"), out.toString());
-            virtual.type("\r");
+            virtual.type("q\r");
             ControlFixture.await(virtual::alternateScreenActive);
             virtual.type("q");
             ControlFixture.join(thread);

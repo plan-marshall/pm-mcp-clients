@@ -15,7 +15,7 @@ const ACT_WORDS = {
   accept: 'Accept the change…',
   abort: 'Abort the plan…',
   end_plan: 'End the plan…',
-  cancel_epic: 'Cancel the epic…',
+  cancel_epic: 'End the epic…',
   show_pr: 'Show the pull request #211',
   give_up_removal: 'Give up the removal…',
 } as const;

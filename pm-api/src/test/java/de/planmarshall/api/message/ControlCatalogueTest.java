@@ -9,6 +9,7 @@
  */
 package de.planmarshall.api.message;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,14 +57,20 @@ class ControlCatalogueTest {
     }
 
     @Test
-    @DisplayName("should name both answers of the raise question in English and German")
-    void shouldPinTheInvalidRaiseAnswer() {
-        var params = Map.of("raise", "r", "leave", "n");
+    @DisplayName("should name the start over the full scope with the count it makes, and without one where it is unknown")
+    void shouldNameTheStartOverTheScope() {
+        var full = Map.of("running", 4, "scope", 3);
+        var unknown = Map.of("running", "unknown", "scope", 3);
 
-        assertEquals("Type r to raise the scope or n to leave it.",
-                MessageCatalogue.format("en", "control.epic.next_invalid", params));
-        assertEquals("Tippe r, um den Umfang zu erhöhen, oder n, um es zu lassen.",
-                MessageCatalogue.format("de", "control.epic.next_invalid", params));
+        assertAll(
+                () -> assertEquals("Start it anyway (4 of 3 at once)",
+                        MessageCatalogue.format("en", "control.epic.start_over_scope", full)),
+                () -> assertEquals("Starte ihn trotzdem (4 von 3 gleichzeitig)",
+                        MessageCatalogue.format("de", "control.epic.start_over_scope", full)),
+                () -> assertEquals("Start it anyway",
+                        MessageCatalogue.format("en", "control.epic.start_over_scope", unknown)),
+                () -> assertEquals("Starte ihn trotzdem",
+                        MessageCatalogue.format("de", "control.epic.start_over_scope", unknown)));
     }
 
     @Test
@@ -92,9 +99,6 @@ class ControlCatalogueTest {
         assertEquals("Wie viele Pl\u00e4ne laufen, ist nicht bekannt; relay-hardening darf 3 gleichzeitig "
                 + "ausf\u00fchren, und der n\u00e4chste Plan, relay-token-store, wartet auf einen freien Platz.",
                 MessageCatalogue.format("de", "control.epic.scope_unknown", params));
-        assertEquals("Type r to raise the scope or n to leave it.",
-                MessageCatalogue.format("en", "control.epic.next_invalid",
-                        Map.of("raise", "r", "leave", "n")));
     }
 
     @Test

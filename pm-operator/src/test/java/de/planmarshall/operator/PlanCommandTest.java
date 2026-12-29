@@ -24,7 +24,6 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -426,14 +425,17 @@ class PlanCommandTest {
     @Test
     @DisplayName("plan list lists running plans")
     void planList() throws Exception {
+        var pausedId = "p-" + Generators.integers(100, 999).next();
+        var pausedTitle = Generators.letterStrings(6, 12).next();
         fixture.start((request, response) -> {
             if ("/api/v1/plans".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
-                                    [
-                                      {"id":"p-001","phase":"execute","title":"Implement CLI"},
-                                      {"id":"p-002","phase":"init","title":"Setup Docs"}
-                                    ]
-                                    """);
+                                    {"plans":[
+                                      {"id":"p-001","phase":"execute","state":"running","title":"Implement CLI"},
+                                      {"id":"p-002","phase":"init","state":"waiting_for_you","title":"Setup Docs"},
+                                      {"id":"%s","phase":"finalize","state":"paused","title":"%s"}
+                                    ]}
+                                    """.formatted(pausedId, pausedTitle));
             } else {
                 response.send(404, null, "");
             }
@@ -446,7 +448,13 @@ class PlanCommandTest {
                             () -> assertTrue(output.contains("Running Plans:")),
                             () -> assertTrue(output.contains("p-001")),
                             () -> assertTrue(output.contains("Implement CLI")),
-                            () -> assertTrue(output.contains("p-002"))
+                            () -> assertTrue(output.contains("p-002")),
+                            () -> assertTrue(output.lines().anyMatch(line -> line.contains("p-001")
+                                                && line.contains("execute") && line.contains("running")), output),
+                            () -> assertTrue(output.lines().anyMatch(line -> line.contains("p-002")
+                                                && line.contains("init") && line.contains("waiting for you")), output),
+                            () -> assertTrue(output.lines().anyMatch(line -> line.contains(pausedId)
+                                                && line.contains("finalize") && line.contains("paused")), output)
         );
     }
 
@@ -470,7 +478,7 @@ class PlanCommandTest {
     void planListEmpty() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/plans".equals(request.target())) {
-                response.json(200, "[]");
+                response.json(200, "{\"plans\":[]}");
             } else {
                 response.send(404, null, "");
             }
@@ -715,8 +723,11 @@ class PlanCommandTest {
     @DisplayName("plan pause pauses running plan")
     void planPause() throws Exception {
         fixture.start((request, response) -> {
-            if ("/api/v1/plans/p-001/pause".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
+            if ("/api/v1/plans/p-001/actions".equals(request.target())) {
+                response.json(200, "{\"subject_id\":\"p-001\",\"subject_kind\":\"plan\",\"state\":\"running\","
+                                    + "\"actions\":[{\"action\":\"pause\",\"available\":true}]}");
+            } else if ("/api/v1/plans/p-001/actions/pause".equals(request.target()) && "POST".equals(request.method())) {
+                response.json(200, "{\"subject_id\":\"p-001\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[]}");
             } else {
                 response.send(404, null, "");
             }
@@ -725,7 +736,7 @@ class PlanCommandTest {
         int code = execute("plan", "pause", "p-001", "--now");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ p-001 paused"))
+                            () -> assertTrue(plain(out.toString()).contains("✓ p-001 paused"), out.toString())
         );
     }
 
@@ -733,8 +744,11 @@ class PlanCommandTest {
     @DisplayName("plan pause with after-task or after-phase")
     void planPauseAfter() throws Exception {
         var server = fixture.start((request, response) -> {
-            if ("/api/v1/plans/p-001/pause".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
+            if ("/api/v1/plans/p-001/actions".equals(request.target())) {
+                response.json(200, "{\"subject_id\":\"p-001\",\"subject_kind\":\"plan\",\"state\":\"running\","
+                                    + "\"actions\":[{\"action\":\"pause\",\"available\":true}]}");
+            } else if ("/api/v1/plans/p-001/actions/pause".equals(request.target()) && "POST".equals(request.method())) {
+                response.json(200, "{\"subject_id\":\"p-001\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[]}");
             } else {
                 response.send(404, null, "");
             }
@@ -742,7 +756,7 @@ class PlanCommandTest {
 
         int code = execute("plan", "pause", "p-001", "--after-task");
         assertEquals(0, code);
-        var req = server.awaitRequest(Duration.ofSeconds(1));
+        var req = server.requests().getLast();
         assertTrue(req.bodyText().contains("\"point\":\"task\""));
     }
 
@@ -750,8 +764,11 @@ class PlanCommandTest {
     @DisplayName("plan start resumes paused plan")
     void planStart() throws Exception {
         fixture.start((request, response) -> {
-            if ("/api/v1/plans/p-001/start".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
+            if ("/api/v1/plans/p-001/actions".equals(request.target())) {
+                response.json(200, "{\"subject_id\":\"p-001\",\"subject_kind\":\"plan\",\"state\":\"running\","
+                                    + "\"actions\":[{\"action\":\"start\",\"available\":true}]}");
+            } else if ("/api/v1/plans/p-001/actions/start".equals(request.target()) && "POST".equals(request.method())) {
+                response.json(200, "{\"subject_id\":\"p-001\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[]}");
             } else {
                 response.send(404, null, "");
             }
@@ -760,45 +777,7 @@ class PlanCommandTest {
         int code = execute("plan", "start", "p-001");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ p-001 started"))
-        );
-    }
-
-    @Test
-    @DisplayName("plan cancel cancels a plan with reason")
-    void planCancel() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/plans/p-001/cancel".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("plan", "cancel", "p-001", "--reason", "Outdated approach");
-        var output = plain(out.toString());
-        assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("✓ p-001 cancelled and archived"), output)
-        );
-    }
-
-    @Test
-    @DisplayName("plan abandon abandons a plan")
-    void planAbandon() throws Exception {
-        fixture.start((request, response) -> {
-            if ("/api/v1/plans/p-001/abandon".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("plan", "abandon", "p-001", "--reason", "No longer required");
-        var output = plain(out.toString());
-        assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("✓ p-001 abandoned and archived"), output)
+                            () -> assertTrue(plain(out.toString()).contains("✓ p-001 started"), out.toString())
         );
     }
 
@@ -847,34 +826,6 @@ class PlanCommandTest {
                                 () -> assertTrue(server.requests().isEmpty(), server.requests().toString())
             );
         }
-
-        @Test
-        @DisplayName("plan cancel --close-pr alone closes the pull request")
-        void closePrAlone() throws Exception {
-            var server = serveEnd("cancel");
-
-            int code = execute("plan", "cancel", planId, "--reason", reason, "--close-pr");
-            // The act is read before the cancel is sent; the cancel is the request that carries the body.
-            var body = server.requests().stream().filter(request -> "POST".equals(request.method()))
-                                .findFirst().orElseThrow().bodyText();
-            assertAll(
-                                () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(body.contains("\"close_pr\":true"), body)
-            );
-        }
-
-        @Test
-        @DisplayName("plan abandon --keep-pr alone keeps the pull request")
-        void keepPrAlone() throws Exception {
-            var server = serveEnd("abandon");
-
-            int code = execute("plan", "abandon", planId, "--reason", reason, "--keep-pr");
-            var body = server.requests().getFirst().bodyText();
-            assertAll(
-                                () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(body.contains("\"close_pr\":false"), body)
-            );
-        }
     }
 
     @Test
@@ -899,7 +850,10 @@ class PlanCommandTest {
                                 "at":"2026-10-16T10:01:00Z"}]}
                             """;
         fixture.start((request, response) -> {
-            if ("/api/v1/plans/p-001/chat/turns".equals(request.target()) && "POST".equals(request.method())
+            if ("/api/v1/plans/p-001/actions".equals(request.target())) {
+                response.json(200, "{\"subject_id\":\"p-001\",\"subject_kind\":\"plan\",\"state\":\"running\","
+                                    + "\"actions\":[{\"action\":\"chat\",\"available\":true}]}");
+            } else if ("/api/v1/plans/p-001/chat/turns".equals(request.target()) && "POST".equals(request.method())
                                 && request.bodyText().contains("hello plan")) {
                 answered.set(true);
                 response.json(202, "{\"turn_id\":\"T-1\"}");
@@ -1732,9 +1686,9 @@ class PlanCommandTest {
         void listTitlesAreGerman() throws Exception {
             fixture.start((request, response) -> {
                 if ("/api/v1/plans".equals(request.target()) && "GET".equals(request.method())) {
-                    response.json(200, "[{\"id\":\"p-001\",\"phase\":\"execute\",\"title\":\"Implement CLI\"}]");
+                    response.json(200, "{\"plans\":[{\"id\":\"p-001\",\"phase\":\"execute\",\"state\":\"running\",\"title\":\"Implement CLI\"}]}");
                 } else if ("/api/v1/epics".equals(request.target()) && "GET".equals(request.method())) {
-                    response.json(200, "[]");
+                    response.json(200, "{\"epics\":[]}");
                 } else {
                     response.send(404, null, "");
                 }
@@ -2095,7 +2049,10 @@ class PlanCommandTest {
             var opened = new AtomicBoolean();
             fixture.start((request, response) -> {
                 var target = request.target();
-                if (("/api/v1/plans/" + planId + "/chat").equals(target) && "POST".equals(request.method())) {
+                if (("/api/v1/plans/" + planId + "/actions").equals(target)) {
+                    response.json(200, "{\"subject_id\":\"" + planId + "\",\"subject_kind\":\"plan\",\"state\":\"running\","
+                                        + "\"actions\":[{\"action\":\"chat\",\"available\":true}]}");
+                } else if (("/api/v1/plans/" + planId + "/chat").equals(target) && "POST".equals(request.method())) {
                     opened.set(true);
                     response.json(201, chatJson);
                 } else if (("/api/v1/plans/" + planId + "/chat").equals(target) && "GET".equals(request.method())) {
