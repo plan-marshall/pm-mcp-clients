@@ -922,6 +922,30 @@ describe('StartView', () => {
         expect(request).not.toHaveBeenCalledWith('GET', DRAFT_CHAT);
       });
 
+      it('leaves the chat when the draft it was about is read as committed', async () => {
+        let accepted = false;
+        vi.spyOn(apiClient, 'getDecomposition').mockImplementation(async () =>
+          accepted ? { ...CUT, status: 'commit' } : CUT,
+        );
+        const request = await openDraft((_method, address) => {
+          accepted = accepted || address.endsWith('/proposal/accept');
+          return draftChat(accepted ? 'applied' : 'open');
+        });
+        await fireEvent.click(screen.getByTestId('decomposition-chat'));
+        const chat = await screen.findByTestId('chat');
+        expect(get(runtimeStore).chatOpen).toBe(true);
+
+        // The accepted proposal reads the draft again, which another device committed meanwhile.
+        await fireEvent.click(await within(chat).findByRole('button', { name: 'Accept' }));
+
+        await vi.waitFor(() => expect(get(runtimeStore).chatOpen).toBe(false));
+        expect(window.location.search).not.toContain('chat=open');
+        expect(screen.queryByTestId('decomposition-chat')).toBeNull();
+        // The entry offers a chat of its own: the page does not turn to it by itself.
+        expect(request.mock.calls.filter(([, address]) => String(address).includes('/entries/')))
+          .toEqual([]);
+      });
+
       it('drops a read of the draft that an instruction overtook', async () => {
         let answerRead: ((cut: typeof CUT) => void) | null = null;
         let accepted = false;

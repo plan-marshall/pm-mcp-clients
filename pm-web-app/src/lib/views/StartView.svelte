@@ -33,6 +33,7 @@
   import Chat from '../components/Chat.svelte';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
+  import { replacesCut } from '../display/cutFreshness';
   import type { ChatStore } from '../chat/store';
   import { isChatEndedState, type ChatTarget } from '../chat/types';
   import RecipeReadyView from './RecipeReadyView.svelte';
@@ -224,8 +225,6 @@
     after: StagedPlanRecord | null;
   } | null = null;
   let decompositionCommitted = false;
-  /** Counts the reads and writes of the draft, so a late read never replaces a newer cut. */
-  let decompositionGeneration = 0;
   let decompositionError = '';
 
   let lastState = '';
@@ -319,16 +318,6 @@
   // The target is an argument, not only a dependency of the statement: a subject change while the
   // chat stays docked must acquire the new entry's store.
   $: if (mounted && chatDocked) ensureChatStore(chatTarget);
-  // A cut that was read as committed is no draft: the store of its chat, and its stream, go.
-  $: if (
-    decomposition?.status === 'commit' &&
-    createdId !== '' &&
-    chatStoreKey === subjectKeyFor({ kind: 'decomposition', id: createdId })
-  ) {
-    dropChatStore();
-    // The chat that was open was the draft's: the address stops naming it.
-    if (chatOpen) setChatOpen(false);
-  }
   $: if (mounted) chatStore?.setVisible(chatDocked);
 
   /** The forge and repository the typed issue reference names, for the field's hint. */
@@ -1277,14 +1266,21 @@
   async function loadDecomposition(): Promise<void> {
     showDecomposition = true;
     decompositionError = '';
-    // A read that an instruction or a later read overtook is dropped: its cut is the older one.
-    const generation = ++decompositionGeneration;
     try {
       const read = await apiClient.getDecomposition(currentProject, createdId);
-      if (generation !== decompositionGeneration) return;
+      // An older cut than the one shown is dropped, whichever answer arrived first.
+      if (!replacesCut(decomposition, read)) return;
+      if (
+        read.status === 'commit' &&
+        chatStoreKey === subjectKeyFor({ kind: 'decomposition', id: createdId })
+      ) {
+        // The cut is committed and no draft any more: the store of its chat goes before the
+        // page turns to another one, and the address stops naming the chat that was the draft's.
+        dropChatStore();
+        if (!destroyed && chatOpen) setChatOpen(false);
+      }
       decomposition = read;
     } catch (e) {
-      if (generation !== decompositionGeneration) return;
       decompositionError = messageOf(e);
     }
   }
@@ -1305,8 +1301,8 @@
         instruction,
         action,
       });
-      decompositionGeneration += 1;
-      decomposition = result;
+      // The answer of an instruction that a newer cut overtook does not replace that cut.
+      if (replacesCut(decomposition, result)) decomposition = result;
       let changed: ChangedPlan | null = null;
       if (planId) {
         changed = {

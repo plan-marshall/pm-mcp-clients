@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
   import { get } from 'svelte/store';
-  import { firstTelling, forgetTelling } from '../chat/applied';
+  import { acceptOnItsWay, firstTelling, forgetTelling, foundApplied } from '../chat/applied';
   import { readPlanSnapshot } from '../chat/client';
   import { subjectKeyFor } from '../chat/routes';
   import { translateChatMessage } from '../chat/messages';
@@ -639,16 +639,22 @@
     const about = subject;
     const applied = onapplied;
     const followUpOpened = onfollowupopened;
-    await store.acceptProposal(proposalTurnId);
+    const chatId = get(store).chat?.id;
+    const answered = chatId ? acceptOnItsWay(chatId, proposalTurnId) : () => {};
+    try {
+      await store.acceptProposal(proposalTurnId);
+    } finally {
+      answered();
+    }
     if (store === activeStore) {
       tellApplied(get(store).chat);
       return;
     }
     // The chat is another subject's by now: the view is told about the subject the accept was
     // for, unless the event of the applied proposal told it already.
-    const answered = get(store).chat;
-    const proposal = answered?.proposal;
-    if (!answered || proposal?.state !== 'applied' || !firstTelling(answered.id, proposal.turn_id)) {
+    const chat = get(store).chat;
+    const proposal = chat?.proposal;
+    if (!chat || proposal?.state !== 'applied' || !firstTelling(chat.id, proposal.turn_id)) {
       return;
     }
     if (proposal.kind === 'follow_up') {
@@ -668,7 +674,7 @@
       appliedSeeded = true;
       const proposal = chat.proposal;
       if (proposal?.state === 'applied') {
-        firstTelling(chat.id, proposal.turn_id);
+        foundApplied(chat.id, proposal.turn_id);
       } else if (proposal) {
         // A chat that opens with the proposal not applied: nobody was told of it, so its
         // application is news.

@@ -1442,6 +1442,48 @@ describe('EpicDecompositionView', () => {
       expect(read).toHaveBeenCalledTimes(readsBefore + 1);
     });
 
+    it('reads the changed draft once when the chat shown again finds the proposal applied before the answer', async () => {
+      let applied = false;
+      let answerAccept: (() => void) | null = null;
+      const read = vi
+        .spyOn(apiClient, 'getDecomposition')
+        .mockImplementation(async () => (applied ? cut() : cut({ findings: [] })));
+      localStorage.clear();
+      window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, address) => {
+        if (!String(address).endsWith('/proposal/accept')) {
+          return Promise.resolve(draftChat(applied ? 'applied' : 'open')) as never;
+        }
+        // The runtime applies the proposal at once; only its answer is late.
+        applied = true;
+        return new Promise((resolve) => {
+          answerAccept = () => resolve(draftChat('applied'));
+        }) as never;
+      });
+      render(EpicDecompositionView);
+      await screen.findByTestId('decomposition-title');
+      await fireEvent.click(screen.getByTestId('decomposition-chat'));
+      const column = await screen.findByTestId('side-column');
+      await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
+      await vi.waitFor(() => expect(answerAccept).not.toBeNull());
+      await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
+      await vi.waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      const chatReads = request.mock.calls.length;
+      await fireEvent.click(screen.getByTestId('decomposition-chat'));
+      const again = await screen.findByTestId('side-column');
+      await vi.waitFor(() => expect(request.mock.calls.length).toBeGreaterThan(chatReads));
+      await within(again).findByTestId('proposal-folded');
+      const readsBefore = read.mock.calls.length;
+
+      answerAccept!();
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('decomposition-checks')).toHaveTextContent('1 check fails'),
+      );
+      expect(read).toHaveBeenCalledTimes(readsBefore + 1);
+    });
+
     it('offers no chat for a cut that was committed before it was read, and drops chat=open', async () => {
       vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(
         cut({ status: 'commit', findings: [] }),

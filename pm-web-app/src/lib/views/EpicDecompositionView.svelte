@@ -13,6 +13,7 @@
   import Chat from '../components/Chat.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
   import { returnFocusAfterChat } from '../chat/focus';
+  import { replacesCut } from '../display/cutFreshness';
   import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
     apiClient,
@@ -218,6 +219,8 @@
       }
       const nextCut = await apiClient.getDecomposition(projectId, targetId);
       if (generation !== loadGeneration) return;
+      // An older cut than the one shown is dropped, whichever answer arrived first.
+      if (!replacesCut(cut, nextCut)) return;
       cut = nextCut;
       // A committed cut has no chat: an address that still names one stops naming it.
       if (nextCut.status === 'commit' && $runtimeStore.chatOpen) setChatOpen(false);
@@ -360,8 +363,6 @@
 
   async function acceptReadBack(): Promise<void> {
     if (!readBack) return;
-    // A cut an act installs is newer than any read still on its way: that read is dropped.
-    loadGeneration += 1;
     cut = readBack.after;
     readBack = null;
     // An edit can resolve a check: re-run the server's checks so the commit gate follows the
@@ -374,8 +375,7 @@
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
-      loadGeneration += 1;
-      cut = checked;
+      if (replacesCut(cut, checked)) cut = checked;
     } catch (err: unknown) {
       if (generation === actionGeneration) errorMessage = errorCodeOf(err);
     } finally {
@@ -398,8 +398,7 @@
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
-      loadGeneration += 1;
-      cut = checked;
+      if (replacesCut(cut, checked)) cut = checked;
       if (everyCheckPasses(checked)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
         if (generation !== actionGeneration) return;
