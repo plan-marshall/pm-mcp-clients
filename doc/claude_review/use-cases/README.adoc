@@ -16,16 +16,16 @@ This folder states how well `pm-web-app` implements the use cases
 |The verdict per use case in one matrix, and the main gaps.
 
 |link:findings-onboarding-entry.adoc[Findings: Onboarding and Entry]
-|UC-ONB-1 to UC-ONB-10, UC-ENT-1, UC-ENT-2.
+|UC-ONB-1 to UC-ONB-11, UC-ENT-1, UC-ENT-2.
 
 |link:findings-plans-control.adoc[Findings: Plans and Control]
-|UC-PLN-1 to UC-PLN-5, UC-CTL-1 to UC-CTL-5.
+|UC-PLN-1 to UC-PLN-5, UC-PLN-7, UC-PLN-8, UC-CTL-1 to UC-CTL-5.
 
 |link:findings-projects-starting.adoc[Findings: Projects and Starting Work]
 |UC-PRJ-1 to UC-PRJ-4, UC-STA-1 to UC-STA-9.
 
 |link:findings-system-reports.adoc[Findings: System and Reports]
-|UC-SYS-1 to UC-SYS-3, UC-PLN-6.
+|UC-SYS-1 to UC-SYS-4, UC-PLN-6.
 
 |link:proposals.adoc[Proposals]
 |The changes to the app that close the gaps, and the changes to the use-case documents, written in their style.

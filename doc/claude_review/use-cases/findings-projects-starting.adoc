@@ -43,12 +43,12 @@ image::{shots}/uc-project-onboarding-identity.jpg[Project onboarding, step 2: no
   (link:../ux/findings.adoc#UX-F-05[UX-F-05]).
 
 [#UC-F-33]
-=== UC-F-33: No view for upstream MCP servers
+=== UC-F-33: No view for the project's kit of skills and MCP servers
 
-* Severity: `minor` (the use case is `DRAFT`)
+* Severity: `major` (`AGREED` use case with shared design `shared/kit.adoc`)
 * Use case: link:{uc}/04-projects.adoc#UC-PRJ-4[UC-PRJ-4]
 * Seen: nothing in the project actions, the setup, or the settings.
-* Expected: once the use case is `AGREED`, a list per project with allow, change, and deny.
+* Expected: a kit view per project (and machine) with whitelist allow/deny, server tool selection, and checkout skill adoption per `shared/kit.adoc`.
 
 == Findings: Starting Work
 

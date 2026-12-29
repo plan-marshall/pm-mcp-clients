@@ -56,7 +56,7 @@ shows no step bar.
 |UC-V-05
 |UC-S-04
 |Per screen of UC-P-03, the change in the table is visible. Before onboarding is done, the header has no navigation.
-After "Use Deutsch for both", the next screen is German.
+`language.record` updates `pm-operator` and the runtime's own texts; `pm-web-app` keeps each browser's own chosen locale.
 |`onboarding`, each state named in UC-P-03
 
 |UC-V-06
@@ -79,8 +79,7 @@ Intent tab is filled. Waits show "since". The findings review opens on the first
 
 |UC-V-09
 |UC-S-08
-|The new and changed use cases are in `plan-marshall-documentation`, linked from `UseCases.adoc`, pass the
-`doc-review` skill, and are agreed by the operator.
+|Verified: `UC-PLN-7` and `UC-PLN-8` are `AGREED` in `plan-marshall-documentation`, linked from `UseCases.adoc`, and pass `doc-review`.
 |`doc-review` of the changed modules
 
 |UC-V-10
