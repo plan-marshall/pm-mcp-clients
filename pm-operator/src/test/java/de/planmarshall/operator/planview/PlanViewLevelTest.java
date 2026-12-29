@@ -20,8 +20,10 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.process.NodeState;
@@ -305,6 +307,24 @@ class PlanViewLevelTest {
         assertFalse(envelope.line().contains("tasks done"), envelope.line());
         var tasks = row(rows, "detail:execute.envelope:tasks");
         assertTrue(tasks.line().contains("1 of 2 tasks done"), tasks.line());
+    }
+
+    @Test
+    @DisplayName("one task is counted in the singular (CR2-343)")
+    void oneTaskIsSingular() {
+        int done = Generators.integers(0, 1).next();
+
+        assertAll(
+                            () -> assertEquals(done + " of 1 task done", MessageCatalogue.format("en",
+                                                "plan.leaf.tasks_done", Map.of("done", done, "total", 1))),
+                            () -> assertEquals(done + " von 1 Aufgabe fertig", MessageCatalogue.format("de",
+                                                "plan.leaf.tasks_done", Map.of("done", done, "total", 1))),
+                            () -> assertEquals("1 of 2 tasks done", MessageCatalogue.format("en",
+                                                "plan.leaf.tasks_done", Map.of("done", 1, "total", 2))),
+                            () -> assertEquals(done + " of 1 task", MessageCatalogue.format("en",
+                                                "overview.progress.tasks", Map.of("done", done, "total", 1))),
+                            () -> assertEquals(done + " von 1 Aufgabe", MessageCatalogue.format("de",
+                                                "overview.progress.tasks", Map.of("done", done, "total", 1))));
     }
 
     private static TuiRow row(List<TuiRow> rows, String id) {
