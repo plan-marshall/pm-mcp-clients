@@ -6,7 +6,7 @@ before filing.
 
 ## What wins
 
-Read first, at the pin: `CLAUDE.md`, `AGENTS.md`, the design index `doc/design/README.adoc` and from it the documents
+Read first, at the pin: `AGENTS.md`, `CLAUDE.md`, the design index `doc/design/README.adoc` and from it the documents
 of the client under audit (`doc/design/web-app/`, `doc/design/terminal-client/`, `doc/design/shared/`). `full` reads
 them whole. `normal` reads the indexes whole and, for every view it judges, the document of that view and the
 shared documents its acts fall under (decisions, time, words): a finding or a question about an act is written
@@ -70,7 +70,7 @@ One scale for all four audits:
 
 | Severity | Means |
 |---|---|
-| `blocker` | Unusable or unreadable; work is lost; a false statement that leads to a wrong act. In code: wrong behaviour a user reaches with that effect, or a line of `CLAUDE.md` that says never or forbidden broken in production code with an effect a person or the build meets. The same rule broken without such an effect is a major at most. |
+| `blocker` | Unusable or unreadable; work is lost; a false statement that leads to a wrong act. In code: wrong behaviour a user reaches with that effect, or a line of `AGENTS.md` that says never or forbidden broken in production code with an effect a person or the build meets. The same rule broken without such an effect is a major at most. |
 | `major` | A person is misled or cannot do the task without a detour. In code: a defect that is reachable, or a pattern that will produce one. |
 | `minor` | Rough: it costs a moment or a second look. In code: a deviation without visible effect today. |
 | `polish` | A detail. |
@@ -109,7 +109,7 @@ Older series (`UA-`, `VA-`, `WR2-`, `DE-`, `CR2-`) are named in a finding's `Old
 ```
 
 A code finding has `- Area:` in place of `Dimension` and `- What the code does:` in place of `What a person sees`,
-and two more lines: `- Rule:` (the quoted line of the specification, the design, `CLAUDE.md` or the library's
+and two more lines: `- Rule:` (the quoted line of the specification, the design, `AGENTS.md` or the library's
 documentation with its version) and `- Reach:` (the caller, call or route that reaches the place).
 
 `Evidence` names what proves it, in back-ticks: a picture or a capture below the run's folder for a visual finding,
@@ -219,7 +219,7 @@ time (a held scenario, or several pictures some seconds apart) before it stands.
 Where the design is silent, contradicts itself or contradicts a skill, write a question, not a finding: what is open,
 the numbered proposals, and a recommendation with its reason. At most ten in the report, the ones that change the
 most first, equal ones joined; the others go to `questions-all.md` beside it. A rule of a loaded skill that goes
-beyond `CLAUDE.md` and that the code does not follow is a question, once, not a finding per place.
+beyond `AGENTS.md` and that the code does not follow is a question, once, not a finding per place.
 
 ## Clusters
 

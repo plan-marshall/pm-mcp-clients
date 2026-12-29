@@ -55,7 +55,7 @@ Claude Code alone can also take it as a plugin (`claude plugin marketplace add G
   retrieves guides only, with the telemetry off; `legacy-scan` stays the operator's.
 * A guide is a pattern for plain HTML, CSS and JavaScript. The web app is Svelte; adapt the pattern, never paste it, and
   never let a guide add a dependency.
-* The rules of this repository win over a guide: the Web Standards of `CLAUDE.md` (no `innerHTML`, no sanitizer without
+* The rules of this repository win over a guide: the Web Standards of `AGENTS.md` (no `innerHTML`, no sanitizer without
   the operator's decision) and the design of the web app (for example, a hover advisory is the native `title` and the
   web app adds no popover or hover card, link:../../../doc/design/web-app/interaction-affordances.adoc[Interaction
   Affordances]).

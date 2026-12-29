@@ -171,6 +171,7 @@ Plan D of the design review joined with the findings on the overview: the head o
 
 ### Settle first
 
+- Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - Below 100 columns an ended plan shows its reason in the row, as `plan-overview.adoc:149` draws it (CR2-054).
 - "off track" stands in the state column at 80 columns and in a task's row (CR2-072, CR2-074): one sentence in `15-overview.adoc` and `16-plan-view.adoc`.
 - `! aufgehalten, wartet auf dich` needs 30 columns, the design gives 29.
