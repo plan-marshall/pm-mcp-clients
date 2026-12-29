@@ -38,6 +38,8 @@ final class TimeJson {
     private static final String IN = " in ";
     private static final BigDecimal MILLIS = BigDecimal.valueOf(1000);
     private static final BigDecimal LARGEST = BigDecimal.valueOf(Long.MAX_VALUE / 1000);
+    private static final BigDecimal HALF_A_MILLISECOND = new BigDecimal("0.0005");
+    private static final BigDecimal LARGEST_COUNT = BigDecimal.valueOf(Long.MAX_VALUE);
 
     private TimeJson() {
     }
@@ -104,7 +106,15 @@ final class TimeJson {
         if (figure == null || figure.signum() < 0 || figure.compareTo(LARGEST) > 0) {
             throw new JsonFormatException("Member " + name + " must be a number of seconds" + IN + type);
         }
-        return Duration.ofMillis(figure.multiply(MILLIS).setScale(0, RoundingMode.HALF_UP).longValueExact());
+        if (figure.compareTo(HALF_A_MILLISECOND) < 0) {
+            // Rounds to no millisecond. Compared first: an exponent far below zero cannot be rescaled.
+            return Duration.ZERO;
+        }
+        try {
+            return Duration.ofMillis(figure.multiply(MILLIS).setScale(0, RoundingMode.HALF_UP).longValueExact());
+        } catch (ArithmeticException _) {
+            throw new JsonFormatException("Member " + name + " must be a number of seconds" + IN + type);
+        }
     }
 
     private static @Nullable BigDecimal figure(Object value) {
@@ -127,11 +137,15 @@ final class TimeJson {
             throw new JsonFormatException("Missing count " + name + IN + type);
         }
         var figure = figure(value);
-        if (figure == null || figure.signum() < 0 || figure.stripTrailingZeros().scale() > 0
-                || figure.compareTo(BigDecimal.valueOf(Long.MAX_VALUE)) > 0) {
+        // The bound comes first: a figure above it may have an exponent no further operation can take.
+        if (figure == null || figure.signum() < 0 || figure.compareTo(LARGEST_COUNT) > 0) {
             throw new JsonFormatException("Member " + name + " must be a count" + IN + type);
         }
-        return figure.longValueExact();
+        try {
+            return figure.longValueExact();
+        } catch (ArithmeticException _) {
+            throw new JsonFormatException("Member " + name + " must be a count" + IN + type);
+        }
     }
 
     static boolean flag(Map<String, Object> map, String name, String type) throws JsonFormatException {

@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -34,6 +35,7 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.json.JsonFormatException;
+import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.report.PlanCompletionReport;
@@ -278,7 +280,7 @@ class PlanTimeContractTest {
         void keepsThreeDecimals() throws Exception {
             var millis = Generators.integers(1, 999).next();
             var seconds = Generators.integers(0, 1_000_000).next();
-            var text = "%d.%03d".formatted(seconds, millis).replaceAll("0+$", "");
+            var text = new BigDecimal("%d.%03d".formatted(seconds, millis)).stripTrailingZeros().toPlainString();
 
             var share = TimeShare.fromMap(JsonTree.asObject(
                     JsonTree.parse("{\"group\":\"build\",\"seconds\":" + text + "}")));
@@ -410,6 +412,40 @@ class PlanTimeContractTest {
                 case "plan" -> PlanResource.fromMap(map);
                 default -> throw new IllegalArgumentException(part);
             };
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"100e2147483647", "1e400", "1e19", "1.5", "0.5e-2147483647", "-1"})
+        @DisplayName("refuses a count that is no whole number a long holds, whatever its exponent")
+        void refusesACountOutOfRange(String count) {
+            var reason = new LinkedHashMap<String, Object>();
+            reason.put("reason", Generators.letterStrings(2, 12).next());
+            reason.put("seconds", new JsonNumber("5"));
+            reason.put("count", new JsonNumber(count));
+
+            assertThrows(JsonFormatException.class, () -> ReasonTime.fromMap(reason));
+        }
+
+        @ParameterizedTest(name = "{0} is {1} ms")
+        @CsvSource({"1e-2147483647, 0", "0.0004, 0", "0.0005, 1", "0.001, 1", "1e2, 100000", "100, 100000"})
+        @DisplayName("reads a figure of any exponent: below half a millisecond it is no time, else it is rounded")
+        void readsAFigureOfAnyExponent(String seconds, long millis) throws Exception {
+            var share = new LinkedHashMap<String, Object>();
+            share.put("group", Generators.letterStrings(2, 12).next());
+            share.put("seconds", new JsonNumber(seconds));
+
+            assertEquals(Duration.ofMillis(millis), TimeShare.fromMap(share).seconds());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"1e2147483647", "1e400", "-0.001"})
+        @DisplayName("refuses a figure of seconds no duration holds")
+        void refusesAFigureOutOfRange(String seconds) {
+            var share = new LinkedHashMap<String, Object>();
+            share.put("group", Generators.letterStrings(2, 12).next());
+            share.put("seconds", new JsonNumber(seconds));
+
+            assertThrows(JsonFormatException.class, () -> TimeShare.fromMap(share));
         }
 
         @ParameterizedTest(name = "{0}")
