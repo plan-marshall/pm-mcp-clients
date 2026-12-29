@@ -852,7 +852,7 @@ public final class ConfigCommand implements Callable<Integer> {
             failed(change, new OperatorRefusedException(CONFIG_VERB, response));
             return WriteOutcome.FAILED;
         }
-        return resolveConflict(context, change, deletion, value, noInput, conflict);
+        return resolveConflict(context, change, deletion, value, noInput, conflict, done);
     }
 
     /**
@@ -891,7 +891,8 @@ public final class ConfigCommand implements Callable<Integer> {
     }
 
     private static WriteOutcome resolveConflict(OperatorContext context, Change change, boolean deletion,
-                        @Nullable Object value, boolean noInput, ConfigValueResource current) throws IOException {
+                        @Nullable Object value, boolean noInput, ConfigValueResource current, boolean done)
+                        throws IOException {
         var currentConflict = current;
         var targetRevision = current.revision();
         while (true) {

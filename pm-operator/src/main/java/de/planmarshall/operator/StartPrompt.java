@@ -384,7 +384,8 @@ public final class StartPrompt {
      * @param explanation what {@code ?} prints
      * @return the key, or {@code null} when the operator left the list; the line is printed
      */
-    @Nullable String askAgain(PromptKeys keys, String label, String explanation) {
+    @Nullable
+    String askAgain(PromptKeys keys, String label, String explanation) {
         try {
             return askOnce(keys, label, explanation, true);
         } catch (InterruptException interrupt) {

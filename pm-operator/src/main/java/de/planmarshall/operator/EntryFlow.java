@@ -28,11 +28,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
@@ -530,7 +530,7 @@ public final class EntryFlow {
         var preselected = preselectedWhere(isSsh);
         var offered = "Enter, " + preselected + ", "
                             + WHERE_CHOICES.stream().filter(choice -> !choice.equals(preselected))
-                                                .collect(Collectors.joining(", "))
+                            .collect(Collectors.joining(", "))
                             + ", " + ChoicePrompt.leaveKey(locale) + ", ?";
         return MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
                             "input", TerminalSanitizer.sanitizeLine(line), "offered", offered));
