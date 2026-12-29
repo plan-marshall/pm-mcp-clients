@@ -61,6 +61,9 @@ final class HoldDialogue {
     private static final int DIGEST_END = 4;
 
     private static final String PLAN = "plan";
+
+    /** The argument that says whether a plan or an epic is held, for the texts that name it. */
+    private static final String KIND = "kind";
     private static final String OPTION_ACT = "--act ";
 
     private final OperatorContext context;
@@ -223,7 +226,8 @@ final class HoldDialogue {
             chosen = null;
             var outcome = applyAct(hold, act);
             var nextHold = outcome.nextHold();
-            if (nextHold == null) {
+            if (nextHold == null || (ACT_SHOW_PR.equals(act) && !prompt.asks())) {
+                // An act that only reads sends nothing: where nothing can be asked it is done once it has printed.
                 return outcome.exitCode();
             }
             hold = nextHold;
@@ -432,7 +436,7 @@ final class HoldDialogue {
         }
         var consent = ask();
         consent.title(question);
-        consent.explanation(text("operator.actions.hold.consent_explain", Map.of()));
+        consent.explanation(text("operator.actions.hold.consent_explain", Map.of(KIND, kind)));
         return consent.askConsent();
     }
 
@@ -440,11 +444,23 @@ final class HoldDialogue {
         var asked = text("operator.actions.hold.confirm", Map.of("action", HoldActs.question(prompt.locale(), act)));
         return switch (act) {
             case ACT_ACCEPT -> text("operator.actions.hold.accept_prompt", Map.of("file", clean(hold.filePath())))
-                                + GAP + text("operator.actions.hold.confirm_accept", Map.of());
-            case HoldActs.CANCEL_RUN -> asked + GAP + text("operator.actions.hold.confirm_cancel_run", Map.of());
+                                + GAP + text("operator.actions.hold.confirm_accept", Map.of(KIND, kind));
+            case HoldActs.CANCEL_RUN -> asked + GAP
+                                + text("operator.actions.hold.confirm_cancel_run", Map.of(KIND, kind));
             case HoldActs.GIVE_UP_REMOVAL -> asked + GAP + text("control.hold.give_up_removal.explain", Map.of());
+            // The subject's own end is the end dialogue (endsSubject): what arrives here is the end of
+            // a plan that an epic's hold offers, and the end of the epic that a plan's hold offers.
+            case HoldActs.END_PLAN -> asked + GAP + endOfThePlan(hold);
+            case HoldActs.CANCEL_EPIC -> asked + GAP + text("control.cancel_epic.afterwards", Map.of());
             default -> openQuestion(act, asked);
         };
+    }
+
+    /** What follows the end of a plan through an epic's hold: the plan, where the hold names it, and the epic. */
+    private String endOfThePlan(HoldRecord hold) {
+        var plan = hold.planId();
+        return plan == null || plan.isBlank() ? text("operator.actions.hold.confirm_end_plan_unnamed", Map.of())
+                            : text("operator.actions.hold.confirm_end_plan", Map.of(PLAN, clean(plan)));
     }
 
     private @Nullable String openQuestion(String act, String asked) {

@@ -21,7 +21,6 @@ import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -32,6 +31,7 @@ import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.ProjectReleaseRequest;
 import de.planmarshall.api.resource.UnenrolRequest;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.ProjectOnboardingSource;
 import de.planmarshall.operator.dialogue.PromptWrap;
 import de.planmarshall.operator.dialogue.StateDialogue;
@@ -620,7 +620,7 @@ public final class ProjectCommand implements Callable<Integer> {
         private String askReleaseReason(PrintWriter out, String locale) {
             var defaultReason = text(locale, DEFAULT_RELEASE_REASON);
             try (var lease = context.openTerminal()) {
-                var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+                var reader = LineReaders.on(lease.terminal());
                 var project = interactiveProject();
                 if (project != null) {
                     printReleaseBlock(out, locale, project);
@@ -655,7 +655,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 return 1;
             }
             try (var lease = context.openTerminal()) {
-                var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+                var reader = LineReaders.on(lease.terminal());
                 printReleaseBlock(out, locale, project);
                 if (reason == null || reason.isBlank()) {
                     reason = releaseReason(out, reader, locale);
@@ -754,7 +754,7 @@ public final class ProjectCommand implements Callable<Integer> {
 
             if (!yes) {
                 try (var lease = context.openTerminal()) {
-                    var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+                    var reader = LineReaders.on(lease.terminal());
                     printUnenrolBlock(out, locale);
                     out.flush();
                     if (!confirm(out, reader, locale, text(locale, "project.release.action_unenrol"),

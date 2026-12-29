@@ -56,7 +56,7 @@ class MnemonicCollisionTest {
     private static HoldRecord hold(String kind, List<String> acts) {
         return new HoldRecord("H-" + kind, name(), "plan", kind, name(), 1,
                             Instant.parse("2026-10-16T10:00:00Z"), null, null, null, null, null, acts, null, null,
-                            null);
+                            null, null);
     }
 
     /** The holds of a plan, each with the acts the runtime names for its kind. */

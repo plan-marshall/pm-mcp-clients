@@ -33,7 +33,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import org.jline.keymap.KeyMap;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.Reference;
 import org.jline.reader.UserInterruptException;
 import org.jline.reader.Widget;
@@ -55,6 +54,7 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.OnboardingSource;
 import de.planmarshall.operator.dialogue.StateDialogue;
 import de.planmarshall.operator.overview.OverviewFormatting;
@@ -229,8 +229,7 @@ public final class PmConsole {
                             terminal.getType());
         var variables = completionVariables(locale());
         variables.put(LineReader.HISTORY_FILE, historyFile);
-        var readerBuilder = LineReaderBuilder.builder()
-                            .terminal(terminal)
+        var readerBuilder = LineReaders.builder(terminal)
                             .completer(completer)
                             .completionMatcher(new ConsoleCompletionMatcher())
                             .option(LineReader.Option.COMPLETE_MATCHER_TYPO, true)

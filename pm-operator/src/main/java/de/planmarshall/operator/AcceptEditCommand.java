@@ -16,7 +16,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import org.jline.reader.LineReaderBuilder;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -25,6 +24,7 @@ import de.planmarshall.api.resource.AcceptEditResult;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.StoreDigestComparison;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -417,7 +417,7 @@ public final class AcceptEditCommand implements Callable<Integer> {
      */
     private static boolean confirm(OperatorContext context, PrintWriter out, String locale) throws IOException {
         try (var lease = context.openTerminal()) {
-            var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+            var reader = LineReaders.on(lease.terminal());
             return new ChoicePrompt(reader, out, locale, "accept-edit")
                                 .title(MessageCatalogue.format(locale, "enrolment.accept.what_follows", Map.of()) + "\n"
                                                     + MessageCatalogue.format(locale, "enrolment.accept.confirm", Map.of()))

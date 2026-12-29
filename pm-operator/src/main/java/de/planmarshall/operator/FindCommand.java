@@ -12,13 +12,14 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
@@ -35,6 +36,7 @@ import de.planmarshall.api.overview.FindMatch;
 import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
@@ -80,6 +82,9 @@ public final class FindCommand implements Callable<Integer> {
 
     /** The verb that opens a project match. */
     static final String OPEN_PROJECT = "project";
+
+    /** The word after which the parser reads every further word as an argument, never as a subcommand or an option. */
+    private static final String END_OF_OPTIONS = "--";
 
     /** The key that leaves the console's find field with nothing sent. */
     private static final int ESCAPE = 27;
@@ -370,12 +375,36 @@ public final class FindCommand implements Callable<Integer> {
     private static List<String> openWords(FindMatch match) {
         var id = match.id();
         return switch (match.kind()) {
-            case PLAN -> List.of(OPEN_PLAN, id);
-            case EPIC -> List.of(OPEN_EPIC, id);
+            case PLAN -> opening(OPEN_PLAN, PlanCommand.class, id);
+            case EPIC -> opening(OPEN_EPIC, EpicCommand.class, id);
             case DECISION -> List.of(OPEN_DECISION, decisionAddress(match));
             case REPORT -> List.of(OPEN_REPORT, OPEN_REPORT_VERB, id);
-            case PROJECT -> List.of(OPEN_PROJECT, id);
+            case PROJECT -> opening(OPEN_PROJECT, ProjectCommand.class, id);
         };
+    }
+
+    /**
+     * The words that open an item by its id. Ids are free: one that equals a subcommand of its verb, or
+     * begins with a dash, stands after {@code --}, so that the parser reads it as the id and never as
+     * the subcommand or an option ({@code 01-commands.adoc}, {@code find}).
+     */
+    private static List<String> opening(String verb, Class<?> command, String id) {
+        return id.startsWith("-") || subcommandNames(command).contains(id)
+                            ? List.of(verb, END_OF_OPTIONS, id) : List.of(verb, id);
+    }
+
+    /** The names and aliases of a verb's subcommands, read from the declaration the parser reads. */
+    private static Set<String> subcommandNames(Class<?> command) {
+        var names = new HashSet<String>();
+        var declared = command.getAnnotation(Command.class);
+        for (var subcommand : declared == null ? new Class<?>[0] : declared.subcommands()) {
+            var sub = subcommand.getAnnotation(Command.class);
+            if (sub != null) {
+                names.add(sub.name());
+                names.addAll(List.of(sub.aliases()));
+            }
+        }
+        return names;
     }
 
     /**
@@ -403,7 +432,7 @@ public final class FindCommand implements Callable<Integer> {
         var keys = PromptKeys.of(locale).numbers(matches.size(),
                             MessageCatalogue.format(locale, "operator.find.pick", Map.of()));
         try (var lease = context.openTerminal()) {
-            var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+            var reader = LineReaders.on(lease.terminal());
             while (true) {
                 var line = readChoice(reader, AsciiOutput.text(context, keys.line(lease.terminal().getColumns())));
                 if (line == null || ChoicePrompt.isLeave(locale, line)) {

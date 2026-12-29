@@ -31,7 +31,8 @@ public class LineReaders {
      * @return a builder over that terminal, for the caller that adds a completer or variables
      */
     public static LineReaderBuilder builder(Terminal terminal) {
-        return LineReaderBuilder.builder().terminal(terminal);
+        return LineReaderBuilder.builder().terminal(terminal)
+                            .option(LineReader.Option.DISABLE_EVENT_EXPANSION, true);
     }
 
     /**

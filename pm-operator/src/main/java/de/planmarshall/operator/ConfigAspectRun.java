@@ -14,7 +14,6 @@ import java.io.PrintWriter;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -23,6 +22,7 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.AspectRunSource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.StateDialogue;
 import de.planmarshall.operator.tui.Glyphs;
 
@@ -218,7 +218,7 @@ final class ConfigAspectRun {
 
     private Outcome runWith(AspectRunSource source, String aspect, Terminal terminal) throws IOException {
         try {
-            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var reader = LineReaders.on(terminal);
             var style = OperatorStyle.of(context);
             var dialogue = new StateDialogue(source, out, locale,
                                 (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId).style(style)).style(style);

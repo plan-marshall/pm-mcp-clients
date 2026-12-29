@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import org.jline.reader.LineReaderBuilder;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -23,6 +22,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.HarnessEnrolmentResource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
@@ -248,7 +248,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
 
     private boolean confirm(PrintWriter out, String locale) throws IOException {
         try (var lease = context.openTerminal()) {
-            var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
+            var reader = LineReaders.on(lease.terminal());
             return new ChoicePrompt(reader, out, locale, "enrol-harness")
                                 .title(MessageCatalogue.get(locale, "enrolment.harness.confirm"))
                                 .leaveLabel(MessageCatalogue.get(locale, "operator.dialogue.label.enrol_harness"))

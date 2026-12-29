@@ -91,6 +91,8 @@ final class HeldPrompt {
     private boolean checksAside;
     /** The check that is asked beside the prompt, or none. */
     private final AtomicReference<@Nullable Thread> checking = new AtomicReference<>();
+    /** Whether a change arrived while a check was asked: one more check follows it then, never a queue of them. */
+    private final AtomicBoolean checkOwed = new AtomicBoolean();
     private final BlockingQueue<Signal> signals = new LinkedBlockingQueue<>();
     /** Whether a change waits to be read, so that a run of events is read once. */
     private final AtomicBoolean changePending = new AtomicBoolean();
@@ -256,21 +258,33 @@ final class HeldPrompt {
         }
     }
 
-    /** Starts the check unless one is still asked: a stream opened again and again starts no second one. */
+    /**
+     * Starts the check unless one is still asked: a stream opened again and again starts no second one.
+     * A change that arrives while a check is asked is owed one more check, which that check starts when
+     * it ends: what it read may be older than the change.
+     */
     private void startCheck() {
+        // Owed before the check is looked for: a check that ends in between finds it and asks again.
+        checkOwed.set(true);
         var check = Thread.ofPlatform().daemon(true).name("held-prompt-check").unstarted(this::checkAside);
         if (checking.compareAndSet(null, check)) {
+            checkOwed.set(false);
             check.start();
         }
     }
 
     private void checkAside() {
+        var ended = false;
         try {
-            if (!finished.get() && released.getAsBoolean()) {
+            ended = finished.get() || released.getAsBoolean();
+            if (ended && !finished.get()) {
                 signals.add(Signal.RELEASED);
             }
         } finally {
             checking.compareAndSet(Thread.currentThread(), null);
+        }
+        if (!ended && checkOwed.get()) {
+            startCheck();
         }
     }
 

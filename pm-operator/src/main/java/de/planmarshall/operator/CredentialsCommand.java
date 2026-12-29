@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
@@ -31,6 +30,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 
@@ -368,7 +368,7 @@ public final class CredentialsCommand implements Callable<Integer> {
 
     private ChoicePrompt prompt(PrintWriter out, Terminal terminal) {
         var locale = locale();
-        return new ChoicePrompt(LineReaderBuilder.builder().terminal(terminal).build(), out, locale, CREDENTIALS)
+        return new ChoicePrompt(LineReaders.on(terminal), out, locale, CREDENTIALS)
                             .leaveLabel(MessageCatalogue.format(locale, LABEL, Map.of()));
     }
 
