@@ -25,6 +25,9 @@ const VIEWS_ON_TEMPLATES: ReadonlyArray<{ file: string; root: string }> = [
   { file: 'OnboardingView.svelte', root: '.onboarding' },
   // PLAN-58 moves the epic onto the object page (`epic-view.adoc#tabs`).
   { file: 'EpicView.svelte', root: '.epic-view' },
+  // PLAN-3 moves the page of Decompose again onto the wizard page, whose side column holds the
+  // chat about the draft (`chat.adoc#placement`).
+  { file: 'EpicDecompositionView.svelte', root: '.decomposition' },
   // The start page is the lens's list column on the column engine (needs-and-find.adoc#route).
   { file: 'InboxView.svelte', root: '.inbox-view' },
   // PLAN-51 moves the decisions lens onto the triage page (`decisions.adoc#order`).

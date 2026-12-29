@@ -284,6 +284,39 @@ describe('OverviewView component', () => {
     expect(await screen.findByTestId('control-dialog-pause')).toBeInTheDocument();
   });
 
+  it('opens the page of the plan with its chat from the row menu', async () => {
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
+      subject_id: 'pln-console-history',
+      subject_kind: 'plan',
+      state: 'running',
+      pausing_point: 'task',
+      actions: [
+        { action: 'pause', available: true },
+        { action: 'chat', available: true },
+      ],
+    });
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
+    const request = vi.spyOn(apiClient, 'request');
+
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+    const row = screen.getAllByTestId('plan-card')[0];
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /Console history of answers/ }),
+    );
+    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Chat' }));
+
+    // The list has no side column for a chat: the act opens the plan's page, which has one.
+    await waitFor(() => expect(window.location.pathname).toBe('/plans/pln-console-history'));
+    expect(window.location.search).toContain('chat=open');
+    expect(get(runtimeStore).currentRoute).toBe('plan');
+    expect(get(runtimeStore).selectedPlanId).toBe('pln-console-history');
+    expect(get(runtimeStore).chatOpen).toBe(true);
+    // No chat is read or drawn in the list.
+    expect(screen.queryByTestId('chat')).toBeNull();
+    expect(request.mock.calls.filter(([, path]) => String(path).endsWith('/chat'))).toEqual([]);
+  });
+
   it('keeps the dialog of a row act while the window narrows to the list alone', async () => {
     vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
       subject_id: 'pln-console-history',

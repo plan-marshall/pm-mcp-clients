@@ -983,7 +983,7 @@ describe('FindingsReviewModal component', () => {
       });
       await fireEvent.click(screen.getByTestId('review-chat'));
       const column = await screen.findByTestId('side-column');
-      expect(screen.queryByTestId('review-item-changed-F-0004')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('review-changed-F-0004')).not.toBeInTheDocument();
 
       await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
 
@@ -991,10 +991,10 @@ describe('FindingsReviewModal component', () => {
       expect(apiClient.request).toHaveBeenCalledWith('POST', `${ITEM_CHAT}/proposal/accept`, {
         turn_id: 'T-0002',
       });
-      expect(screen.getByTestId('review-item-changed-F-0004')).toHaveTextContent(
+      expect(screen.getByTestId('review-changed-F-0004')).toHaveTextContent(
         'changed in the chat',
       );
-      expect(screen.queryByTestId('review-item-changed-F-0005')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('review-changed-F-0005')).not.toBeInTheDocument();
     });
 
     it('lets the chat take the space of the dialog where both do not fit', async () => {
@@ -1008,11 +1008,11 @@ describe('FindingsReviewModal component', () => {
 
         const column = await screen.findByTestId('side-column');
         await waitFor(() => expect(column).toHaveClass('side-column--taken'));
-        expect(screen.getByTestId('review-item-column')).not.toBeVisible();
+        expect(screen.getByTestId('review-object-column')).not.toBeVisible();
 
         await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
 
-        await waitFor(() => expect(screen.getByTestId('review-item-column')).toBeVisible());
+        await waitFor(() => expect(screen.getByTestId('review-object-column')).toBeVisible());
       } finally {
         width.mockRestore();
       }

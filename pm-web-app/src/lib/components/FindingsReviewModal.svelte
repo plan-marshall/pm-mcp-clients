@@ -451,7 +451,7 @@
   >
   <div
     class="review-modal__host"
-    data-testid="review-item-column"
+    data-testid="review-object-column"
     hidden={chatLayout.sideTakesSpace}
     style:inline-size={chatShown ? `${chatLayout.objectWidth}px` : undefined}
   >
@@ -475,7 +475,7 @@
                 {#if changedInChat.has(item.item_id)}
                   <span
                     class="review-modal__changed"
-                    data-testid={`review-item-changed-${item.item_id}`}
+                    data-testid={`review-changed-${item.item_id}`}
                   >
                     {$t('control.chat.changed_in_chat')}
                   </span>

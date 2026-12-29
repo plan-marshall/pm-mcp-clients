@@ -13,6 +13,7 @@
   import FindingsReviewModal from '../components/FindingsReviewModal.svelte';
   import Chat from '../components/Chat.svelte';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
+  import { focusedControl, returnFocusAfterChat } from '../chat/focus';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chip from '../components/Chip.svelte';
@@ -158,9 +159,10 @@
 
   $effect(() => {
     chatStore?.setVisible(chatShown);
-    // An epic that ends releases the live chat the page held: the control panel's ended chat
-    // replaces the live panel, and the stream the running epic opened no longer serves a visible
-    // purpose (`chat.adoc#placement`). A running epic keeps its store while its chat is hidden.
+    // An epic that ends releases the live chat the page held: the chat about the ended work takes
+    // its place in the side column, and the stream the running epic opened no longer serves a
+    // visible purpose (`chat.adoc#placement`). A running epic keeps its store while its chat is
+    // hidden.
     if (!chatShown && ended && chatStore !== null) {
       // The registry's release disconnects the store itself, so a second disconnect here would
       // close the same stream twice.
@@ -248,12 +250,16 @@
   );
 
   /**
-   * Whether the epic's live chat docks beside the page. The page owns the chat only where its side
-   * column is drawn: in a list column `ObjectPage` draws none, so no store connects there, and an
-   * ended epic docks no live chat either — the control panel draws the ended work's chat
-   * (`chat.adoc#placement`).
+   * Whether the epic's chat docks beside the page: the live chat of a running epic, and the chat
+   * about the archived record of an ended one (`chat.adoc#placement`). The page owns the chat only
+   * where its side column is drawn: in a list column `ObjectPage` draws none.
    */
-  const chatShown = $derived(chatOpen && !listColumn && !ended);
+  const chatColumnShown = $derived(chatOpen && !listColumn);
+  /**
+   * Whether the docked chat is the live one, whose store the page holds. An ended epic has none:
+   * no store connects for it, and an epic that ends while its chat is open releases its stream.
+   */
+  const chatShown = $derived(chatColumnShown && !ended);
 
   /**
    * The levels the column window shows (`navigation.adoc#window`): the work list of the epic's
@@ -478,14 +484,22 @@
     }
   });
 
+  /** The act that opened the chat, which takes the focus back when the chat is hidden. */
+  let chatOpener: HTMLElement | null = null;
+  /** The page's element, in which the chat act is found when the address opened the chat. */
+  let pageElement = $state<HTMLElement | null>(null);
+
   /** Opens the epic's chat in the page's side column. */
   function openEpicChat(): void {
+    chatOpener = focusedControl();
     setChatOpen(true);
   }
 
-  /** Hides the epic's chat, replacing the address without `chat`. */
+  /** Hides the epic's chat, replacing the address without `chat`; the focus returns to its act. */
   function hideEpicChat(): void {
     setChatOpen(false);
+    void returnFocusAfterChat(pageElement, chatOpener);
+    chatOpener = null;
   }
 
   /**
@@ -977,7 +991,21 @@
 </script>
 
 {#snippet epicChatSide()}
-  {#if chatStore}
+  {#if ended}
+    <!-- Ended work's chat stands beside it like any other: the archived record is read-only, the
+         chat acts, and its one proposal is the follow-up plan (`chat.adoc#everywhere`,
+         `#proposals`). -->
+    <Chat
+      subject={{ kind: 'epic' as const, id: epicId, title: epic?.title ?? epicId }}
+      project={epicProjectId || null}
+      followUpProject={epicProjectId || null}
+      scope="archive"
+      archive={true}
+      hideAct={false}
+      onfollowupopened={() => void loadEpic(false)}
+      onhide={hideEpicChat}
+    />
+  {:else if chatStore}
     <Chat
       subject={{ kind: 'epic' as const, id: epicId, title: epic?.title ?? epicId }}
       project={epicProjectId || null}
@@ -1087,8 +1115,6 @@
           subjectKind="epic"
           projectId={resource?.project_id ?? epic.project}
           ended={ended}
-          endedChatOpen={chatOpen && ended}
-          onChatClosed={hideEpicChat}
           scope={resource?.scope ?? 0}
           scopeKnown={resource !== null && resourceErrorCode === null}
           resourceFailed={resourceErrorCode !== null}
@@ -1100,7 +1126,7 @@
           overlapMaxFiles={resource?.overlap_max_files ?? null}
           onReview={(register) => void openReview(register)}
           onDecompose={decompose}
-          onChat={ended || listColumn ? null : openEpicChat}
+          onChat={listColumn ? null : openEpicChat}
           chatCount={listColumn ? 0 : chatHiddenReplies}
           onChanged={() => void loadEpic(false)}
         />
@@ -1340,7 +1366,7 @@
 {/snippet}
 
 <div class="epic-view-layout" data-testid="epic-view-layout">
-  <div class="epic-view" data-testid="epic-view">
+  <div class="epic-view" data-testid="epic-view" bind:this={pageElement}>
     <TriagePage
       levels={columnLevels}
       label={$t('overview.running.title')}
@@ -1348,7 +1374,7 @@
       object={epicObject}
       up={epicUp}
       side={epicChatSide}
-      sideOpen={chatShown && epic !== null && errorCode === null}
+      sideOpen={chatColumnShown && epic !== null && errorCode === null}
       onHideSide={hideEpicChat}
     />
   </div>
