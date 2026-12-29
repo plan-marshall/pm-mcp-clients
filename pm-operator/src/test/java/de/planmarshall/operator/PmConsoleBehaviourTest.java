@@ -558,7 +558,7 @@ class PmConsoleBehaviourTest {
     }
 
     @Test
-    @DisplayName("Enter on a being-added project badge succeeds with a choice and continues")
+    @DisplayName("Enter on a being-added project badge takes the preselected answer and continues")
     void enterOnABeingAddedProjectBadgeSucceeds() throws Exception {
         var entryId = "ent-step-choice";
         var checkout = "/work/my-project";
@@ -595,7 +595,7 @@ class PmConsoleBehaviourTest {
                 response.send(404, null, "");
             }
         });
-        var input = new ByteArrayInputStream("1\n".getBytes(StandardCharsets.UTF_8));
+        var input = new ByteArrayInputStream("\n".getBytes(StandardCharsets.UTF_8));
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal(input, rendered)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();

@@ -11,12 +11,14 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.decomposition.CheckSeverity;
+import de.planmarshall.api.decomposition.DecompositionCheckFinding;
 import de.planmarshall.api.decomposition.DecompositionCommitResult;
 import de.planmarshall.api.decomposition.DecompositionInstructRequest;
 import de.planmarshall.api.decomposition.EpicDecomposition;
@@ -40,8 +42,8 @@ import picocli.CommandLine.Spec;
  * {@code pm-operator epic decompose}: opens, reviews, shapes, and agrees an epic's decomposition
  * (UC-STA-6).
  * <p>
- * {@code decompose} shows the cut and continues a left decomposition; {@code review} runs the
- * checks and, with {@code --agree}, commits the cut; {@code instruct} passes the operator's words
+ * {@code decompose} opens the cut and continues a left decomposition; {@code review} runs the checks
+ * first, and with {@code --agree} commits the cut without asking; {@code instruct} passes the operator's words
  * for a plan and prints the read-back, old against new. Every verb is an operator verb and refuses
  * outside an interactive terminal ({@link OperatorGate}, PM-SEC-3). The epic id names the epic
  * ({@code 01-commands.adoc}); its project is the one the runtime's epic names, and
@@ -67,6 +69,9 @@ public final class DecomposeCommand implements Callable<Integer> {
     @Nullable
     String instruction;
 
+    @Option(names = "--no-input", description = "Ask nothing: print the draft and the commands that change it")
+    boolean noInput;
+
     private final OperatorContext context;
 
     DecomposeCommand(OperatorContext context) {
@@ -76,7 +81,6 @@ public final class DecomposeCommand implements Callable<Integer> {
     @Override
     public Integer call() throws IOException {
         context.gate().verify();
-        var out = spec.commandLine().getOut();
         var projectId = DecompositionSupport.project(context, project, epicId);
         var cut = projectId != null ? DecompositionSupport.load(context, projectId, epicId) : null;
         if (projectId == null || cut == null) {
@@ -85,11 +89,16 @@ public final class DecomposeCommand implements Callable<Integer> {
         }
         if (instruction != null && !instruction.isBlank()) {
             var requested = new DecompositionInstructRequest(null, instruction, InstructAction.REWRITE);
-            cut = DecompositionSupport.instruct(context, projectId, epicId, requested);
+            var rewritten = DecompositionSupport.instruct(context, projectId, epicId, requested);
+            if (DecompositionSupport.addedPlanCount(cut, rewritten) == 1) {
+                // Any other rewrite is read back by the tree the dialogue shows next.
+                var out = spec.commandLine().getOut();
+                DecompositionSupport.printReadBack(out, context.clientEnvironment().locale(), cut, rewritten, null);
+                out.flush();
+            }
+            cut = rewritten;
         }
-        DecompositionSupport.printTree(out, context.clientEnvironment().locale(), cut);
-        out.flush();
-        return 0;
+        return DecompositionSupport.open(context, spec, projectId, cut, noInput);
     }
 }
 
@@ -113,6 +122,9 @@ final class ReviewCommand implements Callable<Integer> {
     @Option(names = "--agree", description = "Agree and commit the cut once every check passes")
     boolean agree;
 
+    @Option(names = "--no-input", description = "Ask nothing: print the draft and the commands that change it")
+    boolean noInput;
+
     private final OperatorContext context;
 
     ReviewCommand(OperatorContext context) {
@@ -129,11 +141,10 @@ final class ReviewCommand implements Callable<Integer> {
         if (projectId == null || cut == null) {
             return DecompositionSupport.notFound(spec.commandLine().getErr(), locale, epicId);
         }
-        DecompositionSupport.printTree(out, locale, cut);
         if (!agree) {
-            out.flush();
-            return 0;
+            return DecompositionSupport.open(context, spec, projectId, cut, noInput);
         }
+        DecompositionSupport.printTree(out, locale, cut);
         if (!cut.everyCheckPasses()) {
             // The tree above names each failing check; the refusal of the agreement goes to stderr.
             out.flush();
@@ -148,7 +159,7 @@ final class ReviewCommand implements Callable<Integer> {
         out.println(Glyphs.CHECK + " " + MessageCatalogue.format(locale, "decomposition.committed",
                             Map.of("epic", OutputSafety.stripControlSequences(cut.epicId()),
                                                 "workstreams", cut.workstreams().size(),
-                                                "plans", cut.stagedPlanCount())));
+                                                DecompositionSupport.PLANS_PARAM, cut.stagedPlanCount())));
         out.flush();
         return 0;
     }
@@ -215,6 +226,8 @@ final class InstructCommand implements Callable<Integer> {
         var requested = new DecompositionInstructRequest(plan, instruction, resolvedAction);
         var after = DecompositionSupport.instruct(context, projectId, epicId, requested);
         DecompositionSupport.printReadBack(out, locale, before, after, plan);
+        out.println(MessageCatalogue.format(locale, "decomposition.draft_only",
+                            Map.of("epic", OutputSafety.stripControlSequences(epicId))));
         out.flush();
         return 0;
     }
@@ -235,6 +248,7 @@ final class InstructCommand implements Callable<Integer> {
 final class DecompositionSupport {
 
     private static final String PATH_PROJECTS = "/api/v1/projects/";
+    static final String PLANS_PARAM = "plans";
     private static final String PATH_EPICS = "/api/v1/epics/";
     private static final String KEY_NONE = "decomposition.none";
 
@@ -267,6 +281,29 @@ final class DecompositionSupport {
                                 "operator.decompose.epic_no_project", Map.of("epic", OutputSafety.stripControlSequences(epicId))));
         }
         return projectId;
+    }
+
+    /**
+     * Opens the dialogue of a later run on a draft the verb read ({@code 18-starting.adoc#decompose-again});
+     * a run that may ask nothing prints the draft and the commands that change and agree it.
+     *
+     * @param context   the operator context
+     * @param spec      the verb's specification
+     * @param projectId the epic's project
+     * @param cut       the draft
+     * @param noInput   whether the verb may ask nothing
+     * @return the exit code
+     * @throws IOException on transport failure
+     */
+    static int open(OperatorContext context, CommandSpec spec, String projectId, EpicDecomposition cut,
+                        boolean noInput) throws IOException {
+        var prompt = ActionSupport.prompt(context, spec, noInput);
+        try {
+            return new EpicDecompositionDialogue(context, prompt, projectId, cut.epicId(),
+                                EpicDecompositionDialogue.Place.LATER_RUN).run(cut);
+        } catch (StartPrompt.StartLeftException left) {
+            return left.exitCode();
+        }
     }
 
     /**
@@ -359,38 +396,104 @@ final class DecompositionSupport {
     static void printTree(PrintWriter out, String locale, EpicDecomposition cut) {
         var epicId = OutputSafety.stripControlSequences(cut.epicId());
         out.println(MessageCatalogue.format(locale, "decomposition.title", Map.of("epic", epicId)));
+        printCut(out, locale, cut);
+    }
+
+    /**
+     * Prints the workstreams with their plans, numbered through the whole cut, and what the last check
+     * found: a finding stands on the line of each plan it concerns, one that names no plan of the cut below
+     * them. A plan the decomposition may not change has no number.
+     *
+     * @param out    the writer
+     * @param locale the interface locale
+     * @param cut    the cut
+     */
+    static void printCut(PrintWriter out, String locale, EpicDecomposition cut) {
+        // Counted as the plans are met, never looked up: two equal records are two rows with two numbers.
+        var number = 0;
         for (var workstream : cut.workstreams()) {
-            printWorkstream(out, locale, workstream);
+            out.printf("  %s  %s%n", OutputSafety.stripControlSequences(workstream.id()),
+                                OutputSafety.stripControlSequences(workstream.name()));
+            for (var plan : workstream.stagedPlans()) {
+                var numbered = isOpen(plan);
+                if (numbered) {
+                    number++;
+                }
+                printPlan(out, locale, numbered ? number + ")" : "", plan, findingsOf(locale, cut, plan));
+            }
         }
+        cut.findings().stream().filter(finding -> finding.affectedPlans().stream().allMatch(id -> cut.plan(id) == null))
+                            .forEach(finding -> out.println("  " + mark(finding) + " "
+                                                + OutputSafety.stripControlSequences(finding.message())));
+        out.println("  " + (cut.everyCheckPasses()
+                            ? MessageCatalogue.format(locale, "decomposition.checks_pass", Map.of())
+                            : MessageCatalogue.format(locale, "decomposition.checks_fail",
+                            Map.of("count", cut.findings().size()))));
+    }
+
+    /**
+     * @param cut the cut
+     * @return the plans the decomposition may change, in the order their numbers name them
+     */
+    static List<StagedPlanRecord> openPlans(EpicDecomposition cut) {
+        return cut.workstreams().stream().flatMap(workstream -> workstream.stagedPlans().stream())
+                            .filter(DecompositionSupport::isOpen).toList();
+    }
+
+    /**
+     * A numbered row of the cut: a plan the decomposition may change, with the workstream it stands in.
+     *
+     * @param workstream the workstream of the row
+     * @param plan       the plan of the row
+     */
+    record OpenRow(WorkstreamRecord workstream, StagedPlanRecord plan) {
+    }
+
+    /**
+     * @param cut the cut
+     * @return the numbered rows of the cut, in the order their numbers name them
+     */
+    static List<OpenRow> openRows(EpicDecomposition cut) {
+        return cut.workstreams().stream().flatMap(workstream -> workstream.stagedPlans().stream()
+                            .filter(DecompositionSupport::isOpen).map(plan -> new OpenRow(workstream, plan))).toList();
+    }
+
+    /** Whether the decomposition may change a plan: these are the plans that carry a number. */
+    private static boolean isOpen(StagedPlanRecord plan) {
+        return !plan.isLocked();
+    }
+
+    private static String mark(DecompositionCheckFinding finding) {
+        return finding.severity() == CheckSeverity.ERROR ? Glyphs.CROSS : "!";
+    }
+
+    /** What the check found about one plan; an overlap is told on both lines, each naming the other plan. */
+    private static String findingsOf(String locale, EpicDecomposition cut, StagedPlanRecord plan) {
+        var told = new StringBuilder();
         for (var finding : cut.findings()) {
-            var mark = finding.severity() == CheckSeverity.ERROR ? Glyphs.CROSS : "!";
-            out.printf("  %s %s%n", mark, OutputSafety.stripControlSequences(finding.message()));
+            if (!finding.affectedPlans().contains(plan.planId())) {
+                continue;
+            }
+            var others = finding.affectedPlans().stream().filter(id -> !id.equals(plan.planId())).toList();
+            var names = DecompositionCheckFinding.RULE_SURFACE_OVERLAP.equals(finding.rule())
+                                && finding.message().contains(plan.planId()) && !others.isEmpty();
+            told.append("  ").append(mark(finding)).append(' ').append(names
+                                ? MessageCatalogue.format(locale, "decomposition.overlaps",
+                                Map.of(PLANS_PARAM, OutputSafety.stripControlSequences(String.join(", ", others))))
+                                : OutputSafety.stripControlSequences(finding.message()));
         }
-        if (cut.everyCheckPasses()) {
-            out.println("  " + MessageCatalogue.format(locale, "decomposition.checks_pass", Map.of()));
-        } else {
-            out.println("  " + MessageCatalogue.format(locale, "decomposition.checks_fail",
-                                Map.of("count", cut.findings().size())));
-        }
+        return told.toString();
     }
 
-    private static void printWorkstream(PrintWriter out, String locale, WorkstreamRecord workstream) {
-        out.printf("  %s  %s%n", OutputSafety.stripControlSequences(workstream.id()),
-                            OutputSafety.stripControlSequences(workstream.name()));
-        var index = 0;
-        for (var plan : workstream.stagedPlans()) {
-            index++;
-            printPlan(out, locale, index, plan);
-        }
-    }
-
-    private static void printPlan(PrintWriter out, String locale, int index, StagedPlanRecord plan) {
+    private static void printPlan(PrintWriter out, String locale, String number, StagedPlanRecord plan,
+                        String findings) {
         var surface = plan.expectedSurface().isEmpty()
                             ? MessageCatalogue.format(locale, KEY_NONE, Map.of())
                             : String.join(", ", plan.expectedSurface());
         var suffix = new StringBuilder();
         if (!plan.dependencies().isEmpty()) {
-            suffix.append("  after ").append(OutputSafety.stripControlSequences(String.join(", ", plan.dependencies())));
+            suffix.append("  ").append(MessageCatalogue.format(locale, "decomposition.after",
+                                Map.of(PLANS_PARAM, OutputSafety.stripControlSequences(String.join(", ", plan.dependencies())))));
         }
         if (plan.isLocked()) {
             suffix.append("  ").append(MessageCatalogue.format(locale, "decomposition.locked", Map.of()));
@@ -399,9 +502,9 @@ final class DecompositionSupport {
             suffix.append("  ").append(MessageCatalogue.format(locale, "decomposition.change",
                                 Map.of("change", OutputSafety.stripControlSequences(plan.status()))));
         }
-        out.printf("    %d) %-28s %-30s%s%n", index,
+        out.println(String.format("    %-3s%-28s %-30s%s", number,
                             OutputSafety.stripControlSequences(plan.planId()),
-                            OutputSafety.stripControlSequences(surface), suffix);
+                            OutputSafety.stripControlSequences(surface), suffix.append(findings)).stripTrailing());
     }
 
     /**
@@ -454,7 +557,7 @@ final class DecompositionSupport {
         out.printf("  + %-14s %s%n", label, OutputSafety.stripControlSequences(newValue));
     }
 
-    private static int addedPlanCount(EpicDecomposition before, EpicDecomposition after) {
+    static int addedPlanCount(EpicDecomposition before, EpicDecomposition after) {
         var count = 0;
         for (var workstream : after.workstreams()) {
             for (var plan : workstream.stagedPlans()) {

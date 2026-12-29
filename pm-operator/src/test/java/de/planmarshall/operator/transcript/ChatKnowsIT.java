@@ -48,7 +48,7 @@ class ChatKnowsIT {
                                 session.rawOutput());
             assertTrue(session.awaitText("3) Why is it in this phase?", DialogueHarness.TIMEOUT),
                                 session.rawOutput());
-            assertTrue(session.awaitText("you  \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("you   \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "q\n");
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
@@ -68,7 +68,7 @@ class ChatKnowsIT {
              var session = harness.open("plan", "chat", PLAN_SEEDED)) {
             assertTrue(session.awaitText("Accept?", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "r\n");
-            assertTrue(session.awaitText("you  \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("you   \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "older\n");
             assertTrue(session.awaitText("This is the beginning of the chat.", DialogueHarness.TIMEOUT),
                                 session.rawOutput());
@@ -89,7 +89,7 @@ class ChatKnowsIT {
     void foldedNoticeAndChanges() throws Exception {
         try (var harness = DialogueHarness.start(StandardScenarios.RUNNING_WORK);
              var session = harness.open("plan", "chat", PLAN_EMPTY_CHAT)) {
-            assertTrue(session.awaitText("you  \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("you   \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
             for (int index = 1; index <= 4; index++) {
                 assertEquals(200, harness.send(HttpRequest.json("POST", "/mock/broadcast",
                                     "{\"event\":\"task.ended\",\"data\":{},\"mock\":{\"plan_id\":\"" + PLAN_EMPTY_CHAT

@@ -74,7 +74,7 @@ class FindCommandTest {
     private static final String AREA = "operator";
 
     /** The prompt the console's {@code /} field draws, with the suffix the prompt carries. */
-    private static final String FIELD_PROMPT = "A part of an id or a title, or a pull request number  \u203a ";
+    private static final String FIELD_PROMPT = "A part of an id or a title, or a pull request number   \u203a ";
 
     @TempDir
     Path tempDir;

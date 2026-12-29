@@ -120,7 +120,7 @@ class OperatorDialogueAndCommandRolesTest {
     }
 
     @Test
-    @DisplayName("StartPrompt paints done and attention glyphs and the place question, leaving refusal text plain")
+    @DisplayName("StartPrompt paints done and attention glyphs, leaving refusal text plain")
     void startPromptCarriesRoles() throws Exception {
         var coloured = runStartPrompt(false, false);
         var noColor = runStartPrompt(true, false);
@@ -131,8 +131,8 @@ class OperatorDialogueAndCommandRolesTest {
                                                 "expected DONE on the check glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[33m!\u001b[0m"),
                                                 "expected ATTENTION on the warning glyph: " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1mQuestion\u001b[0m"),
-                                                "expected PLACE (1m) on prompt question: " + coloured),
+                            () -> assertTrue(coloured.contains("Question   \u203a "),
+                                                "the question stands before the prompt mark: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[31m"),
                                                 "refusal text without a leading glyph stays default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
@@ -938,7 +938,10 @@ class OperatorDialogueAndCommandRolesTest {
                                 .replace("\"state\":\"chat.read-back\"", "\"state\":\"chat.turn\"");
             var applied = new AtomicBoolean();
             fixture.start((request, response) -> {
-                if (request.target().endsWith("/proposal/accept")) {
+                if (request.target().endsWith("/actions")) {
+                    response.json(200, "{\"subject_id\":\"fix\",\"subject_kind\":\"plan\",\"state\":\"running\","
+                                        + "\"actions\":[{\"action\":\"chat\",\"available\":true}]}");
+                } else if (request.target().endsWith("/proposal/accept")) {
                     applied.set(true);
                     response.json(200, appliedChat);
                 } else if (request.target().endsWith("/chat")) {

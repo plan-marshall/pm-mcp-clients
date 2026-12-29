@@ -80,6 +80,7 @@ class HoldFrameTest {
         fixture.writeToken("test-token");
         virtual = VirtualScreenTerminal.create(160, 40);
         out = new StringWriter();
+        virtual.alsoWriteTo(out);
         plan = Generators.letterStrings(9, 9).next();
         cause = Generators.letterStrings(46, 46).next();
         file = Generators.letterStrings(10, 10).next() + JSON_SUFFIX;
@@ -126,6 +127,7 @@ class HoldFrameTest {
     void actsWrapBetweenKeysAtTheWidth() throws Exception {
         virtual.close();
         virtual = VirtualScreenTerminal.create(80, 24);
+        virtual.alsoWriteTo(out);
         serve(integrity(file, digest(), digest()), true);
 
         run(GERMAN, "v\n");
@@ -139,8 +141,10 @@ class HoldFrameTest {
                             () -> assertTrue(acts.getLast().endsWith("?   › "), acts.toString()));
     }
 
+    /** The lines of the verb and of its prompt, without what was typed. */
     private List<String> lines() {
-        return out.toString().lines().toList();
+        return out.toString().lines().map(line -> line.replaceFirst("(?<=\u203a ).*", ""))
+                            .filter(line -> !line.matches("[a-z]?")).toList();
     }
 
     private static List<String> resolveBodies(FakeRuntimeServer server) {

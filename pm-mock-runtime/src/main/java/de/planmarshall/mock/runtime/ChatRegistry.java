@@ -142,6 +142,9 @@ final class ChatRegistry {
     private static final String SEGMENT_WORKSPACE = "workspace";
     /** The chat of a decision of the machine, which has none. */
     private static final Pattern MACHINE_CHAT = Pattern.compile("/api/v1/machine/decisions/[^/]+/chat(?:/.*)?");
+    private static final String SEGMENT_DECOMPOSITION = "decomposition";
+    private static final String SEGMENT_REGISTERS = "registers";
+    private static final String SEGMENT_ITEMS = "items";
     private static final String SEGMENT_DECISIONS = "decisions";
     private static final String SEGMENT_CHAT = "chat";
     private static final String SEGMENT_TURNS = "turns";
@@ -1876,7 +1879,7 @@ final class ChatRegistry {
             chat.state = ChatStatus.TURN;
         }
         return new Outcome(200, chat.toResource(chat.turns.size()).toMap(), List.of(answered),
-                applyHook(chat.subject, chat.proposal));
+                applyHook(owner(chat.subject, chat.stream), chat.proposal));
     }
 
     /**
@@ -1997,6 +2000,24 @@ final class ChatRegistry {
                     proposal.summary(), proposal.applies(), proposal.before(), proposal.after(), proposal.state(),
                     proposal.finding(), entryId);
         }
+    }
+
+    /**
+     * The subject whose resource a chat is about. A chat a state of an epic calls (its decomposition's
+     * draft, a register of its review, one item of a register) keeps an identity of its own, the path
+     * below the epic, so that it is a chat beside the epic's; what it knows and what its proposal changes
+     * is the epic, which its stream names.
+     *
+     * @param subject the chat's own subject
+     * @param stream  the stream the chat's events belong on, {@code null} where none was addressed
+     * @return the epic for a chat a state of the epic calls, else the subject itself
+     */
+    private static ChatSubject owner(ChatSubject subject, @Nullable EventScope stream) {
+        if (subject.kind() != ChatSubjectKind.EPIC || stream == null || stream.kind() != EventScopeKind.EPIC) {
+            return subject;
+        }
+        var epicId = stream.id();
+        return epicId == null || epicId.equals(subject.id()) ? subject : new ChatSubject(ChatSubjectKind.EPIC, epicId);
     }
 
     /**
@@ -2146,7 +2167,7 @@ final class ChatRegistry {
         if (chat.proposal.entryId() != null) {
             sent.put(ChatProposalEvent.FIELD_ENTRY_ID, chat.proposal.entryId());
         }
-        var outcome = broadcasted(chat, event, sent, applyHook(chat.subject, chat.proposal));
+        var outcome = broadcasted(chat, event, sent, applyHook(owner(chat.subject, chat.stream), chat.proposal));
         if (chat.proposal.state() == ProposalState.ACCEPTED && chat.proposal.kind() == ProposalKind.REVISION
                 && chat.planId != null) {
             // Another device accepted a revision: it is queued exactly as a local accept queues it.
@@ -2255,7 +2276,7 @@ final class ChatRegistry {
             knows = List.of(new MessageText(KNOWS_PREFIX + KNOWS_DECISION,
                     Map.of(KEY_ID, id.substring(id.indexOf('/') + 1))));
         } else {
-            knows = facts.knows(subject, address.scope());
+            knows = facts.knows(owner(subject, address.stream()), address.scope());
             if (knows.isEmpty()) {
                 knows = List.of(MessageText.of(KNOWS_PREFIX + KNOWS_DESCRIPTION));
             }
@@ -2392,6 +2413,12 @@ final class ChatRegistry {
                         new EventScope(EventScopeKind.ENTRY, id, null), null);
             };
         }
+        if (SEGMENT_EPICS.equals(first)) {
+            var called = epicStateAddress(id, segments.subList(2, segments.size()));
+            if (called != null) {
+                return called;
+            }
+        }
         if (segments.size() != 4 || !SEGMENT_DECISIONS.equals(segments.get(2))) {
             return null;
         }
@@ -2405,6 +2432,39 @@ final class ChatRegistry {
             default -> new Address(ChatRoutes.entryDecision(id, questionId), decision, ChatScopeKind.DECISION,
                     ROLE_REFINE, new EventScope(EventScopeKind.ENTRY, id, null), null);
         };
+    }
+
+    /**
+     * The chat a state of the epic calls: about its decomposition's draft, a register of its review, or one
+     * item of the register. Its subject is the epic's, with the path below the epic as its id.
+     *
+     * @param epicId the epic
+     * @param below  the segments below the epic
+     * @return the address, or {@code null} where the segments name none of them
+     */
+    private static @Nullable Address epicStateAddress(String epicId, List<String> below) {
+        var stream = new EventScope(EventScopeKind.EPIC, epicId, null);
+        if (below.equals(List.of(SEGMENT_DECOMPOSITION))) {
+            return new Address(ChatRoutes.decomposition(epicId),
+                    new ChatSubject(ChatSubjectKind.EPIC, epicId + "/" + SEGMENT_DECOMPOSITION),
+                    ChatScopeKind.DRAFT, ROLE_DECOMPOSE, stream, null);
+        }
+        if (below.size() < 2 || !SEGMENT_REGISTERS.equals(below.getFirst())) {
+            return null;
+        }
+        var register = decode(below.get(1));
+        if (below.size() == 2) {
+            return new Address(ChatRoutes.register(epicId, register),
+                    new ChatSubject(ChatSubjectKind.EPIC, epicId + "/" + register), ChatScopeKind.REGISTER,
+                    ROLE_DECOMPOSE, stream, null);
+        }
+        if (below.size() != 4 || !SEGMENT_ITEMS.equals(below.get(2))) {
+            return null;
+        }
+        var item = decode(below.get(3));
+        return new Address(ChatRoutes.registerItem(epicId, register, item),
+                new ChatSubject(ChatSubjectKind.EPIC, epicId + "/" + register + "/" + item), ChatScopeKind.ITEM,
+                ROLE_DECOMPOSE, stream, null);
     }
 
     /**

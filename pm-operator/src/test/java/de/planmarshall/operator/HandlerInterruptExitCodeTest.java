@@ -130,6 +130,59 @@ class HandlerInterruptExitCodeTest {
     }
 
     @Test
+    @DisplayName("the starting dialogue: the prompt after the start interrupted leaves with 130 and without another word")
+    void startedDialogueInterrupt() throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                                 .scenario(StandardScenarios.START_SOURCES).timing(MockTiming.ORDERED).build())) {
+            recordLiveRuntime(runtime);
+            var environment = new HashMap<>(runtime.environment());
+            environment.put("LANG", "en_US.UTF-8");
+            environment.put("USER", "operator");
+            var started = new OperatorContext(environment, runtime.base().getParent(), true,
+                                ClientEnvironment.capture(environment), virtual::terminal, null);
+            // Enter goes on from the sources, and Enter starts the plan.
+            virtual.type("\n\n");
+
+            var code = interruptedAt("has started",
+                                () -> PmOperator.execute(started, new PrintWriter(out), new PrintWriter(err), "plan", "add",
+                                                    "--project", SCENARIO_PROJECT, "--description",
+                                                    Generators.letterStrings(8, 16).next()));
+
+            assertAll(
+                                () -> assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString()),
+                                () -> assertFalse(out.toString().contains("Left the start"), out.toString()));
+        }
+    }
+
+    @Test
+    @DisplayName("the starting dialogue: its chat interrupted ends the verb with 130, not only the chat")
+    void startingDialogueChatInterrupt() throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                                 .scenario(StandardScenarios.START_SOURCES).timing(MockTiming.ORDERED).build())) {
+            recordLiveRuntime(runtime);
+            var environment = new HashMap<>(runtime.environment());
+            environment.put("LANG", "en_US.UTF-8");
+            environment.put("USER", "operator");
+            var started = new OperatorContext(environment, runtime.base().getParent(), true,
+                                ClientEnvironment.capture(environment), virtual::terminal, null);
+            // h opens the chat of the entry from its sources.
+            virtual.type("h\n");
+
+            var code = interruptedAt("you   \u203a",
+                                () -> PmOperator.execute(started, new PrintWriter(out), new PrintWriter(err), "plan", "add",
+                                                    "--project", SCENARIO_PROJECT, "--description",
+                                                    Generators.letterStrings(8, 16).next()));
+
+            assertAll(
+                                () -> assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString()),
+                                // The sources are drawn once, before the chat: the verb does not go on behind it.
+                                () -> assertEquals(1, out.toString().split("What the plan starts from", -1).length - 1,
+                                                    out.toString()),
+                                () -> assertTrue(startedNothing(runtime), "the interrupt must not start the plan: " + out));
+        }
+    }
+
+    @Test
     @DisplayName("the settings dialogue: its group prompt interrupted leaves with 130")
     void settingsDialogueInterrupt() throws Exception {
         var server = fixture.start((request, response) -> {
@@ -187,12 +240,12 @@ class HandlerInterruptExitCodeTest {
             }
         });
 
-        var code = interruptedAt("add a plan",
+        var code = interruptedAt("Add a plan",
                             () -> WorkActionDialogue.run(context, new PrintWriter(out), "epic", epic, "decompose", false, null));
 
         assertAll(
                             () -> assertEquals(StartPrompt.EXIT_INTERRUPTED, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("Left [3/3] Decomposition of " + epic + ". The draft is kept."),
+                            () -> assertTrue(out.toString().contains("Left the decomposition of " + epic + ". The draft is kept;"),
                                                 out.toString()),
                             () -> assertFalse(out.toString().contains("Left the act"), out.toString()));
         assertNoAct(server);

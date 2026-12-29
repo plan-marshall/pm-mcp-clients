@@ -9,7 +9,7 @@
  */
 package de.planmarshall.operator;
 
-import static de.planmarshall.operator.StartDialogueTest.run;
+import static de.planmarshall.operator.StartDialogueTest.runLeft;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,7 +43,7 @@ class StartDialogueSourceKeysTest {
     @DisplayName("a key of an outside source asks its reference and adds the source")
     void externalSourceKeyAddsTheSource(String key, String question, String stored) throws Exception {
         var reference = Generators.letterStrings(4, 12).next();
-        var rendered = run(StandardScenarios.START_SOURCES, key + "\n" + reference + "\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, key + "\n" + reference + "\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains(question), rendered),
@@ -58,7 +58,7 @@ class StartDialogueSourceKeysTest {
                         """)
     @DisplayName("an empty answer to the reference adds nothing")
     void emptyReferenceAddsNothing(String key, String stored) throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES, key + "\n\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, key + "\n\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertFalse(rendered.contains(stored), rendered),
@@ -68,7 +68,7 @@ class StartDialogueSourceKeysTest {
     @Test
     @DisplayName("c adds the local changes without asking for a reference")
     void localChangesKeyAddsTheChanges() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES, "c\n\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, "c\n\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("2 files changed"), rendered),
@@ -79,7 +79,7 @@ class StartDialogueSourceKeysTest {
     @DisplayName("once an issue is added, the local changes and a pull request are no longer offered")
     void issueWithdrawsLocalChangesAndPullRequest() throws Exception {
         var reference = Generators.letterStrings(4, 12).next();
-        var rendered = run(StandardScenarios.START_SOURCES, "i\n" + reference + "\nc\np\nq\n",
+        var rendered = runLeft(StandardScenarios.START_SOURCES, "i\n" + reference + "\nc\np\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("c is not offered here: "), rendered),

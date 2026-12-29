@@ -98,7 +98,7 @@ class ConfigAspectProjectTest {
             }
         });
 
-        int code = executeWithTyped("1\n", "config", verb, "--project", PROJECT_ID);
+        int code = executeWithTyped("\n", "config", verb, "--project", PROJECT_ID);
 
         assertAll(
                             () -> assertEquals(0, code, out.toString() + err.toString()),
@@ -150,7 +150,7 @@ class ConfigAspectProjectTest {
             }
         });
 
-        int code = executeWithTyped("1\n1\n", "config", "language", "--project", "?");
+        int code = executeWithTyped("1\n\n", "config", "language", "--project", "?");
 
         assertAll(
                             () -> assertEquals(0, code, out.toString() + err.toString()),

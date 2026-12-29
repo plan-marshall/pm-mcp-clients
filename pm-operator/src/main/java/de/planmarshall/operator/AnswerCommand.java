@@ -1815,7 +1815,7 @@ public final class AnswerCommand implements Callable<Integer> {
                                 target.scopeId(), envelope.id());
             var openTarget = outcome.openTarget();
             if (openTarget != null) {
-                ActionSupport.open(context, session.out(), openTarget);
+                ActionSupport.open(context, session.out(), session.reader().getTerminal(), openTarget);
             }
             if (outcome.decisionClosed()) {
                 return done(part.currentNote());

@@ -77,7 +77,7 @@ class ControlDialoguesTest {
                         ZoneId.of("Pacific/Auckland"));
 
     /** The end of the row that names the keys of a proposal read back, after which its answer is typed. */
-    private static final String READ_BACK_KEYS = "r) reject   ?";
+    private static final String READ_BACK_KEYS = "r) reject   q) leave   ?";
 
     private static final String PLAN_ACTIONS = """
                         {"subject_id":"p","subject_kind":"plan","state":"running","epic_id":"e",
@@ -259,6 +259,7 @@ class ControlDialoguesTest {
         fixture.writeToken("test-token");
         virtual = VirtualScreenTerminal.create(160, 40);
         out = new StringWriter();
+        virtual.alsoWriteTo(out);
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         context = new OperatorContext(env, fixture.base().getParent(), true,
@@ -1468,7 +1469,7 @@ class ControlDialoguesTest {
 
             assertEquals(0, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 
-            assertTrue(out.toString().contains("The reason is required."), out.toString());
+            assertTrue(out.toString().contains("A reason is required."), out.toString());
             assertFalse(resolved(server), server.requests().toString());
         }
 
@@ -2046,23 +2047,23 @@ class ControlDialoguesTest {
             var input = Generators.letterStrings(8, 12).next();
             answerEach(input + "\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             var text = out.toString();
-            assertTrue(text.contains(input + " is not offered here: 1-2, +, r, q, ?"), text);
-            assertTrue(text.contains("Left [3/3] Decomposition of e. The draft is kept."), text);
+            assertTrue(text.contains(input + " is not offered here: Enter, 1-2, +, r, h, q, ?"), text);
+            assertTrue(text.contains("Left the decomposition of e. The draft is kept; epic decompose e continues it."), text);
             assertEquals(List.of(), sent(server, "/check"));
         }
 
         @Test
-        @DisplayName("? says that nothing more is explained")
+        @DisplayName("? says what a number opens and when a draft is committed")
         void questionMark() throws Exception {
             serveDecomposition(CUT);
             answerEach("?\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
-            assertTrue(out.toString().contains("Nothing more is explained here; choose one of the keys."),
+            assertTrue(out.toString().contains("A number opens a plan of the draft. Nothing is committed before you agree"),
                                 out.toString());
         }
 
@@ -2072,9 +2073,9 @@ class ControlDialoguesTest {
             var server = serveDecomposition(CUT);
             answerEach("v\n");
 
-            assertEquals(0, decompose(german()));
+            assertEquals(3, decompose(german()));
 
-            assertTrue(out.toString().contains("Dekomposition von e verlassen"), out.toString());
+            assertTrue(out.toString().contains("Zerlegung von e verlassen. Der Entwurf bleibt erhalten; epic decompose e setzt sie fort."), out.toString());
             assertEquals(List.of(), sent(server, "/check"));
         }
 
@@ -2085,7 +2086,7 @@ class ControlDialoguesTest {
             var words = Generators.letterStrings(8, 30).next();
             answerEach("2\ne\n" + words + "\n\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             var text = out.toString();
             assertTrue(text.contains("a token exchange"), text);
@@ -2094,6 +2095,18 @@ class ControlDialoguesTest {
             assertEquals(1, instructs.size(), text);
             assertTrue(instructs.getFirst().contains("\"edit\"") && instructs.getFirst().contains("relay-auth-v2")
                                 && instructs.getFirst().contains(words), instructs.getFirst());
+        }
+
+        @Test
+        @DisplayName("CC-115: a later run of the decomposition names no step of the start")
+        void noStepOfTheStart() throws Exception {
+            serveDecomposition(CUT);
+            answerEach("q\n");
+
+            decompose(context);
+
+            assertTrue(out.toString().contains("Decomposition \u00b7 e"), out.toString());
+            assertFalse(out.toString().contains("[3/3]"), out.toString());
         }
 
         @Test
@@ -2113,7 +2126,7 @@ class ControlDialoguesTest {
             var server = serveDecomposition(CUT);
             answerEach("\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             assertEquals(1, sent(server, "/check").size(), out.toString());
             assertEquals(List.of(), sent(server, "/commit"));
@@ -2125,12 +2138,12 @@ class ControlDialoguesTest {
             var server = serveDecomposition(CUT);
             answerEach("1\nd\nb\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             var text = out.toString();
             assertFalse(text.contains("d) drop"), text);
             assertTrue(text.contains("d is not offered here: k, e, b, q, ?"), text);
-            assertEquals(2, text.split("k\\) keep   e\\) edit   b\\) back   \\?", -1).length - 1, text);
+            assertEquals(2, text.split("k\\) keep   e\\) edit   b\\) back   q\\) leave   \\?", -1).length - 1, text);
             assertEquals(List.of(), sent(server, "/instruct"));
         }
 
@@ -2140,43 +2153,42 @@ class ControlDialoguesTest {
             serveDecomposition(CUT);
             answerEach("1\n?\nb\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             var text = out.toString();
             assertTrue(text.contains("Nothing more is explained here; choose one of the keys."), text);
-            assertEquals(2, text.split("k\\) keep   e\\) edit   b\\) back   \\?", -1).length - 1, text);
+            assertEquals(2, text.split("k\\) keep   e\\) edit   b\\) back   q\\) leave   \\?", -1).length - 1, text);
         }
 
         @ParameterizedTest(name = "\"{0}\" at an open plan")
-        @ValueSource(strings = {"k", "b", "", "q"})
-        @DisplayName("keep, back, Enter and q at an open plan return to the cut and send nothing")
-        void planBackToCut(String answer) throws Exception {
+        @CsvSource({"k|q, 2", "b|q, 2", "|b|q, 2", "q, 1"})
+        @DisplayName("keep and back at an open plan return to the cut, Enter answers nothing, q leaves; nothing is sent")
+        void planBackToCut(String answers, int cuts) throws Exception {
             var server = serveDecomposition(CUT);
-            answerEach("1\n" + answer + "\nq\n");
+            answerEach("1\n" + answers.replace('|', '\n') + "\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             var text = out.toString();
-            // the cut shown twice, before and after the plan, and once more in the line that leaves it
-            assertEquals(3, text.split("\\[3/3\\]", -1).length - 1, text);
-            assertTrue(text.contains("Left [3/3] Decomposition of e. The draft is kept."), text);
+            assertEquals(cuts, text.split("Decomposition \u00b7 e", -1).length - 1, text);
+            assertTrue(text.contains("Left the decomposition of e. The draft is kept; epic decompose e continues it."), text);
             assertEquals(List.of(), sent(server, "/instruct"));
         }
 
         @Test
-        @DisplayName("German v at an open plan returns to the cut and the plan prompt names v")
+        @DisplayName("German v at an open plan leaves the decomposition and the plan prompt names it")
         void germanPlanPrompt() throws Exception {
             var server = serveDecomposition(CUT);
             var input = Generators.letterStrings(8, 12).next();
-            answerEach("1\n" + input + "\nv\nv\n");
+            answerEach("1\n" + input + "\nv\n");
 
-            assertEquals(0, decompose(german()));
+            assertEquals(3, decompose(german()));
 
             var text = out.toString();
-            assertTrue(text.contains("k) behalten   e) bearbeiten   b) zur\u00fcck   ?"), text);
+            assertTrue(text.contains("h) behalte   i) bearbeite   z) zur\u00fcck   v) verlassen   ?"), text);
             assertFalse(text.contains("d) verwerfen"), text);
-            assertTrue(text.contains(input + " wird hier nicht angeboten: k, e, b, v, ?"), text);
-            assertTrue(text.contains("Dekomposition von e verlassen"), text);
+            assertTrue(text.contains(input + " wird hier nicht angeboten: h, i, z, v, ?"), text);
+            assertTrue(text.contains("Zerlegung von e verlassen. Der Entwurf bleibt erhalten; epic decompose e setzt sie fort."), text);
             assertEquals(List.of(), sent(server, "/instruct"));
         }
 
@@ -2188,11 +2200,10 @@ class ControlDialoguesTest {
             var input = Generators.letterStrings(8, 12).next();
             answerEach("2\ne\n" + words + "\n?\n" + input + "\n\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             var text = out.toString();
-            assertTrue(text.contains("Nothing more is explained here; choose one of the keys."), text);
-            assertTrue(text.contains(input + " is not offered here: i, x, q, ?"), text);
+            assertTrue(text.contains(input + " is not offered here: Enter, i, x, q, ?"), text);
             assertEquals(3, text.split("Accept\\? \\[Enter\\]", -1).length - 1, text);
             assertEquals(1, sent(server, "/instruct").size(), text);
         }
@@ -2204,11 +2215,11 @@ class ControlDialoguesTest {
             var server = serveDecomposition(CUT);
             answerEach(keys.replace(' ', '\n') + "\n\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             assertEquals(List.of(), sent(server, "/instruct"));
             assertFalse(out.toString().contains("Accept? [Enter]"), out.toString());
-            assertTrue(out.toString().contains("Left [3/3] Decomposition of e. The draft is kept."), out.toString());
+            assertTrue(out.toString().contains("Left the decomposition of e. The draft is kept; epic decompose e continues it."), out.toString());
         }
 
         @Test
@@ -2218,10 +2229,10 @@ class ControlDialoguesTest {
             var number = Generators.integers(3, 999).next();
             answerEach(number + "\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             var text = out.toString();
-            assertTrue(text.contains(number + " is not offered here: 1-2, +, r, q, ?"), text);
+            assertTrue(text.contains(number + " is not offered here: Enter, 1-2, +, r, h, q, ?"), text);
             assertFalse(text.contains("k) keep   e) edit"), text);
         }
 
@@ -2232,10 +2243,10 @@ class ControlDialoguesTest {
             var input = Generators.letterStrings(8, 12).next();
             answerEach(input + "\n1\nb\nq\n");
 
-            assertEquals(0, decompose(context));
+            assertEquals(3, decompose(context));
 
             var text = out.toString();
-            assertTrue(text.contains(input + " is not offered here: 1, +, r, q, ?"), text);
+            assertTrue(text.contains(input + " is not offered here: Enter, 1, +, r, h, q, ?"), text);
             assertTrue(text.contains("Objective     \u2014"), text);
             assertTrue(text.contains("Workstream    WS-1 Reconnect"), text);
         }
@@ -2246,7 +2257,7 @@ class ControlDialoguesTest {
             var server = serveDecomposition(null, CUT);
             answerEach("");
 
-            assertEquals(0, decompose(context));
+            assertEquals(1, decompose(context));
 
             assertTrue(out.toString().contains("No decomposition is drafted for e yet."), out.toString());
             assertEquals(List.of(), sent(server, "/check"));
@@ -2350,7 +2361,7 @@ class ControlDialoguesTest {
 
             assertEquals(0, dialogue("plan", "p", "cancel"));
 
-            assertTrue(out.toString().contains("The reason is required."), out.toString());
+            assertTrue(out.toString().contains("A reason is required."), out.toString());
             assertEquals(List.of(), performed(server));
         }
 

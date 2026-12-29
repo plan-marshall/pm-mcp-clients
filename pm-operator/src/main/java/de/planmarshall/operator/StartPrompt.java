@@ -17,9 +17,13 @@ import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.UserInterruptException;
+import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptKeys;
+import de.planmarshall.operator.dialogue.PromptWrap;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -33,13 +37,14 @@ import de.planmarshall.operator.tui.Style;
 public final class StartPrompt {
 
     /** The suffix after every question, as the terminal client draws it. */
-    public static final String SUFFIX = "  " + Glyphs.CHEVRON + " ";
+    public static final String SUFFIX = "   " + Glyphs.CHEVRON + " ";
 
     /** The exit code of a run the operator interrupted with {@code Ctrl+C}. */
     public static final int EXIT_INTERRUPTED = 130;
 
     /** The operator left a choice before its done state ({@code q}): exit code 3. */
     public static final int EXIT_NOT_FINISHED = 3;
+    private static final String HELP = "?";
     private static final String EMPTY = "";
 
     private final OperatorContext context;
@@ -49,6 +54,7 @@ public final class StartPrompt {
     private final String locale;
     private final boolean noInput;
     private @Nullable LineReader reader;
+    private boolean quietLeave;
 
     /**
      * A prompt with one stream: a console or a view shows its refusals where it shows everything
@@ -126,7 +132,7 @@ public final class StartPrompt {
      * @param args the arguments
      */
     void line(String key, Map<String, ?> args) {
-        out.println(OperatorStyle.paintByLeadingGlyph(MessageCatalogue.format(locale, key, args), style));
+        out.println(OperatorStyle.paintByLeadingGlyph(fitted(MessageCatalogue.format(locale, key, args)), style));
         out.flush();
     }
 
@@ -138,7 +144,7 @@ public final class StartPrompt {
      * @param args the arguments
      */
     void line(Style.Role role, String key, Map<String, ?> args) {
-        out.println(style.paint(role, MessageCatalogue.format(locale, key, args)));
+        out.println(style.paint(role, fitted(MessageCatalogue.format(locale, key, args))));
         out.flush();
     }
 
@@ -148,7 +154,7 @@ public final class StartPrompt {
      * @param text the line
      */
     void raw(String text) {
-        out.println(OperatorStyle.paintByLeadingGlyph(text, style));
+        out.println(OperatorStyle.paintByLeadingGlyph(fitted(text), style));
         out.flush();
     }
 
@@ -159,8 +165,45 @@ public final class StartPrompt {
      * @param text the line
      */
     void raw(Style.Role role, String text) {
-        out.println(style.paint(role, text));
+        out.println(style.paint(role, fitted(text)));
         out.flush();
+    }
+
+    /**
+     * Opens the terminal of a dialogue that prints a page before its first question, so that the page
+     * is broken at the terminal's width as every later one is. A run that may ask nothing opens none.
+     */
+    void fitPages() {
+        if (asks()) {
+            reader();
+        }
+    }
+
+    /**
+     * A line broken between its words at the width of the terminal it is read on. Without an open
+     * terminal, as in a script or a pipe, a line stays one line.
+     */
+    String fitted(String text) {
+        var open = reader;
+        var columns = open != null ? open.getTerminal().getColumns() : 0;
+        return columns > 0 ? PromptWrap.betweenWords(ascii(text), columns) : text;
+    }
+
+    /**
+     * Says what a run that may ask nothing still needs: the option that answers the question
+     * ({@code 03-dialogues.adoc#no-input}), or, where no option does, that the dialogue has to ask.
+     *
+     * @param missing what stopped the run
+     * @param label   the human label of the dialogue
+     * @return the exit code
+     */
+    int needsChoice(MissingInputException missing, String label) {
+        if (missing.need().startsWith("--") || missing.need().startsWith("<") || missing.need().contains("|")) {
+            line(Style.Role.ATTENTION, "operator.common.needs_choice", Map.of("option", missing.need()));
+        } else {
+            line(Style.Role.ATTENTION, "operator.actions.stopped", Map.of("state", label));
+        }
+        return EXIT_NOT_FINISHED;
     }
 
     /**
@@ -233,9 +276,82 @@ public final class StartPrompt {
         requireAsk(state, need, entryId);
         var lineReader = reader();
         var question = MessageCatalogue.format(locale, key, args);
-        out.print((question.isEmpty() ? "" : style.paint(Style.Role.PLACE, question)) + SUFFIX);
-        out.flush();
-        return read(lineReader);
+        return read(lineReader, asked(question), null);
+    }
+
+    /**
+     * Asks a prompt by its keys until one of them is typed ({@code 03-dialogues.adoc#keys}): {@code ?}
+     * explains, an input that is not offered is answered with the keys that are, and nothing is sent for
+     * either; the leave key leaves.
+     *
+     * @param keys        the keys the prompt draws and takes
+     * @param state       the state id
+     * @param need        what the state needs
+     * @param entryId     the entry
+     * @param explanation what {@code ?} prints, or {@code null} where the keys say it all
+     * @return the key as {@link PromptKeys#match(String)} answers it, or the line where the prompt takes
+     *         another form beside its keys
+     * @throws StartLeftException when the operator left
+     */
+    String askKeys(PromptKeys keys, String state, String need, @Nullable String entryId,
+                        @Nullable String explanation) {
+        requireAsk(state, need, entryId);
+        var lineReader = reader();
+        while (true) {
+            var answer = read(lineReader, ascii(keys.line(lineReader.getTerminal().getColumns())), null);
+            var matched = keys.match(answer);
+            if (matched != null) {
+                return matched;
+            }
+            if (keys.leaves(answer)) {
+                throw new StartLeftException();
+            }
+            if (HELP.equals(answer)) {
+                raw(Style.Role.MUTED, explanation != null ? explanation
+                                    : MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of()));
+            } else if (keys.accepts(answer)) {
+                return answer;
+            } else if (keys.refusal() instanceof String refusal) {
+                raw(Style.Role.ATTENTION, refusal);
+            } else if (answer.isEmpty()) {
+                line(Style.Role.ATTENTION, "operator.dialogue.enter_no_default", Map.of());
+            } else {
+                line(Style.Role.ATTENTION, "operator.dialogue.not_offered",
+                                    Map.of("input", OutputSafety.stripControlSequences(answer), "offered", keys.offered()));
+            }
+        }
+    }
+
+    /** Leaves the line about leaving to the caller, which has sent an act and says what stays. */
+    void leaveQuietly() {
+        quietLeave = true;
+    }
+
+    /** @return whether the prompts of this run leave the line about leaving to the caller */
+    public boolean leavesQuietly() {
+        return quietLeave;
+    }
+
+    /**
+     * Asks as {@link #askKeys} does, for a verb that asks one question and has no dialogue of its own: where
+     * the question is left, it says so here, and the verb ends with the exit code of the exception.
+     *
+     * @param keys        the keys the prompt draws and takes
+     * @param label       the key of the catalogue that names what was asked
+     * @param explanation what {@code ?} prints
+     * @return the key, or the line of the other form the prompt takes
+     * @throws StartLeftException when the operator left; its line is printed
+     */
+    String askOnce(PromptKeys keys, String label, String explanation) {
+        var named = MessageCatalogue.format(locale, label, Map.of());
+        try {
+            return askKeys(keys, named, named, null, explanation);
+        } catch (InterruptException _) {
+            throw InterruptException.announcedAt(out, locale, label);
+        } catch (StartLeftException left) {
+            left.leave(out, locale, named);
+            throw new StartLeftException(true);
+        }
     }
 
     /**
@@ -250,10 +366,7 @@ public final class StartPrompt {
     String askRaw(String question, String state, String need, @Nullable String entryId) {
         requireAsk(state, need, entryId);
         var lineReader = reader();
-        var rendered = (question.isEmpty() ? "" : style.paint(Style.Role.PLACE, question)) + SUFFIX;
-        out.print(ascii(rendered));
-        out.flush();
-        return read(lineReader);
+        return read(lineReader, asked(question), null);
     }
 
     /**
@@ -284,9 +397,7 @@ public final class StartPrompt {
                         @Nullable String prefill) {
         requireAsk(state, need, entryId);
         var lineReader = reader();
-        out.print(ascii(rendered));
-        out.flush();
-        return read(lineReader, prefill);
+        return read(lineReader, ascii(rendered), prefill);
     }
 
     /**
@@ -309,7 +420,67 @@ public final class StartPrompt {
     }
 
     /**
-     * Asks for a reason, which an acceptance records.
+     * Asks for the operator's own words in one line: the prompt names the leave key and {@code ?} beside
+     * its label, the leave key leaves and {@code ?} explains and asks again.
+     *
+     * @param label       what is asked
+     * @param state       the state id
+     * @param need        what the state needs
+     * @param entryId     the entry
+     * @param explanation what {@code ?} prints, or {@code null} where the label says it all
+     * @return the trimmed answer, empty where Enter was typed alone
+     * @throws StartLeftException when the operator left
+     */
+    String askField(String label, String state, String need, @Nullable String entryId,
+                        @Nullable String explanation) {
+        return askField(label, state, need, entryId, explanation, null);
+    }
+
+    /**
+     * Asks for the operator's own words in one line, at a field where an empty line is an answer of its
+     * own: the prompt then says what {@code Enter} does, as every prompt that takes it.
+     *
+     * @param label       what is asked
+     * @param state       the state id
+     * @param need        what the state needs
+     * @param entryId     the entry
+     * @param explanation what {@code ?} prints, or {@code null} where the label says it all
+     * @param enter       what {@code Enter} alone does, or {@code null} where it does nothing
+     * @return the trimmed answer, empty where Enter was typed alone
+     * @throws StartLeftException when the operator left
+     */
+    String askField(String label, String state, String need, @Nullable String entryId,
+                        @Nullable String explanation, @Nullable String enter) {
+        while (true) {
+            requireAsk(state, need, entryId);
+            var lineReader = reader();
+            var line = fieldLine(enter == null ? label : label + PromptWrap.SEPARATOR + enter + "? [Enter]");
+            // Wrapped between its keys at the width of the terminal that reads it, never inside one.
+            // The mark stands behind the last row; a terminal that names no width leaves none here either.
+            var answer = read(lineReader, asked(PromptWrap.betweenKeys(line,
+                                lineReader.getTerminal().getColumns() - SUFFIX.length())), null);
+            if (ChoicePrompt.isLeave(locale, answer)) {
+                throw new StartLeftException();
+            }
+            if (!HELP.equals(answer)) {
+                return answer;
+            }
+            raw(Style.Role.MUTED, explanation != null ? explanation
+                                : MessageCatalogue.format(locale, "operator.dialogue.field_explain", Map.of()));
+        }
+    }
+
+    /**
+     * @param label what is asked
+     * @return the prompt of a line of the operator's own words, with the leave key and {@code ?}
+     */
+    String fieldLine(String label) {
+        return String.join(PromptWrap.SEPARATOR, label, ChoicePrompt.leaveKey(locale) + ") "
+                            + MessageCatalogue.format(locale, "operator.dialogue.leave", Map.of()), HELP);
+    }
+
+    /**
+     * Asks for a reason, which an acceptance records, until one is given.
      *
      * @param state   the state id
      * @param need    what the state needs
@@ -317,7 +488,14 @@ public final class StartPrompt {
      * @return the reason
      */
     String askReason(String state, String need, @Nullable String entryId) {
-        return ask("start.source.reason", Map.of(), state, need, entryId);
+        while (true) {
+            var reason = askField(MessageCatalogue.format(locale, "start.source.reason", Map.of()), state, need,
+                                entryId, null);
+            if (!reason.isEmpty()) {
+                return reason;
+            }
+            line(Style.Role.ATTENTION, "operator.actions.end.reason_required", Map.of());
+        }
     }
 
     /**
@@ -336,28 +514,21 @@ public final class StartPrompt {
         }
     }
 
+    private String asked(String question) {
+        return ascii((question.isEmpty() ? "" : style.paint(Style.Role.PLACE, question)) + SUFFIX);
+    }
+
     /**
      * Reads one line and trims it. The reader is handed in so the caller opens it — and answers
      * JLine's terminal probe — before it draws its question, never after the operator started typing.
      *
-     * @param reader the open line reader
+     * @param reader  the open line reader
+     * @param prompt  the prompt the reader draws
+     * @param prefill optional initial line buffer, or {@code null}
      * @return the trimmed answer
      */
-    private static String read(LineReader reader) {
-        return read(reader, null);
-    }
-
-    private static String read(LineReader reader, @Nullable String prefill) {
-        try {
-            var line = prefill != null && !prefill.isEmpty()
-                                ? reader.readLine("", null, (Character) null, prefill)
-                                : reader.readLine();
-            return Objects.requireNonNullElse(line, EMPTY).trim();
-        } catch (UserInterruptException _) {
-            throw new InterruptException();
-        } catch (EndOfFileException _) {
-            throw new StartLeftException();
-        }
+    private String read(LineReader reader, String prompt, @Nullable String prefill) {
+        return readRaw(reader, prompt, prefill).trim();
     }
 
     /**
@@ -369,11 +540,13 @@ public final class StartPrompt {
      * @param prefill  optional initial line buffer, or {@code null}
      * @return the line, untrimmed
      */
-    private static String readRaw(LineReader reader, String prompt, @Nullable String prefill) {
+    private String readRaw(LineReader reader, String prompt, @Nullable String prefill) {
+        // A pasted text of several lines is one line to the editor: each of its lines stands behind the dialogue's mark.
+        reader.setVariable(LineReader.SECONDARY_PROMPT_PATTERN, ascii(SUFFIX));
         try {
             var line = prefill != null && !prefill.isEmpty()
-                                ? reader.readLine(prompt, null, (Character) null, prefill)
-                                : reader.readLine(prompt);
+                                ? reader.readLine(PromptKeys.drawn(prompt), null, (Character) null, prefill)
+                                : reader.readLine(PromptKeys.drawn(prompt));
             return Objects.requireNonNullElse(line, EMPTY);
         } catch (UserInterruptException _) {
             throw new InterruptException();
@@ -399,6 +572,17 @@ public final class StartPrompt {
         return prompt;
     }
 
+    /**
+     * @param context  the operator context
+     * @param out      the output of the verb
+     * @param terminal the terminal the verb holds
+     * @param locale   the interface locale
+     * @return the prompt of a verb on that terminal
+     */
+    static StartPrompt on(OperatorContext context, PrintWriter out, Terminal terminal, String locale) {
+        return sharing(context, out, LineReaderBuilder.builder().terminal(terminal).build(), locale);
+    }
+
     /** @return whether the verb may ask nothing ({@code --no-input}) */
     public boolean noInput() {
         return noInput;
@@ -419,7 +603,8 @@ public final class StartPrompt {
                 try {
                     reader = LineReaderBuilder.builder().terminal(context.createTerminal()).build();
                 } catch (IOException e) {
-                    throw new IllegalStateException("cannot open the terminal: " + e.getMessage(), e);
+                    throw new IllegalStateException(MessageCatalogue.format(locale, "operator.dialogue.no_terminal",
+                                        Map.of("reason", OutputSafety.stripControlSequences(OperatorRefusedException.screenText(e, locale)))), e);
                 }
             }
             return reader;
@@ -427,26 +612,67 @@ public final class StartPrompt {
     }
 
     /**
-     * The run stopped because the operator left the dialogue. A caller that must tell {@code Ctrl+C}
-     * from {@code q} catches {@link InterruptException} first.
+     * The run stopped because the operator left the dialogue ({@code q} or the end of the input). Every
+     * dialogue ends such a run with {@link #leave(PrintWriter, String, String)}: one line and one exit
+     * code ({@code doc/design/terminal-client/01-commands.adoc#exit-codes}).
      */
     public static class StartLeftException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
+        private final boolean announced;
+
         public StartLeftException() {
+            this(false);
+        }
+
+        /**
+         * @param announced whether the prompt that was left already said where it stopped
+         */
+        public StartLeftException(boolean announced) {
             super();
+            this.announced = announced;
+        }
+
+        /**
+         * @return the exit code of a run that was left this way
+         */
+        public int exitCode() {
+            return EXIT_NOT_FINISHED;
+        }
+
+        /**
+         * Says where the dialogue stopped and that nothing was sent ({@code 03-dialogues.adoc#keys}),
+         * unless the prompt that was left said it.
+         *
+         * @param out    the output of the dialogue
+         * @param locale the interface locale
+         * @param label  the human label of the dialogue
+         * @return the exit code
+         */
+        int leave(PrintWriter out, String locale, String label) {
+            return leaveWith(out, MessageCatalogue.format(locale, "operator.dialogue.left", Map.of("state", label)));
+        }
+
+        /**
+         * @param out  the output of the dialogue
+         * @param line the rendered line that says where the dialogue stopped
+         * @return the exit code
+         */
+        int leaveWith(PrintWriter out, String line) {
+            if (!announced) {
+                out.println(line);
+                out.flush();
+            }
+            return exitCode();
         }
     }
 
     /**
      * The operator interrupted the run with {@code Ctrl+C}, which the exit-code table of the terminal
-     * client gives {@link #EXIT_INTERRUPTED}: a caller that leaves on {@code q} catches this class
-     * first and leaves with that status instead.
+     * client gives {@link #EXIT_INTERRUPTED}.
      */
     public static final class InterruptException extends StartLeftException {
         private static final long serialVersionUID = 1L;
-
-        private final boolean announced;
 
         public InterruptException() {
             this(false);
@@ -456,8 +682,12 @@ public final class StartPrompt {
          * @param announced whether the prompt that was interrupted already said where it stopped
          */
         public InterruptException(boolean announced) {
-            super();
-            this.announced = announced;
+            super(announced);
+        }
+
+        @Override
+        public int exitCode() {
+            return EXIT_INTERRUPTED;
         }
 
         /**
@@ -473,32 +703,6 @@ public final class StartPrompt {
             var interrupt = new InterruptException();
             interrupt.leave(out, locale, MessageCatalogue.format(locale, label, Map.of()));
             return new InterruptException(true);
-        }
-
-        /**
-         * Says where the dialogue stopped and that nothing was sent ({@code 03-dialogues.adoc#keys}),
-         * unless the interrupted prompt said it.
-         *
-         * @param out    the output of the dialogue
-         * @param locale the interface locale
-         * @param label  the human label of the dialogue
-         * @return {@link #EXIT_INTERRUPTED}
-         */
-        int leave(PrintWriter out, String locale, String label) {
-            return leaveWith(out, MessageCatalogue.format(locale, "operator.dialogue.left", Map.of("state", label)));
-        }
-
-        /**
-         * @param out  the output of the dialogue
-         * @param line the rendered line that says where the dialogue stopped
-         * @return {@link #EXIT_INTERRUPTED}
-         */
-        int leaveWith(PrintWriter out, String line) {
-            if (!announced) {
-                out.println(line);
-                out.flush();
-            }
-            return EXIT_INTERRUPTED;
         }
     }
 

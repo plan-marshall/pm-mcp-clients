@@ -110,40 +110,6 @@ final class StartRenderer {
     }
 
     /**
-     * The prompt of the sources step in one row: every kind of source the entry offers with its
-     * key, the chat where the entry offers it, Enter once the list can continue, the removal once a
-     * source exists, back where the entry's links carry it, and the explanation. A key that does nothing in the entry's state is not named.
-     *
-     * @param entry the entry
-     * @param back  whether the entry's links carry {@code back}
-     * @return the row, its segments {@link #SEPARATOR} apart
-     */
-    String sourcesPrompt(EntryResource entry, boolean back) {
-        var keys = new StringJoiner(SEPARATOR);
-        for (var offer : entry.kindOffers()) {
-            if (offer.available()) {
-                keys.add(text("start.source.option", Map.of("key", keyOf(offer.kind()),
-                                    "source", kindLabel(offer.kind()))));
-            }
-        }
-        if (entry.chatAvailable()) {
-            keys.add(text("start.source.option", Map.of("key", key("operator.actions.key.chat"),
-                                "source", text("start.sources.chat", Map.of()))));
-        }
-        if (entry.canContinue()) {
-            keys.add(text("start.sources.enter", Map.of("label", text("start.sources.continue", Map.of()))));
-        }
-        if (!entry.sources().isEmpty()) {
-            keys.add(text("start.sources.remove_one", Map.of("key", key(KEY_REMOVE_ONE))));
-        }
-        if (back) {
-            keys.add(text("start.sources.back", Map.of("key", key("operator.key.back"))));
-        }
-        keys.add(text("start.sources.help", Map.of()));
-        return keys.toString();
-    }
-
-    /**
      * @param catalogueKey the catalogue key of a mnemonic
      * @return the mnemonic of the interface language
      */
@@ -180,8 +146,6 @@ final class StartRenderer {
         }
         renderReadyValues(ready, typedTitle, typedId);
         renderEpicValues(ready);
-        prompt.raw("  " + style.paint(Style.Role.PLACE,
-                            text("start.ready.prompt", Map.of("kind", entry.kind().wireValue()))));
     }
 
     private void renderReadyValues(StartReadyResource ready, @Nullable String typedTitle, @Nullable String typedId) {
@@ -259,7 +223,6 @@ final class StartRenderer {
         for (int index = 1; index <= parameters.size(); index++) {
             renderParameter(index, parameters.get(index - 1));
         }
-        prompt.raw("  " + text("start.recipe.parameters_prompt", Map.of("range", "1-" + parameters.size())));
     }
 
     private void renderParameter(int index, RecipeParameter parameter) {
@@ -301,8 +264,6 @@ final class StartRenderer {
             prompt.raw("  " + text("start.adopt.option", Map.of("key", index, "epic", sanitize(epic.epicId()))));
             index++;
         }
-        prompt.raw("  " + text("start.adopt.new", Map.of()));
-        prompt.raw("  " + text("start.sources.help", Map.of()));
     }
 
     /**
@@ -317,9 +278,6 @@ final class StartRenderer {
                             "file", sanitize(failure.file() != null ? failure.file() : ""),
                             "detail", sanitize(failure.detail() != null ? failure.detail() : "")));
         prompt.raw(Style.Role.DANGER, reason);
-        prompt.raw("  " + text("start.adopt.failed.retry", Map.of()) + SEPARATOR
-                            + text("start.adopt.failed.back", Map.of()) + SEPARATOR
-                            + text("start.adopt.failed.abandon", Map.of()));
     }
 
     /**
@@ -458,7 +416,7 @@ final class StartRenderer {
 
     /**
      * Renders the reason of each kind of source that does not combine with the list; the kinds that
-     * do are named by the prompt ({@link #sourcesPrompt(EntryResource, boolean)}).
+     * do are named by the prompt.
      *
      * @param entry the entry
      */

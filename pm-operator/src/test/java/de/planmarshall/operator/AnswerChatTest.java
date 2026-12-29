@@ -273,7 +273,7 @@ class AnswerChatTest {
         serve(planEnvelope(), answerProposal("merge main into the branch"));
         var code = run("en", "h\nr\nq\nl\n", "answer", "Q-007", "-i");
 
-        var asked = out.toString().split(Pattern.quote("Answer in these words?"), -1).length - 1;
+        var asked = terminalText.toString().split(Pattern.quote("Answer in these words?"), -1).length - 1;
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(requests.contains("POST " + chatPath() + "/proposal/reject"),
@@ -281,7 +281,7 @@ class AnswerChatTest {
                             () -> assertFalse(requests.contains("POST " + chatPath() + "/proposal/accept"),
                                                 requests.toString()),
                             () -> assertEquals(1, asked,
-                                                "the rejected proposal is not asked a second time: " + out));
+                                                "the rejected proposal is not asked a second time: " + terminalText));
     }
 
     @Test
@@ -465,7 +465,8 @@ class AnswerChatTest {
 
         var code = outcome.get();
         assertAll(
-                            () -> assertEquals(0, code == null ? -1 : code.exitCode(), "Ctrl+C leaves the chat: " + requests),
+                            () -> assertEquals(130, code == null ? -1 : code.exitCode(),
+                                                "Ctrl+C leaves the chat: " + requests),
                             () -> assertFalse(requests.contains("POST " + chatPath() + "/turns"),
                                                 requests.toString()));
     }

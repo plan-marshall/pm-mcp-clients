@@ -18,7 +18,6 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -47,6 +46,7 @@ import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TerminalCapability;
@@ -66,6 +66,8 @@ import de.planmarshall.operator.tui.TerminalCapability;
 final class WorkChatDialogue {
 
     private static final String STATE_ID = "control.chat";
+    private static final String CHAT_SCOPE_KEY = "control.chat.scope";
+    private static final String OTHER_PARAM = "other";
     private static final String KEY_SUBJECT = "subject";
     private static final String KEY_SCOPE = "scope";
     private static final String KEY_PLAN = "plan";
@@ -74,9 +76,6 @@ final class WorkChatDialogue {
     private static final String KEY_ENTRY = "entry";
     private static final String KEY_CHAT_LEFT = "operator.actions.chat.left";
     private static final String KEY_CHAT_NEW_COMMAND = "operator.actions.chat.new_command";
-    private static final String KEY_NOT_OFFERED = "operator.dialogue.not_offered";
-    private static final String KEY_INPUT = "input";
-    private static final String KEY_OFFERED = "offered";
     private static final String FINDING_CHANGED_SINCE = "chat.finding.changed_since";
     private static final String FINDING_ALREADY_QUEUED = "chat.finding.already_queued";
     private static final String ROLE_OPERATOR = ChatTurn.AUTHOR_OPERATOR;
@@ -116,7 +115,6 @@ final class WorkChatDialogue {
         private @Nullable String before;
         private List<String> starters = List.of();
         private boolean startersActive;
-        private @Nullable String knowsSignature;
         private final Map<String, NoticeProgress> noticeProgress = new LinkedHashMap<>();
         private final Map<String, List<String>> foldedNoticeLines = new LinkedHashMap<>();
         private final Map<String, OpenTarget> statusTargets = new LinkedHashMap<>();
@@ -323,7 +321,7 @@ final class WorkChatDialogue {
         var outcome = runDetailed(context, prompt, kind, subjectId, displaySubject, carrierSubject, ended);
         var target = outcome.openTarget();
         if (target != null) {
-            ActionSupport.open(context, prompt.out(), target);
+            ActionSupport.open(context, prompt.out(), prompt.reader().getTerminal(), target);
         }
         return outcome.exitCode();
     }
@@ -392,18 +390,21 @@ final class WorkChatDialogue {
                                 Map.of()));
             prompt.out().flush();
             return new Outcome(StartDialogue.EXIT_MISSING_INPUT, null, null, false);
-        } catch (StartPrompt.InterruptException _) {
-            // The chat is one of the view's other dialogues (04-console.adoc#console-dialogue-handoff):
-            // q and Ctrl+C both leave it back to the view, and nothing is sent. Whoever opened the
-            // chat reads on, so the key of that Ctrl+C must not reach it as a second one.
+        } catch (StartPrompt.InterruptException interrupt) {
+            // Whoever opened the chat reads on, so the key of that Ctrl+C must not reach it as a second one.
             InterruptKey.takeAfterInterrupt(prompt.reader().getTerminal());
-            return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer, dialogue.decisionClosed);
+            dialogue.sayLeft();
+            return new Outcome(interrupt.exitCode(), dialogue.openRequest, dialogue.proposedAnswer,
+                                dialogue.decisionClosed);
         } catch (StartPrompt.StartLeftException _) {
-            prompt.out().println(MessageCatalogue.format(prompt.locale(), KEY_CHAT_LEFT,
-                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(dialogue.carrierSubject))));
-            prompt.out().flush();
+            // A chat owes nothing: leaving it is how it is done.
+            dialogue.sayLeft();
             return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer, dialogue.decisionClosed);
         }
+    }
+
+    private void sayLeft() {
+        prompt.line(KEY_CHAT_LEFT, Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
     }
 
     /**
@@ -419,7 +420,7 @@ final class WorkChatDialogue {
                             new StartPrompt(context, out, context.clientEnvironment().locale(), true),
                             chat.subject().kind().wireValue(), chat.subject().id(), null, null, false);
         boolean endedChat = chat.scope() == ChatScopeKind.ARCHIVE;
-        dialogue.showTranscript(chat, new ChatLoopState(endedChat));
+        dialogue.showTranscript(chat, new ChatLoopState(endedChat), false);
         var proposal = chat.proposal();
         if (proposal != null && chat.hasProposal()) {
             out.println(dialogue.proposalHeading(proposal, endedChat));
@@ -449,16 +450,19 @@ final class WorkChatDialogue {
         try (var follower = ChatStreamFollower.open(client, kind, subjectId, prompt.locale(),
                                  this::reprintKnows, streamListener, cursorControl())) {
             var chat = client.openChat(kind, subjectId);
+            // Decided once: the transcript leaves out the text of a reply only where the reply is followed.
+            var writing = isWriting(chat, follower);
+            var settled = follower.settleQueuedPieces(chat.id(), writing ? chat.turns().getLast() : null);
             var loop = new ChatLoopState(ended || chat.scope() == ChatScopeKind.ARCHIVE);
             synchronized (this) {
                 openChatId = chat.id();
                 activeLoop = loop;
                 showEarlyNotices(loop);
             }
-            showTranscript(chat, loop);
+            showTranscript(chat, loop, writing);
             seedAcceptedProposal(chat, loop.acceptedProposalTurnIds);
             try {
-                converse(chat, follower, loop);
+                converse(writing ? followOpenReply(chat, follower, settled, loop) : chat, follower, loop);
             } finally {
                 // However the chat ends or is left, no message follows that could carry what is still held.
                 tellHeldLinesNotSent(loop);
@@ -467,8 +471,37 @@ final class WorkChatDialogue {
         }
     }
 
+    /**
+     * Follows a reply the role is still writing when the chat opens: its text so far stands above, and it
+     * can be stopped or left as one that was asked for here.
+     */
+    private @Nullable ChatResource followOpenReply(ChatResource chat, ChatStreamFollower follower,
+                        ChatStreamFollower.OpenReply settled, ChatLoopState loop) {
+        var writing = chat.turns().getLast();
+        var outcome = follower.followOpenReply(prompt.reader(), chat.id(), writing, settled, loop.printedTurnIds);
+        holdOrLeave(outcome, loop);
+        return applySubmission(new TurnSubmission(client.readChatQuietly(kind, subjectId, chat), outcome.endedEvent(),
+                            outcome.completedRefs(), writing.turnId()), chat, loop);
+    }
+
+    private static boolean isWriting(ChatResource chat, ChatStreamFollower follower) {
+        return !chat.turns().isEmpty() && chat.turns().getLast().status() == TurnStatus.STREAMING && follower.isActive();
+    }
+
+    /** Keeps what was typed while the role wrote, and leaves where the operator left meanwhile. */
+    private static void holdOrLeave(ChatStreamFollower.Outcome outcome, ChatLoopState loop) {
+        // Held before anything else can end the step: a chat that is left still tells what it did not send.
+        loop.hold(outcome.heldLines(), outcome.halfTyped());
+        if (outcome.interrupted()) {
+            throw new StartPrompt.InterruptException();
+        }
+        if (outcome.leftDialogue()) {
+            throw new StartPrompt.StartLeftException();
+        }
+    }
+
     /** Goes on with the chat step by step until it ends. */
-    private void converse(ChatResource opened, ChatStreamFollower follower, ChatLoopState loop) throws IOException {
+    private void converse(@Nullable ChatResource opened, ChatStreamFollower follower, ChatLoopState loop) throws IOException {
         var chat = opened;
         while (chat != null) {
             reportProposalStateUpdates(chat, loop);
@@ -562,6 +595,8 @@ final class WorkChatDialogue {
                 // The end arrived after the message was read, or while a retry was asked: post nothing.
                 return new TurnSubmission(currentChat, endedBeforePosting, List.of(), null);
             }
+            prompt.raw(Style.Role.MUTED, "    " + MessageCatalogue.format(prompt.locale(), "operator.actions.chat.sending",
+                                Map.of("role", OutputSafety.stripControlSequences(currentChat.role().name()))));
             try {
                 if (follower.isActive()) {
                     return followActiveTurn(message, follower, currentChat, loop, clientTurnId);
@@ -571,7 +606,7 @@ final class WorkChatDialogue {
             } catch (IOException failure) {
                 prompt.raw(OperatorRefusedException.screenText(failure, prompt.locale()));
                 var retryTitle = MessageCatalogue.format(prompt.locale(), "common.action.retry", Map.of()) + "?";
-                if (!new ChoicePrompt(prompt, STATE_ID).title(retryTitle).askConsent()) {
+                if (!new ChoicePrompt(prompt, STATE_ID).leavingQuietly().title(retryTitle).askConsent()) {
                     return null;
                 }
             }
@@ -594,21 +629,14 @@ final class WorkChatDialogue {
         loop.printedTurnIds.add(accepted.turnId());
         var outcome = follower.followReply(prompt.reader(), currentChat.id(), accepted.turnId(),
                             currentChat.role().name(), loop.printedTurnIds);
-        // Held before anything else can end the step: a chat that is left still tells what it did not send.
-        loop.hold(outcome.heldLines(), outcome.halfTyped());
-        if (outcome.interrupted()) {
-            throw new StartPrompt.InterruptException();
-        }
-        if (outcome.leftDialogue()) {
-            throw new StartPrompt.StartLeftException();
-        }
+        holdOrLeave(outcome, loop);
         var refreshed = outcome.completedViaStream() || outcome.endedEvent() != null
                             ? client.readChatQuietly(kind, subjectId, currentChat)
                             : client.awaitReply(kind, subjectId, accepted.turnId(), currentChat);
         return new TurnSubmission(refreshed, outcome.endedEvent(), outcome.completedRefs(), accepted.turnId());
     }
 
-    private void showTranscript(ChatResource chat, ChatLoopState loop) {
+    private void showTranscript(ChatResource chat, ChatLoopState loop, boolean lastIsFollowed) {
         showHead(chat, loop.endedChat);
         loop.before = chat.before();
         if (chat.turns().isEmpty()) {
@@ -617,7 +645,9 @@ final class WorkChatDialogue {
         for (var turn : chat.turns()) {
             if (turn.status() == TurnStatus.STREAMING) {
                 loop.partialTurnIds.add(turn.turnId());
-                showTurn(turn, loop);
+                if (!lastIsFollowed || turn != chat.turns().getLast()) {
+                    showTurn(turn, loop);
+                }
             } else if (turn.kind() == TurnKind.NOTICE) {
                 // A notice is cumulative: the per-turn renderer shows its news and its references,
                 // even when the live listener already printed an earlier emission of the turn.
@@ -667,7 +697,9 @@ final class WorkChatDialogue {
         loop.startersActive = false;
         lines.add(escapedMessage(first));
         while (true) {
-            var next = prompt.askRaw("", STATE_ID, leaveHint, subjectId);
+            var hint = lines.size() == 1
+                                ? MessageCatalogue.format(prompt.locale(), "operator.actions.chat.empty_sends", Map.of()) : "";
+            var next = prompt.askInline("  " + hint + StartPrompt.SUFFIX, STATE_ID, leaveHint, subjectId);
             if (next.isBlank()) {
                 return String.join("\n", lines);
             }
@@ -802,7 +834,7 @@ final class WorkChatDialogue {
         args.put("role", OutputSafety.stripControlSequences(chat.role().name()));
         args.put(KEY_SCOPE, chat.scope().wireValue());
         if (chat.scope() == ChatScopeKind.ITEM || chat.scope() == ChatScopeKind.DECISION) {
-            args.put("item", OutputSafety.stripControlSequences(chat.subject().id()));
+            args.put("item", OutputSafety.stripControlSequences(questionIdPart()));
         }
         return args;
     }
@@ -836,9 +868,11 @@ final class WorkChatDialogue {
             loop.foldedNoticeLines.values().forEach(all::addAll);
             snapshot = List.copyOf(all);
         }
-        for (var line : snapshot) {
-            prompt.raw(line);
+        if (snapshot.isEmpty()) {
+            prompt.line("operator.actions.chat.no_changes", Map.of());
+            return;
         }
+        snapshot.forEach(prompt::raw);
     }
 
     /**
@@ -1031,7 +1065,7 @@ final class WorkChatDialogue {
                                                         : Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)),
                                     above);
             }
-            case ENTRY_CLOSED -> printEnded("control.chat.entry_closed", Map.of("outcome", "other"), above);
+            case ENTRY_CLOSED -> printEnded("control.chat.entry_closed", Map.of("outcome", OTHER_PARAM), above);
         }
     }
 
@@ -1064,12 +1098,6 @@ final class WorkChatDialogue {
         return command("operator.actions.key.open", "o");
     }
 
-    private String newConfirmPrompt(String title) {
-        return title + "   "
-                            + MessageCatalogue.format(prompt.locale(), "operator.actions.yes_no", Map.of())
-                            + " [Enter]";
-    }
-
     private boolean isNewCommand(String trimmedInput) {
         return newCommand().equalsIgnoreCase(trimmedInput);
     }
@@ -1088,42 +1116,44 @@ final class WorkChatDialogue {
                                 KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
         }
         var title = MessageCatalogue.format(prompt.locale(), "control.chat.new_confirm.title", Map.of());
-        var question = newConfirmPrompt(title);
-        while (true) {
-            var answer = prompt.askRaw(question, STATE_ID, title, subjectId);
-            if (Answers.isYes(answer)) {
-                client.endChat(kind, subjectId);
-                // What was typed for the chat that is over is no message of the new one.
-                tellHeldLinesNotSent(loop);
-                var reopened = client.openChat(kind, subjectId);
-                synchronized (this) {
-                    // The loop and the end state are reset before the id is published, so a notice or
-                    // an end of the new chat is neither read against the old id nor cleared again.
-                    endedWhileIdle = false;
-                    endedWhileIdleEvent = null;
-                    endedCausePrinted = false;
-                    loop.reset(reopened);
-                    openChatId = reopened.id();
-                }
-                prompt.line("control.chat.ended",
-                                    Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
-                showStarters(reopened, loop);
-                return reopened;
-            }
-            if (answer.isEmpty() || Answers.isNo(answer)) {
-                return null;
-            }
-            if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            prompt.line(KEY_NOT_OFFERED,
-                                Map.of(KEY_INPUT, TerminalSanitizer.sanitizeLine(answer),
-                                                    KEY_OFFERED, yesNoHint()));
-        }
+        var yes = MessageCatalogue.format(prompt.locale(), "operator.key.yes", Map.of());
+        var keys = PromptKeys.of(prompt.locale()).lead(title)
+                            .key(yes, MessageCatalogue.format(prompt.locale(), "operator.dialogue.yes", Map.of()))
+                            .onEnter(MessageCatalogue.format(prompt.locale(), "operator.key.no", Map.of()),
+                                                MessageCatalogue.format(prompt.locale(), "operator.dialogue.no", Map.of()));
+        var answer = prompt.askKeys(keys, STATE_ID, title, subjectId,
+                            MessageCatalogue.format(prompt.locale(), "operator.actions.chat.explain_new", Map.of()));
+        return yes.equals(answer) ? startNew(loop) : null;
     }
 
-    private String yesNoHint() {
-        return prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "j, n" : "y, n";
+    private ChatResource startNew(ChatLoopState loop) throws IOException {
+        synchronized (this) {
+            // This end is the operator's own and is said once, below: the stream's word of it is no news.
+            endedCausePrinted = true;
+        }
+        try {
+            client.endChat(kind, subjectId);
+        } catch (IOException failure) {
+            synchronized (this) {
+                endedCausePrinted = false;
+            }
+            throw failure;
+        }
+        // What was typed for the chat that is over is no message of the new one.
+        tellHeldLinesNotSent(loop);
+        var reopened = client.openChat(kind, subjectId);
+        synchronized (this) {
+            // The loop and the end state are reset before the id is published, so a notice or
+            // an end of the new chat is neither read against the old id nor cleared again.
+            endedWhileIdle = false;
+            endedWhileIdleEvent = null;
+            endedCausePrinted = false;
+            loop.reset(reopened);
+            openChatId = reopened.id();
+        }
+        prompt.line("control.chat.ended", Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
+        showStarters(reopened, loop);
+        return reopened;
     }
 
     private static void seedAcceptedProposal(ChatResource chat, Set<String> acceptedProposalTurnIds) {
@@ -1218,9 +1248,7 @@ final class WorkChatDialogue {
         if (decision == ProposalDecision.ACCEPT) {
             return acceptProposal(chat, proposal, loop);
         }
-        var rejectedChat = client.chatProposal(kind, subjectId, proposal.turnId(), false);
-        showUnprintedTurns(rejectedChat, loop);
-        return rejectedChat;
+        return reject(proposal, loop);
     }
 
     /**
@@ -1248,12 +1276,18 @@ final class WorkChatDialogue {
             return null;
         }
         if (decision == ProposalDecision.REJECT) {
-            var rejectedChat = client.chatProposal(kind, subjectId, proposal.turnId(), false);
-            showUnprintedTurns(rejectedChat, loop);
-            return rejectedChat;
+            return reject(proposal, loop);
         }
         var reset = confirmAndStartNew(proposal, loop);
         return reset != null ? reset : chat;
+    }
+
+    private ChatResource reject(ChatProposal proposal, ChatLoopState loop) throws IOException {
+        var rejected = client.chatProposal(kind, subjectId, proposal.turnId(), false);
+        prompt.raw(Style.Role.MUTED, "  " + Glyphs.DASH + " "
+                            + MessageCatalogue.format(prompt.locale(), "control.chat.rejected", Map.of()));
+        showUnprintedTurns(rejected, loop);
+        return rejected;
     }
 
     private @Nullable ChatResource acceptProposal(ChatResource chat, ChatProposal proposal,
@@ -1278,8 +1312,7 @@ final class WorkChatDialogue {
                 prompt.line("operator.actions.chat.follow_up_opened_no_project", Map.of());
             }
             tellHeldLinesNotSent(loop);
-            prompt.line(KEY_CHAT_LEFT,
-                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
+            sayLeft();
             return null;
         }
         ChatResource answered;
@@ -1372,7 +1405,7 @@ final class WorkChatDialogue {
         }
         var boundary = applies != null && applies.key().endsWith("after_task");
         prompt.line(Style.Role.DONE, "operator.actions.chat.accepted",
-                            Map.of("when", boundary ? "boundary" : "other"));
+                            Map.of("when", boundary ? "boundary" : OTHER_PARAM));
         if (boundary) {
             showQueuedRevisionStatus(updated, loop);
         }
@@ -1410,9 +1443,7 @@ final class WorkChatDialogue {
             var reset = confirmAndStartNew(proposal, loop);
             return reset != null ? reset : chat;
         }
-        var rejectedChat = client.chatProposal(kind, subjectId, proposal.turnId(), false);
-        showUnprintedTurns(rejectedChat, loop);
-        return rejectedChat;
+        return reject(proposal, loop);
     }
 
     /**
@@ -1518,29 +1549,33 @@ final class WorkChatDialogue {
         var question = MessageCatalogue.format(prompt.locale(), questionKey(loop, answerProposal), Map.of());
         var rejectKey = MessageCatalogue.format(prompt.locale(), "operator.actions.key.reject", Map.of());
         var yesKey = MessageCatalogue.format(prompt.locale(), "operator.key.yes", Map.of());
-        var keys = MessageCatalogue.format(prompt.locale(), held ? "operator.actions.accept_reject_held"
-                            : "operator.actions.accept_reject", Map.of("key", rejectKey, "yes", yesKey));
-        while (true) {
-            var answer = prompt.askRaw(question + " " + keys, STATE_ID, question, subjectId);
-            if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            var decision = decisionOf(answer, yesKey, rejectKey, held);
-            if (decision != null) {
-                return decision;
-            }
-            if (answer.isEmpty()) {
-                prompt.line(Style.Role.ATTENTION, "operator.actions.chat.held_not_accepted",
-                                    Map.of("key", rejectKey, "yes", yesKey, "leave", leaveKey()));
-            } else {
-                // Any other input is answered with one line and the proposal is asked again; only the leave
-                // key leaves the chat (design Dialogues, links as keys).
-                prompt.line(Style.Role.ATTENTION,
-                                    "?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
-                                    Map.of(KEY_INPUT, TerminalSanitizer.sanitizeLine(answer), KEY_OFFERED,
-                                                        yesKey + ", " + rejectKey + ", " + leaveKey() + ", ?"));
-            }
+        var keys = PromptKeys.of(prompt.locale());
+        if (held) {
+            keys.lead(question).key(yesKey, MessageCatalogue.format(prompt.locale(), "operator.dialogue.yes", Map.of()))
+                                .accepting(this::isNewCommand)
+                                .refusing(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.held_not_accepted",
+                                                    Map.of("key", rejectKey, "yes", yesKey, "leave", leaveKey())));
+        } else {
+            // The yes of the language accepts too, as it does while a typed line is held.
+            keys.asking(question).accepting(line -> line.equalsIgnoreCase(yesKey) || isNewCommand(line))
+                                .refusing(answerFirst("enter", rejectKey, yesKey));
         }
+        var answer = askProposalKeys(keys, rejectKey, question);
+        if (rejectKey.equals(answer)) {
+            return ProposalDecision.REJECT;
+        }
+        return isNewCommand(answer) ? ProposalDecision.NEW : ProposalDecision.ACCEPT;
+    }
+
+    private String askProposalKeys(PromptKeys keys, String rejectKey, String need) {
+        return prompt.askKeys(keys.key(rejectKey, MessageCatalogue.format(prompt.locale(), "operator.actions.chat.reject",
+                                                Map.of())), STATE_ID, need, subjectId,
+                            MessageCatalogue.format(prompt.locale(), "operator.actions.chat.explain_proposal", Map.of()));
+    }
+
+    private String answerFirst(String accept, String rejectKey, String yesKey) {
+        return MessageCatalogue.format(prompt.locale(), "operator.actions.chat.answer_first",
+                            Map.of("accept", accept, "key", rejectKey, "yes", yesKey, "leave", leaveKey()));
     }
 
     private static String questionKey(ChatLoopState loop, boolean answerProposal) {
@@ -1548,20 +1583,6 @@ final class WorkChatDialogue {
             return "operator.decision.chat_use_words";
         }
         return loop.endedChat ? "operator.actions.chat.follow_up" : "operator.actions.chat.accept";
-    }
-
-    /**
-     * @param held whether a line typed before the read-back is held, so that {@code Enter} accepts nothing
-     * @return what the answer decides, or {@code null} when it decides nothing
-     */
-    private @Nullable ProposalDecision decisionOf(String answer, String yesKey, String rejectKey, boolean held) {
-        if (answer.isEmpty() ? !held : answer.equalsIgnoreCase(yesKey)) {
-            return ProposalDecision.ACCEPT;
-        }
-        if (answer.equalsIgnoreCase(rejectKey)) {
-            return ProposalDecision.REJECT;
-        }
-        return isNewCommand(answer.trim()) ? ProposalDecision.NEW : null;
     }
 
     /** Prints the held lines where the chat ends, is left or gives way to a new one: no message carries them. */
@@ -1577,31 +1598,13 @@ final class WorkChatDialogue {
                             ? "operator.actions.chat.follow_up"
                             : "operator.actions.chat.accept", Map.of());
         var rejectKey = MessageCatalogue.format(prompt.locale(), "operator.actions.key.reject", Map.of());
-        var rejectLabel = MessageCatalogue.format(prompt.locale(), "operator.actions.chat.reject", Map.of());
-        var question = rejectOnlyQuestion(rejectKey, rejectLabel);
-        while (true) {
-            var answer = prompt.askRaw(question, STATE_ID, title, subjectId);
-            if (answer.equalsIgnoreCase(rejectKey)) {
-                return ProposalDecision.REJECT;
-            }
-            if (isNewCommand(answer.trim())) {
-                return ProposalDecision.NEW;
-            }
-            if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
-                throw new StartPrompt.StartLeftException();
-            }
-            prompt.line(Style.Role.ATTENTION, "?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
-                                Map.of(KEY_INPUT, TerminalSanitizer.sanitizeLine(answer), KEY_OFFERED,
-                                                    rejectKey + ", " + leaveKey() + ", ?"));
-        }
-    }
-
-    private String rejectOnlyQuestion(String rejectKey, String rejectLabel) {
-        return rejectKey + ") " + rejectLabel + "   ?";
+        var answer = askProposalKeys(PromptKeys.of(prompt.locale()).accepting(this::isNewCommand)
+                            .refusing(answerFirst(OTHER_PARAM, rejectKey, "")), rejectKey, title);
+        return isNewCommand(answer) ? ProposalDecision.NEW : ProposalDecision.REJECT;
     }
 
     private String leaveKey() {
-        return prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
+        return ChoicePrompt.leaveKey(prompt.locale());
     }
 
     private boolean isDecisionChat() {
@@ -1646,29 +1649,40 @@ final class WorkChatDialogue {
         var scope = switch (chat.scope()) {
             case EPIC -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.epic", Map.of());
             case ARCHIVE -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.archive", Map.of());
-            case ENTRY -> MessageCatalogue.format(prompt.locale(), "control.chat.scope",
+            case ENTRY -> MessageCatalogue.format(prompt.locale(), CHAT_SCOPE_KEY,
                                 Map.of(KEY_SCOPE, ChatScopeKind.ENTRY.wireValue()));
-            case DECISION -> MessageCatalogue.format(prompt.locale(), "control.chat.scope",
+            case DECISION -> MessageCatalogue.format(prompt.locale(), CHAT_SCOPE_KEY,
                                 Map.of(KEY_SCOPE, ChatScopeKind.DECISION.wireValue(), "item", questionIdPart()));
-            default -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.plan", Map.of());
+            case DRAFT, REGISTER, ITEM -> MessageCatalogue.format(prompt.locale(), CHAT_SCOPE_KEY,
+                                Map.of(KEY_SCOPE, chat.scope().wireValue(), "item",
+                                                    OutputSafety.stripControlSequences(questionIdPart())));
+            case PLAN -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.plan", Map.of());
         };
         var headSubject = switch (kind) {
             case KEY_ENTRY -> displaySubject;
-            case "plan-decision", "epic-decision", "entry-decision", "workspace-decision" -> scopeIdPart();
+            case "plan-decision", "epic-decision", "entry-decision", "workspace-decision",
+                "epic-register" -> scopeIdPart();
+            case "epic-draft" -> subjectId;
+            case "epic-item" -> subjectId.substring(0, subjectId.indexOf('/'));
             default -> chat.subject().id();
         };
         prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.chat.head",
                             Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(headSubject),
                                                 "role", OutputSafety.stripControlSequences(chat.role().name()),
-                                                KEY_SCOPE, scope))
-                            + "   " + prompt.paint(Style.Role.MUTED,
-                            MessageCatalogue.format(prompt.locale(), "operator.actions.chat_leave",
-                                                Map.of())));
+                                                KEY_SCOPE, scope)) + leaveHint(chat));
         showKnows(chat.role().name(), chat.context());
         if (endedChat) {
             prompt.raw(Style.Role.MUTED, "  " + MessageCatalogue.format(prompt.locale(),
                                 "operator.actions.chat.read_only", Map.of()));
         }
+    }
+
+    /** What leaves the chat; while a proposal is open an empty line accepts it, and its prompt names the key. */
+    private String leaveHint(ChatResource chat) {
+        var proposal = chat.proposal();
+        return proposal != null && proposal.isOpen(false) ? ""
+                            : "   " + prompt.paint(Style.Role.MUTED,
+                            MessageCatalogue.format(prompt.locale(), "operator.actions.chat_leave", Map.of()));
     }
 
     /**
@@ -1802,14 +1816,14 @@ final class WorkChatDialogue {
             }
         }
         printStatusLine(Glyphs.PAUSED, String.join(DOT, parts), openHint());
-        var target = new OpenTarget("hold", ownerId(), id);
+        var target = new OpenTarget("epic".equals(kind) ? "epic-hold" : "hold", ownerId(), id);
         loop.statusTargets.put(id, target);
         loop.lastStatusTarget = target;
     }
 
     private List<HoldRecord> holdsQuietly() {
         try {
-            return client.holds(ownerId());
+            return "epic".equals(kind) ? List.of() : client.holds(ownerId());
         } catch (IOException _) {
             return List.of();
         }
@@ -1851,7 +1865,7 @@ final class WorkChatDialogue {
             case "abandon" -> "plan abandon " + id;
             case "settings" -> "config <aspect> --plan " + id;
             case "next_plan" -> "epic next " + id;
-            case "auto" -> "epic auto " + id;
+            case "auto" -> "epic auto " + id + " on|off";
             case "decompose" -> "epic decompose " + id;
             case "archive" -> "epic archive " + id;
             case "cancel_epic" -> "epic cancel " + id;

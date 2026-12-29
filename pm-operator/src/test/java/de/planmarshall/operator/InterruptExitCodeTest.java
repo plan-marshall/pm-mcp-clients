@@ -43,6 +43,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * {@code Ctrl+C} at a prompt of a dialogue the full-screen views open ({@code CLI-CC-S-01}): the
@@ -84,6 +86,7 @@ class InterruptExitCodeTest {
         fixture.writeToken(Generators.letterStrings(16, 32).next());
         virtual = VirtualScreenTerminal.create(160, 40);
         out = new StringWriter();
+        virtual.alsoWriteTo(out);
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
         context = new OperatorContext(env, fixture.base().getParent(), true,
@@ -150,6 +153,35 @@ class InterruptExitCodeTest {
         assertEquals(130, code, out.toString());
         assertLeftOnce("Left the pause. Nothing was sent.");
         assertNoAct(server);
+    }
+
+    @ParameterizedTest(name = "about ended work: {0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("the chat a view opened: Ctrl+C leads back to the view as q does")
+    void chatOfTheViewInterrupt(boolean ended) throws Exception {
+        var chatId = "C-" + Generators.integers(1, 99).next();
+        fixture.start((request, response) -> {
+            if (request.target().endsWith("/actions")) {
+                response.json(200, "{\"subject_id\":\"" + subject + "\",\"subject_kind\":\"plan\",\"state\":\"running\","
+                                    + "\"actions\":[{\"action\":\"chat\",\"available\":true}]}");
+            } else if (("/api/v1/plans/" + subject + "/chat").equals(request.target())) {
+                response.json(200, "{\"id\":\"" + chatId + "\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                    + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                    + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                    + "\"turns\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        virtual.typeOnceShown(out::toString, "you   \u203a", "\u0003");
+
+        var code = ended
+                            ? OperatorActions.chatAboutEnded(context, new PrintWriter(out), "plan", subject)
+                            : OperatorActions.run(context, new PrintWriter(out), "plan", subject, "chat", null, null);
+
+        assertEquals(0, code, out.toString());
+        assertLeftOnce("Left the chat; it stays with " + subject + ".");
     }
 
     @Test

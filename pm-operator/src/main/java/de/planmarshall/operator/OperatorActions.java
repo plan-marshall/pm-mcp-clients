@@ -42,8 +42,10 @@ public final class OperatorActions {
      */
     public static int run(OperatorContext context, PrintWriter out, String kind, String id, String action,
                         @Nullable EpicResource epic, @Nullable String holdId) throws IOException {
-        return WorkActionDialogue.run(context, out, kind, id, action, false,
+        var code = WorkActionDialogue.run(context, out, kind, id, action, false,
                             new WorkActionDialogue.ActContext(epic, holdId));
+        // The chat is another dialogue of the view: a Ctrl+C in it leads back to the view, as its leave key does.
+        return "chat".equals(action) ? ActionSupport.leaveBack(code) : code;
     }
 
     /**
@@ -99,6 +101,7 @@ public final class OperatorActions {
                         throws IOException {
         // The dialogue accepts the follow-up on the runtime, which opens the start and names no way
         // to the entry: it says so and nothing is started a second time here (PLAN-161, D2).
-        return WorkChatDialogue.run(context, out, kind, id, true, false);
+        // A Ctrl+C in it leads back to the view that opened it, as the leave key does.
+        return ActionSupport.leaveBack(WorkChatDialogue.run(context, out, kind, id, true, false));
     }
 }

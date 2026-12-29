@@ -97,6 +97,7 @@ class ReviewPromoteEditTest {
         fixture.writeToken("test-token");
         virtual = VirtualScreenTerminal.create(160, 40);
         out = new StringWriter();
+        virtual.alsoWriteTo(out);
         statement = Generators.letterStrings(30, 30).next();
         rule = Generators.letterStrings(12, 24).next();
         ruleAfter = rule + " " + Generators.letterStrings(8, 24).next();
@@ -223,8 +224,8 @@ class ReviewPromoteEditTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @CsvSource(delimiter = '|', value = {"en | d | q | The reason is required.",
-                        "de | l | v | Der Grund ist erforderlich."})
+    @CsvSource(delimiter = '|', value = {"en | d | q | A reason is required.",
+                        "de | l | v | Ein Grund ist noetig."})
     @DisplayName("a drop without a reason is asked again, and only the reason is sent (TE-167)")
     void dropNeedsAReason(String locale, String drop, String leave, String line) throws Exception {
         var reason = Generators.letterStrings(8, 20).next();

@@ -318,9 +318,9 @@ class AnswerLosesNothingTest {
                 var code = dialogue(terminal, QUESTION);
                 await(terminal, "h) chat");
                 terminal.type("h\n");
-                await(terminal, "you", 2);
+                awaitChat(terminal);
                 left.set(true);
-                terminal.type("\n");
+                terminal.type("q\n");
 
                 await(terminal, "l) later", 2);
                 var held = count(out + terminal.rawOutput(), "Answer once the reply has finished.");
@@ -350,8 +350,8 @@ class AnswerLosesNothingTest {
                 var code = dialogue(terminal, QUESTION, Map.of("PM_MCP_HOME", tempDir.resolve("home").toString()));
                 await(terminal, "h) chat");
                 terminal.type("h\n");
-                await(terminal, "you", 2);
-                terminal.type("\n");
+                awaitChat(terminal);
+                terminal.type("q\n");
                 await(terminal, "Answer once the reply has finished.");
                 fixture.stop();
                 // Each input that is not offered reads the hold again before the prompt stands there once more.
@@ -552,9 +552,9 @@ class AnswerLosesNothingTest {
                 var code = dialogue(terminal, QUESTION);
                 await(terminal, "h) chat");
                 terminal.type("h\n");
-                await(terminal, "you", 2);
+                awaitChat(terminal);
                 chatLeft.set(true);
-                terminal.type("\n");
+                terminal.type("q\n");
                 await(terminal, "Answer once the reply has finished.");
                 terminal.type("q\n");
 
@@ -624,10 +624,20 @@ class AnswerLosesNothingTest {
             var code = dialogue(terminal, QUESTION);
             await(terminal, "h) chat");
             terminal.type("h\n");
-            // The chat prints the operator's earlier message and then its own prompt.
-            await(terminal, "you", 2);
-            terminal.type("\n");
+            awaitChat(terminal);
+            terminal.type("q\n");
             return code;
+        }
+
+        /**
+         * While the role writes, the chat's own prompt offers to stop the reply or to leave it running; a
+         * chat whose events do not come through cannot follow the reply and asks for a message.
+         */
+        private void awaitChat(VirtualScreenTerminal terminal) {
+            assertTrue(waitFor(() -> {
+                var shown = terminal.rawOutput();
+                return shown.contains("leave: the reply goes on") || shown.contains("you   \u203a");
+            }), "the chat did not open: " + out + terminal.rawOutput());
         }
 
         private AtomicInteger dialogue(VirtualScreenTerminal terminal, String id) {

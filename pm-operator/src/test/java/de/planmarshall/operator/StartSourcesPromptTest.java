@@ -48,7 +48,7 @@ class StartSourcesPromptTest {
 
     /** The rendered text without its colours and with every wrap of the prompt taken back, so a row can be matched at any width. */
     private static String unwrapped(String rendered) {
-        return rendered.replaceAll("\\u001B\\[[0-9;]*m", "").replaceAll("\\n {2}(?=\\S\\) |Enter\\) |\\? {2}›)", "   ");
+        return rendered.replaceAll("\\u001B\\[[0-9;]*m", "").replaceAll("\\R(?=\\S\\) |\\? {3}\u203a)", "   ");
     }
 
     @Nested
@@ -61,8 +61,8 @@ class StartSourcesPromptTest {
             var rendered = plan("q\n");
 
             assertAll(
-                                () -> assertTrue(unwrapped(rendered).contains("  d) Description   f) Documents   i) Issue"
-                                                    + "   l) Lesson   c) Local changes   p) Pull request   ?  › "), rendered),
+                                () -> assertTrue(unwrapped(rendered).contains("d) Description   f) Documents   i) Issue"
+                                                    + "   l) Lesson   c) Local changes   p) Pull request   q) leave   ?   › "), unwrapped(rendered)),
                                 () -> assertFalse(rendered.contains("Continue"), rendered),
                                 () -> assertFalse(rendered.contains("\n?  ›"), rendered));
         }
@@ -74,7 +74,8 @@ class StartSourcesPromptTest {
 
             var rendered = plan("d\n" + description + "\n\nq\n");
 
-            assertTrue(unwrapped(rendered).contains("h) Chat   Enter) Continue   x) remove one   ?  › "), rendered);
+            assertTrue(unwrapped(rendered).contains("Continue? [Enter]   d) Description   f) Documents   i) Issue   l) Lesson"
+                                + "   c) Local changes   p) Pull request   h) Chat   x) remove one   q) leave   ?   › "), unwrapped(rendered));
         }
 
         @Test
@@ -85,12 +86,10 @@ class StartSourcesPromptTest {
             var rendered = plan(GERMAN, "b\n" + description + "\n\nv\n");
 
             assertAll(
-                                () -> assertTrue(unwrapped(rendered).contains("  b) Beschreibung   d) Dokumente   i) Issue"
-                                                                        + "   l) Lesson   a) Lokale Änderungen   p) Pull Request   ?  › "),
-                                                    rendered),
+                                () -> assertTrue(unwrapped(rendered).contains("Weiter? [Enter]   b) Beschreibung   d) Dokumente   i) Issue"
+                                                    + "   l) Lesson   a) Lokale Änderungen   p) Pull Request"
+                                                    + "   t) Chat   x) entferne eine   v) verlassen   ?   › "), unwrapped(rendered)),
                                 () -> assertTrue(rendered.contains(description), rendered),
-                                () -> assertTrue(unwrapped(rendered).contains(
-                                                    "t) Chat   Enter) Weiter   x) eines entfernen   ?  › "), rendered),
                                 () -> assertFalse(rendered.contains("nicht angeboten"), rendered));
         }
 
@@ -109,8 +108,8 @@ class StartSourcesPromptTest {
                                 "add", "--project", PROJECT, "--entry", "ent-3f9a2c41").rendered();
 
             assertAll(
-                                () -> assertTrue(rendered.contains("e) entfernen"), rendered),
-                                () -> assertFalse(rendered.contains("r) entfernen"), rendered),
+                                () -> assertTrue(rendered.contains("e) entferne sie"), rendered),
+                                () -> assertFalse(rendered.contains("r) entferne"), rendered),
                                 () -> assertFalse(rendered.contains("e wird hier nicht angeboten"), rendered));
         }
     }
