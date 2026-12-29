@@ -205,3 +205,8 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 - PLAN-UI3-3 depends on PLAN-UI3-5 to -13 since the cut.
 - PLAN-UI3-2's landing message is `complete: false`: the fact `runbook_lane` is missing (found 2026-12-28).
   [keep: owed_outside — the message is written by plan-marshall's runbook lane]
+
+## Settled entries moved 2026-12-29, after the landing of PLAN-UI3-5
+
+- PLAN-40 lands in three parts, the first without the web app (#1024). Until its part 2 is on `main`, the browser suite does not match the mock there: PLAN-UI3-5 merges `main` and runs that suite. Trigger: part 2 merged; then PLAN-UI3-4, -11 and -12 become free.
+  [keep: open_item — sequence between two running plans]

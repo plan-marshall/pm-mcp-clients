@@ -35,6 +35,8 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
    - What: In `pm-api`, the mock and the terminal, which writes words for each class.
    - Findings:
      - CR2-213 (minor): `config check` ends in bare class names
+   - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
+     - `credentials_file_invalid` (500, documentation #299, `01-processes-and-transport.adoc:265`) has no code in `ApiErrorCode` and no text in either client.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -56,11 +58,12 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
 - The web app's catalogue settings wait for a design.
 - **The probe of a harness's version belongs to the runtime** (`02-operator-channel.adoc:164`). Until it serves one, the deviation stands in the implementation watch and the landing lists the ask (CC-087).
 - CC-004 names verbs of the specification that no command has. `waive`, `decline`, `unwaive` and `waivers` are not built (the operator, 2026-12-27), `kit` and the export of the log of decisions wait for a plan of their own.
+- **The profiles map no tool call of a real line** (`claude.json:69-72`, `opencode.json:67-70`; L3-6 of PLAN-40), so in a run both clients would show no tool row. A call inside a message cannot be selected by the top-level kind: core has to answer first, and the question is not filed. If the answer is there when this plan starts, the mapping and a test on a recorded line belong to it.
 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 70, and about 76 with deliverable 5. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 74, and about 80 with deliverable 5. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -128,6 +131,10 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleNotice.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ConsolePrompt.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/resource/ApiErrorCode.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/resource/ErrorTextsTest.java`
+- OBSERVED: `pm-api/src/main/resources/messages/error.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/error.de.properties`
 
 ## Dependencies and Sequencing
 
