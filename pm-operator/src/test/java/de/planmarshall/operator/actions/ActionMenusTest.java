@@ -200,7 +200,7 @@ class ActionMenusTest {
     void epic() {
         var menu = ActionMenus.epic("en",
                             actions("epic", "running", null, "next", "auto", "common_files", "decompose",
-                                                "findings", "watches", "chat", "archive", "cancel"),
+                                                "findings", "watches", "chat", "archive", "cancel"), null,
                             new ActionMenus.EpicLabels("relay-token-store", List.of(), true, 2, 3, 5), "row");
         var labels = menu.entries().stream().map(TuiMenuEntry::label).toList();
         assertTrue(labels.get(0).contains("Next plan: relay-token-store"), labels.toString());
@@ -225,7 +225,7 @@ class ActionMenusTest {
         offered.add(ActionAvailability.enabled("next"));
         offered.add(ActionAvailability.disabled("archive", "the ledger is landing"));
         var menu = ActionMenus.epic("en",
-                            new WorkActions("subject", "epic", "landing", null, null, null, offered),
+                            new WorkActions("subject", "epic", "landing", null, null, null, offered), null,
                             new ActionMenus.EpicLabels(null, List.of("relay-docs waits: overlap with relay-auth-v2"),
                                                 false, 0, 0, 0), null);
         assertTrue(menu.entries().get(0).label().contains("No plan can start"), menu.entries().get(0).label());
@@ -247,9 +247,9 @@ class ActionMenusTest {
     }
 
     @Test
-    @DisplayName("a landing offers retry, its pull request, and giving up the removal")
+    @DisplayName("the landing of a removal offers retry, its pull request, and giving up the removal")
     void landing() {
-        var menu = ActionMenus.landing("en", "remediation", "landing_failed", "landing:remediation");
+        var menu = ActionMenus.landing("en", "remediation", "removal", "landing:remediation");
         assertEquals(3, menu.entries().size());
         assertTrue(menu.entries().get(0).label().startsWith("Retry"));
         assertTrue(menu.entries().get(1).label().startsWith("Show the pull request"));
@@ -258,9 +258,9 @@ class ActionMenusTest {
     }
 
     @Test
-    @DisplayName("a landing that did not fail offers retry and its pull request, never giving up the removal")
-    void heldLanding() {
-        var menu = ActionMenus.landing("en", "remediation", "condition", null);
+    @DisplayName("the landing of a unit offers retry and its pull request, never giving up a removal it does not have")
+    void unitLanding() {
+        var menu = ActionMenus.landing("en", "remediation", "unit", null);
 
         var actions = menu.entries().stream().map(TuiMenuEntry::action).toList();
         assertEquals(List.of("retry", HoldActs.SHOW_PR), actions);
@@ -268,21 +268,45 @@ class ActionMenusTest {
     }
 
     @Test
-    @DisplayName("a plan's hold never offers the acts of a landing or of an epic")
-    void planHoldWithoutLandingActs() {
-        var menu = ActionMenus.plan("en", actions("plan", "held", "condition", "pause"),
-                            hold("retry", HoldActs.SHOW_PR, HoldActs.GIVE_UP_REMOVAL, HoldActs.CANCEL_EPIC), null, null);
+    @DisplayName("an epic's menu offers the acts its hold names, in their order, and no others (CC-039)")
+    void epicHoldActsComeFromTheRecord() {
+        var menu = ActionMenus.epic("en", actions("epic", "held", "overdue", "chat", "cancel"),
+                            hold(HoldActs.OBSERVE_NOW, HoldActs.CANCEL_EPIC),
+                            new ActionMenus.EpicLabels(null, List.of(), false, 0, 0, 0), null);
+
+        var actions = menu.entries().stream().map(TuiMenuEntry::action).toList();
+        assertEquals(List.of(HoldActs.OBSERVE_NOW, HoldActs.CANCEL_EPIC, "chat"), actions);
+    }
+
+    @Test
+    @DisplayName("an epic keeps its own end when its hold does not offer one (CC-039)")
+    void epicKeepsItsEndBesideAHoldWithoutOne() {
+        var menu = ActionMenus.epic("en", actions("epic", "held", "stalled", "cancel"), hold("retry"),
+                            new ActionMenus.EpicLabels(null, List.of(), false, 0, 0, 0), null);
+
+        var actions = menu.entries().stream().map(TuiMenuEntry::action).toList();
+        assertEquals(List.of("retry", "cancel"), actions);
+    }
+
+    @Test
+    @DisplayName("an act or an action the client has no words for is left out, never shown by its wire name (CC-130)")
+    void unknownActsAreLeftOut() {
+        var unknown = "rewind_" + Generators.letterStrings(3, 8).next();
+        var menu = ActionMenus.plan("en", actions("plan", "held", "condition", unknown, "pause"), hold(unknown, "retry"),
+                            null, null);
 
         var actions = menu.entries().stream().map(TuiMenuEntry::action).toList();
         assertEquals(List.of("retry", "pause"), actions);
     }
 
     @Test
-    @DisplayName("an action the client has no label for keeps the runtime's name")
-    void unknownActionKeepsItsName() {
-        var menu = ActionMenus.plan("en", actions("plan", "running", null, "rewind"), null, null, null);
+    @DisplayName("two entries with one key both stay, the second with a free letter of its label (CC-130)")
+    void aTakenKeyGivesWay() {
+        var menu = ActionMenus.plan("en", actions("plan", "held", "condition", "pause"),
+                            hold(HoldActs.END_PLAN, HoldActs.ABORT), null, null);
 
-        assertEquals("rewind", menu.entries().getFirst().label());
+        var triggers = menu.entries().stream().map(TuiMenuEntry::trigger).toList();
+        assertEquals(List.of("x", "b", "p"), triggers);
     }
 
     @Test
@@ -297,7 +321,7 @@ class ActionMenusTest {
     @Test
     @DisplayName("the review entries of an epic without new findings or open watches carry no count")
     void reviewsWithoutCounts() {
-        var menu = ActionMenus.epic("en", actions("epic", "running", null, "findings", "watches"),
+        var menu = ActionMenus.epic("en", actions("epic", "running", null, "findings", "watches"), null,
                             new ActionMenus.EpicLabels("next-plan", List.of(), false, 0, 0, 0), null);
 
         var labels = menu.entries().stream().map(TuiMenuEntry::label).toList();

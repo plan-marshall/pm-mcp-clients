@@ -44,7 +44,7 @@ class PauseDialogueIT {
             assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
 
             assertTrue(session.screenText().contains("Nothing was sent."), session.screenText());
-            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertEquals(3, session.exitCode(), session.rawOutput());
             harness.assertNoAct();
         }
     }
@@ -79,7 +79,7 @@ class PauseDialogueIT {
             assertTrue(session.screenText().contains("fix-relay pausing after the task"),
                                 session.screenText());
             assertEquals(0, session.exitCode(), session.rawOutput());
-            harness.assertAct("POST", "/api/v1/plans/fix-relay/pause");
+            harness.assertAct("POST", "/api/v1/plans/fix-relay/actions/pause");
         }
     }
 }

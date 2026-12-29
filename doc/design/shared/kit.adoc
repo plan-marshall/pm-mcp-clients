@@ -71,7 +71,7 @@ The step `ecosystems` of the machine's onboarding, and an aspect of the machine 
 * *Grouped by ecosystem*, in the order the machine chose them, `general` last but one and `docs` last. An item without an ecosystem (one only roles and states name) is listed under _Other_.
 * *A row*: the item's name, its kind, its origin (`shipped`, or the source with its pin, or `project: <name>` for a project's own skill), its `provides`, and how many projects and epics have it switched on. A status shows only where it is not `active`: `refused` with its reason, `update available` with the new pin, `untrusted` for an item the operator accepted after a suspicious verdict, `switched off` and `replaced` for a shipped one.
 * *One step away from a row* (`kit.item-choose`): its labels per axis, its digest and licence, its verdicts, the projects and epics that use it, and the acts _Update…_ (asks for the new pin, filled in where one is known), _Remove…_, and for a shipped item _Switch off_ or _Replace…_; a shipped item offers no edit.
-* *Add…* opens the intake (<<intake>>). *Check for releases* runs `kit.check` and marks each item with a newer release and the age of its pin; nothing changes by it. *Technologies* lists the vocabulary of the machine's ecosystems and offers _Add technology…_ (<<technology>>).
+* *Add…* opens the intake (<<intake>>). *Check for releases* runs `kit.check` and marks each item with a newer release and the age of its pin; nothing changes by it. *Look for releases daily* asks the consent `check_kit_updates` (link:consents.adoc#updates[Consents, The Kinds]); while it is remembered the line reads `Releases are looked for daily` (`kit.check.daily`) with the time of the last lookup, and the consent is withdrawn in the list of remembered consents. *Technologies* lists the vocabulary of the machine's ecosystems and offers _Add technology…_ (<<technology>>).
 * *Removing* asks first, naming the server's credential that goes with it. It is refused with `item_in_use` while a project or an epic has the item switched on; the refusal names them, each one step away.
 
 [#intake]
@@ -155,6 +155,7 @@ The form asks for the source; the intake then runs its steps and stops only wher
 * *A proposed technology* the vocabulary lacks is shown with its detection rule, to be accepted into the vocabulary or not.
 * *Refused at the confirmation*: an ecosystem the machine lacks (`ecosystem_not_on_machine`, with the way to add it in <<ecosystems>>), and a name another item holds (`name_taken`).
 * *An update* shows the same dialogue with the change against the recorded digests above it: the files added, removed, and changed, and the changed lines of each. For a server it names the tools it no longer offers with the projects and epics that lose them, and for an item a role names, the roles that stay unqualified until they are graded again.
+* [[update-remember]]*Don't ask again*: the confirmation of an update is the default. It carries one choice, unchecked, named for the type of the item: `Don't ask again for skills`, `… for MCP servers`, or `… for the skills of {project}` (`kit.update.remember`); confirmed with it, the consent of that type is remembered (link:consents.adoc#updates[Consents, The Kinds]), and the terminal offers the same as an answer of its prompt beside _confirm_. From then on an update of that type whose intake raises nothing is applied without the dialogue: the screening found nothing, the item is not untrusted, its name, purpose and licence are the recorded ones, no tool a project or an epic uses is gone, and no role names the item. The labels stay as the operator confirmed them. It is told by a report, `Fancy MCP updated to 1.04` (link:reports.adoc#kinds[Reports]). An update that raises anything stays `update available` with what was raised below the row (`kit.update.raised`), and _Update…_ opens the dialogue as before; a refused item always asks.
 
 [#technology]
 == Adding a Technology
@@ -261,6 +262,22 @@ Keys of the area `kit`, shared by both clients (link:texts-and-languages.adoc#ke
 |`kit.item.update`
 |Update…
 |Aktualisieren…
+
+|`kit.update.remember`
+|Don't ask again for {type, select, skill {skills} server {MCP servers} other {the skills of {project}}}
+|Für {type, select, skill {Skills} server {MCP-Server} other {die Skills von {project}}} nicht mehr fragen
+
+|`kit.update.raised`
+|Not updated by itself: {reasons}
+|Nicht von selbst aktualisiert: {reasons}
+
+|`kit.check.daily_ask`
+|Look for releases daily
+|Täglich nach Versionen suchen
+
+|`kit.check.daily`
+|Releases are looked for daily · last {when}
+|Versionen werden täglich gesucht · zuletzt {when}
 
 |`kit.item.remove`
 |Remove…

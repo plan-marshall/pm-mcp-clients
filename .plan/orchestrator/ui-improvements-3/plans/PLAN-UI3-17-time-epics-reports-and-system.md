@@ -86,7 +86,7 @@ Plans F and G of the design review for the terminal, joined with the findings on
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
 8. **A disk that is almost full, and `reports unread`**
-   - What: Follow-ups 3 and 4 of the T3 Code comparison (#1028), the terminal's part: `04-console.adoc` (`disk_short`, `operator.console.badge.disk_short`), `system.adoc`, `reports.adoc#undo-read`, `24-reports.adoc`. The kind, the route, the event and the mock come from PLAN-UI3-12.
+   - What: Follow-ups 3 and 4 of the T3 Code comparison (#1028), the terminal's part: `04-console.adoc` (`disk_short`, `operator.console.badge.disk_short`), `system.adoc`, `reports.adoc#undo-read`, `24-reports.adoc`. Also `kit_refused` (#1041): badge and notice in `04-console.adoc`, group _This machine_ in `15-overview.adoc`. The kinds, the route, the event and the mock come from PLAN-UI3-12.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: against the mock's scenario with a short disk: the notice, the badge in both numbers and the way to `system`, gone when the disk recovers; `reports read` prints the command that takes it back with the ids it read, and `reports unread` makes exactly those unread; a list open in the console follows `report.unread` (evidence order: `test-first`).

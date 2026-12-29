@@ -819,11 +819,20 @@ public final class ConsoleNotice {
         if (address == null || channel == null || channel.isBlank() || CHANNEL_CLI.equalsIgnoreCase(channel)) {
             return null;
         }
-        return style.paint(Style.Role.MUTED,
-                            DASH + MessageCatalogue.format(locale,
-                                                "operator.console.question.answered_elsewhere_channel",
-                                                Map.of(ID, TerminalSanitizer.sanitizeLine(address.id()),
-                                                                    CHANNEL, channelText(locale, channel))));
+        return style.paint(Style.Role.MUTED, answeredElsewhere(locale, address.id(), channel));
+    }
+
+    /**
+     * The same line for the answer dialogue, whose prompt the event closed.
+     *
+     * @param locale  the interface locale
+     * @param id      the id of the decision
+     * @param channel the wire name of the channel the answer came through
+     * @return the line
+     */
+    static String answeredElsewhere(String locale, String id, String channel) {
+        return DASH + MessageCatalogue.format(locale, "operator.console.question.answered_elsewhere_channel",
+                            Map.of(ID, TerminalSanitizer.sanitizeLine(id), CHANNEL, channelText(locale, channel)));
     }
 
     /**

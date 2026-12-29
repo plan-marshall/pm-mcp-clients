@@ -12,6 +12,7 @@ package de.planmarshall.operator.actions;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -29,9 +30,9 @@ import de.planmarshall.operator.tui.TuiMenuEntry;
  * <p>The entries follow what the runtime offers: only an action it lists is shown, and a disabled
  * one keeps the reason the runtime names. The decision a waiting plan waits for comes first, named
  * by the runtime's decisions read because the actions resource does not carry it
- * ({@code doc/design/terminal-client/19-actions.adoc#full-screen}); the acts of a hold come next and
- * are taken from the hold record, so a hold that clears or gains an act changes the menu without a
- * new client release.
+ * ({@code doc/design/terminal-client/19-actions.adoc#full-screen}); the acts of a plan's or an epic's hold
+ * come next and are taken from the hold record. An act the catalogue has no label or key for is left out:
+ * its name on the wire is no text for a person.
  */
 public final class ActionMenus {
 
@@ -61,47 +62,56 @@ public final class ActionMenus {
      * @param hold         the plan's hold, or {@code null} when it has none
      * @param openDecision the decision a waiting plan waits for, or {@code null}
      * @param rowId        the row the menu is drawn below, or {@code null}
-     * @return the plan's menu
+     * @return the plan's menu, or {@code null} where the runtime offers no action this client knows
      */
-    public static ActionsMenu plan(String locale, WorkActions actions, @Nullable HoldRecord hold,
+    public static @Nullable ActionsMenu plan(String locale, WorkActions actions, @Nullable HoldRecord hold,
                         @Nullable String openDecision, @Nullable String rowId) {
         var entries = new ArrayList<TuiMenuEntry>();
         var used = new HashSet<String>();
         addDecision(entries, used, locale, actions.state(), openDecision);
         boolean holdEnds = false;
         if (hold != null) {
-            holdEnds = addHoldActs(entries, used, locale, hold);
+            holdEnds = addHoldActs(entries, used, locale, hold, HoldActs.END_PLAN);
         }
         for (var availability : actions.actions()) {
             var action = availability.action();
             if (holdEnds && (ACTION_CANCEL.equals(action) || "abandon".equals(action))) {
                 continue;
             }
-            add(entries, used, availability, planLabel(locale, action), locale);
+            var label = planLabel(locale, action);
+            if (label != null) {
+                add(entries, used, availability, label, locale);
+            }
         }
-        return new ActionsMenu(actions.subjectId(), ActionsMenu.Subject.PLAN, rowId, entries);
+        return entries.isEmpty() ? null
+                            : new ActionsMenu(actions.subjectId(), ActionsMenu.Subject.PLAN, rowId, entries);
     }
 
     /**
      * @param locale   the interface locale
      * @param actions  the actions the runtime offers for the epic
+     * @param hold     the epic's hold, or {@code null} when it has none
      * @param labels   the epic facts the menu's labels are built from
      * @param rowId    the row the menu is drawn below, or {@code null}
-     * @return the epic's menu
+     * @return the epic's menu, or {@code null} where the runtime offers no action this client knows
      */
-    public static ActionsMenu epic(String locale, WorkActions actions, EpicLabels labels,
-                        @Nullable String rowId) {
+    public static @Nullable ActionsMenu epic(String locale, WorkActions actions, @Nullable HoldRecord hold,
+                        EpicLabels labels, @Nullable String rowId) {
         var entries = new ArrayList<TuiMenuEntry>();
         var used = new HashSet<String>();
-        boolean holdCancels = addEpicHoldActs(entries, used, locale, actions.holdKind());
+        boolean holdCancels = hold != null && addHoldActs(entries, used, locale, hold, HoldActs.CANCEL_EPIC);
         for (var availability : actions.actions()) {
             var action = availability.action();
             if (holdCancels && ACTION_CANCEL.equals(action)) {
                 continue;
             }
-            add(entries, used, availability, epicLabel(locale, action, labels), locale);
+            var label = epicLabel(locale, action, labels);
+            if (label != null) {
+                add(entries, used, availability, label, locale);
+            }
         }
-        return new ActionsMenu(actions.subjectId(), ActionsMenu.Subject.EPIC, rowId, entries);
+        return entries.isEmpty() ? null
+                            : new ActionsMenu(actions.subjectId(), ActionsMenu.Subject.EPIC, rowId, entries);
     }
 
     /**
@@ -140,17 +150,18 @@ public final class ActionMenus {
     /**
      * @param locale   the interface locale
      * @param landingId the id of the alongside landing
-     * @param holdKind the kind of hold, or {@code null}
+     * @param kind     what lands: {@code unit}, or {@code removal} for a move's removal from git
      * @param rowId    the row the menu is drawn below, or {@code null}
-     * @return the landing's menu
+     * @return the landing's menu: the runtime serves no hold record of a landing beside a plan, so its acts
+     *         are those of its kind
      */
-    public static ActionsMenu landing(String locale, String landingId, @Nullable String holdKind,
+    public static ActionsMenu landing(String locale, String landingId, @Nullable String kind,
                         @Nullable String rowId) {
         var entries = new ArrayList<TuiMenuEntry>();
         var used = new HashSet<String>();
         addHoldAct(entries, used, locale, ACTION_RETRY);
         addHoldAct(entries, used, locale, HoldActs.SHOW_PR);
-        if ("landing_failed".equals(holdKind)) {
+        if ("removal".equals(kind)) {
             addHoldAct(entries, used, locale, HoldActs.GIVE_UP_REMOVAL);
         }
         return new ActionsMenu(landingId, ActionsMenu.Subject.LANDING, rowId, entries);
@@ -162,78 +173,53 @@ public final class ActionMenus {
             return;
         }
         var trigger = key(locale, ACTION_DECIDE);
-        if (!used.add(trigger)) {
-            throw new IllegalStateException("mnemonic " + trigger + " collides for " + ACTION_DECIDE);
-        }
+        used.add(trigger);
         entries.add(TuiMenuEntry.enabled(trigger, ACTION_DECIDE,
                             MessageCatalogue.format(locale, "operator.actions.decide",
                                                 Map.of("id", openDecision))));
     }
 
+    /**
+     * @param ownEnd the act that ends what the menu is of: the end of one plan of an epic stands beside the
+     *               epic's own end
+     * @return whether the hold's own acts end the menu's subject, so the menu does not offer that end twice
+     */
     private static boolean addHoldActs(List<TuiMenuEntry> entries, Set<String> used,
-                        String locale, HoldRecord hold) {
-        boolean ends = hold.offers(HoldActs.END_PLAN) || hold.offers(HoldActs.ABORT);
+                        String locale, HoldRecord hold, String ownEnd) {
         for (var act : hold.acts()) {
-            // A plan's hold never carries a landing's acts (show the pull request, give up the
-            // removal): those belong to a failed alongside landing or an epic's landing.
-            if (HoldActs.isLandingAct(act) || HoldActs.CANCEL_EPIC.equals(act)) {
-                continue;
-            }
             addHoldAct(entries, used, locale, act);
         }
-        return ends;
-    }
-
-    private static boolean addEpicHoldActs(List<TuiMenuEntry> entries, Set<String> used,
-                        String locale, @Nullable String holdKind) {
-        if (holdKind == null) {
-            return false;
-        }
-        switch (holdKind) {
-            case "landing_failed" -> {
-                addHoldAct(entries, used, locale, ACTION_RETRY);
-                addHoldAct(entries, used, locale, HoldActs.SHOW_PR);
-                addHoldAct(entries, used, locale, HoldActs.GIVE_UP_REMOVAL);
-            }
-            case "integrity_hold" -> {
-                addHoldAct(entries, used, locale, ACTION_RETRY);
-                addHoldAct(entries, used, locale, HoldActs.ACCEPT);
-            }
-            case "stalled" -> {
-                addHoldAct(entries, used, locale, ACTION_RETRY);
-                addHoldAct(entries, used, locale, "recycle");
-            }
-            case "overdue" -> {
-                addHoldAct(entries, used, locale, HoldActs.OBSERVE_NOW);
-                addHoldAct(entries, used, locale, HoldActs.CANCEL_RUN);
-            }
-            case "condition" -> {
-                addHoldAct(entries, used, locale, ACTION_RETRY);
-                addHoldAct(entries, used, locale, "grant");
-                addHoldAct(entries, used, locale, "add_credential");
-                addHoldAct(entries, used, locale, "raise_budget");
-            }
-            default -> addHoldAct(entries, used, locale, ACTION_RETRY);
-        }
-        addHoldAct(entries, used, locale, HoldActs.CANCEL_EPIC);
-        return true;
+        return hold.offers(HoldActs.ABORT) || hold.offers(ownEnd);
     }
 
     private static void addHoldAct(List<TuiMenuEntry> entries, Set<String> used,
                         String locale, String act) {
-        var trigger = key(locale, act);
-        if (!used.add(trigger)) {
-            throw new IllegalStateException("mnemonic " + trigger + " collides for " + act);
+        if (!HoldActs.isKnown(locale, act)) {
+            return;
         }
-        entries.add(TuiMenuEntry.enabled(trigger, act, holdLabel(locale, act)));
+        var label = HoldActs.label(locale, act);
+        entries.add(TuiMenuEntry.enabled(freeKey(used, key(locale, act), label), act, label));
+    }
+
+    /**
+     * @param used  the keys that are taken; the key this answers is added to them
+     * @param own   the act's own key
+     * @param label the act's label
+     * @return the act's own key, or where another entry of the menu has it, the first letter of the label
+     *         that is still free, so that no two entries answer to one key and none is lost; never {@code a},
+     *         which closes the menu
+     */
+    public static String freeKey(Set<String> used, String own, String label) {
+        if (used.add(own)) {
+            return own;
+        }
+        return label.toLowerCase(Locale.ROOT).chars().filter(Character::isLetter).mapToObj(Character::toString)
+                            .filter(letter -> !"a".equals(letter) && used.add(letter)).findFirst().orElse(own);
     }
 
     private static void add(List<TuiMenuEntry> entries, Set<String> used,
                         ActionAvailability availability, String label, String locale) {
-        var trigger = key(locale, availability.action());
-        if (!used.add(trigger)) {
-            throw new IllegalStateException("mnemonic " + trigger + " collides for " + availability.action());
-        }
+        var trigger = freeKey(used, key(locale, availability.action()), label);
         if (availability.available()) {
             entries.add(TuiMenuEntry.enabled(trigger, availability.action(), label));
         } else {
@@ -245,7 +231,7 @@ public final class ActionMenus {
         }
     }
 
-    private static String planLabel(String locale, String action) {
+    private static @Nullable String planLabel(String locale, String action) {
         return switch (action) {
             case "pause" -> text(locale, "control.plan.pause") + ELLIPSIS;
             case "start" -> text(locale, "control.plan.start");
@@ -254,11 +240,11 @@ public final class ActionMenus {
             case "abandon" -> text(locale, "control.plan.abandon") + ELLIPSIS;
             case "chat" -> text(locale, KEY_PLAN_CHAT) + ELLIPSIS;
             case "settings" -> text(locale, "control.plan.settings") + ELLIPSIS;
-            default -> action;
+            default -> null;
         };
     }
 
-    private static String epicLabel(String locale, String action, EpicLabels labels) {
+    private static @Nullable String epicLabel(String locale, String action, EpicLabels labels) {
         return switch (action) {
             case "next" -> labels.nextPlan() != null
                                 ? MessageCatalogue.format(locale, "control.epic.next",
@@ -275,16 +261,12 @@ public final class ActionMenus {
             case "chat" -> text(locale, KEY_PLAN_CHAT) + ELLIPSIS;
             case "archive" -> text(locale, "control.epic.archive") + ELLIPSIS;
             case ACTION_CANCEL -> text(locale, "control.epic.cancel") + ELLIPSIS;
-            default -> action;
+            default -> null;
         };
     }
 
     private static String count(String label, int count) {
         return count > 0 ? label + " (" + count + ")" : label;
-    }
-
-    private static String holdLabel(String locale, String act) {
-        return HoldActs.label(locale, act);
     }
 
     private static String key(String locale, String action) {

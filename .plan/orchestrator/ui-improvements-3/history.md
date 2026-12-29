@@ -210,3 +210,14 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - PLAN-40 lands in three parts, the first without the web app (#1024). Until its part 2 is on `main`, the browser suite does not match the mock there: PLAN-UI3-5 merges `main` and runs that suite. Trigger: part 2 merged; then PLAN-UI3-4, -11 and -12 become free.
   [keep: open_item — sequence between two running plans]
+
+## Settled entries moved 2026-12-29, after the landing of PLAN-UI3-14
+
+- The runtime must follow "Limit stays" (`over_scope` instead of `raise_scope`) and serve the title of an epic, a key for the reason of a refused act, the acts of an epic's hold, the subject of a chat's reference and the probe of a harness's version. Trigger: the landing of PLAN-UI3-14; the request to core needs the operator's word.
+  [keep: owed_outside — the runtime is core's]
+
+- `StartScriptTest` failed once in CI on 2026-12-24 (run 50788048752) without a cause. Trigger: it fails again; read the log before repeating the run.
+  [keep: open_item — no cause known]
+
+- ADR 003 still lists three questions as open that the documentation has taken over. A pointer in the ADR is the operator's call.
+  [keep: open_item — needs the operator's word]

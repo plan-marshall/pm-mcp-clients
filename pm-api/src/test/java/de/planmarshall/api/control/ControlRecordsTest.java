@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -238,8 +239,9 @@ class ControlRecordsTest {
         var empty = PlanActionRequest.empty();
         assertEquals(0, empty.toMap().size());
 
-        var epicRequest = PlanActionRequest.fromJson("{\"raise_scope\":true,\"with_plans\":false,\"custom\":7}");
-        assertEquals(Boolean.TRUE, epicRequest.raiseScope());
+        var epicRequest = PlanActionRequest.fromJson("{\"over_scope\":true,\"with_plans\":false,\"custom\":7}");
+        assertEquals(Set.of("custom"), epicRequest.extra().keySet(), "over_scope is a member of the act");
+        assertEquals(Boolean.TRUE, epicRequest.overScope());
         assertEquals(Boolean.FALSE, epicRequest.withPlans());
         assertEquals(7L, JsonTree.number(epicRequest.extra(), "custom").longValue());
     }
