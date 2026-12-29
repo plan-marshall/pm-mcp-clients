@@ -84,7 +84,17 @@ public class AsciiOutput {
      * @return the width {@code COLUMNS} names, or {@code 0} when it names none
      */
     static int columns(Map<String, String> environment) {
-        var named = Objects.requireNonNull(environment, ENVIRONMENT).get(COLUMNS);
+        return named(environment, COLUMNS);
+    }
+
+    /**
+     * @param environment the process environment
+     * @param variable    the variable a shell names a size of the terminal in ({@code COLUMNS},
+     *                    {@code LINES})
+     * @return the size it names, or {@code 0} when it names none
+     */
+    static int named(Map<String, String> environment, String variable) {
+        var named = Objects.requireNonNull(environment, ENVIRONMENT).get(variable);
         if (named == null || named.isBlank()) {
             return 0;
         }

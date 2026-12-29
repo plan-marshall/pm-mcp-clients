@@ -508,7 +508,8 @@ final class StatusCommand implements Callable<Integer> {
 
             if (item.pullRequestNumber() != null) {
                 var prText = MessageCatalogue.format(locale, "operator.status.pull_request", Map.of(
-                                    "number", item.pullRequestNumber(),
+                                    "number", OperatorStyle.link(context, item.pullRequestUrl(),
+                                                        String.valueOf(item.pullRequestNumber())),
                                     "url", OutputSafety.stripControlSequences(Objects.toString(item.pullRequestUrl(), ""))
                 ));
                 out.printf("        %s%n", prText);
@@ -820,11 +821,12 @@ final class StatusCommand implements Callable<Integer> {
         var number = plan.pullRequestNumber();
         if (number != null) {
             printPullRequest(out, baseIndent + "                       ", baseIndent + "        ",
-                                number, Objects.toString(plan.pullRequestUrl(), ""), locale);
+                                OperatorStyle.link(context, plan.pullRequestUrl(), String.valueOf(number)),
+                                Objects.toString(plan.pullRequestUrl(), ""), locale);
         }
     }
 
-    private static void printPullRequest(PrintWriter out, String labelIndent, String urlIndent, int number,
+    private static void printPullRequest(PrintWriter out, String labelIndent, String urlIndent, String number,
                         String url, String locale) {
         out.printf("%s%s%n", labelIndent,
                             MessageCatalogue.format(locale, "operator.plan.tree.pull_request",

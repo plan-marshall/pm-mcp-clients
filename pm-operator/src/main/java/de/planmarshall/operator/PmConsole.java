@@ -1118,8 +1118,7 @@ public final class PmConsole {
     private void handleWebCommand(String line, PrintWriter out, String[] parts, LineReader reader,
                         Terminal terminal) {
         if (parts.length == 1) {
-            out.println(MessageCatalogue.format(locale(), "operator.web.ways_in", Map.of()));
-            out.flush();
+            webVerbs.showWaysIn(out);
             return;
         }
         if (!webVerbs.run(line, out, terminal)) {

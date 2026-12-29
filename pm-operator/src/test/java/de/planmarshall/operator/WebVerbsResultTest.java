@@ -390,8 +390,8 @@ class WebVerbsResultTest {
                                 () -> assertEquals(0, exit, err.toString()),
                                 () -> assertFalse(requests().contains(PUT_WEB), requests().toString()),
                                 () -> assertFalse(requests().contains(ISSUE), requests().toString()),
-                                () -> assertTrue(out.toString().contains("Web access is closed. Open it on this machine and"
-                                                    + " issue a pairing code for this browser?"), out.toString()),
+                                () -> assertTrue(out.toString().contains("Web access is closed. web open opens it on this"
+                                                    + " machine and issues a pairing code for this browser."), out.toString()),
                                 () -> assertTrue(out.toString().contains("Nothing was opened."), out.toString())
             );
         }
@@ -423,7 +423,7 @@ class WebVerbsResultTest {
             assertAll(
                                 () -> assertEquals(0, exit, err.toString()),
                                 () -> assertFalse(requests().contains(ISSUE), requests().toString()),
-                                () -> assertTrue(out.toString().contains("Issue a pairing code for this browser?"),
+                                () -> assertTrue(out.toString().contains("web open issues a pairing code for this browser."),
                                                     out.toString())
             );
         }

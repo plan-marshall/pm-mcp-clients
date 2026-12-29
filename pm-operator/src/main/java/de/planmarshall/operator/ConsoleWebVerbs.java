@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.entry.PairingVerb;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TerminalCapability;
 
 /**
@@ -110,13 +110,67 @@ final class ConsoleWebVerbs {
         return handled;
     }
 
+    /**
+     * Shows the ways into the web app again, as the entry did
+     * ({@code 01-commands.adoc}, <em>{@code web} shows the ways in again</em>): the address with the
+     * browser of this machine that is paired, the code the console holds while it is valid and the
+     * operator checks pass, and the commands, one to a line.
+     *
+     * @param out the console's writer
+     */
+    void showWaysIn(PrintWriter out) {
+        var locale = locale();
+        var paired = pairedBrowser();
+        var line = paired != null
+                            ? MessageCatalogue.format(locale, "operator.entry.web_app_paired",
+                                                Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
+                            : MessageCatalogue.format(locale, "operator.entry.web_access", Map.of("url", appUrl()));
+        out.println(OperatorStyle.paintByLeadingGlyph(line, OperatorStyle.of(context)));
+        var pairing = open.get();
+        if (pairing != null && !pairing.expired(context.clock()) && context.gate().permits()) {
+            out.println(MessageCatalogue.format(locale, "operator.entry.code",
+                                Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
+        }
+        printCommands(context, out);
+        out.flush();
+    }
+
+    /**
+     * Prints the {@code web} commands, one to a line, as they are typed where the operator is: with
+     * the program's name in the shell, and with the console's own commands in the console.
+     *
+     * @param context the operator context
+     * @param out     the writer
+     */
+    static void printCommands(OperatorContext context, PrintWriter out) {
+        var locale = context.clientEnvironment().locale();
+        var names = new ArrayList<>(List.of("title", "open", "pair", "enable", "disable", "devices"));
+        if (context.isConsoleActive()) {
+            names.addAll(List.of("qr", VERB_COPY));
+        }
+        for (var name : names) {
+            out.println(MessageCatalogue.format(locale, "operator.web.ways." + name,
+                                Map.of("program", context.program())));
+        }
+    }
+
+    /** @return the label of the browser of this machine that is paired, or {@code null} */
+    private @Nullable String pairedBrowser() {
+        try {
+            return new EntryFlow(context).findPairedBrowser(context.runtime(true));
+        } catch (IOException _) {
+            // Without the runtime nothing is known of a pairing: the address is shown without one.
+            return null;
+        }
+    }
+
     private boolean showQrCode(PrintWriter out) {
         var pairing = open.get();
         if (pairing == null) {
             var url = appUrl();
-            out.println(QrCodeRenderer.render(url, List.of(url), asciiMode()));
+            QrCodePrinter.print(context, out, url, List.of(url), 0);
         } else if (!saidExpired(pairing, out)) {
-            out.println(qrCode(context, pairing));
+            QrCodePrinter.print(context, out, pairing, 0);
         }
         return true;
     }
@@ -166,7 +220,7 @@ final class ConsoleWebVerbs {
             var pairing = issue(label);
             out.println(MessageCatalogue.format(locale, "operator.console.new_code",
                                 Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
-            out.println(qrCode(context, pairing));
+            QrCodePrinter.print(context, out, pairing, 0);
         } catch (IOException e) {
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
                                 Map.of("reason",
@@ -204,28 +258,8 @@ final class ConsoleWebVerbs {
         return true;
     }
 
-    /**
-     * The QR code of a pairing code with its URL and its validity beside it, as {@code web pair}
-     * prints it in the shell and in the console and {@code web qr} in the console.
-     *
-     * @param context the operator context
-     * @param pairing the code
-     * @return the rendered lines
-     */
-    static String qrCode(OperatorContext context, EntryFlow.PairingCode pairing) {
-        var sideLines = List.of(pairing.url(), MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "operator.web.code_valid_until",
-                            Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))));
-        return QrCodeRenderer.render(pairing.url(), sideLines,
-                            Glyphs.asciiMode(context.clientEnvironment().buildEnvironment()));
-    }
-
     private String appUrl() {
         return "http://127.0.0.1:" + webPort;
-    }
-
-    private boolean asciiMode() {
-        return Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
     }
 
     private String locale() {

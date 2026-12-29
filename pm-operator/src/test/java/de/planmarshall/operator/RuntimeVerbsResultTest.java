@@ -158,9 +158,9 @@ class RuntimeVerbsResultTest {
         assertAll(
                             () -> assertEquals(0, exit, err.toString()),
                             () -> assertEquals("\u25d0 Stopping when what runs is done.", lines.getFirst()),
-                            () -> assertTrue(lines.contains("  runtime stop --now        stops the running work now"),
+                            () -> assertTrue(lines.contains("  pm-operator runtime stop --now        stops the running work now"),
                                                 lines.toString()),
-                            () -> assertTrue(lines.contains("  runtime stop --withdraw   keeps it running"), lines.toString()),
+                            () -> assertTrue(lines.contains("  pm-operator runtime stop --withdraw   keeps it running"), lines.toString()),
                             () -> assertFalse(printed().contains("runtime   draining"), printed())
         );
     }
@@ -212,7 +212,7 @@ class RuntimeVerbsResultTest {
 
         assertAll(
                             () -> assertTrue(drain.contains("Stoppt, wenn fertig ist, was l\u00e4uft."), drain),
-                            () -> assertTrue(drain.contains("  runtime stop --withdraw   l\u00e4sst sie weiterlaufen"), drain),
+                            () -> assertTrue(drain.contains("  pm-operator runtime stop --withdraw   l\u00e4sst sie weiterlaufen"), drain),
                             () -> assertTrue(now.contains("Stoppt jetzt. Starte sie auf dieser Maschine wieder:"
                                                 + " pm-operator runtime start."), now),
                             () -> assertFalse(drain.contains("angehalten") || now.contains("angehalten"), drain + now)
@@ -253,7 +253,7 @@ class RuntimeVerbsResultTest {
                                                 + ", links switched"), lines.toString()),
                             () -> assertTrue(lines.contains("  \u25d0 waiting for what runs \u00b7 1 left: build of fix-relay"),
                                                 lines.toString()),
-                            () -> assertTrue(lines.contains("  runtime upgrade --now     shortens the wait"), lines.toString()),
+                            () -> assertTrue(lines.contains("  pm-operator runtime upgrade --now     shortens the wait"), lines.toString()),
                             () -> assertFalse(printed().contains("--withdraw"), printed())
         );
     }
@@ -270,7 +270,7 @@ class RuntimeVerbsResultTest {
 
         var lines = printed().lines().toList();
         assertAll(
-                            () -> assertTrue(lines.contains("  runtime upgrade --withdraw   keeps " + version + " running"),
+                            () -> assertTrue(lines.contains("  pm-operator runtime upgrade --withdraw   keeps " + version + " running"),
                                                 lines.toString()),
                             () -> assertFalse(printed().contains("runtime upgrade --now"), printed())
         );

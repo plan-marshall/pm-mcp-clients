@@ -974,6 +974,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Map<String, String> localChangePreviews = new ConcurrentHashMap<>();
     private final Set<String> capturedProjects = ConcurrentHashMap.newKeySet();
     private volatile boolean lanListenerOn = true;
+
+    /** Whether {@code PUT /api/v1/web} closed web access ({@code enabled: false}); the status follows. */
+    private volatile boolean webAccessClosed;
+
+    /** The step of the upgrade that runs, with the values of the event {@code runtime.upgrading}. */
+    private volatile @Nullable String upgradeStep;
     private volatile int lanListenerPort = DEFAULT_LAN_PORT;
     private volatile int webPort = 7420;
     private volatile @Nullable String currentPairingCode;
@@ -2037,6 +2043,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * object keeps the default of an open listener on {@link #DEFAULT_LAN_PORT}.
      */
     private void seedListenerFromStatus() {
+        webAccessClosed = false;
         var runtime = stateRuntimeFixture(fixtureStateId.get());
         var web = runtime != null ? JsonTree.asObject(runtime.get(FIXTURE_WEB)) : null;
         if (web == null) {
@@ -2268,6 +2275,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         web.forEach((key, value) -> merged.put(String.valueOf(key), value));
         merged.put(FIELD_LAN, lanListenerOn);
         merged.put(FIELD_LAN_PORT, lanListenerPort);
+        if (webAccessClosed) {
+            merged.put(FIELD_ENABLED, false);
+            merged.put("open", false);
+        }
         if (lanListenerOn) {
             merged.put(FIELD_LAN_FINGERPRINT, CONST_LAN_FINGERPRINT);
         }
@@ -3961,15 +3972,34 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         asked.ifPresent(on -> lanListenerOn = on);
+        // Closing web access closes both listeners (03-web-server.adoc); every other body opens it.
+        webAccessClosed = webAccessClosedBy(request);
+        if (webAccessClosed) {
+            lanListenerOn = false;
+        }
         if (previousLan != lanListenerOn) {
             broadcastListenerChanged(lanListenerOn ? ListenerState.OPEN : ListenerState.CLOSED);
         }
         var resp = new LinkedHashMap<String, Object>();
-        resp.put(FIELD_ENABLED, true);
+        resp.put(FIELD_ENABLED, !webAccessClosed);
         resp.put(FIELD_LAN, lanListenerOn);
         resp.put("port", effectiveWebPort());
-        resp.put("open", true);
+        resp.put("open", !webAccessClosed);
         response.json(200, resp);
+    }
+
+    /**
+     * @param request the request that sets the {@code web} object
+     * @return whether the body asks to close web access ({@code enabled: false}); a body that names
+     *         no {@code enabled} or cannot be read opens it, as before
+     */
+    private static boolean webAccessClosedBy(MockHttpRequest request) {
+        try {
+            var body = JsonTree.asObject(JsonTree.parse(request.body()));
+            return body != null && Boolean.FALSE.equals(body.get(FIELD_ENABLED));
+        } catch (IOException _) {
+            return false;
+        }
     }
 
     /**
@@ -4034,8 +4064,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private List<Map<String, Object>> listenerMaps() {
         var port = effectiveWebPort();
-        var loopback = new ListenerResource(ListenerKind.LOOPBACK, ListenerState.OPEN, port,
-                loopbackUrl(), null);
+        var loopback = new ListenerResource(ListenerKind.LOOPBACK,
+                webAccessClosed ? ListenerState.CLOSED : ListenerState.OPEN, port, loopbackUrl(), null);
         var lan = new ListenerResource(
                 ListenerKind.LAN,
                 lanListenerOn ? ListenerState.OPEN : ListenerState.CLOSED,
@@ -8446,6 +8476,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (drainingBy != null) {
             copy.put(KEY_DRAINING_BY, drainingBy);
             copy.put(KEY_CAN_WITHDRAW, canWithdrawStop);
+        }
+        var step = upgradeStep;
+        if (lifecycleState == RuntimeLifecycleState.UPGRADING && step != null) {
+            // The status names the step of an upgrade (system.adoc, "upgrading with its step"); the
+            // withdrawal is offered until the links are switched.
+            copy.put("upgrade_step", step);
+            copy.put("upgrade_withdrawable", true);
         }
         if (lifecycleState == RuntimeLifecycleState.DRAINING) {
             // The live form names what it still runs: the count is the list's own length, so the
@@ -13469,6 +13506,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         synchronized (systemLock) {
             lifecycleState = RuntimeLifecycleState.UPGRADING;
+            upgradeStep = "fetching";
             // The upgrade's first step of the catalogue; the act that withdraws it is offered while it runs.
             broadcastEvent(EventName.RUNTIME_UPGRADING.wire(), Map.of(
                     FIELD_VERSION, targetVersion,
@@ -13478,8 +13516,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(200, Map.of(
                     KEY_STATUS, LIFECYCLE_UPGRADING,
                     KEY_STATE, LIFECYCLE_UPGRADING,
-                    FIELD_VERSION, targetVersion,
-                    "step", "preparing"
+                    FIELD_VERSION, targetVersion
             ));
         }
     }
@@ -13488,6 +13525,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (systemLock) {
             if (lifecycleState == RuntimeLifecycleState.UPGRADING) {
                 lifecycleState = RuntimeLifecycleState.RUNNING;
+                upgradeStep = null;
                 response.json(200, Map.of(
                         KEY_STATUS, OUTCOME_WITHDRAWN,
                         KEY_LIFECYCLE_STATE, ACTIVITY_RUNNING

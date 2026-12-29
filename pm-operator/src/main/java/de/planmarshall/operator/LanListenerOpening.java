@@ -61,7 +61,8 @@ final class LanListenerOpening {
     private static final int FINGERPRINT_BYTES_PER_LINE = 16;
 
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
-    private static final int MAX_PORT = 65_535;
+    /** The highest port a listener can have. */
+    static final int MAX_PORT = 65_535;
 
     private final OperatorContext context;
     private final CommandSpec spec;
@@ -205,7 +206,8 @@ final class LanListenerOpening {
             var pairing = new EntryFlow(context).issuePairingCode(context.runtime(true), port, PairingVerb.PAIR)
                                 .at(listener.url());
             out.println();
-            out.print(ConsoleWebVerbs.qrCode(context, pairing));
+            // The fingerprint stands below the code: the screen must hold its lines too.
+            QrCodePrinter.print(context, out, pairing, 1 + fingerprintLines(fingerprint).size());
             printFingerprint(out, fingerprint);
             out.flush();
         } catch (IOException failure) {
@@ -218,12 +220,14 @@ final class LanListenerOpening {
     /**
      * @return the address and the fingerprint of the open LAN listener, or {@code null} when the
      *         runtime reports no address for it
-     * @throws IOException on a transport failure
+     * @throws IOException on a transport failure, or when the runtime refuses the read
      */
     private @Nullable Listener listener() throws IOException {
         var response = context.runtime(true).send(HttpRequest.get("/api/v1/status/connection"));
         if (response.status() != 200) {
-            return null;
+            // A refused read is that refusal, with the runtime's reason: it is not an address the
+            // runtime left out.
+            throw new OperatorRefusedException("web enable --lan", response);
         }
         var json = JsonTree.asObject(JsonTree.parse(response.body()));
         var url = json != null ? JsonTree.string(json, "lan_url") : null;

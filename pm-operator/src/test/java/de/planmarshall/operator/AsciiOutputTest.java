@@ -208,15 +208,13 @@ class AsciiOutputTest {
     @Test
     @DisplayName("draws a QR code in ASCII under LANG=C and in the half blocks otherwise")
     void qrCodeIsAscii() {
-        var ascii = QrCodeRenderer.render("https://example.test/pair", List.of("code"), true);
-        var utf8 = QrCodeRenderer.render("https://example.test/pair", List.of("code"));
+        var ascii = String.join("\n", QrCodeRenderer.draw("https://example.test/pair", true).rows());
+        var utf8 = String.join("\n", QrCodeRenderer.draw("https://example.test/pair", false).rows());
 
         assertAll(
                             () -> assertFalse(hasHighByte(ascii), ascii),
                             () -> assertTrue(ascii.contains("##"), ascii),
-                            () -> assertTrue(hasHighByte(utf8), "the UTF-8 code keeps its half blocks"),
-                            () -> assertEquals(utf8, QrCodeRenderer.render("https://example.test/pair", List.of("code"),
-                                                false))
+                            () -> assertTrue(hasHighByte(utf8), "the UTF-8 code keeps its half blocks")
         );
     }
 

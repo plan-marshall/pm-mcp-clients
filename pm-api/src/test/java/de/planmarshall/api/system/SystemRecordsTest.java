@@ -401,7 +401,9 @@ class SystemRecordsTest {
                 null,
                 true,
                 null,
-                "success"
+                "success",
+                null,
+                false
         );
 
         var json = status.toJson();
@@ -419,7 +421,8 @@ class SystemRecordsTest {
         assertEquals("success", restored.lastUpgradeResult());
 
         // Defaults in constructor
-        var minimal = new RuntimeStatus("0.9.1", null, null, false, 0, null, null, null, null, null, false, null, null);
+        var minimal = new RuntimeStatus("0.9.1", null, null, false, 0, null, null, null, null, null, false, null, null, null,
+                false);
         assertEquals(RuntimeLifecycleState.RUNNING, minimal.state());
         assertTrue(minimal.drainRemainingItems().isEmpty());
 

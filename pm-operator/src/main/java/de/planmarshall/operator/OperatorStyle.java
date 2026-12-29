@@ -14,8 +14,10 @@ import lombok.experimental.UtilityClass;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TerminalCapability;
 
 /**
  * Resolves the colour roles and weights the operator's terminal allows for the printed paths and
@@ -44,6 +46,25 @@ public class OperatorStyle {
         return Style.forEnvironment(context.isInteractiveTerminal(),
                             context.clientEnvironment().buildEnvironment(),
                             terminal != null ? terminal.getType() : context.activeTerminalType());
+    }
+
+    /**
+     * Makes a label of a printed line a terminal hyperlink (OSC 8) where the terminal takes escape
+     * sequences, as a plan's pull request number is one ({@code 19-actions.adoc}): the capability
+     * that sends the clipboard's sequence decides. A pipe, a dumb terminal and a locale without
+     * UTF-8 get the plain label, and so does a label without an address. The writer of printed
+     * lines counts the sequence as no cell.
+     *
+     * @param context the operator context
+     * @param url     the address, or {@code null}
+     * @param label   the visible text
+     * @return the link, or the label with its control sequences removed
+     */
+    public static String link(OperatorContext context, @Nullable String url, String label) {
+        var environment = context.clientEnvironment().buildEnvironment();
+        var linked = !Glyphs.asciiMode(environment) && TerminalCapability.forEnvironment(
+                            context.isInteractiveTerminal(), environment, context.activeTerminalType()).oscEnabled();
+        return OverviewFormatting.osc8Link(linked ? url : null, label);
     }
 
     /**

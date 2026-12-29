@@ -81,7 +81,7 @@ public final class PmOperator implements Callable<Integer> {
     /** Exit code of a failed verb. */
     static final int EXIT_FAILURE = 1;
 
-    private static final String PROGRAM_NAME = "pm-operator";
+    static final String PROGRAM_NAME = "pm-operator";
     private static final String OPERATOR_NAME_SPACE = PROGRAM_NAME + " ";
 
     private final @Nullable OperatorContext context;
