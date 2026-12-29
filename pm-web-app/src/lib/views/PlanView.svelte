@@ -3,7 +3,7 @@
   import { registerShortcut } from '../components/shortcuts';
   import { CHAT_SUBJECT_KINDS, type ChatSubjectKind } from '../chat/types';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
-  import { focusedControl, returnFocusAfterChat } from '../chat/focus';
+  import { chatActIn, focusedControl, returnFocusAfterChat } from '../chat/focus';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chat from '../components/Chat.svelte';
@@ -254,6 +254,8 @@
 
   /** The act that opened the chat, which takes the focus back when the chat is hidden. */
   let chatOpener: HTMLElement | null = null;
+  /** The acts of the plan on its own page, never those of a list column beside it. */
+  let ownActs = $state<HTMLElement | null>(null);
 
   /** Opens the plan's chat in the page's side column. */
   function openPlanChat(): void {
@@ -264,7 +266,7 @@
   /** Hides the plan's chat, replacing the address without `chat`; the focus returns to its act. */
   function hidePlanChat(): void {
     setChatOpen(false);
-    void returnFocusAfterChat(columnElement ?? null, chatOpener);
+    void returnFocusAfterChat(chatOpener, () => chatActIn(ownActs));
     chatOpener = null;
   }
 
@@ -2740,6 +2742,7 @@
       followUpProject={plan?.project?.project_id}
       scope="archive"
       archive={true}
+      turnId={$runtimeStore.chatTurn}
       hideAct={false}
       onfollowupopened={() => void loadPlanProcess(false)}
       onhide={hidePlanChat}
@@ -2847,8 +2850,8 @@
             {/if}
           </span>
 
-          <div slot="primary" class="plan-acts">
-            <!-- The plan's own actions, settings, holds, and chats -->
+          <div slot="primary" class="plan-acts" bind:this={ownActs}>
+            <!-- The plan's own actions, settings and holds; its chat is the page's side column -->
             <WorkControlPanel
               subjectId={plan.plan_id}
               subjectKind="plan"

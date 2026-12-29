@@ -7,22 +7,28 @@ import { tick } from 'svelte';
  * The focus moves only where hiding the chat lost it: a template that already returned it to the
  * control the chat took it from, and a person who moved on, keep theirs.
  *
- * @param page the element of the page that hosts the chat
  * @param opener the control that opened the chat, or `null` when the address did
+ * @param chatAct finds the page's own chat act, for a chat no act opened
  */
 export async function returnFocusAfterChat(
-  page: HTMLElement | null,
   opener: HTMLElement | null,
+  chatAct: () => HTMLElement | null,
 ): Promise<void> {
   await tick();
   const active = document.activeElement;
   if (active !== null && active !== document.body) {
     return;
   }
-  const target = opener?.isConnected
-    ? opener
-    : (page?.querySelector<HTMLElement>('[data-testid="action-chat"]') ?? null);
+  const target = opener?.isConnected ? opener : chatAct();
   target?.focus();
+}
+
+/**
+ * @param acts the element that holds the acts of the page's own subject
+ * @returns the chat act among them, or `null` where the bar does not show it
+ */
+export function chatActIn(acts: HTMLElement | null): HTMLElement | null {
+  return acts?.querySelector<HTMLElement>('[data-act="chat"]') ?? null;
 }
 
 /**

@@ -13,7 +13,7 @@
   import FindingsReviewModal from '../components/FindingsReviewModal.svelte';
   import Chat from '../components/Chat.svelte';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
-  import { focusedControl, returnFocusAfterChat } from '../chat/focus';
+  import { chatActIn, focusedControl, returnFocusAfterChat } from '../chat/focus';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chip from '../components/Chip.svelte';
@@ -486,8 +486,8 @@
 
   /** The act that opened the chat, which takes the focus back when the chat is hidden. */
   let chatOpener: HTMLElement | null = null;
-  /** The page's element, in which the chat act is found when the address opened the chat. */
-  let pageElement = $state<HTMLElement | null>(null);
+  /** The acts of the epic on its own page, among which the chat act is found when the address opened the chat. */
+  let ownActs = $state<HTMLElement | null>(null);
 
   /** Opens the epic's chat in the page's side column. */
   function openEpicChat(): void {
@@ -498,7 +498,7 @@
   /** Hides the epic's chat, replacing the address without `chat`; the focus returns to its act. */
   function hideEpicChat(): void {
     setChatOpen(false);
-    void returnFocusAfterChat(pageElement, chatOpener);
+    void returnFocusAfterChat(chatOpener, () => chatActIn(ownActs));
     chatOpener = null;
   }
 
@@ -1001,6 +1001,7 @@
       followUpProject={epicProjectId || null}
       scope="archive"
       archive={true}
+      turnId={$runtimeStore.chatTurn}
       hideAct={false}
       onfollowupopened={() => void loadEpic(false)}
       onhide={hideEpicChat}
@@ -1109,7 +1110,7 @@
         {/if}
       </div>
 
-      <div slot="primary" class="epic-acts">
+      <div slot="primary" class="epic-acts" bind:this={ownActs}>
         <WorkControlPanel
           subjectId={epic.epic_id}
           subjectKind="epic"
@@ -1366,7 +1367,7 @@
 {/snippet}
 
 <div class="epic-view-layout" data-testid="epic-view-layout">
-  <div class="epic-view" data-testid="epic-view" bind:this={pageElement}>
+  <div class="epic-view" data-testid="epic-view">
     <TriagePage
       levels={columnLevels}
       label={$t('overview.running.title')}

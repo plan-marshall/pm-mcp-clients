@@ -2544,8 +2544,13 @@ describe('EpicView component', () => {
     vi.spyOn(apiClient, 'getEpicResource')
       .mockResolvedValueOnce(mockResource)
       .mockResolvedValue({ ...mockResource, state: 'ended', terminal_reason: 'completed' });
-    const released = vi.fn();
-    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(released);
+    // One release per stream, in the order the streams were opened: the live chat's is the first.
+    const releases: Array<ReturnType<typeof vi.fn>> = [];
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => {
+      const release = vi.fn();
+      releases.push(release);
+      return release;
+    });
     vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
       const target = String(path);
       if (target.endsWith('/chat')) {
@@ -2575,7 +2580,6 @@ describe('EpicView component', () => {
     expect(await within(column).findByTestId('chat')).toBeInTheDocument();
     expect(within(column).queryByText('read only: the archive stays as it is')).toBeNull();
     expect(pathEvents).toHaveBeenCalledTimes(1);
-    expect(pathEvents.mock.results[0]?.value).toBe(released);
 
     deliver!('scope.ended');
 
@@ -2585,8 +2589,9 @@ describe('EpicView component', () => {
     expect(
       await within(screen.getByTestId('side-column')).findByText('read only: the archive stays as it is'),
     ).toBeInTheDocument();
-    await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(releases[0]).toHaveBeenCalledTimes(1));
     expect(pathEvents).toHaveBeenCalledTimes(2);
+    expect(releases[1]).not.toHaveBeenCalled();
     expect(get(runtimeStore).chatOpen).toBe(true);
   });
 

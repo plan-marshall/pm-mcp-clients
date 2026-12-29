@@ -312,9 +312,33 @@ describe('OverviewView component', () => {
     expect(get(runtimeStore).currentRoute).toBe('plan');
     expect(get(runtimeStore).selectedPlanId).toBe('pln-console-history');
     expect(get(runtimeStore).chatOpen).toBe(true);
+
     // No chat is read or drawn in the list.
     expect(screen.queryByTestId('chat')).toBeNull();
     expect(request.mock.calls.filter(([, path]) => String(path).endsWith('/chat'))).toEqual([]);
+  });
+
+  it('opens the page of the epic with its chat from the row menu, in the lens of the list', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'epc-client-work',
+      subject_kind: 'epic',
+      state: 'running',
+      auto_enabled: true,
+      actions: [{ action: 'chat', available: true }],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+    render(OverviewView);
+    const epicCard = await screen.findByTestId('epic-card');
+    await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+
+    await fireEvent.click(await screen.findByTestId('action-chat'));
+
+    await waitFor(() => expect(window.location.pathname).toBe('/epics/epc-client-work'));
+    expect(window.location.search).toContain('chat=open');
+    expect(get(runtimeStore).chatOpen).toBe(true);
+    // The page is opened as the row opens it: the lens stays the list's, grouped by epic.
+    expect(get(runtimeStore).lensGroup).toBe('epic');
+    expect(window.location.search).toContain('group=epic');
   });
 
   it('keeps the dialog of a row act while the window narrows to the list alone', async () => {

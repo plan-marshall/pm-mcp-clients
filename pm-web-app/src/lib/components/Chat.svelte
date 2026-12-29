@@ -38,9 +38,10 @@
     onfollowupopened?: () => void;
     /**
      * Told once when a proposal of the chat is applied to its subject (a draft, an item of a
-     * register), so the view reads what the chat changed. A follow-up is `onfollowupopened`'s.
+     * register), so the view reads what the chat changed; it is handed the proposal's kind. A
+     * follow-up is `onfollowupopened`'s.
      */
-    onapplied?: () => void;
+    onapplied?: (kind: string) => void;
     onhide?: () => void;
     onnew?: () => void;
     /** The project of the subject, which a dictation into the composer names. */
@@ -620,7 +621,7 @@
     if (proposal?.kind === 'follow_up') {
       onfollowupopened?.();
     } else {
-      onapplied?.();
+      onapplied?.(proposal?.kind ?? '');
     }
   });
 

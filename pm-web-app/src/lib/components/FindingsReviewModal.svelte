@@ -302,19 +302,31 @@
     }
   }
 
-  /** `Escape` in the chat hides the chat and leaves the review open; anywhere else it closes the review. */
+  /**
+   * `Escape` while the chat is shown hides the chat and leaves the review open; it closes the
+   * review only from the review's own part. The focus that fell to the dialog itself — an accepted
+   * proposal took its act away — is still the chat's: the chat may be all the dialog shows.
+   */
   function dismiss(): void {
     const focused = document.activeElement;
-    if (chatShown && focused instanceof Element && focused.closest('[data-testid="side-column"]')) {
+    const inReview =
+      focused instanceof Element &&
+      focused.closest('[data-testid="review-object-column"], .dialog__footer') !== null;
+    if (chatShown && !inReview) {
       void hideChat();
       return;
     }
     close();
   }
 
-  /** A proposal accepted in the chat changed the item it is about: the review is read again. */
-  function chatApplied(): void {
-    if (chatTarget.kind === 'item') {
+  /**
+   * A proposal accepted in the chat changed what the review shows, which is read again. Only a
+   * proposal about the item marks it: another kind changed something else.
+   *
+   * @param kind the kind of the applied proposal
+   */
+  function chatApplied(kind: string): void {
+    if (kind === 'item' && chatTarget.kind === 'item') {
       changedInChat = new Set([...changedInChat, chatTarget.id]);
     }
     onChatApplied();
@@ -416,6 +428,7 @@
   {open}
   title={$t('control.review.title', { epic: epicId, register })}
   size={chatShown ? 'wide' : 'default'}
+  footer={!(chatShown && chatLayout.sideTakesSpace)}
   onClose={dismiss}
   testid="review-modal"
 >

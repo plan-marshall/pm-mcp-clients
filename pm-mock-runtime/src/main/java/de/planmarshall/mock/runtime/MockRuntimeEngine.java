@@ -1176,17 +1176,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Applies what the chat about one item of a register proposed to that item of the epic's review: a
-     * disposition of the review decides the item, any other text is its statement rewritten.
+     * Applies what the chat about one item of a register proposed to that item of the epic's review: the
+     * disposition it names decides the item. A text that is no disposition of a review changes nothing.
      *
      * @param epicId the epic
      * @param below  the register and the item, as the chat's address names them below the epic
-     * @param after  the disposition or the statement after the change
+     * @param after  the disposition after the change
      * @return whether the review holds the item and took the change
      */
     private boolean applyReviewItemChange(String epicId, @Nullable String below, @Nullable String after) {
         var separator = below == null ? -1 : below.indexOf('/');
         if (below == null || separator < 1 || after == null || after.isBlank()) {
+            return false;
+        }
+        var disposition = ReviewDisposition.fromValue(after.strip());
+        if (disposition == null) {
             return false;
         }
         var key = reviewKey(epicId, below.substring(0, separator));
@@ -1197,7 +1201,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (review == null || item == null) {
                 return false;
             }
-            var changed = changedInChat(item, after.strip());
+            var changed = changedInChat(item, disposition);
             var items = review.items().stream()
                     .map(held -> held.itemId().equals(itemId) ? changed : held).toList();
             var decided = review.decided() + decidedCount(changed) - decidedCount(item);
@@ -1207,13 +1211,20 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private static ReviewItemResource changedInChat(ReviewItemResource item, String after) {
-        var disposition = ReviewDisposition.fromValue(after);
-        return new ReviewItemResource(item.itemId(), item.register(),
-                disposition == null ? after : item.statement(), item.rules(), item.origin(), item.trust(),
-                disposition == null ? item.state() : disposition.value(), item.proposal(), item.version());
+    /**
+     * @param item        an item of a review
+     * @param disposition the disposition a chat's proposal gave it
+     * @return the item with that disposition and everything else as it was
+     */
+    private static ReviewItemResource changedInChat(ReviewItemResource item, ReviewDisposition disposition) {
+        return new ReviewItemResource(item.itemId(), item.register(), item.statement(), item.rules(), item.origin(),
+                item.trust(), disposition.value(), item.proposal(), item.version());
     }
 
+    /**
+     * @param item an item of a review
+     * @return what the item adds to the review's count of decided items
+     */
     private static int decidedCount(ReviewItemResource item) {
         return item.disposition() == ReviewDisposition.OPEN ? 0 : 1;
     }

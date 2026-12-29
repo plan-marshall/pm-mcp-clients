@@ -937,11 +937,16 @@ describe('FindingsReviewModal component', () => {
       expect(screen.getByTestId('review-statement')).toBeVisible();
     });
 
-    it('tells the review that an accepted proposal changed the item, and marks the item', async () => {
+    /**
+     * Answers the item's chat with an open proposal, which the accept applies.
+     *
+     * @param kind the kind of the proposal
+     */
+    function answerWithProposal(kind: 'item' | 'draft'): void {
       const proposal = {
         turn_id: 'T-0002',
         reply_turn_id: 'T-0001',
-        kind: 'item' as const,
+        kind,
         summary: 'Watch it instead of fixing it now.',
         before: 'open',
         after: 'watch',
@@ -971,6 +976,10 @@ describe('FindingsReviewModal component', () => {
           },
         }),
       );
+    }
+
+    it('tells the review that an accepted proposal changed the item, and marks the item', async () => {
+      answerWithProposal('item');
       const onChatApplied = vi.fn();
       render(FindingsReviewModal, {
         props: {
@@ -995,6 +1004,82 @@ describe('FindingsReviewModal component', () => {
         'changed in the chat',
       );
       expect(screen.queryByTestId('review-changed-F-0005')).not.toBeInTheDocument();
+    });
+
+    it('reads the review again but marks no item for a proposal that is not about the item', async () => {
+      answerWithProposal('draft');
+      const onChatApplied = vi.fn();
+      render(FindingsReviewModal, {
+        props: {
+          epicId: 'relay-hardening',
+          register: 'findings',
+          review,
+          open: true,
+          onChatApplied,
+        },
+      });
+      await fireEvent.click(screen.getByTestId('review-chat'));
+      const column = await screen.findByTestId('side-column');
+
+      await fireEvent.click(await within(column).findByRole('button', { name: 'Accept' }));
+
+      await waitFor(() => expect(onChatApplied).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('review-changed-F-0004')).not.toBeInTheDocument();
+    });
+
+    it('hides the chat, not the review, on Escape after Accept took the focused act away', async () => {
+      answerWithProposal('item');
+      const onClose = vi.fn();
+      render(FindingsReviewModal, {
+        props: { epicId: 'relay-hardening', register: 'findings', review, open: true, onClose },
+      });
+      await fireEvent.click(screen.getByTestId('review-chat'));
+      const column = await screen.findByTestId('side-column');
+      const accept = await within(column).findByRole('button', { name: 'Accept' });
+      accept.focus();
+      await fireEvent.click(accept);
+      await within(column).findByTestId('proposal-folded');
+      // The act is gone and the focus fell to the dialog itself, which is not the review's part.
+      const dialog = screen.getByRole('dialog');
+      dialog.focus();
+
+      await fireEvent.keyDown(dialog, { key: 'Escape' });
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).not.toBeInTheDocument());
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByTestId('review-changed-F-0004')).toBeInTheDocument();
+    });
+
+    it('keeps Tab inside the chat while the chat takes the space of the dialog', async () => {
+      answerChats();
+      const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(342);
+      try {
+        render(FindingsReviewModal, {
+          props: { epicId: 'relay-hardening', register: 'findings', review, open: true },
+        });
+        await fireEvent.click(screen.getByTestId('review-chat'));
+        const column = await screen.findByTestId('side-column');
+        await waitFor(() => expect(column).toHaveClass('side-column--taken'));
+        // The review's own acts are not drawn under the chat.
+        expect(screen.queryByTestId('review-close')).not.toBeInTheDocument();
+        const dialog = screen.getByRole('dialog');
+        const stops = Array.from(
+          dialog.querySelectorAll<HTMLElement>('button:not([disabled]), textarea, [href]'),
+        ).filter((element) => element.closest('[hidden]') === null);
+        const first = stops[0];
+        const last = stops[stops.length - 1];
+        expect(column).toContainElement(last);
+
+        last.focus();
+        await fireEvent.keyDown(last, { key: 'Tab' });
+        expect(document.activeElement).toBe(first);
+        expect(screen.getByTestId('review-object-column')).not.toContainElement(first);
+
+        await fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+        expect(document.activeElement).toBe(last);
+      } finally {
+        width.mockRestore();
+      }
     });
 
     it('lets the chat take the space of the dialog where both do not fit', async () => {

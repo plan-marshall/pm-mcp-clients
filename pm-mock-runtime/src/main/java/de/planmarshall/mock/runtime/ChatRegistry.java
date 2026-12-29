@@ -2035,7 +2035,8 @@ final class ChatRegistry {
             return null;
         }
         // A chat a state of the epic calls is named by the epic's id and the path below it.
-        var below = subject.equals(chat.subject) ? null : chat.subject.id().substring(subject.id().length() + 1);
+        var prefix = subject.id() + "/";
+        var below = chat.subject.id().startsWith(prefix) ? chat.subject.id().substring(prefix.length()) : null;
         var change = new AppliedProposal(subject, below, proposal.kind(), proposal.after());
         return () -> applied.accept(change);
     }

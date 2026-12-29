@@ -20,7 +20,12 @@
     type WorkActions,
   } from '../api/client';
   import { actFailureText } from '../api/errors';
-  import { openAddress, openCompletionReport } from '../stores/runtime';
+  import {
+    openCompletionReport,
+    openEpicView,
+    openPlanView,
+    setChatOpen,
+  } from '../stores/runtime';
 
   interface SettingsConflict {
     aspect: string;
@@ -888,11 +893,14 @@
       onChat();
       return;
     }
+    // The page is opened as its row opens it, so the lens and the remembered place are the row's;
+    // the chat is then the page's side column.
     if (subjectKind === 'epic') {
-      openAddress({ route: 'epic', epicId: subjectId, chat: true });
+      openEpicView(subjectId);
     } else {
-      openAddress({ route: 'plan', planId: subjectId, chat: true });
+      openPlanView(subjectId);
     }
+    setChatOpen(true);
   }
 
   async function resolveHold(payload: { act: string; reason?: string }): Promise<void> {

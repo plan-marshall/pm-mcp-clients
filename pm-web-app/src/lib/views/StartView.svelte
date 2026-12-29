@@ -519,11 +519,27 @@
       }
       appliedProposal = proposal.turn_id;
       if (ofDraft) {
-        void loadDecomposition();
+        // Only the draft on screen is read again: a store still held for a draft the page left
+        // never brings its step back.
+        if (draftShown) void loadDecomposition();
       } else {
         void refresh();
       }
     });
+  }
+
+  /** Releases the chat store the page holds, with its stream and its subscription. */
+  function dropChatStore(): void {
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatStore = null;
+      chatStoreKey = '';
+      chatConnected = null;
+      appliedProposal = null;
+      chatHiddenReplies = 0;
+    }
+    unsubscribeChat?.();
+    unsubscribeChat = null;
   }
 
   /** Opens the start's chat in the wizard's side column, replacing the address. */
@@ -554,16 +570,7 @@
     unsubscribeEntry = null;
     // The chat belongs to the entry it was read for: a new entry never reuses the old store, or a
     // cached transcript or proposal turn could travel to it.
-    if (chatStore !== null) {
-      releaseChatStoreByKey(chatStoreKey, chatStore);
-      chatStore = null;
-      chatStoreKey = '';
-      chatConnected = null;
-      appliedProposal = null;
-      chatHiddenReplies = 0;
-    }
-    unsubscribeChat?.();
-    unsubscribeChat = null;
+    dropChatStore();
     // What the last creation answered belongs to the entry it was sent for.
     createUnknown = false;
     // A confirmation opened for the entry that was shown does not carry to the one now addressed.
@@ -1307,6 +1314,10 @@
     try {
       await apiClient.commitDecomposition(currentProject, createdId);
       decompositionCommitted = true;
+      // A committed draft has no chat: its store and its stream go, and the address stops naming
+      // a chat.
+      dropChatStore();
+      if (chatOpen) setChatOpen(false);
     } catch (e) {
       decompositionError = messageOf(e);
     } finally {

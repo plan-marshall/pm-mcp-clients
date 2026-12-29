@@ -12,6 +12,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import Chat from '../components/Chat.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
+  import { returnFocusAfterChat } from '../chat/focus';
   import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
     apiClient,
@@ -80,10 +81,17 @@
     setChatOpen(true);
   }
 
+  /** The page's element, in which the chat act is found when the address opened the chat. */
+  let pageElement = $state<HTMLElement | null>(null);
+
   /** Hides the chat, replacing the address without `chat`; the focus returns to its act. */
   function hideChat(): void {
     setChatOpen(false);
-    if (chatOpener?.isConnected) chatOpener.focus();
+    void returnFocusAfterChat(
+      chatOpener,
+      () => pageElement?.querySelector<HTMLElement>('[data-act="chat"]') ?? null,
+    );
+    chatOpener = null;
   }
 
   let unsubscribeEvents: (() => void) | null = null;
@@ -381,6 +389,8 @@
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
         if (generation !== actionGeneration) return;
         committed = committedCut;
+        // A committed draft has no chat: the address stops naming one.
+        if ($runtimeStore.chatOpen) setChatOpen(false);
       }
     } catch (err: unknown) {
       if (generation === actionGeneration) errorMessage = errorCodeOf(err);
@@ -463,7 +473,7 @@
 {/snippet}
 
 <WizardPage side={draftChat} sideOpen={chatShown} onHideSide={hideChat}>
-<div class="decomposition" data-testid="epic-decomposition">
+<div class="decomposition" data-testid="epic-decomposition" bind:this={pageElement}>
   {#if isLoading}
     <div class="decomposition__loading">
       <Skeleton shape="card" rows={3} label={$t('decomposition.loading')} />
@@ -623,7 +633,12 @@
         {$t('decomposition.draft_again')}
       </Button>
       {#if committed === null}
-        <Button variant="secondary" data-testid="decomposition-chat" onclick={openChat}>
+        <Button
+          variant="secondary"
+          data-testid="decomposition-chat"
+          data-act="chat"
+          onclick={openChat}
+        >
           {$t('decomposition.chat')}
         </Button>
       {/if}

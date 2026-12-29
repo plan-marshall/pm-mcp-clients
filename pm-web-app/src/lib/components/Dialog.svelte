@@ -170,6 +170,9 @@
     );
     return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE))
       .filter((element) => !element.matches(':disabled'))
+      // A part the dialog hides, or holds inert, is no tab stop: `focus()` on it does nothing, and
+      // a wrap that counted it would end on a control nobody can reach.
+      .filter((element) => element.closest('[hidden], [inert]') === null)
       .filter(
         (element) =>
           !(

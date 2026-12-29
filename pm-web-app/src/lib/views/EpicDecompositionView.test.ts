@@ -1310,8 +1310,14 @@ describe('EpicDecompositionView', () => {
 
       render(EpicDecompositionView);
 
-      expect(await screen.findByTestId('side-column')).toBeInTheDocument();
+      const column = await screen.findByTestId('side-column');
       await vi.waitFor(() => expect(request).toHaveBeenCalledWith('GET', DRAFT_CHAT));
+
+      // No act opened this chat: hidden, the focus goes to the page's chat act.
+      await fireEvent.click(within(column).getByRole('button', { name: 'Hide the chat' }));
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByTestId('decomposition-chat')),
+      );
     });
 
     it('shows the changed draft and its checks after Accept', async () => {
@@ -1388,6 +1394,9 @@ describe('EpicDecompositionView', () => {
       await screen.findByTestId('decomposition-committed');
       expect(screen.queryByTestId('side-column')).toBeNull();
       expect(screen.queryByTestId('decomposition-chat')).toBeNull();
+      // The address stops naming a chat the page no longer has.
+      expect(get(runtimeStore).chatOpen).toBe(false);
+      expect(window.location.search).not.toContain('chat=open');
     });
   });
 
