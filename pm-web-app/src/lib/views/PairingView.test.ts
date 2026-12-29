@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import path from 'node:path';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import PairingView from './PairingView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
@@ -366,6 +367,8 @@ describe('PairingView component', () => {
     const noSiteData =
       'This browser keeps no site data, so it cannot stay paired. Allow site data for this address and try again.';
 
+    const fresh = 'A code works once. Get a fresh one in a terminal of the machine.';
+
     /** Types a code and submits it. */
     async function submit(code: string): Promise<void> {
       await fireEvent.input(screen.getByLabelText('Code'), { target: { value: code } });
@@ -389,9 +392,44 @@ describe('PairingView component', () => {
 
       await submit('KXQB-MRTN');
 
-      expect(await screen.findByText(noSiteData)).toBeInTheDocument();
+      // The code is used up, so the page does not end on "try again": a fresh code is needed.
+      expect(await screen.findByText(`${noSiteData} ${fresh}`)).toBeInTheDocument();
       expect(screen.getByLabelText('Code')).toHaveValue('');
       expect(screen.queryByTestId('pairing-qr')).toBeNull();
+    });
+
+    it('asks for a fresh code too where the address brought the code that was redeemed', () => {
+      runtimeStore.update((s) => ({
+        ...s,
+        pairingFailed: true,
+        pairingNoSiteData: true,
+        pairingCodeSpent: true,
+        refusedCode: 'KXQB-MRTN',
+      }));
+
+      render(PairingView);
+
+      expect(screen.getByText(`${noSiteData} ${fresh}`)).toBeInTheDocument();
+    });
+
+    it("takes all of the address's refusal off the store once another complete code is typed", async () => {
+      runtimeStore.update((s) => ({
+        ...s,
+        pairingFailed: true,
+        pairingNoSiteData: true,
+        pairingCodeSpent: true,
+        refusedCode: 'KXQB-MRTN',
+      }));
+      render(PairingView);
+
+      await fireEvent.input(screen.getByLabelText('Code'), { target: { value: 'ABCD-EFGH' } });
+
+      expect(get(runtimeStore)).toMatchObject({
+        pairingFailed: false,
+        pairingNoSiteData: false,
+        pairingCodeSpent: false,
+      });
+      expect(screen.queryByText(new RegExp(noSiteData.slice(0, 30)))).toBeNull();
     });
 
     it('is told the same for a code the address brought', () => {
@@ -416,6 +454,18 @@ describe('PairingView component', () => {
 
       expect(
         await screen.findByText(/The machine cannot be reached right now/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/A code works once/)).toBeNull();
+    });
+
+    it('says that the answer could not be read where the runtime sent no pairing record', async () => {
+      vi.spyOn(apiClient, 'pair').mockRejectedValue(new ClientError('invalid_response'));
+      render(PairingView);
+
+      await submit('KXQB-MRTN');
+
+      expect(
+        await screen.findByText(/The machine sent an answer this client cannot read/),
       ).toBeInTheDocument();
       expect(screen.queryByText(/A code works once/)).toBeNull();
     });

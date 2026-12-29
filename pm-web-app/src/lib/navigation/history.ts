@@ -137,8 +137,10 @@ export function currentAddress(): Address | null {
  *
  * A deeper level pushes when it opens and when it is left through Up; two addresses of one level
  * are siblings, and selecting between them replaces. A plan is the child of its epic
- * (`lens list › project › epic › plan › task`), so it stands one level below it, and a plan without
- * an epic stands there too.
+ * (`lens list › project › epic › plan › task`), so it stands one level below it. A plan without an
+ * epic has the same address form and reads here as that level too, although it stands in the
+ * project's column beside the epics: the address cannot tell the two, so the column that lists them
+ * side by side names the replace itself when one of its rows is chosen (`pushRoute`, `how`).
  *
  * @param address the address
  * @returns the depth of its object

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
@@ -458,9 +458,16 @@ describe('the gap strip, the peek, the focus and the keys', () => {
   });
 
   it.each([
-    ['Option on a German Mac', { key: '[', code: 'Digit5', altKey: true }],
-    ['AltGr on a German keyboard', { key: '[', code: 'Digit8', altKey: true, ctrlKey: true }],
-  ])('takes a bracket typed with %s (WC-002)', async (_layout, init) => {
+    ['Option on a German Mac', 'MacIntel', { key: '[', code: 'Digit5', altKey: true }],
+    [
+      'AltGr on a German keyboard',
+      'Win32',
+      { key: '[', code: 'Digit8', altKey: true, ctrlKey: true },
+    ],
+  ])('takes a bracket typed with %s (WC-002)', async (_layout, platform, init) => {
+    // Option is the third level of a Mac alone, AltGr that of the others (keyboard.adoc).
+    const named = vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+    onTestFinished(() => named.mockRestore());
     await renderWindow(1168);
     const heading = screen.getByRole('heading', { name: 'Epic column' });
     heading.focus();

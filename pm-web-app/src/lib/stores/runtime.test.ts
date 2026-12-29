@@ -29,6 +29,7 @@ import {
   navigateTo,
   openAttention,
   openEpicDecomposition,
+  openEpicView,
   openPlanView,
   openProjectOnboarding,
   openRunningWork,
@@ -1906,19 +1907,69 @@ describe('the pairing state the store keeps', () => {
 
       await checkUrlHashForCode();
 
-      expect(get(runtimeStore)).toMatchObject({ pairingFailed: true, pairingNoSiteData: true });
+      expect(get(runtimeStore)).toMatchObject({
+        pairingFailed: true,
+        pairingNoSiteData: true,
+        pairingCodeSpent: codeSpent,
+      });
       expect(window.location.hash).toBe(fragment);
     },
   );
 
+  describe('what a failed pairing left, once the failure is over', () => {
+    /** Nothing of the failure stands. */
+    const OVER = { pairingFailed: false, pairingNoSiteData: false, pairingCodeSpent: false };
+
+    beforeEach(() => {
+      window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
+      runtimeStore.set(
+        makeRuntimeState({ pairingFailed: true, pairingNoSiteData: true, pairingCodeSpent: true }),
+      );
+    });
+
+    it('goes when the browser is found paired', async () => {
+      localStorage.setItem('pm_device_secret', 'pmw_kept');
+      vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ status: 'ready' });
+
+      await checkUrlHashForCode();
+
+      expect(get(runtimeStore)).toMatchObject(OVER);
+    });
+
+    it("goes when the runtime is not reached for the browser's own pairing", async () => {
+      localStorage.setItem('pm_device_secret', 'pmw_kept');
+      vi.spyOn(apiClient, 'getStatus').mockRejectedValue(new ClientError('network_offline'));
+
+      await checkUrlHashForCode();
+
+      expect(get(runtimeStore)).toMatchObject({ ...OVER, isOffline: true });
+    });
+
+    it('goes when a code pairs the browser', async () => {
+      vi.spyOn(apiClient, 'pair').mockImplementation(async () => {
+        localStorage.setItem('pm_device_secret', 'pmw_new');
+        return { device_secret: 'pmw_new', device_id: 'dev-1', label: 'Firefox' };
+      });
+      vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ status: 'ready', onboarded: false });
+
+      await pairBrowser('KXQB-MRTN');
+
+      expect(get(runtimeStore)).toMatchObject({ ...OVER, isPaired: true });
+    });
+  });
+
   it('says nothing of site data for a code the runtime refused', async () => {
     window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
-    runtimeStore.update((s) => ({ ...s, pairingNoSiteData: true }));
+    runtimeStore.update((s) => ({ ...s, pairingNoSiteData: true, pairingCodeSpent: true }));
     vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));
 
     await checkUrlHashForCode();
 
-    expect(get(runtimeStore)).toMatchObject({ pairingFailed: true, pairingNoSiteData: false });
+    expect(get(runtimeStore)).toMatchObject({
+      pairingFailed: true,
+      pairingNoSiteData: false,
+      pairingCodeSpent: false,
+    });
   });
 
   it('refuses a code that is no valid encoding, and the start goes on', async () => {
@@ -2619,6 +2670,33 @@ describe('the identifiers a route carries', () => {
         selectedEpicId: 'shown-epic',
       }),
     );
+  });
+
+  it("replaces for a plan a column lists beside the open epic, and pushes for the epic's own plan", () => {
+    // Arrange: the address reads both alike, a plan one level below an epic
+    window.history.replaceState(null, '', '/epics/relay');
+    const entries = window.history.length;
+
+    // Act: the project's column names the sibling; the epic's page names nothing
+    openPlanView('beside', null, 'replace');
+    const afterSibling = window.history.length;
+    window.history.replaceState(null, '', '/epics/relay');
+    openPlanView('child');
+
+    // Assert
+    expect(afterSibling).toBe(entries);
+    expect(window.history).toHaveLength(entries + 1);
+    expect(window.location.pathname).toBe('/plans/child');
+  });
+
+  it('replaces for an epic a column lists beside the open plan of no epic', () => {
+    window.history.replaceState(null, '', '/plans/alone');
+    const entries = window.history.length;
+
+    openEpicView('relay', 'replace');
+
+    expect(window.history).toHaveLength(entries);
+    expect(window.location.pathname).toBe('/epics/relay');
   });
 
   it.each([

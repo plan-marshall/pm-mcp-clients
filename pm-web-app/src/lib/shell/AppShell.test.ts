@@ -143,6 +143,8 @@ describe('AppShell', () => {
       });
       expect(screen.getByTestId('bottom-bar')).toHaveAttribute('inert');
       expect(screen.getByTestId('nav-rail')).toHaveAttribute('inert');
+      // The skip link leads to the content the chat covers: it is out of reach with the frame.
+      expect(screen.getByTestId('skip-link')).toHaveAttribute('inert');
       column.unmount();
     } finally {
       window.matchMedia = original;

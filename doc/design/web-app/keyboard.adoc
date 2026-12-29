@@ -33,10 +33,10 @@ The single registry lives in `pm-web-app/src/lib/components/shortcuts.ts`. It re
 . *No `Alt`-only binding in text fields.* On macOS `Option` composes characters (on a German Mac, `Option+L` is `@`, `Option+5` is `[`, `Option+8` is `{`), and editors such as the Process Designer need those characters. An `Alt`-only binding therefore never fires in a text field, whatever the key.
 . *Single-character shortcuts can be switched off (WCAG 2.1 SC 2.1.4).* Any binding whose trigger is a single printable character (including sequences starting with one, such as `g` then `1`–`9`, `?`, `/`, `[`, `]`, `c`, digits) respects the one browser-local setting _Single-key shortcuts_ (on by default, on the _This browser_ tab of the settings beside theme and language, stored in `preferences.ts`). When the setting is off, the binding does not fire and both its visible hint and its `aria-keyshortcuts` attribute disappear.
 . *No reserved browser or OS combination.* The registry refuses to register a combination reserved by browsers or operating systems (<<reserved>>).
-. *Sequences follow SC 2.1.4.* Multi-key sequences (only `g` followed by `1`–`9`) have a bounded timeout, cancel on `Escape`, on focus into a text field and on any other key, one that another scope takes included, and turn off with the single-key shortcuts setting.
+. *Sequences follow SC 2.1.4.* Multi-key sequences (only `g` followed by `1`–`9`) have a bounded timeout, cancel on `Escape`, on focus into a text field and on any other key, one that another scope or a binding of the same scope takes included, and turn off with the single-key shortcuts setting.
 . *Disabled acts move focus only.* When a bound act is currently disabled, pressing its shortcut does not run it; it moves focus to the control so the operator can read its disabled reason.
 . *Physical key matching for modified letters.* A binding that modifies a letter key (`Ctrl/Cmd+K`, `Alt+O`) matches `event.code` (`KeyK`, `KeyO`), not `event.key`, so non-Latin keyboard layouts still invoke the binding.
-. *A bare symbol is the character typed.* A binding of one printable character that is neither a letter nor a digit (`[`, `]`, `/`, `?`) matches `event.key`, and the `Option` or `AltGr` (reported as `Ctrl` with `Alt`) a layout needs to type it is no modifier of the binding; with the command key it never fires. Outside a text field only, as every single-key binding.
+. *A bare symbol is the character typed.* A binding of one printable character that is neither a letter nor a digit (`[`, `]`, `/`, `?`) matches `event.key`, and the third level a layout needs to type it is no modifier of the binding: `Option` on a Mac (without `Control`), `AltGr` elsewhere, as the browser names it or as Windows reports it, `Ctrl` with `Alt`. The plain `Alt` key is no third level outside a Mac, so `Alt+[` fires nothing there; with the command key a bare symbol never fires. Outside a text field only, as every single-key binding.
 . *One press of `Escape`.* A dialog closes on the first `Escape` press, and the end-to-end suite guards it for the help dialog opened by keyboard. Hover advisories remain native `title` attributes and never capture `Escape`.
 
 [#reserved]
@@ -97,7 +97,7 @@ The table takes the keys of link:navigation.adoc#keys[Navigation, Keys and Focus
 |`[` / `]`
 |bound
 |—
-|macOS captures `Ctrl+←/→` for Spaces, so bare brackets stay bound (switchable off under SC 2.1.4). A bracket is matched by the character typed, also where the layout needs `Option` or `AltGr` for it (`Option+5` and `Option+6` on a German Mac, `AltGr+8` and `AltGr+9` on a German keyboard elsewhere).
+|macOS captures `Ctrl+←/→` for Spaces, so bare brackets stay bound (switchable off under SC 2.1.4). A bracket is matched by the character typed, also where the layout needs `Option` or `AltGr` for it (`Option+5` and `Option+6` on a German Mac, `AltGr+8` and `AltGr+9` on a German keyboard elsewhere); the plain `Alt` key outside a Mac is not that.
 
 |Next / previous row in focused list column
 |Triage lens (`TriagePage`)

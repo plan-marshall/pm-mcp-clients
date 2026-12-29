@@ -1015,6 +1015,63 @@ describe('StartView', () => {
     });
   });
 
+  describe('an entry whose stream the runtime ended (WC-070)', () => {
+    /**
+     * Opens an entry and hands out what its stream was subscribed with.
+     *
+     * @returns the subscription spy and the function that ends the stream as the client does
+     */
+    async function openWithStream(): Promise<{
+      subscribe: ReturnType<typeof vi.spyOn>;
+      endStream: () => void;
+    }> {
+      arrangeOpen();
+      let endStream: () => void = () => {};
+      const subscribe = vi
+        .spyOn(apiClient, 'subscribeEntryEvents')
+        .mockImplementation((_id, _onEvent, _signal, onEnd) => {
+          endStream = () => onEnd?.();
+          return () => {};
+        });
+      render(StartView, { entryId: 'ent-3f9a2c41' });
+      await screen.findByTestId('start-sources-step');
+      return { subscribe, endStream: () => endStream() };
+    }
+
+    it('reads the entry once more and says what that read answers', async () => {
+      const { subscribe, endStream } = await openWithStream();
+      const read = vi.spyOn(apiClient, 'getEntry').mockRejectedValue(new Error('entry_not_found'));
+      // The read that opened the page is not the one counted here.
+      read.mockClear();
+
+      endStream();
+
+      expect(await screen.findByTestId('start-error')).toBeInTheDocument();
+      expect(read).toHaveBeenCalledOnce();
+      // The page asks for no second stream by itself: the error block's act is the way back.
+      expect(subscribe).toHaveBeenCalledOnce();
+    });
+
+    it('shows the entry the read answers, and subscribes to nothing again', async () => {
+      const { subscribe, endStream } = await openWithStream();
+      const answered = Promise.withResolvers<void>();
+      const read = vi.spyOn(apiClient, 'getEntry').mockImplementation(async () => {
+        answered.resolve();
+        return sources();
+      });
+      read.mockClear();
+
+      endStream();
+      await answered.promise;
+      await tick();
+
+      expect(read).toHaveBeenCalledOnce();
+      expect(subscribe).toHaveBeenCalledOnce();
+      expect(screen.getByTestId('start-sources-step')).toBeInTheDocument();
+      expect(screen.queryByTestId('start-error')).toBeNull();
+    });
+  });
+
   describe('the gate sentence and the abandon act (D0)', () => {
     it("names the gate's own bound only when the gate itself timed out", async () => {
       vi.spyOn(apiClient, 'openEntry').mockRejectedValue(new ClientError('timeout'));

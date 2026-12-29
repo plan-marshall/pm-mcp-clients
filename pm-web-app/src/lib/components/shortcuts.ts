@@ -184,8 +184,13 @@ const KEY_HINT_SYMBOLS: Record<string, string> = {
 const entries: InternalEntry[] = [];
 const scopeListeners = new Map<ShortcutScope, (event: KeyboardEvent) => void>();
 let registrationCounter = 0;
-/** The prefix of a sequence that waits for its second key, with the event that typed it. */
-let pendingSequence: { key: string; timestamp: number; event: KeyboardEvent } | null = null;
+/** The prefix of a sequence that waits for its second key, with the moment it was typed. */
+let pendingSequence: { key: string; timestamp: number } | null = null;
+/**
+ * The events that typed a prefix. Every scope's listener sees such an event after it was taken, and
+ * none of them may read it as the next key; the set holds no event that is otherwise let go.
+ */
+const prefixEvents = new WeakSet<KeyboardEvent>();
 
 /** Reactive store of whether single-key shortcuts (WCAG 2.1 SC 2.1.4) are enabled. */
 export const singleKeyShortcutsEnabled = writable<boolean>(true);
@@ -528,22 +533,35 @@ function isBareSymbol(step: ParsedStep): boolean {
 
 /**
  * Whether the event's modifiers are those of a character typed through the third level of a
- * layout: Option on a Mac (`Option+5` is `[` on a German one), or AltGr, which Windows reports as
- * Ctrl with Alt. The command key is never part of it.
+ * layout. On a Mac that is Option alone (`Option+5` is `[` on a German one). Elsewhere it is AltGr,
+ * which the browser names (`AltGraph`) or which Windows reports as Ctrl with Alt; the plain Alt key
+ * is no third level there, so `Alt+[` stays the browser's or the system's. The command key is never
+ * part of it.
  *
  * @param event DOM keyboard event
  * @returns whether Option or AltGr was held and nothing else that binds
  */
 function typedThroughThirdLevel(event: KeyboardEvent): boolean {
-  return event.altKey && !event.metaKey;
+  if (event.metaKey) return false;
+  if (isMacPlatform()) return event.altKey && !event.ctrlKey;
+  return event.getModifierState('AltGraph') || (event.ctrlKey && event.altKey);
+}
+
+/**
+ * @param step a step bound with `Mod`
+ * @param event DOM keyboard event
+ * @returns whether the event carries the platform's command key and the step's other modifiers
+ */
+function modModifiersMatch(step: ParsedStep, event: KeyboardEvent): boolean {
+  if (!(event.ctrlKey || event.metaKey)) return false;
+  if (step.alt !== event.altKey || step.shift !== event.shiftKey) return false;
+  // Refuse AltGr (Ctrl+Alt) when Alt is not part of the binding.
+  return !(event.ctrlKey && event.altKey && !step.alt);
 }
 
 function modifiersMatch(step: ParsedStep, event: KeyboardEvent, allowShift: boolean): boolean {
   if (step.mod) {
-    if (!(event.ctrlKey || event.metaKey)) return false;
-    if (step.alt !== event.altKey || step.shift !== event.shiftKey) return false;
-    // Refuse AltGr (Ctrl+Alt) when Alt is not part of the binding.
-    return !(event.ctrlKey && event.altKey && !step.alt);
+    return modModifiersMatch(step, event);
   }
   // A bare symbol is matched by the character the layout produced, so the Option or AltGr that
   // typed it is no modifier of the binding (keyboard.adoc, Rules of the Registry).
@@ -677,7 +695,8 @@ function tryDispatchSequence(scope: ShortcutScope, event: KeyboardEvent, now: nu
       eventMatchesStep(entry.steps[0], event, Boolean(entry.binding.allowShift)),
   );
   if (hasPrefixMatch) {
-    pendingSequence = { key: event.key, timestamp: now, event };
+    pendingSequence = { key: event.key, timestamp: now };
+    prefixEvents.add(event);
     event.preventDefault();
     return true;
   }
@@ -772,7 +791,7 @@ function findPendingSequenceMatch(event: KeyboardEvent, now: number): InternalEn
  * @param event the keyboard event another handler took
  */
 function endSequenceOnForeignKey(event: KeyboardEvent): void {
-  if (pendingSequence !== null && pendingSequence.event !== event) {
+  if (pendingSequence !== null && !prefixEvents.has(event)) {
     resetSequenceState();
   }
 }
@@ -812,6 +831,9 @@ export function dispatchShortcutEvent(scope: ShortcutScope, event: KeyboardEvent
     (entry) => matchesSingleStep(entry, event) && !isBelowDialog(entry),
   );
   if (match) {
+    // Any other key ends a sequence, also one a binding of the same scope takes: the key after it
+    // is a key of its own (keyboard.adoc, Rules of the Registry).
+    resetSequenceState();
     event.preventDefault();
     runEntry(match, event);
     return true;

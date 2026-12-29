@@ -17,8 +17,7 @@
     type ActiveEpicSummary,
     type IdentityMarkRecord,
   } from '../api/client';
-  import { runtimeStore, openPlanView, openEpicView, addressOfState } from '../stores/runtime';
-  import { writeAddress } from '../navigation/history';
+  import { runtimeStore, openPlanView, openEpicView } from '../stores/runtime';
   import UpLink from './UpLink.svelte';
   import { upOf, buildChain } from '../navigation/chain';
 
@@ -276,12 +275,14 @@
     const anchor = target?.closest('a');
     if (anchor !== null && !anchor.classList.contains('row-link__title')) return;
     event.preventDefault();
+    // Every row of this column stands beside the open one, also a plan of no epic beside an epic,
+    // which the address cannot tell from that epic's child: the column says that it is a sibling,
+    // so the address is replaced and the focus stays on the row (`navigation.adoc#url`).
     if (item.kind === 'plan') {
-      openPlanView(item.id);
+      openPlanView(item.id, null, 'replace');
     } else {
-      openEpicView(item.id);
+      openEpicView(item.id, 'replace');
     }
-    writeAddress(addressOfState(get(runtimeStore)), 'replace');
   }
 </script>
 

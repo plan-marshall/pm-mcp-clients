@@ -653,14 +653,29 @@
     unsubscribeEntry?.();
     // The chat's turns and proposals reach the chat's own store, never this stream: the entry is
     // read again only for what the entry itself holds (`chat.adoc#placement`).
-    unsubscribeEntry = apiClient.subscribeEntryEvents(id, (event) => {
-      if (refreshesEntry(event)) {
-        void refresh();
-      }
-    });
+    unsubscribeEntry = apiClient.subscribeEntryEvents(
+      id,
+      (event) => {
+        if (refreshesEntry(event)) {
+          void refresh();
+        }
+      },
+      undefined,
+      // The runtime refused the stream and it ended itself: the entry is read once more, and the
+      // page shows what that read answers. Nothing is subscribed again here, so a runtime that
+      // refuses the stream and still serves the entry is not asked in a loop; the error block's
+      // act opens the entry, and its stream, again.
+      () => void refresh(true),
+    );
   }
 
-  async function refresh(): Promise<void> {
+  /**
+   * Reads the entry again and shows it.
+   *
+   * @param showsFailure whether a read that fails takes the page's error block; left out, a failed
+   *   read leaves the shown representation as it is
+   */
+  async function refresh(showsFailure = false): Promise<void> {
     const target = entry?.entry_id;
     if (!target) return;
     const generation = entryGeneration;
@@ -679,8 +694,10 @@
       }
       appliedEntryRead = read;
       apply(resource);
-    } catch {
-      // A refresh that fails leaves the shown representation as it is.
+    } catch (e) {
+      if (showsFailure && !destroyed && generation === entryGeneration) {
+        loadError = errorCodeOf(e);
+      }
     }
   }
 

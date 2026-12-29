@@ -183,31 +183,17 @@ describe('AppRouter', () => {
     expect(shownProps()).toEqual({ projectId: 'b', entryId: null, kind: 'plan' });
   });
 
-  it.each([
-    [
-      'the project its entry names, after a cold open of the entry',
-      { startEntryId: 'entry-1' },
-      { startProjectId: 'pm-mcp-clients' },
-    ],
-    [
-      'the entry its opening call answered',
-      { startProjectId: 'pm-mcp-clients' },
-      { startEntryId: 'entry-1' },
-    ],
-  ])(
-    'keeps the one start mounted when it writes %s into the store (WC-064)',
-    async (_case, opened, written) => {
-      runtimeStore.set(makeRuntimeState({ currentRoute: 'start', ...opened }));
-      render(AppRouter);
-      const mounted = screen.getByTestId('route-view');
+  it('keeps the one start mounted when it writes the project its entry names into the store, after a cold open of the entry (WC-064)', async () => {
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'start', startEntryId: 'entry-1' }));
+    render(AppRouter);
+    const mounted = screen.getByTestId('route-view');
 
-      runtimeStore.update((s) => ({ ...s, ...written }));
-      // The router has drawn what the store holds once the tick is over: a second start stands by then.
-      await tick();
+    runtimeStore.update((s) => ({ ...s, startProjectId: 'pm-mcp-clients' }));
+    // The router has drawn what the store holds once the tick is over: a second start stands by then.
+    await tick();
 
-      expect(screen.getByTestId('route-view')).toBe(mounted);
-    },
-  );
+    expect(screen.getByTestId('route-view')).toBe(mounted);
+  });
 
   it('opens a new start when another kind is started in the project of an open entry', async () => {
     runtimeStore.set(

@@ -3560,6 +3560,11 @@ export class ApiClient {
     }
 
     const data = await this.readBody<PairingResponse>(res, undefined, deadline);
+    // The record is read before anything is kept, so what the storage refuses below is the only
+    // failure that names site data.
+    for (const field of ['device_secret', 'device_id', 'label'] as const) {
+      if (typeof data?.[field] !== 'string') throw malformedRecord('PairingResponse', field);
+    }
     try {
       storage.setItem(STORAGE_KEY_SECRET, data.device_secret);
       storage.setItem(STORAGE_KEY_DEVICE_ID, data.device_id);
@@ -3943,7 +3948,7 @@ export class ApiClient {
   }
 
   public async setCredential(credentialKey: string, secret: string): Promise<void> {
-    await this.request('PUT', `/api/v1/credentials/${encodeURIComponent(credentialKey)}`, {
+    await this.send('PUT', `/api/v1/credentials/${encodeURIComponent(credentialKey)}`, {
       secret,
     });
   }
@@ -3986,7 +3991,7 @@ export class ApiClient {
   }
 
   public async toggleFavourite(projectId: string, favourite: boolean): Promise<void> {
-    await this.request('PUT', `/api/v1/projects/${encodeURIComponent(projectId)}/favourite`, {
+    await this.send('PUT', `/api/v1/projects/${encodeURIComponent(projectId)}/favourite`, {
       favourite,
     });
   }
@@ -4101,14 +4106,14 @@ export class ApiClient {
   }
 
   public async unenrolProject(projectId: string): Promise<void> {
-    await this.request('POST', `/api/v1/projects/${encodeURIComponent(projectId)}/unenrol`, {});
+    await this.send('POST', `/api/v1/projects/${encodeURIComponent(projectId)}/unenrol`, {});
   }
 
   public async abandonOnboarding(abandonPathOrId: string): Promise<void> {
     const target = abandonPathOrId.startsWith('/')
       ? abandonPathOrId
       : `/api/v1/project-onboardings/${encodeURIComponent(abandonPathOrId)}`;
-    await this.request('DELETE', target);
+    await this.send('DELETE', target);
   }
 
   public async getProjectDetail(projectId: string): Promise<ProjectDetailResponse> {
@@ -4191,11 +4196,11 @@ export class ApiClient {
   }
 
   public async revokeDevice(deviceId: string): Promise<void> {
-    await this.request('DELETE', `/api/v1/web/devices/${encodeURIComponent(deviceId)}`);
+    await this.send('DELETE', `/api/v1/web/devices/${encodeURIComponent(deviceId)}`);
   }
 
   public async revokeOtherDevices(): Promise<void> {
-    await this.request('DELETE', '/api/v1/web/devices?others');
+    await this.send('DELETE', '/api/v1/web/devices?others');
   }
 
   /**
@@ -4203,7 +4208,7 @@ export class ApiClient {
    * its code.
    */
   public async turnOffLanListener(): Promise<void> {
-    await this.request('DELETE', '/api/v1/web/listeners/lan');
+    await this.send('DELETE', '/api/v1/web/listeners/lan');
   }
 
   public async getReports(older = false, project?: string): Promise<ReportsPage> {
@@ -4244,7 +4249,7 @@ export class ApiClient {
   }
 
   public async markReportRead(reportId: string): Promise<void> {
-    await this.request('POST', `/api/v1/reports/${encodeURIComponent(reportId)}/read`, {});
+    await this.send('POST', `/api/v1/reports/${encodeURIComponent(reportId)}/read`, {});
   }
 
   public async getReport(reportId: string): Promise<ReportItem> {
@@ -4440,7 +4445,7 @@ export class ApiClient {
    * @param signal the caller's bound, where it brings one
    */
   public async withdrawStop(signal?: AbortSignal): Promise<void> {
-    await this.request('DELETE', '/api/v1/runtime/stop', undefined, signal);
+    await this.send('DELETE', '/api/v1/runtime/stop', undefined, signal);
   }
 
   public async upgradeRuntime(
@@ -4459,7 +4464,7 @@ export class ApiClient {
    * link) reaches the caller with its code.
    */
   public async withdrawUpgrade(): Promise<void> {
-    await this.request('DELETE', '/api/v1/operator/runtime/upgrade');
+    await this.send('DELETE', '/api/v1/operator/runtime/upgrade');
   }
 
   public async checkUpgrade(): Promise<{
@@ -4494,11 +4499,11 @@ export class ApiClient {
   }
 
   public async remindCleanup(jobId: string): Promise<void> {
-    await this.request('POST', `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/remind`, {});
+    await this.send('POST', `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/remind`, {});
   }
 
   public async ignoreCleanup(jobId: string): Promise<void> {
-    await this.request('POST', `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/ignore`, {});
+    await this.send('POST', `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/ignore`, {});
   }
 
   public async getKeptCleanup(): Promise<{ items: CleanupKeptItem[] }> {
@@ -4602,19 +4607,26 @@ export class ApiClient {
    * so it reports the one outcome that says so (D5). That covers a body cut short (`SyntaxError`) as
    * much as one lost mid-transfer (`TypeError`). A caller's cancellation is handed on unchanged.
    *
-   * An answer that promises no body is the success it is, and nothing is read of it.
+   * An answer that promises no body is the success it is for a call that expects none, and nothing
+   * is read of it. For a call that expects a record it is an answer the client cannot read: handed
+   * on as `undefined`, it would break the caller at the first member it reads.
    *
    * @param res the response
    * @param signal the caller's bound, where it brought one
    * @param deadline the client's own bound
-   * @returns the parsed body, `undefined` for an answer without one
+   * @param expectsBody whether the caller reads the answer's body
+   * @returns the parsed body, `undefined` for an answer without one to a call that expects none
    */
   private async readBody<T>(
     res: Response,
     signal: AbortSignal | undefined,
     deadline: AbortSignal,
+    expectsBody = true,
   ): Promise<T> {
-    if (hasNoBody(res)) return undefined as T;
+    if (hasNoBody(res)) {
+      if (expectsBody) throw new ClientError('invalid_response', 'body');
+      return undefined as T;
+    }
     try {
       return (await res.json()) as T;
     } catch (error) {
@@ -4646,6 +4658,33 @@ export class ApiClient {
   }
 
   /**
+   * Sends a request whose answer carries nothing the caller reads: an act that is done when the
+   * runtime says so, with or without a body.
+   *
+   * @param method the HTTP method
+   * @param path the request path
+   * @param body the JSON body, where the request has one
+   * @param signal the caller's bound, where it brought one
+   */
+  private async send(
+    method: string,
+    path: string,
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const content =
+      body === undefined ? undefined : { type: 'application/json', body: JSON.stringify(body) };
+    await this.exchange<unknown>(
+      method,
+      path,
+      content,
+      signal,
+      ApiClient.REQUEST_TIMEOUT_MS,
+      false,
+    );
+  }
+
+  /**
    * Sends one request and reads its answer.
    *
    * @param method the HTTP method
@@ -4653,6 +4692,7 @@ export class ApiClient {
    * @param content the body with its content type, where the request has one
    * @param signal the caller's bound, where it brought one
    * @param timeoutMs the client's own bound
+   * @param expectsBody whether the caller reads the answer's body; `false` for an act
    * @returns the parsed answer
    */
   private async exchange<T>(
@@ -4661,6 +4701,7 @@ export class ApiClient {
     content: { type: string; body: BodyInit } | undefined,
     signal: AbortSignal | undefined,
     timeoutMs: number,
+    expectsBody = true,
   ): Promise<T> {
     this.assertRequestPath(path);
 
@@ -4713,7 +4754,7 @@ export class ApiClient {
     }
 
     this.onOnlineCallback?.();
-    return this.readBody<T>(res, signal, deadline);
+    return this.readBody<T>(res, signal, deadline, expectsBody);
   }
 
   public async getPlanProcess(planId: string): Promise<ProcessTree> {
@@ -5291,18 +5332,23 @@ export class ApiClient {
    * @param entryId the entry's id
    * @param onEvent the callback per event
    * @param signal an optional abort signal
+   * @param onEnd told once when the runtime refused the stream and it ended itself (the entry is
+   *   gone, or not for this browser); never when the subscriber ended it
    * @returns the unsubscribe function
    */
   public subscribeEntryEvents(
     entryId: string,
     onEvent: (event: string, data: unknown) => void,
     signal?: AbortSignal,
+    onEnd?: () => void,
   ): () => void {
     // An entry's stream has no offline notice and no Try again: it keeps retrying, so a long outage
     // does not leave an open entry without its progress and chat events until the view remounts.
-    // Only a refusal ends it: an entry the runtime no longer has is not asked for again.
+    // Only a refusal ends it: an entry the runtime no longer has is not asked for again, and the
+    // subscriber is told, so it can read what became of the entry.
     return this.subscribeStream(`/api/v1/entries/${encodeURIComponent(entryId)}/events`, onEvent, {
       signal,
+      onEnd,
       retryLimit: Number.POSITIVE_INFINITY,
     });
   }
@@ -5660,11 +5706,12 @@ interface StreamOptions {
 
 /**
  * @param status the status of an answer to the request for a stream
- * @returns whether the runtime refused the stream: a status of the 400s. An ended pairing (`401`) has
- *   its own way, and a request that came too late or too often (`408`, `429`) is tried again like a drop.
+ * @returns whether the runtime refused the stream: it is not for this browser (`403`), not there
+ *   (`404`) or gone (`410`). An ended pairing (`401`) has its own way, and every other answer is
+ *   tried again like a drop.
  */
 function isStreamRefusal(status: number): boolean {
-  return status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
+  return status === 403 || status === 404 || status === 410;
 }
 
 /** The pause between two attempts of a dropped stream. */

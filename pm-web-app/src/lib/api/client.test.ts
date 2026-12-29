@@ -30,19 +30,80 @@ describe('ApiClient', () => {
       '200 that announces no content',
       { ok: true, status: 200, headers: new Headers({ 'Content-Length': '0' }) },
     ],
-  ])('takes an answer %s without a body as the success it is (WC-067)', async (_case, answer) => {
-    // Arrange: a body that holds no JSON, as an empty one does
-    localStorage.setItem('pm_device_secret', 'pmw_stored_secret');
-    const offline = vi.fn();
-    client.setOnOffline(offline);
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ...answer,
-      json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
-    }) as unknown as typeof fetch;
+  ])(
+    'takes an answer %s without a body as the success of a call that expects none (WC-067)',
+    async (_case, answer) => {
+      // Arrange: a body that holds no JSON, as an empty one does
+      localStorage.setItem('pm_device_secret', 'pmw_stored_secret');
+      const offline = vi.fn();
+      client.setOnOffline(offline);
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ...answer,
+        json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
+      }) as unknown as typeof fetch;
 
-    // Act & Assert
-    await expect(client.request('DELETE', '/api/v1/config/a.key')).resolves.toBeUndefined();
-    expect(offline).not.toHaveBeenCalled();
+      // Act & Assert
+      await expect(client.revokeDevice('dev-1')).resolves.toBeUndefined();
+      expect(offline).not.toHaveBeenCalled();
+    },
+  );
+
+  describe('an empty answer to a call that expects a record', () => {
+    const EMPTY = [
+      ['204', { ok: true, status: 204 }],
+      [
+        '200 that announces no content',
+        { ok: true, status: 200, headers: new Headers({ 'Content-Length': '0' }) },
+      ],
+    ] as const;
+
+    /** @param answer the answer of the runtime, whose body holds no JSON */
+    function answerWith(answer: object): void {
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ...answer,
+        json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')),
+      }) as unknown as typeof fetch;
+    }
+
+    it.each(EMPTY)(
+      'is an unreadable answer, never a record that is not there (%s)',
+      async (_case, answer) => {
+        localStorage.setItem('pm_device_secret', 'pmw_stored_secret');
+        answerWith(answer);
+
+        const failure = await client.getUnclaimedLessons('pm-mcp-clients').catch((e: unknown) => e);
+
+        expect(isClientError(failure)).toBe(true);
+        expect(errorCodeOf(failure)).toBe('invalid_response');
+      },
+    );
+
+    it.each(EMPTY)('is no pairing, and no word about site data (%s)', async (_case, answer) => {
+      answerWith(answer);
+
+      const failure = await client.pair('KXQB-MRTN').catch((e: unknown) => e);
+
+      expect(isStorageUnavailable(failure)).toBe(false);
+      expect(errorCodeOf(failure)).toBe('invalid_response');
+      expect(client.isPaired()).toBe(false);
+    });
+
+    it('is no pairing where the record names no secret', async () => {
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ device_id: 'dev-1', label: 'Firefox' }),
+      }) as unknown as typeof fetch;
+
+      const failure = await client.pair('KXQB-MRTN').catch((e: unknown) => e);
+
+      expect(isStorageUnavailable(failure)).toBe(false);
+      expect(failure).toMatchObject({
+        code: 'invalid_response',
+        member: 'PairingResponse.device_secret',
+      });
+      expect(client.isPaired()).toBe(false);
+    });
   });
 
   it('still reports an answer whose body is cut short as an unknown outcome', async () => {

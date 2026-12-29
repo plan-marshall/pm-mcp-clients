@@ -181,6 +181,11 @@ export interface RuntimeState {
    * data, while `pairingFailed` stands: the page then says that, never that the code is used up.
    */
   pairingNoSiteData?: boolean;
+  /**
+   * Whether the runtime had redeemed the code of the address before the browser failed to keep the
+   * pairing, while `pairingNoSiteData` stands: that code is used up, and the page asks for a fresh one.
+   */
+  pairingCodeSpent?: boolean;
   /** The one line above the page that says what is gone; the next navigation takes it away. */
   goneNotice?: string | null;
   projectEventNotice?: string | null;
@@ -643,7 +648,7 @@ function dropCodeFragment(): void {
       window.location.pathname,
     );
   }
-  runtimeStore.update((s) => ({ ...s, pairingFailed: false }));
+  runtimeStore.update((s) => ({ ...s, ...NO_PAIRING_FAILURE }));
 }
 
 /** The redemption under way, with the fragment that carries its code. */
@@ -692,7 +697,7 @@ async function redeemCodeOfAddress(): Promise<boolean> {
   }
   if (probe === 'offline') {
     // The runtime is unreachable: keep the fragment so a later visit can retry.
-    runtimeStore.update((s) => ({ ...s, isOffline: true, pairingFailed: false }));
+    runtimeStore.update((s) => ({ ...s, isOffline: true, ...NO_PAIRING_FAILURE }));
     return false;
   }
 
@@ -711,11 +716,22 @@ async function redeemCodeOfAddress(): Promise<boolean> {
       ...s,
       pairingFailed: true,
       pairingNoSiteData: noSiteData,
+      pairingCodeSpent: noSiteData && err.codeSpent,
       refusedCode: runtimeWasMissed(err) ? undefined : extracted,
     }));
     return false;
   }
 }
+
+/**
+ * The state without a failed pairing: the failure and what it said of its cause go together, so no
+ * later refusal reads the cause of an earlier one.
+ */
+export const NO_PAIRING_FAILURE = {
+  pairingFailed: false,
+  pairingNoSiteData: false,
+  pairingCodeSpent: false,
+} as const;
 
 /** @param written the code as the address carries it @returns the code; as written where it is no valid encoding */
 function decodedCode(written: string): string {
@@ -2321,7 +2337,7 @@ export async function pairBrowser(code: string): Promise<void> {
     isRevoked: false,
     revokedReason: '',
     revokedInfo: null,
-    pairingFailed: false,
+    ...NO_PAIRING_FAILURE,
     firstCall,
     pairedNote: false,
     statusOwed,
@@ -2538,15 +2554,18 @@ export function addressOfState(state: RuntimeState): Address {
  * Moves to a route and writes the address it names.
  *
  * The writer decides whether the change pushes or replaces: a change of depth or of lens pushes, a
- * sibling in the same column replaces.
+ * sibling in the same column replaces. The addresses do not tell every sibling: a project's column
+ * lists its epics beside the plans of no epic, and a plan reads there like the child of the epic
+ * beside it. A caller that knows says so with `how`.
  *
  * @param route the route to show
  * @param params the identifiers it names, e.g. a plan's id
+ * @param how the intent of a caller that knows it; left out, the two addresses decide
  */
-export function pushRoute(route: AppRoute, params: RouteParams = {}): void {
+export function pushRoute(route: AppRoute, params: RouteParams = {}, how?: WriteIntent): void {
   applyRoute(route, params);
   const next = addressOfState(get(runtimeStore));
-  const intent = intentFor(currentAddress(), next);
+  const intent = how ?? intentFor(currentAddress(), next);
   // A change of depth or of lens replaces what the content shows: the focus goes to its heading
   // instead of falling to the page (`navigation.adoc#keys`). A sibling keeps the focus on its row,
   // unless the row left the page with what the change replaced (an epic's row that opens a plan).
@@ -3050,7 +3069,15 @@ export async function withdrawConsent(
   }
 }
 
-export function openPlanView(planId: string, taskId?: string | null): void {
+/**
+ * Opens a plan, or a task of it.
+ *
+ * @param planId the plan
+ * @param taskId the task to open in it, if one
+ * @param how `replace` from a row that stands beside the open object in one column; left out, the
+ *   addresses decide (`pushRoute`)
+ */
+export function openPlanView(planId: string, taskId?: string | null, how?: WriteIntent): void {
   runtimeStore.update((s) => ({
     ...s,
     selectedPlanEnded: null,
@@ -3062,10 +3089,10 @@ export function openPlanView(planId: string, taskId?: string | null): void {
   writeRememberedPlace({ ...readRememberedPlace(), planId, epicId: null });
   // A task is a level of its own and takes the path; a plan without a task keeps the plan path.
   if (taskId) {
-    pushRoute('task', { planId, taskId });
+    pushRoute('task', { planId, taskId }, how);
     return;
   }
-  pushRoute('plan', { planId });
+  pushRoute('plan', { planId }, how);
 }
 
 /**
@@ -3114,9 +3141,16 @@ export function openEndedPlanView(info: EndedPlanInfo): void {
   pushRoute('plan', { planId: info.plan_id });
 }
 
-export function openEpicView(epicId: string): void {
+/**
+ * Opens an epic.
+ *
+ * @param epicId the epic
+ * @param how `replace` from a row that stands beside the open object in one column; left out, the
+ *   addresses decide (`pushRoute`)
+ */
+export function openEpicView(epicId: string, how?: WriteIntent): void {
   writeRememberedPlace({ ...readRememberedPlace(), epicId, planId: null });
-  pushRoute('epic', { epicId });
+  pushRoute('epic', { epicId }, how);
 }
 
 /**

@@ -1,4 +1,14 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeAll,
+  beforeEach,
+  afterEach,
+  afterAll,
+  onTestFinished,
+} from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import path from 'node:path';
@@ -13,7 +23,6 @@ import {
   type ProjectDetailResponse,
 } from '../api/client';
 import * as runtime from '../stores/runtime';
-import * as history from '../navigation/history';
 import { makeRuntimeState } from '../test/runtimeState';
 import { IDENTITY_MARK_EVENTS } from '../stores/refreshEvents';
 
@@ -508,40 +517,80 @@ describe('WorkListColumn component', () => {
     expect(column.scrollTop).toBe(20);
   });
 
-  it('replaces the address when a sibling plan is clicked (D4)', async () => {
-    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
-    const openPlanSpy = vi.spyOn(runtime, 'openPlanView').mockImplementation(() => {});
-    const writeAddressSpy = vi.spyOn(history, 'writeAddress').mockImplementation(() => true);
+  describe('a row chosen beside the open one (navigation.adoc, Replace for a sibling)', () => {
+    /**
+     * Draws the project's column — its epics and the plans of no epic — beside a page with a
+     * heading, as the views do, and puts the focus on a row.
+     *
+     * @param address the address of the open object
+     * @param props which object is open
+     * @param name the name of the row to choose
+     * @returns the row's link, which has the focus
+     */
+    async function columnWithFocusOn(
+      address: string,
+      props: { currentPlanId?: string; currentEpicId?: string },
+      name: RegExp,
+    ): Promise<HTMLElement> {
+      window.history.replaceState(null, '', address);
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+      const heading = document.createElement('h1');
+      heading.textContent = 'The open object';
+      document.body.append(heading);
+      onTestFinished(() => heading.remove());
+      render(WorkListColumn, { projectId: 'pm-mcp-clients', ...props });
+      const row = await screen.findByRole('link', { name });
+      row.focus();
+      return row;
+    }
 
-    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+    it.each([
+      [
+        'a plan of no epic beside the open epic',
+        '/epics/relay-hardening',
+        { currentEpicId: 'relay-hardening' },
+        /Staged Plan/i,
+        '/plans/staged-plan',
+      ],
+      [
+        'an epic beside the open plan of no epic',
+        '/plans/fix-relay',
+        { currentPlanId: 'fix-relay' },
+        /Relay Hardening/i,
+        '/epics/relay-hardening',
+      ],
+      [
+        'a plan beside the open plan',
+        '/plans/fix-relay',
+        { currentPlanId: 'fix-relay' },
+        /Staged Plan/i,
+        '/plans/staged-plan',
+      ],
+      [
+        'an epic beside the open epic',
+        '/epics/relay-hardening',
+        { currentEpicId: 'relay-hardening' },
+        /Staged Epic/i,
+        '/epics/staged-epic',
+      ],
+    ] as const)(
+      'replaces the address and keeps the focus on the row: %s',
+      async (_case, address, props, name, opened) => {
+        const row = await columnWithFocusOn(address, props, name);
+        const entries = window.history.length;
+        const focused = vi.spyOn(HTMLElement.prototype, 'focus');
 
-    await waitFor(() => {
-      expect(screen.getByTestId('work-list-items')).toBeInTheDocument();
-    });
+        await fireEvent.click(row);
 
-    const stagedLink = screen.getByRole('link', { name: /Staged Plan/i });
-    await fireEvent.click(stagedLink);
-
-    expect(openPlanSpy).toHaveBeenCalledWith('staged-plan');
-    expect(writeAddressSpy).toHaveBeenCalledWith(expect.anything(), 'replace');
-  });
-
-  it('replaces the address when a sibling epic is clicked (D4)', async () => {
-    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
-    const openEpicSpy = vi.spyOn(runtime, 'openEpicView').mockImplementation(() => {});
-    const writeAddressSpy = vi.spyOn(history, 'writeAddress').mockImplementation(() => true);
-
-    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
-
-    await waitFor(() => {
-      expect(screen.getByTestId('work-list-items')).toBeInTheDocument();
-    });
-
-    const epicLink = screen.getByRole('link', { name: /Relay Hardening/i });
-    await fireEvent.click(epicLink);
-
-    expect(openEpicSpy).toHaveBeenCalledWith('relay-hardening');
-    expect(writeAddressSpy).toHaveBeenCalledWith(expect.anything(), 'replace');
+        expect(window.location.pathname).toBe(opened);
+        expect(window.history).toHaveLength(entries);
+        // The focus move of an opening happens after one tick: past it, nothing took the focus.
+        await tick();
+        await tick();
+        expect(focused).not.toHaveBeenCalled();
+        expect(row).toHaveFocus();
+      },
+    );
   });
 
   it('renders error state and retries on failure (D4)', async () => {

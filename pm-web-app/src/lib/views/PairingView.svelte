@@ -12,6 +12,7 @@
   import { focusOpenedHeading } from '../navigation/openedHeading';
   import {
     navigateTo,
+    NO_PAIRING_FAILURE,
     pairBrowser,
     runtimeStore,
     type RevokedInfo,
@@ -39,6 +40,9 @@
   /** The sentence of a browser that cannot keep its pairing: storage is the cause, not the code. */
   const NO_SITE_DATA = 'web.pair.page.no_site_data';
 
+  /** The sentence of a code that does not work: it works once, and a fresh one is needed. */
+  const CODE_USED_UP = 'web.pair.page.invalid';
+
   /** The id of the code field, which takes the focus after a refusal. */
   const CODE_FIELD_ID = 'pairing-code';
 
@@ -54,15 +58,28 @@
   /** Whether the code of the address did not pair; the page then stands with its refusal. */
   const addressRefused = $derived($runtimeStore.pairingFailed === true);
   /** Why the code of the address did not pair: no site data, a refused code, or no answer. */
-  const addressRefusalKey = $derived.by(() => {
-    if ($runtimeStore.pairingNoSiteData) return NO_SITE_DATA;
-    return $runtimeStore.refusedCode ? 'web.pair.page.invalid' : 'web.pair.page.offline';
+  const addressRefusalText = $derived.by(() => {
+    if ($runtimeStore.pairingNoSiteData) {
+      return noSiteDataText($runtimeStore.pairingCodeSpent === true);
+    }
+    return $t($runtimeStore.refusedCode ? CODE_USED_UP : 'web.pair.page.offline');
   });
+
+  /**
+   * The sentence of a browser that could not keep its pairing.
+   *
+   * @param codeSpent whether the runtime had redeemed the code: "try again" then needs a fresh one,
+   *   and the page says so after it
+   * @returns the sentence, followed by the one about a fresh code where the code is used up
+   */
+  function noSiteDataText(codeSpent: boolean): string {
+    return codeSpent ? `${$t(NO_SITE_DATA)} ${$t(CODE_USED_UP)}` : $t(NO_SITE_DATA);
+  }
   /** What the page says of the code: a refusal stays until another complete code is typed. */
   const refused = $derived(
     // Every submission forgets what the address brought, so what the store reports is the newer.
     $runtimeStore.pairingFailed
-      ? { code: plainCode($runtimeStore.refusedCode ?? ''), text: $t(addressRefusalKey) }
+      ? { code: plainCode($runtimeStore.refusedCode ?? ''), text: addressRefusalText }
       : refusal,
   );
   const codeError = $derived(refused?.text ?? null);
@@ -78,7 +95,7 @@
   /** Takes the refusal off the page, whoever met it: this form or the code of the address. */
   function forgetRefusal(): void {
     refusal = null;
-    runtimeStore.update((s) => ({ ...s, pairingFailed: false }));
+    runtimeStore.update((s) => ({ ...s, ...NO_PAIRING_FAILURE }));
   }
 
   /** @param completed the complete code the person typed; the refused one stays refused */
@@ -145,7 +162,7 @@
    */
   function pairingErrorText(err: unknown): string {
     if (isStorageUnavailable(err)) {
-      return $t(NO_SITE_DATA);
+      return noSiteDataText(err.codeSpent);
     }
     if (runtimeWasMissed(err)) {
       return $t('web.pair.page.offline');
@@ -153,7 +170,11 @@
     if (errorCodeOf(err) === 'unauthorized') {
       return $t('web.revoked.reason.unknown');
     }
-    return $t('web.pair.page.invalid');
+    if (errorCodeOf(err) === 'invalid_response') {
+      // An answer that held no pairing record says nothing about the code.
+      return $t('common.error.invalid_response.title');
+    }
+    return $t(CODE_USED_UP);
   }
 
   /** @param event the submission of the form, which stays on this page */
@@ -322,7 +343,7 @@
 
   .pair-card__wordmark {
     font-size: var(--text-2xl);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     letter-spacing: -0.01em;
     color: var(--color-text-primary);
   }
@@ -367,7 +388,7 @@
 
   .pair-card__help-title {
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     margin-bottom: var(--space-3);
     color: var(--color-text-secondary);
   }
