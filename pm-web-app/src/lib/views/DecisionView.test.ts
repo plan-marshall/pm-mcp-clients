@@ -834,8 +834,9 @@ describe('DecisionView component', () => {
       const block = await screen.findByTestId('decision-not-found');
       expect(block).toHaveTextContent('There is no such decision');
       expect(screen.queryByTestId('decision-detail')).toBeNull();
-      expect(screen.getByText('Decisions')).toBeInTheDocument();
-      await fireEvent.click(within(block).getByRole('button', { name: 'Back' }));
+      expect(screen.getByRole('heading', { name: 'Decisions' })).toBeInTheDocument();
+      // The act carries the name of the rail's entry it opens.
+      await fireEvent.click(within(block).getByRole('button', { name: 'Decisions' }));
       await waitFor(() => expect(window.location.pathname).toBe('/decisions'));
     });
 
@@ -843,7 +844,7 @@ describe('DecisionView component', () => {
       const { loadMessages } = await import('../../test/catalogue-fixture');
       const de = loadMessages('de');
       expect(de['common.error.decision_not_found.title']).toBe(
-        'Es gibt keine solche Entscheidung',
+        'Diese Entscheidung gibt es nicht',
       );
       expect(de['common.error.decision_not_found.cause']).toBe(
         'Die Adresse nennt eine Entscheidung, die diese Maschine nicht führt.',

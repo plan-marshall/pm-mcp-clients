@@ -17,6 +17,8 @@
    * at all draws it without the technical line — the state a view reports when it read no code.
    */
   export let code: string | null | undefined = undefined;
+  /** The values the code's texts name, such as the project id of `enrolment_tampered`. */
+  export let params: Record<string, string> | undefined = undefined;
   /** The one act, from the view's catalogue key; omitted when there is none. */
   export let actionLabel: string | undefined = undefined;
   /** Reports the act the person took. */
@@ -33,15 +35,16 @@
    */
   export let announce = true;
   /**
-   * One line: the title, the act and the folded cause, without the mark or the fix sentence.
+   * One line: the mark, the title, the act and the folded cause, without the fix sentence.
    *
    * A notice above the content takes this form, so the frame keeps at most one line per kind while
    * the full sentence stays available under `Details`.
    */
   export let compact = false;
 
-  $: error = displayError(code, $t);
-  $: hasCode = (code ?? '').trim().length > 0;</script>
+  $: error = displayError(code, $t, params);
+  $: hasCode = (code ?? '').trim().length > 0;
+</script>
 
 <div
   class="error-state"
@@ -49,9 +52,7 @@
   data-testid="error-state"
   role={announce ? 'alert' : undefined}
 >
-  {#if !compact}
-    <span class="error-state__mark"><Icon name="state.error" size={24} /></span>
-  {/if}
+  <span class="error-state__mark"><Icon name="state.error" size={compact ? 16 : 24} /></span>
   <svelte:element this={`h${titleLevel}`} class="error-state__title" tabindex="-1"
     >{error.title}</svelte:element
   >

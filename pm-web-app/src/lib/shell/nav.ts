@@ -231,6 +231,10 @@ function titleCrumb(route: AppRoute, state: TitleState): PathCrumb {
  * @returns the segments, the first to the last
  */
 export function pathOf(route: AppRoute, state: TitleState): PathCrumb[] {
+  // The page says that it does not exist; the trail says what the address is.
+  if (route === 'nowhere') {
+    return [{ key: 'web.nowhere.page.trail' }];
+  }
   const group = navGroupOf(route);
   if (!group) {
     return [titleCrumb(route, state)];

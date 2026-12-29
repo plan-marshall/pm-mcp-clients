@@ -10,7 +10,7 @@
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { errorCodeOf } from '../api/errors';
+  import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
     apiClient,
     type DecompositionCommitResult,
@@ -19,7 +19,7 @@
     type EpicResource,
     type StagedPlanRecord,
   } from '../api/client';
-  import { runtimeStore, navigateTo, openAddress } from '../stores/runtime';
+  import { runtimeStore, navigateTo, openAddress, openLensList } from '../stores/runtime';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
   import { uniqueId } from '../utils/uniqueId';
 
@@ -174,7 +174,9 @@
       cut = nextCut;
     } catch (err: unknown) {
       if (generation !== loadGeneration) return;
-      loadError = errorCodeOf(err);
+      // Only the epic's own read says that there is no such epic; its cut may be missing alone.
+      loadError =
+        projectResolvedFor === targetId ? errorCodeOf(err) : missingObjectCodeOf(err, 'epic');
     } finally {
       // The newest read owns the loading state, whether it is the initial one or a reload that
       // overtook it: leaving it to the initial read alone would strand the skeleton when an event
@@ -427,8 +429,11 @@
     <div class="decomposition__error" data-testid="decomposition-error">
       <ErrorState
         code={loadError}
-        actionLabel={$t('common.action.retry')}
-        onAct={() => load(true)}
+        params={{ project_id: projectId || '…' }}
+        actionLabel={loadError === 'epic_not_found'
+          ? $t('overview.running.title')
+          : $t('common.action.retry')}
+        onAct={() => (loadError === 'epic_not_found' ? openLensList() : void load(true))}
         titleLevel={2}
         announce={cut !== null}
       />

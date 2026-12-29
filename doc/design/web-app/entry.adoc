@@ -216,19 +216,18 @@ After pairing and the first call, and on every later visit, the app asks the run
 
 * *Not fully onboarded*: the app opens the onboarding (link:onboarding.adoc#frame[Onboarding]) at the state the server is in: `onboard.mode` for a first run (link:onboarding.adoc#start[Start]), else the state where it stopped, with the step bar showing the steps done. This is where the operator lands who chose _in the web app_ in the terminal's question (`entry.where-to-onboard`; link:../terminal-client/05-transcripts-entry.adoc#t-entry-first[Terminal Client, Not Fully Onboarded]); the terminal returns to its prompt with the setup badge, and either client continues the run. Every other route of the app leads to the onboarding until it is complete.
 * *Onboarded*: the app opens where the operator left it, and without a remembered place on the list of what waits (link:needs-and-find.adoc#start-page[What Waits and Find, The Start Page Is What Waits]) (link:README.adoc#structure[Structure and Navigation]).
-* *The runtime is not reachable* (stopped, restarting): the app says so on a page of its own, `plan-marshall is not reachable on this machine. Start it in a terminal: pm-operator`, and reconnects on its own when it is back; nothing the operator had open is lost.
+* *The runtime is not reachable* (stopped, restarting): the app says so on a page of its own, `plan-marshall is not reachable on this machine. Start it in a terminal: pm-operator`, and reconnects on its own when it is back; nothing the operator had open is lost. A browser that starts while the runtime is away stays on this page until the machine was read once, so it never shows the onboarding of a machine that is set up. The page covers the open view: its heading takes the focus, and the control that had the focus gets it back when the page goes. The page of a stopped runtime does the same (link:../shared/system.adoc#stopped[The System, Stopped]).
 
 [#no-rail]
 == Pages without the Rail
 
-A page that leads nowhere yet has no rail and no bottom bar: the pairing page and the first call, the page of a revoked device, the network listener turned off, a runtime that is not reachable, and the onboarding. The brand icon and the wordmark stand in its top bar, without a breadcrumb and without the search; the pairing page has no top bar and carries them above its heading.
+A page that leads nowhere yet has no rail and no bottom bar: the pairing page and the first call, the page of a revoked device, the network listener turned off, a runtime that is stopped or not reachable, and the onboarding. The brand icon and the wordmark stand in its top bar, without a breadcrumb and without the search; the pairing page has no top bar and carries them above its heading.
 
 [#unknown-address]
 == An Address That Leads Nowhere
 
-An address that is not one of the app's (link:README.adoc#routes[Web App, Addresses]) has a page of its own for a paired browser on a machine that is set up; any other browser gets the pairing page or the onboarding. The page keeps the rail, in which no destination is marked. It shows the mascot as `questioning` (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]), one sentence and one act, _What waits_, the name of the lens it opens.
+An address that is not one of the app's (link:README.adoc#routes[Web App, Addresses]) has a page of its own for a paired browser on a machine that is set up; any other browser gets the pairing page or the onboarding. The page keeps the rail, in which no destination is marked. It shows the mascot as `questioning` (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]), one sentence and one act, _What waits_, the name of the lens it opens. The address stays in the address bar as it was typed. In the code: `NowhereView`.
 
-.Texts to add
 [cols="3,3,3",options="header"]
 |===
 |Key |English |German

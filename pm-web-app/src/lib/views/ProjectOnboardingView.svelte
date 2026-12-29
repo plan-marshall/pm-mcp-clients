@@ -791,6 +791,7 @@
       <div class="state-card" data-testid="project-onboarding-error">
         <ErrorState
           code={loadError}
+          params={{ project_id: activeProjectId ?? '…' }}
           actionLabel={$t('common.action.retry')}
           onAct={() => load()}
           titleLevel={2}

@@ -31,18 +31,36 @@ test.describe('The one error and loading pattern (UX-S-06)', () => {
 
     const error = page.getByTestId('error-state');
     await expect(error).toBeVisible({ timeout: 15000 });
-    await expect(error.getByRole('heading')).toHaveText('This entry does not exist');
-    await expect(error).toContainText('Check the id or pick the entry from the list again.');
-    await expect(error.getByRole('button', { name: 'Back to the plans list' })).toBeVisible();
+    await expect(error.getByRole('heading')).toHaveText('There is no such plan');
+    await expect(error).toContainText('Open the running work and choose a plan.');
 
     const details = error.locator('details');
     await expect(details.locator('summary')).toHaveText('Details');
     await details.locator('summary').click();
-    await expect(details).toContainText(
-      'No plan, epic, decision, report or entry carries this id.',
-    );
-    await expect(details.locator('code')).toHaveText('scope_not_found');
-    await expect(error).not.toContainText('plan_not_found');
+    await expect(details).toContainText('The address names a plan this machine does not list.');
+    await expect(details.locator('code')).toHaveText('plan_not_found');
+
+    // The one act carries the name of the rail's entry it opens.
+    await error.getByRole('button', { name: 'Running work' }).click();
+    await expect(page).toHaveURL(/\/overview$/);
+  });
+
+  test('names a missing epic and a missing decision in the same form', async ({
+    page,
+    request,
+  }) => {
+    await switchScenario(request, 'plan-view');
+    await pair(page, request);
+
+    for (const [address, title, act] of [
+      ['/epics/does-not-exist', 'There is no such epic', 'Running work'],
+      ['/decisions/does-not-exist', 'There is no such decision', 'Decisions'],
+    ]) {
+      await page.goto(address);
+      const error = page.getByTestId('error-state');
+      await expect(error.getByRole('heading')).toHaveText(title, { timeout: 15000 });
+      await expect(error.getByRole('button')).toHaveText(act);
+    }
   });
 
   test('shows the pattern for an unknown project instead of a bare paragraph', async ({
@@ -113,8 +131,6 @@ test.describe('The one error and loading pattern (UX-S-06)', () => {
     // beside the unreachable page.
     await expect(page.getByTestId('open-view')).toBeHidden();
     await expect(page.getByTestId('error-state')).toBeHidden();
-    await expect(
-      page.getByRole('heading', { name: 'The event stream is offline' }),
-    ).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /^No live connection/ })).toHaveCount(0);
   });
 });

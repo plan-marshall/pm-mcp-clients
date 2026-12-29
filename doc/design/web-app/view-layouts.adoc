@@ -67,7 +67,7 @@ body      Runtime   pm-mcpd 0.9.1 · build 2026-10-02 (a1b2c3d)   0.10.0 availab
 
 * The three acts are buttons in the context tier, not in the body; each opens its confirmation as a dialogue over the view. A figure that leads to what it counts is a link; a figure that is not measured says so and never shows a zero.
 * Grouping and window switches are each a `SegmentedControl` of the part they belong to (link:components.adoc#segmented-control[Components, SegmentedControl]: a radio group, the chosen option on `--color-brand-subtle`, never a solid brand fill), not a global filter.
-* The stopped state replaces the body with the page that says the runtime is stopped and how to start it; the header and the frame stay, and the page connects again by itself.
+* The stopped state is no part of this view: the frame shows one page in place of whichever view was open (link:../shared/system.adoc#stopped[System, Stopped, and Starting Again]).
 * Width: the dashboard template (at most `1440px`, link:view-density-and-filtering.adoc#templates[Page Templates]); the parts stack in the same order on the tablet and the phone, and a figure's unit stays with its number.
 
 [#cleanup-layout]

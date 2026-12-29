@@ -46,7 +46,11 @@ describe('MascotFigure', () => {
   const stylesheet = stylesheetOf(COMPONENT_PATH);
 
   describe('the files', () => {
-    it.each(MASCOT_POSES.flatMap((pose) => MASCOT_CROPS.map((crop) => [pose, crop] as const)))(
+    it.each(
+      MASCOT_POSES.filter((pose) => pose !== 'questioning').flatMap((pose) =>
+        MASCOT_CROPS.map((crop) => [pose, crop] as const),
+      ),
+    )(
       'draws the default marshal for the pose %s in the crop %s',
       (pose, crop) => {
         render(MascotFigure, { props: { pose, crop, height: 160 } });
@@ -61,11 +65,16 @@ describe('MascotFigure', () => {
       },
     );
 
-    it.each(MASCOT_CROPS)('names the size the 1x file of the crop %s has', (crop) => {
-      const { width, height } = mascotFiles('welcome', crop);
-      const file = readAlpha(
-        fs.readFileSync(path.join(ASSET_DIR, `mascot-source-${crop}-1x.webp`)),
-      );
+    it.each(
+      MASCOT_CROPS.flatMap((crop) => [
+        ['welcome', 'source', crop] as const,
+        ['questioning', 'questioning', crop] as const,
+      ]),
+    )('names for the pose %s the size the 1x file of %s has as %s', (pose, drawn, crop) => {
+      const { src1x, width, height } = mascotFiles(pose, crop);
+      const name = `mascot-${drawn}-${crop}-1x.webp`;
+      expect(src1x).toContain(name);
+      const file = readAlpha(fs.readFileSync(path.join(ASSET_DIR, name)));
 
       expect([width, height]).toEqual([file.width, file.height]);
     });

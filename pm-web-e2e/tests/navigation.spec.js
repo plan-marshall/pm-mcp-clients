@@ -93,6 +93,59 @@ test.describe('Addresses and the remembered place (D2)', () => {
     await expect(page).toHaveURL(/\/plans\/fix-relay$/);
   });
 
+  test('opens the project without a message when the remembered plan is gone', async ({ page }) => {
+    await page.evaluate(() => {
+      localStorage.setItem('pm_overview_selected_project', 'pm-mcp-clients');
+      localStorage.setItem('pm_overview_selected_object', JSON.stringify({ planId: 'long-gone' }));
+    });
+
+    await page.evaluate(() => window.location.assign('/overview'));
+
+    await expect(page).toHaveURL(/\/overview\?project=pm-mcp-clients$/);
+    await expect(page.locator('.overview')).toBeVisible();
+    await expect(page.getByTestId('error-state')).toHaveCount(0);
+    expect(
+      await page.evaluate(() => localStorage.getItem('pm_overview_selected_object')),
+    ).toBeNull();
+  });
+
+  test('leaves a plan that is gone while its page shows it, and says so in one line', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/plans/fix-relay');
+    await expect(page.locator('[data-testid="plan-title"]')).toBeVisible();
+
+    await page.route('**/api/v1/plans/fix-relay/process*', (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'scope_not_found' }),
+      }),
+    );
+    const broadcast = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: { event: 'project.work_ended', data: { project_id: 'pm-mcp-clients' } },
+    });
+    expect(broadcast.ok()).toBeTruthy();
+
+    await expect(page).toHaveURL(/\/overview\?project=pm-mcp-clients$/);
+    await expect(page.getByTestId('gone-notice')).toContainText('no longer exists.');
+    await page.getByTestId('nav-reports-btn').click();
+    await expect(page.getByTestId('gone-notice')).toHaveCount(0);
+  });
+
+  test('has a page of its own for an address that leads nowhere', async ({ page }) => {
+    await page.goto('/no/such/page');
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('There is no such page');
+    await expect(page.getByTestId('breadcrumb')).toContainText('Unknown address');
+    await expect(page.locator('.nav-rail [aria-current]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/no\/such\/page$/);
+
+    await page.getByTestId('nowhere-view').getByRole('button', { name: 'What waits' }).click();
+    await expect(page).toHaveURL(/\/\?lens=waits$/);
+  });
+
   test('fills a click on Running work by a push and opens running work after ended work', async ({
     page,
   }) => {

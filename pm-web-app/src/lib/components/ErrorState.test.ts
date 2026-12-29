@@ -77,6 +77,19 @@ describe('ErrorState', () => {
     );
   });
 
+  it('fills the values a text names, so no placeholder reaches the person', () => {
+    useCatalogue('en');
+    render(ErrorState, {
+      props: { code: 'enrolment_tampered', params: { project_id: 'pm-mcp-clients' } },
+    });
+
+    expect(
+      screen.getByText(
+        'Review the change, then accept it: pm-operator accept-edit enrolment pm-mcp-clients.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('draws its act and reports the click', () => {
     useCatalogue('en');
     const onAct = vi.fn();
@@ -87,7 +100,7 @@ describe('ErrorState', () => {
     expect(onAct).toHaveBeenCalledTimes(1);
   });
 
-  it('draws the compact form as one line with the title, act and folded cause, without a mark', () => {
+  it('draws the compact form as one line with the danger mark, the title, the act and the folded cause', () => {
     useCatalogue('en');
     const onAct = vi.fn();
     render(ErrorState, {
@@ -103,15 +116,16 @@ describe('ErrorState', () => {
     const details = state.querySelector('details');
 
     expect(state).toHaveClass('error-state--compact');
-    expect(state.querySelector('.error-state__mark')).toBeNull();
+    // The danger role is the mark's in every form (`components.adoc#error-state`).
+    expect(state.querySelector('.error-state__mark [data-icon="state.error"]')).not.toBeNull();
     expect(state.querySelector('.error-state__message')).toBeNull();
     expect(
-      screen.getByRole('heading', { level: 2, name: 'The event stream is offline' }),
+      screen.getByRole('heading', { level: 2, name: 'No live connection. What you see may be out of date.' }),
     ).toBeInTheDocument();
     expect(details).not.toBeNull();
     expect(details).not.toHaveAttribute('open');
     expect(details?.textContent).toContain(
-      'The runtime stopped answering on the event stream after repeated attempts; its other answers may still arrive.',
+      'The connection over which the runtime reports changes is lost. The app keeps trying by itself.',
     );
     screen.getByRole('button', { name: 'Try again' }).click();
     expect(onAct).toHaveBeenCalledTimes(1);

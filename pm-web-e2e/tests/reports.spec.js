@@ -364,6 +364,15 @@ test.describe('Reports: paths, details, and the quiet notice (UC-PLN-6)', () => 
     await expect(page.locator('.reports-view')).toBeVisible();
     await expect(page.locator('.report-card--active')).toBeVisible();
   });
+
+  test('says above the list that a report of the address does not exist', async ({ page }) => {
+    await page.goto('/reports/no-such-report');
+
+    await expect(page.getByTestId('unresolvable-report-notice')).toContainText(
+      'There is no report no-such-report. The unread reports are below.',
+    );
+    await expect(page).toHaveURL(/\/reports$/);
+  });
 });
 
 test.describe('Reports: token tables fit the card at 1024 px (VA-17)', () => {

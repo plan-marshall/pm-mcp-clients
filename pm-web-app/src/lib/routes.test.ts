@@ -64,6 +64,9 @@ describe('the routes of the app', () => {
   it('names no route for a path that is none of the app', () => {
     expect(routeForPath('/unknown')).toBeNull();
     expect(routeForPath('/entries')).toBeNull();
+    // The page that says so has a title and no path: the address stays what was typed.
+    expect(ROUTE_TITLES.nowhere({})).toEqual({ key: 'web.nowhere.page.title' });
+    expect(formatAddress({ route: 'nowhere' })).toBeNull();
   });
 
   it('gives every route with a page its path', () => {

@@ -348,7 +348,7 @@ describe('Chat', () => {
   it('offers # references from subject props on an empty chat, shows read error with retry, and retries an offline stream', async () => {
     let onStateCb:
       ((state: 'connecting' | 'connected' | 'reconnecting' | 'offline') => void) | undefined;
-    const retrySpy = vi.fn();
+    const retrySpy = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(
       (_path, _onEvent, _signal, onState, onRetry) => {
         onStateCb = onState;

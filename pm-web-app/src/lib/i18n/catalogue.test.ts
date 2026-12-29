@@ -637,19 +637,23 @@ describe('the catalogue carries the corrected strings of CC-F-05', () => {
     const en = loadMessages('en');
     const de = loadMessages('de');
 
-    expect(en['common.error.stream_offline.title']).toBe('The event stream is offline');
+    expect(en['common.error.stream_offline.title']).toBe(
+      'No live connection. What you see may be out of date.',
+    );
     expect(en['common.error.stream_offline.cause']).toBe(
-      'The runtime stopped answering on the event stream after repeated attempts; its other answers may still arrive.',
+      'The connection over which the runtime reports changes is lost. The app keeps trying by itself.',
     );
     expect(en['common.error.stream_offline.fix']).toBe(
-      'Try again; if the stream stays offline, check that the runtime is running on this machine.',
+      'Try again; if it stays, check that the runtime is running on this machine.',
     );
-    expect(de['common.error.stream_offline.title']).toBe('Der Ereignisstrom ist offline');
+    expect(de['common.error.stream_offline.title']).toBe(
+      'Keine Live-Verbindung. Was du siehst, kann veraltet sein.',
+    );
     expect(de['common.error.stream_offline.cause']).toBe(
-      'Die Runtime hat auf dem Ereignisstrom nach mehreren Versuchen nicht mehr geantwortet; ihre übrigen Antworten kommen möglicherweise noch an.',
+      'Die Verbindung, über die die Runtime Änderungen meldet, ist verloren. Die App versucht es von selbst weiter.',
     );
     expect(de['common.error.stream_offline.fix']).toBe(
-      'Versuche es erneut; bleibt der Ereignisstrom offline, prüfe, ob die Runtime auf dieser Maschine läuft.',
+      'Versuche es erneut; bleibt es dabei, prüfe, ob die Runtime auf dieser Maschine läuft.',
     );
   });
 

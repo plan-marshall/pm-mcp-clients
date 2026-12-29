@@ -24,6 +24,8 @@ import {
   handleRuntimeEvent,
   initRuntime,
   isRuntimeRecovering,
+  leaveGoneObject,
+  lifecycleFieldsOf,
   startRouteFor,
   navigateTo,
   openAttention,
@@ -62,7 +64,7 @@ import {
   type RouteParams,
 } from './runtime';
 import { makeRuntimeState } from '../test/runtimeState';
-import { writeRememberedPlace } from '../navigation/rememberedPlace';
+import { readRememberedPlace, writeRememberedPlace } from '../navigation/rememberedPlace';
 import { formatAddress } from '../routes';
 import { resetOpenedFromOutside } from '../navigation/history';
 import { IDENTITY_MARK_EVENTS, PROJECT_REFRESH_EVENTS } from './refreshEvents';
@@ -771,6 +773,151 @@ describe('the remembered place at the start', () => {
     expect(replace).toHaveBeenCalled();
   });
 
+  it.each([
+    ['plan', { planId: 'fix-relay' }, 'getPlanProcess'],
+    ['epic', { epicId: 'relay-hardening' }, 'getEpicResource'],
+  ] as const)(
+    'opens the project without a message when the remembered %s is gone, and forgets it',
+    async (_kind, object, read) => {
+      writeRememberedPlace({ project: 'p-1', ...object });
+      window.history.replaceState(null, '', '/');
+      vi.spyOn(apiClient, read).mockRejectedValue(
+        Object.assign(new Error('scope_not_found'), { status: 404 }),
+      );
+
+      await initRuntime();
+
+      expect(window.location.pathname + window.location.search).toBe('/overview?project=p-1');
+      expect(get(runtimeStore)).toMatchObject({
+        currentRoute: 'overview',
+        lensProject: 'p-1',
+        selectedPlanId: null,
+        selectedEpicId: null,
+      });
+      expect(readRememberedPlace()).toEqual({ project: 'p-1', group: 'plan' });
+    },
+  );
+
+  it.each([
+    ['plan', { planId: 'fix-relay' }, 'getPlanProcess', { ended: { outcome: 'merged' } }],
+    ['epic', { epicId: 'relay-hardening' }, 'getEpicResource', { terminal_reason: 'completed' }],
+  ] as const)(
+    'opens the project of a remembered %s that has ended',
+    async (_kind, object, read, answer) => {
+      writeRememberedPlace({ project: 'p-1', ...object });
+      window.history.replaceState(null, '', '/');
+      vi.spyOn(apiClient, read).mockResolvedValue(answer as never);
+
+      await initRuntime();
+
+      expect(window.location.pathname + window.location.search).toBe('/overview?project=p-1');
+    },
+  );
+
+  it.each([
+    ['plan', { planId: 'fix-relay' }, 'getPlanProcess', { ended: { outcome: 'merged' } }],
+    ['epic', { epicId: 'relay-hardening' }, 'getEpicResource', { terminal_reason: 'completed' }],
+  ] as const)(
+    'opens the plan another tab remembered while the remembered %s was read, whatever that read says',
+    async (_kind, object, read, answer) => {
+      writeRememberedPlace({ project: 'p-1', ...object });
+      window.history.replaceState(null, '', '/');
+      vi.spyOn(apiClient, read).mockImplementation((() => {
+        // Another tab of this browser opens a plan that runs, while this read is in flight.
+        writeRememberedPlace({ project: 'p-1', planId: 'add-login' });
+        return Promise.resolve(answer);
+      }) as never);
+
+      await initRuntime();
+
+      expect(get(runtimeStore)).toMatchObject({ currentRoute: 'plan', selectedPlanId: 'add-login' });
+      expect(window.location.pathname).toBe('/plans/add-login');
+    },
+  );
+
+  it('keeps the plan another tab remembered while the read of a plan that is gone failed', async () => {
+    window.history.replaceState(null, '', '/');
+    vi.spyOn(apiClient, 'getPlanProcess').mockImplementation(() => {
+      writeRememberedPlace({ project: 'p-1', planId: 'add-login' });
+      return Promise.reject(Object.assign(new Error('scope_not_found'), { status: 404 }));
+    });
+
+    await initRuntime();
+
+    expect(readRememberedPlace()).toMatchObject({ project: 'p-1', planId: 'add-login' });
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'plan', selectedPlanId: 'add-login' });
+  });
+
+  it('asks for no remembered object where the address names its own page', async () => {
+    window.history.replaceState(null, '', '/reports');
+    const plan = vi.spyOn(apiClient, 'getPlanProcess');
+
+    await initRuntime();
+
+    expect(get(runtimeStore).currentRoute).toBe('reports');
+    expect(plan).not.toHaveBeenCalled();
+  });
+
+  it('shows Running work at once, before the projects were read', async () => {
+    window.history.replaceState({ path: '/reports', pmApp: true }, '', '/reports');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'reports' }));
+    let answer: (value: ProjectOverviewResponse) => void = () => {};
+    vi.spyOn(apiClient, 'getProjects').mockReturnValue(
+      new Promise<ProjectOverviewResponse>((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    const opened = openRunningWork();
+
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'overview', lensProject: 'p-1' });
+    expect(window.location.search).toBe('?project=p-1');
+
+    // The remembered project runs nothing any more: the list of projects takes the place, and Back
+    // returns to the page the person came from, not to the place that fell away.
+    const entries = window.history.length;
+    answer({ projects: [{ project_id: 'p-1', active_plans_count: 0 }] } as never);
+    await opened;
+    expect(get(runtimeStore).currentRoute).toBe('projects');
+    expect(window.location.pathname).toBe('/projects');
+    expect(window.history).toHaveLength(entries);
+  });
+
+  it('keeps the project a person selected in Running work while the projects were being read', async () => {
+    window.history.replaceState({ path: '/reports', pmApp: true }, '', '/reports');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'reports' }));
+    let answer: (value: ProjectOverviewResponse) => void = () => {};
+    vi.spyOn(apiClient, 'getProjects').mockReturnValue(
+      new Promise<ProjectOverviewResponse>((resolve) => (answer = resolve)),
+    );
+    const opened = openRunningWork();
+
+    // The lens writes the selection itself: the store and the address, and no navigation.
+    runtimeStore.update((s) => ({ ...s, lensProject: 'p-2' }));
+    window.history.replaceState(window.history.state, '', '/overview?project=p-2');
+    answer({ projects: [{ project_id: 'p-1', active_plans_count: 0 }] } as never);
+    await opened;
+
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'overview', lensProject: 'p-2' });
+    expect(window.location.search).toBe('?project=p-2');
+  });
+
+  it('keeps the ended work a person opened in the same project meanwhile', async () => {
+    window.history.replaceState({ path: '/reports', pmApp: true }, '', '/reports');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'reports' }));
+    let answer: (value: ProjectOverviewResponse) => void = () => {};
+    vi.spyOn(apiClient, 'getProjects').mockReturnValue(
+      new Promise<ProjectOverviewResponse>((resolve) => (answer = resolve)),
+    );
+    const opened = openRunningWork();
+
+    runtimeStore.update((s) => ({ ...s, lensMode: 'ended' }));
+    answer({ projects: [{ project_id: 'p-1', active_plans_count: 0 }] } as never);
+    await opened;
+
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'overview', lensProject: 'p-1' });
+  });
+
   it('leaves the destination a person picked while Running work was being read', async () => {
     // Arrange: the summary read is held open while the person taps What waits.
     localStorage.setItem('pm_device_secret', 'pmw_valid');
@@ -900,6 +1047,131 @@ describe('the remembered place at the start', () => {
     // Assert: the return navigation stands; Running work did not push the remembered project.
     expect(get(runtimeStore).currentRoute).toBe('overview');
     expect(get(runtimeStore).lensProject).toBeNull();
+  });
+});
+
+/** An address that is not one of the app's (`entry.adoc#unknown-address`). */
+describe('an address that leads nowhere', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    vi.restoreAllMocks();
+    resetOpenedFromOutside();
+    window.history.replaceState(null, '', '/no/such/page?x=1');
+    runtimeStore.set(makeRuntimeState({ isInitialized: false, currentRoute: 'pair' }));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+  });
+
+  afterEach(() => {
+    stopRuntimeRecovery();
+  });
+
+  it('is a page of its own at the start, and stays in the address bar', async () => {
+    adoptRouteFromLocation();
+    await initRuntime();
+
+    expect(get(runtimeStore).currentRoute).toBe('nowhere');
+    expect(window.location.pathname + window.location.search).toBe('/no/such/page?x=1');
+  });
+
+  it('stays that page when the machine cannot be reached', async () => {
+    vi.spyOn(apiClient, 'getStatus').mockRejectedValue(new ClientError('network_offline'));
+
+    adoptRouteFromLocation();
+    await initRuntime();
+
+    expect(get(runtimeStore)).toMatchObject({ currentRoute: 'nowhere', isOffline: true });
+  });
+
+  it('gives way to the onboarding on a machine that is not set up, and to the page of an ended pairing', async () => {
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ status: 'ready', onboarded: false });
+    adoptRouteFromLocation();
+    await initRuntime();
+    expect(get(runtimeStore).currentRoute).toBe('onboarding');
+
+    localStorage.removeItem('pm_device_secret');
+    window.history.replaceState(null, '', '/no/such/page');
+    adoptRouteFromLocation();
+    await initRuntime();
+    expect(get(runtimeStore).currentRoute).toBe('revoked');
+  });
+
+  it('comes back with the browser’s back', () => {
+    adoptRouteFromLocation();
+    openAttention();
+    expect(get(runtimeStore).currentRoute).toBe('inbox');
+
+    window.history.replaceState(null, '', '/no/such/page');
+    adoptRouteFromLocation();
+    expect(get(runtimeStore).currentRoute).toBe('nowhere');
+  });
+});
+
+/** An object that is gone while it is shown (`navigation.adoc#missing`). */
+describe('leaving an object that is gone', () => {
+  it('replaces its address by Running work of its project, and says so in one line', () => {
+    window.history.pushState({ path: '/plans/fix-relay', pmApp: true }, '', '/plans/fix-relay');
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'plan', selectedPlanId: 'fix-relay' }));
+    const entries = window.history.length;
+
+    writeRememberedPlace({ project: 'pm-mcp-clients', planId: 'fix-relay' });
+
+    leaveGoneObject(
+      { kind: 'plan', id: 'fix-relay', name: 'Fix Relay Transport' },
+      'pm-mcp-clients',
+    );
+
+    expect(window.location.pathname + window.location.search).toBe(
+      '/overview?project=pm-mcp-clients',
+    );
+    expect(window.history).toHaveLength(entries);
+    expect(get(runtimeStore)).toMatchObject({
+      currentRoute: 'overview',
+      lensProject: 'pm-mcp-clients',
+      goneNotice: 'Fix Relay Transport no longer exists.',
+      quietNavigationNotice: 'Fix Relay Transport no longer exists.',
+    });
+
+    expect(readRememberedPlace()).toEqual({ project: 'pm-mcp-clients', group: 'plan' });
+
+    // The line belongs to the page it was said on.
+    navigateTo('reports');
+    expect(get(runtimeStore).goneNotice).toBeNull();
+  });
+
+  it.each([
+    ['another plan', { planId: 'add-login' }],
+    ['an epic', { epicId: 'relay-hardening' }],
+  ] as const)(
+    'keeps %s another tab remembered meanwhile: only the object that is gone is forgotten',
+    (_what, remembered) => {
+      runtimeStore.set(makeRuntimeState({ currentRoute: 'plan', selectedPlanId: 'fix-relay' }));
+      writeRememberedPlace({ project: 'pm-mcp-clients', ...remembered });
+
+      leaveGoneObject(
+        { kind: 'plan', id: 'fix-relay', name: 'Fix Relay Transport' },
+        'pm-mcp-clients',
+      );
+
+      expect(readRememberedPlace()).toMatchObject({ project: 'pm-mcp-clients', ...remembered });
+      expect(get(runtimeStore).goneNotice).toBe('Fix Relay Transport no longer exists.');
+    },
+  );
+
+  it('forgets an epic that is gone, and keeps the grouping it was found by', () => {
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'epic', selectedEpicId: 'relay-hardening' }));
+    writeRememberedPlace({ project: 'pm-mcp-clients', group: 'epic', epicId: 'relay-hardening' });
+
+    leaveGoneObject(
+      { kind: 'epic', id: 'relay-hardening', name: 'Relay hardening' },
+      'pm-mcp-clients',
+    );
+
+    expect(readRememberedPlace()).toEqual({ project: 'pm-mcp-clients', group: 'epic' });
   });
 });
 
@@ -1714,16 +1986,22 @@ describe('the pairing state the store keeps', () => {
       expect(get(runtimeStore).revokedInfo).toEqual({ reason: 'unauthorized' });
     });
 
-    it('takes the note of the pairing with it', async () => {
+    it('takes the notes of the page and of the pairing with it', async () => {
       const onRevoked = await hookOfStart();
       runtimeStore.update((s) => ({
         ...s,
+        goneNotice: 'Fix Relay no longer exists.',
+        quietNavigationNotice: 'Fix Relay no longer exists.',
         pairedNote: true,
       }));
 
       onRevoked('unauthorized');
 
-      expect(get(runtimeStore)).toMatchObject({ pairedNote: false });
+      expect(get(runtimeStore)).toMatchObject({
+        goneNotice: null,
+        quietNavigationNotice: null,
+        pairedNote: false,
+      });
     });
   });
 
@@ -1954,6 +2232,34 @@ describe('the pairing state the store keeps', () => {
       expect(get(runtimeStore)).toMatchObject({ firstCall: null, pairedNote: true });
     });
 
+    it('opens the page of an address that leads nowhere, and keeps the address as it was typed', async () => {
+      window.history.replaceState(null, '', '/no/such/page');
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+
+      await pairBrowser('KXQB-MRTN');
+
+      expect(get(runtimeStore).currentRoute).toBe('nowhere');
+      expect(window.location.pathname).toBe('/no/such/page');
+    });
+
+    it('opens the onboarding first at such an address while the machine is not set up', async () => {
+      window.history.replaceState(null, '', '/no/such/page');
+      vi.mocked(apiClient.getStatus).mockResolvedValue({ ...PAIRED_STATUS, onboarded: false });
+
+      await pairBrowser('KXQB-MRTN');
+
+      expect(get(runtimeStore).currentRoute).toBe('onboarding');
+    });
+
+    it('opens what waits where the code was typed on the pairing page', async () => {
+      window.history.replaceState(null, '', '/pair');
+      vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+
+      await pairBrowser('KXQB-MRTN');
+
+      expect(get(runtimeStore).currentRoute).toBe('inbox');
+    });
+
     it('names the pairing the browser holds, also where another tab made it meanwhile', async () => {
       vi.mocked(apiClient.getStatus).mockImplementation(async () => {
         localStorage.setItem('pm_device_secret', 'pmw_other_tab');
@@ -2027,6 +2333,14 @@ describe('the pairing state the store keeps', () => {
       expect(get(runtimeStore).currentRoute).not.toBe('onboarding');
     });
 
+    it('takes the line about an object that is gone away', async () => {
+      runtimeStore.update((s) => ({ ...s, goneNotice: 'Fix Relay no longer exists.' }));
+
+      await pairBrowser('KXQB-MRTN');
+
+      expect(get(runtimeStore).goneNotice).toBeNull();
+    });
+
     it('notes the pairing only once the page that says it is drawn', async () => {
       localStorage.setItem('pm_theme', 'dark');
       localStorage.setItem('pm_locale', 'de');
@@ -2090,19 +2404,20 @@ describe('the pairing state the store keeps', () => {
   it('reconnects the stream at once and reads the runtime again on Try again', async () => {
     // Arrange
     runtimeStore.set(makeRuntimeState({ streamState: 'offline' }));
-    const retry = vi.spyOn(apiClient, 'retryEventStream').mockImplementation(() => {});
+    const retry = vi.spyOn(apiClient, 'retryEventStream').mockResolvedValue();
     const status = vi.spyOn(apiClient, 'getStatus');
     const shown: string[] = [];
     const unsubscribe = runtimeStore.subscribe((s) => shown.push(s.streamState));
 
     // Act
-    retryEventStream();
+    const retried = retryEventStream();
     unsubscribe();
 
-    // Assert: the notice's act says it connects, the stream is retried, and the start runs again,
-    // which finds that the browser holds no pairing any more
-    expect(shown.slice(0, 2)).toEqual(['offline', 'connecting']);
+    // Assert: the notice stays until the stream is connected, the stream is retried, the start runs
+    // again and finds no pairing any more, and the caller learns when that is over
+    expect(shown).toEqual(['offline']);
     expect(retry).toHaveBeenCalledTimes(1);
+    await retried;
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('revoked'));
     expect(status).not.toHaveBeenCalled();
   });
@@ -4055,10 +4370,10 @@ describe('the shared stream and the counts', () => {
     const subscribe = vi.spyOn(apiClient, 'subscribeEvents');
     await initRuntime();
     onState?.('connected');
-    const retry = vi.spyOn(apiClient, 'retryEventStream').mockImplementation(() => {});
+    const retry = vi.spyOn(apiClient, 'retryEventStream').mockResolvedValue();
 
     // Act
-    retryEventStream();
+    void retryEventStream();
     await vi.waitFor(() => expect(retry).toHaveBeenCalled());
 
     // Assert: the retried initialization ran to its end, and the subscription is still the same one
@@ -4068,6 +4383,28 @@ describe('the shared stream and the counts', () => {
     // A live stream stays connected: Try again has nothing to reconnect.
     expect(get(runtimeStore).streamState).toBe('connected');
     expect(get(runtimeStore).isOffline).toBe(false);
+  });
+
+  it('is over with Try again only once the attempt of the stream is over too', async () => {
+    serveRuntime();
+    await initRuntime();
+    let streamAnswered: () => void = () => {};
+    vi.spyOn(apiClient, 'retryEventStream').mockReturnValue(
+      new Promise<void>((resolve) => {
+        streamAnswered = resolve;
+      }),
+    );
+    // The retried start reads the open decisions last: their count in the store says it is through.
+    vi.mocked(apiClient.getDecisions).mockResolvedValue([{}, {}] as never);
+    let over = false;
+
+    void retryEventStream().then(() => (over = true));
+    await vi.waitFor(() => expect(get(runtimeStore).openDecisionsCount).toBe(2));
+    // The runtime was read again, and the stream has not answered yet.
+    expect(over).toBe(false);
+
+    streamAnswered();
+    await vi.waitFor(() => expect(over).toBe(true));
   });
 
   it('starts no second initialization while a retry of it is in flight', async () => {
@@ -4080,11 +4417,11 @@ describe('the shared stream and the counts', () => {
           release = resolve;
         }),
     );
-    vi.spyOn(apiClient, 'retryEventStream').mockImplementation(() => {});
+    vi.spyOn(apiClient, 'retryEventStream').mockResolvedValue();
 
     // Act: Try again twice while the retried initialization is in flight
-    retryEventStream();
-    retryEventStream();
+    void retryEventStream();
+    void retryEventStream();
 
     // Assert: one initialization
     await vi.waitFor(() => expect(status).toHaveBeenCalledTimes(1));

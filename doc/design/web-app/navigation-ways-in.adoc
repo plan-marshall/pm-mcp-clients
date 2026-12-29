@@ -125,7 +125,7 @@ The words of such a link name what it carries along, and the link leads where it
 |Carries which of the two is shown.
 
 |Running work
-|A plan that does not exist: _Back to the plans list_
+|A plan, an epic or an epic's decomposition that does not exist: _Running work_
 |stays
 |The one act of the page.
 

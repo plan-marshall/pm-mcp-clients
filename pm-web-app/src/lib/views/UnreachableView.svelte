@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { t } from '../i18n';
+  import CopyCommand from '../components/CopyCommand.svelte';
   import MascotFigure, { FIGURE_HEIGHT } from '../components/MascotFigure.svelte';
+  import { holdFocusOverTheView } from '../navigation/openedHeading';
   import { heldFigure } from '../stores/heldFigure';
   import { createReconnectLoop, retryRuntime } from '../stores/runtime';
 
@@ -18,6 +20,9 @@
    * the page is too narrow to hold both, the figure is hidden, never stacked above the text.
    */
 
+  /** The command that starts the runtime; a command is never translated. */
+  const START_COMMAND = 'pm-operator';
+
   const loop = createReconnectLoop(undefined, () => retryRuntime());
 
   onMount(() => {
@@ -29,11 +34,18 @@
   });
 </script>
 
-<div class="unreachable" data-testid="unreachable-view" role="alert">
+<div class="unreachable" data-testid="unreachable-view">
   <MascotFigure pose="searching" height={FIGURE_HEIGHT} src={$heldFigure} />
   <div class="unreachable__text">
-    <h1 class="unreachable__title">{$t('web.entry.unreachable.title')}</h1>
-    <p class="unreachable__fix">{$t('web.entry.unreachable.fix', { command: 'pm-operator' })}</p>
+    <h1 class="unreachable__title" use:holdFocusOverTheView>
+      {$t('web.entry.unreachable.title')}
+    </h1>
+    <!-- The heading is read with the focus it takes. The copy act stands outside the alert, so its
+         own `Copied` never makes a screen reader read the page again. -->
+    <p class="unreachable__fix" role="alert">
+      {$t('web.entry.unreachable.fix', { command: START_COMMAND })}
+    </p>
+    <CopyCommand command={START_COMMAND} />
   </div>
 </div>
 
@@ -76,7 +88,7 @@
   }
 
   .unreachable__fix {
-    margin: 0;
+    margin: 0 0 var(--space-3);
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
     line-height: var(--line-height-sm);

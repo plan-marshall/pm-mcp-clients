@@ -81,7 +81,7 @@ lens list › project › epic › plan › task
 === A Selection the List Does Not Hold
 
 * *A pinned row*: an item selected but not a row of its column — ended, read, resolved, filtered out, or on another page — is shown as one pinned row at the top of the column, labelled with the reason (`ended`, `read`, `hidden by the filter`). The ended mode of Running work lists every project with ended work, so an ended plan always has its project.
-* *A deleted object*: an object deleted while it is shown falls back to its parent, with one notice line in the parent's column, and the address is replaced, not pushed (<<url>>).
+* *A deleted object*: an object deleted while it is shown falls back to its parent, a plan and an epic to Running work of their project, with one notice line above the page (`web.nav.gone`) that the next navigation takes away, another project, grouping or mode of the lens included, and the address is replaced, not pushed (<<url>>).
 
 [#window]
 == The Column Window

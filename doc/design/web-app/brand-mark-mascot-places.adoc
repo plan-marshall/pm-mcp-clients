@@ -185,7 +185,7 @@ While the machine is out of reach (`network_offline`), a page that could not be 
 |It never changes with the state. It closes the rail and fades out with it, in windows from 680 px on.
 
 |An address that leads nowhere
-|not built yet
+|`NowhereView`
 |`questioning`
 |A page of the app instead of the bare _404_.
 

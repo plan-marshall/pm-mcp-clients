@@ -3558,7 +3558,7 @@ describe('ReportsView component', () => {
         expect(screen.getByTestId('unresolvable-report-notice')).toBeInTheDocument();
       });
       expect(screen.getByTestId('unresolvable-report-notice')).toHaveTextContent(
-        'rep-non-existent is no report of this machine',
+        'There is no report rep-non-existent. The unread reports are below.',
       );
     });
   });

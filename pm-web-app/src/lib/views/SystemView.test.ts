@@ -483,30 +483,15 @@ describe('SystemView component', () => {
     expect(route).toBe('cleanup');
   });
 
-  it('displays stopped runtime panel when isStopped is set', async () => {
+  it('reads the figures again once the stopped runtime runs', async () => {
     runtimeStore.update((s) => ({ ...s, isStopped: true }));
-    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
-
+    const read = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
     render(SystemView);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
 
-    await waitFor(() => {
-      expect(screen.getByText('Copy the command')).toBeInTheDocument();
-    });
-    // The runtime.stopping event carries neither who nor when: the page invents neither.
-    const stopped = screen.getByRole('region', { name: 'Stopped runtime' });
-    expect(within(stopped).getByRole('heading')).toHaveTextContent(/^The runtime is stopped\.$/);
-  });
+    runtimeStore.update((s) => ({ ...s, isStopped: false }));
 
-  it('shows one brand act and offers no upgrade while the runtime is stopped', async () => {
-    runtimeStore.update((s) => ({ ...s, isStopped: true }));
-    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
-
-    const { container } = render(SystemView);
-
-    await screen.findByRole('region', { name: 'Stopped runtime' });
-    expect(screen.queryByRole('button', { name: /Upgrade/i })).toBeNull();
-    expect(screen.queryByText(/0\.10\.0 is available/)).toBeNull();
-    expect(container.querySelectorAll('.btn--primary')).toHaveLength(1);
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
 
   it('remembers the window, the grouping, and the project per browser', async () => {
@@ -1080,7 +1065,7 @@ describe('SystemView component', () => {
       expect(get(runtimeStore).isStopped).toBe(false);
     });
 
-    it('shows the stopped page after a stop now, and keeps the runtime running on Keep', async () => {
+    it('knows the runtime as stopped after a stop now, and keeps the runtime running on Keep', async () => {
       vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(currentSnapshot);
       const stopSpy = vi
         .spyOn(apiClient, 'stopRuntime')
@@ -1098,48 +1083,7 @@ describe('SystemView component', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Stop now' }));
 
       expect(stopSpy).toHaveBeenCalledWith('now');
-      expect(await screen.findByRole('region', { name: 'Stopped runtime' })).toBeInTheDocument();
-    });
-  });
-
-  describe('the stopped page', () => {
-    const originalClipboard = navigator.clipboard;
-
-    afterEach(() => {
-      Object.defineProperty(navigator, 'clipboard', {
-        value: originalClipboard,
-        configurable: true,
-      });
-    });
-
-    /** @param writeText the clipboard writer the test hands the view */
-    async function renderStopped(writeText: (text: string) => Promise<void>): Promise<void> {
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-      runtimeStore.update((s) => ({ ...s, isStopped: true }));
-      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
-      render(SystemView);
-      await screen.findByRole('button', { name: 'Copy the command' });
-    }
-
-    it('copies the start command and confirms the copy', async () => {
-      const writeText = vi.fn().mockResolvedValue(undefined);
-      await renderStopped(writeText);
-
-      await fireEvent.click(screen.getByRole('button', { name: 'Copy the command' }));
-
-      expect(writeText).toHaveBeenCalledWith('pm-operator runtime start');
-      expect(await screen.findByText('Copied to clipboard.')).toBeInTheDocument();
-    });
-
-    it('claims no copy the clipboard refused', async () => {
-      const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'));
-      await renderStopped(writeText);
-
-      await fireEvent.click(screen.getByRole('button', { name: 'Copy the command' }));
-
-      await waitFor(() => expect(writeText).toHaveBeenCalled());
-      await Promise.resolve();
-      expect(screen.queryByText('Copied to clipboard.')).toBeNull();
+      await waitFor(() => expect(get(runtimeStore).isStopped).toBe(true));
     });
   });
 

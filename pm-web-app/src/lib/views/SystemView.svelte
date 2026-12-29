@@ -166,6 +166,14 @@
     void loadSnapshot(true);
   });
 
+  // The frame covers the view while the runtime is stopped; the figures are read again once it runs.
+  let wasStopped = false;
+  $effect(() => {
+    const isStopped = $runtimeStore.isStopped;
+    if (wasStopped && !isStopped) void loadSnapshot(false);
+    wasStopped = isStopped;
+  });
+
   onDestroy(() => {
     isMounted = false;
     // The deferred reload is this view's obligation: when it goes, the deferral goes with it, so a
@@ -547,25 +555,6 @@
   }
 
   /**
-   * Copies the start command; the confirmation is shown only once the browser took it, so a
-   * refused clipboard claims no copy that did not happen.
-   *
-   * @param text the command to copy
-   */
-  async function copyCommand(text: string): Promise<void> {
-    if (!navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      return;
-    }
-    actionSuccess = $t('system.action.copied');
-    setTimeout(() => {
-      actionSuccess = '';
-    }, 3000);
-  }
-
-  /**
    * A size the runtime measured, or `not available` where it sent none: an unmeasured figure is
    * never shown as `0 B` (system.adoc, The Requests: `unavailable` where it is not measured).
    *
@@ -928,26 +917,6 @@
           titleLevel={2}
           announce={snapshot !== null}
         />
-      </div>
-    {:else if $runtimeStore.isStopped}
-      <div class="stopped-panel" role="region" aria-label={$t('system.stopped.region')}>
-        <h2 class="stopped-title">
-          {$t('system.stopped.title_plain')}
-        </h2>
-        <p class="stopped-desc">
-          {$t('system.stopped.how', { command: 'pm-operator runtime start' })}
-        </p>
-        <div class="copy-box">
-          <code class="mono">{$t('system.stopped.command')}</code>
-          <Button variant="secondary" onclick={() => void copyCommand('pm-operator runtime start')}>
-            {$t('system.stopped.copy')}
-          </Button>
-        </div>
-        <div class="stopped-reconnect">
-          <Button variant="primary" onclick={() => loadSnapshot(true)}>
-            {$t('web.offline.reconnecting')}
-          </Button>
-        </div>
       </div>
     {:else if snapshot}
       <!-- Cleanup Banner if due items exist -->
@@ -1677,28 +1646,6 @@
   .notice-alert--danger {
     background-color: var(--color-danger-subtle);
     color: var(--color-danger);
-  }
-
-  .stopped-panel {
-    background-color: var(--color-bg-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-8);
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-4);
-  }
-
-  .copy-box {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    background-color: var(--color-bg-subtle);
-    padding: var(--space-2) var(--space-4);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
   }
 
   @media (max-width: 767px) {

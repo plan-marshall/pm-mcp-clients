@@ -131,6 +131,19 @@ async function pairInLocale(page, request, scenario, locale) {
 }
 
 /**
+ * Shows the page of the stopped runtime, without stopping the mock the other journeys use.
+ *
+ * @param {import('@playwright/test').Page} page the page of the running app
+ */
+async function stopRuntimeInStore(page) {
+  await page.evaluate(async () => {
+    const { runtimeStore } = await import('/src/lib/stores/runtime.ts');
+    runtimeStore.update((state) => ({ ...state, isStopped: true }));
+  });
+  await expect(page.getByTestId('stopped-view')).toBeVisible();
+}
+
+/**
  * Opens a route of the paired app in the requested language.
  *
  * @param {import('@playwright/test').Page} page the page of the running app
@@ -493,6 +506,29 @@ const GUARD_JOURNEYS = [
     async walk(page, record) {
       await makeRuntimeUnreachable(page);
       await record('UnreachableView');
+    },
+  },
+  {
+    title: 'stopped',
+    views: ['StoppedView'],
+    async open(page, request, locale) {
+      await pairInLocale(page, request, 'fully-onboarded', locale);
+    },
+    async walk(page, record) {
+      await stopRuntimeInStore(page);
+      await record('StoppedView');
+    },
+  },
+  {
+    title: 'an address that leads nowhere',
+    views: ['NowhereView'],
+    async open(page, request, locale) {
+      await pairInLocale(page, request, 'fully-onboarded', locale);
+      await gotoInLocale(page, locale, '/no/such/page');
+    },
+    async walk(page, record) {
+      await expect(page.getByTestId('nowhere-view')).toBeVisible();
+      await record('NowhereView');
     },
   },
   {
@@ -1024,6 +1060,25 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
 
           await makeRuntimeUnreachable(page);
           await auditView(page, testInfo, { view: 'UnreachableView', theme, viewport: vp });
+        });
+
+        test(`StoppedView in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
+          await switchScenario(request, 'fully-onboarded');
+          await pair(page, request);
+          await setTheme(page, theme);
+
+          await stopRuntimeInStore(page);
+          await auditView(page, testInfo, { view: 'StoppedView', theme, viewport: vp });
+        });
+
+        test(`NowhereView in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
+          await switchScenario(request, 'fully-onboarded');
+          await pair(page, request);
+          await page.goto('/no/such/page');
+          await setTheme(page, theme);
+
+          await expect(page.getByTestId('nowhere-view')).toBeVisible();
+          await auditView(page, testInfo, { view: 'NowhereView', theme, viewport: vp });
         });
 
         test(`EpicDecompositionView in ${theme} (${vp.name})`, async ({

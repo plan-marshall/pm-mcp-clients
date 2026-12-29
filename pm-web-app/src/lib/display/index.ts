@@ -121,6 +121,15 @@ export interface DisplayErrorText {
 const CLIENT_ERROR_AREA = 'common.error';
 
 /**
+ * The runtime's codes of a server that failed instead of refusing. They read as the client's one
+ * text of such a failure (`server_failed`), which never says that the runtime refused the request.
+ */
+export const SERVER_FAILURE_CODES: ReadonlySet<string> = new Set([
+  'internal_error',
+  'internal_fault',
+]);
+
+/**
  * Names the error a code stands for, through the shared error texts of `PLAN-86` and the client
  * area of this client's own codes.
  *
@@ -129,14 +138,19 @@ const CLIENT_ERROR_AREA = 'common.error';
  * fallback (`error.unknown.*`), so a raw code (`UNENROLLED_PROJECT`) never reaches the operator.
  *
  * @param code the error code a refusal carries
+ * @param translate the catalogue look-up a template passes (`$t`)
+ * @param params the values the texts name, such as the project id of `enrolment_tampered`; a
+ *   surface that does not know it shows an ellipsis in its place, never a raw placeholder
  * @returns its title, cause and fix
  */
 export function displayError(
   code: string | null | undefined,
   translate?: Translate,
+  params?: Record<string, string>,
 ): DisplayErrorText {
   const lookup = translator(translate);
-  const normalized = (code ?? '').trim().toLowerCase();
+  const wire = (code ?? '').trim().toLowerCase();
+  const normalized = SERVER_FAILURE_CODES.has(wire) ? 'server_failed' : wire;
   const clientBase = `${CLIENT_ERROR_AREA}.${normalized}`;
   let base = 'error.unknown';
   if (normalized.length > 0 && hasMessage(`${clientBase}.title`)) {
@@ -144,10 +158,11 @@ export function displayError(
   } else if (normalized.length > 0 && hasMessage(`error.${normalized}.title`)) {
     base = `error.${normalized}`;
   }
+  const values = { project_id: '…', ...params };
   return {
-    title: lookup(`${base}.title`),
-    cause: lookup(`${base}.cause`),
-    fix: lookup(`${base}.fix`),
+    title: lookup(`${base}.title`, values),
+    cause: lookup(`${base}.cause`, values),
+    fix: lookup(`${base}.fix`, values),
   };
 }
 

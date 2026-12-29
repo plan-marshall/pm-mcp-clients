@@ -57,7 +57,8 @@
     runtimeStore,
     addressOfState,
     closeTaskLevel,
-    navigateTo,
+    leaveGoneObject,
+    openLensList,
     openTaskLevel,
     selectObjectTab,
     selectPlanChangeFile,
@@ -108,7 +109,7 @@
   import Icon from '../components/Icon.svelte';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
-  import { errorCodeOf } from '../api/errors';
+  import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
 
   let planId = $derived($runtimeStore.selectedPlanId || '');
   let lastLoadedPlanId: string | null = null;
@@ -1066,8 +1067,12 @@
   onDestroy(() => {
     viewMediaQuery?.removeEventListener('change', onViewMediaChange);
     viewMediaQuery = null;
-    // A read still in flight must not open a subscription for a view that is gone: the generation
-    // makes its answer stale, so it neither writes nor subscribes.
+    // A read still in flight must not open a subscription for a view that is gone, nor leave a
+    // page the person went to since: the generation makes its answer stale, so it neither
+    // writes, navigates nor subscribes.
+    processLoadGeneration += 1;
+    // An act that ends later asks for the plan once more: that read is not begun at all.
+    destroyed = true;
     activityLoadGeneration += 1;
     activityReread = null;
     runtimeStore.update((s) => ({ ...s, currentProcessTree: null }));
@@ -1133,6 +1138,8 @@
   });
 
   let processLoadGeneration = 0;
+  /** Whether the view is gone: nothing is read for it then, so no late answer leaves a page. */
+  let destroyed = false;
   /**
    * Whether the plan's first accepted read is still to come.
    *
@@ -1142,7 +1149,7 @@
    */
   let initialReadPending = true;
   async function loadPlanProcess(initial = false) {
-    if (!planId) return;
+    if (!planId || destroyed) return;
     const currentId = planId;
     const gen = ++processLoadGeneration;
     // A revision event that arrives while this read is in flight is newer than its answer.
@@ -1227,7 +1234,16 @@
       }
     } catch (err: unknown) {
       if (gen !== processLoadGeneration) return;
-      errorCode = errorCodeOf(err);
+      const code = missingObjectCodeOf(err, 'plan');
+      // A plan that is gone while its page shows it leaves the page to its project.
+      if (code === 'plan_not_found' && shownPlan) {
+        leaveGoneObject(
+          { kind: 'plan', id: shownPlan.plan_id, name: stripControlSequences(shownPlan.title) },
+          shownPlan.project.project_id,
+        );
+        return;
+      }
+      errorCode = code;
       // A failed read leaves no project of its own: the column of the plan left behind must not
       // stand under this one, whose project nobody established.
       if (listProjectFor !== currentId) {
@@ -2750,11 +2766,12 @@
       <div class="plan-view__error" data-testid="plan-error">
         <ErrorState
           code={errorCode}
-          actionLabel={errorCode === 'scope_not_found'
-            ? $t('plan.view.back_to_list')
+          params={{ project_id: listProjectId || '…' }}
+          actionLabel={errorCode === 'plan_not_found'
+            ? $t('overview.running.title')
             : $t('common.action.retry')}
           onAct={() =>
-            errorCode === 'scope_not_found' ? navigateTo('overview') : loadPlanProcess(true)}
+            errorCode === 'plan_not_found' ? openLensList() : void loadPlanProcess(true)}
           titleLevel={2}
           announce={plan !== null}
         />
@@ -2764,6 +2781,7 @@
         <div class="plan-view__error" data-testid="plan-error">
           <ErrorState
             code={errorCode}
+            params={{ project_id: plan.project.project_id }}
             actionLabel={$t('common.action.retry')}
             onAct={() => loadPlanProcess(false)}
             titleLevel={2}
