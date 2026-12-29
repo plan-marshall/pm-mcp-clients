@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import path from 'node:path';
 import type { Writable } from 'svelte/store';
 import { render, screen, within, fireEvent } from '@testing-library/svelte';
@@ -93,11 +93,65 @@ describe('ListenerOffView', () => {
 
       // The act is not part of the announcement.
       expect(within(alert).queryByRole('button')).toBeNull();
+      expect(alert.contains(screen.getByRole('button', { name: 'Try again' }))).toBe(false);
+    });
+  });
+
+  describe('the act (WC-155)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    /** @returns the retry of the runtime, held open until the test lets it end */
+    function heldRetry(): { retry: ReturnType<typeof vi.spyOn>; end: () => void } {
+      let end: () => void = () => {};
+      const retry = vi.spyOn(runtimeModule, 'retryRuntime').mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            end = resolve;
+          }),
+      );
+      return { retry, end: () => end() };
+    }
+
+    it('is labelled with what it does, in the catalogue words of the act', () => {
+      render(ListenerOffView);
+
       expect(
-        alert.contains(
-          screen.getByRole('button', { name: loadMessages('en')['web.offline.reconnecting'] }),
-        ),
-      ).toBe(false);
+        screen.getByRole('button', { name: loadMessages('en')['common.action.retry'] }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Reconnecting/ })).toBeNull();
+    });
+
+    it('stays enabled and keeps the focus while the loop tries on its timer', async () => {
+      vi.useFakeTimers();
+      const { retry } = heldRetry();
+      render(ListenerOffView);
+      const act = screen.getByRole('button', { name: 'Try again' });
+      act.focus();
+
+      await vi.advanceTimersByTimeAsync(runtimeModule.RECONNECT_INTERVAL_MS);
+
+      // The loop's own try runs now: the act says nothing of it.
+      expect(retry).toHaveBeenCalledOnce();
+      expect(act).toBeEnabled();
+      expect(act).not.toHaveAttribute('aria-busy', 'true');
+      expect(act).toHaveFocus();
+    });
+
+    it('is busy for the try the operator started, until that try is over', async () => {
+      const { retry, end } = heldRetry();
+      render(ListenerOffView);
+      const act = screen.getByRole('button', { name: 'Try again' });
+
+      await fireEvent.click(act);
+      expect(retry).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(act).toHaveAttribute('aria-busy', 'true'));
+
+      end();
+      await vi.waitFor(() => expect(act).not.toHaveAttribute('aria-busy', 'true'));
+      expect(act).toBeEnabled();
     });
   });
 
@@ -143,9 +197,7 @@ describe('ListenerOffView', () => {
       );
       expect(view).toHaveTextContent('This machine is not reachable over the network.');
       expect(view).toHaveTextContent('It reconnects by itself; you stay where you were.');
-      expect(
-        within(view).getByRole('button', { name: loadMessages('en')['web.offline.reconnecting'] }),
-      ).toBeInTheDocument();
+      expect(within(view).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     });
 
     it('names the time the listener was closed and the command that opens it', () => {
@@ -166,7 +218,7 @@ describe('ListenerOffView', () => {
       render(ListenerOffView);
       const view = screen.getByTestId('listener-off-view');
       const reconnectBtn = within(view).getByRole('button', {
-        name: loadMessages('en')['web.offline.reconnecting'],
+        name: 'Try again',
       });
       expect(reconnectBtn).toHaveClass('btn--primary');
       await fireEvent.click(reconnectBtn);

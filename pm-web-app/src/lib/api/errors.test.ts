@@ -5,6 +5,8 @@ import {
   actFailureText,
   errorCodeOf,
   isClientError,
+  isStorageUnavailable,
+  StorageUnavailableError,
 } from './errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -118,5 +120,19 @@ describe('actFailureReason', () => {
       'Try again; if it keeps taking this long, check that the runtime is running',
     );
     expect(actFailureReason(undefined, 'Failed to do it')).toBe('Failed to do it');
+  });
+});
+
+describe('a browser that keeps no site data (WC-032)', () => {
+  it('is told apart from every other failure of a pairing', () => {
+    expect(isStorageUnavailable(new StorageUnavailableError(false))).toBe(true);
+    expect(isStorageUnavailable(new Error('invalid_code'))).toBe(false);
+    expect(isStorageUnavailable(new ClientError('timeout'))).toBe(false);
+    expect(isStorageUnavailable(undefined)).toBe(false);
+  });
+
+  it('says whether the code was redeemed before the storage failed', () => {
+    expect(new StorageUnavailableError(true).codeSpent).toBe(true);
+    expect(new StorageUnavailableError(false).codeSpent).toBe(false);
   });
 });

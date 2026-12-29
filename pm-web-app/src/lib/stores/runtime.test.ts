@@ -13,7 +13,7 @@ import {
   type StatusResponse,
   type EventStreamState,
 } from '../api/client';
-import { actFailureReason, ClientError } from '../api/errors';
+import { actFailureReason, ClientError, StorageUnavailableError } from '../api/errors';
 import {
   addressOfState,
   adoptRouteFromLocation,
@@ -25,7 +25,6 @@ import {
   initRuntime,
   isRuntimeRecovering,
   leaveGoneObject,
-  lifecycleFieldsOf,
   startRouteFor,
   navigateTo,
   openAttention,
@@ -42,6 +41,7 @@ import {
   replaceDesignerProject,
   retryEventStream,
   retryRuntime,
+  requestedOnboardingStep,
   routeParamsOf,
   runtimeStore,
   RUNTIME_EVENT_NAMES,
@@ -632,6 +632,20 @@ describe('the runtime store', () => {
 
     // Assert
     expect(params.onboardingStep).toBe(6);
+  });
+
+  it.each([
+    ['a step that is no whole number', '/onboarding?step=2.5'],
+    ['a step with words after its figure', '/onboarding?step=3rd'],
+    ['a step of another page', '/overview?step=3'],
+  ])('reads %s as the address scheme does: as none', (_case, address) => {
+    // Arrange: the address the app would write for it carries no step (routes.test, canonicalAddress)
+    window.history.replaceState(null, '', address);
+    runtimeStore.set(makeRuntimeState({ currentRoute: 'onboarding', onboardingStep: null }));
+
+    // Act & Assert
+    expect(requestedOnboardingStep(6)).toBeNull();
+    expect(routeParamsOf(get(runtimeStore)).onboardingStep).toBeUndefined();
   });
 
   it('lands by the rule alone when localStorage holds a stale start route', async () => {
@@ -1881,6 +1895,32 @@ describe('the pairing state the store keeps', () => {
     },
   );
 
+  it.each([
+    ['keeps the code that was never sent', false, '#code=KXQB-MRTN'],
+    ['drops the code the runtime redeemed', true, ''],
+  ])(
+    'says that the browser keeps no site data, and %s (WC-032)',
+    async (_case, codeSpent, fragment) => {
+      window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
+      vi.spyOn(apiClient, 'pair').mockRejectedValue(new StorageUnavailableError(codeSpent));
+
+      await checkUrlHashForCode();
+
+      expect(get(runtimeStore)).toMatchObject({ pairingFailed: true, pairingNoSiteData: true });
+      expect(window.location.hash).toBe(fragment);
+    },
+  );
+
+  it('says nothing of site data for a code the runtime refused', async () => {
+    window.history.replaceState(null, '', '/pair#code=KXQB-MRTN');
+    runtimeStore.update((s) => ({ ...s, pairingNoSiteData: true }));
+    vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));
+
+    await checkUrlHashForCode();
+
+    expect(get(runtimeStore)).toMatchObject({ pairingFailed: true, pairingNoSiteData: false });
+  });
+
   it('refuses a code that is no valid encoding, and the start goes on', async () => {
     window.history.replaceState(null, '', '/pair#code=%E0');
     vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));
@@ -2590,9 +2630,8 @@ describe('the identifiers a route carries', () => {
     ],
     ['epic', { epicId: 'relay' }, { selectedEpicId: 'relay' }],
     ['decomposition', { epicId: 'relay' }, { selectedEpicId: 'relay' }],
-    ['reports', { reportPlanId: 'fix' }, { selectedReportDetailPlanId: 'fix' }],
-    ['decisions', { decisionId: 'Q-7' }, { selectedDecisionId: 'Q-7' }],
-    ['projects', { explorerProjectId: 'p-1' }, { selectedProjectId: 'p-1' }],
+    ['decision', { decisionId: 'Q-7' }, { selectedDecisionId: 'Q-7' }],
+    ['project', { projectId: 'p-1' }, { selectedProjectId: 'p-1' }],
     ['designer', { projectId: 'p-1' }, { designerProjectId: 'p-1' }],
   ] as [AppRoute, RouteParams, Record<string, unknown>][])(
     'opens %s with the identifiers it names',
@@ -4050,6 +4089,38 @@ describe('the shared stream and the counts', () => {
     await vi.waitFor(() =>
       expect(get(runtimeStore).quietReportNotice).toBe(translate('en', 'report.arrival.quiet')),
     );
+  });
+
+  it('counts every arrival of a report, also one with the words of the one before (WC-003)', async () => {
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+    vi.spyOn(apiClient, 'getReport').mockRejectedValue(new Error('network_offline'));
+
+    handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).quietReportNotice).toBe(translate('en', 'report.arrival.quiet')),
+    );
+    const first = get(runtimeStore).quietReportSeq ?? 0;
+    handleRuntimeEvent('report.sent', { report_id: 'rep-2' });
+
+    await vi.waitFor(() => expect(get(runtimeStore).quietReportSeq).toBe(first + 1));
+    expect(get(runtimeStore).quietReportNotice).toBe(translate('en', 'report.arrival.quiet'));
+  });
+
+  it('counts every arrival of a decision, also one with the words of the one before (WC-003)', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getDecision').mockRejectedValue(new Error('network_offline'));
+
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-1'));
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).quietDecisionNotice).toBe(translate('en', 'decision.arrival.quiet')),
+    );
+    const first = get(runtimeStore).quietDecisionSeq ?? 0;
+    handleRuntimeEvent('decision.opened', decisionEvent('Q-2'));
+
+    await vi.waitFor(() => expect(get(runtimeStore).quietDecisionSeq).toBe(first + 1));
+    expect(get(runtimeStore).quietDecisionNotice).toBe(translate('en', 'decision.arrival.quiet'));
+    await endTheBurst();
   });
 
   /** Lets the burst an opened decision began end: the app has one announcer, which every test shares. */

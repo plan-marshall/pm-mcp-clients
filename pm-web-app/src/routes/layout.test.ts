@@ -337,6 +337,41 @@ describe('the app shell', () => {
     await screen.findByTestId('draining-banner');
   }
 
+  it('keeps the acts and the refusal of a drain outside the line that is its status (WC-063)', async () => {
+    await renderDraining({ drain_remaining_items: ['build of fix-relay'] });
+    vi.spyOn(apiClient, 'withdrawStop').mockRejectedValue(new Error('too late'));
+    const banner = screen.getByTestId('draining-banner');
+
+    const act = within(banner).getByRole('button', { name: 'Withdraw the stop' });
+    await fireEvent.click(act);
+    const refusal = await screen.findByTestId('draining-failure');
+
+    const status = within(banner).getByRole('status');
+    expect(status).toContainElement(screen.getByTestId('draining-text'));
+    expect(status).not.toContainElement(act);
+    expect(status).not.toContainElement(refusal);
+    expect(refusal).toHaveAttribute('role', 'alert');
+  });
+
+  it.each([
+    ['report', 'quietReportNotice', 'quietReportSeq'],
+    ['decision', 'quietDecisionNotice', 'quietDecisionSeq'],
+  ] as const)(
+    'announces a second %s with the words of the first again (WC-003)',
+    async (_kind, notice, seq) => {
+      await renderDraining({ drain_remaining_count: 1 });
+      const region = screen.getByTestId('arrival-notices');
+      runtimeStore.update((state) => ({ ...state, [notice]: 'The same words', [seq]: 1 }));
+      await waitFor(() => expect(region).toHaveTextContent('The same words'));
+      const first = region.textContent;
+
+      runtimeStore.update((state) => ({ ...state, [seq]: 2 }));
+
+      await waitFor(() => expect(region.textContent).not.toBe(first));
+      expect(region).toHaveTextContent('The same words');
+    },
+  );
+
   it.each([
     ['operator', 'asked in a client'],
     ['signal', 'by a signal'],

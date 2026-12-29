@@ -87,14 +87,10 @@ export interface RouteParams {
   planId?: string;
   epicId?: string;
   taskId?: string;
-  /** The plan whose completion report the old `/reports?plan=` address named. */
-  reportPlanId?: string;
   /** One report, by its id. */
   reportId?: string;
   /** The decision the decisions route shows. */
   decisionId?: string;
-  /** The project the explorer focuses, so a plan's project is one step away. */
-  explorerProjectId?: string;
   /** The onboarding step the screen opens at, carried in `/onboarding?step=…`. */
   onboardingStep?: number;
   /** One project onboarding run, by its onboarding id or checkout path. */
@@ -334,7 +330,8 @@ function inboxTitle(state: TitleState): RouteTitle {
  */
 export const ROUTE_TITLES: Record<AppRoute, (state: TitleState) => RouteTitle> = {
   pair: () => plainTitle('web.pair.page.title'),
-  entry: startTitle,
+  // `/entry` is the entry a browser without a pairing reaches: the pairing page stands there.
+  entry: () => plainTitle('web.pair.page.title'),
   onboarding: () => plainTitle('onboard.entry.title'),
   'project-onboarding': (state) =>
     namedTitle(
@@ -533,15 +530,6 @@ export function pathForRoute(route: AppRoute, params: RouteParams = {}): string 
       return withId(params.decisionId, (id) => `/decisions/${id}`, null);
     case 'report':
       return withId(params.reportId, (id) => `/reports/${id}`, null);
-    // The three writers below are the old addresses this plan replaces. No caller passes them any
-    // more; they stay only so an address already in the bar keeps its path, and
-    // `replaceLegacyAddress` replaces them on open.
-    case 'reports':
-      return withId(params.reportPlanId, (id) => `/reports?plan=${id}`, fixedPath(route));
-    case 'projects':
-      return withId(params.explorerProjectId, (id) => `/projects?project=${id}`, fixedPath(route));
-    case 'decisions':
-      return withId(params.decisionId, (id) => `/decisions?decision=${id}`, fixedPath(route));
     case 'designer': {
       // The selected project, unit and level travel in the query, so a reload and a bookmark keep
       // them. The order is the one canonical spelling.
@@ -612,7 +600,7 @@ function splitAddress(url: string): { path: string; query: URLSearchParams } {
 
 /** A query value that names something, or `undefined` for an absent or empty one. */
 function valueOf(query: URLSearchParams, key: string): string | undefined {
-  return query.get(key) ?? undefined;
+  return query.get(key) || undefined;
 }
 
 /**
@@ -711,11 +699,20 @@ function applyDesignerKeys(address: Address, query: URLSearchParams): void {
   }
 }
 
+/** Reads the onboarding's step, a whole number from one on, leaving it unset on other routes. */
+function applyOnboardingStep(address: Address, query: URLSearchParams): void {
+  if (address.route !== 'onboarding') return;
+  const raw = valueOf(query, 'step');
+  if (!raw || !/^[1-9]\d*$/.test(raw)) return;
+  address.onboardingStep = Number(raw);
+}
+
 /** Reads every query key the scheme knows onto the address, dropping the rest. */
 function applyQuery(address: Address, query: URLSearchParams): void {
   const project = valueOf(query, 'project');
   if (project) address.project = project;
   applyDesignerKeys(address, query);
+  applyOnboardingStep(address, query);
   if (query.get('mode') === 'ended') address.mode = 'ended';
   if (query.get('group') === 'epic') address.group = 'epic';
   if (query.get('follow') === 'on') address.follow = true;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scenario, scenarioFetch, type ScenarioFile } from './scenarioMockFetch';
+import { scenario, scenarioFetch, type ScenarioFile } from '../test/scenarioMockFetch';
 import { readActivityEntries } from './client';
 import { activityKindOf, activityRows } from '../display/activity';
 

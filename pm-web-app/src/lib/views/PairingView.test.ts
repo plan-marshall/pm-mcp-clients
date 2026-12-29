@@ -5,6 +5,7 @@ import PairingView from './PairingView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
 import { apiClient } from '../api/client';
+import { ClientError, StorageUnavailableError } from '../api/errors';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { makeRuntimeState } from '../test/runtimeState';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
@@ -358,6 +359,115 @@ describe('PairingView component', () => {
       await fireEvent.input(field, { target: { value: 'ABCD-EFG' } });
 
       expect(screen.queryByText(/A code works once/)).toBeNull();
+    });
+  });
+
+  describe('a browser that keeps no site data (WC-032)', () => {
+    const noSiteData =
+      'This browser keeps no site data, so it cannot stay paired. Allow site data for this address and try again.';
+
+    /** Types a code and submits it. */
+    async function submit(code: string): Promise<void> {
+      await fireEvent.input(screen.getByLabelText('Code'), { target: { value: code } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Pair this browser' }));
+    }
+
+    it('is told that storage is the cause, and keeps the code that was never sent', async () => {
+      vi.spyOn(apiClient, 'pair').mockRejectedValue(new StorageUnavailableError(false));
+      render(PairingView);
+
+      await submit('KXQB-MRTN');
+
+      expect(await screen.findByText(noSiteData)).toBeInTheDocument();
+      expect(screen.queryByText(/A code works once/)).toBeNull();
+      expect(screen.getByLabelText('Code')).toHaveValue('KXQB-MRTN');
+    });
+
+    it('does not offer a code again that the runtime redeemed before the storage failed', async () => {
+      vi.spyOn(apiClient, 'pair').mockRejectedValue(new StorageUnavailableError(true));
+      render(PairingView);
+
+      await submit('KXQB-MRTN');
+
+      expect(await screen.findByText(noSiteData)).toBeInTheDocument();
+      expect(screen.getByLabelText('Code')).toHaveValue('');
+      expect(screen.queryByTestId('pairing-qr')).toBeNull();
+    });
+
+    it('is told the same for a code the address brought', () => {
+      runtimeStore.update((s) => ({
+        ...s,
+        pairingFailed: true,
+        pairingNoSiteData: true,
+        refusedCode: 'KXQB-MRTN',
+      }));
+
+      render(PairingView);
+
+      expect(screen.getByText(noSiteData)).toBeInTheDocument();
+      expect(screen.queryByText(/A code works once/)).toBeNull();
+    });
+
+    it('says that the machine was not reached for a pairing that ran out of its time', async () => {
+      vi.spyOn(apiClient, 'pair').mockRejectedValue(new ClientError('timeout'));
+      render(PairingView);
+
+      await submit('KXQB-MRTN');
+
+      expect(
+        await screen.findByText(/The machine cannot be reached right now/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/A code works once/)).toBeNull();
+    });
+  });
+
+  describe('the focus after a refused code (WC-154)', () => {
+    it('stands in the code field once the form is back', async () => {
+      vi.spyOn(apiClient, 'pair').mockRejectedValue(new Error('invalid_code'));
+      render(PairingView);
+      await fireEvent.input(screen.getByLabelText('Code'), { target: { value: 'KXQB-MRTN' } });
+      const act = screen.getByRole('button', { name: 'Pair this browser' });
+      act.focus();
+
+      await fireEvent.click(act);
+
+      await screen.findByText(/A code works once/);
+      await waitFor(() => expect(screen.getByLabelText('Code')).toHaveFocus());
+    });
+
+    it('stands in the code field for a code the address brought', async () => {
+      runtimeStore.update((s) => ({ ...s, pairingFailed: true, refusedCode: 'KXQB-MRTN' }));
+
+      render(PairingView);
+
+      await waitFor(() => expect(screen.getByLabelText('Code')).toHaveFocus());
+    });
+
+    it('goes there when the address brings a refused code to the open page', async () => {
+      render(PairingView);
+      expect(screen.getByLabelText('Code')).not.toHaveFocus();
+
+      runtimeStore.update((s) => ({ ...s, pairingFailed: true, refusedCode: 'KXQB-MRTN' }));
+
+      await waitFor(() => expect(screen.getByLabelText('Code')).toHaveFocus());
+    });
+
+    it('is not taken again while the refusal stands and the store changes', async () => {
+      runtimeStore.update((s) => ({ ...s, pairingFailed: true, refusedCode: 'KXQB-MRTN' }));
+      render(PairingView);
+      await waitFor(() => expect(screen.getByLabelText('Code')).toHaveFocus());
+      const copy = screen.getAllByRole('button', { name: /copy/i })[0];
+      copy.focus();
+
+      // Another change of the store, which the page draws: its heading says so once it followed.
+      runtimeStore.update((s) => ({ ...s, isRevoked: true }));
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+          loadMessages('en')['web.revoked.page.title'],
+        ),
+      );
+
+      expect(copy).toHaveFocus();
     });
   });
 

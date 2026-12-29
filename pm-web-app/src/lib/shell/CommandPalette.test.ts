@@ -734,6 +734,119 @@ describe('the command palette listbox', () => {
     expect(document.activeElement).toBe(close);
   });
 
+  it('takes Tab back into the panel when the focus stands on the page behind it (WC-052)', async () => {
+    const behind = document.createElement('button');
+    behind.textContent = 'Behind';
+    document.body.appendChild(behind);
+    try {
+      openPalette({ text: '', matches: [], status: 'idle' });
+      render(CommandPalette);
+      const field = screen.getByTestId('command-palette-field');
+      const panel = screen.getByRole('dialog');
+      // The focus left the panel, as after a press on something that takes none.
+      field.blur();
+      expect(panel.contains(document.activeElement)).toBe(false);
+
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      document.body.dispatchEvent(tab);
+
+      expect(tab.defaultPrevented).toBe(true);
+      expect(panel.contains(document.activeElement)).toBe(true);
+
+      // Also from a control of the page behind, should the focus ever stand there.
+      behind.focus();
+      const back = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      behind.dispatchEvent(back);
+
+      expect(back.defaultPrevented).toBe(true);
+      expect(panel.contains(document.activeElement)).toBe(true);
+    } finally {
+      behind.remove();
+    }
+  });
+
+  it('closes on a click outside the panel and gives the focus back to its opener (WC-052)', async () => {
+    const opener = document.createElement('button');
+    opener.textContent = 'Search';
+    document.body.appendChild(opener);
+    opener.focus();
+    try {
+      openPalette({ text: '', matches: [], status: 'idle' });
+      render(CommandPalette);
+      const backdrop = screen.getByTestId('command-palette');
+
+      // A press that began in the field and ended outside it selects text; it is no click outside.
+      await fireEvent.mouseDown(screen.getByTestId('command-palette-field'));
+      await fireEvent.click(backdrop);
+      expect(get(commandPaletteOpen)).toBe(true);
+
+      await fireEvent.mouseDown(backdrop);
+      await fireEvent.click(backdrop);
+
+      await waitFor(() => expect(screen.queryByTestId('command-palette')).toBeNull());
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+    }
+  });
+
+  it('opens nothing on the Enter that confirms an input-method composition (WC-053)', async () => {
+    openPalette({ text: 'fix', matches: [PLAN_MATCH], status: 'done' });
+    render(CommandPalette);
+    const field = screen.getByTestId('command-palette-field');
+
+    await fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    expect(get(commandPaletteOpen)).toBe(true);
+    // Safari: the confirming Enter comes after the composition ended, marked by the key code.
+    await fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 });
+    expect(get(commandPaletteOpen)).toBe(true);
+
+    // The Enter of no composition opens the match and closes the panel.
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    expect(get(commandPaletteOpen)).toBe(false);
+  });
+
+  it('says "Nothing matches" in a status region that stood before the answer (WC-054)', async () => {
+    openPalette({ text: 'relayy', matches: [], status: 'searching' });
+    render(CommandPalette);
+    const region = screen.getByTestId('command-palette-empty-status');
+    expect(region).toHaveAttribute('role', 'status');
+    expect(region).toBeEmptyDOMElement();
+    expect(screen.getByRole('listbox').contains(region)).toBe(false);
+
+    searchIndexStore.set({ text: 'relayy', matches: [], status: 'done' });
+
+    await waitFor(() => expect(region).toHaveTextContent('Nothing matches'));
+    // The failed read stays an alert of its own, outside the status region.
+    searchIndexStore.set({ text: 'relayy', matches: [], status: 'failed' });
+    const retry = await screen.findByTestId('command-palette-retry');
+    expect(region.contains(retry)).toBe(false);
+    expect(region).toBeEmptyDOMElement();
+  });
+
+  it('returns the focus to the field when Try again takes its own button away', async () => {
+    const findWork = vi.spyOn(apiClient, 'findWork').mockRejectedValue(new Error('unavailable'));
+    openPalette({ text: 'relay', matches: [], status: 'failed' });
+    render(CommandPalette);
+    const field = screen.getByTestId('command-palette-field') as HTMLInputElement;
+    await fireEvent.input(field, { target: { value: 'relay' } });
+    await waitFor(() => expect(findWork).toHaveBeenCalledTimes(1));
+    const retry = await screen.findByTestId('command-palette-retry');
+    retry.focus();
+
+    await fireEvent.click(retry);
+
+    // The read is under way and the button is gone with the failure it belonged to.
+    await waitFor(() => expect(screen.queryByTestId('command-palette-retry')).toBeNull());
+    expect(document.activeElement).toBe(field);
+    await waitFor(() => expect(findWork).toHaveBeenCalledTimes(2));
+  });
+
   it('brings the selected option into view when ArrowDown moves the selection', async () => {
     const scrolled: Element[] = [];
     const scroll = vi.fn(function (this: Element) {

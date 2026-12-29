@@ -290,6 +290,14 @@ describe('AppShell', () => {
       expect(ruleOf(wide, '.app-body')).toMatch(/scroll-padding-block:\s*var\(--space-4\)/);
     });
 
+    it('lets go of the window on paper, so a page longer than the window prints whole', () => {
+      const print = blockOf(stylesheet, '@media print');
+
+      expect(ruleOf(print, '.app-shell')).toMatch(/block-size:\s*auto/);
+      expect(ruleOf(print, '.app-shell')).toMatch(/overflow:\s*visible/);
+      expect(ruleOf(print, '.app-body')).toMatch(/overflow:\s*visible/);
+    });
+
     it('keeps the frame bound on a phone, the view above the bottom bar', () => {
       const phone = blockOf(stylesheet, '@media (max-width: 767px)');
 

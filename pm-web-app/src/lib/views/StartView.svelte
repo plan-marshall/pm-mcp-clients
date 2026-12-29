@@ -2070,7 +2070,7 @@
 
   .start-view__trail-step--active {
     color: var(--color-brand);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .start-view__trail-step--done {
@@ -2079,7 +2079,7 @@
 
   .start-view__mark--active {
     color: var(--color-brand);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .start-view__mark--done {
@@ -2190,7 +2190,7 @@
   }
 
   .start-view__recipe-name {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .start-view__recipe-description,
@@ -2201,7 +2201,7 @@
 
   .start-view__gate {
     margin: 0;
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .start-view__started {

@@ -49,6 +49,7 @@
     class:nav-rail--collapsed={collapsed}
     class:nav-rail--bear={showsBear}
     data-testid="nav-rail"
+    data-shell-region
     aria-label={$t('web.frame.rail.label')}
   >
     <div class="nav-rail__head">
@@ -198,7 +199,7 @@
 
   .nav-rail__title {
     font-size: var(--text-base);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     white-space: nowrap;
   }
 
@@ -238,7 +239,7 @@
   .nav-rail__group-title {
     padding-inline: var(--space-2);
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
     letter-spacing: 0.02em;
     color: var(--color-text-muted);
   }
@@ -281,7 +282,7 @@
   .nav-rail__entry :global(.nav-rail__item--active) {
     background-color: var(--color-brand-subtle);
     color: var(--color-brand);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .nav-rail__item-label {

@@ -4,7 +4,7 @@ import OnboardingView from './OnboardingView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type OnboardingState } from '../api/client';
-import { scenario } from '../api/scenarioMockFetch';
+import { scenario } from '../test/scenarioMockFetch';
 import { screenNameFor } from './onboarding/screens';
 
 /**

@@ -145,6 +145,14 @@ function isInRange(value: number, low: number, high: number): boolean {
 }
 
 /* eslint-disable no-control-regex */
+/**
+ * Removes what a terminal or a renderer would act on instead of showing: escape sequences, control
+ * characters, line and paragraph separators, the marks that turn the direction of text, and a
+ * byte-order mark. Tab, line feed and carriage return stay.
+ *
+ * @param input a text the runtime or a model wrote
+ * @returns the text as plain characters, or `''` for none
+ */
 export function stripControlSequences(input?: string | null): string {
   if (!input) return '';
   // Every sequence is weighed against the ORIGINAL text in one pass, so a removal never joins two

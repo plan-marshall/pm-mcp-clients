@@ -49,6 +49,18 @@
   let drainItems = $derived($runtimeStore.drainInfo?.items ?? []);
   /** The line names at most three, the rest is counted beside them (<<draining>>). */
   let drainNames = $derived(drainItems.slice(0, 3).join(', '));
+  /**
+   * The named items as the list draws them, each under a key of its own: its name, and for a name
+   * that stands twice the place among its equals.
+   */
+  let drainListed = $derived.by(() => {
+    const seen = new Map<string, number>();
+    return drainItems.slice(0, 3).map((name) => {
+      const place = seen.get(name) ?? 0;
+      seen.set(name, place + 1);
+      return { key: `${name}\u0000${place}`, name };
+    });
+  });
   let drainMore = $derived(Math.max(0, drainItems.length - 3));
   /** How many are left, `undefined` until the status that names them is read. */
   let drainCount = $derived(drainItems.length || $runtimeStore.drainInfo?.count);
@@ -57,10 +69,24 @@
 
   /** Whether a drain act runs; both acts refuse a second click while it does. */
   let drainingBusy = $state(false);
-  /** The refusal of the last drain act, in the banner. */
-  let drainingFailure = $state('');
-  /** Whether "Stop now" asks for its own short confirmation. */
-  let stopNowConfirm = $state(false);
+  /** Whether the runtime drains: what the two values below belong to. */
+  let isDraining = $derived($runtimeStore.isDraining);
+  /**
+   * The refusal of the last drain act, in the banner. It belonged to that drain alone: a drain that
+   * ends or begins starts without one.
+   */
+  let drainingFailure = $derived.by(() => {
+    void isDraining;
+    return '';
+  });
+  /**
+   * Whether "Stop now" asks for its own short confirmation. A drain that ends leaves nothing to
+   * confirm, so the value starts again with every change of the drain.
+   */
+  let stopNowConfirm = $derived.by(() => {
+    void isDraining;
+    return false;
+  });
 
   /** Takes the note of a finished pairing off the screen. */
   function endPairedNote(): void {
@@ -73,14 +99,6 @@
     navigateTo('settings');
     selectObjectTab('access');
   }
-
-  // A drain that ends leaves nothing to confirm, and its refusal belonged to that drain alone.
-  $effect(() => {
-    if (!$runtimeStore.isDraining) {
-      stopNowConfirm = false;
-      drainingFailure = '';
-    }
-  });
 
   /** @param err the refusal a drain act reported @returns the sentence the operator reads */
   function refusalOf(err: unknown): string {
@@ -427,30 +445,34 @@
 {:else}
   <AppShell>
     {#snippet notices()}
-      {#if $runtimeStore.isDraining}
-        <div class="draining-banner" role="status" data-testid="draining-banner">
-          <span class="draining-text" data-testid="draining-text">
-            {drainCount === undefined
-              ? $t('system.stopping.refused')
-              : $t('system.stopping.line', {
-                  count: drainCount,
-                  what: drainNames || $t('system.stopping.running_work'),
-                })}
+      {#if isDraining}
+        <!-- The line alone is the status; the list, the acts and the refusal stand beside it, so a
+             button's state or the refusal is never announced as a part of the line. -->
+        <div class="draining-banner" data-testid="draining-banner">
+          <span class="draining-line" role="status">
+            <span class="draining-text" data-testid="draining-text">
+              {drainCount === undefined
+                ? $t('system.stopping.refused')
+                : $t('system.stopping.line', {
+                    count: drainCount,
+                    what: drainNames || $t('system.stopping.running_work'),
+                  })}
+            </span>
+            {#if drainMore > 0}
+              <span class="draining-more" data-testid="draining-more">
+                {$t('system.stopping.more', { count: drainMore })}
+              </span>
+            {/if}
+            {#if drainAskedBy}
+              <span class="draining-asked" data-testid="draining-asked">
+                {$t(`system.stopping.asked.${drainAskedBy}`)}
+              </span>
+            {/if}
           </span>
-          {#if drainMore > 0}
-            <span class="draining-more" data-testid="draining-more">
-              {$t('system.stopping.more', { count: drainMore })}
-            </span>
-          {/if}
-          {#if drainAskedBy}
-            <span class="draining-asked" data-testid="draining-asked">
-              {$t(`system.stopping.asked.${drainAskedBy}`)}
-            </span>
-          {/if}
-          {#if drainItems.length > 0}
+          {#if drainListed.length > 0}
             <ul class="draining-list" data-testid="draining-list">
-              {#each drainItems.slice(0, 3) as item, index (index)}
-                <li>{item}</li>
+              {#each drainListed as item (item.key)}
+                <li>{item.name}</li>
               {/each}
             </ul>
           {/if}
@@ -517,9 +539,18 @@
     {/snippet}
   </AppShell>
 
-  <div class="sr-only" aria-live="polite">
-    {$runtimeStore.quietReportNotice || ''}
-    {$runtimeStore.quietDecisionNotice || ''}
+  <div class="sr-only" aria-live="polite" data-testid="arrival-notices">
+    <!-- An arrival with the words of the one before still changes the text, so it is announced. -->
+    {#if $runtimeStore.quietReportNotice}
+      {$runtimeStore.quietReportNotice}{($runtimeStore.quietReportSeq ?? 0) % 2 === 0
+        ? ''
+        : '\u200B'}
+    {/if}
+    {#if $runtimeStore.quietDecisionNotice}
+      {$runtimeStore.quietDecisionNotice}{($runtimeStore.quietDecisionSeq ?? 0) % 2 === 0
+        ? ''
+        : '\u200B'}
+    {/if}
     {#if $attentionStore.leftNotice}
       {$t('overview.needs.left', {
         kind: $t(`overview.needs.${$attentionStore.leftNotice}`),
@@ -601,8 +632,16 @@
     background-color: var(--color-attention-subtle);
     color: var(--color-attention-text);
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
     border-bottom: 1px solid var(--color-border);
+  }
+
+  /* The status keeps a box of its own: an element without one can drop out of what is announced. */
+  .draining-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
   }
 
   .gone-notice {
@@ -624,32 +663,20 @@
   .draining-list {
     margin: 0;
     padding-inline-start: var(--space-5);
-    font-weight: 400;
+    font-weight: var(--weight-regular);
     color: var(--color-text-secondary);
   }
 
   .draining-more,
   .draining-asked {
-    font-weight: 400;
+    font-weight: var(--weight-regular);
     color: var(--color-text-secondary);
   }
 
   .draining-failure {
     flex-basis: 100%;
     margin: 0;
-    font-weight: 400;
+    font-weight: var(--weight-regular);
     color: var(--color-danger);
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 </style>

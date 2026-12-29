@@ -9,6 +9,7 @@ import { reportBox } from '../test/resizeObserver';
 import { ruleOf, styleOf } from '../../test/templateStyle';
 import { contentWidth, windowFor } from './columnWindow';
 import { runtimeStore } from '../stores/runtime';
+import type { EpicResource } from '../api/client';
 import type { Level } from './TriagePage.svelte';
 
 /**
@@ -233,6 +234,16 @@ describe('TriagePage as the column engine', () => {
     expect(column).toContain('max-block-size: 100%');
   });
 
+  it('prints every column whole: on paper no column is bound to the window or scrolls', () => {
+    const style = styleOf(SOURCE);
+    const print = style.slice(style.indexOf('@media print'));
+
+    expect(style).toContain('@media print');
+    expect(ruleOf(print, '.triage-page')).toContain('block-size: auto');
+    expect(ruleOf(print, '.triage-page__column')).toContain('max-block-size: none');
+    expect(ruleOf(print, '.triage-page__column')).toContain('overflow: visible');
+  });
+
   it('applies its widths with a style directive, never a static style attribute', () => {
     const source = fs.readFileSync(SOURCE, 'utf-8');
     const markup = source
@@ -446,15 +457,30 @@ describe('the gap strip, the peek, the focus and the keys', () => {
     expect(get(runtimeStore).quietNavigationNotice).toBe(before);
   });
 
+  it.each([
+    ['Option on a German Mac', { key: '[', code: 'Digit5', altKey: true }],
+    ['AltGr on a German keyboard', { key: '[', code: 'Digit8', altKey: true, ctrlKey: true }],
+  ])('takes a bracket typed with %s (WC-002)', async (_layout, init) => {
+    await renderWindow(1168);
+    const heading = screen.getByRole('heading', { name: 'Epic column' });
+    heading.focus();
+
+    const untaken = await fireEvent.keyDown(heading, init);
+
+    expect(untaken).toBe(false);
+    expect(document.querySelector('.triage-page__window')).toHaveAttribute('data-start', '1');
+    expect(document.activeElement).toHaveTextContent('Project column');
+  });
+
   it('leaves the keys alone when a modifier is held', async () => {
     await renderWindow(1168);
     const window_ = document.querySelector('.triage-page__window') as HTMLElement;
     const before = get(runtimeStore).quietNavigationNotice;
 
-    // Cmd+[ is the browser's Back; AltGr+8 types `[` on a German keyboard. The handler sits on the
-    // window, so the events are dispatched there, and neither is cancelled.
+    // Cmd+[ is the browser's Back, and Ctrl+[ is no bare bracket. The handler sits on the window,
+    // so the events are dispatched there, and neither is cancelled.
     const first = await fireEvent.keyDown(window_, { key: '[', metaKey: true });
-    const second = await fireEvent.keyDown(window_, { key: '[', altKey: true, ctrlKey: true });
+    const second = await fireEvent.keyDown(window_, { key: '[', ctrlKey: true });
 
     expect(first).toBe(true);
     expect(second).toBe(true);
@@ -1006,6 +1032,29 @@ describe('the side column of the chat', () => {
     expect(upLink).toBeInTheDocument();
     expect(upLink).toHaveAttribute('aria-label', 'Up to epic Relay Hardening');
     expect(upLink).toHaveTextContent('Relay Hardening');
+  });
+
+  it('never leads Up to the project of the epic the view left (WC-057)', async () => {
+    runtimeStore.update((s) => ({
+      ...s,
+      currentRoute: 'epic',
+      selectedEpicId: 'storage-v2',
+      selectedProjectId: null,
+      lensProject: null,
+      currentProcessTree: null,
+      // The read of the epic now selected has not landed: this is the one left behind.
+      currentEpicResource: {
+        epic_id: 'relay-hardening',
+        project_id: 'left-behind',
+        display_name: 'Left Behind',
+      } as EpicResource,
+    }));
+
+    await renderSide(1216, false, () => {}, false);
+
+    const upLink = screen.getByTestId('up-link');
+    expect(upLink).not.toHaveTextContent('Left Behind');
+    expect(upLink).toHaveTextContent('Running work');
   });
 
   it('renders no Up outside running work (e.g. on reports or cleanup)', async () => {

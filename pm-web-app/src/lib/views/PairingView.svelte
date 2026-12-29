@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
   import Spinner from '../components/Spinner.svelte';
@@ -16,7 +16,7 @@
     runtimeStore,
     type RevokedInfo,
   } from '../stores/runtime';
-  import { runtimeWasMissed } from '../api/errors';
+  import { errorCodeOf, isStorageUnavailable, runtimeWasMissed } from '../api/errors';
 
   /**
    * The pairing page (`entry.adoc`, The Pairing Page): the way in for a browser without a pairing,
@@ -36,6 +36,12 @@
     { where: 'web.pair.page.other_computer', command: 'pm-operator web pair' },
   ];
 
+  /** The sentence of a browser that cannot keep its pairing: storage is the cause, not the code. */
+  const NO_SITE_DATA = 'web.pair.page.no_site_data';
+
+  /** The id of the code field, which takes the focus after a refusal. */
+  const CODE_FIELD_ID = 'pairing-code';
+
   let codeInput = $state('');
   let isCodeValid = $state(false);
   let isPairing = $state(false);
@@ -45,14 +51,18 @@
   let pairingFrame: HTMLElement | null = $state(null);
 
   const code = $derived(plainCode(codeInput));
+  /** Whether the code of the address did not pair; the page then stands with its refusal. */
+  const addressRefused = $derived($runtimeStore.pairingFailed === true);
+  /** Why the code of the address did not pair: no site data, a refused code, or no answer. */
+  const addressRefusalKey = $derived.by(() => {
+    if ($runtimeStore.pairingNoSiteData) return NO_SITE_DATA;
+    return $runtimeStore.refusedCode ? 'web.pair.page.invalid' : 'web.pair.page.offline';
+  });
   /** What the page says of the code: a refusal stays until another complete code is typed. */
   const refused = $derived(
     // Every submission forgets what the address brought, so what the store reports is the newer.
     $runtimeStore.pairingFailed
-      ? {
-          code: plainCode($runtimeStore.refusedCode ?? ''),
-          text: $t($runtimeStore.refusedCode ? 'web.pair.page.invalid' : 'web.pair.page.offline'),
-        }
+      ? { code: plainCode($runtimeStore.refusedCode ?? ''), text: $t(addressRefusalKey) }
       : refusal,
   );
   const codeError = $derived(refused?.text ?? null);
@@ -95,6 +105,21 @@
     return $t('web.revoked.reason.unknown');
   }
 
+  /**
+   * Puts the focus into the code field: after a refusal the person goes on there, and the form
+   * that held the focus before was taken away while the code was redeemed.
+   */
+  async function focusCodeField(): Promise<void> {
+    await tick();
+    document.getElementById(CODE_FIELD_ID)?.focus();
+  }
+
+  // A code the address brought and that did not pair: the refusal stands at the field, and the
+  // focus with it, on the page that opens with it and on the open page a new address reaches.
+  $effect(() => {
+    if (addressRefused) void focusCodeField();
+  });
+
   /** Whether the stylesheet shows the hero, so a hidden one is not loaded eagerly. */
   function updateHeroVisibility(): void {
     const width = pairingFrame?.clientWidth || window.innerWidth;
@@ -119,11 +144,13 @@
    * @returns the catalogue text for the failure
    */
   function pairingErrorText(err: unknown): string {
-    const message = err instanceof Error ? err.message : '';
+    if (isStorageUnavailable(err)) {
+      return $t(NO_SITE_DATA);
+    }
     if (runtimeWasMissed(err)) {
       return $t('web.pair.page.offline');
     }
-    if (message === 'unauthorized') {
+    if (errorCodeOf(err) === 'unauthorized') {
       return $t('web.revoked.reason.unknown');
     }
     return $t('web.pair.page.invalid');
@@ -134,6 +161,7 @@
     event.preventDefault();
     if (!isCodeValid || isPairing) return;
     const submitted = code;
+    let wasRefused = false;
     isPairing = true;
     forgetRefusal();
 
@@ -148,9 +176,13 @@
       }
     } catch (err: unknown) {
       refusal = { code: submitted, text: pairingErrorText(err) };
+      // A code the runtime redeemed before the browser failed to keep the pairing is used up.
+      if (isStorageUnavailable(err) && err.codeSpent) codeInput = '';
+      wasRefused = true;
     } finally {
       isPairing = false;
     }
+    if (wasRefused) void focusCodeField();
   }
 </script>
 
@@ -193,7 +225,7 @@
         <form class="pair-card__form" onsubmit={submitPairing}>
           <div class="form-group">
             <CodeField
-              id="pairing-code"
+              id={CODE_FIELD_ID}
               label={$t('web.pair.page.code')}
               bind:value={codeInput}
               bind:complete={isCodeValid}

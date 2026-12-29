@@ -23,8 +23,8 @@ let endPendingWait: (() => void) | null = null;
 function findOpenedHeading(): HTMLElement | null {
   return (
     document.querySelector<HTMLElement>('#project-page-title') ??
-    document.querySelector<HTMLElement>('h1[data-testid="object-page-title"]') ??
-    document.querySelector<HTMLElement>('[data-testid="object-page-title"]') ??
+    document.querySelector<HTMLElement>('h1[data-object-title]') ??
+    document.querySelector<HTMLElement>('[data-object-title]') ??
     document.querySelector<HTMLElement>('[data-testid="decision-detail"] h1') ??
     document.querySelector<HTMLElement>('[data-testid="report-detail"] h1') ??
     document.querySelector<HTMLElement>('[data-testid="plan-error"] .error-state__title') ??

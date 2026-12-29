@@ -12,16 +12,30 @@
    *
    * The device stays paired, so its secret is not deleted: the page says why it cannot reach the
    * machine and connects again by itself once the listener is on (checked on a quiet timer, with
-   * the button for an immediate try). The `searching` figure stands beside the text, drawn from the
+   * the button for an immediate try). The button says what it does and is busy only for the try the
+   * operator started: a try of the timer shows nothing, so it never disables a button that has the
+   * focus. The `searching` figure stands beside the text, drawn from the
    * object URL the app held since its start, never fetched from here; without it the text stands
    * alone. Where the page is too narrow to hold both, the figure is hidden, never stacked above the
    * text, and the card takes the width.
    */
 
   let isReconnecting = false;
-  const loop = createReconnectLoop((reconnecting) => {
-    isReconnecting = reconnecting;
-  }, () => retryRuntime());
+  /** Whether the operator asked for a try that is not over yet. */
+  let asked = false;
+  const loop = createReconnectLoop(
+    (reconnecting) => {
+      isReconnecting = reconnecting;
+      if (!reconnecting) asked = false;
+    },
+    () => retryRuntime(),
+  );
+
+  /** Tries now. A try of the timer that runs already is the one the operator then waits for. */
+  function tryNow(): void {
+    asked = true;
+    void loop.reconnect();
+  }
 
   onMount(() => {
     loop.start();
@@ -38,8 +52,8 @@
   <MascotFigure pose="searching" height={FIGURE_HEIGHT} src={$heldFigure} />
   <div class="listener-off__card">
     <!--
-      The alert announces the static message only: the reconnect act's loading state is no event of
-      the page's own, so it does not stand in the announced subtree.
+      The alert announces the static message only: the act's busy state is no event of the page's
+      own, so it does not stand in the announced subtree.
     -->
     <div class="listener-off__alert" role="alert">
       <h1 class="listener-off__title">{$t('web.entry.lan_off.title')}</h1>
@@ -59,8 +73,8 @@
     </div>
 
     <div class="listener-off__actions">
-      <Button variant="primary" loading={isReconnecting} on:click={() => void loop.reconnect()}>
-        {$t('web.offline.reconnecting')}
+      <Button variant="primary" loading={asked && isReconnecting} on:click={tryNow}>
+        {$t('common.action.retry')}
       </Button>
     </div>
   </div>

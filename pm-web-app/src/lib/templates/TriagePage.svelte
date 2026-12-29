@@ -37,10 +37,9 @@
   import GapStrip from './GapStrip.svelte';
   import SideColumn from './SideColumn.svelte';
   import UpLink from '../components/UpLink.svelte';
-  import { buildChain, upOf } from '../navigation/chain';
-  import { runtimeStore } from '../stores/runtime';
+  import { buildChain, chainFactsOf, upOf } from '../navigation/chain';
+  import { announceNavigation, runtimeStore } from '../stores/runtime';
   import { t } from '../i18n';
-  import { announceNavigation } from '../stores/runtime';
   import { MEASURE_FALLBACK, pageInset, windowFor, type ColumnWindow } from './columnWindow';
 
   /**
@@ -106,17 +105,10 @@
     onMeasure,
   }: Props = $props();
 
+  /** Up, built from the same facts as the breadcrumb (`chainFactsOf`). */
   const upParent = $derived(
     upOf(
-      buildChain($runtimeStore.currentRoute, {
-        plan: $runtimeStore.currentProcessTree,
-        epic: $runtimeStore.currentEpicResource,
-        planId: $runtimeStore.selectedPlanId,
-        epicId: $runtimeStore.selectedEpicId,
-        taskId: $runtimeStore.selectedTaskId,
-        projectId: $runtimeStore.selectedProjectId || $runtimeStore.lensProject,
-        titleState: $runtimeStore,
-      }),
+      buildChain($runtimeStore.currentRoute, chainFactsOf($runtimeStore), $t),
       $runtimeStore.currentRoute,
     ),
   );
@@ -129,8 +121,8 @@
   let measured = $state(0);
   /** The level a peek starts the window at; `null` while the window shows the object. */
   let peek = $state<number | null>(null);
-  /** The chain the last shift was measured on, so a new selection ends a peek. */
-  let previousChain = $state('');
+  /** The chain the last shift was measured on, so a new selection ends a peek: bookkeeping only. */
+  let previousChain = '';
 
   /** The container's width the window is computed from. */
   const container = $derived(measured > 0 ? measured : MEASURE_FALLBACK);
@@ -231,7 +223,6 @@
     }
   });
 
-  /** The element tags that hold the focus as a field, where the column keys stay with the field. */
   /**
    * Moves the focus to the heading of a rendered column, and gives the column the focus when it
    * carries no heading of its own.
@@ -444,8 +435,8 @@
       rememberedIndex = lastColumn;
       const active = document.activeElement as HTMLElement | null;
       // The person may already be typing in the docked chat: the resize never moves that focus.
-      if (active === null || active.closest('[data-testid="side-column"]') === null) {
-        windowEl?.querySelector<HTMLElement>('[data-testid="side-column"] button')?.focus();
+      if (active === null || active.closest('[data-side-column]') === null) {
+        windowEl?.querySelector<HTMLElement>('[data-side-column] button')?.focus();
       }
       return;
     }
@@ -752,6 +743,19 @@
   @media (max-width: 480px) {
     .triage-page {
       padding-block: var(--space-3);
+    }
+  }
+
+  /* On paper nothing is bound to the window and nothing scrolls: every column prints whole. */
+  @media print {
+    .triage-page {
+      block-size: auto;
+      overflow: visible;
+    }
+
+    .triage-page__column {
+      max-block-size: none;
+      overflow: visible;
     }
   }
 </style>

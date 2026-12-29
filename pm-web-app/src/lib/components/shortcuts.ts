@@ -184,7 +184,8 @@ const KEY_HINT_SYMBOLS: Record<string, string> = {
 const entries: InternalEntry[] = [];
 const scopeListeners = new Map<ShortcutScope, (event: KeyboardEvent) => void>();
 let registrationCounter = 0;
-let pendingSequence: { key: string; timestamp: number } | null = null;
+/** The prefix of a sequence that waits for its second key, with the event that typed it. */
+let pendingSequence: { key: string; timestamp: number; event: KeyboardEvent } | null = null;
 
 /** Reactive store of whether single-key shortcuts (WCAG 2.1 SC 2.1.4) are enabled. */
 export const singleKeyShortcutsEnabled = writable<boolean>(true);
@@ -509,6 +510,34 @@ function stepAllowedInTarget(step: ParsedStep, target: EventTarget | null): bool
   return hasCmdOrCtrl;
 }
 
+/**
+ * Whether a step is one bare printable character that is neither a letter nor a digit (`[`, `]`,
+ * `/`, `?`): a character many layouts type through a third level.
+ *
+ * @param step parsed chord
+ * @returns whether the layout decides which keys type it
+ */
+function isBareSymbol(step: ParsedStep): boolean {
+  return (
+    step.code === null &&
+    step.key.length === 1 &&
+    !/[a-z0-9]/i.test(step.key) &&
+    !(step.mod || step.ctrl || step.meta || step.alt)
+  );
+}
+
+/**
+ * Whether the event's modifiers are those of a character typed through the third level of a
+ * layout: Option on a Mac (`Option+5` is `[` on a German one), or AltGr, which Windows reports as
+ * Ctrl with Alt. The command key is never part of it.
+ *
+ * @param event DOM keyboard event
+ * @returns whether Option or AltGr was held and nothing else that binds
+ */
+function typedThroughThirdLevel(event: KeyboardEvent): boolean {
+  return event.altKey && !event.metaKey;
+}
+
 function modifiersMatch(step: ParsedStep, event: KeyboardEvent, allowShift: boolean): boolean {
   if (step.mod) {
     if (!(event.ctrlKey || event.metaKey)) return false;
@@ -516,7 +545,13 @@ function modifiersMatch(step: ParsedStep, event: KeyboardEvent, allowShift: bool
     // Refuse AltGr (Ctrl+Alt) when Alt is not part of the binding.
     return !(event.ctrlKey && event.altKey && !step.alt);
   }
-  if (step.ctrl !== event.ctrlKey || step.meta !== event.metaKey || step.alt !== event.altKey) {
+  // A bare symbol is matched by the character the layout produced, so the Option or AltGr that
+  // typed it is no modifier of the binding (keyboard.adoc, Rules of the Registry).
+  const thirdLevel = isBareSymbol(step) && typedThroughThirdLevel(event);
+  if (
+    !thirdLevel &&
+    (step.ctrl !== event.ctrlKey || step.meta !== event.metaKey || step.alt !== event.altKey)
+  ) {
     return false;
   }
   if (step.shift) {
@@ -642,7 +677,7 @@ function tryDispatchSequence(scope: ShortcutScope, event: KeyboardEvent, now: nu
       eventMatchesStep(entry.steps[0], event, Boolean(entry.binding.allowShift)),
   );
   if (hasPrefixMatch) {
-    pendingSequence = { key: event.key, timestamp: now };
+    pendingSequence = { key: event.key, timestamp: now, event };
     event.preventDefault();
     return true;
   }
@@ -730,6 +765,19 @@ function findPendingSequenceMatch(event: KeyboardEvent, now: number): InternalEn
 }
 
 /**
+ * Ends a pending sequence when a key other than the one that began it was taken elsewhere: any
+ * other key ends the sequence, also one that another scope or a control consumed before this
+ * listener saw it. The event that typed the prefix is itself prevented, and is left alone.
+ *
+ * @param event the keyboard event another handler took
+ */
+function endSequenceOnForeignKey(event: KeyboardEvent): void {
+  if (pendingSequence !== null && pendingSequence.event !== event) {
+    resetSequenceState();
+  }
+}
+
+/**
  * Dispatches a keyboard event for one scope.
  *
  * @param scope the scope whose listener received the event
@@ -738,6 +786,7 @@ function findPendingSequenceMatch(event: KeyboardEvent, now: number): InternalEn
  */
 export function dispatchShortcutEvent(scope: ShortcutScope, event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing) {
+    endSequenceOnForeignKey(event);
     return false;
   }
   if (scope !== 'dialog') {
@@ -753,6 +802,7 @@ export function dispatchShortcutEvent(scope: ShortcutScope, event: KeyboardEvent
       return true;
     }
     if (higherScopeMatches(scope, event)) {
+      endSequenceOnForeignKey(event);
       return false;
     }
   } else if (event.key === 'Escape') {

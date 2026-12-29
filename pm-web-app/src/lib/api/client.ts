@@ -1,5 +1,5 @@
 import { decisionPathOf, type AddressedDecision } from './decisionAddress';
-import { ClientError, errorCodeOf, runtimeWasMissed } from './errors';
+import { ClientError, StorageUnavailableError, errorCodeOf, runtimeWasMissed } from './errors';
 import { browserStorage } from '../utils/storage';
 
 export interface PairingResponse {
@@ -303,13 +303,6 @@ export interface ProjectSettingsConflict {
   currentValue: string;
   wantedValue: string;
   revision: number;
-}
-
-export interface ProjectReleaseRequest {
-  project_id: string;
-  confirm_release: boolean;
-  force?: boolean;
-  reason?: string | null;
 }
 
 export interface ProjectReleaseResult {
@@ -2006,36 +1999,6 @@ const STORAGE_KEY_SECRET = 'pm_device_secret';
 const STORAGE_KEY_DEVICE_ID = 'pm_device_id';
 const STORAGE_KEY_LABEL = 'pm_device_label';
 
-export interface StartPlanRequest {
-  project_id: string;
-  objective?: string;
-  recipe_id?: string;
-  parameters?: Record<string, string>;
-  documents?: string[];
-  issue?: string;
-  title?: string;
-}
-
-export interface StartEpicRequest {
-  project_id: string;
-  objective?: string;
-  auto_start?: boolean;
-  title?: string;
-  /** The mark chosen for the epic; the runtime refuses letters another active epic uses. */
-  mark?: IdentityMarkRecord;
-}
-
-export interface PlanStartResult {
-  id: string;
-  kind: string;
-  title: string;
-  state: string;
-  follow_href?: string;
-  project_id?: string;
-  recipe_id?: string;
-  auto_start?: boolean;
-}
-
 export type StartKind = 'plan' | 'epic';
 
 export type SourceState =
@@ -2258,24 +2221,6 @@ export function normaliseChat(resource: WireChatResource): ChatReadBack {
 }
 
 /**
- * Maps a chat about ended work to the follow-up it offers, through {@link normaliseChat}.
- *
- * @param resource the ended work's chat as the runtime writes it
- * @returns the follow-up the ended work offers
- */
-function normaliseFollowUp(resource: WireChatResource): FollowUpProposal {
-  const chat = normaliseChat(resource);
-  return {
-    subject_id: chat.subject_id,
-    subject_kind: chat.subject_kind as StartKind,
-    role: chat.role,
-    scope: chat.scope,
-    available: true,
-    proposal: chat.proposal ?? null,
-  };
-}
-
-/**
  * Tells whether the role's reply to the operator's turn has settled.
  *
  * @param resource the chat as read
@@ -2361,16 +2306,6 @@ export interface ConfinedFileList {
   truncated: boolean;
 }
 
-export interface FollowUpProposal {
-  subject_id: string;
-  subject_kind: StartKind;
-  role: string;
-  scope: string;
-  available: boolean;
-  disabled_reason_key?: string | null;
-  proposal?: ChatProposal | null;
-}
-
 export interface RecipeParameter {
   name: string;
   value?: string;
@@ -2387,20 +2322,6 @@ export interface RecipeRef {
   origin: string;
   takes_request: boolean;
   parameters: RecipeParameter[];
-}
-
-export interface SourceInput {
-  kind: string;
-  location: string;
-  title?: string;
-}
-
-export interface IntakeDraft {
-  id: string;
-  project_id: string;
-  prompt?: string;
-  sources: SourceInput[];
-  created_at: string;
 }
 
 export interface StagedPlanRecord {
@@ -2468,18 +2389,6 @@ export interface LessonPremiseCheckResult {
   status: string;
   evidence: LessonPremiseEvidence[];
   cause?: string;
-}
-
-export interface LessonClaimResult {
-  lesson_id: string;
-  status: string;
-  plan_id?: string;
-}
-
-export interface LessonRetirementNotice {
-  lesson_id: string;
-  retired: boolean;
-  reason?: string;
 }
 
 export interface ChangedFile {
@@ -2939,21 +2848,16 @@ export interface EpicIntentRecord {
 }
 
 /**
- * The failure a record raises when it does not fit the contract it names.
+ * The failure a record raises when it does not fit the contract it names: the client's own code
+ * `invalid_response`, whose texts the catalogue files under `common.error.invalid_response`, with
+ * the member the break was found in. A view shows those texts, never a half-read record.
  *
- * The client's own closed codes (`timeout`, `network_offline`, `unauthorized`) say nothing about a
- * 200 whose record breaks its schema, so this one names the break and carries the field it was found
- * in; the display layer shows its unknown fallback for it, never a half-read record.
- */
-const MALFORMED_RECORD = 'invalid_response';
-
-/**
  * @param type the record's type name, as the contract calls it
  * @param field the member the record breaks
  * @returns the failure to throw
  */
-function malformedRecord(type: string, field: string): Error {
-  return new Error(`${MALFORMED_RECORD}: ${type}.${field}`);
+function malformedRecord(type: string, field: string): ClientError {
+  return new ClientError('invalid_response', `${type}.${field}`);
 }
 
 /**
@@ -3507,12 +3411,15 @@ export class ApiClient {
    * Retries the shared event stream at once, after it gave up.
    *
    * A stream that gave up keeps reporting `offline` until it is connected, so its notice stands
-   * still while the attempt runs; a call while the stream is live does nothing.
+   * still while the attempt runs; a call while the stream is live does nothing. A stream that ended
+   * itself is opened again while a subscriber is left.
    *
    * @returns settles once the attempt is over: the stream is connected, the attempt failed, which
    *   the deadline of a connect bounds, or the stream was ended; at once where nothing is to try
    */
   public retryEventStream(): Promise<void> {
+    // A stream that ended itself, with its pairing, is opened again for those who still listen.
+    if (this.eventStreamAbort === null && this.eventSubscribers.size > 0) this.openEventStream();
     return this.eventStreamRetry?.() ?? Promise.resolve();
   }
 
@@ -3545,8 +3452,9 @@ export class ApiClient {
         this.pathEventStateListeners.add(stateWrapper);
         try {
           stateWrapper(this.streamState);
-        } catch {
+        } catch (error) {
           // Isolate initial subscriber errors cleanly just like subsequent transitions.
+          reportListenerFailure(error);
         }
       }
       onRetry?.(() => this.retryEventStream());
@@ -3570,7 +3478,7 @@ export class ApiClient {
       }
       return cleanup;
     }
-    return this.subscribeStream(path, onEvent, signal, onState, onRetry);
+    return this.subscribeStream(path, onEvent, { signal, onState, registerRetry: onRetry });
   }
 
   /**
@@ -3587,8 +3495,9 @@ export class ApiClient {
     this.pathEventStateListeners.forEach((listener) => {
       try {
         listener(state);
-      } catch {
+      } catch (error) {
         // Isolate subscriber errors so one broken listener does not block others or fail connect.
+        reportListenerFailure(error);
       }
     });
   }
@@ -3625,7 +3534,7 @@ export class ApiClient {
     if (!storage) {
       // A pairing this browser cannot keep is refused before the code is spent, instead of
       // reporting a device the next load does not find.
-      throw new Error('storage_unavailable: this browser does not keep site data');
+      throw new StorageUnavailableError(false);
     }
     const cleanCode = code.trim();
     const url = `${this.baseUrl}/api/v1/pair`;
@@ -3651,9 +3560,16 @@ export class ApiClient {
     }
 
     const data = await this.readBody<PairingResponse>(res, undefined, deadline);
-    storage.setItem(STORAGE_KEY_SECRET, data.device_secret);
-    storage.setItem(STORAGE_KEY_DEVICE_ID, data.device_id);
-    storage.setItem(STORAGE_KEY_LABEL, data.label);
+    try {
+      storage.setItem(STORAGE_KEY_SECRET, data.device_secret);
+      storage.setItem(STORAGE_KEY_DEVICE_ID, data.device_id);
+      storage.setItem(STORAGE_KEY_LABEL, data.label);
+    } catch {
+      // A storage that takes nothing keeps no pairing: what it did take is given back, and the
+      // failure says that the runtime has redeemed the code.
+      this.clearAuth();
+      throw new StorageUnavailableError(true);
+    }
 
     return data;
   }
@@ -3718,7 +3634,9 @@ export class ApiClient {
       `/api/v1/config?project=${encodeURIComponent(project)}`,
     );
     const methods = entries.find((entry) => entry.key === 'transcribe.methods')?.value ?? null;
-    if (methods !== null && !Array.isArray(methods)) throw new Error('invalid_answer');
+    if (methods !== null && !Array.isArray(methods)) {
+      throw malformedRecord('ConfigEntry', 'transcribe.methods');
+    }
     return methods;
   }
 
@@ -3775,12 +3693,6 @@ export class ApiClient {
     revision: number,
   ): Promise<MachineSettingsUpdateResult> {
     return this.updateMachineSetting(`consent:${kind}`, null, revision);
-  }
-
-  public async getRecipes(projectId?: string): Promise<RecipeRef[]> {
-    const query = projectId ? `?project=${encodeURIComponent(projectId)}` : '';
-    const res = await this.request<{ recipes: RecipeRef[] }>('GET', `/api/v1/recipes${query}`);
-    return res.recipes ?? [];
   }
 
   /**
@@ -3865,69 +3777,6 @@ export class ApiClient {
   }
 
   /**
-   * Opens the entry's chat on its `ChatRoutes` address, or reads the open one it already holds.
-   *
-   * @param entryId the entry's id
-   * @returns the chat, with its transcript and its proposal where it has one
-   */
-  public async openEntryChat(entryId: string): Promise<ChatReadBack> {
-    return normaliseChat(
-      await this.request<WireChatResource>('POST', ApiClient.entryChatPath(entryId)),
-    );
-  }
-
-  /**
-   * Reads the entry's chat without opening one.
-   *
-   * @param entryId the entry's id
-   * @returns the chat, with its transcript and its proposal where it has one
-   */
-  public async getEntryChat(entryId: string): Promise<ChatReadBack> {
-    return normaliseChat(
-      await this.request<WireChatResource>('GET', ApiClient.entryChatPath(entryId)),
-    );
-  }
-
-  /**
-   * Sends the operator's message and reads the chat on until the role's reply is complete.
-   *
-   * @param entryId the entry's id
-   * @param text the operator's message
-   * @returns the chat, with the role's answer and a proposal where it has one
-   */
-  public async chatTurn(entryId: string, text: string): Promise<ChatReadBack> {
-    return this.sendChatTurn(ApiClient.entryChatPath(entryId), text);
-  }
-
-  /**
-   * Ends the entry's chat before the work is created or the entry is abandoned.
-   *
-   * @param entryId the entry's id
-   * @returns the chat after it was closed
-   */
-  public async endEntryChat(entryId: string): Promise<ChatReadBack> {
-    return normaliseChat(
-      await this.request<WireChatResource>('POST', `${ApiClient.entryChatPath(entryId)}/end`),
-    );
-  }
-
-  /**
-   * Accepts or rejects the chat's proposal, named by the proposal's own turn.
-   *
-   * @param entryId the entry's id
-   * @param turnId the turn of the proposal the operator saw
-   * @param accept `true` to store the proposed description, `false` to discard it
-   * @returns the chat after the answer
-   */
-  public async answerChatProposal(
-    entryId: string,
-    turnId: string,
-    accept: boolean,
-  ): Promise<ChatReadBack> {
-    return this.answerChatProposalAt(ApiClient.entryChatPath(entryId), turnId, accept);
-  }
-
-  /**
    * Lists the files the picker may show, confined to the checkout or the operator's home.
    *
    * @param projectId the project
@@ -3947,73 +3796,6 @@ export class ApiClient {
     return this.request<ConfinedFileList>(
       'GET',
       `/api/v1/projects/${encodeURIComponent(projectId)}/files?${query.toString()}`,
-    );
-  }
-
-  /**
-   * The chat of ended work is addressed like the running work's: by the plan's or the epic's own
-   * chat route, never under its project.
-   *
-   * @param subjectKind whether the ended work is a plan or an epic
-   * @param subjectId the ended plan or epic
-   * @returns the path of its chat
-   */
-  private static endedChatPath(subjectKind: 'plan' | 'epic', subjectId: string): string {
-    const family = subjectKind === 'epic' ? 'epics' : 'plans';
-    return `/api/v1/${family}/${encodeURIComponent(subjectId)}/chat`;
-  }
-
-  /**
-   * @param subjectKind whether the ended work is a plan or an epic
-   * @param subjectId an ended plan or epic
-   * @returns the follow-up chat the ended work offers, or `null` where it offers none
-   */
-  public async getEndedChat(
-    subjectKind: 'plan' | 'epic',
-    subjectId: string,
-  ): Promise<FollowUpProposal | null> {
-    try {
-      return normaliseFollowUp(
-        await this.request<WireChatResource>(
-          'GET',
-          ApiClient.endedChatPath(subjectKind, subjectId),
-        ),
-      );
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * Accepts the follow-up plan the ended work's chat proposed, which opens its start.
-   *
-   * The answer is the chat, not the opened entry: the B1 contract names no entry here, so the
-   * operator is told that a new plan is being started and goes on from the project's starts.
-   *
-   * @param subjectKind whether the ended work is a plan or an epic
-   * @param subjectId the ended plan or epic
-   * @param turnId the turn of the proposal the operator saw and accepts
-   * @returns the chat after the answer
-   */
-  public async acceptFollowUp(
-    subjectKind: 'plan' | 'epic',
-    subjectId: string,
-    turnId: string,
-  ): Promise<ChatReadBack> {
-    return normaliseChat(
-      await this.request<WireChatResource>(
-        'POST',
-        `${ApiClient.endedChatPath(subjectKind, subjectId)}/proposal/accept`,
-        { turn_id: turnId },
-      ),
-    );
-  }
-
-  public async startPlan(request: StartPlanRequest): Promise<PlanStartResult> {
-    return this.request<PlanStartResult>(
-      'POST',
-      `/api/v1/projects/${encodeURIComponent(request.project_id)}/plans/start`,
-      request,
     );
   }
 
@@ -4070,14 +3852,6 @@ export class ApiClient {
     return this.request('PUT', `/api/v1/epics/${encodeURIComponent(epicId)}/mark`, mark);
   }
 
-  public async startEpic(request: StartEpicRequest): Promise<PlanStartResult> {
-    return this.request<PlanStartResult>(
-      'POST',
-      `/api/v1/projects/${encodeURIComponent(request.project_id)}/epics/start`,
-      request,
-    );
-  }
-
   private decompositionPath(projectId: string, epicId: string): string {
     return `/api/v1/projects/${encodeURIComponent(projectId)}/epics/${encodeURIComponent(epicId)}/decomposition`;
   }
@@ -4096,32 +3870,12 @@ export class ApiClient {
     );
   }
 
-  private lessonBase(projectId: string, lessonId: string): string {
-    return (
-      `/api/v1/projects/${encodeURIComponent(projectId)}/sources/lessons/` +
-      encodeURIComponent(lessonId)
-    );
-  }
-
   public async getUnclaimedLessons(projectId: string): Promise<UnclaimedLessonSummary[]> {
     const res = await this.request<{ lessons: UnclaimedLessonSummary[] }>(
       'GET',
       `/api/v1/projects/${encodeURIComponent(projectId)}/sources/lessons`,
     );
     return res.lessons ?? [];
-  }
-
-  public async checkLessonPremise(
-    projectId: string,
-    lessonId: string,
-  ): Promise<LessonPremiseCheckResult> {
-    return this.request<LessonPremiseCheckResult>(
-      'POST',
-      `${this.lessonBase(projectId, lessonId)}/premise-check`,
-      {},
-      undefined,
-      ApiClient.CHECK_TIMEOUT_MS,
-    );
   }
 
   public async instructDecomposition(
@@ -4133,32 +3887,6 @@ export class ApiClient {
       'POST',
       `${this.decompositionPath(projectId, epicId)}/instruct`,
       request,
-    );
-  }
-
-  public async claimLesson(
-    projectId: string,
-    lessonId: string,
-    useAnyway: boolean,
-  ): Promise<LessonClaimResult> {
-    return this.request<LessonClaimResult>(
-      'POST',
-      `${this.lessonBase(projectId, lessonId)}/claim`,
-      {
-        use_anyway: useAnyway,
-      },
-    );
-  }
-
-  public async retireLesson(
-    projectId: string,
-    lessonId: string,
-    reason?: string,
-  ): Promise<LessonRetirementNotice> {
-    return this.request<LessonRetirementNotice>(
-      'POST',
-      `${this.lessonBase(projectId, lessonId)}/retire`,
-      reason ? { reason } : {},
     );
   }
 
@@ -4874,16 +4602,19 @@ export class ApiClient {
    * so it reports the one outcome that says so (D5). That covers a body cut short (`SyntaxError`) as
    * much as one lost mid-transfer (`TypeError`). A caller's cancellation is handed on unchanged.
    *
+   * An answer that promises no body is the success it is, and nothing is read of it.
+   *
    * @param res the response
    * @param signal the caller's bound, where it brought one
    * @param deadline the client's own bound
-   * @returns the parsed body
+   * @returns the parsed body, `undefined` for an answer without one
    */
   private async readBody<T>(
     res: Response,
     signal: AbortSignal | undefined,
     deadline: AbortSignal,
   ): Promise<T> {
+    if (hasNoBody(res)) return undefined as T;
     try {
       return (await res.json()) as T;
     } catch (error) {
@@ -4983,15 +4714,6 @@ export class ApiClient {
 
     this.onOnlineCallback?.();
     return this.readBody<T>(res, signal, deadline);
-  }
-
-  public async followLink(
-    link: HypermediaLink | string,
-    body?: unknown,
-  ): Promise<StateRepresentation> {
-    const href = typeof link === 'string' ? link : link.href;
-    const method = typeof link === 'string' ? 'POST' : link.method || 'POST';
-    return this.request<StateRepresentation>(method, href, body);
   }
 
   public async getPlanProcess(planId: string): Promise<ProcessTree> {
@@ -5246,14 +4968,6 @@ export class ApiClient {
   }
 
   /**
-   * @param entryId the entry's id
-   * @returns the `ChatRoutes` address of its chat
-   */
-  private static entryChatPath(entryId: string): string {
-    return `/api/v1/entries/${encodeURIComponent(entryId)}/chat`;
-  }
-
-  /**
    * Sends a message on the chat's turns, then reads the chat until the reply turn is complete.
    *
    * The message carries the client's own `client_turn_id`, drawn once per send: the runtime
@@ -5477,7 +5191,7 @@ export class ApiClient {
     return this.subscribeStream(
       `/api/v1/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}/activity/events`,
       onEvent,
-      signal,
+      { signal },
     );
   }
 
@@ -5486,7 +5200,8 @@ export class ApiClient {
    *
    * All subscribers share one `/api/v1/events` connection: the first listener starts it, the last
    * unsubscribe aborts it, and one auth loss is reported once. A second stream could otherwise
-   * observe the same `401` and independently invalidate the session.
+   * observe the same `401` and independently invalidate the session. A stream that ended itself,
+   * with its pairing or for want of one, is replaced by the next subscription, whoever still listens.
    *
    * @param onEvent the callback per event
    * @param signal an optional abort signal
@@ -5505,24 +5220,52 @@ export class ApiClient {
       }
       signal.addEventListener('abort', () => this.unsubscribeEvent(wrapper), { once: true });
     }
-    this.eventStreamAbort ??= this.subscribeStream(
+    if (this.eventStreamAbort === null) this.openEventStream();
+    return () => this.unsubscribeEvent(wrapper);
+  }
+
+  /**
+   * Opens the one shared stream. Its handle is kept only while the stream lives: one that ends
+   * itself gives it back, so the next subscription or `Try again` opens a stream instead of
+   * finding the handle of a dead one.
+   */
+  private openEventStream(): void {
+    let endedItself = false;
+    let abort: (() => void) | null = null;
+    const opened = this.subscribeStream(
       '/api/v1/events',
       (event, data) => {
         this.eventSubscribers.forEach((listener) => {
           try {
             listener(event, data);
-          } catch {
+          } catch (error) {
             // One broken listener must not starve the others or look like a stream failure.
+            reportListenerFailure(error);
           }
         });
       },
-      undefined,
-      (state) => this.reportStreamState(state),
-      (retry) => {
-        this.eventStreamRetry = retry;
+      {
+        onState: (state) => this.reportStreamState(state),
+        registerRetry: (retry) => {
+          this.eventStreamRetry = retry;
+        },
+        onEnd: () => {
+          endedItself = true;
+          // Before the handle is kept there is none to give back; a stream opened since has the
+          // handle now, and keeps it.
+          if (abort === null || this.eventStreamAbort !== abort) return;
+          this.eventStreamAbort = null;
+          this.eventStreamRetry = null;
+        },
       },
     );
-    return () => this.unsubscribeEvent(wrapper);
+    // A browser without a pairing ends the stream before this call returns.
+    if (endedItself) {
+      this.eventStreamRetry = null;
+      return;
+    }
+    abort = opened;
+    this.eventStreamAbort = opened;
   }
 
   /**
@@ -5557,14 +5300,11 @@ export class ApiClient {
   ): () => void {
     // An entry's stream has no offline notice and no Try again: it keeps retrying, so a long outage
     // does not leave an open entry without its progress and chat events until the view remounts.
-    return this.subscribeStream(
-      `/api/v1/entries/${encodeURIComponent(entryId)}/events`,
-      onEvent,
+    // Only a refusal ends it: an entry the runtime no longer has is not asked for again.
+    return this.subscribeStream(`/api/v1/entries/${encodeURIComponent(entryId)}/events`, onEvent, {
       signal,
-      undefined,
-      undefined,
-      Number.POSITIVE_INFINITY,
-    );
+      retryLimit: Number.POSITIVE_INFINITY,
+    });
   }
 
   /**
@@ -5577,22 +5317,23 @@ export class ApiClient {
    * `offline` until it is connected. The retry is the stream's own, so a subscription that is
    * already open is revived instead of being replaced.
    *
+   * A refusal is no drop: an answer that says the stream is not there, or not for this browser,
+   * does not heal by asking again two seconds later. A stream with a limit has spent its quick
+   * attempts with it, so it reports `offline` and goes on slowly; one without a limit, which
+   * nothing else would bound, ends. A stream also ends itself with the pairing it was sent with,
+   * and where the browser holds none.
+   *
    * @param path the stream's path
    * @param onEvent the callback per event
-   * @param signal an optional abort signal
-   * @param onState the reporter of the stream's state
-   * @param registerRetry receives the function that retries the stream now and settles once that
-   *   attempt is over
+   * @param options the stream's signal, reporters and limit
    * @returns the unsubscribe function
    */
   private subscribeStream(
     path: string,
     onEvent: (event: string, data: unknown) => void,
-    signal?: AbortSignal,
-    onState?: (state: EventStreamState) => void,
-    registerRetry?: (retry: () => Promise<void>) => void,
-    retryLimit: number = STREAM_RETRY_LIMIT,
+    options: StreamOptions = {},
   ): () => void {
+    const { signal, onState, registerRetry, onEnd, retryLimit = STREAM_RETRY_LIMIT } = options;
     let active = true;
     let currentReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     let connecting = false;
@@ -5642,6 +5383,12 @@ export class ApiClient {
         void currentReader.cancel().catch(() => {});
         currentReader = undefined;
       }
+    };
+
+    /** Ends the stream by its own decision, and tells the one that opened it. */
+    const endItself = () => {
+      abortAll();
+      onEnd?.();
     };
 
     /** Reports an attempt, unless the stream gave up: `offline` then stands until it is connected. */
@@ -5694,7 +5441,7 @@ export class ApiClient {
      */
     const leavePairing = (ended: boolean) => {
       if (ended) {
-        abortAll();
+        endItself();
         onState?.('offline');
         return;
       }
@@ -5703,6 +5450,16 @@ export class ApiClient {
       failures = 0;
       gaveUp = false;
       resumeAfterLoss();
+    };
+
+    /** Takes a refusal: the quick attempts are spent at once, and a stream without a limit ends. */
+    const refuse = () => {
+      if (Number.isFinite(retryLimit)) {
+        failures = Math.max(failures, retryLimit - 1);
+        resumeAfterLoss();
+      } else {
+        endItself();
+      }
     };
 
     /** The secret the stream was connected with last; empty before its first attempt. */
@@ -5716,7 +5473,12 @@ export class ApiClient {
     const takeSecret = (): string | null => {
       const secret = this.getSecret();
       if (!secret) {
-        if (streamSecret !== '') leavePairing(this.endPairingOf(streamSecret, 'unauthorized'));
+        if (streamSecret === '') {
+          // Nothing was ever asked: the stream ends without a word, and the next one is a new one.
+          endItself();
+        } else {
+          leavePairing(this.endPairingOf(streamSecret, 'unauthorized'));
+        }
         return null;
       }
       // The shared stream reads everything again once it is back, so it needs no replay, which could
@@ -5757,7 +5519,8 @@ export class ApiClient {
      *
      * @param secret the secret the attempt is sent with
      * @param attempt the signal that ends an attempt the machine never answers
-     * @returns the body of the stream, or `null` where the pairing was left; a failure throws
+     * @returns the body of the stream, or `null` where the pairing was left or the stream was
+     *   refused; a failure throws
      */
     const openBody = async (
       secret: string,
@@ -5775,6 +5538,10 @@ export class ApiClient {
         // The stream always carries the secret (connect returns without one), so this is a
         // genuine auth loss.
         leavePairing(this.endPairingOf(secret, 'unauthorized'));
+        return null;
+      }
+      if (isStreamRefusal(res.status)) {
+        refuse();
         return null;
       }
       if (!res.ok || !res.body) {
@@ -5877,6 +5644,29 @@ export class ApiClient {
   }
 }
 
+/** What a stream of the client is opened with, beside its path and its listener. */
+interface StreamOptions {
+  /** Ends the stream when it is aborted. */
+  signal?: AbortSignal;
+  /** The reporter of the stream's state. */
+  onState?: (state: EventStreamState) => void;
+  /** Receives the function that retries the stream now and settles once that attempt is over. */
+  registerRetry?: (retry: () => Promise<void>) => void;
+  /** Told when the stream ended itself, never when its caller ended it. */
+  onEnd?: () => void;
+  /** The attempts after which the stream reports `offline` and goes on slowly. */
+  retryLimit?: number;
+}
+
+/**
+ * @param status the status of an answer to the request for a stream
+ * @returns whether the runtime refused the stream: a status of the 400s. An ended pairing (`401`) has
+ *   its own way, and a request that came too late or too often (`408`, `429`) is tried again like a drop.
+ */
+function isStreamRefusal(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
+}
+
 /** The pause between two attempts of a dropped stream. */
 const STREAM_RETRY_DELAY_MS = 2000;
 
@@ -5888,6 +5678,25 @@ const STREAM_SLOW_RETRY_DELAY_MS = 30_000;
 
 /** The attempts after which the stream reports `offline` and goes on slowly. */
 const STREAM_RETRY_LIMIT = 10;
+
+/**
+ * @param res a successful answer
+ * @returns whether it carries no body by its own word: `204 No Content`, `205 Reset Content`, or a
+ *   length of zero. A body that is cut short announces a length, or none, and is still read.
+ */
+function hasNoBody(res: Response): boolean {
+  return res.status === 204 || res.status === 205 || res.headers?.get('Content-Length') === '0';
+}
+
+/**
+ * Reports a listener that threw. The streams keep one broken listener from starving the others and
+ * from looking like a failure of the stream; the failure itself still goes where a developer sees it.
+ *
+ * @param failure what the listener threw
+ */
+function reportListenerFailure(failure: unknown): void {
+  console.error('[api] a listener of an event stream failed', failure);
+}
 
 /**
  * Splits the buffered text of a stream into its complete messages.
@@ -5936,29 +5745,43 @@ function splitSseFrames(buffer: string): { frames: string[]; rest: string } {
  */
 const LOCAL_ANSWER_LIMIT = 64;
 
+/**
+ * Reads one message of a stream by the rule of the event stream: a line is a field and its value,
+ * split at the first colon, and one space after the colon is no part of the value. The `data` lines
+ * of a message are joined by a line feed. A line without a colon is a field with an empty value,
+ * and one that begins with a colon is a comment.
+ *
+ * @param chunk the lines of one message
+ * @returns its event type, its data, and its `id` where it carries one
+ */
 function parseSseChunk(chunk: string): {
   eventType: string;
   eventData: string;
   id: string | null;
 } {
-  const lines = chunk.split(/\r\n|\r|\n/);
   let eventType = 'message';
-  let eventData = '';
+  const data: string[] = [];
   let id: string | null = null;
 
-  for (const line of lines) {
-    if (line.startsWith('event:')) {
-      eventType = line.slice(6).trim();
-    } else if (line.startsWith('data:')) {
-      eventData += line.slice(5).trim();
-    } else if (line.startsWith('id:')) {
+  for (const line of chunk.split(/\r\n|\r|\n/)) {
+    const colon = line.indexOf(':');
+    // A comment, and the empty line a lone line ending leaves at the edge of a message.
+    if (colon === 0 || line === '') continue;
+    const field = colon === -1 ? line : line.slice(0, colon);
+    const rest = colon === -1 ? '' : line.slice(colon + 1);
+    const value = rest.startsWith(' ') ? rest.slice(1) : rest;
+    if (field === 'event') {
+      eventType = value;
+    } else if (field === 'data') {
+      data.push(value);
+    } else if (field === 'id') {
       // An empty value is the SSE rule's own reset: the stream has no position to send back. It is
       // kept as the empty string, which is different from the field's absence.
-      id = line.slice(3).trim();
+      id = value;
     }
   }
 
-  return { eventType, eventData, id };
+  return { eventType, eventData: data.join('\n'), id };
 }
 
 function handleSseMessage(
@@ -5977,8 +5800,9 @@ function handleSseMessage(
   }
   try {
     onEvent(eventType, payload);
-  } catch {
+  } catch (error) {
     // One broken listener is no stream failure, and is never called again with the raw text.
+    reportListenerFailure(error);
   }
   if (parsedOk && eventType === 'stream.closed') {
     const reason =

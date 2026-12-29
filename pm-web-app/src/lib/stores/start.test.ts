@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { runtimeStore } from './runtime';
+import { navigationEpochOf, runtimeStore } from './runtime';
 import { openStartEntry, openStartWork } from './start';
 import { makeRuntimeState } from '../test/runtimeState';
 
@@ -45,6 +45,45 @@ describe('opening the start screen', () => {
       startProjectId: expected,
       startEntryId: 'ent-7',
     });
+  });
+
+  it.each([
+    ['a start', () => openStartWork('pm-mcp-clients', 'epic'), '/projects/pm-mcp-clients/start'],
+    ['an open entry', () => openStartEntry('ent-7', 'pm-mcp-clients'), '/entries/ent-7'],
+  ])(
+    'pushes an entry for %s, so Back returns to the view it was opened from (WC-005)',
+    (_case, open, path) => {
+      // Arrange: Running work with a tab and an object opened in place
+      window.history.replaceState(null, '', '/overview');
+      runtimeStore.update((state) => ({ ...state, currentRoute: 'overview' }));
+      const push = vi.spyOn(window.history, 'pushState');
+      const epoch = navigationEpochOf();
+
+      // Act
+      open();
+
+      // Assert
+      expect(push).toHaveBeenCalledOnce();
+      expect(push.mock.calls[0][2]).toBe(path);
+      expect(navigationEpochOf()).toBe(epoch + 1);
+      push.mockRestore();
+    },
+  );
+
+  it('leaves the tab and the object opened in place with the view a start was opened from (WC-005)', () => {
+    // Arrange
+    window.history.replaceState(null, '', '/overview');
+    runtimeStore.update((state) => ({
+      ...state,
+      objectTab: 'changes',
+      openObject: { kind: 'decision', id: 'Q-1' },
+    }));
+
+    // Act
+    openStartWork('pm-mcp-clients');
+
+    // Assert
+    expect(get(runtimeStore)).toMatchObject({ objectTab: null, openObject: null });
   });
 
   it('opens an open entry without a project when none is known', () => {

@@ -9,7 +9,7 @@ import OnboardingView from './OnboardingView.svelte';
 import { loadOnboardingState, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type OnboardingState } from '../api/client';
-import { scenario } from '../api/scenarioMockFetch';
+import { scenario } from '../test/scenarioMockFetch';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { resetRoleEditSession } from './onboarding/RolesReview.svelte';

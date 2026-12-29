@@ -4,7 +4,7 @@
   import { apiClient, type ConnectionStatus } from '../api/client';
   import { t } from '../i18n';
   import { formatAddress } from '../routes';
-  import { buildChain } from '../navigation/chain';
+  import { buildChain, chainFactsOf } from '../navigation/chain';
   import { isLoopbackSession } from '../utils/loopback';
   import { pageHasTopBar, pageLeadsOn } from './frame';
   import BrandMark from '../components/BrandMark.svelte';
@@ -43,41 +43,7 @@
     return `${detail} · ${devices}`;
   });
 
-  const epicTitle = $derived.by(() => {
-    const title = $runtimeStore.currentEpicTitle;
-    return title && title.epicId === $runtimeStore.selectedEpicId ? title.title : undefined;
-  });
-
-  const chain = $derived(
-    buildChain(
-      $runtimeStore.currentRoute,
-      {
-        plan: $runtimeStore.currentProcessTree,
-        epic:
-          $runtimeStore.currentEpicResource?.epic_id === $runtimeStore.selectedEpicId
-            ? $runtimeStore.currentEpicResource
-            : null,
-        epicTitle,
-        planId: $runtimeStore.selectedPlanId,
-        epicId: $runtimeStore.selectedEpicId,
-        taskId: $runtimeStore.selectedTaskId,
-        projectId: $runtimeStore.selectedProjectId || $runtimeStore.lensProject,
-        projectDisplayName:
-          $runtimeStore.currentRoute === 'project' ? $runtimeStore.currentProjectTitle : undefined,
-        projectMark: $runtimeStore.currentProjectMark,
-        decisionId: $runtimeStore.selectedDecisionId,
-        decisionTitle: $runtimeStore.currentDecisionTitle,
-        reportId: $runtimeStore.selectedReportId,
-        reportTitle: $runtimeStore.currentReportTitle,
-        onboardingProjectName: $runtimeStore.currentOnboardingProjectName,
-        titleState: {
-          ...$runtimeStore,
-          onboardingProjectName: $runtimeStore.currentOnboardingProjectName,
-        },
-      },
-      $t,
-    ),
-  );
+  const chain = $derived(buildChain($runtimeStore.currentRoute, chainFactsOf($runtimeStore), $t));
 
   const crumbs = $derived<Crumb[]>(
     chain.map((seg, idx): Crumb => {
@@ -144,7 +110,7 @@
 </script>
 
 {#if pageHasTopBar($runtimeStore)}
-  <header class="app-header" data-testid="top-bar">
+  <header class="app-header" data-testid="top-bar" data-shell-region>
     {#if leadsOn}
       <div class="app-header__path">
         <Breadcrumb {crumbs} label={$t('web.frame.path.label')} />
@@ -211,7 +177,7 @@
     flex: 0 0 auto;
     align-items: center;
     gap: var(--space-2);
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
     white-space: nowrap;
   }
 
@@ -234,18 +200,6 @@
     min-inline-size: 0;
     padding: var(--space-1);
     overflow: visible;
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 
   @media (max-width: 767px) {

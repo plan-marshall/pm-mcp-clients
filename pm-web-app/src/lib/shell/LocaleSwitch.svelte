@@ -26,12 +26,11 @@
     LOCALES.map((value) => ({ value, label: $t(`onboard.language.name.${value}`) })),
   );
 
-  /** The language the control marks; it always follows the language the screen really shows. */
-  let chosen = $state<Locale>(get(currentLocale));
-
-  $effect(() => {
-    chosen = $currentLocale;
-  });
+  /**
+   * The language the control marks: it follows the language the screen really shows, and the
+   * person's choice stands in it until the switch has answered.
+   */
+  let chosen = $derived<Locale>($currentLocale);
 
   /**
    * Switches the language and puts the radio back on the language in effect, so a catalogue that
