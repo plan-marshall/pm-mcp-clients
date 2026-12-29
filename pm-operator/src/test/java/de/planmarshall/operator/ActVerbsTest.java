@@ -499,10 +499,10 @@ class ActVerbsTest {
         private String holds() {
             return """
                                 [{"hold_id":"%s","subject_id":"%s","subject_kind":"plan","kind":"integrity_hold",
-                                  "cause":"references.json changed outside the runtime","attempts":0,
+                                  "cause":"%s","attempts":0,
                                   "file_path":"references.json","recorded_size":4812,"recorded_digest":"3f9a",
                                   "current_size":5034,"current_digest":"b70d","acts":["retry","accept","abort"]}]
-                                """.formatted(hold, plan);
+                                """.formatted(hold, plan, "c-" + Generators.letterStrings(4, 8).next());
         }
 
         private void serveHeld() throws IOException {

@@ -89,6 +89,8 @@ final class HeldPrompt {
     private boolean readsWithoutStream = true;
     /** Whether {@link #released} is asked on a thread of its own: it sends a request, and its values are safe to share. */
     private boolean checksAside;
+    /** The check that is asked beside the prompt, or none. */
+    private final AtomicReference<@Nullable Thread> checking = new AtomicReference<>();
     private final BlockingQueue<Signal> signals = new LinkedBlockingQueue<>();
     /** Whether a change waits to be read, so that a run of events is read once. */
     private final AtomicBoolean changePending = new AtomicBoolean();
@@ -197,6 +199,11 @@ final class HeldPrompt {
             closeFollowed();
             // A request for the events the runtime has not answered yet ends with its thread.
             watcher.interrupt();
+            var check = checking.getAndSet(null);
+            if (check != null) {
+                // So does a check the runtime has not answered.
+                check.interrupt();
+            }
             ChatStreamFollower.joinInputThread(terminal, input, previousInt);
         }
         var entered = line;
@@ -218,7 +225,7 @@ final class HeldPrompt {
                 changePending.set(false);
                 if (checksAside) {
                     // A request the runtime does not answer must not keep the line from being read.
-                    Thread.ofPlatform().daemon(true).name("held-prompt-check").start(this::checkAside);
+                    startCheck();
                 } else if (released.getAsBoolean()) {
                     return;
                 }
@@ -249,9 +256,21 @@ final class HeldPrompt {
         }
     }
 
+    /** Starts the check unless one is still asked: a stream opened again and again starts no second one. */
+    private void startCheck() {
+        var check = Thread.ofPlatform().daemon(true).name("held-prompt-check").unstarted(this::checkAside);
+        if (checking.compareAndSet(null, check)) {
+            check.start();
+        }
+    }
+
     private void checkAside() {
-        if (!finished.get() && released.getAsBoolean()) {
-            signals.add(Signal.RELEASED);
+        try {
+            if (!finished.get() && released.getAsBoolean()) {
+                signals.add(Signal.RELEASED);
+            }
+        } finally {
+            checking.compareAndSet(Thread.currentThread(), null);
         }
     }
 
