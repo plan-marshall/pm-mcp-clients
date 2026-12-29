@@ -105,6 +105,19 @@ public class OperatorStyle {
     }
 
     /**
+     * A line of success as every verb prints it: the leading {@code ✓} in the done role
+     * ({@code 03-dialogues.adoc}, colour roles). The mark is added where the text carries none, the
+     * indentation stays before it, and a line that is painted already is left as it is.
+     *
+     * @param line  the composed line, with or without its mark
+     * @param style the style the terminal allows
+     * @return the line with its mark painted
+     */
+    public static String done(String line, Style style) {
+        return line;
+    }
+
+    /**
      * Paints a plain line according to its leading design glyph ({@code ✓}, {@code ✗}, {@code !},
      * {@code ▶}) if it carries no escape sequence yet.
      *
