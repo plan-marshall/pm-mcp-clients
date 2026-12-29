@@ -3118,6 +3118,12 @@
             "rel": "alt",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/decline"
+          },
+          {
+            "id": "settings",
+            "rel": "consult",
+            "method": "GET",
+            "href": "/api/v1/onboarding/settings"
           }
         ]
       },
@@ -3136,6 +3142,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/harness/decline",
           "next": "harness.reconfigure"
+        },
+        "settings": {
+          "method": "GET",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         }
       }
     },
@@ -3416,6 +3427,12 @@
             "method": "POST",
             "href": "/api/v1/onboarding/settings/store-credential",
             "preselected": true
+          },
+          {
+            "id": "settings",
+            "rel": "consult",
+            "method": "GET",
+            "href": "/api/v1/onboarding/settings"
           }
         ]
       },
@@ -3424,6 +3441,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings/store-credential",
           "next": "settings.verify-providers"
+        },
+        "settings": {
+          "method": "GET",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         }
       }
     },
@@ -3456,6 +3478,12 @@
             "method": "POST",
             "href": "/api/v1/onboarding/settings/verify-providers",
             "preselected": true
+          },
+          {
+            "id": "settings",
+            "rel": "consult",
+            "method": "GET",
+            "href": "/api/v1/onboarding/settings"
           }
         ]
       },
@@ -3464,6 +3492,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings/verify-providers",
           "next": "providers.verified"
+        },
+        "settings": {
+          "method": "GET",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         }
       }
     },
@@ -3489,6 +3522,12 @@
             "method": "POST",
             "href": "/api/v1/onboarding/settings/verify-providers/done",
             "preselected": true
+          },
+          {
+            "id": "settings",
+            "rel": "consult",
+            "method": "GET",
+            "href": "/api/v1/onboarding/settings"
           }
         ]
       },
@@ -3496,6 +3535,11 @@
         "done": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/verify-providers/done",
+          "next": "settings.choose"
+        },
+        "settings": {
+          "method": "GET",
+          "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
         }
       }
@@ -3691,6 +3735,12 @@
             "rel": "alt",
             "method": "POST",
             "href": "/api/v1/onboarding/settings/back"
+          },
+          {
+            "id": "settings",
+            "rel": "consult",
+            "method": "GET",
+            "href": "/api/v1/onboarding/settings"
           }
         ]
       },
@@ -3703,6 +3753,11 @@
         "keep": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/back",
+          "next": "settings.choose"
+        },
+        "settings": {
+          "method": "GET",
+          "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
         }
       }

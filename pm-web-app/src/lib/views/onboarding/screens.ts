@@ -95,6 +95,8 @@ export interface OnboardingScreenContext {
     onRetry: () => void;
     /** Leaves for the settings the Change came from. */
     onSettings: () => void;
+    /** Whether the Change found the runtime at work on an earlier one: the card says to wait. */
+    working: boolean;
   };
   /** The catalogue key suffix of a step's name. */
   stepKey: (step: number) => string;

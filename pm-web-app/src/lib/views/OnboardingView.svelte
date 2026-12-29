@@ -61,7 +61,12 @@
   // before the page draws, and both leave with it.
   runtimeStore.update((s) => (s.onboardingMoved ? { ...s, onboardingMoved: false } : s));
   onDestroy(() =>
-    runtimeStore.update((s) => ({ ...s, onboardingUnopened: null, onboardingMoved: false })),
+    runtimeStore.update((s) => ({
+      ...s,
+      onboardingUnopened: null,
+      onboardingUnopenedWorking: false,
+      onboardingMoved: false,
+    })),
   );
 
   $: isProjectOnboarding = $runtimeStore.currentRoute === 'project-onboarding';
@@ -386,7 +391,11 @@
     onAuto: () => void handleAuto(),
     onBack: goBack,
     unopened: cannotOpen
-      ? { onRetry: () => void retryLaterRun(), onSettings: () => navigateTo('settings') }
+      ? {
+          onRetry: () => void retryLaterRun(),
+          onSettings: () => navigateTo('settings'),
+          working: unopenedAspect !== null && $runtimeStore.onboardingUnopenedWorking === true,
+        }
       : undefined,
     stepKey,
     field: stringField,

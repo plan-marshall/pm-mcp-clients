@@ -141,8 +141,6 @@ class OnboardingCatalogueTest {
     @Test
     @DisplayName("formats the onboarding progress and step titles")
     void shouldFormatProgress() {
-        assertEquals("Step 3 of 7",
-                MessageCatalogue.format("en", "onboard.frame.progress", Map.of("step", 3, "total", 7)));
         assertEquals("Step 3 of 8",
                 MessageCatalogue.format("en", "onboard.frame.progress", Map.of("step", 3, "total", 8)));
         assertEquals("Schritt 3 von 8",

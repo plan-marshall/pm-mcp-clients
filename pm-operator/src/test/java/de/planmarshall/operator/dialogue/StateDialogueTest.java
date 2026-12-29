@@ -224,6 +224,20 @@ class StateDialogueTest {
     }
 
     @Test
+    @DisplayName("names a provider check as step 7 of 8 where six steps are reported as done")
+    void namesAProviderCheckAsTheProvidersStep() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"github.consent","completed_steps":6,
+                             "operator":{"state":{"state_id":"github.consent","kind":"operator_wait"},
+                               "facts":{"summary":"Check the GitHub CLI?"},
+                               "links":[{"id":"no","method":"POST"},{"id":"yes","method":"POST","preselected":true}]}}
+                            """, 8, false);
+
+        assertEquals("[7/8] Providers \u00b7 Check the GitHub CLI?",
+                            dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame));
+    }
+
+    @Test
     @DisplayName("reads a flat state and marks its last link as the primary one")
     void readsAFlatState() throws Exception {
         var frame = StateDialogue.fromJson("""

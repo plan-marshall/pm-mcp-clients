@@ -146,7 +146,7 @@ class EntryFlowTest {
                                 "needs_operator", Map.of("decision", 1));
 
             assertAll(
-                                () -> assertEquals(List.of("setup 2/8", "1 question"), badges("en", notOnboarded)),
+                                () -> assertEquals(List.of("setup 3/8", "1 question"), badges("en", notOnboarded)),
                                 () -> assertEquals(List.of("1 question"), badges("en", onboarded))
             );
         }
@@ -487,7 +487,7 @@ class EntryFlowTest {
                                 () -> assertTrue(text.contains(
                                                     "    2  Ecosystems   the toolchain families this machine works in"), text),
                                 () -> assertTrue(text.contains("The web app opens at the setup of this machine.")),
-                                () -> assertEquals(List.of("setup 0/8"), result.initialBadges()),
+                                () -> assertEquals(List.of("setup 1/8"), result.initialBadges()),
                                 () -> assertEquals("ONB-CODE1", result.activeCode())
             );
         }
@@ -526,7 +526,7 @@ class EntryFlowTest {
                                                     "the intro is printed once: " + text),
                                 () -> assertEquals(1, countOf(text, "1  Language"),
                                                     "the step list is printed once: " + text),
-                                () -> assertEquals(List.of("setup 0/8"), result.initialBadges())
+                                () -> assertEquals(List.of("setup 1/8"), result.initialBadges())
             );
         }
 
@@ -747,7 +747,7 @@ class EntryFlowTest {
                                 () -> assertTrue(text.contains("Nothing more is explained here"), text),
                                 () -> assertTrue(text.contains("Left the machine setup. Nothing was sent. Enter continues the setup."), text),
                                 () -> assertEquals(0, onboardingRead.get(), "nothing is set up and no web access opened"),
-                                () -> assertEquals(List.of("setup 0/8"), result.initialBadges())
+                                () -> assertEquals(List.of("setup 1/8"), result.initialBadges())
             );
         }
 
@@ -782,7 +782,7 @@ class EntryFlowTest {
                                 () -> assertTrue(text.contains("Nothing more is explained here"), text),
                                 () -> assertTrue(text.contains("Left the machine setup. Nothing was sent. Enter continues the setup."), text),
                                 () -> assertEquals(0, onboardingRead.get(), "nothing is set up and no web access opened"),
-                                () -> assertEquals(List.of("setup 0/8"), result.initialBadges())
+                                () -> assertEquals(List.of("setup 1/8"), result.initialBadges())
             );
         }
 
@@ -846,7 +846,7 @@ class EntryFlowTest {
             assertAll(
                                 () -> assertTrue(text.contains("This machine is set up up to step 2 of 8; it")),
                                 () -> assertTrue(text.contains("stopped at [3/8] Harnesses.")),
-                                () -> assertEquals(List.of("setup 2/8"), result.initialBadges())
+                                () -> assertEquals(List.of("setup 3/8"), result.initialBadges())
             );
         }
 
@@ -873,7 +873,7 @@ class EntryFlowTest {
                                 () -> assertTrue(text.contains("This machine is set up up to step 1 of 8; it"), text),
                                 () -> assertTrue(text.contains("stopped at [3/8] Harnesses."), text),
                                 () -> assertFalse(text.contains("Ecosystems"), text),
-                                () -> assertEquals(List.of("setup 1/8"), result.initialBadges())
+                                () -> assertEquals(List.of("setup 3/8"), result.initialBadges())
             );
         }
 
@@ -953,7 +953,7 @@ class EntryFlowTest {
             var result = new EntryFlow(context).run(new PrintWriter(writer), createReader("h\nq\n"));
 
             assertEquals(2, statusReads.get(), "the second status read was attempted");
-            assertEquals(List.of("setup 0/8"), result.initialBadges(), writer.toString());
+            assertEquals(List.of("setup 1/8"), result.initialBadges(), writer.toString());
         }
 
         @Test
@@ -1045,14 +1045,14 @@ class EntryFlowTest {
                                 List.of("setup cui-http 5/10"));
 
             assertAll(
-                                () -> assertEquals("setup 3/8", badges.getFirst()),
+                                () -> assertEquals("setup 4/8", badges.getFirst()),
                                 () -> assertEquals("setup cui-http 5/10", badges.get(1))
             );
         }
 
         @Test
         @DisplayName("an injected shorter list of aspects changes neither the count nor the overview of the first run")
-        void theBadgeTotalFollowsTheAspects() throws Exception {
+        void aShorterListOfAspectsKeepsTheFirstRunsCountAndOverview() throws Exception {
             var aspects = new ArrayList<>(List.of(OnboardingAspect.values()));
             aspects.remove(OnboardingAspect.PLANS);
             assertEquals(6, aspects.size());
@@ -1077,8 +1077,8 @@ class EntryFlowTest {
             var resultIntro = new EntryFlow(context, aspects).run(outIntro, createReader("q\n"));
             var textIntro = writerIntro.toString();
             // The count has one source, the first run's own: the list a caller injects is not it.
-            assertEquals(List.of("setup 0/8"), resultIntro.initialBadges());
-            assertEquals(List.of(ConsoleBadge.machineSetup("setup 0/8")), resultIntro.consoleBadges());
+            assertEquals(List.of("setup 1/8"), resultIntro.initialBadges());
+            assertEquals(List.of(ConsoleBadge.machineSetup("setup 1/8")), resultIntro.consoleBadges());
             assertTrue(textIntro.contains("8 steps."), "the intro counts the steps of the first run");
             assertTrue(textIntro.contains("   8  Plans"), "the overview names every step of the first run");
             assertEquals(8,
@@ -1104,8 +1104,8 @@ class EntryFlowTest {
             var outResume = new PrintWriter(writerResume);
             var resultResume = new EntryFlow(contextResume, aspects).run(outResume, createReader("q\n"));
             var textResume = writerResume.toString();
-            assertEquals(List.of("setup 3/8"), resultResume.initialBadges());
-            assertEquals(List.of(ConsoleBadge.machineSetup("setup 3/8")), resultResume.consoleBadges());
+            assertEquals(List.of("setup 4/8"), resultResume.initialBadges());
+            assertEquals(List.of(ConsoleBadge.machineSetup("setup 4/8")), resultResume.consoleBadges());
             assertAll(
                                 () -> assertTrue(textResume.contains("step 3 of 8"), "stopped_at must show 3 of 8"),
                                 () -> assertTrue(textResume.contains("[4/8] Models"), "resume line must show [4/8] next step")
@@ -1202,7 +1202,7 @@ class EntryFlowTest {
                                                     "✗ Failed to issue a new pairing code: the runtime issued no code"), text),
                                 () -> assertFalse(text.contains("HTTP "), text),
                                 () -> assertFalse(text.contains("The web app opens at the setup of this machine."), text),
-                                () -> assertEquals(List.of("setup 0/8"), result.initialBadges()),
+                                () -> assertEquals(List.of("setup 1/8"), result.initialBadges()),
                                 () -> assertNull(result.activeCode())
             );
         }
@@ -1255,22 +1255,14 @@ class EntryFlowTest {
     }
 
     static List<String> badges(String locale, Map<String, Object> status) {
-        return badges(locale, status, List.of(), OnboardingAspect.FIRST_RUN_STEPS);
-    }
-
-    static List<String> badges(String locale, Map<String, Object> status, int machineSteps) {
-        return badges(locale, status, List.of(), machineSteps);
+        return badges(locale, status, List.of());
     }
 
     static List<String> badges(String locale, Map<String, Object> status, List<String> projectBadges) {
-        return badges(locale, status, projectBadges, OnboardingAspect.FIRST_RUN_STEPS);
-    }
-
-    static List<String> badges(String locale, Map<String, Object> status, List<String> projectBadges, int machineSteps) {
         var pBadges = projectBadges.stream()
                             .map(p -> ConsoleBadge.projectSetup("", p))
                             .toList();
-        return EntryFlow.consoleBadges(locale, status, pBadges, machineSteps).stream()
+        return EntryFlow.consoleBadges(locale, status, pBadges).stream()
                             .map(ConsoleBadge::text)
                             .toList();
     }

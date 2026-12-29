@@ -229,6 +229,8 @@ export interface TitleState {
   isOnboarded?: boolean | null;
   /** The state of the machine's setup, whose id says which aspect a later run is of. */
   onboarding?: { state?: string | null } | null;
+  /** The aspect a `Change` of the settings asked for and that did not open, or `null`. */
+  onboardingUnopened?: string | null;
 }
 
 /** The catalogue key of a route's tab title, and the names its text carries. */
@@ -327,6 +329,21 @@ function inboxTitle(state: TitleState): RouteTitle {
 }
 
 /**
+ * Whether the onboarding's page shows what the machine settings opened: a `Change` that did not
+ * open, a later run of one aspect, or — on a machine that is set up — a state of the settings' own
+ * frame.
+ *
+ * @param state the store's names
+ * @returns whether the page is headed with the settings' word
+ */
+export function isOfTheSettings(state: TitleState): boolean {
+  const stateId = state.onboarding?.state;
+  if (state.onboardingUnopened) return true;
+  if (isLaterRunState(state.isOnboarded, stateId)) return true;
+  return state.isOnboarded === true && (stateId ?? '').startsWith('settings.');
+}
+
+/**
  * The tab title of every route: its catalogue key, and the names a route carries.
  *
  * A parameterized key is never formatted without its argument, so no `{placeholder}` reaches the
@@ -336,14 +353,11 @@ export const ROUTE_TITLES: Record<AppRoute, (state: TitleState) => RouteTitle> =
   pair: () => plainTitle('web.pair.page.title'),
   // `/entry` is the entry a browser without a pairing reaches: the pairing page stands there.
   entry: () => plainTitle('web.pair.page.title'),
-  // A later run of one aspect is opened from the settings and heads itself with their word; a
-  // state of another frame shown to a machine that is set up keeps the setup's own title.
+  // A later run of one aspect is opened from the settings and heads itself with their word, and so
+  // do a `Change` that did not open and a state of the settings' own frame; a state of another
+  // frame shown to a machine that is set up keeps the setup's own title.
   onboarding: (state) =>
-    plainTitle(
-      isLaterRunState(state.isOnboarded, state.onboarding?.state)
-        ? 'web.settings.page.title'
-        : 'onboard.entry.title',
-    ),
+    plainTitle(isOfTheSettings(state) ? 'web.settings.page.title' : 'onboard.entry.title'),
   'project-onboarding': (state) =>
     namedTitle(
       'project.onboarding.title',

@@ -168,6 +168,32 @@ describe('the routes of the app', () => {
     },
   );
 
+  it.each([
+    ['showroom.active', 'language'],
+    ['roles.speech-write', 'language'],
+    ['onboard.completed', 'ecosystems'],
+  ])(
+    'heads a Change that did not open from %s with the settings’ word (second reading G3)',
+    (state, aspect) => {
+      expect(
+        ROUTE_TITLES.onboarding({
+          isOnboarded: true,
+          onboarding: { state },
+          onboardingUnopened: aspect,
+        }),
+      ).toEqual({ key: 'web.settings.page.title' });
+    },
+  );
+
+  it('heads a state of the settings’ own frame with their word on a machine that is set up (G3)', () => {
+    expect(
+      ROUTE_TITLES.onboarding({ isOnboarded: true, onboarding: { state: 'settings.withdraw' } }),
+    ).toEqual({ key: 'web.settings.page.title' });
+    expect(
+      ROUTE_TITLES.onboarding({ isOnboarded: false, onboarding: { state: 'settings.withdraw' } }),
+    ).toEqual({ key: 'onboard.entry.title' });
+  });
+
   it('names no step of the onboarding: a later run is the runtime’s state (WR2-207)', () => {
     expect(pathForRoute('onboarding')).toBe('/onboarding');
     expect(matchPath('/onboarding')).toEqual({ route: 'onboarding' });

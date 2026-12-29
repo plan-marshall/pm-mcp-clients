@@ -86,14 +86,13 @@ class OnboardingRecordsTest {
             assertEquals(OnboardingAspect.HARNESSES, OnboardingAspect.ofStep(3));
         }
 
-        @Test
+        // Step 2, the ecosystems, was asked of nobody: before the harnesses the language, step 1, is
+        // the last one done.
+        @ParameterizedTest
+        @CsvSource({"LANGUAGE,0", "HARNESSES,1", "MODELS,3", "PLANS,7"})
         @DisplayName("counts as done before an aspect the step of the aspect before it, never a step nobody was asked")
-        void shouldCountTheStepBeforeAnAspect() {
-            assertEquals(0, OnboardingAspect.LANGUAGE.stepBefore());
-            // Step 2, the ecosystems, was asked of nobody: the language, step 1, is the last one done.
-            assertEquals(1, OnboardingAspect.HARNESSES.stepBefore());
-            assertEquals(3, OnboardingAspect.MODELS.stepBefore());
-            assertEquals(7, OnboardingAspect.PLANS.stepBefore());
+        void shouldCountTheStepBeforeAnAspect(OnboardingAspect aspect, int done) {
+            assertEquals(done, aspect.stepBefore());
         }
 
         @ParameterizedTest
@@ -423,6 +422,13 @@ class OnboardingRecordsTest {
             assertEquals(OnboardingAspect.PLANS, MachineOnboardingState.aspectOf("defaults.review"));
             assertNull(MachineOnboardingState.aspectOf("onboard.completed"));
             assertTrue(new MachineOnboardingState("onboard.completed", null, List.of(), false, 1).completed());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"github.consent", "github.check", "sonar.key", "providers.select"})
+        @DisplayName("takes the checks of the providers, whose ids start with the provider's name, as the providers' step")
+        void shouldTakeTheProviderChecksAsTheProviders(String stateId) {
+            assertEquals(OnboardingAspect.PROVIDERS, MachineOnboardingState.aspectOf(stateId));
         }
     }
 

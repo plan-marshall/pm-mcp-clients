@@ -6,7 +6,7 @@
  */
 
 import type { Kind } from '../components/KindMark.svelte';
-import { isLaterRunState, stepNameKeyOf } from '../machineSteps';
+import { isLaterRunState, stepNameKeyOf, stepNameKeyOfAspect } from '../machineSteps';
 import { ROUTE_TITLES, type AppRoute, type TitleState } from '../routes';
 
 /** The three groups of the rail, in the order the design draws them. */
@@ -220,16 +220,26 @@ function titleCrumb(route: AppRoute, state: TitleState): PathCrumb {
 }
 
 /**
+ * @param state the store's names
+ * @returns the catalogue key of the aspect the onboarding's page is about: the one a `Change` asked
+ *   for and that did not open, else the one whose later run the state is of; `null` for neither
+ */
+function laterRunAspectOf(state: TitleState): string | null {
+  if (state.onboardingUnopened) return stepNameKeyOfAspect(state.onboardingUnopened);
+  const stateId = state.onboarding?.state;
+  return isLaterRunState(state.isOnboarded, stateId) ? stepNameKeyOf(stateId) : null;
+}
+
+/**
  * The trail of a later run from the machine settings: the settings, which it leads back to, and
- * the aspect that runs again (`machine-settings.adoc`, The Aspects).
+ * the aspect that runs again or that did not open (`machine-settings.adoc`, The Aspects).
  *
  * @param state the store's names
- * @returns the segments, or `null` where the state is no later run's own: a state of another frame
- *   keeps the title of its route
+ * @returns the segments, or `null` where the page names no aspect: the title of its route stands
+ *   alone then
  */
 function laterRunPath(state: TitleState): PathCrumb[] | null {
-  const stateId = state.onboarding?.state;
-  const aspect = isLaterRunState(state.isOnboarded, stateId) ? stepNameKeyOf(stateId) : null;
+  const aspect = laterRunAspectOf(state);
   if (aspect === null) return null;
   return [{ ...titleCrumb('onboarding', state), route: 'settings' }, { key: aspect }];
 }

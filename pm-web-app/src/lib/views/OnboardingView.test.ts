@@ -519,6 +519,65 @@ describe('OnboardingView component', () => {
       expect(screen.queryByTestId('missing-screen')).toBeNull();
     });
 
+    it('says that the runtime is at work where the Change found it working (second reading G2)', async () => {
+      arrangeLaterRun(
+        {
+          state: 'roles.speech-write',
+          links: {},
+          operator: { state: { kind: 'job' } },
+        } as unknown as OnboardingState,
+        { onboardingUnopened: 'language', onboardingUnopenedWorking: true },
+      );
+
+      render(OnboardingView);
+
+      const card = await screen.findByTestId('missing-screen');
+      expect(within(card).getByRole('heading', { level: 1 })).toHaveTextContent(
+        'This step cannot be opened right now',
+      );
+      expect(card).toHaveTextContent(
+        'The runtime is still working on an earlier change. Try again when it is done.',
+      );
+      expect(card).not.toHaveTextContent('It did not open.');
+      expect(within(card).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    });
+
+    it('keeps the plain sentence where the Change found nothing at work (G2)', async () => {
+      arrangeLaterRun({ state: 'settings.choose', links: {} } as unknown as OnboardingState, {
+        onboardingUnopened: 'language',
+      });
+
+      render(OnboardingView);
+
+      const card = await screen.findByTestId('missing-screen');
+      expect(card).toHaveTextContent(
+        'It did not open. What is recorded for this machine is unchanged.',
+      );
+      expect(card).not.toHaveTextContent('still working');
+    });
+
+    it('draws the link settings of a status state as a plain act beside the preselected one (G2)', async () => {
+      arrangeLaterRun({
+        state: 'providers.verified',
+        summary: 'The provider check is done',
+        links: { done: { href: '/done' }, settings: { href: '/settings' } },
+        operator: {
+          state: { kind: 'operator_wait' },
+          links: [
+            { id: 'done', rel: 'next', preselected: true },
+            { id: 'settings', rel: 'consult' },
+          ],
+        },
+      } as unknown as OnboardingState);
+
+      render(OnboardingView);
+
+      const way = await screen.findByRole('button', { name: 'Open the machine settings' });
+      expect(way).toHaveClass('btn--secondary');
+      expect(screen.getByRole('button', { name: 'Continue' })).toHaveClass('btn--primary');
+      expect(document.querySelectorAll('.btn--primary')).toHaveLength(1);
+    });
+
     it('says the same for a state the runtime stands in and no screen draws (WR2-220)', async () => {
       arrangeLaterRun({ state: 'running_work.active', links: {} } as unknown as OnboardingState);
       const read = vi.mocked(apiClient.getOnboardingState);

@@ -463,6 +463,10 @@ test.describe('The one settings view', () => {
 
   test('opens the onboarding at the aspect whose Change was clicked', async ({ page, request }) => {
     await openOnboarding(page, request, 'entry-device-lifecycle');
+    // The paired devices' state offers neither the aspect's link nor a way to the settings' own
+    // state; the Change starts where the settings stand, which offers `reconfigure:language`.
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/settings.choose`);
+    expect(moved.ok()).toBeTruthy();
     await page.goto('/settings');
     await expect(page.getByTestId('aspect-list')).toBeVisible();
 

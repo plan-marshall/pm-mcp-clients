@@ -12,7 +12,8 @@
    *
    * A later run from the settings that cannot be shown says so instead, offers to try again and
    * leads back to the settings (`machine-settings.adoc`, The Aspects): the step is one of the web
-   * app's own, so the terminal is not what it lacks.
+   * app's own, so the terminal is not what it lacks. Where the runtime was at work on an earlier
+   * change, the card says that and to try again when it is done.
    */
   let { view }: ScreenProps = $props();
 
@@ -26,7 +27,9 @@
     >
     {#if unopened}
       <h1 class="state-card__title">{$t('web.onboard.unopened.title')}</h1>
-      <p class="state-card__summary">{$t('web.onboard.unopened.body')}</p>
+      <p class="state-card__summary">
+        {$t(unopened.working ? 'web.onboard.unopened.working' : 'web.onboard.unopened.body')}
+      </p>
     {:else}
       <h1 class="state-card__title">{$t('onboard.missing_screen.title')}</h1>
       <p class="state-card__summary">

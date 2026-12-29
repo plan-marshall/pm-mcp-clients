@@ -55,8 +55,9 @@ import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import {
   MACHINE_STEP_COUNT,
   UNSERVED_STEPS,
-  isLaterRunOf,
   isLaterRunState,
+  isReconfigureOf,
+  reconfigureNamesOf,
   stepOfState,
 } from '../machineSteps';
 import { focusOpenedHeading } from '../navigation/openedHeading';
@@ -242,6 +243,13 @@ export interface RuntimeState {
    * `null`: the onboarding's route says so and offers to try again.
    */
   onboardingUnopened?: string | null;
+  /**
+   * Whether that `Change` found the runtime at work on an earlier one, in a state that waits for
+   * nobody: the page then says to try again when it is done.
+   */
+  onboardingUnopenedWorking?: boolean;
+  /** The aspect whose `Change` is under way, or `null`: the settings show which one runs. */
+  onboardingOpening?: string | null;
   /** How an ended plan ended, when a view opened it from Ended Work. */
   selectedPlanEnded?: EndedPlanInfo | null;
   /** The cleanup items the operator unchecked, kept while a preview or another view is open. */
@@ -2826,7 +2834,7 @@ function applyOnboardingState(
 /**
  * The steps the runtime reports as done, 1-based, for the step bar.
  *
- * @param completedSteps how many aspects the runtime reports as completed
+ * @param completedSteps the number of the last step the runtime reports as done (`completed_steps`)
  * @returns the step numbers, in order
  */
 export function completedStepNumbers(completedSteps: number): number[] {
@@ -3476,17 +3484,8 @@ export function openProjectOnboarding(
 /** The id of the link that leads from another state of the machine to the settings' own. */
 const SETTINGS_LINK = 'settings';
 
-/**
- * The name the settings' link carries for an aspect, where it differs from the name the settings
- * record gives the aspect (`aspects[].aspect`): the record names the family of the states
- * (`harness`, `catalogue`, `store`, `defaults`), the link the step.
- */
-const RECONFIGURE_NAME_OF: Readonly<Record<string, string>> = {
-  harness: 'harnesses',
-  catalogue: 'models',
-  store: 'credentials',
-  defaults: 'plan-defaults',
-};
+/** The id of the link that leaves a later run without recording anything. */
+const BACK_LINK = 'back';
 
 /**
  * @param state a state of the machine's setup
@@ -3495,10 +3494,7 @@ const RECONFIGURE_NAME_OF: Readonly<Record<string, string>> = {
  */
 function reconfigureLinkOf(state: OnboardingState, aspect: string): string | null {
   const offered = state.links ?? {};
-  const names = Object.hasOwn(RECONFIGURE_NAME_OF, aspect)
-    ? [aspect, RECONFIGURE_NAME_OF[aspect]]
-    : [aspect];
-  const id = names
+  const id = reconfigureNamesOf(aspect)
     .map((name) => `reconfigure:${name}`)
     .find((link) => Object.hasOwn(offered, link));
   return id ?? null;
@@ -3508,23 +3504,30 @@ function reconfigureLinkOf(state: OnboardingState, aspect: string): string | nul
  * Takes one link of the machine's setup for {@link openMachineAspect}.
  *
  * @param link the link's id
- * @returns the state the runtime answered, or `null` when the step changed nothing
+ * @returns `state`: the state the runtime stands in afterwards, or `null` when it is the one it
+ *   stood in before; `answered`: whether the runtime took the link, and did not refuse it
  */
-async function takeSetupLink(link: string): Promise<OnboardingState | null> {
+async function takeSetupLink(
+  link: string,
+): Promise<{ state: OnboardingState | null; answered: boolean }> {
   const before = get(runtimeStore).onboarding?.state;
+  // A refusal of this link is told from one that stood before it.
+  runtimeStore.update((s) => (s.onboardingRefusal ? { ...s, onboardingRefusal: null } : s));
   await stepOnboarding(link, {});
-  const after = get(runtimeStore).onboarding;
-  return after && after.state !== before ? after : null;
+  const after = get(runtimeStore);
+  const state = after.onboarding && after.onboarding.state !== before ? after.onboarding : null;
+  return { state, answered: !after.onboardingRefusal };
 }
 
-/** The most links one `Change` takes: out of a consent, out of a later run, to the settings, in. */
+/** The most links one `Change` takes: out of a later run, to the settings, into the aspect. */
 const MOST_SETUP_LINKS = 5;
 
 /**
  * The link that leads from a state towards the settings' own state, where the aspect's link is
- * offered: `settings` where the state offers it; out of another aspect's later run its `back`, and
- * out of that run's consent, which offers no way back, its `no`
- * (`machine-settings.adoc`, The Aspects).
+ * offered, and that decides nothing: `settings` where the state offers it, and out of another
+ * aspect's later run its `back`. No other link is ever taken for the person: a consent is not
+ * answered, a stored token not confirmed, a withdrawal not kept (`machine-settings.adoc`, The
+ * Aspects).
  *
  * @param state a state of the machine's setup
  * @returns the link's id, or `null` when the state offers no such way
@@ -3532,28 +3535,50 @@ const MOST_SETUP_LINKS = 5;
 function wayToSettingsOf(state: OnboardingState): string | null {
   const offered = state.links ?? {};
   if (Object.hasOwn(offered, SETTINGS_LINK)) return SETTINGS_LINK;
-  if (!isLaterRunState(get(runtimeStore).isOnboarded, state.state)) return null;
-  return ['back', 'no'].find((link) => Object.hasOwn(offered, link)) ?? null;
+  const laterRun = isLaterRunState(get(runtimeStore).isOnboarded, state.state);
+  return laterRun && Object.hasOwn(offered, BACK_LINK) ? BACK_LINK : null;
 }
 
 /**
- * Brings the runtime to the later run of one aspect, from wherever its setup stands: nothing is
- * sent where it stands there already; the aspect's link is sent where the state offers it; and
- * the way to the settings is taken first where it does not (the terminal's rule,
- * `AspectRunSource`) — also out of a later run that was left without *Back* or *Set*.
+ * @param state a state of the machine's setup
+ * @returns whether the runtime is at work in it and waits for nobody, as its operator envelope says
+ */
+function isAtWork(state: OnboardingState): boolean {
+  const kind = state.operator?.state?.kind;
+  return kind === 'working' || kind === 'job';
+}
+
+/** How a `Change` ended: the later run opened, the runtime is at work, or no way led there. */
+type AspectRun = 'opened' | 'working' | 'closed';
+
+/**
+ * Brings the runtime to the later run of one aspect: nothing is sent where it stands in that run
+ * already; the aspect's link is sent where the state offers it, and the state it answers says
+ * whether the run opened; and where the state does not offer it, a way to the settings that
+ * decides nothing is taken first ({@link wayToSettingsOf}; the terminal's rule,
+ * `AspectRunSource`). A state that offers neither stays as it is.
  *
  * @param aspect the aspect
- * @returns whether the runtime stands in the aspect's later run
+ * @returns how the `Change` ended
  */
-async function runAspectAgain(aspect: string): Promise<boolean> {
+async function runAspectAgain(aspect: string): Promise<AspectRun> {
   let state = await loadOnboardingState({ opening: true });
   for (let taken = 0; state; taken += 1) {
-    if (isLaterRunOf(get(runtimeStore).isOnboarded, state.state, aspect)) return true;
-    const link = reconfigureLinkOf(state, aspect) ?? wayToSettingsOf(state);
-    if (link === null || taken === MOST_SETUP_LINKS) return false;
-    state = await takeSetupLink(link);
+    const onboarded = get(runtimeStore).isOnboarded;
+    if (onboarded && isReconfigureOf(state.state, aspect)) return 'opened';
+    const own = reconfigureLinkOf(state, aspect);
+    const link = own ?? wayToSettingsOf(state);
+    if (link === null) return isAtWork(state) ? 'working' : 'closed';
+    if (taken === MOST_SETUP_LINKS) return 'closed';
+    const step = await takeSetupLink(link);
+    // The aspect's own link, taken by the runtime, is judged by the state it answered and never
+    // sent again; a refused one goes on from the state the runtime moved to meanwhile.
+    if (own !== null && step.answered) {
+      return isLaterRunState(onboarded, step.state?.state) ? 'opened' : 'closed';
+    }
+    state = step.state;
   }
-  return false;
+  return 'closed';
 }
 
 /** The `Change` under way, so that a second one neither sends a link twice nor crosses the first. */
@@ -3565,23 +3590,27 @@ let aspectOpening: { aspect: string; opened: Promise<boolean> } | null = null;
  * runtime answers (`machine-settings.adoc`, The Aspects). The address names no step: the later run
  * is the runtime's state, so a reload shows it again.
  *
- * Where the step cannot be opened — no state offers the link, the runtime refuses it or cannot be
- * read — the onboarding's route says so and offers to try again (`onboardingUnopened`).
+ * Where the step cannot be opened — no state offers the link or a way to it that decides nothing,
+ * the runtime refuses it, is at work or cannot be read — the onboarding's route says so and offers
+ * to try again (`onboardingUnopened`, `onboardingUnopenedWorking`).
  *
- * While one `Change` is under way, a second one of the same aspect is that one, and one of
- * another aspect is refused without a word: the first one's page says what happened. A person who
- * left the page the `Change` started on stays where they went.
+ * While one `Change` is under way the store names its aspect (`onboardingOpening`), so the
+ * settings show which one runs and why the others wait. A second one of the same aspect is that
+ * one; one of another aspect is refused. A person who left the page the `Change` started on stays
+ * where they went, and nothing of the `Change` is left on screen.
  *
  * @param aspect the aspect, as the settings record names it (`aspects[].aspect`) or as the link
  *   does (`reconfigure:<aspect>`)
- * @returns whether the aspect's later run opened
+ * @returns whether the runtime stands in the aspect's later run
  */
 export function openMachineAspect(aspect: string): Promise<boolean> {
   if (aspectOpening !== null) {
     return aspectOpening.aspect === aspect ? aspectOpening.opened : Promise.resolve(false);
   }
+  runtimeStore.update((s) => ({ ...s, onboardingOpening: aspect }));
   const opened = openAspectFrom(aspect, get(runtimeStore).currentRoute).finally(() => {
     aspectOpening = null;
+    runtimeStore.update((s) => ({ ...s, onboardingOpening: null }));
   });
   aspectOpening = { aspect, opened };
   return opened;
@@ -3590,17 +3619,20 @@ export function openMachineAspect(aspect: string): Promise<boolean> {
 /**
  * @param aspect the aspect
  * @param startedOn the route the `Change` was asked on
- * @returns whether the aspect's later run opened
+ * @returns whether the runtime stands in the aspect's later run
  */
 async function openAspectFrom(aspect: string, startedOn: AppRoute): Promise<boolean> {
-  const opened = await runAspectAgain(aspect);
-  if (get(runtimeStore).currentRoute !== startedOn) return false;
+  const run = await runAspectAgain(aspect);
+  const opened = run === 'opened';
+  // The page says that the step did not open; the refusal's own line would say it twice. A
+  // refusal on the way to a step that did open is no longer true of what the page shows, and one
+  // of a `Change` the person left belongs to no page.
+  runtimeStore.update((s) => (s.onboardingRefusal ? { ...s, onboardingRefusal: null } : s));
+  if (get(runtimeStore).currentRoute !== startedOn) return opened;
   runtimeStore.update((s) => ({
     ...s,
     onboardingUnopened: opened ? null : aspect,
-    // The page says that the step did not open; the refusal's own line would say it twice. A
-    // refusal on the way to a step that did open is no longer true of what the page shows.
-    onboardingRefusal: null,
+    onboardingUnopenedWorking: run === 'working',
   }));
   pushRoute('onboarding');
   writeAddress({ route: 'onboarding' }, intentFor(currentAddress(), { route: 'onboarding' }));

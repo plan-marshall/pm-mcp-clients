@@ -191,7 +191,7 @@ public final class ConsolePrompt {
     /**
      * Formats a badge for machine onboarding step.
      *
-     * @param currentStep 1-based current step (or 0 if not started)
+     * @param currentStep the step the run stopped at: the one it goes on with after the last step done
      * @param totalSteps  total steps (8)
      * @return formatted setup badge e.g. "setup 3/8"
      */
@@ -203,7 +203,7 @@ public final class ConsolePrompt {
      * Formats a badge for machine onboarding step.
      *
      * @param locale      the interface locale
-     * @param currentStep 1-based current step (or 0 if not started)
+     * @param currentStep the step the run stopped at: the one it goes on with after the last step done
      * @param totalSteps  total steps (8)
      * @return formatted setup badge e.g. "setup 3/8"
      */

@@ -50,7 +50,6 @@ import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.SseReader;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
@@ -160,7 +159,6 @@ public final class PmConsole {
     private final AtomicReference<@Nullable Thread> resyncThread = new AtomicReference<>();
 
     private final ConsoleWebVerbs webVerbs;
-    private final int machineSteps;
 
     /**
      * @param context the operator context
@@ -188,7 +186,6 @@ public final class PmConsole {
         this.noticeHold = context.noticeHold();
         this.webVerbs = new ConsoleWebVerbs(context);
         this.entryFlow = Objects.requireNonNull(entryFlow, "entryFlow");
-        this.machineSteps = OnboardingAspect.FIRST_RUN_STEPS;
         this.refreshBound = Objects.requireNonNull(refreshBound, "refreshBound");
     }
 
@@ -593,7 +590,7 @@ public final class PmConsole {
             List<ConsoleBadge> projectBadges = remainingNanos > 0
                                 ? fetchProjectBadgesSafe(locale, runtime, Duration.ofNanos(remainingNanos))
                                 : previousProjectBadges();
-            badges.set(List.copyOf(EntryFlow.consoleBadges(locale, status, projectBadges, machineSteps)));
+            badges.set(List.copyOf(EntryFlow.consoleBadges(locale, status, projectBadges)));
             lastStatus.set(status);
             lifecycle.set(lifecycleOf(status));
             readStatusExtras(startNanos, runtime);
@@ -1630,7 +1627,7 @@ public final class PmConsole {
                 List<ConsoleBadge> projectBadges = remainingNanos > 0
                                     ? fetchProjectBadgesSafe(locale(), runtime, Duration.ofNanos(remainingNanos))
                                     : previousProjectBadges();
-                var refreshed = EntryFlow.consoleBadges(locale(), status, projectBadges, machineSteps);
+                var refreshed = EntryFlow.consoleBadges(locale(), status, projectBadges);
                 if (!refreshed.equals(badges.get())) {
                     badges.set(List.copyOf(refreshed));
                 }

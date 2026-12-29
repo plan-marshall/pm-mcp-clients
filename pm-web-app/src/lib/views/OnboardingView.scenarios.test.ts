@@ -2022,17 +2022,17 @@ describe('OnboardingView against the mock runtime states', () => {
     arrange(
       onboardingState({
         state: 'onboard.completed',
-        summary: 'Seven steps taken on this machine',
-        completed_steps: 7,
+        summary: 'Eight steps taken on this machine',
+        completed_steps: 8,
         step_summaries: { '1': 'Deutsch, models English' },
       }),
-      7,
+      8,
     );
 
     render(OnboardingView);
 
     expect(screen.getByTestId('completed-summary')).toHaveTextContent(
-      'Seven steps taken on this machine',
+      'Eight steps taken on this machine',
     );
   });
 
@@ -2043,10 +2043,10 @@ describe('OnboardingView against the mock runtime states', () => {
       onboardingState({
         state: 'onboard.completed',
         summary: 'Diese Maschine ist bereit',
-        completed_steps: 7,
+        completed_steps: 8,
         step_summaries: { '1': 'Deutsch, Modelle Deutsch' },
       }),
-      7,
+      8,
     );
 
     try {

@@ -163,6 +163,35 @@ describe('the trail of a later run from the settings (WR2-207)', () => {
     ).toEqual([{ key: 'onboard.entry.title' }]);
   });
 
+  it('names the settings and the aspect a Change did not open (second reading G3)', () => {
+    expect(
+      pathOf('onboarding', {
+        isOnboarded: true,
+        onboarding: { state: 'showroom.active' },
+        onboardingUnopened: 'store',
+      }),
+    ).toEqual([
+      { key: 'web.settings.page.title', route: 'settings' },
+      { key: 'onboard.step.credentials' },
+    ]);
+  });
+
+  it('names the settings alone where the aspect that did not open is none of the steps (G3)', () => {
+    expect(
+      pathOf('onboarding', {
+        isOnboarded: true,
+        onboarding: { state: 'showroom.active' },
+        onboardingUnopened: 'weather',
+      }),
+    ).toEqual([{ key: 'web.settings.page.title' }]);
+  });
+
+  it('names the settings alone for a state of their own frame (G3)', () => {
+    expect(
+      pathOf('onboarding', { isOnboarded: true, onboarding: { state: 'settings.withdraw' } }),
+    ).toEqual([{ key: 'web.settings.page.title' }]);
+  });
+
   it('keeps the first run’s own title', () => {
     expect(pathOf('onboarding', { onboarding: { state: 'store.choose' } })).toEqual([
       { key: 'onboard.entry.title' },

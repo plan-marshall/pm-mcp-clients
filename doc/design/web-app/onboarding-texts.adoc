@@ -27,7 +27,7 @@ Every text of the screens above is a key of the message catalogue (link:../share
 |Screen |Keys
 
 |xref:onboarding.adoc#frame[frame]
-|the steps `onboard.step.language`, `.ecosystems`, `.harnesses`, `.models`, `.roles`, `.credentials`, `.providers`, `.plans`; answered elsewhere `common.error.state_moved` and, while the state reports no answer, `web.onboard.state_moved`; the fallback of a state without a web screen `onboard.missing_screen.title`, `.body` (with `{command}`), `.command`, `.back`, a later run that cannot be shown `web.onboard.unopened.title`, `.body`, `common.action.retry`, `web.settings.back`, and the field labels `onboard.state.cause`, `.fix`
+|the steps `onboard.step.language`, `.ecosystems`, `.harnesses`, `.models`, `.roles`, `.credentials`, `.providers`, `.plans`; answered elsewhere `common.error.state_moved` and, while the state reports no answer, `web.onboard.state_moved`; the fallback of a state without a web screen `onboard.missing_screen.title`, `.body` (with `{command}`), `.command`, `.back`, a later run that cannot be shown `web.onboard.unopened.title`, `.body`, `.working`, `common.action.retry`, `web.settings.back`, and the field labels `onboard.state.cause`, `.fix`
 
 |xref:onboarding.adoc#model-at-work[model-at-work]
 |`common.model.working`, `common.consent.tokens.estimate`, `common.model.no_result`
@@ -235,6 +235,10 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |`web.onboard.unopened.body`
 |It did not open. What is recorded for this machine is unchanged.
 |Er hat sich nicht geöffnet. Was für diese Maschine festgehalten ist, ist unverändert.
+
+|`web.onboard.unopened.working`
+|The runtime is still working on an earlier change. Try again when it is done.
+|Die Runtime arbeitet noch an einer früheren Änderung. Versuch es noch einmal, wenn sie fertig ist.
 
 |`web.onboard.steps.later_run`
 |Settings: {name}

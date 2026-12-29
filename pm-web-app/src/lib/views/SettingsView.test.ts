@@ -1056,6 +1056,33 @@ describe('the machine settings panels of the one settings view', () => {
     expect(screen.queryByTestId('rotate-modal')).not.toBeInTheDocument();
   });
 
+  it('shows which Change is being opened, and why the others wait (second reading G6)', async () => {
+    render(SettingsView);
+    await openTab('Setup');
+    await waitFor(() => {
+      expect(screen.getByTestId('change-aspect-language')).toBeInTheDocument();
+    });
+    const pressed = screen.getByTestId('change-aspect-language');
+    const other = screen.getByTestId('change-aspect-roles');
+    expect(pressed).not.toHaveAttribute('aria-busy', 'true');
+    expect(other).not.toHaveAttribute('aria-disabled', 'true');
+
+    runtimeStore.update((s) => ({ ...s, onboardingOpening: 'language' }));
+    await tick();
+
+    expect(pressed).toHaveAttribute('aria-busy', 'true');
+    expect(other).toHaveAttribute('aria-disabled', 'true');
+    expect(other).toHaveAccessibleDescription(
+      'Another step is being opened. Wait until it is open.',
+    );
+
+    runtimeStore.update((s) => ({ ...s, onboardingOpening: null }));
+    await tick();
+
+    expect(pressed).not.toHaveAttribute('aria-busy', 'true');
+    expect(other).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('opens the onboarding at the aspect whose Change was clicked', async () => {
     render(SettingsView);
     await openTab('Setup');

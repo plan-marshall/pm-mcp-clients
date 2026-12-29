@@ -1329,8 +1329,8 @@ public final class StateDialogue {
             return title;
         }
         if (name.isEmpty()) {
-            // A state of an aspect the run does not inject names no step: the overview lists the
-            // injected aspects only, and "Done" is reserved for the run's own last state.
+            // A state of an aspect the run does not inject is named as no step of it: the number
+            // stands without a name, and "Done" is reserved for the run's own last state.
             return MessageCatalogue.format(locale, "onboard.state.step_line_unnamed", Map.of(
                                 STEP_FIELD, frame.step(), TOTAL_PARAM, frame.totalSteps(), "title", title));
         }

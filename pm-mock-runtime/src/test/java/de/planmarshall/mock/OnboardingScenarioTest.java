@@ -70,6 +70,7 @@ import de.planmarshall.mock.scenario.StateDefinition;
 class OnboardingScenarioTest {
 
     private static final String STATE_VERIFY_PROVIDERS = "settings.verify-providers";
+    private static final String LINK_SETTINGS = "settings";
 
     @Test
     @DisplayName("carries the value, toggle and secret link params and the speech and steward states")
@@ -1011,10 +1012,62 @@ class OnboardingScenarioTest {
                     () -> assertEquals("sonar.key", linkNext(scenario, "providers.select", "sonar")),
                     () -> assertEquals(List.of("back", "set"), linkIds(scenario, "sonar.key")),
                     () -> assertEquals("providers.select", linkNext(scenario, "sonar.key", "back")),
-                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no", LINK_SETTINGS),
                             linkIds(scenario, "harness.reconfigure-consent")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "auto.consent")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "harness.add-consent")));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"github.consent", "sonar.key"})
+        @DisplayName("counts the steps before the providers as done while a provider is checked")
+        void shouldCountTheStepsBeforeAProviderCheck(String stateId) throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState(stateId);
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+
+                var res = client.send(HttpRequest.get("/api/v1/onboarding/state")
+                        .withHeader("Authorization", "Bearer " + runtime.token()));
+
+                assertEquals(200, res.status());
+                var state = JsonTree.asObject(JsonTree.parse(new String(res.body(), StandardCharsets.UTF_8)));
+                var summaries = JsonTree.asObject(state.get("step_summaries"));
+                // The credentials, step 6, are the last step done before the providers, step 7.
+                assertAll(
+                        () -> assertEquals(6, JsonTree.integer(state, "completed_steps")),
+                        () -> assertEquals(Set.of("1", "3", "4", "5", "6"), summaries.keySet()));
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"settings.store-credential", STATE_VERIFY_PROVIDERS, "providers.verified",
+                "settings.withdraw", "harness.reconfigure-consent"})
+        @DisplayName("offers the way to the settings, preselected nowhere, on every state of a set-up machine that waits")
+        void shouldOfferTheWayToTheSettingsFromAWaitingState(String stateId) throws Exception {
+            for (var name : List.of(StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED)) {
+                var scenario = ScenarioLoader.load(name);
+                if (!scenario.states().containsKey(stateId)) {
+                    continue;
+                }
+                var preselected = JsonTree.asArray(
+                        JsonTree.asObject(scenario.states().get(stateId).representation()).get("links")).stream()
+                        .map(JsonTree::asObject)
+                        .filter(link -> Boolean.TRUE.equals(link.get("preselected")))
+                        .map(link -> JsonTree.string(link, "id"))
+                        .toList();
+                assertAll(name + " " + stateId,
+                        () -> assertTrue(linkIds(scenario, stateId).contains(LINK_SETTINGS)),
+                        () -> assertEquals("settings.choose", linkNext(scenario, stateId, LINK_SETTINGS)),
+                        () -> assertFalse(preselected.contains(LINK_SETTINGS)));
+            }
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                runtime.goToState(stateId);
+
+                var answered = step(client, Map.of("Authorization", "Bearer " + runtime.token()), LINK_SETTINGS);
+
+                assertEquals("settings.choose", answered.get("state"));
+            }
         }
 
         @Test

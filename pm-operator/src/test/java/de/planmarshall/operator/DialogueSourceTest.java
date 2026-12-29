@@ -228,7 +228,7 @@ class DialogueSourceTest {
 
     @Test
     @DisplayName("an onboarding source constructed with a shorter aspect list keeps the first run's count")
-    void onboardingSourceFollowsInjectedAspectList() throws Exception {
+    void onboardingSourceKeepsTheFirstRunsCountWithAShorterAspectList() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/onboarding/state".equals(request.target())) {
                 response.json(200, "{\"state\":\"onboard.mode\",\"completed_steps\":0,\"links\":{}}");

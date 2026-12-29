@@ -242,7 +242,7 @@ class PmConsoleBehaviourTest {
                                 () -> terminal, null);
             new PmConsole(context).refreshSetupBadge("en", terminal);
         }
-        assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("pm-operator [setup 3/8]"),
+        assertTrue(rendered.toString(StandardCharsets.UTF_8).contains("pm-operator [setup 4/8]"),
                             rendered.toString(StandardCharsets.UTF_8));
     }
 
@@ -887,8 +887,8 @@ class PmConsoleBehaviourTest {
     }
 
     @Test
-    @DisplayName("the refresh path and the intro line follow an aspect list of another size")
-    void refreshPathAndIntroFollowAnotherAspectList() throws Exception {
+    @DisplayName("the refresh path and the intro line keep the first run's count with an aspect list of another size")
+    void refreshPathAndIntroKeepTheFirstRunsCount() throws Exception {
         var aspects = new ArrayList<>(List.of(OnboardingAspect.values()));
         aspects.add(OnboardingAspect.LANGUAGE);
         assertEquals(8, aspects.size());
@@ -910,8 +910,8 @@ class PmConsoleBehaviourTest {
 
             console.refreshSetupBadge("en", terminal);
 
-            assertEquals(List.of("setup 3/8"), console.currentBadges(),
-                                "the refresh path must take the machine step count from the flow it runs");
+            assertEquals(List.of("setup 4/8"), console.currentBadges(),
+                                "the refresh path shows the step the run stopped at, of the first run's count");
         }
 
         fixture.close();

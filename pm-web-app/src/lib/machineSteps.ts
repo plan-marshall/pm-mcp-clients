@@ -29,23 +29,34 @@ export const DONE_STEP = MACHINE_STEP_COUNT + 1;
 export const UNSERVED_STEPS: ReadonlySet<number> = new Set([2]);
 
 /**
+ * The aspects of the machine's setup that can run again, each named once: the family of its
+ * states, which is also the name the settings record gives it (`aspects[].aspect`), the name its
+ * link carries (`reconfigure:<link>`), and its step. Every other list of aspects in this module
+ * and in the store is read from this one. (`aspectKey` of `SettingsView.svelte` keeps its own
+ * mapping from the record's name to the step's catalogue key.)
+ */
+const ASPECTS: ReadonlyArray<{ family: string; link: string; step: number }> = [
+  { family: 'language', link: 'language', step: 1 },
+  { family: 'harness', link: 'harnesses', step: 3 },
+  { family: 'catalogue', link: 'models', step: 4 },
+  { family: 'roles', link: 'roles', step: 5 },
+  { family: 'store', link: 'credentials', step: 6 },
+  { family: 'providers', link: 'providers', step: 7 },
+  { family: 'defaults', link: 'plan-defaults', step: 8 },
+];
+
+/**
  * The step each family of states belongs to, by the start of the state's id. A later run's state
  * (`<aspect>.reconfigure`) is of its aspect's family, the provider checks (`github.*`, `sonar.*`)
  * are of the providers, and the summary, the completed setup and the settings frame stand after
  * the last step.
  */
 const STEP_OF_FAMILY: ReadonlyArray<readonly [prefix: string, step: number]> = [
-  ['language.', 1],
+  ...ASPECTS.map(({ family, step }) => [`${family}.`, step] as const),
   ['ecosystems.', 2],
-  ['harness.', 3],
   ['models.', 4],
-  ['catalogue.', 4],
-  ['roles.', 5],
-  ['store.', 6],
-  ['providers.', 7],
   ['github.', 7],
   ['sonar.', 7],
-  ['defaults.', 8],
   ['plans.', 8],
   ['onboard.summary', DONE_STEP],
   ['onboard.completed', DONE_STEP],
@@ -110,45 +121,46 @@ export function stepNameKeyOf(stateId?: string | null): string | null {
 }
 
 /**
- * The step each aspect of the machine's setup belongs to, by the name the settings record gives
- * it (`aspects[].aspect`) and by the name its link does (`reconfigure:<name>`).
- */
-const STEP_OF_ASPECT: Readonly<Record<string, number>> = {
-  language: 1,
-  harness: 3,
-  harnesses: 3,
-  catalogue: 4,
-  models: 4,
-  roles: 5,
-  store: 6,
-  credentials: 6,
-  providers: 7,
-  defaults: 8,
-  'plan-defaults': 8,
-};
-
-/**
  * @param aspect an aspect of the machine's setup, as the settings record or its link names it
- * @returns the step the aspect belongs to, or `0` for a name that is no aspect
+ * @returns the aspect's row, or `undefined` for a name this module does not know
  */
-export function stepOfAspect(aspect: string): number {
-  return Object.hasOwn(STEP_OF_ASPECT, aspect) ? STEP_OF_ASPECT[aspect] : 0;
+function aspectNamed(aspect: string): (typeof ASPECTS)[number] | undefined {
+  return ASPECTS.find((known) => known.family === aspect || known.link === aspect);
 }
 
 /**
- * Whether a state is the later run of one aspect: the machine is set up and the state belongs to
- * that aspect's step, its consent included (`harness.reconfigure-consent`).
+ * The names the link that runs an aspect again may carry: the name asked for, and the name the
+ * link gives the aspect where the two differ. An aspect this module does not know is asked for
+ * by the name it came with.
  *
- * @param isOnboarded whether the machine is set up
+ * @param aspect an aspect of the machine's setup, as the settings record or its link names it
+ * @returns the names, the one asked for first
+ */
+export function reconfigureNamesOf(aspect: string): string[] {
+  const known = aspectNamed(aspect);
+  return known && known.link !== aspect ? [aspect, known.link] : [aspect];
+}
+
+/**
+ * Whether a state is the later run of one aspect itself: `<family>.reconfigure`, or a state of
+ * that run whose id goes on from there (`harness.reconfigure-consent`). Another state of the
+ * aspect's family — a status after the run, a state of the first run — is not.
+ *
  * @param stateId the state the runtime reports
  * @param aspect the aspect, as the settings record or its link names it
- * @returns whether the state is that aspect running again
+ * @returns whether the runtime stands in that aspect's later run
  */
-export function isLaterRunOf(
-  isOnboarded: boolean | null | undefined,
-  stateId: string | null | undefined,
-  aspect: string,
-): boolean {
-  const step = stepOfAspect(aspect);
-  return isLaterRunState(isOnboarded, stateId) && stepOfState(stateId) === step;
+export function isReconfigureOf(stateId: string | null | undefined, aspect: string): boolean {
+  const family = aspectNamed(aspect)?.family ?? aspect;
+  return (stateId ?? '').startsWith(`${family}.reconfigure`);
+}
+
+/**
+ * @param aspect an aspect of the machine's setup, as the settings record or its link names it
+ * @returns the catalogue key of the name of the aspect's step, or `null` for a name that is no
+ *   step's
+ */
+export function stepNameKeyOfAspect(aspect: string): string | null {
+  const step = aspectNamed(aspect)?.step;
+  return step === undefined ? null : `onboard.step.${MACHINE_STEP_KEYS[step - 1]}`;
 }
