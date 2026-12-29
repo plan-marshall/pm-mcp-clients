@@ -80,7 +80,7 @@ class ReportsPrintedWidthTest {
                             () -> assertEquals(0, code, plain),
                             () -> assertTrue(plain.contains("reports open rep-0143"), plain),
                             () -> assertTrue(plain.contains("until the operator toggles the body display control."), plain),
-                            () -> assertTrue(plain.contains("started by relay-hardening (2 of 3 at once)"), plain),
+                            () -> assertTrue(plain.contains("Started by relay-hardening (2 of 3 at once)"), plain),
                             () -> assertFalse(plain.contains("\u2026"), plain));
     }
 }

@@ -174,7 +174,8 @@ public final class ReportsCommand implements Callable<Integer> {
 
     /**
      * The subject of a row: the report's subject, without the name the row's own name column
-     * already shows before it ({@code reports.adoc#list}: the row's own cell names the plan).
+     * already shows before it and beginning with a capital ({@code reports.adoc#list}: the row's
+     * own cell names the plan).
      *
      * @param item   the report
      * @param name   the name the row shows in its name column
@@ -184,9 +185,14 @@ public final class ReportsCommand implements Callable<Integer> {
     static String subjectOf(ReportItem item, String name, String locale) {
         var subject = ConsoleNotice.stripControlSequences(item.localizedSubject(locale));
         var repeated = name + " ";
-        return subject.startsWith(repeated) && subject.length() > repeated.length()
-                            ? subject.substring(repeated.length())
-                            : subject;
+        if (!subject.startsWith(repeated) || subject.length() == repeated.length()) {
+            return subject;
+        }
+        // What is left begins the cell, so it begins with a capital as the drawn row does.
+        var rest = subject.substring(repeated.length());
+        int first = rest.codePointAt(0);
+        return new StringBuilder().appendCodePoint(Character.toUpperCase(first))
+                            .append(rest, Character.charCount(first), rest.length()).toString();
     }
 
     private static void printProjectGroup(PrintWriter out, String projectName, List<ReportItem> projectItems,

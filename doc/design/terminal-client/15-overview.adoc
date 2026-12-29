@@ -683,10 +683,8 @@ Runtime pm-mcpd 0.9.1, running since 06:58 · 0 workers
   1 of 1 build slots in use
 
 Needs you · 2
- 1 Decide  Q-041 Which booking wins when two devices took the last…  2 h 30 min
-           Bookings survive a lost connection                      answer Q-041
- 2 Decide  Q-042 Where does the list of unsent bookings stand?       1 h 28 min
-           See what is not sent yet                                answer Q-042
+ 1 Decide Q-041 plan Bookings survive a lost connection 2 h 30 min answer Q-041
+ 2 Decide Q-042 plan See what is not sent yet           1 h 28 min answer Q-042
 
 !    ferry-booking · needs you: 2 · 3 plans · 1 epic
      See what is not sent yet                  ! waits for you      1 h 28 min

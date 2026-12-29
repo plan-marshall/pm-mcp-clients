@@ -39,7 +39,6 @@ import picocli.CommandLine.Spec;
 @OperatorVerb
 public final class QuestionsCommand implements Callable<Integer> {
 
-    private static final String ANSWER_COMMAND = "answer <id>";
     private static final String KEY_COUNT = "count";
     private static final String COMMON_UNKNOWN = "common.unknown";
 
@@ -109,7 +108,7 @@ public final class QuestionsCommand implements Callable<Integer> {
             }
             // The list names the command that answers one, as needs and find do on their rows.
             out.println(MessageCatalogue.format(locale, "operator.questions.answer_hint",
-                                Map.of("command", console ? ANSWER_COMMAND : "pm-operator " + ANSWER_COMMAND)));
+                                Map.of("prefix", console ? "" : "pm-operator ")));
         } else {
             out.println(MessageCatalogue.format(locale, "operator.questions.none", Map.of()));
         }

@@ -142,7 +142,7 @@ class QuestionsCommandTest {
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("Open Questions · 1 pending")),
+                            () -> assertTrue(output.lines().anyMatch("Open questions · 1"::equals)),
                             () -> assertTrue(output.contains("Q-007")),
                             () -> assertTrue(output.contains("fix-relay")),
                             () -> assertTrue(output.contains("Resolve rebase conflict"))
@@ -329,7 +329,7 @@ class QuestionsCommandTest {
         int code = execute("questions");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("Waiver Requests"), out.toString())
+                            () -> assertTrue(out.toString().contains("Waiver requests · 1"), out.toString())
         );
     }
 
@@ -429,7 +429,7 @@ class QuestionsCommandTest {
         int codeWaiver = executeWithLocale("de", "questions");
         assertEquals(0, codeWaiver);
         var waiverText = out.toString();
-        assertTrue(waiverText.contains("Waiver-Anfragen · 1 offen"), waiverText);
+        assertTrue(waiverText.lines().anyMatch("Waiver-Anfragen · 1"::equals), waiverText);
         assertTrue(waiverText.contains("Waiver-Anfrage:"), waiverText);
         assertTrue(waiverText.contains("wartet seit"), waiverText);
 
@@ -1324,7 +1324,7 @@ class QuestionsCommandTest {
         int codeWaivers = execute("questions", "--project", "my-proj", "--plan", "my-plan");
         assertEquals(0, codeWaivers);
         var wOut = out.toString();
-        assertTrue(wOut.contains("Waiver Requests · 1 pending"));
+        assertTrue(wOut.lines().anyMatch("Waiver requests · 1"::equals));
         assertTrue(wOut.contains("WR-5"));
 
         // Non-waiver and plain string item

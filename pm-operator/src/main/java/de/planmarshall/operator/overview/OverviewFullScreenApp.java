@@ -4508,8 +4508,8 @@ public final class OverviewFullScreenApp {
             if (planId != null) {
                 return openPlan(runtime, planId, null);
             }
-            if (epicId != null) {
-                return openEpicView(epicId);
+            if (epicId != null && openEpicView(epicId)) {
+                return true;
             }
             // A project level the runtime did not serve shows nothing, so the report stays unread.
             return !report.from().isSystem() && openProject(runtime, report.from().projectId(), false, null);

@@ -680,7 +680,7 @@ class ReportsCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertEquals(1, row.split(plan, -1).length - 1, "the plan is named once: " + out),
-                            () -> assertTrue(row.contains("started by " + epic + " (2 of 3 at once)"), out.toString()),
+                            () -> assertTrue(row.contains("  Started by " + epic + " (2 of 3 at once)  "), out.toString()),
                             () -> assertTrue(row.endsWith("today 11:21"), "the time stands on the row: " + out));
     }
 
