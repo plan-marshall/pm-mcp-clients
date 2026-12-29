@@ -18,10 +18,12 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 
 import de.planmarshall.api.control.ActionAvailability;
+import de.planmarshall.api.control.HoldKind;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.project.EnrolledProject;
@@ -70,17 +72,20 @@ class MnemonicCollisionTest {
         );
     }
 
-    /** The holds of an epic, each with the acts the design gives its kind. */
+    /** The holds of an epic, one of every kind there is, each with the acts the design gives its kind. */
     private static List<HoldRecord> epicHolds() {
-        return List.of(
-                            hold("stalled", List.of("retry", "recycle", "cancel_epic")),
-                            hold("overdue", List.of("observe_now", "cancel_run", "cancel_epic")),
-                            hold("condition", List.of("retry", "grant", "add_credential", "raise_budget",
-                                                "cancel_epic")),
-                            hold("integrity_hold", List.of("retry", "accept", "cancel_epic")),
-                            hold("landing_failed", List.of("retry", "show_pr", "cancel_epic")),
-                            hold("held", List.of("retry", "cancel_epic"))
-        );
+        return Arrays.stream(HoldKind.values()).map(kind -> hold(kind.value(), epicActs(kind))).toList();
+    }
+
+    private static List<String> epicActs(HoldKind kind) {
+        return switch (kind) {
+            case STALLED -> List.of("retry", "recycle", "cancel_epic");
+            case OVERDUE -> List.of("observe_now", "cancel_run", "cancel_epic");
+            case CONDITION -> List.of("retry", "grant", "add_credential", "raise_budget", "cancel_epic");
+            case INTEGRITY_HOLD -> List.of("retry", "accept", "cancel_epic");
+            case LANDING_FAILED -> List.of("retry", "show_pr", "cancel_epic");
+            case HELD -> List.of("retry", "cancel_epic");
+        };
     }
 
     private static WorkActions actions(String state, String holdKind, List<String> offered) {

@@ -295,9 +295,11 @@ class HoldFrameTest {
         var server = serve(integrity(file, digest(), digest()).replaceFirst("\"acts\":\\s*\\[[^]]*]",
                             "\"acts\":[\"end_plan\",\"abort\"]"), true);
 
-        assertEquals(3, run(ENGLISH, "zz\nq\n"));
+        var input = Generators.letterStrings(8, 12).next();
 
-        var offered = out.toString().lines().filter(line -> line.contains("zz is not offered here: ")).findFirst().orElseThrow();
+        assertEquals(3, run(ENGLISH, input + "\nq\n"));
+
+        var offered = out.toString().lines().filter(line -> line.contains(input + " is not offered here: ")).findFirst().orElseThrow();
         var keys = List.of(offered.substring(offered.indexOf(": ") + 2).strip().split(", "));
         assertAll(
                             () -> assertEquals(4, keys.size(), offered),

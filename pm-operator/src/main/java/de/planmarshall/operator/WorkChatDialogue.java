@@ -606,6 +606,7 @@ final class WorkChatDialogue {
                     return followActiveTurn(message, follower, currentChat, loop, clientTurnId);
                 }
                 var updated = client.chatTurn(kind, subjectId, message, clientTurnId, currentChat);
+                sent = true;
                 return new TurnSubmission(updated, null, List.of(), null);
             } catch (IOException failure) {
                 prompt.raw(OperatorRefusedException.screenText(failure, prompt.locale()));
@@ -1632,6 +1633,23 @@ final class WorkChatDialogue {
         return isDecisionChat() ? scopeIdPart() : subjectId;
     }
 
+    /** Whether the chat's work is an epic's: the epic's own chat, one of its registers or items, or its decision. */
+    private boolean ofEpic() {
+        return kind.startsWith("epic");
+    }
+
+    /**
+     * @return the id whose holds the chat shows: of a chat about an epic's register or item the epic,
+     *         the part of the subject {@code <epic>/<register>[/<item>]} before its first slash
+     */
+    private String holdOwner() {
+        if (isDecisionChat() || !ofEpic()) {
+            return ownerId();
+        }
+        var slash = subjectId.indexOf('/');
+        return slash > 0 ? subjectId.substring(0, slash) : subjectId;
+    }
+
     /**
      * @return the scope's id of a decision chat's subject {@code <scope id>/<question id>}, or the
      *         whole subject id when it names none
@@ -1821,14 +1839,14 @@ final class WorkChatDialogue {
             }
         }
         printStatusLine(Glyphs.PAUSED, String.join(DOT, parts), openHint());
-        var target = new OpenTarget("epic".equals(kind) ? "epic-hold" : "hold", ownerId(), id);
+        var target = new OpenTarget(ofEpic() ? "epic-hold" : "hold", holdOwner(), id);
         loop.statusTargets.put(id, target);
         loop.lastStatusTarget = target;
     }
 
     private List<HoldRecord> holdsQuietly() {
         try {
-            return client.holds(kind, ownerId());
+            return client.holds(ofEpic() ? "epic" : kind, holdOwner());
         } catch (IOException _) {
             return List.of();
         }

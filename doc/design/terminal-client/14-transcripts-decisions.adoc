@@ -384,16 +384,16 @@ The prompts and result lines only the terminal has; what both clients show is `d
 |Nichts passt: {scope, select, epic {das Epic} setup {das Setup von {project}} entry {der Start in {project}} other {der Plan}} überlegt neu und fragt noch einmal. Senden?
 
 |`operator.decision.needs_reason`
-|Needs a choice: answer {id} waive\|decline --reason <text>
-|Es fehlt eine Wahl: answer {id} waive\|decline --reason <text>
+|Needs a choice: answer {id} waive\|decline --reason <text>, or answer {id} later
+|Es fehlt eine Wahl: answer {id} waive\|decline --reason <text>, oder answer {id} later
 
 |`operator.decision.needs_option`
 |Needs a choice: answer {id} {offered}
 |Es fehlt eine Wahl: answer {id} {offered}
 
 |`operator.decision.needs_dialogue`
-|Needs a choice: {id} has {count} parts. They are answered in the dialogue: answer {id}
-|Es fehlt eine Wahl: {id} hat {count} Teile. Du beantwortest sie im Dialog: answer {id}
+|Needs a choice: {name} has {count} parts. They are answered in the dialogue: answer {id}
+|Es fehlt eine Wahl: {name} hat {count} Teile. Du beantwortest sie im Dialog: answer {id}
 
 |`operator.decision.answered_parts`
 |✓ {id} answered.

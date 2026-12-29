@@ -99,10 +99,11 @@ class ControlCommandTest {
     void resolveReleases() throws Exception {
         var plan = planId();
         var hold = holdId();
+        var cause = Generators.letterStrings(6, 12).next();
         var server = fixture.start((request, response) -> {
             if (("/api/v1/plans/" + plan + "/holds").equals(request.target())) {
                 response.json(200, "[{\"hold_id\":\"" + hold + "\",\"subject_id\":\"" + plan + "\",\"subject_kind\":\"plan\","
-                                    + "\"kind\":\"stalled\",\"cause\":\"no progress\",\"attempts\":2,\"acts\":[\"retry\"]}]");
+                                    + "\"kind\":\"stalled\",\"cause\":\"" + cause + "\",\"attempts\":2,\"acts\":[\"retry\"]}]");
             } else if (("/api/v1/plans/" + plan + "/holds/" + hold + "/resolve").equals(request.target())
                                 && "POST".equals(request.method())) {
                 response.json(200, "{\"hold_id\":\"" + hold + "\",\"released\":true,\"subject\":\"" + plan + "\"}");
@@ -126,10 +127,11 @@ class ControlCommandTest {
     void resolveStillHeld() throws Exception {
         var plan = planId();
         var hold = holdId();
+        var cause = Generators.letterStrings(6, 12).next();
         fixture.start((request, response) -> {
             if (("/api/v1/plans/" + plan + "/holds").equals(request.target())) {
                 response.json(200, "[{\"hold_id\":\"" + hold + "\",\"subject_id\":\"" + plan + "\",\"subject_kind\":\"plan\","
-                                    + "\"kind\":\"stalled\",\"cause\":\"no progress\",\"attempts\":2,\"acts\":[\"retry\"]}]");
+                                    + "\"kind\":\"stalled\",\"cause\":\"" + cause + "\",\"attempts\":2,\"acts\":[\"retry\"]}]");
             } else if (("/api/v1/plans/" + plan + "/holds/" + hold + "/resolve").equals(request.target())) {
                 response.json(200, """
                                     {"hold_id":"%s","released":false,

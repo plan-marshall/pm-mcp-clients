@@ -52,11 +52,11 @@ class ActVerbsTest {
     private static final String REASON = "--reason";
     private static final String CANCEL = "cancel";
     private static final String NO_INPUT = "--no-input";
-    private static final int PULL_REQUEST = 214;
 
     private final String plan = "plan-" + Generators.letterStrings(4, 9).next().toLowerCase();
     private final String epic = "epic-" + Generators.letterStrings(4, 9).next().toLowerCase();
     private final String reason = Generators.letterStrings(8, 24).next();
+    private final int pullNumber = Generators.integers(100, 999).next();
 
     private RuntimeFixture fixture;
     private VirtualScreenTerminal virtual;
@@ -128,7 +128,7 @@ class ActVerbsTest {
                             {"plan_id":"%s","title":"A plan","project":{"project_id":"pr","display_name":"pr"},
                              "current_phase":"execute","phase_state":"running","needs_operator":false,
                              "instance_version":3,"nodes":[],"current_position_path":[],"duration_seconds":60%s}
-                            """.formatted(plan, pullRequest ? ",\"pull_request_number\":" + PULL_REQUEST : "");
+                            """.formatted(plan, pullRequest ? ",\"pull_request_number\":" + pullNumber : "");
     }
 
     /** A plan the runtime knows, with the acts of its state and its holds. */
@@ -216,7 +216,7 @@ class ActVerbsTest {
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
                                 () -> assertTrue(unwrapped().contains("End " + plan + "? It is archived as cancelled; its branch and #"
-                                                    + PULL_REQUEST + " stay."), text),
+                                                    + pullNumber + " stay."), text),
                                 () -> assertTrue(text.contains("What ends"), text),
                                 () -> assertTrue(text.contains("✓ " + plan + " cancelled and archived"), text),
                                 () -> assertTrue(text.contains("✓ " + epic + " told"), text),
@@ -252,9 +252,9 @@ class ActVerbsTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(shown().contains("#214 is open"), shown()),
+                                () -> assertTrue(shown().contains("#" + pullNumber + " is open"), shown()),
                                 () -> assertTrue(posted().getFirst().contains("\"close_pr\":true"), posted().toString()),
-                                () -> assertTrue(shown().contains("✓ #214 closed"), shown())
+                                () -> assertTrue(shown().contains("✓ #" + pullNumber + " closed"), shown())
             );
         }
 

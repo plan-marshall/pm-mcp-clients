@@ -317,7 +317,8 @@ class AnswerDecisionPromptTest {
                             String refused) throws Exception {
             serve(id, asked(id, reversibility, true));
 
-            var code = run(locale, choice + "\nzz\n?\n" + leaveKey(locale) + "\n", "answer", id);
+            // The Enter behind the leave key would decide, had the key not left: the end of the input ends with 3 too.
+            var code = run(locale, choice + "\nzz\n?\n" + leaveKey(locale) + "\n\n", "answer", id);
 
             assertAll(
                                 () -> assertEquals(3, code, err.toString()),
@@ -336,7 +337,8 @@ class AnswerDecisionPromptTest {
         void partsNameLeave(String locale, String keys) throws Exception {
             serve("Q-021", twoParts("reversible"));
 
-            var code = run(locale, "2\n1\n" + leaveKey(locale) + "\n", "answer", "Q-021");
+            // As above: the Enter behind the leave key would decide, had the key not left.
+            var code = run(locale, "2\n1\n" + leaveKey(locale) + "\n\n", "answer", "Q-021");
 
             assertAll(
                                 () -> assertEquals(3, code, err.toString()),
@@ -346,7 +348,7 @@ class AnswerDecisionPromptTest {
 
         /** The prompt as one line: a narrow terminal breaks it between its keys. */
         private static String unwrapped(String shown) {
-            return shown.replaceAll("\\s*\\R\\s*", "   ");
+            return String.join("   ", shown.lines().map(String::strip).filter(row -> !row.isEmpty()).toList());
         }
     }
 

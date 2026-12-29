@@ -15,15 +15,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -50,6 +55,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * ({@code doc/design/terminal-client/03-dialogues.adoc}, {@code 14-transcripts-decisions.adoc},
  * {@code 19-actions.adoc} and {@code 28-chat.adoc}).
  */
+@EnableGeneratorController
 @EnabledOnOs({OS.MAC, OS.LINUX})
 @DisplayName("a dialogue says what it does, and what it did")
 @Timeout(60)
@@ -60,6 +66,8 @@ class DialogueWalkTest {
     private static final String DECOMPOSITION = "control.decomposition";
     private static final String CTRL_C = "\u0003";
     private static final String CTRL_D = "\u0004";
+    /** How long the walk may take to end once its command is over. */
+    private static final Duration WORKER_END = Duration.ofSeconds(10);
 
     /** One walk: the state, the command, the keys and what must and must not stand on the screen. */
     private record Walk(String name, @Nullable String state, List<String> command, List<Step> steps, int code,
@@ -75,7 +83,7 @@ class DialogueWalkTest {
         }
 
         Walk key(String text, String keys) {
-            return then(text, (_, screen) -> screen.type(keys));
+            return then(text, (_, screen, _) -> screen.type(keys));
         }
 
         Walk then(String text, Act act) {
@@ -98,10 +106,13 @@ class DialogueWalkTest {
         }
     }
 
-    /** What happens once a text stands on the screen: keys are typed, or something changes around the dialogue. */
+    /**
+     * What happens once a text stands on the screen: keys are typed, or something changes around the dialogue.
+     * An act that goes on for as long as the dialogue asks ends once {@code ended} says that the command is over.
+     */
     @FunctionalInterface
     private interface Act {
-        void on(MockRuntime runtime, VirtualScreenTerminal screen);
+        void on(MockRuntime runtime, VirtualScreenTerminal screen, BooleanSupplier ended);
     }
 
     private record Step(String awaited, Act act) {
@@ -118,11 +129,11 @@ class DialogueWalkTest {
     static Stream<Walk> decisions() {
         return Stream.of(
                             Walk.of("CR2-012: own words given as an option are read back before they are recorded", DECISIONS, 3,
-                                                "answer", "Q-007", "--words", "rebase onto main")
+                                                "answer", "Q-007", "--words", words())
                                                 .at("Correct? [Enter]", "q")
                                                 .shows("I understood:", "Left Q-007. Nothing was sent."),
                             Walk.of("CR2-012: without a terminal to read back on, own words are not recorded", DECISIONS, 3,
-                                                "answer", "Q-007", "--words", "rebase onto main", "--no-input")
+                                                "answer", "Q-007", "--words", words(), "--no-input")
                                                 .shows("Own words are read back before they are recorded, and --no-input cannot ask."),
                             Walk.of("CR2-014: each option of a decision shows what follows", DECISIONS, 3, "answer", "Q-009")
                                                 .at("Choose: 1-3", "q")
@@ -149,7 +160,7 @@ class DialogueWalkTest {
         return Stream.of(
                             Walk.of("CR2-016, CR2-139: the message says how it is sent, and that the reply follows", null, 0,
                                                 "plan", "chat", "docs-typo")
-                                                .at("you   \u203a", "What is left?")
+                                                .at("you   \u203a", words())
                                                 .at("(an empty line sends)   \u203a", "")
                                                 .at("Start a plan with it? [Enter]", "q")
                                                 .shows("an empty first line leaves it", "Sending to replan; the reply follows here."),
@@ -199,7 +210,7 @@ class DialogueWalkTest {
                                                 .shows("Change it: epic instruct relay-hardening --plan <plan_id>",
                                                                     "Agree it: epic review relay-hardening --agree"),
                             Walk.of("CR2-145: an instruction says that the draft holds the change", DECOMPOSITION, 0, "epic", "instruct",
-                                                "relay-hardening", "--plan", "relay-cursor-order", "--instruction", "split")
+                                                "relay-hardening", "--plan", "relay-cursor-order", "--instruction", words())
                                                 .shows("The draft holds this change; nothing is committed yet."),
                             Walk.of("CR2-331, CR2-259: q at the cancellation leaves with 3 and says so", null, 3, "plan", "cancel", "fix-relay")
                                                 .at("Reason", "q").shows("Left the cancellation. Nothing was sent."),
@@ -271,7 +282,7 @@ class DialogueWalkTest {
     @Test
     @DisplayName("CR2-138: an answer the command line gave is refused with 1 when the decision was answered elsewhere")
     void answeredElsewhereRefusesTheGivenAnswer() throws Exception {
-        var walk = Walk.of("answered elsewhere", DECISIONS, 1, "answer", "Q-007", "--words", "neither of them")
+        var walk = Walk.of("answered elsewhere", DECISIONS, 1, "answer", "Q-007", "--words", words())
                             .then("q) leave", DialogueWalkTest::broadcastWhileAsked);
 
         var outcome = run(StandardScenarios.RUNNING_WORK, walk);
@@ -286,7 +297,7 @@ class DialogueWalkTest {
     @Test
     @DisplayName("CC-189: what is printed after the terminal became narrower fits its new width")
     void fitsTheNewWidth() throws Exception {
-        var walk = Walk.of("resized", DECISIONS, 3, "answer", "Q-012").then("[part 1 of 3]", (_, screen) -> {
+        var walk = Walk.of("resized", DECISIONS, 3, "answer", "Q-012").then("[part 1 of 3]", (_, screen, _) -> {
             screen.resize(60, 40);
             screen.type("1\n");
         }).at("[part 2 of 3]", "q");
@@ -324,12 +335,17 @@ class DialogueWalkTest {
     }
 
     /** Sends the answer of another device again and again: when the prompt's own stream is open is not seen here. */
-    private static void broadcastWhileAsked(MockRuntime runtime, VirtualScreenTerminal screen) {
-        while (!screen.isClosed()) {
+    private static void broadcastWhileAsked(MockRuntime runtime, VirtualScreenTerminal screen, BooleanSupplier ended) {
+        while (!ended.getAsBoolean() && !screen.isClosed()) {
             runtime.engine().broadcast("decision.answered", Map.of("address", "fix-relay/Q-007",
                                 "revision", 1, "channel", "web", "scope", Map.of("kind", "plan", "id", "fix-relay")));
             LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
         }
+    }
+
+    /** A free-form text the operator types or gives: nothing in it is a key or a command of a dialogue. */
+    private static String words() {
+        return "t-" + Generators.letterStrings(6, 12).next();
     }
 
     /** The text with every run of white space as one blank, so that a wrapped line reads as it was written. */
@@ -351,28 +367,56 @@ class DialogueWalkTest {
             var context = new OperatorContext(environment, runtime.base().getParent(), true,
                                 ClientEnvironment.capture(environment), screen::terminal, null);
             var missed = new AtomicReference<@Nullable String>();
-            Thread.ofPlatform().daemon(true).name("walking-operator").start(() -> missed.set(play(runtime, screen, out, walk.steps())));
+            var failed = new AtomicReference<@Nullable Throwable>();
+            var ended = new AtomicBoolean();
+            var worker = Thread.ofPlatform().daemon(true).name("walking-operator").start(() -> {
+                try {
+                    missed.set(play(runtime, screen, out, walk.steps(), ended::get));
+                }
+                // cui-rewrite:disable InvalidExceptionUsageRecipe
+                catch (RuntimeException | AssertionError failure) {
+                    failed.set(failure);
+                }
+            });
             var writer = new PrintWriter(out, true);
-            var code = PmOperator.execute(context, writer, writer, walk.command().toArray(String[]::new));
+            int code;
+            try {
+                code = PmOperator.execute(context, writer, writer, walk.command().toArray(String[]::new));
+            } finally {
+                // The command is over: a step that still waits looks once more and gives up, and an act that goes on ends.
+                ended.set(true);
+                worker.join(WORKER_END);
+            }
             var text = TestText.plain(out.toString());
+            assertFalse(worker.isAlive(), "the walk did not end with its command\n" + text);
+            var failure = failed.get();
+            if (failure != null) {
+                throw new AssertionError("the walk failed\n" + text, failure);
+            }
             assertNull(missed.get(), text);
             return new Outcome(code, text, runtime.requests());
         }
     }
 
     /**
-     * Plays each step once its text was printed behind everything the step before waited for.
+     * Plays each step once its text was printed behind everything the step before waited for. A step whose text
+     * has not come when the command is over is not reached: the walk says which.
      *
-     * @return the text that did not come, or {@code null}
+     * @return the step that was not reached, or {@code null} when every step was played
      */
     private static @Nullable String play(MockRuntime runtime, VirtualScreenTerminal screen, StringWriter out,
-                        List<Step> steps) {
+                        List<Step> steps, BooleanSupplier ended) {
         var from = 0;
         for (var step : steps) {
             var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
             var at = -1;
             while (at < 0) {
+                // Read before the look, so that the look after the command's end sees all that it printed.
+                var over = ended.getAsBoolean();
                 at = folded(TestText.plain(out.toString())).indexOf(folded(step.awaited()), from);
+                if (at < 0 && over) {
+                    return "the command ended before \"" + step.awaited() + "\" was shown";
+                }
                 if (at < 0 && System.nanoTime() > deadline) {
                     screen.endOfInput();
                     return "\"" + step.awaited() + "\" was not shown";
@@ -380,7 +424,7 @@ class DialogueWalkTest {
                 LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
             }
             from = folded(TestText.plain(out.toString())).length();
-            step.act().on(runtime, screen);
+            step.act().on(runtime, screen, ended);
         }
         return null;
     }

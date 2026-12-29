@@ -6943,7 +6943,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** Stores how many of the epic's plans run at once; the other settings of an epic are its own acts. */
     private void handleUpdateEpicSettings(MockHttpRequest request, MockHttpResponse response, String epicId)
             throws IOException {
-        var scope = JsonTree.integer(readBodyMap(request), "parallelization_scope");
+        var scope = wholeNumber(JsonTree.number(readBodyMap(request), "parallelization_scope"));
         synchronized (controlLock) {
             if (!controlEpics.containsKey(epicId)) {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, epicNotFound(epicId)));
@@ -6957,6 +6957,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlEpicScope.put(epicId, scope);
             response.json(200, Map.of(KEY_EPIC_ID, epicId, "parallelization_scope", scope));
         }
+    }
+
+    /** The value as a whole number an {@code int} holds, or {@code null}: a fraction is not cut off, a large one not wrapped. */
+    private static @Nullable Integer wholeNumber(@Nullable Number number) {
+        if (number == null) {
+            return null;
+        }
+        var exact = number.doubleValue();
+        return exact == Math.rint(exact) && exact >= Integer.MIN_VALUE && exact <= Integer.MAX_VALUE
+                ? Integer.valueOf((int) exact) : null;
     }
 
     /** Answers a plan's settings; false for any other path. */
@@ -7516,7 +7526,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return;
             }
             var act = resolution.act();
-            if (isEndingHoldAct(act)) {
+            if ("cancel_epic".equals(act) && controlEpicStates.containsKey(planId)) {
+                // The hold is an epic's: its ending act ends the epic, never a plan of the same id.
+                clearHoldsOf(planId).forEach(cleared -> published.add(
+                        () -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, cleared)));
+                controlEpicStates.put(planId, STATE_ENDED);
+                result = new HoldResolutionResult(holdId, true, null, planId);
+            } else if (isEndingHoldAct(act)) {
                 result = endPlanByHold(planId, holdId, act, resolution.reason(), published);
             } else if (releasesHold(hold, act) || observationReleases(planId, holdId, act)) {
                 result = releaseHold(planId, holdId, hold, published);

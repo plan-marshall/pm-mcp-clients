@@ -318,8 +318,8 @@ class IdentityMarkTerminalTest {
         @DisplayName("the running epics list prints each epic's mark before its title")
         void runningEpics() throws Exception {
             var output = run(Map.of("/api/v1/epics",
-                                "{\"epics\":[{\"id\":\"%s\",\"title\":\"%s\",\"running_plans_count\":1,%s}]}"
-                                                    .formatted(epicId, epicTitle, epicMark("mark"))), "epic");
+                                "{\"epics\":[{\"id\":\"%s\",\"title\":\"%s\",\"running_plans_count\":%d,%s}]}"
+                                                    .formatted(epicId, epicTitle, Generators.integers(1, 9).next(), epicMark("mark"))), "epic");
 
             assertTrue(output.contains(epicBracket() + epicTitle), output);
         }

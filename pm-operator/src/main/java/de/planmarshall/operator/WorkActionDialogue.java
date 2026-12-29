@@ -12,16 +12,19 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.ArchiveCheckLine;
 import de.planmarshall.api.control.EpicResource;
+import de.planmarshall.api.control.PlanOutcome;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -77,7 +80,9 @@ final class WorkActionDialogue {
     private static final String KEY_CLOSE = "close";
     private static final String KEY_PLANS = "plans";
     private static final String CANCELLED = "cancelled";
-    private static final Set<String> ENDED_ROWS = Set.of("shipped", "returned", "cancelled", "abandoned");
+    /** The states of a row whose plan has ended: {@code shipped} and every outcome a plan can end with. */
+    private static final Set<String> ENDED_ROWS = Stream.concat(Stream.of("shipped"),
+                        Arrays.stream(PlanOutcome.values()).map(PlanOutcome::value)).collect(Collectors.toUnmodifiableSet());
     private final OperatorContext context;
     private final PrintWriter out;
     private final StartPrompt prompt;
@@ -494,17 +499,21 @@ final class WorkActionDialogue {
         payload.put(WITH_PLANS, withPlans);
         client.perform(EPIC, id, ACTION_CANCEL, payload);
         done("operator.actions.epic.cancel.done", Map.of(EPIC, clean(id)));
-        return live.isEmpty() ? 0 : plansAfterCancel(withPlans, live.stream().map(WorkRow::planId).toList());
+        if (!live.isEmpty()) {
+            plansAfterCancel(withPlans, live.stream().map(WorkRow::planId).toList());
+        }
+        return 0;
     }
 
     /**
      * Says what became of the epic's plans as the runtime reports them after the act, not as they were
      * listed. A plan that had ended before the act did not end with it.
      */
-    private int plansAfterCancel(boolean withPlans, List<String> before) {
+    private void plansAfterCancel(boolean withPlans, List<String> before) {
         var after = client.epicAfterAct(id);
         if (after == null) {
-            return unread();
+            unread();
+            return;
         }
         if (withPlans) {
             plansLine("operator.actions.epic.cancel.done_with",
@@ -513,7 +522,6 @@ final class WorkActionDialogue {
         }
         plansLine(withPlans ? "operator.actions.epic.cancel.done_ending" : "operator.actions.epic.cancel.done_keep",
                             liveRows(after));
-        return 0;
     }
 
     private static boolean waitsForNothing(WorkRow row) {

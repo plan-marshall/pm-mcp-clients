@@ -70,7 +70,8 @@ class OpenPromptIT {
         var word = Generators.letterStrings(8, 14);
         var lines = List.of(word.next(), word.next(), word.next());
         try (var harness = DialogueHarness.start(StandardScenarios.PROJECTS_AND_START);
-             var session = openDescription(harness)) {
+             var session = openPlanAdd(harness)) {
+            toDescription(session);
 
             DialogueHarness.type(session, PASTE_START + String.join("\r", lines) + PASTE_END);
             assertTrue(session.awaitText(lines.getLast(), DialogueHarness.TIMEOUT), session.rawOutput());
@@ -91,10 +92,13 @@ class OpenPromptIT {
     @Test
     @DisplayName("a line with wide characters is broken where the row is full, with nothing torn or lost")
     void wideCharactersTakeTwoCells() throws Exception {
-        var typed = "日本語🙂 " + IntStream.range(0, 24).mapToObj(_ -> Generators.letterStrings(4, 6).next())
+        // Each of them takes two cells of the row, the last as a surrogate pair.
+        var wide = Generators.fixedValues("日", "本", "語", "漢", "字", "中", "文", "🙂");
+        var typed = wide.next() + wide.next() + wide.next() + wide.next() + " " + IntStream.range(0, 24).mapToObj(_ -> Generators.letterStrings(4, 6).next())
                             .reduce((left, right) -> left + " " + right).orElseThrow();
         try (var harness = DialogueHarness.start(StandardScenarios.PROJECTS_AND_START);
-             var session = openDescription(harness)) {
+             var session = openPlanAdd(harness)) {
+            toDescription(session);
 
             DialogueHarness.type(session, typed);
 
@@ -108,12 +112,15 @@ class OpenPromptIT {
         }
     }
 
-    private static PtySession openDescription(DialogueHarness harness) throws Exception {
-        var session = harness.open("plan", "add", "--project", "pm-mcp-clients");
+    private static PtySession openPlanAdd(DialogueHarness harness) throws Exception {
+        return harness.open("plan", "add", "--project", "pm-mcp-clients");
+    }
+
+    /** Goes to the description of the new plan; the caller holds the session, and closes it when this fails. */
+    private static void toDescription(PtySession session) throws Exception {
         assertTrue(session.awaitText("d) Description", DialogueHarness.TIMEOUT), session.rawOutput());
         DialogueHarness.type(session, "d\n");
         awaitRow(session, "Description (an empty line ends it)", "Description   q) leave   ?   ›");
-        return session;
     }
 
     /** Waits until the reader has drawn its prompt below the given text: what is typed earlier is echoed by the terminal itself. */

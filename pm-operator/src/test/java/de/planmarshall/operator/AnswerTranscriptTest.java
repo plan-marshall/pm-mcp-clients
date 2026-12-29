@@ -1192,13 +1192,13 @@ class AnswerTranscriptTest {
         return environment;
     }
 
-    /** The row of the option as the list printed it last. */
     /** The row under an option, where its support stands when it does not fit beside the labels. */
     private String below(int key) {
         var rows = out.toString().lines().toList();
         return rows.get(rows.lastIndexOf(option(key)) + 1);
     }
 
+    /** The row of the option as the list printed it last. */
     private String option(int key) {
         return out.toString().lines().filter(line -> line.startsWith("    " + key + ") ")).toList().getLast();
     }

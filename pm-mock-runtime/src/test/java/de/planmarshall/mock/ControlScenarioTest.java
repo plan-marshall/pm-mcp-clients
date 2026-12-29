@@ -628,7 +628,7 @@ class ControlScenarioTest {
 
         @Test
         @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
-        @DisplayName("the epic's settings store how many of its plans run at once, and refuse less than one")
+        @DisplayName("the epic's settings store how many of its plans run at once, and refuse less than one and a fraction")
         void epicSettingsStoreTheScope() throws Exception {
             var scope = Generators.integers(4, 9).next();
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
@@ -636,9 +636,12 @@ class ControlScenarioTest {
                         JsonTree.write(Map.of("parallelization_scope", scope)));
                 var refused = put(runtime, "/api/v1/epics/relay-hardening/settings",
                         JsonTree.write(Map.of("parallelization_scope", 0)));
+                var fraction = put(runtime, "/api/v1/epics/relay-hardening/settings",
+                        JsonTree.write(Map.of("parallelization_scope", scope + 1.5)));
 
                 assertEquals(200, stored.status(), stored.bodyText());
                 assertEquals(400, refused.status(), refused.bodyText());
+                assertEquals(400, fraction.status(), fraction.bodyText());
                 assertEquals(scope, epic(runtime, "relay-hardening").scope());
             }
         }

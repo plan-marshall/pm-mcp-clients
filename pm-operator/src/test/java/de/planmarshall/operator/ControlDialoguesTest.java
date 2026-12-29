@@ -1521,11 +1521,14 @@ class ControlDialoguesTest {
         }
 
         @ParameterizedTest(name = "{0} answered {1}")
-        @CsvSource({"x, given up|1|n, 0", "i, n, 0", "x, given up|1|later|q, 3"})
+        @CsvSource({"x, 1|n, 0", "i, n, 0", "x, 1|later|q, 3"})
         @DisplayName("a consent that is declined or left sends nothing")
         void declinedSendsNothing(String key, String answers, int expected) throws Exception {
-            var server = serveHolds(released, "x".equals(key) ? END_HOLD : INTEGRITY_HOLD);
-            script(key + "\n" + answers.replace('|', '\n') + "\n");
+            var ends = "x".equals(key);
+            var server = serveHolds(released, ends ? END_HOLD : INTEGRITY_HOLD);
+            // Ending the plan asks its reason first; the keys of the consent follow it.
+            var reason = ends ? Generators.letterStrings(6, 20).next() + "\n" : "";
+            script(key + "\n" + reason + answers.replace('|', '\n') + "\n");
 
             assertEquals(expected, HoldDialogue.run(context, new PrintWriter(out), "p", null, false));
 

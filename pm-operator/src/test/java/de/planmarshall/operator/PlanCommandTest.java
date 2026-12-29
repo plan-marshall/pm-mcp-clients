@@ -425,15 +425,17 @@ class PlanCommandTest {
     @Test
     @DisplayName("plan list lists running plans")
     void planList() throws Exception {
+        var pausedId = "p-" + Generators.integers(100, 999).next();
+        var pausedTitle = Generators.letterStrings(6, 12).next();
         fixture.start((request, response) -> {
             if ("/api/v1/plans".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {"plans":[
                                       {"id":"p-001","phase":"execute","state":"running","title":"Implement CLI"},
                                       {"id":"p-002","phase":"init","state":"waiting_for_you","title":"Setup Docs"},
-                                      {"id":"p-003","phase":"finalize","state":"paused","title":"Loader"}
+                                      {"id":"%s","phase":"finalize","state":"paused","title":"%s"}
                                     ]}
-                                    """);
+                                    """.formatted(pausedId, pausedTitle));
             } else {
                 response.send(404, null, "");
             }
@@ -451,7 +453,7 @@ class PlanCommandTest {
                                                 && line.contains("execute") && line.contains("running")), output),
                             () -> assertTrue(output.lines().anyMatch(line -> line.contains("p-002")
                                                 && line.contains("init") && line.contains("waiting for you")), output),
-                            () -> assertTrue(output.lines().anyMatch(line -> line.contains("p-003")
+                            () -> assertTrue(output.lines().anyMatch(line -> line.contains(pausedId)
                                                 && line.contains("finalize") && line.contains("paused")), output)
         );
     }

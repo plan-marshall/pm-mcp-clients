@@ -524,12 +524,13 @@ class DialogueRepairTest {
         }
 
         @ParameterizedTest(name = "answer Q-1 {0} --action later")
-        @ValueSource(strings = {"1", "--words neither"})
+        @ValueSource(strings = {"1", "--words"})
         @DisplayName("CR2-014: an answer beside another --action is refused, and nothing is sent")
         void optionOrAction(String given) throws Exception {
             var server = serve(oneOf("", "1", "2"));
+            var answer = "--words".equals(given) ? given + " " + lower() : given;
 
-            var code = run("", ("answer Q-1 " + given + " --action later").split(" "));
+            var code = run("", ("answer Q-1 " + answer + " --action later").split(" "));
 
             assertAll(
                                 () -> assertEquals(1, code, text() + err),
@@ -590,13 +591,17 @@ class DialogueRepairTest {
     void openedOnTheSameTerminal() throws Exception {
         var path = "/api/v1/plans/" + plan + "/decisions/Q-1";
         var question = lower();
+        var title = lower();
+        var first = lower();
+        var second = lower();
+        var message = lower();
         fixture.start(OpenDecisions.listing((request, response) -> {
             if (path.equals(request.target())) {
                 response.json(200, """
-                                    {"id":"Q-1","title":"t","subject":"plan %s","scope":"plan","asking_role":"implement",
+                                    {"id":"Q-1","title":"%s","subject":"plan %s","scope":"plan","asking_role":"implement",
                                      "blocks":"plan","reversibility":"reversible","plan":"%s","parts":[{"part_id":"1",
-                                     "question":"%s","options":[{"key":"1","label":"a"},{"key":"2","label":"b"}]}]}
-                                    """.formatted(plan, plan, question));
+                                     "question":"%s","options":[{"key":"1","label":"%s"},{"key":"2","label":"%s"}]}]}
+                                    """.formatted(title, plan, plan, question, first, second));
             } else if (request.target().endsWith("/actions")) {
                 response.json(200, """
                                     {"subject_id":"%s","subject_kind":"plan","state":"running",
@@ -607,9 +612,9 @@ class DialogueRepairTest {
                                     {"id":"C-1","subject":{"kind":"plan","id":"%s"},"role":{"name":"replan","model":"sonnet"},
                                      "scope":"plan","state":"chat.turn","context":{"knows":[],"as_of":"2026-10-16T10:00:00Z"},
                                      "turns":[{"turn_id":"T-1","kind":"message","author":"replan","status":"complete",
-                                       "format":"plain","untrusted":false,"text":"see there","steps":[],
+                                       "format":"plain","untrusted":false,"text":"%s","steps":[],
                                        "refs":[{"kind":"decision","id":"Q-1"}],"at":"2026-10-16T10:00:00Z"}]}
-                                    """.formatted(plan));
+                                    """.formatted(plan, message));
             } else {
                 response.send(404, null, "");
             }

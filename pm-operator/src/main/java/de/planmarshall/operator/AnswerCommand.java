@@ -453,8 +453,17 @@ public final class AnswerCommand implements Callable<Integer> {
         return 1;
     }
 
-    /** The decision as a command names it: with its scope where the operator named the scope. */
+    /**
+     * The decision as a command names it: with its scope where the operator named the scope, and with
+     * {@code --plan} where the operator gave it, since a plan and an epic can share an id and only the option
+     * says which of the two is meant.
+     */
     private String address() {
+        return plan != null ? named() + " --plan " + TerminalSanitizer.sanitizeLine(plan) : named();
+    }
+
+    /** The decision as a sentence names it. */
+    private String named() {
         return TerminalSanitizer.sanitizeLine(scopeNamed && !scopeId.isEmpty() ? scopeId + "/" + questionId : questionId);
     }
 
@@ -468,7 +477,7 @@ public final class AnswerCommand implements Callable<Integer> {
             out.println(MessageCatalogue.format(locale, NEEDS_REASON_KEY, Map.of(ID_KEY, address())));
         } else if (envelope.parts().size() > 1) {
             out.println(MessageCatalogue.format(locale, "operator.decision.needs_dialogue",
-                                Map.of(ID_KEY, address(), "count", envelope.parts().size())));
+                                Map.of(ID_KEY, address(), "name", named(), "count", envelope.parts().size())));
         } else {
             out.println(MessageCatalogue.format(locale, "operator.decision.needs_option",
                                 Map.of(ID_KEY, address(), "offered", String.join("|", directValues(envelope)))));
@@ -677,7 +686,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         if ((option != null || words != null) && notBlank(action) && !ACTION_ANSWER.equals(effectiveAction)) {
             return refused(MessageCatalogue.format(locale, "operator.decision.option_or_action",
-                                Map.of("action", TerminalSanitizer.sanitizeLine(effectiveAction))));
+                                Map.of(ACTION_KEY, TerminalSanitizer.sanitizeLine(effectiveAction))));
         }
         if (!isOffered(envelope, effectiveAction)) {
             return notOffered(envelope, effectiveAction, locale);
@@ -715,7 +724,7 @@ public final class AnswerCommand implements Callable<Integer> {
                         throws IOException {
         if (envelope.parts().size() > 1) {
             out.println(MessageCatalogue.format(locale, "operator.decision.parts_direct_refused", Map.of(
-                                ID_KEY, address(),
+                                ID_KEY, named(),
                                 "count", envelope.parts().size())));
             out.flush();
             return StartPrompt.EXIT_NOT_FINISHED;
@@ -1965,8 +1974,9 @@ public final class AnswerCommand implements Callable<Integer> {
     private PartOutcome takeGiven(DialogueSession session, DecisionEnvelope envelope, DecisionPart part, Given direct)
                         throws IOException {
         var repeat = new PartOutcome(PartSignal.REPEAT, null, note, 0);
-        if (direct.option() != null) {
-            return new PartOutcome(PartSignal.ANSWER, PartAnswer.option(ownKey(part, direct.option())), note, 0);
+        var given = direct.option();
+        if (given != null) {
+            return new PartOutcome(PartSignal.ANSWER, PartAnswer.option(ownKey(part, given)), note, 0);
         }
         if (direct.words() == null) {
             var withdrawn = withdraw(session, envelope, note);
@@ -3076,27 +3086,32 @@ public final class AnswerCommand implements Callable<Integer> {
             if (isQuitChoice(choice, locale)) {
                 throw new StartPrompt.StartLeftException();
             }
-            if (!choice.isEmpty()) {
+            if (choice.isEmpty()) {
                 // Enter alone withdraws the decision.
-                if (KEY_HELP.equals(choice)) {
-                    printEvidenceDetails(out, envelope.evidence(), locale);
-                } else {
-                    printNotOffered(out, locale, choice, confirmKeys(locale));
-                }
-                continue;
+                return sendWithdrawal(session, envelope, note);
             }
-            var response = sendAct(session.runtime(), PATH_WITHDRAW, withdrawal(envelope, note));
-            if (isAccepted(response.status())) {
-                answeredHere();
-                printNoneFitsDone(out, envelope, locale);
-                return done(note);
+            if (KEY_HELP.equals(choice)) {
+                printEvidenceDetails(out, envelope.evidence(), locale);
+            } else {
+                printNotOffered(out, locale, choice, confirmKeys(locale));
             }
-            var refused = new OperatorRefusedException("withdraw " + envelope.id(), response);
-            if (refused.code() == ApiErrorCode.CONFLICT || refused.status() == NOT_FOUND) {
-                return new PartOutcome(PartSignal.REFUSED, null, note, 0);
-            }
-            return printedRefusal(session, refused) ? new PartOutcome(PartSignal.DONE, null, note, 1) : null;
         }
+    }
+
+    /** Sends the withdrawal and says what became of it; {@code null} asks the part again after a refusal. */
+    private @Nullable PartOutcome sendWithdrawal(DialogueSession session, DecisionEnvelope envelope,
+                        @Nullable String note) throws IOException {
+        var response = sendAct(session.runtime(), PATH_WITHDRAW, withdrawal(envelope, note));
+        if (isAccepted(response.status())) {
+            answeredHere();
+            printNoneFitsDone(session.out(), envelope, session.locale());
+            return done(note);
+        }
+        var refused = new OperatorRefusedException("withdraw " + envelope.id(), response);
+        if (refused.code() == ApiErrorCode.CONFLICT || refused.status() == NOT_FOUND) {
+            return new PartOutcome(PartSignal.REFUSED, null, note, 0);
+        }
+        return printedRefusal(session, refused) ? new PartOutcome(PartSignal.DONE, null, note, 1) : null;
     }
 
     /** @return the body of a withdrawal: the revision it is made for, and the note where the operator gave one */

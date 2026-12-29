@@ -552,5 +552,5 @@ the area `operator`:
 |===
 
 Where a text's `{running}` parameter is unknown, the terminal renders `?` rather than a count:
-`operator.actions.result.next_started` reads `{plan} started (? of {scope} at once)`, and the epic
+`control.epic.auto_started` reads `{plans} started (? of {scope} at once)`, and the epic
 texts carry the same form (xref:19-actions.adoc#epic[An Epic], link:../shared/epic-view.adoc#layout[Epic View]).

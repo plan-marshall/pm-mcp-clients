@@ -271,10 +271,13 @@ class AnswerMultipartTest {
         var reading = words();
         serveOwnWords(new ArrayList<>(), words -> readBackJson(reading));
 
-        var code = run("w\n" + words() + "\nq\n", "answer", "Q-001", "-i");
+        // The Enter behind q would agree the reading and send it, had q not left: the end of the input alone ends with 3 too.
+        var code = run("w\n" + words() + "\nq\n\n", "answer", "Q-001", "-i");
 
         assertEquals(3, code, err.toString());
-        assertTrue(terminalText.toString().contains("q) leave"), terminalText.toString());
+        // The read-back's own prompt, a wrapped row read as one: the part's prompt names leave too.
+        assertTrue(terminalText.toString().replaceAll("\\s+", " ").contains("o) choose an option instead q) leave ?"),
+                            terminalText.toString());
         assertTrue(postedBodies.isEmpty(), postedBodies.toString());
     }
 

@@ -137,6 +137,7 @@ final class ReviewDialogue {
             case KEEP -> keep(review, item);
             case DROP -> drop(item);
             case PROMOTE -> promote(review, item);
+            case GIVE_UP_DRAFT -> giveUpDraft(item);
             case EDIT -> edit(review, item);
             case CHAT -> chat(review, item);
             case REMAINING -> acceptRemaining(review);
@@ -145,7 +146,7 @@ final class ReviewDialogue {
     }
 
     private enum Decision {
-        KEEP, DROP, PROMOTE, EDIT, CHAT, REMAINING, FINISH
+        KEEP, DROP, PROMOTE, GIVE_UP_DRAFT, EDIT, CHAT, REMAINING, FINISH
     }
 
     private void show(ReviewResource review, ReviewItemResource item) {
@@ -165,7 +166,7 @@ final class ReviewDialogue {
             if (!item.itemId().equals(draftedFor)) {
                 // The draft carries no item, so one this dialogue did not draft is named as waiting.
                 prompt.line(Style.Role.ATTENTION, "operator.actions.review.draft_waiting",
-                                    Map.of("plan", OutputSafety.stripControlSequences(draft.planId())));
+                                    Map.of("plan", OutputSafety.stripControlSequences(draft.planId()), "back", backKey()));
             }
             showDraft(draft);
         }
@@ -219,7 +220,8 @@ final class ReviewDialogue {
     /**
      * Asks the decision by its key; {@code Enter} alone decides nothing. Promote is offered only while no
      * drafted plan waits, or for the item this dialogue drafted it for: a draft does not say which item it
-     * belongs to, and the wrong one would be promoted.
+     * belongs to, and the wrong one would be promoted. Such a draft can be given up instead, which stages
+     * nothing and lets an item be promoted anew.
      */
     private Decision askDecision(ReviewResource review, ReviewItemResource item) {
         var decisions = new LinkedHashMap<String, Decision>();
@@ -229,6 +231,8 @@ final class ReviewDialogue {
         if (review.draftedPlan() == null || item.itemId().equals(draftedFor)) {
             offer(decisions, keys, key("promote"), Decision.PROMOTE,
                                 act("promote", item, ReviewProposal.Kind.PROMOTE));
+        } else {
+            offer(decisions, keys, backKey(), Decision.GIVE_UP_DRAFT, text("operator.actions.review.act.give_up_draft"));
         }
         offer(decisions, keys, editKey(), Decision.EDIT, text("operator.actions.review.act.edit"));
         offer(decisions, keys, key("chat"), Decision.CHAT, text("operator.actions.review.act.chat"));
@@ -292,6 +296,15 @@ final class ReviewDialogue {
                 }
             }
             return confirmPlan(current, item);
+        } catch (OperatorRefusedException refused) {
+            return failed(refused);
+        }
+    }
+
+    /** Gives up a draft that waited before this dialogue: nothing is staged, and what the runtime refuses is said. */
+    private ReviewResource giveUpDraft(ReviewItemResource item) throws IOException {
+        try {
+            return act(item, ReviewItemAction.BACK, Map.of());
         } catch (OperatorRefusedException refused) {
             return failed(refused);
         }

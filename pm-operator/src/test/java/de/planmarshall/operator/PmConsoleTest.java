@@ -304,6 +304,9 @@ class PmConsoleTest {
     @Test
     @DisplayName("runs help, status, plans, and web commands in console REPL")
     void replCommandsExecution() throws Exception {
+        var title = Generators.letterStrings(6, 12).next();
+        var first = "first-" + Generators.letterStrings(6, 10).next();
+        var second = "second-" + Generators.letterStrings(6, 10).next();
         fixture.start(OpenDecisions.listing((request, response) -> {
             var target = request.target();
             if ("/api/v1/status".equals(target)) {
@@ -313,7 +316,7 @@ class PmConsoleTest {
             } else if ("/api/v1/web/devices".equals(target)) {
                 response.json(200, "[{\"label\":\"local browser\",\"paired_by\":\"open\"}]");
             } else if ("/api/v1/plans".equals(target)) {
-                response.json(200, "{\"plans\":[{\"id\":\"fix-relay\",\"phase\":\"execute\",\"state\":\"running\",\"title\":\"Fix Relay\"}]}");
+                response.json(200, "{\"plans\":[{\"id\":\"fix-relay\",\"phase\":\"execute\",\"state\":\"running\",\"title\":\"" + title + "\"}]}");
             } else if ("/api/v1/plans/fix-relay/process".equals(target)) {
                 // plan <id> reads the plan's process resource; the runtime has no bare plan resource
                 response.json(200, "{\"plan_id\":\"fix-relay\",\"current_phase\":\"execute\","
@@ -326,7 +329,7 @@ class PmConsoleTest {
             } else if ("/api/v1/plans/fix-relay/decisions/Q-007".equals(target) && "GET".equals(request.method())) {
                 // answer reads the decision it answers before it sends the answer.
                 response.json(200, "{\"id\":\"Q-007\",\"scope\":\"plan\",\"plan\":\"fix-relay\",\"parts\":[{\"part_id\":\"part-1\","
-                                    + "\"options\":[{\"key\":\"1\",\"label\":\"rebase\"},{\"key\":\"2\",\"label\":\"merge\"}]}]}");
+                                    + "\"options\":[{\"key\":\"1\",\"label\":\"" + first + "\"},{\"key\":\"2\",\"label\":\"" + second + "\"}]}]}");
             } else if ("/api/v1/web/pairings".equals(target)) {
                 response.json(201, "{\"code\":\"NEW-CODE1\",\"url\":\"http://127.0.0.1:7420/pair#code=NEW-CODE1\"}");
             } else {
@@ -371,11 +374,11 @@ class PmConsoleTest {
                                                                     + helpVerbs(output, "without the program name",
                                                                     "help <verb> shows")),
                             () -> assertTrue(output.contains("Usage: pm-operator status"), "Should show help for status"),
-                            () -> assertTrue(output.contains("fix-relay  execute  running  Fix Relay"), "Should list running plan"),
+                            () -> assertTrue(output.contains("fix-relay  execute  running  " + title), "Should list running plan"),
                             () -> assertTrue(output.contains("fix-relay · execute · running"), "Should show plan details"),
                             () -> assertTrue(output.contains("storage-v2 · epic · running"), () -> "Should show epic details, but was:\n" + output),
                             () -> assertTrue(output.contains("  Q-007  plan "), () -> "Should show questions, but was:\n" + output),
-                            () -> assertTrue(output.contains("✓ Q-007 answered: merge.") || output.contains("✓ Q-007 beantwortet: merge."), () -> "Should answer question, but was:\n" + output),
+                            () -> assertTrue(output.contains("✓ Q-007 answered: " + second + ".") || output.contains("✓ Q-007 beantwortet: " + second + "."), () -> "Should answer question, but was:\n" + output),
                             // The terminal of this test takes no clipboard sequence: the command is printed
                             // and the line claims no copy.
                             () -> assertTrue(output.contains("ssh -L 7420:127.0.0.1:7420 "), "Should print the ssh command"),
@@ -388,6 +391,7 @@ class PmConsoleTest {
     @Test
     @DisplayName("tui is an alias of plans and falls back to the status output off a full-screen terminal")
     void tuiAliasDispatchesToPlans() throws Exception {
+        var title = Generators.letterStrings(6, 12).next();
         fixture.start((request, response) -> {
             if ("/api/v1/status".equals(request.target())) {
                 response.json(200, """
@@ -396,7 +400,7 @@ class PmConsoleTest {
             } else if ("/api/v1/web/devices".equals(request.target())) {
                 response.json(200, "[{\"label\":\"local browser\",\"paired_by\":\"open\"}]");
             } else if ("/api/v1/plans".equals(request.target())) {
-                response.json(200, "{\"plans\":[{\"id\":\"fix-relay\",\"phase\":\"execute\",\"state\":\"running\",\"title\":\"Fix Relay\"}]}");
+                response.json(200, "{\"plans\":[{\"id\":\"fix-relay\",\"phase\":\"execute\",\"state\":\"running\",\"title\":\"" + title + "\"}]}");
             } else {
                 response.send(404, null, "");
             }
@@ -416,7 +420,7 @@ class PmConsoleTest {
         var output = outStream.toString(StandardCharsets.UTF_8);
         assertAll(
                             () -> assertEquals(0, exitCode),
-                            () -> assertTrue(output.contains("fix-relay  execute  running  Fix Relay"), output)
+                            () -> assertTrue(output.contains("fix-relay  execute  running  " + title), output)
         );
     }
 

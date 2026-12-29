@@ -248,7 +248,12 @@ final class HoldDialogue {
                                 null);
         }
         if (!confirmed(hold, act)) {
-            prompt.line(Style.Role.MUTED, "common.consent.nothing_done", Map.of());
+            // An act sent earlier in this dialogue was done: then the line says only that the hold stays.
+            if (sent) {
+                prompt.line(Style.Role.MUTED, "operator.actions.hold.left_held", Map.of(PLAN, clean(planId)));
+            } else {
+                prompt.line(Style.Role.MUTED, "common.consent.nothing_done", Map.of());
+            }
             return new StepOutcome(0, null);
         }
         var result = resolve(hold, act);
@@ -354,10 +359,10 @@ final class HoldDialogue {
         }
         var kindKey = "operator.actions.hold.awaits.kind." + awaited.kind();
         // A kind this version does not know is printed as the runtime sent it.
-        var kind = MessageCatalogue.hasKey(prompt.locale(), kindKey) ? text(kindKey, Map.of())
+        var awaitedKind = MessageCatalogue.hasKey(prompt.locale(), kindKey) ? text(kindKey, Map.of())
                             : OutputSafety.stripControlSequences(awaited.kind());
         return text("operator.actions.hold.awaits.object",
-                            Map.of("kind", kind, "id", OutputSafety.stripControlSequences(awaited.id())));
+                            Map.of("kind", awaitedKind, "id", OutputSafety.stripControlSequences(awaited.id())));
     }
 
     private String span(Instant from, Instant to) {
@@ -416,7 +421,9 @@ final class HoldDialogue {
 
     /**
      * Asks the consent of an act that cannot be undone and names what follows it
-     * ({@code 19-actions.adoc#holds}); an act that can be undone is not asked about.
+     * ({@code 19-actions.adoc#holds}); an act that can be undone is not asked about. A run with
+     * {@code --no-input} named its act as an option and asks nothing, as an end of a plan does that was given
+     * every answer.
      */
     private boolean confirmed(HoldRecord hold, String act) {
         var question = question(hold, act);

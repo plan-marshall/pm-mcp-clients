@@ -345,7 +345,7 @@ public final class EpicCommand implements Callable<Integer> {
     /** One epic of the list: its id, how many of its plans run and are staged, and its title. */
     private static ActionSupport.WorkRow listRow(String locale, Map<String, Object> epic) {
         var plans = MessageCatalogue.format(locale, "overview.epic.plans", Map.of(
-                            "running", count(epic, "running_plans_count"), "staged", count(epic, "staged_plans_count")));
+                            RUNNING, count(epic, "running_plans_count"), STAGED, count(epic, "staged_plans_count")));
         return new ActionSupport.WorkRow(
                             OutputSafety.stripControlSequences(Objects.requireNonNullElse(JsonTree.string(epic, "id"), "")),
                             List.of(plans), null, ActionSupport.markedTitle(epic));

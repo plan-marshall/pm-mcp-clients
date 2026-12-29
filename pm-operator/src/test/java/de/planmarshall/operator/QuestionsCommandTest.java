@@ -383,12 +383,14 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("answer <id> <option> answers a decision")
     void answerWithOption() throws Exception {
+        var first = "first-" + Generators.letterStrings(6, 10).next();
+        var second = "second-" + Generators.letterStrings(6, 10).next();
         fixture.start(OpenDecisions.listing((request, response) -> {
             if ("/api/v1/plans/fix-relay/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/fix-relay/decisions/Q-007")) {
-                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\",\"parts\":[{\"part_id\":\"part-1\",\"options\":[{\"key\":\"1\",\"label\":\"rebase\"},"
-                                    + "{\"key\":\"2\",\"label\":\"merge\"}]}]}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\",\"parts\":[{\"part_id\":\"part-1\",\"options\":[{\"key\":\"1\",\"label\":\"" + first + "\"},"
+                                    + "{\"key\":\"2\",\"label\":\"" + second + "\"}]}]}");
             } else {
                 response.send(404, null, "");
             }
@@ -397,7 +399,7 @@ class QuestionsCommandTest {
         int code = execute("answer", "Q-007", "2");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ Q-007 answered: merge."))
+                            () -> assertTrue(out.toString().contains("✓ Q-007 answered: " + second + "."), out.toString())
         );
     }
 
@@ -1497,12 +1499,14 @@ class QuestionsCommandTest {
     @Test
     @DisplayName("direct answer with plan flag routes to plan endpoint")
     void answerDirectWithPlanFlag() throws Exception {
+        var first = "first-" + Generators.letterStrings(6, 10).next();
+        var second = "second-" + Generators.letterStrings(6, 10).next();
         fixture.start((request, response) -> {
             if ("/api/v1/plans/plan-99/decisions/Q-007/answer".equals(request.target()) && "POST".equals(request.method())) {
                 response.json(200, "{\"ok\":true}");
             } else if (isGet(request, "/api/v1/plans/plan-99/decisions/Q-007")) {
-                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\",\"parts\":[{\"part_id\":\"part-1\",\"options\":[{\"key\":\"1\",\"label\":\"rebase\"},"
-                                    + "{\"key\":\"2\",\"label\":\"merge\"}]}]}");
+                response.json(200, "{\"scope\":\"plan\",\"id\":\"Q-007\",\"parts\":[{\"part_id\":\"part-1\",\"options\":[{\"key\":\"1\",\"label\":\"" + first + "\"},"
+                                    + "{\"key\":\"2\",\"label\":\"" + second + "\"}]}]}");
             } else {
                 response.send(404, null, "");
             }
@@ -1510,7 +1514,7 @@ class QuestionsCommandTest {
 
         int code = execute("answer", "Q-007", "2", "--plan", "plan-99");
         assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ Q-007 answered: merge."));
+        assertTrue(out.toString().contains("✓ Q-007 answered: " + second + "."), out.toString());
     }
 
     @Test

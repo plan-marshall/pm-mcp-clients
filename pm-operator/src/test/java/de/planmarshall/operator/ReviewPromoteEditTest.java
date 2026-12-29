@@ -277,7 +277,21 @@ class ReviewPromoteEditTest {
         assertAll(
                             () -> assertEquals(List.of(), acts(server), text),
                             () -> assertTrue(text.contains("A plan drafted before is still waiting: "), text),
-                            () -> assertTrue(text.contains("p is not offered here: k, d, e, h, r, f, q, ?"), text));
+                            () -> assertTrue(text.contains("p is not offered here: k, d, b, e, h, r, f, q, ?"), text));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"en_US.UTF-8,b,q", "de_DE.UTF-8,z,v"})
+    @DisplayName("a draft that waited before can be given up, which stages nothing, and the item can be promoted again")
+    void waitingDraftIsGivenUp(String lang, String back, String leave) throws Exception {
+        var state = new AtomicReference<>("confirm-plan");
+        var server = serve(state);
+
+        run(lang, back + "\n" + leave + "\n");
+
+        assertAll(
+                            () -> assertEquals(List.of(BACK + NO_BODY), acts(server), out.toString()),
+                            () -> assertEquals("item", state.get(), out.toString()));
     }
 
     @ParameterizedTest(name = "{0} at the instruction prompt after {1}")
