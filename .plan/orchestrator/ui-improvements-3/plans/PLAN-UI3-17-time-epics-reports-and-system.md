@@ -90,9 +90,15 @@ Plans F and G of the design review for the terminal, joined with the findings on
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: against the mock's scenario with a short disk: the notice, the badge in both numbers and the way to `system`, gone when the disk recovers; `reports read` prints the command that takes it back with the ids it read, and `reports unread` makes exactly those unread; a list open in the console follows `report.unread` (evidence order: `test-first`).
+9. **Consents to updates: the upgrade and its reports**
+   - What: the terminal's part of #1044 (`system.adoc#upgrade-remember`, `reports.adoc#kinds`). `runtime upgrade` offers _don't ask again_ beside its confirmation and sends `remember: true` (`RuntimeCommand.executeUpgrade` sends `when` and `version` only); without `check_updates` it says `system.upgrade.remember_needs_check`. The list of reports shows `kit.updated` and `system.upgraded`. The transcript `25-system.adoc#t-upgrade` has no such answer yet: #1044 changed the shared design only, so its form is written here first. The kinds, the texts and the mock come from PLAN-UI3-12.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against the mock, an upgrade confirmed with _don't ask again_ leaves `install_release` in `config consents`, and one confirmed without it leaves nothing; both reports and the failed upgrade with its reason stand in `reports` in both languages (evidence order: `test-first`).
 
 ### Settle first
 
+- **Upgrading without a dialogue** (`--no-input`, `--now`): whether an option may remember the consent is not designed. Until it is, only the dialogue remembers it.
 - Workers in the system view are busy, idle **or waiting on a harness's usage limit, with its reset time** (UC-SYS-2, documentation #303); `system.adoc#workers` knows the first two only and gets the line in the same change, in the words of `common.time.state.usage_limit`. The record and its mock come from PLAN-UI3-4. The design comes with PLAN-UI3-12.
 - `total_seconds` of an ended item is not served: that column stays out.
 - The unit of a token figure (CR2-387) is a rule of `pm-api`, so the web app's texts are checked with it.
@@ -100,7 +106,7 @@ Plans F and G of the design review for the terminal, joined with the findings on
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, about 85 with deliverable 7 and about 90 with deliverable 8: then 7 and 8 are a pull request of their own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, about 85 with deliverable 7, about 90 with deliverable 8 and about 95 with deliverable 9: then 7 to 9 are a pull request of their own. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -192,11 +198,12 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleNoticeTest.java`
 - OBSERVED: `doc/design/terminal-client/04-console.adoc`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/RuntimeCommand.java`
 
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-UI3-12, PLAN-UI3-16
-- PLAN-UI3-12 brings the need `disk_short`, the route `reports/unread`, the event `report.unread` and their mock (its deliverables 8 and 9).
+- PLAN-UI3-12 brings the need `disk_short`, the route `reports/unread`, the event `report.unread` and their mock (its deliverables 8 and 9), and the consents to and reports of updates (its deliverable 10).
 - The timeline (plan G, 5) is not in it: it needs a design first.
 
 ## Hand-Off Command

@@ -169,9 +169,23 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: exactly the marked ids are unread again in a second client; a report that arrived meanwhile is untouched; the act is still in the list's head after the toast is gone and leaves with the list or the next marking; opening a detail offers no undo (evidence order: `test-first`).
+10. **Consents to updates: the contract, the mock and the web app**
+   - What: #1044 and core's `01-startup-recovery-drain.adoc#unattended-upgrade`, read at `150e2a6f0`; the design is `consents.adoc#updates`, `system.adoc#upgrade-remember`, `reports.adoc#kinds`. No code knows any of it yet.
+     - `ConsentKind`: `update_kit_skill`, `update_kit_server`, `update_project_skill`, `check_kit_updates`, `install_release`, each only remembered (`Remembering.ONLY`), with the five titles of `consents.adoc#texts` in both languages.
+     - `ReportKind`: `kit.updated` and `system.upgraded`, with the two subjects of `reports.adoc`; the mock serves both, and the failed upgrade.
+     - The confirmation of an upgrade carries the unchecked choice `system.upgrade.remember` and sends `remember: true`; without the consent `check_updates` it says `system.upgrade.remember_needs_check`. Today `client.ts:4451` sends `when` and `version` only, and the mock's `handlePostUpgradeRuntime` reads `version` only.
+     - The report `system.upgraded` opens the system view: `viewOfDetail` (`reportDetail.ts:34`) answers null for the system itself. `kit.updated` is shown and leads nowhere until `kit` is built.
+     - `SettingsView.svelte:1607` calls a consent's title without values; the title of `update_project_skill` needs `project`. PLAN-UI3-10 works in this file and lands first.
+     - One consent of an unknown kind makes the whole settings record unreadable for the terminal: `ConsentRecord.fromMap` throws, and `MachineSettingsRecord.fromMap` reads its list through it. The record stays readable with such a consent in it.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against the mock, an upgrade confirmed with the choice leaves `install_release` in the list of remembered consents and withdrawing it removes it; without the choice nothing is remembered; without `check_updates` the choice says what it needs; both reports and the failed upgrade with its reason are shown in both languages, and `system.upgraded` opens the system view; a settings record with a consent of an unknown kind is read with all its other values (evidence order: `test-first`).
 
 ### Settle first
 
+- **Order of the parts:** deliverable 10 goes into the first pull request, or one of its own before the others: its kinds should be on `main` before the engine sends them.
+- **A consent of an unknown kind in the list** is not designed. Leaving it out, as an unknown report is, would hide a permission that was given; proposed is a row with its wire name that can be withdrawn. Ask the operator.
+- The parameters of the two report subjects (`item`, `release`, `result`, `version`, `reason`) stand in the design only, `02-local-api-resources.adoc#reports` names none; `remember` stands in core only, not in the documents of the local API. Built against the mock, listed in the landing as asks.
 - Workers in the system view are busy, idle **or waiting on a harness's usage limit, with its reset time** (UC-SYS-2, documentation #303); `system.adoc#workers` knows the first two only and gets the line in the same change, in the words of `common.time.state.usage_limit`. The record and its mock come from PLAN-UI3-4. The terminal shows it with PLAN-UI3-17.
 - The step names of `system.cleanup.residue.step` differ from the design (from the document review, open at `2319826aa`): they follow it.
 - Kept items are no longer "released" (WR2-235, WR2-254): "let go" / "loslassen", in `cleanup-texts.adoc`.
@@ -185,7 +199,7 @@ The runtime serves the facts, the screens leave them out: who asked for a stop, 
 ## Standing Constraints
 
 - **Runner:** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
-- **At most 90 changed files** in a pull request; the estimate is 75, and about 108 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 and 9 (about 15 files more) go with it. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 75, and about 108 with deliverable 7: then deliverable 7 is a pull request of its own, and deliverables 8 and 9 (about 15 files more) go with it; deliverable 10 adds about 12. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -288,10 +302,20 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReadReportsRequest.java`
 - OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReadReportsResponse.java`
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/report/ReportRecordsTest.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/onboarding/ConsentKind.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/onboarding/ConsentRecord.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/onboarding/MachineSettingsRecord.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/onboarding/OnboardingRecordsTest.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/report/ReportKind.java`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/message/ReportCatalogueTest.java`
+- OBSERVED: `pm-api/src/main/resources/messages/common.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/common.de.properties`
+- OBSERVED: `pm-web-app/src/lib/utils/reportDetail.ts`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-6
+- Depends on: PLAN-UI3-6, PLAN-UI3-10
+- PLAN-UI3-10 changes `SettingsView.svelte`, whose list of consents deliverable 10 needs.
 - PLAN-UI3-7 builds the same list of steps for a plan and changes `FlowRail`: the later of the two uses the other's part.
 
 ## Hand-Off Command
