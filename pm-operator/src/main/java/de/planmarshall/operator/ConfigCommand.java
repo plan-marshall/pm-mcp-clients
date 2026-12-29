@@ -816,6 +816,24 @@ public final class ConfigCommand implements Callable<Integer> {
      */
     static WriteOutcome writeWithRevision(OperatorContext context, Change change, boolean deletion,
                         @Nullable Object value, boolean noInput) throws IOException {
+        return writeWithRevision(context, change, deletion, value, noInput, false);
+    }
+
+    /**
+     * Sends one change as {@link #writeWithRevision(OperatorContext, Change, boolean, Object, boolean)} does,
+     * in a run that may have written before it.
+     *
+     * @param context  the operator context
+     * @param change   the change's shared parts
+     * @param deletion whether the change removes the value
+     * @param value    the value to set, or {@code null} for a deletion
+     * @param noInput  whether the verb stops at a conflict instead of asking
+     * @param done     whether the run wrote something before this change
+     * @return the outcome of the change attempt
+     * @throws IOException on transport failure
+     */
+    static WriteOutcome writeWithRevision(OperatorContext context, Change change, boolean deletion,
+                        @Nullable Object value, boolean noInput, boolean done) throws IOException {
         long revision;
         try {
             revision = revisionOf(change.locale(), context, change.readPath(), change.key());
@@ -898,7 +916,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 change.err().flush();
                 return WriteOutcome.NEEDS_INPUT;
             }
-            if (!applyAgain(context, change.out(), change.locale())) {
+            if (!applyAgain(context, change.out(), change.locale(), done)) {
                 change.out().println(MessageCatalogue.format(change.locale(), NO_SETTING, Map.of()));
                 change.out().flush();
                 return WriteOutcome.KEPT;
@@ -945,6 +963,17 @@ public final class ConfigCommand implements Callable<Integer> {
      * @throws StartPrompt.StartLeftException when the question was left, which keeps the current value too
      */
     static boolean applyAgain(OperatorContext context, PrintWriter out, String locale) throws IOException {
+        return applyAgain(context, out, locale, false);
+    }
+
+    /**
+     * Asks how a conflict goes on in a run that may have written before it.
+     *
+     * @param done whether the run wrote something before this conflict: leaving then says only that it was left
+     * @throws StartPrompt.StartLeftException when the question was left, which keeps the current value too
+     */
+    static boolean applyAgain(OperatorContext context, PrintWriter out, String locale, boolean done)
+                        throws IOException {
         try (var lease = context.openTerminal()) {
             return PromptKeys.BY_ENTER.equals(StartPrompt.on(context, out, lease.terminal(), locale).askOnce(
                                 PromptKeys.of(locale)
@@ -952,7 +981,8 @@ public final class ConfigCommand implements Callable<Integer> {
                                                     .key(MessageCatalogue.format(locale, KEEP_CURRENT, Map.of()),
                                                                         MessageCatalogue.format(locale, "common.conflict.keep", Map.of())),
                                 "operator.dialogue.label.machine_settings",
-                                MessageCatalogue.format(locale, "operator.actions.settings.explain_conflict", Map.of())));
+                                MessageCatalogue.format(locale, "operator.actions.settings.explain_conflict", Map.of()),
+                                done));
         }
     }
 
@@ -1774,7 +1804,8 @@ public final class ConfigCommand implements Callable<Integer> {
                                                                             "operator.consents.keep_prompt", Map.of())),
                                     CONSENTS_LABEL,
                                     MessageCatalogue.format(locale, "operator.consents.withdraw_confirm_help",
-                                                        Map.of("keep", keep))));
+                                                        Map.of("keep", keep)),
+                                    withdrawn));
             }
         }
 

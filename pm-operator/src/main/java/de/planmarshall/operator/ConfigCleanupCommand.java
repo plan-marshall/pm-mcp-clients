@@ -48,6 +48,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
     static final int NEVER = -1;
 
     private static final String VALUE = "value";
+    private static final String RECORDED_KEY = "operator.cleanup.recorded";
     private static final String DURATIONS_EXPLAIN_KEY = "operator.cleanup.durations.explain";
     private static final int RECORD_KEPT = -1;
 
@@ -288,7 +289,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                     MessageCatalogue.format(locale, DURATIONS_EXPLAIN_KEY, Map.of()));
                 if (PromptKeys.BY_ENTER.equals(answer)) {
                     // The rows above are the ones recorded: Enter is the confirmation of what they show.
-                    return changes.isEmpty() ? 0 : record(out, locale, settings, changes);
+                    return changes.isEmpty() ? 0 : recordDurations(out, locale, settings, changes);
                 }
                 if (drop.equals(answer)) {
                     return deleteProjectDurations(out, locale);
@@ -378,10 +379,10 @@ final class ConfigCleanupCommand implements Callable<Integer> {
             }
             return edit(out, locale, settings, durations, changes);
         }
-        return record(out, locale, settings, changes);
+        return recordDurations(out, locale, settings, changes);
     }
 
-    private int record(PrintWriter out, String locale, MachineSettingsRecord settings, Map<String, Integer> changes)
+    private int recordDurations(PrintWriter out, String locale, MachineSettingsRecord settings, Map<String, Integer> changes)
                         throws IOException {
         if (project == null) {
             var recorded = recordMachine(out, locale, settings, changes);
@@ -391,7 +392,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
             if (recorded != 0) {
                 return recorded;
             }
-            out.println(MessageCatalogue.format(locale, "operator.cleanup.recorded",
+            out.println(MessageCatalogue.format(locale, RECORDED_KEY,
                                 Map.of("what", whatOf(locale, changes))));
             out.flush();
             return 0;
@@ -490,7 +491,18 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                                 OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null),
                                 OperatorUrlUtil.appendScope(write, project, null), key, "",
                                 "operator.config.set_failed");
-            var outcome = ConfigCommand.writeWithRevision(context, change, false, entry.getValue(), noInput);
+            ConfigCommand.WriteOutcome outcome;
+            try {
+                outcome = ConfigCommand.writeWithRevision(context, change, false, entry.getValue(), noInput,
+                                    !applied.isEmpty());
+            } catch (StartPrompt.StartLeftException left) {
+                // What was recorded before the conflict that was left stays recorded, and is said.
+                if (!applied.isEmpty()) {
+                    out.println(MessageCatalogue.format(locale, RECORDED_KEY, Map.of("what", whatOf(locale, applied))));
+                    out.flush();
+                }
+                throw left;
+            }
             if (outcome == ConfigCommand.WriteOutcome.FAILED) {
                 return PmOperator.EXIT_FAILURE;
             }
@@ -504,8 +516,7 @@ final class ConfigCleanupCommand implements Callable<Integer> {
             }
         }
         if (!applied.isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "operator.cleanup.recorded",
-                                Map.of("what", whatOf(locale, applied))));
+            out.println(MessageCatalogue.format(locale, RECORDED_KEY, Map.of("what", whatOf(locale, applied))));
         }
         if (!kept.isEmpty()) {
             // The runtime kept its own value, never the one this run tried to write.

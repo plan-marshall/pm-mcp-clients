@@ -122,12 +122,12 @@ class NumberedNeedsTest {
     }
 
     /** A page whose first item asks for the setup of a project, the second for an act on an epic. */
-    private static String pageWithoutPlans(String project, String epic) {
+    private static String pageWithoutPlans(String project, String epic, String question) {
         return """
                             {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":2,"items":[
-                              {"kind":"decision","link":"/api/v1/projects/%s/workspace/decisions/Q-031","project":{"id":"%s","title":"%s"},"blocks":"setup"},
+                              {"kind":"decision","link":"/api/v1/projects/%s/workspace/decisions/%s","project":{"id":"%s","title":"%s"},"blocks":"setup"},
                               {"kind":"held","link":"/api/v1/epics/%s","epic":{"id":"%s","title":"%s"},"blocks":"epic"}]}
-                            """.formatted(project, project, project, epic, epic, epic);
+                            """.formatted(project, question, project, project, epic, epic, epic);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -136,11 +136,12 @@ class NumberedNeedsTest {
     void lineWithoutAPlan(String verb) throws Exception {
         var project = Generators.letterStrings(5, 9).next();
         var epic = Generators.letterStrings(10, 14).next();
+        var question = "Q-" + Generators.integers(100, 999).next();
         var runtime = RuntimeFixture.create();
         PmOperatorTest.writeLiveRecord(runtime);
         runtime.start((request, response) -> {
             if ("/api/v1/machine/needs-operator".equals(request.target())) {
-                response.json(200, pageWithoutPlans(project, epic));
+                response.json(200, pageWithoutPlans(project, epic, question));
             } else {
                 response.send(404, null, "");
             }
@@ -152,7 +153,7 @@ class NumberedNeedsTest {
             var context = new OperatorContext(runtime.environment(), tempDir, true,
                                 ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
             var items = List.of(
-                                new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/projects/" + project + "/workspace/decisions/Q-031",
+                                new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/projects/" + project + "/workspace/decisions/" + question,
                                                     new WorkLocation(project, project, null), null, null, null, "setup"),
                                 new NeedsOperatorItem(NeedsOperatorKind.HELD, "/api/v1/epics/" + epic, null,
                                                     new WorkLocation(epic, epic, null), null, null, "epic"));
@@ -170,7 +171,7 @@ class NumberedNeedsTest {
                                 () -> assertNull(held, "an epic is no plan"),
                                 () -> assertNull(beyond, "the list has two lines"),
                                 () -> assertTrue(text.contains("Line 1 asks for something else. Its command is: answer "
-                                                    + project + "/Q-031"), text),
+                                                    + project + "/" + question), text),
                                 () -> assertTrue(text.contains("Line 2 asks for something else. Its command is: epic " + epic), text),
                                 () -> assertTrue(text.contains("The list has no line 3; it ends at 2. Nothing was sent."), text));
         }

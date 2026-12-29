@@ -1081,7 +1081,7 @@ public final class OverviewFormatting {
         var projId = idOf(item.project());
 
         return switch (item.kind()) {
-            case DECISION, WAIVER -> decisionCommand(item.link(), planId, epicId);
+            case DECISION, WAIVER -> decisionCommand(item.link());
             case FINDINGS -> epicId != null ? List.of(CMD_EPIC, "findings", epicId) : List.of("reports");
             case SETUP -> projId != null ? List.of(PROJECT, KIND_SETUP, projId) : List.of(PROJECT, KIND_SETUP);
             case CREDENTIAL -> List.of("credentials");
@@ -1118,16 +1118,14 @@ public final class OverviewFormatting {
         return place != null && !place.id().isBlank() ? place.id() : null;
     }
 
-    private static List<String> decisionCommand(@Nullable String link, @Nullable String planId,
-                        @Nullable String epicId) {
+    private static List<String> decisionCommand(@Nullable String link) {
         var address = link == null ? null : DecisionRoutes.addressIn(link);
         if (address != null) {
             return List.of(CMD_ANSWER, address.scopeId() + "/" + address.questionId());
         }
-        // A link that names no decision opens the plan or the epic that asks, whose view names every open
-        // question with its answer command; only an item of neither opens the list of all questions, never
-        // a bare `answer` the verb refuses, nor an id another scope can have too.
-        return planId != null || epicId != null ? planOrEpicCommand(planId, epicId) : List.of("questions");
+        // A link that names no decision in a scope opens the list of the open questions, never a bare
+        // `answer` the verb refuses, nor an id another scope can have too.
+        return List.of("questions");
     }
 
     /**

@@ -751,8 +751,9 @@ public final class PmConsole {
 
     /** A number whose line the verb does not act on is answered with what is true of it; nothing is sent. */
     private @Nullable String refuseNumber(String key, Map<String, ?> args, PrintWriter out, Terminal terminal) {
+        // A command of the line can carry an id the runtime served: no control sequence of it reaches the terminal.
         out.println(OperatorStyle.of(context, terminal).paint(Style.Role.ATTENTION,
-                            Glyphs.CROSS + " " + MessageCatalogue.format(locale(), key, args)));
+                            Glyphs.CROSS + " " + OutputSafety.stripControlSequences(MessageCatalogue.format(locale(), key, args))));
         out.flush();
         return null;
     }

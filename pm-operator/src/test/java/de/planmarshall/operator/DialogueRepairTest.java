@@ -67,7 +67,7 @@ class DialogueRepairTest {
         Files.createDirectories(fixture.paths().stateDir());
         Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid() + ",\"start_instant\":\""
                             + self.info().startInstant().orElseThrow() + "\"}");
-        fixture.writeToken("test-token");
+        fixture.writeToken(Generators.letterStrings(12, 20).next());
         screen = VirtualScreenTerminal.create(160, 40);
         out = new StringWriter();
         err = new StringWriter();
@@ -225,7 +225,7 @@ class DialogueRepairTest {
                 } else if (path.endsWith("/decomposition") || checked && path.endsWith("/decomposition/check")) {
                     response.json(200, cut);
                 } else if (path.endsWith("/decomposition/commit")) {
-                    response.json(409, "{\"error\":\"conflict\",\"message\":\"changed\"}");
+                    response.json(409, "{\"error\":\"conflict\",\"message\":\"" + Generators.letterStrings(4, 12).next() + "\"}");
                 } else {
                     response.send(404, null, "");
                 }

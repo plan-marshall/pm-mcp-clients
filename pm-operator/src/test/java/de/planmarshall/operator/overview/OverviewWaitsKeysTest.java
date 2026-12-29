@@ -160,7 +160,7 @@ class OverviewWaitsKeysTest {
         @CsvSource(delimiter = '|', value = {
                             "decision with its link | decision | \"link\":\"/api/v1/plans/fix-relay/decisions/Q-71\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/fix-relay/decisions/Q-71",
                             "waiver with its link | waiver | \"link\":\"/api/v1/plans/fix-relay/decisions/W-72\",\"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/fix-relay/decisions/W-72",
-                            "decision of a plan | decision | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/PLAN/process",
+                            "decision of a plan | decision | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/decisions",
                             "hold of a plan | held | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/PLAN/process",
                             "failed landing of a plan | landing_failed | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/PLAN/process",
                             "stalled plan | stalled | \"plan\":{\"id\":\"PLAN\",\"title\":\"Waiting plan\"} | /api/v1/plans/PLAN/process",

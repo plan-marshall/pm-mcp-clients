@@ -486,7 +486,8 @@ class ExitCodesTest {
             } else if ("/api/v1/reports".equals(target)) {
                 response.json(200, "{\"unread_count\":0,\"items\":[]}");
             } else if ("/api/v1/config".equals(target)) {
-                response.json(200, "[{\"key\":\"web.port\",\"value\":7420,\"origin\":\"machine\",\"revision\":4}]");
+                response.json(200, "[{\"key\":\"web.port\",\"value\":" + Generators.integers(1024, 65_535).next()
+                                    + ",\"origin\":\"machine\",\"revision\":" + Generators.integers(1, 99).next() + "}]");
             } else if (decision.equals(target) && get) {
                 response.json(200, test.decision());
             } else if (target.startsWith(decision + "/")) {

@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -72,6 +73,8 @@ import de.planmarshall.operator.tui.TerminalCapability;
 public final class EntryFlow {
 
     static final int DEFAULT_WEB_PORT = 7420;
+    /** The two ways in the entry question offers: the web app and here. */
+    private static final List<String> WHERE_CHOICES = List.of("w", "h");
     private static final int MAX_PORT = 65_535;
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final String LOOPBACK_URL_PREFIX = "http://127.0.0.1:";
@@ -514,14 +517,19 @@ public final class EntryFlow {
     }
 
     private static boolean isWhereChoice(String answer) {
-        return "w".equals(answer) || "h".equals(answer);
+        return WHERE_CHOICES.contains(answer);
     }
 
     private static String notOfferedWhere(String locale, String answer, @Nullable String line, boolean isSsh) {
         if ("?".equals(answer)) {
             return MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of());
         }
-        var offered = (isSsh ? "Enter, h, w, " : "Enter, w, h, ") + ChoicePrompt.leaveKey(locale) + ", ?";
+        // The keys that are taken, the preselected one first: the same list the answer is matched against.
+        var preselected = preselectedWhere(isSsh);
+        var offered = "Enter, " + preselected + ", "
+                            + WHERE_CHOICES.stream().filter(choice -> !choice.equals(preselected))
+                                                .collect(Collectors.joining(", "))
+                            + ", " + ChoicePrompt.leaveKey(locale) + ", ?";
         return MessageCatalogue.format(locale, "operator.dialogue.not_offered", Map.of(
                             "input", TerminalSanitizer.sanitizeLine(line), "offered", offered));
     }

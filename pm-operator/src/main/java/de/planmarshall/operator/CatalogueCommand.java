@@ -249,11 +249,6 @@ public final class CatalogueCommand implements Callable<Integer> {
         var parsed = parseValue(value);
         var shown = display(parsed);
         if (memberView != null && memberView.hostDeciding() && !yes) {
-            if (!context.isInteractiveTerminal()) {
-                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", "--yes")));
-                out.flush();
-                return StartPrompt.EXIT_NOT_FINISHED;
-            }
             if (!confirm(out, locale, key, member, shown)) {
                 out.println(MessageCatalogue.format(locale, "operator.catalogue.not_confirmed", Map.of()));
                 out.flush();
@@ -327,12 +322,12 @@ public final class CatalogueCommand implements Callable<Integer> {
         try (var lease = context.openTerminal()) {
             var question = MessageCatalogue.format(locale, "operator.catalogue.confirm", Map.of(
                                 KEY_CATALOGUE, catalogue, KEY_KEY, key, KEY_MEMBER, member, KEY_VALUE, value));
-            var yes = MessageCatalogue.format(locale, "operator.key.yes", Map.of());
+            var yesKey = MessageCatalogue.format(locale, "operator.key.yes", Map.of());
             var keys = PromptKeys.of(locale).lead(question)
-                                .key(yes, MessageCatalogue.format(locale, "operator.dialogue.yes", Map.of()))
+                                .key(yesKey, MessageCatalogue.format(locale, "operator.dialogue.yes", Map.of()))
                                 .onEnter(MessageCatalogue.format(locale, "operator.key.no", Map.of()),
                                                     MessageCatalogue.format(locale, "operator.dialogue.no", Map.of()));
-            return yes.equals(StartPrompt.on(context, out, lease.terminal(), locale).askOnce(keys,
+            return yesKey.equals(StartPrompt.on(context, out, lease.terminal(), locale).askOnce(keys,
                                 "operator.dialogue.label.act",
                                 MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of())));
         }
