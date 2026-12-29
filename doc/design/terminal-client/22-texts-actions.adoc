@@ -351,16 +351,28 @@ the area `operator`:
 |Beende {epic}? Es wird als abgebrochen archiviert{plans, select, with {, und seine oben genannten Pläne werden mit ihm abgebrochen} keep {; seine oben genannten Pläne laufen ohne es weiter} other {}}.
 
 |`operator.actions.hold.confirm_accept`
-|its digest is recorded anew and the plan goes on with it; this cannot be undone
-|der Digest wird neu aufgezeichnet, und der Plan läuft damit weiter; das lässt sich nicht rückgängig machen
+|its digest is recorded anew and {kind, select, epic {the epic} other {the plan}} goes on with it; this cannot be undone
+|der Digest wird neu aufgezeichnet, und {kind, select, epic {das Epic} other {der Plan}} läuft damit weiter; das lässt sich nicht rückgängig machen
+
+|`operator.actions.hold.confirm_cancel_run`
+|The runs of the head are cancelled on the provider, and {kind, select, epic {the epic} other {the plan}} takes the cancelled run as a failed one. This cannot be undone.
+|Die Läufe des Heads werden beim Anbieter abgebrochen, und {kind, select, epic {das Epic} other {der Plan}} nimmt den abgebrochenen Lauf als fehlgeschlagenen. Das lässt sich nicht rückgängig machen.
+
+|`operator.actions.hold.confirm_end_plan`
+|Ends plan {plan}; it cannot be continued. The epic stays held until you unblock it.
+|Beendet Plan {plan}; er lässt sich nicht fortsetzen. Das Epic bleibt aufgehalten, bis du löst, was es aufhält.
+
+|`operator.actions.hold.confirm_end_plan_unnamed`
+|Ends the plan; it cannot be continued. The epic stays held until you unblock it.
+|Beendet den Plan; er lässt sich nicht fortsetzen. Das Epic bleibt aufgehalten, bis du löst, was es aufhält.
 
 |`operator.actions.hold.confirm_unknown`
 |Send {action}? This version does not know what it does.
 |{action} senden? Diese Version kennt die Wirkung nicht.
 
 |`operator.actions.hold.consent_explain`
-|Yes sends the act, and it cannot be taken back; no sends nothing, and the hold stays.
-|Ja sendet die Handlung, und sie lässt sich nicht zurücknehmen; Nein sendet nichts, und der Plan bleibt aufgehalten.
+|Yes sends the act, and it cannot be taken back; no sends nothing, and {kind, select, epic {the epic} other {the plan}} stays held.
+|Ja sendet die Handlung, und sie lässt sich nicht zurücknehmen; Nein sendet nichts, und {kind, select, epic {das Epic} other {der Plan}} bleibt aufgehalten.
 
 |`operator.actions.hold.goes_on`
 |{plan} goes on with the change
@@ -376,7 +388,7 @@ the area `operator`:
 
 |`operator.actions.hold.left_held`
 |Left what holds {plan}. It is still held.
-|Du hast verlassen, was {plan} hält. Es hält ihn noch.
+|Du hast verlassen, was {plan} hält. Es wird noch aufgehalten.
 
 |`operator.actions.review.keep_as`
 |Keep {item}

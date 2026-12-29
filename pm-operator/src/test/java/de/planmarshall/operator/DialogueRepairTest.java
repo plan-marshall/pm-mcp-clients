@@ -329,7 +329,7 @@ class DialogueRepairTest {
             assertAll(
                                 () -> assertEquals(3, code, text() + err),
                                 () -> assertTrue(text().replaceAll("\\s+", " ").contains(
-                                                                        "Yes sends the act, and it cannot be taken back; no sends nothing, and the hold stays."),
+                                                                        "Yes sends the act, and it cannot be taken back; no sends nothing, and the plan stays held."),
                                                     text()),
                                 () -> assertEquals(2, text().split("n\\) no   q\\) leave   \\?", -1).length - 1, text()),
                                 () -> assertEquals(List.of(), bodies(server, "POST", "/resolve")));
