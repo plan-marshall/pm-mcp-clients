@@ -55,6 +55,7 @@ The input of the epic is planned. Every point below was looked up in the staged 
 | The document changes of 2026-12-28 and 2026-12-29 (#1023, #1036, #1041; documentation #299 to #304; core), revisited on the operator's word in the session of `ui-improvements-2` | 7, 8, 9, 11, 12, 13, 16, 17, 19, 21; T-2 to the running 4 through its mailbox; `kit` and two verbs without a design stay in the Watch | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 004 |
 | Consents to updates (#1044, core #1343, documentation #308), staged on the operator's word of 2026-12-29 | 12 (contract, mock, web app), 17 and 18 (terminal), 13 (walk of UC-SYS-1); the kit's part stays in the Watch | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 006, and `agent-supply-chain-ingestion-2026-12-29`, 001 (#1045), staged as one change |
 | A refused catalogue file, and a plan that waits for something nobody recorded (documentation #309, the operator's decisions of 2026-12-29), staged on the operator's "drain" | the file: 21 (contract, mock, terminal); the time: the running 4 through its mailbox (contract, mock, sentence), else 8, and the screens in 8 and 17 | inbox, sender `doc-review-2026-12-29`, 001 (#1047) |
+| What PLAN-3 of `ui-improvements-2` left (#1040, landed 2026-12-29) | 7, 8, 9, 11, 25 | `inbox/archive/`, sender `ui-improvements-2-orchestrator`, 008 |
 | The recording limit of the local speech model, tasks 1 and 2 of its package (staged on the operator's word, 2026-12-28) | 9 (contract, mock, web app) and 18 | `doc/plans/voice-local-limit.adoc` |
 
 ### From the landing of PLAN-43
@@ -203,6 +204,12 @@ On the operator's word ("yes"). Nine read-only sub-agents located 776 findings i
 
 - Handed over by `ui-improvements-2`, waiting for the daemon or core: an epic's count of running plans (the terminal counts those inside the epic only, `OverviewFormatting.java:212`, the web app also those beside it); `landing_failed` of a short landing, which nothing writes yet; a chat about ended work against a real runtime. Trigger: the daemon serves them.
   [keep: owed_outside — handed over 2026-12-29]
+
+- Asks from the landing of PLAN-3 of `ui-improvements-2`, not filed: does a real runtime serve the chats of a register, an item and a draft, and does it apply an accepted proposal to the item's disposition; a member of the review's item for "changed in the chat". Trigger: the next request to core or the documentation, on the operator's word.
+  [keep: owed_outside — the runtime is not here]
+
+- The tree of `ui-improvements-2` is closed but not archived, because unfinished specs of this epic name files below it (17 on 2026-12-29). Trigger: no unfinished spec names it any more; then tell the operator that it can be archived.
+  [keep: open_item — waits for the specs]
 
 - Checks only a person can do, at the end of the web and the terminal plans (the operator, 2026-12-15): VD-V-10 and the tasks T1 to T5 with a person who has not seen the app; CLI-VD-V-07, CLI-UX-V-07, CLI-CC-V-07 and CLI-CC-V-03; UX-V-08 and CC-V-04; one look at the rail, the palette, the plan tree and the designer at 1440, 1024 and 390 px in both languages and themes, with the speed of the designer's editor in a long text. Trigger: PLAN-UI3-13 and PLAN-UI3-22 have landed.
   [keep: open_item — needs a person]

@@ -21,7 +21,7 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
      - WR2-336 (polish): /projects/onboarding, step bar: The ten steps wrap to two or three lines, each step with its own short underline, inside a white band.
    - Handed over by `ui-improvements-2` on 2026-12-29, read again in the code at `fea1e09e3`:
      - The step prints the reason a chat is not offered (`chat_disabled_reason`) as if it were a message key, so a closed reason code is shown raw (`ProjectOnboardingView.svelte:136`). It gets words.
-     - The chat of the setup, `chat.adoc`: the chat of the question the setup waits on, beside the step; today the page draws a dialog of its own and sends through `applyStep('chat')`. **Only once the contract's owner has said how the state of a setup names its question** (the question is not filed). Until then the dialog stays, and WC-034 and WC-177 are repaired in it.
+     - The chat of the setup, `chat.adoc`: the chat of the question the setup waits on, beside the step; today the page draws a dialog of its own and sends through `applyStep('chat')`. **Only once the contract's owner has said how the state of a setup names its question** (asked in documentation #311, S-2). Until then the dialog stays, and WC-034 and WC-177 are repaired in it.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -99,6 +99,10 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
      - WR2-311 (polish): Decomposition, a check that fails: The reason stands twice in each card and once more in the banner; the mark and the red dot say the same.
      - WR2-097 (minor): Decomposition in German: "draft" stands untranslated beside German words.
      - WR2-099 (minor): Decomposition, dialog of "Add a plan…" and "Edit…": "Add a plan…" asks "What should change in the new plan?", in German "Was soll sich an der neue Plan ändern?", which is wrong grammar.
+   - From the landing of PLAN-3 of `ui-improvements-2` (#1040, read there at `f1ad6ba00`, not run):
+     - (minor) A read and an act that bring the same revision are not ordered (`StartView.svelte:1283-1296`, `EpicDecompositionView.svelte:276-286`, `display/cutFreshness.ts`): after _Accept_ and an instruction at once, the page can show the older cut while _Agree_ commits the newer. The test at `StartView.test.ts:991` uses `revision + 2`, which the mock never sends for an instruction.
+     - (minor) The acts of the draft's chat show no count of the replies that arrived while it was hidden: the figure is there (`StartView.svelte:515`, `EpicDecompositionView.svelte:124`), the badge is missing. Rows of the draft have no mark `changed in the chat`.
+     - (polish) A failed read after _Accept_ replaces the page and its chat with the error (`EpicDecompositionView.svelte:290-294`); the error of an overtaken read stays beside the newer draft (`StartView.svelte:1297-1300`).
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
@@ -139,6 +143,8 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
      - WC-202 (minor): Reordering favourites says nothing and does not keep the focus
      - WC-203 (minor): The project page's tabs have no tab panels, and the tablist is named like its first tab
      - WC-269 (polish): Unkeyed and index-keyed lists
+   - From the landing of PLAN-3 of `ui-improvements-2` (#1040, read there at `f1ad6ba00`, not run):
+     - (minor) `StartView.instructDecomposition` (`:1303-1339`) has no guard for the entry: an answer for entry A lands in entry B. It is the rest of WC-129, whose other part is done.
    - Left by PLAN-UI3-6, `.plan/orchestrator/ui-improvements-3/landings/PLAN-UI3-6.md`:
      - `.project-page` is still sticky with `calc(100vh - …)` and its own scroll inside a column that scrolls (`ProjectExplorerView.svelte:2355-2361`): two nested scrollbars on a long project page from 1024 px.
      - The step _choose_ of the start still has a foot that holds only "⋯" (rest of WR2-337); `components.adoc` says every way on stands in the foot.
@@ -157,7 +163,9 @@ From a project to a plan or an epic: what is recorded, what it is called, whethe
 - The German words of a project are "eintragen" and "austragen".
 - **Forms that hold typed text** guard their leaving with `createForm` and `UnsavedChangesGuard` (`components-fields.adoc:115`), as in PLAN-UI3-10.
 - WC-015 is repaired by PLAN-40 of `ui-improvements-2`: `EpicDecompositionView.svelte:66` follows `epic.decomposition_changed` (read at `fea1e09e3`).
-- PLAN-3 of `ui-improvements-2` moves the page of _Decompose again_ onto `WizardPage` and gives it its chat; deliverable 6 then works on its cards, and WC-111 is settled there.
+- PLAN-3 of `ui-improvements-2` has landed (#1040): the page of _Decompose again_ stands on `WizardPage` and has its chat. WC-111 is done as to template and chat; look at its `h1`. WC-016 and WC-020 are still open. Lines moved: `StartView` `:1361` to `:1436`, `:1441` to `:1516`, `:705` to `:744`; `EpicDecompositionView` `:66` to `:159`.
+- Both points on `StartView` are repaired here, before PLAN-UI3-23 changes its syntax.
+- `StartView.hideStartChat` (`:558-562`) does not return the focus on a wide window (WC-055): the plan that runs first, this one or PLAN-UI3-7, repairs it.
 - An ended row without an id is plain text, not a link that leads nowhere (left by PLAN-UI3-6). The grey _Add a plan_ of a project that is not ready keeps no visible sentence, as the design says.
 
 ## Standing Constraints
@@ -266,7 +274,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-UI3-6
-- Starts after PLAN-3 of `ui-improvements-2` has landed, which changes the start and the decomposition. The line above cannot name a plan of another epic.
+- PLAN-3 of `ui-improvements-2`, which changed the start and the decomposition, has landed (#1040).
 
 ## Hand-Off Command
 
