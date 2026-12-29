@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import { t } from '../i18n';
   import Button from '../components/Button.svelte';
   import Dialog from '../components/Dialog.svelte';
@@ -10,6 +10,14 @@
   import ErrorState from '../components/ErrorState.svelte';
   import EmptyState from '../components/EmptyState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import Chat from '../components/Chat.svelte';
+  import WizardPage from '../templates/WizardPage.svelte';
+  import { watchApplied } from '../chat/appliedWatch';
+  import { returnFocusAfterChat } from '../chat/focus';
+  import { chatStoreFor, releaseChatStore } from '../chat/registry';
+  import type { ChatStore } from '../chat/store';
+  import type { ChatTarget } from '../chat/types';
+  import { replacesCut } from '../display/cutFreshness';
   import { errorCodeOf, missingObjectCodeOf } from '../api/errors';
   import {
     apiClient,
@@ -19,7 +27,13 @@
     type EpicResource,
     type StagedPlanRecord,
   } from '../api/client';
-  import { runtimeStore, navigateTo, openAddress, openLensList } from '../stores/runtime';
+  import {
+    runtimeStore,
+    navigateTo,
+    openAddress,
+    openLensList,
+    setChatOpen,
+  } from '../stores/runtime';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
   import { uniqueId } from '../utils/uniqueId';
 
@@ -56,6 +70,85 @@
   /** The id of the hint that says the change stays, which the closing act is described by. */
   const closeHintId = uniqueId('read-back-hint');
 
+  /**
+   * Whether the cut is committed: here, or before it was read (on another device, before a reload).
+   * A committed cut is no draft and has no chat.
+   */
+  let cutCommitted = $derived(committed !== null || cut?.status === 'commit');
+
+  /**
+   * The chat about the draft stands in the page's side column while the address says `chat=open`
+   * and a draft is shown that can still change (`chat.adoc#placement`).
+   */
+  let chatShown = $derived(
+    ($runtimeStore.chatOpen ?? false) && cut !== null && loadError === null && !cutCommitted,
+  );
+  /** The act that opened the chat, which takes the focus back when the chat is hidden. */
+  let chatOpener: HTMLElement | null = null;
+
+  /**
+   * The store of the draft's chat. The page holds it from the chat's first open, not the `Chat`
+   * component (`chat.adoc#placement`): a hidden chat keeps its stream, and a proposal that is
+   * applied while it is hidden is still told to the page, which reads the draft and its checks.
+   */
+  let chatStore = $state.raw<ChatStore | null>(null);
+  let chatStoreTarget: ChatTarget | null = null;
+  let endChatWatch: (() => void) | null = null;
+
+  /** Holds, connects and watches the store of this epic's draft chat. */
+  function holdChatStore(): void {
+    if (chatStore !== null || !epicId) return;
+    const target: ChatTarget = { kind: 'decomposition', id: epicId };
+    const store = chatStoreFor(target);
+    chatStoreTarget = target;
+    chatStore = store;
+    endChatWatch = watchApplied(store, () => void load(false));
+    void store.connect({ turnId: $runtimeStore.chatTurn });
+  }
+
+  /** Releases the store of the draft's chat, with its stream and its watch. */
+  function releaseChat(): void {
+    endChatWatch?.();
+    endChatWatch = null;
+    if (chatStore !== null && chatStoreTarget !== null) {
+      releaseChatStore(chatStoreTarget, chatStore);
+    }
+    chatStore = null;
+    chatStoreTarget = null;
+  }
+
+  $effect(() => {
+    if (chatShown) untrack(holdChatStore);
+  });
+  $effect(() => {
+    chatStore?.setVisible(chatShown);
+  });
+  // A committed cut is no draft: its chat goes, also when it was hidden.
+  $effect(() => {
+    if (cutCommitted) untrack(releaseChat);
+  });
+
+  /** Opens the chat about the draft, replacing the address. */
+  function openChat(event: Event): void {
+    chatOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    setChatOpen(true);
+  }
+
+  /** The page's element, in which the chat act is found when the address opened the chat. */
+  let pageElement = $state<HTMLElement | null>(null);
+
+  /** Hides the chat, replacing the address without `chat`; the focus returns to its act. */
+  function hideChat(): void {
+    setChatOpen(false);
+    void returnFocusAfterChat(
+      chatOpener,
+      () => pageElement?.querySelector<HTMLElement>('[data-act="chat"]') ?? null,
+    );
+    chatOpener = null;
+  }
+
+  /** Whether the page was left: a late answer then reads nothing. */
+  let destroyed = false;
   let unsubscribeEvents: (() => void) | null = null;
   let loadedFor = '';
   /** The epic whose title this view has read, so a failed or superseded read is retried. */
@@ -90,6 +183,8 @@
    * the new epic's id.
    */
   function resetForSwitch(): void {
+    visit += 1;
+    releaseChat();
     cut = null;
     committed = null;
     readBack = null;
@@ -110,6 +205,8 @@
   }
 
   onDestroy(() => {
+    destroyed = true;
+    releaseChat();
     // A read still in flight belongs to the view that is going away: advancing the generation makes
     // its continuation return before it writes a title, then the tab's name is dropped.
     loadGeneration += 1;
@@ -131,12 +228,17 @@
     openAddress({ route: 'overview', project, group: 'epic' });
   }
 
+  /** Counts the visits of an epic: a switch starts a new one, also back to the epic before. */
+  let visit = 0;
+
   async function load(initial = false) {
     if (!epicId) return;
     // The epic this load serves, captured before any await: the route may change while a read
     // runs, and a late answer must never be stored as the new epic's project.
     const targetId = epicId;
     const generation = ++loadGeneration;
+    // The visit of the epic this load serves: a read of an earlier visit of the same epic is dropped.
+    const visited = visit;
     if (initial) isLoading = true;
     loadError = null;
     try {
@@ -170,8 +272,21 @@
         }
       }
       const nextCut = await apiClient.getDecomposition(projectId, targetId);
-      if (generation !== loadGeneration) return;
+      // The cut of the epic that is shown is ordered by its revision, not by which read started
+      // last: an earlier read can bring the newer cut. An answer for another epic is dropped.
+      if (targetId !== epicId || visited !== visit || destroyed) return;
+      if (!replacesCut(cut, nextCut)) return;
+      // Two reads of one revision can differ in their checks: there the read that started last counts.
+      if (
+        cut?.epic_id === nextCut.epic_id &&
+        cut.revision === nextCut.revision &&
+        generation !== loadGeneration
+      ) {
+        return;
+      }
       cut = nextCut;
+      // A committed cut has no chat: an address that still names one stops naming it.
+      if (nextCut.status === 'commit' && $runtimeStore.chatOpen) setChatOpen(false);
     } catch (err: unknown) {
       if (generation !== loadGeneration) return;
       // Only the epic's own read says that there is no such epic; its cut may be missing alone.
@@ -311,7 +426,8 @@
 
   async function acceptReadBack(): Promise<void> {
     if (!readBack) return;
-    cut = readBack.after;
+    // A cut read meanwhile may be newer than the one the read-back was made from.
+    if (replacesCut(cut, readBack.after)) cut = readBack.after;
     readBack = null;
     // An edit can resolve a check: re-run the server's checks so the commit gate follows the
     // changed plan instead of the findings of the cut before the edit. The epic this check serves
@@ -323,7 +439,7 @@
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
-      cut = checked;
+      if (replacesCut(cut, checked)) cut = checked;
     } catch (err: unknown) {
       if (generation === actionGeneration) errorMessage = errorCodeOf(err);
     } finally {
@@ -346,11 +462,13 @@
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
       if (generation !== actionGeneration) return;
-      cut = checked;
+      if (replacesCut(cut, checked)) cut = checked;
       if (everyCheckPasses(checked)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
         if (generation !== actionGeneration) return;
         committed = committedCut;
+        // A committed draft has no chat: the address stops naming one.
+        if (!destroyed && $runtimeStore.chatOpen) setChatOpen(false);
       }
     } catch (err: unknown) {
       if (generation === actionGeneration) errorMessage = errorCodeOf(err);
@@ -420,7 +538,22 @@
   <VoiceInput target={field} project={projectId || undefined} subject={instructPlanId ?? ''} />
 {/snippet}
 
-<div class="decomposition" data-testid="epic-decomposition">
+{#snippet draftChat()}
+  {#if chatStore}
+    <Chat
+      subject={{ kind: 'decomposition', id: epicId, title: $t('decomposition.title', { epic: epicId }) }}
+      scope="draft"
+      project={projectId || null}
+      store={chatStore}
+      turnId={$runtimeStore.chatTurn}
+      hideAct={false}
+      onhide={hideChat}
+    />
+  {/if}
+{/snippet}
+
+<WizardPage side={draftChat} sideOpen={chatShown} onHideSide={hideChat}>
+<div class="decomposition" data-testid="epic-decomposition" bind:this={pageElement}>
   {#if isLoading}
     <div class="decomposition__loading">
       <Skeleton shape="card" rows={3} label={$t('decomposition.loading')} />
@@ -579,6 +712,16 @@
       >
         {$t('decomposition.draft_again')}
       </Button>
+      {#if !cutCommitted}
+        <Button
+          variant="secondary"
+          data-testid="decomposition-chat"
+          data-act="chat"
+          onclick={openChat}
+        >
+          {$t('decomposition.chat')}
+        </Button>
+      {/if}
       <span class="checks" data-testid="decomposition-checks">
         {everyCheckPasses(cut)
           ? $t('decomposition.checks_pass')
@@ -610,6 +753,7 @@
     </div>
   {/if}
 </div>
+</WizardPage>
 
 <Dialog
   open={instructOpen}
@@ -647,10 +791,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    padding: var(--space-4) var(--space-6);
-    background-color: var(--color-bg-app);
     color: var(--color-text-primary);
-    min-height: 100%;
   }
 
   .decomposition__loading,

@@ -33,6 +33,7 @@
   import Chat from '../components/Chat.svelte';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
+  import { replacesCut } from '../display/cutFreshness';
   import type { ChatStore } from '../chat/store';
   import { isChatEndedState, type ChatTarget } from '../chat/types';
   import RecipeReadyView from './RecipeReadyView.svelte';
@@ -271,8 +272,25 @@
     }
   }
 
-  /** The chat's subject: the entry the start opened. */
-  $: chatTarget = chatTargetOf(entry?.entry_id);
+  /**
+   * Whether a draft of the decomposition is shown that can still change. The epic exists by then
+   * (`createdId`): the draft was read for it.
+   */
+  $: draftShown =
+    step === 'decomposition' &&
+    decomposition !== null &&
+    !decompositionCommitted &&
+    // A cut that was committed before it was read here, on another device or before a reload, is
+    // no draft either.
+    decomposition.status !== 'commit' &&
+    createdId !== '';
+  /**
+   * The chat's subject: the draft while one is shown, else the entry the start opened; while the
+   * sources are collected the chat is the entry's.
+   */
+  $: chatTarget = draftShown
+    ? ({ kind: 'decomposition', id: createdId } as const)
+    : chatTargetOf(entry?.entry_id);
   /** `chat=open` opens the chat; the wizard owns the act that hides it (`navigation.adoc#side-columns`). */
   $: chatOpen = $runtimeStore.chatOpen ?? false;
   /**
@@ -280,7 +298,9 @@
    * already docked stays docked when a later source is screened (`entry.chat_available`).
    */
   $: chatDocked =
-    chatOpen && chatTarget !== null && (chatKeptDocked || (entry?.chat_available ?? false));
+    chatOpen &&
+    chatTarget !== null &&
+    (draftShown || chatKeptDocked || (entry?.chat_available ?? false));
   // Latch the continuous session as soon as the rule allows it, so an availability change cannot
   // hide a chat that is open; a hide or a new entry ends the latch.
   $: if (chatOpen && !chatKeptDocked && (entry?.chat_available ?? false)) {
@@ -450,7 +470,7 @@
    * @returns the subject's identity, so a new entry is seen as a new session
    */
   function chatTargetIdOf(target: ChatTarget | null): string {
-    return target === null ? '' : target.id;
+    return target === null ? '' : subjectKeyFor(target);
   }
 
   /**
@@ -473,7 +493,7 @@
       chatConnecting = null;
       unsubscribeChat?.();
       unsubscribeChat = null;
-      watchAppliedProposal(chatStore);
+      watchAppliedProposal(chatStore, target.kind === 'decomposition');
     }
     const store = chatStore;
     if (store === null || store === chatConnected) return;
@@ -482,12 +502,14 @@
   }
 
   /**
-   * Reads the entry again once the chat applied a description proposal, and keeps the count of the
-   * replies that arrived while the chat was hidden (`chat.adoc#placement`).
+   * Reads what the chat changed once it applied a proposal — the entry for a description, the draft
+   * with its checks for a change to the decomposition — and keeps the count of the replies that
+   * arrived while the chat was hidden (`chat.adoc#placement`).
    *
-   * @param store the entry's chat store
+   * @param store the chat store the page holds
+   * @param ofDraft whether the chat is about the draft of the decomposition
    */
-  function watchAppliedProposal(store: ChatStore): void {
+  function watchAppliedProposal(store: ChatStore, ofDraft: boolean): void {
     unsubscribeChat?.();
     unsubscribeChat = store.subscribe((value) => {
       chatHiddenReplies = value.hiddenReplies;
@@ -503,8 +525,28 @@
         return;
       }
       appliedProposal = proposal.turn_id;
-      void refresh();
+      if (ofDraft) {
+        // Only the draft on screen is read again: a store still held for a draft the page left
+        // never brings its step back.
+        if (draftShown) void loadDecomposition();
+      } else {
+        void refresh();
+      }
     });
+  }
+
+  /** Releases the chat store the page holds, with its stream and its subscription. */
+  function dropChatStore(): void {
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatStore = null;
+      chatStoreKey = '';
+      chatConnected = null;
+      appliedProposal = null;
+      chatHiddenReplies = 0;
+    }
+    unsubscribeChat?.();
+    unsubscribeChat = null;
   }
 
   /** Opens the start's chat in the wizard's side column, replacing the address. */
@@ -535,20 +577,17 @@
     unsubscribeEntry = null;
     // The chat belongs to the entry it was read for: a new entry never reuses the old store, or a
     // cached transcript or proposal turn could travel to it.
-    if (chatStore !== null) {
-      releaseChatStoreByKey(chatStoreKey, chatStore);
-      chatStore = null;
-      chatStoreKey = '';
-      chatConnected = null;
-      appliedProposal = null;
-      chatHiddenReplies = 0;
-    }
-    unsubscribeChat?.();
-    unsubscribeChat = null;
+    dropChatStore();
     // What the last creation answered belongs to the entry it was sent for.
     createUnknown = false;
     // A confirmation opened for the entry that was shown does not carry to the one now addressed.
     abandonOpen = false;
+    // Nor does its draft: the cut, its read-back and its commit belong to the entry that was shown.
+    decomposition = null;
+    showDecomposition = false;
+    decompositionReadBack = null;
+    decompositionError = '';
+    decompositionCommitted = false;
     void load(++entryGeneration);
   }
 
@@ -1233,9 +1272,30 @@
   async function loadDecomposition(): Promise<void> {
     showDecomposition = true;
     decompositionError = '';
+    // The epic and the entry the read is for: an answer that returns to another one is dropped.
+    // The entry is the addressed one, by its generation: the entry that is shown still names the
+    // one before while the read of the addressed one is on its way.
+    const forEpic = createdId;
+    const generation = entryGeneration;
+    const current = (): boolean =>
+      !destroyed && generation === entryGeneration && createdId === forEpic;
     try {
-      decomposition = await apiClient.getDecomposition(currentProject, createdId);
+      const read = await apiClient.getDecomposition(currentProject, forEpic);
+      if (!current()) return;
+      // An older cut than the one shown is dropped, whichever answer arrived first.
+      if (!replacesCut(decomposition, read)) return;
+      if (
+        read.status === 'commit' &&
+        chatStoreKey === subjectKeyFor({ kind: 'decomposition', id: createdId })
+      ) {
+        // The cut is committed and no draft any more: the store of its chat goes before the
+        // page turns to another one, and the address stops naming the chat that was the draft's.
+        dropChatStore();
+        if (!destroyed && chatOpen) setChatOpen(false);
+      }
+      decomposition = read;
     } catch (e) {
+      if (!current()) return;
       decompositionError = messageOf(e);
     }
   }
@@ -1256,7 +1316,8 @@
         instruction,
         action,
       });
-      decomposition = result;
+      // The answer of an instruction that a newer cut overtook does not replace that cut.
+      if (replacesCut(decomposition, result)) decomposition = result;
       let changed: ChangedPlan | null = null;
       if (planId) {
         changed = {
@@ -1285,10 +1346,18 @@
   async function commitDecomposition(): Promise<void> {
     busy = true;
     decompositionError = '';
+    // The entry the commit is for: an answer that returns to another entry changes nothing there.
+    const generation = entryGeneration;
     try {
       await apiClient.commitDecomposition(currentProject, createdId);
+      if (destroyed || generation !== entryGeneration) return;
       decompositionCommitted = true;
+      // A committed draft has no chat: its store and its stream go, and the address stops naming
+      // a chat.
+      dropChatStore();
+      if (chatOpen) setChatOpen(false);
     } catch (e) {
+      if (destroyed || generation !== entryGeneration) return;
       decompositionError = messageOf(e);
     } finally {
       busy = false;
@@ -1335,13 +1404,19 @@
   <div class="start-view__chat" data-testid="start-chat">
     {#if chatStore}
       <Chat
-        subject={{
-          kind: 'entry' as const,
-          id: entry?.entry_id ?? '',
-          title: entry?.title || entry?.entry_id || '',
-        }}
+        subject={draftShown
+          ? {
+              kind: 'decomposition' as const,
+              id: createdId,
+              title: createdTitle || createdId,
+            }
+          : {
+              kind: 'entry' as const,
+              id: entry?.entry_id ?? '',
+              title: entry?.title || entry?.entry_id || '',
+            }}
         project={currentProject || null}
-        scope="entry"
+        scope={draftShown ? 'draft' : 'entry'}
         archive={false}
         store={chatStore}
         turnId={$runtimeStore.chatTurn}

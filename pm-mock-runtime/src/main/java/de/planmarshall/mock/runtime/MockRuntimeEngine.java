@@ -83,6 +83,8 @@ import de.planmarshall.api.control.PlanSettingsRecord;
 import de.planmarshall.api.control.PlanSettingsUpdateRequest;
 import de.planmarshall.api.control.PlanSettingsUpdateResult;
 import de.planmarshall.api.control.PlanSettingsValue;
+import de.planmarshall.api.control.ReviewDisposition;
+import de.planmarshall.api.control.ReviewItemResource;
 import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.control.WorkRow;
@@ -1147,8 +1149,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * The hook through which a proposal applied in a chat changes its subject's resource: an entry's
-     * description replaces the entry's description, and a change to an epic's staged rows or to its
-     * decomposition draft moves the epic's decomposition on by one revision. A follow-up plan of ended
+     * description replaces the entry's description, a change to an epic's staged rows or to its
+     * decomposition draft moves the epic's decomposition on by one revision, and a change to one item of
+     * a register decides or rewrites that item of the epic's review. A follow-up plan of ended
      * work is not applied here: {@link #openFollowUp(ChatSubject, String)} opens its start before the
      * proposal is read. A plan's revision is accepted and queued, never applied here. A proposal its
      * subject's resource cannot take (an entry no longer open, no decomposition of the epic) changes
@@ -1164,6 +1167,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         } else if (subject.kind() == ChatSubjectKind.EPIC
                 && (applied.kind() == ProposalKind.ROWS || applied.kind() == ProposalKind.DRAFT)) {
             changed = applyEpicDecompositionChange(subject, applied.kind(), applied.after());
+        } else if (subject.kind() == ChatSubjectKind.EPIC && applied.kind() == ProposalKind.ITEM) {
+            changed = applyReviewItemChange(subject.id(), applied.below(), applied.after());
         } else {
             changed = true;
         }
@@ -1171,6 +1176,60 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             LOGGER.warn(MockRuntimeLogMessages.WARN.CHAT_PROPOSAL_NOT_APPLIED, applied.kind().wireValue(),
                     subject.kind().wireValue(), subject.id());
         }
+    }
+
+    /**
+     * Applies what the chat about one item of a register proposed to that item of the epic's review: the
+     * disposition it names decides the item. A text that is no disposition of a review changes nothing.
+     *
+     * @param epicId the epic
+     * @param below  the register and the item, as the chat's address names them below the epic
+     * @param after  the disposition after the change
+     * @return whether the review holds the item and took the change
+     */
+    private boolean applyReviewItemChange(String epicId, @Nullable String below, @Nullable String after) {
+        var separator = below == null ? -1 : below.indexOf('/');
+        if (below == null || separator < 1 || after == null || after.isBlank()) {
+            return false;
+        }
+        var disposition = ReviewDisposition.fromValue(after.strip());
+        if (disposition == null) {
+            return false;
+        }
+        var key = reviewKey(epicId, below.substring(0, separator));
+        var itemId = below.substring(separator + 1);
+        synchronized (controlLock) {
+            var review = controlReviews.get(key);
+            var item = review == null ? null : review.item(itemId);
+            if (review == null || item == null) {
+                return false;
+            }
+            var changed = changedInChat(item, disposition);
+            var items = review.items().stream()
+                    .map(held -> held.itemId().equals(itemId) ? changed : held).toList();
+            var decided = review.decided() + decidedCount(changed) - decidedCount(item);
+            controlReviews.put(key, new ReviewResource(review.reviewId(), review.epicId(), review.register(), items,
+                    decided, review.total(), review.state(), review.draftedPlan(), review.readBack()));
+            return true;
+        }
+    }
+
+    /**
+     * @param item        an item of a review
+     * @param disposition the disposition a chat's proposal gave it
+     * @return the item with that disposition and everything else as it was
+     */
+    private static ReviewItemResource changedInChat(ReviewItemResource item, ReviewDisposition disposition) {
+        return new ReviewItemResource(item.itemId(), item.register(), item.statement(), item.rules(), item.origin(),
+                item.trust(), disposition.value(), item.proposal(), item.version());
+    }
+
+    /**
+     * @param item an item of a review
+     * @return what the item adds to the review's count of decided items
+     */
+    private static int decidedCount(ReviewItemResource item) {
+        return item.disposition() == ReviewDisposition.OPEN ? 0 : 1;
     }
 
     @Override

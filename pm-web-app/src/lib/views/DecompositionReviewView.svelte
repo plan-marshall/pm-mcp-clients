@@ -328,9 +328,17 @@
       >
         {$t('start.decomposition.add')}
       </Button>
-      <Button variant="secondary" data-testid="decomposition-chat" disabled={busy} onclick={onChat}>
-        {$t('start.decomposition.chat')}
-      </Button>
+      {#if decomposition?.status !== 'commit'}
+        <!-- A cut that is committed is no draft: it has no chat. -->
+        <Button
+          variant="secondary"
+          data-testid="decomposition-chat"
+          disabled={busy}
+          onclick={onChat}
+        >
+          {$t('start.decomposition.chat')}
+        </Button>
+      {/if}
       <Button
         variant="secondary"
         data-testid="decomposition-draft-again"
