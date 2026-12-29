@@ -149,8 +149,7 @@ final class ConsoleWebVerbs {
             names.addAll(List.of("qr", VERB_COPY));
         }
         for (var name : names) {
-            out.println(MessageCatalogue.format(locale, "operator.web.ways." + name,
-                                Map.of("program", context.program())));
+            out.println(CommandWords.here(context, MessageCatalogue.format(locale, "operator.web.ways." + name, Map.of())));
         }
     }
 

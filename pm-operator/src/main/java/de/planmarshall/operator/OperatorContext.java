@@ -247,14 +247,6 @@ public final class OperatorContext {
         return measured > 0 ? measured : AsciiOutput.named(environment, "LINES");
     }
 
-    /**
-     * @return what stands before a command a line names, so that it can be typed where the operator
-     *         is: nothing in the console, the program's name and a blank in the shell
-     */
-    public String program() {
-        return consoleActive.get() ? "" : PmOperator.PROGRAM_NAME + " ";
-    }
-
     /** @return the process environment */
     public Map<String, String> environment() {
         return environment;

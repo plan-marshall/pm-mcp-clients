@@ -276,7 +276,7 @@ final class LanListenerOpening {
     /** Prints one of the verb's own refusals, written to the three-text rule, with its cause. */
     private void refuse(String name, String cause) {
         var err = spec.commandLine().getErr();
-        RefusalRenderer.renderParts(err, locale, OperatorStyle.of(context), KEY + name, Map.of("cause", cause));
+        RefusalRenderer.renderParts(err, context, KEY + name, Map.of("cause", cause));
         err.flush();
     }
 

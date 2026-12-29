@@ -355,8 +355,7 @@ public final class WebCommand implements Callable<Integer> {
 
         @Override
         public Integer call() {
-            RefusalRenderer.renderParts(spec.commandLine().getErr(), localeFor(context), OperatorStyle.of(context),
-                                "operator.web.qr_shell", Map.of());
+            RefusalRenderer.renderParts(spec.commandLine().getErr(), context, "operator.web.qr_shell", Map.of());
             return PmOperator.EXIT_FAILURE;
         }
     }
@@ -474,7 +473,7 @@ public final class WebCommand implements Callable<Integer> {
         }
 
         private CommandLine.ParameterException usage(String locale, String key, Map<String, Object> params) {
-            return new CommandLine.ParameterException(spec.commandLine(), MessageCatalogue.format(locale, key, params));
+            return Usage.refuse(spec, locale, key, params);
         }
 
         private boolean isRename() {
@@ -492,8 +491,7 @@ public final class WebCommand implements Callable<Integer> {
         private int handleRename(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
             if (deviceId == null || newLabel == null) {
-                throw new CommandLine.ParameterException(spec.commandLine(),
-                                    MessageCatalogue.format(locale, "operator.devices.rename_usage", Map.of()));
+                throw Usage.refuse(spec, locale, "operator.devices.rename_usage", Map.of());
             }
             var cleanLabel = TerminalSanitizer.sanitizeLine(newLabel);
             var body = JsonTree.write(Map.of(LABEL, cleanLabel));
@@ -561,10 +559,8 @@ public final class WebCommand implements Callable<Integer> {
                 if (position == 0) {
                     // The list is the runtime's state: a number past it is no usage error, and the
                     // refusal names the number as typed and what the list holds.
-                    RefusalRenderer.renderParts(failures, locale, OperatorStyle.of(context),
-                                        "operator.web.no_device_position",
-                                        Map.of("position", requested, "count", listed.size(),
-                                                            "program", context.program()));
+                    RefusalRenderer.renderParts(failures, context, "operator.web.no_device_position",
+                                        Map.of("position", requested, "count", listed.size()));
                     failures.flush();
                     return new TargetOutcome(null, PmOperator.EXIT_FAILURE);
                 }
@@ -611,8 +607,7 @@ public final class WebCommand implements Callable<Integer> {
         }
 
         private CommandLine.ParameterException usageFailure(String locale) {
-            return new CommandLine.ParameterException(spec.commandLine(),
-                                MessageCatalogue.format(locale, "operator.devices.revoke_usage", Map.of()));
+            return Usage.refuse(spec, locale, "operator.devices.revoke_usage", Map.of());
         }
 
         /** A device to revoke: its wire id and the label the confirmation names. */
@@ -733,7 +728,7 @@ public final class WebCommand implements Callable<Integer> {
             } else {
                 out.println(MessageCatalogue.format(locale, "operator.devices.none", Map.of()));
             }
-            out.println(MessageCatalogue.format(locale, "operator.devices.act_on_one", Map.of()));
+            out.println(CommandWords.here(context, MessageCatalogue.format(locale, "operator.devices.act_on_one", Map.of())));
         }
 
         private static void printDevice(PrintWriter out, int idx, Object item, String locale, Clock clock) {
@@ -854,8 +849,7 @@ public final class WebCommand implements Callable<Integer> {
      */
     private static void requirePort(OperatorContext context, CommandSpec spec, int port) {
         if (port < 1 || port > LanListenerOpening.MAX_PORT) {
-            throw new CommandLine.ParameterException(spec.commandLine(),
-                                MessageCatalogue.format(localeFor(context), "operator.web.port_range", Map.of("value", String.valueOf(port))));
+            throw Usage.refuse(spec, localeFor(context), "operator.web.port_range", Map.of("value", String.valueOf(port)));
         }
     }
 
